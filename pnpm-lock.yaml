@@ -89,6 +89,9 @@ importers:
       '@vueuse/nuxt':
         specifier: ^15.1.0
         version: 15.1.0(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.2)(jiti@2.7.0)(magic-string@1.5.0)(mlly@1.8.2)(nuxt@4.7.1(b240b6fbc1dd4992517ec18cbead469a))(oxc-parser@0.159.0)(rolldown@1.5.0)(unplugin@3.8.0(esbuild@0.28.2)(rolldown@1.5.0)(rollup@4.71.1)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))(vue@3.5.47(typescript@6.0.3))
+      dexie:
+        specifier: ^4.4.7
+        version: 4.4.7
       nuxt:
         specifier: ^4.7.1
         version: 4.7.1(b240b6fbc1dd4992517ec18cbead469a)
@@ -3804,6 +3807,9 @@ packages:
         optional: true
       cac:
         optional: true
+
+  dexie@4.4.7:
+    resolution: {integrity: sha512-wemFiCl3DTCnfzyqepUTX1ugbYbkTrw3aEZOG7YjAOUoEQB5g5PrEywPzk5JpbX/SxqQ9IvjUpxCDIEjoOWEfA==}
 
   dot-prop@10.2.0:
     resolution: {integrity: sha512-BTJ9aZYL3vCfZlZOBLy9v8TUqWGQ0pzFnygKwFZt5udj6viBoFIBviKPUoZLDCPn1FoXffv6McQFDenrm5Krfw==}
@@ -10116,6 +10122,8 @@ snapshots:
     transitivePeerDependencies:
       - ocache
       - srvx
+
+  dexie@4.4.7: {}
 
   dot-prop@10.2.0:
     dependencies:
