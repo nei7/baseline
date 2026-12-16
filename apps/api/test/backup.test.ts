@@ -171,7 +171,9 @@ describe.each(shells)('with $shell', ({ path, database }) => {
   describe('old backups', () => {
     it('are deleted after the limit, except the newest few', () => {
       const many = tempDir()
-      for (const daysAgo of [10, 40, 60, 100]) writeFileSync(join(many, nameFrom(daysAgo)), '')
+      // Named once: a name worked out again a moment later could fall into the next second.
+      const old = { 10: nameFrom(10), 40: nameFrom(40), 60: nameFrom(60), 100: nameFrom(100) }
+      for (const name of Object.values(old)) writeFileSync(join(many, name), '')
       // Not a backup: never touched.
       writeFileSync(join(many, 'notes.txt'), '')
 
@@ -183,10 +185,10 @@ describe.each(shells)('with $shell', ({ path, database }) => {
       // the newest three.
       expect(left).toHaveLength(4)
       expect(left).toContain('notes.txt')
-      expect(left).toContain(nameFrom(10))
-      expect(left).toContain(nameFrom(40))
-      expect(left).not.toContain(nameFrom(60))
-      expect(left).not.toContain(nameFrom(100))
+      expect(left).toContain(old[10])
+      expect(left).toContain(old[40])
+      expect(left).not.toContain(old[60])
+      expect(left).not.toContain(old[100])
     })
   })
 
