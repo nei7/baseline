@@ -182,6 +182,8 @@ watch(
 
       <TrainingTodayCard />
 
+      <NutritionTodayCard />
+
       <LevelCard :progress="day.progress" />
     </template>
 

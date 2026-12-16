@@ -15,21 +15,37 @@ const props = withDefaults(
     min?: number
     max?: number
     disabled?: boolean
+    /** Pass the number on while it is typed too: for a field whose result is shown next to it. */
+    live?: boolean
   }>(),
-  { placeholder: undefined, integer: false, min: 0, max: 100_000, disabled: false }
+  { placeholder: undefined, integer: false, min: 0, max: 100_000, disabled: false, live: false }
 )
+
+/** The number a text stands for: null for nothing, undefined for text that is not a number. */
+function read(value: string): number | null | undefined {
+  const parsed = parseDecimal(value)
+  if (parsed === null) return null
+  if (Number.isNaN(parsed)) return undefined
+  return Math.min(props.max, Math.max(props.min, props.integer ? Math.round(parsed) : Math.round(parsed * 100) / 100))
+}
 
 const text = ref(formatDecimal(model.value))
 watch(model, (value) => {
+  // What is being typed already says this number, in the person's own way ("12," or "12.0").
+  if (props.live && read(text.value) === value) return
   text.value = formatDecimal(value)
 })
 
+watch(text, (value) => {
+  if (!props.live) return
+  const next = read(value)
+  if (next !== undefined && next !== model.value) model.value = next
+})
+
 function take() {
-  const parsed = parseDecimal(text.value)
-  let next = model.value
-  if (parsed === null) next = null
-  else if (!Number.isNaN(parsed)) next = Math.min(props.max, Math.max(props.min, props.integer ? Math.round(parsed) : Math.round(parsed * 100) / 100))
+  const typed = read(text.value)
   // Text that is not a number goes back to what was there.
+  const next = typed === undefined ? model.value : typed
   text.value = formatDecimal(next)
   if (next !== model.value) model.value = next
 }

@@ -12,6 +12,7 @@ const modules = computed(() => [
   { label: t('nav.today'), icon: 'i-lucide-sun', to: '/' },
   { label: t('nav.habits'), icon: 'i-lucide-repeat', to: '/habits' },
   { label: t('nav.training'), icon: 'i-lucide-dumbbell', to: '/training' },
+  { label: t('nav.nutrition'), icon: 'i-lucide-utensils', to: '/nutrition' },
   { label: t('nav.mind'), icon: 'i-lucide-brain', to: '/mind' }
 ])
 /** The sidebar of a wide screen has room for the settings too. */
@@ -60,7 +61,10 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
     </aside>
 
     <div class="min-w-0 flex-1">
-      <!-- On a phone the tabs are taken by what is done every day; the settings sit up here. -->
+      <!--
+        On a phone the tabs are taken by what is done every day. Help in a crisis sits up here,
+        named in words and on every screen; the settings are next to it.
+      -->
       <header class="flex h-12 items-center justify-between px-4 lg:hidden">
         <NuxtLink
           to="/"
@@ -69,13 +73,23 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
           <AppLogo class="size-6" />
           <span class="font-semibold tracking-tight text-highlighted">{{ t('app.name') }}</span>
         </NuxtLink>
-        <UButton
-          to="/settings"
-          icon="i-lucide-settings"
-          color="neutral"
-          variant="ghost"
-          :aria-label="t('nav.settings')"
-        />
+        <div class="flex items-center gap-1">
+          <UButton
+            to="/help"
+            :label="t('nav.helpShort')"
+            icon="i-lucide-life-buoy"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+          />
+          <UButton
+            to="/settings"
+            icon="i-lucide-settings"
+            color="neutral"
+            variant="ghost"
+            :aria-label="t('nav.settings')"
+          />
+        </div>
       </header>
       <UAlert
         v-if="session.stale"
@@ -113,18 +127,6 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
               class="size-5.5"
             />
             {{ item.label }}
-          </NuxtLink>
-        </li>
-        <li class="flex-1">
-          <NuxtLink
-            to="/help"
-            class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted"
-          >
-            <UIcon
-              name="i-lucide-life-buoy"
-              class="size-5.5"
-            />
-            {{ t('nav.helpShort') }}
           </NuxtLink>
         </li>
       </ul>
