@@ -50,13 +50,18 @@ describe('weeklyRate', () => {
   it('is the change of the trend per week', () => {
     // A trend that falls by exactly 0.1 a day.
     const points = Array.from({ length: 22 }, (_, index) => ({ date: addDays('2026-12-01', index), value: 0, trend: 80 - index * 0.1 }))
-    expect(weeklyRate(points, '2026-12-22')).toBeCloseTo(-0.7, 5)
+    const rate = weeklyRate(points, '2026-12-22')
+    expect(rate?.perWeek).toBeCloseTo(-0.7, 5)
+    expect(rate?.days).toBe(21)
   })
 
   it('looks only at the last weeks', () => {
     const old = { date: '2026-06-01', value: 0, trend: 95 }
     const points = [old, { date: '2026-12-01', value: 0, trend: 80 }, { date: '2026-12-15', value: 0, trend: 81 }]
-    expect(weeklyRate(points, '2026-12-16')).toBeCloseTo(0.5, 5)
+    const rate = weeklyRate(points, '2026-12-16')
+    expect(rate?.perWeek).toBeCloseTo(0.5, 5)
+    // Said with the rate, so nobody reads two weeks of data as a month.
+    expect(rate?.days).toBe(14)
   })
 
   it('says nothing when the weighings are less than a week apart', () => {

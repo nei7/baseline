@@ -35,17 +35,24 @@ export function weightTrend(entries: readonly Weighing[]): TrendPoint[] {
   return points
 }
 
+export interface TrendRate {
+  /** Change of the trend per week. */
+  perWeek: number
+  /** The days between the first and the last weighing it was measured over. */
+  days: number
+}
+
 /**
- * How fast the trend moves, in units per week, over the last `days` days up to `today`.
+ * How fast the trend moves, over the weighings of the last `window` days up to `today`.
  * null when there is too little to say: fewer than two weighings a week apart.
  */
-export function weeklyRate(points: readonly TrendPoint[], today: LocalDate, days = 28): number | null {
-  const from = addDays(today, -days)
+export function weeklyRate(points: readonly TrendPoint[], today: LocalDate, window = 28): TrendRate | null {
+  const from = addDays(today, -window)
   const recent = points.filter((point) => point.date >= from && point.date <= today)
   const first = recent[0]
   const last = recent.at(-1)
   if (!first || !last) return null
-  const span = diffDays(first.date, last.date)
-  if (span < 7) return null
-  return ((last.trend - first.trend) / span) * 7
+  const days = diffDays(first.date, last.date)
+  if (days < 7) return null
+  return { perWeek: ((last.trend - first.trend) / days) * 7, days }
 }
