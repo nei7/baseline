@@ -17,7 +17,9 @@ Gotowe:
 
 - **Jedzenie (etap 4, rdzeń):** katalog 6443 produktów ogólnych z makro- i mikroskładnikami (413 z polską nazwą; wyszukiwanie po polsku i po angielsku, także bez polskich liter i w innej odmianie słowa), własne produkty z etykiety, dziennik posiłków na wagę albo szybkim wpisem samych liczb, także bez połączenia (z ostatnio jedzonych), cele dzienne z kalkulatora, który mówi, na czym się opiera, i nie schodzi poniżej potrzeb spoczynkowych.
 
-Kolejne etapy: kalendarz i zadania, asystent AI, postępy. Po asystencie wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji.
+- **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami i terminami kwestionariuszy, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
+
+Kolejne etapy: asystent AI, postępy. Po asystencie wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji. W planie na później: podzadania, widok tygodnia z przeciąganiem bloków i nawyki w kalendarzu.
 
 ## Budowa
 

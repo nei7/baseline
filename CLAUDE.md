@@ -43,7 +43,9 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - XP i poziomy liczone są z księgi `activity_events` (`recordActivity`), w której fakt zapisuje się raz. Poziomu nie przechowujemy.
 - Wyjątek od `user_id not null`: wspólne katalogi (dziś `exercises`). Wiersz bez `user_id` jest katalogowy, czyta go każdy, a zapisuje wyłącznie ładowanie pliku z `apps/api/data` przy starcie serwera (`src/training/catalog.ts`). Id katalogowe wynika z klucza źródła, więc ponowne ładowanie go nie zmienia.
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
-- Reguły liczone po obu stronach (progresja, rekordy, trend wagi) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
+- Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
+- Godzina w planie to `HH:MM` dnia użytkownika, nigdy chwila: 7:30 zostaje 7:30 po zmianie czasu.
+- Wiersz, który serwer tworzy sam (kolejna runda zadania powtarzalnego), dostaje id wynikające z danych (`derivedId` w `src/db/catalog-id.ts`), żeby powtórzone żądanie nie zrobiło drugiego. Klient takich wierszy nie tworzy: pojawiają się po synchronizacji.
 
 ## Teksty w interfejsie
 
