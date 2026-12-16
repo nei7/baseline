@@ -37,7 +37,9 @@ export const ACTIVITY_RULES = {
   /** The safety plan written down for the first time. */
   safety_plan_written: { area: 'mind', xp: 20, dailyCap: 1 },
   /** A day with something in the meal diary. For writing it down, whatever was eaten and however much. */
-  food_logged: { area: 'nutrition', xp: 10, dailyCap: 1 }
+  food_logged: { area: 'nutrition', xp: 10, dailyCap: 1 },
+  /** A task ticked off, big or small. The cap keeps splitting a chore into ten from being a way to farm points. */
+  task_done: { area: 'organisation', xp: 5, dailyCap: 6 }
 } as const satisfies Record<string, ActivityRule>
 
 export type ActivityType = keyof typeof ACTIVITY_RULES
