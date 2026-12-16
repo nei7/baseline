@@ -1,6 +1,7 @@
 /** Habits: definitions with their schedule history, daily logs, and the statistics computed from them. */
 import {
   type Area,
+  type DayFacts,
   type Habit,
   type HabitInputSchema,
   type HabitKind,
@@ -9,26 +10,38 @@ import {
   type HabitLogStatus,
   type HabitSchedule,
   type LocalDate,
+  NO_FACTS,
   type ScheduleVersion,
   type TodayHabit,
   addDays,
   habitStats,
   isDueOn,
   isKept,
+  keptByFacts,
   newId,
   resolveLog,
   statsWindowStart,
   versionOn
 } from '@baseline/shared'
 import type { z } from '@hono/zod-openapi'
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
-import { habitLogs, habitSchedules, habits } from '../db/schema'
+import { checkins, habitLogs, habitSchedules, habits, workoutSets, workouts } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
 
 type HabitRow = typeof habits.$inferSelect
-type LogRow = typeof habitLogs.$inferSelect
+
+/** The log of a day: what the person logged, or what the records of the day say for a habit kept by itself. */
+interface LogRow {
+  habitId: string
+  localDate: LocalDate
+  status: string
+  value: number | null
+  updatedAt: Date
+  /** Worked out, not stored. */
+  auto: boolean
+}
 type SavedHabit = z.output<typeof HabitInputSchema>
 
 /** Later than any real day: "the version in force now". */
@@ -63,6 +76,7 @@ function toHabit({ row, versions }: LoadedHabit): Habit {
     minimalLabel: row.minimalLabel,
     schedule: current.schedule,
     templateId: row.templateId,
+    auto: row.auto,
     startDate: row.startDate,
     position: row.position,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
@@ -71,7 +85,7 @@ function toHabit({ row, versions }: LoadedHabit): Habit {
 }
 
 function toLog(row: LogRow): HabitLog {
-  return { habitId: row.habitId, date: row.localDate, status: row.status as HabitLogStatus, value: row.value, updatedAt: row.updatedAt.toISOString() }
+  return { habitId: row.habitId, date: row.localDate, status: row.status as HabitLogStatus, value: row.value, auto: row.auto, updatedAt: row.updatedAt.toISOString() }
 }
 
 async function loadVersions(tx: Tx, userId: string, habitIds: string[]): Promise<Map<string, ScheduleVersion[]>> {
@@ -110,6 +124,41 @@ async function loadHabit(tx: Tx, userId: string, id: string): Promise<LoadedHabi
   return habit
 }
 
+/** What the other modules recorded on each day between two days. Days with nothing are left out. */
+async function loadDayFacts(tx: Tx, userId: string, from: LocalDate, to: LocalDate): Promise<Map<LocalDate, DayFacts>> {
+  const facts = new Map<LocalDate, DayFacts>()
+  const on = (date: LocalDate): DayFacts => {
+    let day = facts.get(date)
+    if (!day) {
+      day = { ...NO_FACTS }
+      facts.set(date, day)
+    }
+    return day
+  }
+  // The same rule as for the points of a workout: finished, with at least one set done.
+  const trained = await tx
+    .select({ date: workouts.localDate, count: sql<number>`count(*)::int` })
+    .from(workouts)
+    .where(
+      and(
+        eq(workouts.userId, userId),
+        isNull(workouts.deletedAt),
+        isNotNull(workouts.finishedAt),
+        gte(workouts.localDate, from),
+        lte(workouts.localDate, to),
+        sql`exists (select 1 from ${workoutSets} where ${workoutSets.workoutId} = ${workouts.id} and ${workoutSets.completedAt} is not null)`
+      )
+    )
+    .groupBy(workouts.localDate)
+  for (const row of trained) on(row.date).workouts = row.count
+  const slept = await tx
+    .select({ date: checkins.localDate, hours: checkins.sleepHours })
+    .from(checkins)
+    .where(and(eq(checkins.userId, userId), gte(checkins.localDate, from), lte(checkins.localDate, to), isNotNull(checkins.sleepHours)))
+  for (const row of slept) on(row.date).sleepHours = row.hours
+  return facts
+}
+
 /** Logs of the given habits, per habit and day, from the earliest day their statistics need up to `to`. */
 async function loadLogs(tx: Tx, userId: string, loaded: LoadedHabit[], today: LocalDate, to: LocalDate = today): Promise<Map<string, Map<LocalDate, LogRow>>> {
   const byHabit = new Map<string, Map<LocalDate, LogRow>>(loaded.map((habit) => [habit.row.id, new Map()]))
@@ -129,8 +178,64 @@ async function loadLogs(tx: Tx, userId: string, loaded: LoadedHabit[], today: Lo
         lte(habitLogs.localDate, to)
       )
     )
-  for (const row of rows) byHabit.get(row.habitId)?.set(row.localDate, row)
+  for (const row of rows) byHabit.get(row.habitId)?.set(row.localDate, { ...row, auto: false })
+
+  // Habits kept by themselves: a day counts when the records of the day say so, unless the
+  // person logged that day by hand. Nothing is stored for it, so nothing has to be undone when
+  // a workout is removed.
+  const automatic = loaded.filter((habit) => habit.row.auto !== null)
+  if (automatic.length > 0) {
+    const facts = await loadDayFacts(tx, userId, from, to)
+    for (const habit of automatic) {
+      const logs = byHabit.get(habit.row.id)
+      if (!logs || !habit.row.auto) continue
+      for (const [date, day] of facts) {
+        if (date < habit.row.startDate || logs.has(date) || !keptByFacts(habit.row.auto, day)) continue
+        logs.set(date, { habitId: habit.row.id, localDate: date, status: 'done', value: null, updatedAt: new Date(`${date}T12:00:00Z`), auto: true })
+      }
+    }
+  }
   return byHabit
+}
+
+/**
+ * Brings the points of habits kept by themselves in line with what is recorded for a day. Whatever
+ * changes those records calls this: a workout finished, reopened or removed, a check-in saved.
+ * Resolves to the points newly earned.
+ */
+export async function settleAutoHabits(userId: string, date: LocalDate, tx: Tx): Promise<number> {
+  const automatic = await loadHabits(tx, userId, and(isNotNull(habits.auto), isNull(habits.archivedAt), lte(habits.startDate, date)))
+  if (automatic.length === 0) return 0
+  const day = (await loadDayFacts(tx, userId, date, date)).get(date) ?? NO_FACTS
+  const byHand = new Set(
+    (
+      await tx
+        .select({ habitId: habitLogs.habitId })
+        .from(habitLogs)
+        .where(
+          and(
+            eq(habitLogs.userId, userId),
+            eq(habitLogs.localDate, date),
+            inArray(
+              habitLogs.habitId,
+              automatic.map((habit) => habit.row.id)
+            )
+          )
+        )
+    ).map((row) => row.habitId)
+  )
+  let gained = 0
+  for (const habit of automatic) {
+    // Logged by hand: the points of that day were settled when it was logged.
+    if (byHand.has(habit.row.id) || !habit.row.auto) continue
+    const subject = `${habit.row.id}:${date}`
+    if (keptByFacts(habit.row.auto, day)) {
+      gained += (await recordActivity(userId, { type: 'habit_kept', subject, localDate: date, area: habit.row.area as Area }, tx)).xp
+    } else {
+      await revokeActivity(userId, 'habit_kept', subject, tx)
+    }
+  }
+  return gained
 }
 
 function todayItem(habit: LoadedHabit, logs: Map<LocalDate, LogRow>, date: LocalDate): TodayHabit {
@@ -171,7 +276,8 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
       unit: input.kind === 'boolean' ? null : input.unit,
       cue: input.cue,
       minimalLabel: input.minimalLabel,
-      templateId: input.templateId
+      templateId: input.templateId,
+      auto: input.kind === 'boolean' ? input.auto : null
     }
 
     if (existing) {
@@ -211,6 +317,8 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
         .onConflictDoUpdate({ target: [habitSchedules.habitId, habitSchedules.effectiveFrom], set: rules })
     }
 
+    // A workout done earlier today already keeps a habit that is switched to "by itself" now.
+    await settleAutoHabits(userId, input.effectiveFrom, tx)
     return toHabit(await loadHabit(tx, userId, id))
   })
 }
@@ -277,6 +385,8 @@ export async function clearHabitLog(userId: string, habitId: string, date: Local
     const habit = await loadHabit(tx, userId, habitId)
     await tx.delete(habitLogs).where(and(eq(habitLogs.habitId, habitId), eq(habitLogs.localDate, date), eq(habitLogs.userId, userId)))
     await revokeActivity(userId, 'habit_kept', `${habitId}:${date}`, tx)
+    // Without a log by hand, the records of the day decide again for a habit kept by itself.
+    await settleAutoHabits(userId, date, tx)
     const viewDay = today < date ? date : today
     const logs = await loadLogs(tx, userId, [habit], viewDay)
     return todayItem(habit, logs.get(habitId) ?? new Map(), viewDay)

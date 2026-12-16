@@ -29,6 +29,13 @@
       "when": 1797443321424,
       "tag": "0003_training",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797447654165,
+      "tag": "0004_habit_auto",
+      "breakpoints": true
     }
   ]
 }

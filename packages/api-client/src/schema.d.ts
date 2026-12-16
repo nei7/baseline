@@ -584,6 +584,14 @@ export interface components {
             minimalLabel: string | null;
             schedule: components["schemas"]["HabitSchedule"];
             templateId: string | null;
+            auto: {
+                /** @enum {string} */
+                type: "workout";
+            } | {
+                /** @enum {string} */
+                type: "sleep";
+                hours: number;
+            } | null;
             startDate: string;
             position: number;
             archivedAt: string | null;
@@ -607,6 +615,7 @@ export interface components {
             /** @enum {string} */
             status: "done" | "minimal" | "partial" | "missed" | "skipped";
             value: number | null;
+            auto: boolean;
             updatedAt: string;
         };
         HabitStats: {
@@ -671,6 +680,15 @@ export interface components {
             minimalLabel: string | null;
             schedule: components["schemas"]["HabitSchedule"];
             templateId: string | null;
+            /** @default null */
+            auto: {
+                /** @enum {string} */
+                type: "workout";
+            } | {
+                /** @enum {string} */
+                type: "sleep";
+                hours: number;
+            } | null;
             /** @default false */
             archived: boolean;
             position?: number;

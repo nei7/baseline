@@ -1,6 +1,6 @@
 /** Habits with their schedule history and daily logs, the daily check-in, and the mode of a day. */
 import { date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import type { HabitSchedule } from '@baseline/shared'
+import type { HabitAuto, HabitSchedule } from '@baseline/shared'
 import { users } from './auth'
 
 const owner = () =>
@@ -25,6 +25,8 @@ export const habits = pgTable(
     cue: text(),
     minimalLabel: text(),
     templateId: text(),
+    /** What keeps the habit by itself (a finished workout, enough sleep); empty for a habit ticked by hand. */
+    auto: jsonb().$type<HabitAuto>(),
     /** The first day the habit is graded for. */
     startDate: date({ mode: 'string' }).notNull(),
     position: integer().notNull().default(0),

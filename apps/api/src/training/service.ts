@@ -35,7 +35,7 @@ import {
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
 import { exercises, measurements, programs, workoutExercises, workoutSets, workouts } from '../db/schema'
-import { assertNotInFuture } from '../habits/service'
+import { assertNotInFuture, settleAutoHabits } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
 
@@ -464,6 +464,9 @@ export async function saveWorkout(userId: string, id: string, input: WorkoutInpu
     let xpGained = 0
     if (showedUp) xpGained = (await recordActivity(userId, { type: 'workout_completed', subject: id, localDate: workout.date }, tx)).xp
     else await revokeActivity(userId, 'workout_completed', id, tx)
+    // A finished workout keeps the habits that are kept by training; a reopened one no longer does.
+    xpGained += await settleAutoHabits(userId, workout.date, tx)
+    if (existing && existing.localDate !== workout.date) await settleAutoHabits(userId, existing.localDate, tx)
 
     return { workout, xpGained, records: workout.finishedAt ? await recordsOf(tx, userId, workout) : [] }
   })
@@ -476,8 +479,11 @@ export async function removeWorkout(userId: string, id: string, now: Date = new 
       .update(workouts)
       .set({ deletedAt: now })
       .where(and(eq(workouts.id, id), ownWorkout(userId)))
-      .returning({ id: workouts.id })
-    if (removed.length > 0) await revokeActivity(userId, 'workout_completed', id, tx)
+      .returning({ id: workouts.id, localDate: workouts.localDate })
+    const [gone] = removed
+    if (!gone) return
+    await revokeActivity(userId, 'workout_completed', id, tx)
+    await settleAutoHabits(userId, gone.localDate, tx)
   })
 }
 

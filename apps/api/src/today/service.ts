@@ -4,7 +4,7 @@ import { and, asc, eq, gte, lte } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
 import { checkins, dayFlags } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { assertNotInFuture, getTodayHabits } from '../habits/service'
+import { assertNotInFuture, getTodayHabits, settleAutoHabits } from '../habits/service'
 import { getProgress, recordActivity } from '../progress/service'
 
 type CheckinRow = typeof checkins.$inferSelect
@@ -66,7 +66,9 @@ export async function saveCheckin(userId: string, date: LocalDate, input: Checki
       .returning()
     if (!row) throw new ApiError(500, 'internal_error', 'The check-in was not saved.')
     const { xp } = await recordActivity(userId, { type: 'checkin_done', subject: date, localDate: date }, tx)
-    return { checkin: toCheckin(row), xpGained: xp }
+    // The sleep in the check-in may keep (or no longer keep) a habit that is kept by itself.
+    const fromHabits = await settleAutoHabits(userId, date, tx)
+    return { checkin: toCheckin(row), xpGained: xp + fromHabits }
   })
 }
 
