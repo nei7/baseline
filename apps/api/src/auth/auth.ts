@@ -1,0 +1,57 @@
+/**
+ * Logging in. Better Auth owns the users, sessions and password hashes; this file configures it
+ * and adds the one rule of this app: an account can only be created with an invitation.
+ */
+import { PASSWORD_MIN_LENGTH } from '@baseline/shared'
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { config } from '../config'
+import { db } from '../db/client'
+import * as schema from '../db/schema'
+import { bindInvite, claimInvite, inviteNotRequired, releaseInvite } from './invites'
+
+/** The registration form sends the invitation in this header, next to the usual sign-up body. */
+export const INVITE_HEADER = 'x-invite-token'
+
+const SIGN_UP = '/sign-up/email'
+
+export const auth = betterAuth({
+  appName: 'Baseline',
+  baseURL: config.publicUrl,
+  basePath: '/api/auth',
+  secret: config.authSecret,
+  trustedOrigins: [config.publicUrl],
+  database: drizzleAdapter(db, { provider: 'pg', schema, usePlural: true }),
+  advanced: {
+    database: { generateId: 'uuid' }
+  },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: PASSWORD_MIN_LENGTH,
+    autoSignIn: true
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_UP || inviteNotRequired()) return
+      const email = typeof ctx.body?.email === 'string' ? ctx.body.email : ''
+      // Claimed here, atomically, so two people cannot register with one link at the same moment.
+      const claimed = await claimInvite(ctx.headers?.get(INVITE_HEADER) ?? '', email)
+      if (!claimed) {
+        throw new APIError('FORBIDDEN', { code: 'INVITE_REQUIRED', message: 'A valid invitation is required to create an account.' })
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_UP || inviteNotRequired()) return
+      const token = ctx.headers?.get(INVITE_HEADER) ?? ''
+      const userId = ctx.context.newSession?.user.id
+      // No session means the sign-up failed after the claim (address taken, password too short):
+      // give the invitation back so the person can try again.
+      if (userId) await bindInvite(token, userId)
+      else await releaseInvite(token)
+    })
+  }
+})
+
+export type AuthUser = typeof auth.$Infer.Session.user
+export type AuthSession = typeof auth.$Infer.Session.session

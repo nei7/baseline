@@ -1,0 +1,24 @@
+import { defineConfig } from 'vitest/config'
+
+const port = Number(process.env.BASELINE_TEST_DB_PORT ?? 54329)
+const databaseUrl = `postgres://baseline@127.0.0.1:${port}/baseline_test`
+
+// test/setup/postgres.ts runs in this process, before the workers, and starts the cluster at this address.
+process.env.BASELINE_TEST_DATABASE_URL = databaseUrl
+
+export default defineConfig({
+  test: {
+    include: ['test/**/*.test.ts'],
+    // Starts a throwaway PostgreSQL cluster for the run and applies the migrations to it.
+    globalSetup: ['test/setup/postgres.ts'],
+    env: {
+      DATABASE_URL: databaseUrl,
+      PUBLIC_URL: 'http://localhost:3000',
+      BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-0000',
+      // No proxy in front of the tests: rate limits use the address of the connection.
+      TRUSTED_PROXY_HOPS: '0'
+    },
+    // One database for the whole run. Tests keep apart by creating their own users.
+    fileParallelism: false
+  }
+})

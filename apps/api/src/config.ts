@@ -1,0 +1,35 @@
+/** Runtime configuration, read once from the environment (see .env.example at the repo root). */
+import { resolve } from 'node:path'
+
+const env = process.env
+const REPO_ROOT = resolve(import.meta.dirname, '../../..')
+const port = Number(env.PORT ?? 8787)
+const production = env.NODE_ENV === 'production'
+
+/** Good enough for a laptop. A deployment must set BETTER_AUTH_SECRET; the server refuses to start without it. */
+const DEV_AUTH_SECRET = 'dev-only-secret-never-use-this-on-a-server-0000'
+
+export const config = {
+  port,
+  /** Contract version; keep in step with package.json. */
+  version: '0.1.0',
+  production,
+  /** The development cluster started by `pnpm db:up` listens here. */
+  databaseUrl: env.DATABASE_URL || 'postgres://baseline@127.0.0.1:5433/baseline',
+  /**
+   * The one public address of the app. The browser only ever talks to this origin: in development
+   * it is the Nuxt dev server, which passes /api on to this API; in production the proxy does.
+   */
+  publicUrl: (env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  /** Signs session cookies. */
+  authSecret: env.BETTER_AUTH_SECRET || (production ? '' : DEV_AUTH_SECRET),
+  /** Files the app writes while it runs (uploads). */
+  dataDir: resolve(REPO_ROOT, env.DATA_DIR || '.data'),
+  /** The built web app, served next to the API by the production image. Empty: only /api is served. */
+  webDist: env.WEB_DIST ? resolve(REPO_ROOT, env.WEB_DIST) : null,
+  /**
+   * Proxies in front of the API that append the address they saw to X-Forwarded-For (Coolify's
+   * proxy: 1). The client is the entry this many places from the end. 0 = ignore the header.
+   */
+  trustedProxyHops: Math.max(0, Number(env.TRUSTED_PROXY_HOPS || 1) || 0)
+} as const

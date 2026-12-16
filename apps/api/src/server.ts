@@ -1,0 +1,51 @@
+import { serve } from '@hono/node-server'
+import { createApp } from './app'
+import { config } from './config'
+import { closeDb } from './db/client'
+import { runMigrations } from './db/migrate'
+import { endpoints } from './endpoints'
+
+if (config.authSecret === '') {
+  console.error('BETTER_AUTH_SECRET is not set. Generate one (openssl rand -base64 32) and set it before starting the API in production.')
+  process.exit(1)
+}
+
+try {
+  await runMigrations()
+} catch (error) {
+  console.error(`Could not reach or migrate the database at ${redact(config.databaseUrl)}.`)
+  console.error(config.production ? error : 'Is the development database running? Start it with: pnpm db:up')
+  if (!config.production) console.error(error instanceof Error ? error.message : error)
+  process.exit(1)
+}
+
+const app = createApp()
+
+const server = serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, (info) => {
+  console.log(`baseline api ${config.version} on http://localhost:${info.port}  (reference: /api/docs, contract: /api/openapi.json)`)
+  console.log(`endpoints: ${endpoints.length}; public address of the app: ${config.publicUrl}`)
+})
+
+server.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code !== 'EADDRINUSE') throw error
+  console.error(
+    `Port ${config.port} is already in use, most likely by another copy of this API.\n` + `Stop that one, or start this one on another port: PORT=${config.port + 1} pnpm dev:api`
+  )
+  process.exit(1)
+})
+
+// Let requests in flight finish and give the connections back before the container stops.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    server.close(() => {
+      void closeDb().finally(() => process.exit(0))
+    })
+    // A connection kept open by a client must not hold the shutdown forever.
+    setTimeout(() => process.exit(0), 5000).unref()
+  })
+}
+
+/** The address without the password, for logs. */
+function redact(url: string): string {
+  return url.replace(/\/\/([^:/@]+):[^@]*@/, '//$1:***@')
+}

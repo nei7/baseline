@@ -1,0 +1,22 @@
+/**
+ * Applies the SQL migrations in apps/api/drizzle. The server runs this before it starts
+ * listening, so a deployment never serves requests against an older schema.
+ */
+import { resolve } from 'node:path'
+import { sql } from 'drizzle-orm'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { db } from './client'
+
+const MIGRATIONS = resolve(import.meta.dirname, '../../drizzle')
+
+/** Any number that no other part of the app uses for an advisory lock. */
+const MIGRATION_LOCK = 4_815_162_342
+
+export async function runMigrations(): Promise<void> {
+  // Two instances starting at once (a rolling deploy) must not migrate at the same time. The lock
+  // belongs to the transaction and is released when it ends.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${MIGRATION_LOCK})`)
+    await migrate(tx as unknown as typeof db, { migrationsFolder: MIGRATIONS })
+  })
+}

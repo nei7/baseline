@@ -1,0 +1,153 @@
+/** HTTP application: middleware, error handling, the endpoint table, and the generated OpenAPI document. */
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { OpenAPIHono } from '@hono/zod-openapi'
+import { Scalar } from '@scalar/hono-api-reference'
+import { bodyLimit } from 'hono/body-limit'
+import { HTTPException } from 'hono/http-exception'
+import { secureHeaders } from 'hono/secure-headers'
+import { auth } from './auth/auth'
+import { config } from './config'
+import type { AppEnv } from './context'
+import { endpoints } from './endpoints'
+import { ApiError, problemResponse } from './http/errors'
+
+/** JSON bodies are small; file uploads get their own, larger limit on their own route. */
+const MAX_BODY_BYTES = 1024 * 1024
+
+const quiet = process.env.VITEST !== undefined || process.env.NODE_ENV === 'test'
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+export function createApp() {
+  const app = new OpenAPIHono<AppEnv>({
+    defaultHook: (result, c) => {
+      if (result.success) return
+      return problemResponse(
+        c,
+        422,
+        'validation_error',
+        'The request does not match the API contract. See `issues` for the offending fields.',
+        result.error.issues.map((issue) => ({ path: issue.path.map(String).join('.'), message: issue.message }))
+      )
+    }
+  })
+
+  app.use('*', async (c, next) => {
+    const started = performance.now()
+    await next()
+    const elapsed = performance.now() - started
+    c.header('Server-Timing', `app;dur=${elapsed.toFixed(1)}`)
+    if (!quiet) console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${elapsed.toFixed(0)}ms`)
+  })
+
+  app.use('/api/*', secureHeaders())
+
+  // The browser reaches the API only through the app's own origin, so no cross-origin access is
+  // offered at all. A request that changes something and names another origin is a forgery attempt;
+  // one that names none (a script, a test, later the mobile app) carries no browser cookies to abuse.
+  app.use('/api/*', async (c, next) => {
+    const origin = c.req.header('origin')
+    if (!SAFE_METHODS.has(c.req.method) && origin !== undefined && origin !== config.publicUrl) {
+      return problemResponse(c, 403, 'forbidden', `Requests from ${origin} are not accepted.`)
+    }
+    await next()
+  })
+
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => problemResponse(c, 422, 'validation_error', 'The request body is larger than 1 MB.')
+    })
+  )
+
+  // Logging in, logging out, the session: Better Auth serves its own routes.
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
+
+  app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: 'better-auth.session_token',
+    description: 'Session cookie set by POST /api/auth/sign-in/email'
+  })
+
+  for (const endpoint of endpoints) app.openapi(endpoint.route, endpoint.handler)
+
+  app.get('/api/openapi.json', (c) => c.json(buildOpenApiDocument(app)))
+  app.get('/api/docs', Scalar({ url: '/api/openapi.json', pageTitle: 'Baseline API' }))
+
+  app.notFound((c) => {
+    if (c.req.path.startsWith('/api/') || c.req.path === '/api') {
+      return problemResponse(c, 404, 'not_found', `No route for ${c.req.method} ${c.req.path}. The API reference is at /api/docs.`)
+    }
+    return c.text('Not found', 404)
+  })
+
+  app.onError((error, c) => {
+    if (error instanceof ApiError) return problemResponse(c, error.status, error.code, error.message, error.issues)
+    if (error instanceof HTTPException) {
+      // Thrown by Hono itself, for example for a body that is not valid JSON.
+      return error.status === 400
+        ? problemResponse(c, 400, 'validation_error', error.message || 'Malformed request.')
+        : problemResponse(c, 500, 'internal_error', 'Unexpected error.')
+    }
+    console.error(`[error] ${c.req.method} ${c.req.path}`, error)
+    return problemResponse(c, 500, 'internal_error', 'Unexpected error. The details are in the server log.')
+  })
+
+  if (config.webDist) serveWebApp(app, config.webDist)
+
+  return app
+}
+
+/**
+ * The production image carries the built web app; this serves it from the same origin as the API.
+ * Any path that is not a file gets index.html, because the app does its own routing in the browser.
+ */
+function serveWebApp(app: OpenAPIHono<AppEnv>, root: string) {
+  const indexFile = join(root, 'index.html')
+  if (!existsSync(indexFile)) {
+    console.warn(`[web] WEB_DIST is set to ${root}, but there is no index.html in it; the web app is not served`)
+    return
+  }
+  const index = readFileSync(indexFile, 'utf8')
+  app.use('*', async (c, next) => {
+    if (c.req.path.startsWith('/api/')) return next()
+    return serveStatic({ root })(c, next)
+  })
+  app.get('*', (c) => {
+    if (c.req.path.startsWith('/api/')) return c.notFound()
+    // Never cached: it names the hashed files of the current build.
+    return c.html(index, 200, { 'Cache-Control': 'no-cache' })
+  })
+}
+
+/** The contract as an OpenAPI 3.1 document. Deterministic: openapi/openapi.json is a committed copy of this. */
+export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
+  return app.getOpenAPI31Document({
+    openapi: '3.1.0',
+    info: {
+      title: 'Baseline API',
+      version: config.version,
+      description: [
+        'The backend of Baseline: habits, strength training, nutrition, journal, planner and an AI assistant.',
+        '',
+        'Everything under `/api/v1` needs a session unless its description says otherwise. Sessions are created by',
+        'Better Auth under `/api/auth` (`POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`,',
+        '`GET /api/auth/get-session`); those routes are not part of this document.',
+        '',
+        'Rows are created with ids chosen by the client (UUIDv7), so a request repeated after a lost connection',
+        'writes the same row again instead of a second one. Days are `YYYY-MM-DD` in the time zone of the person.',
+        'Errors are RFC 9457 problem documents; `code` is the stable, machine-readable reason.'
+      ].join('\n')
+    },
+    servers: [{ url: '/', description: 'This server' }],
+    tags: [
+      { name: 'meta', description: 'Liveness' },
+      { name: 'account', description: 'The logged-in person, their profile and invitations' },
+      { name: 'progress', description: 'Experience points and levels' }
+    ]
+  })
+}
