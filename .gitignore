@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.nuxt/
+.output/
+.nitro/
+.cache/
+*.tsbuildinfo
+
+# Local PostgreSQL cluster, uploads and anything else the app writes while it runs
+.data/
+
+# Secrets (auth secret, Anthropic key, contact for the Open Food Facts User-Agent)
+.env
+.env.*
+!.env.example
+
+# Playwright
+test-results/
+playwright-report/
+
+.direnv/
+*.log
+.DS_Store

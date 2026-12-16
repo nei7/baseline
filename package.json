@@ -1,0 +1,28 @@
+{
+  "name": "baseline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Baseline: habits, strength training, nutrition, journal, planner and an AI assistant in one app",
+  "packageManager": "pnpm@11.1.2",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @baseline/api --filter @baseline/web dev",
+    "dev:api": "pnpm --filter @baseline/api dev",
+    "dev:web": "pnpm --filter @baseline/web dev",
+    "build": "pnpm --filter @baseline/web build",
+    "check": "pnpm -r check",
+    "test": "pnpm -r test",
+    "lint": "pnpm --filter @baseline/web lint",
+    "contract": "pnpm --filter @baseline/api contract && pnpm --filter @baseline/api-client generate",
+    "db:up": "scripts/dev-db.sh up",
+    "db:down": "scripts/dev-db.sh down",
+    "db:reset": "scripts/dev-db.sh reset",
+    "db:psql": "scripts/dev-db.sh psql",
+    "db:generate": "pnpm --filter @baseline/api db:generate",
+    "db:migrate": "pnpm --filter @baseline/api db:migrate",
+    "user:create": "pnpm --filter @baseline/api user:create"
+  }
+}
