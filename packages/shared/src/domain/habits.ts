@@ -43,13 +43,16 @@ export interface DayFacts {
   workouts: number
   /** Sleep reported in the check-in of the day. */
   sleepHours: number | null
+  /** The kinds of the journal entries written that day. */
+  journalKinds: readonly string[]
 }
 
-export const NO_FACTS: DayFacts = { workouts: 0, sleepHours: null }
+export const NO_FACTS: DayFacts = { workouts: 0, sleepHours: null, journalKinds: [] }
 
 /** Whether what was recorded on a day keeps a habit that is kept by itself. */
 export function keptByFacts(auto: HabitAuto, facts: DayFacts): boolean {
   if (auto.type === 'workout') return facts.workouts > 0
+  if (auto.type === 'journal') return auto.kind === null ? facts.journalKinds.length > 0 : facts.journalKinds.includes(auto.kind)
   return facts.sleepHours !== null && facts.sleepHours >= auto.hours
 }
 

@@ -29,7 +29,13 @@ export const ACTIVITY_RULES = {
   /** A workout finished with at least one set done: a record day and a tired one earn the same. */
   workout_completed: { area: 'strength', xp: 30, dailyCap: 1 },
   /** Stepping on the scale. Small on purpose: the number on it earns nothing. */
-  weight_logged: { area: 'strength', xp: 5, dailyCap: 1 }
+  weight_logged: { area: 'strength', xp: 5, dailyCap: 1 },
+  /** A journal entry, of any kind and any length. One a day earns points; writing more is its own reward. */
+  journal_entry: { area: 'mind', xp: 10, dailyCap: 1 },
+  /** A questionnaire filled in. The points are for answering, never for the score. */
+  questionnaire_done: { area: 'mind', xp: 10, dailyCap: 2 },
+  /** The safety plan written down for the first time. */
+  safety_plan_written: { area: 'mind', xp: 20, dailyCap: 1 }
 } as const satisfies Record<string, ActivityRule>
 
 export type ActivityType = keyof typeof ACTIVITY_RULES

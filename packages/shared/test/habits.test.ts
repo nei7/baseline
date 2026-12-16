@@ -280,14 +280,23 @@ describe('schemas', () => {
 
 describe('keptByFacts', () => {
   it('keeps a workout habit on a day with a finished workout', () => {
-    expect(keptByFacts({ type: 'workout' }, { workouts: 1, sleepHours: null })).toBe(true)
+    expect(keptByFacts({ type: 'workout' }, { ...NO_FACTS, workouts: 1 })).toBe(true)
     expect(keptByFacts({ type: 'workout' }, NO_FACTS)).toBe(false)
   })
 
   it('keeps a sleep habit when the check-in reports enough sleep', () => {
-    expect(keptByFacts({ type: 'sleep', hours: 7 }, { workouts: 0, sleepHours: 7 })).toBe(true)
-    expect(keptByFacts({ type: 'sleep', hours: 7 }, { workouts: 0, sleepHours: 6.5 })).toBe(false)
+    expect(keptByFacts({ type: 'sleep', hours: 7 }, { ...NO_FACTS, sleepHours: 7 })).toBe(true)
+    expect(keptByFacts({ type: 'sleep', hours: 7 }, { ...NO_FACTS, sleepHours: 6.5 })).toBe(false)
     // No check-in is not a bad night: there is simply nothing to go by.
     expect(keptByFacts({ type: 'sleep', hours: 7 }, NO_FACTS)).toBe(false)
+  })
+
+  it('keeps a journal habit when an entry of the right kind was written', () => {
+    const wrote = { ...NO_FACTS, journalKinds: ['free', 'three_good_things'] }
+    expect(keptByFacts({ type: 'journal', kind: 'three_good_things' }, wrote)).toBe(true)
+    expect(keptByFacts({ type: 'journal', kind: 'thought_record' }, wrote)).toBe(false)
+    // Any kind will do when the habit names none.
+    expect(keptByFacts({ type: 'journal', kind: null }, wrote)).toBe(true)
+    expect(keptByFacts({ type: 'journal', kind: null }, NO_FACTS)).toBe(false)
   })
 })

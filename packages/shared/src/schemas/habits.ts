@@ -1,5 +1,6 @@
 /** Habits, their daily logs, the daily check-in, and the "today" view that brings them together. */
 import { z } from 'zod'
+import { JOURNAL_KINDS } from '../content/journal-templates'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { ProgressSchema } from './progress'
@@ -40,10 +41,15 @@ export type HabitSchedule = z.infer<typeof HabitScheduleSchema>
  * A habit that something recorded elsewhere in the app keeps, so nothing is ticked twice.
  * workout  a workout finished that day, with at least one set done
  * sleep    the check-in of the day reports at least `hours` of sleep
+ * journal  a journal entry was written that day: of the given kind, or of any kind
  * What the person logs by hand for a day always has the last word.
  */
 export const HabitAutoSchema = z
-  .discriminatedUnion('type', [z.object({ type: z.literal('workout') }), z.object({ type: z.literal('sleep'), hours: z.number().min(1).max(14) })])
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('workout') }),
+    z.object({ type: z.literal('sleep'), hours: z.number().min(1).max(14) }),
+    z.object({ type: z.literal('journal'), kind: z.enum(JOURNAL_KINDS).nullable() })
+  ])
   .meta({ id: 'HabitAuto' })
 export type HabitAuto = z.infer<typeof HabitAutoSchema>
 

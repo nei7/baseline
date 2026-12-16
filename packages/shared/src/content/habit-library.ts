@@ -191,6 +191,8 @@ export const HABIT_LIBRARY: readonly HabitTemplate[] = [
   },
   {
     id: 'three-good-things',
+    // Writing the entry in the journal is the habit; there is nothing more to tick.
+    auto: { type: 'journal', kind: 'three_good_things' },
     kind: 'boolean',
     area: 'mind',
     unit: null,
