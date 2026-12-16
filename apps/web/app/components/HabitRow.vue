@@ -23,11 +23,15 @@ const habit = computed(() => props.item.habit)
 const log = computed(() => props.item.log)
 const kept = computed(() => isKept(log.value?.status))
 const skipped = computed(() => log.value?.status === 'skipped')
+/** Kept by something recorded elsewhere (a workout, the sleep in the check-in), not by a tap here. */
+const automatic = computed(() => log.value?.auto === true)
 const counted = computed(() => habit.value.kind !== 'boolean')
 const value = computed(() => log.value?.value ?? 0)
 const step = computed(() => stepFor(habit.value.kind, habit.value.target))
 
 function toggle() {
+  // There is no tap to take back: the workout or the check-in keeps it. The menu can still mark a day off.
+  if (automatic.value) return
   if (kept.value || skipped.value) return emit('clear')
   // A limit is kept by confirming the count so far; the others by reaching the target.
   if (habit.value.kind === 'limit') return emit('log', { value: value.value })
@@ -42,6 +46,7 @@ function add(amount: number) {
 
 const subtitle = computed(() => {
   if (skipped.value) return t('habits.row.skipped')
+  if (automatic.value) return t('habits.row.autoKept')
   if (props.hard && habit.value.minimalLabel) return t('habits.row.minimal', { label: habit.value.minimalLabel })
   return habit.value.cue
 })
@@ -64,12 +69,15 @@ const menu = computed<DropdownMenuItem[][]>(() => [
       ? [{ label: t('habits.row.doMinimal'), icon: 'i-lucide-feather', onSelect: () => emit('log', { status: 'minimal' }) }]
       : []),
     { label: t('habits.row.skip'), icon: 'i-lucide-moon', onSelect: () => emit('log', { status: 'skipped' }) },
-    ...(log.value ? [{ label: t('habits.row.undo'), icon: 'i-lucide-undo-2', onSelect: () => emit('clear') }] : [])
+    ...(log.value && !automatic.value ? [{ label: t('habits.row.undo'), icon: 'i-lucide-undo-2', onSelect: () => emit('clear') }] : [])
   ],
   [{ label: t('habits.row.details'), icon: 'i-lucide-chart-no-axes-column', to: `/habits/${habit.value.id}` }]
 ])
 
-const toggleLabel = computed(() => (kept.value || skipped.value ? t('habits.row.undoNamed', { name: habit.value.name }) : t('habits.row.keepNamed', { name: habit.value.name })))
+const toggleLabel = computed(() => {
+  if (automatic.value) return t('habits.row.autoKeptNamed', { name: habit.value.name })
+  return kept.value || skipped.value ? t('habits.row.undoNamed', { name: habit.value.name }) : t('habits.row.keepNamed', { name: habit.value.name })
+})
 </script>
 
 <template>
@@ -78,6 +86,7 @@ const toggleLabel = computed(() => (kept.value || skipped.value ? t('habits.row.
       type="button"
       :aria-label="toggleLabel"
       :aria-pressed="kept"
+      :aria-disabled="automatic"
       class="flex size-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-3 focus-visible:outline-primary/40"
       :class="kept ? 'border-primary bg-primary text-inverted' : skipped ? 'border-default bg-elevated text-muted' : 'border-accented text-transparent hover:border-primary'"
       @click="toggle"

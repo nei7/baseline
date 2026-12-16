@@ -34,7 +34,10 @@ const state = reactive({
   days: schedule.type === 'weekdays' ? [...schedule.days] : [1, 3, 5],
   times: schedule.type === 'timesPerWeek' ? schedule.times : 3,
   cue: source?.cue ?? '',
-  minimalLabel: source?.minimalLabel ?? template?.minimalLabel.pl ?? ''
+  minimalLabel: source?.minimalLabel ?? template?.minimalLabel.pl ?? '',
+  // Kept by what is recorded elsewhere in the app, so it is not ticked twice.
+  autoType: ((source ? source.auto?.type : template?.auto?.type) ?? 'none') as 'none' | 'workout' | 'sleep',
+  sleepHours: formatDecimal(source?.auto?.type === 'sleep' ? source.auto.hours : 7)
 })
 
 const counted = computed(() => state.kind !== 'boolean')
@@ -43,6 +46,7 @@ const hasMinimalTarget = computed(() => state.kind === 'quantity' || state.kind 
 const kindItems = computed(() => (['boolean', 'quantity', 'duration', 'limit'] as const).map(kind => ({ label: t(`habits.kinds.${kind}`), value: kind })))
 const areaItems = computed(() => AREAS.map(area => ({ label: t(`areas.${area}`), value: area })))
 const scheduleItems = computed(() => (['daily', 'weekdays', 'timesPerWeek'] as const).map(type => ({ label: t(`habits.schedules.${type}`), value: type })))
+const autoItems = computed(() => (['none', 'workout', 'sleep'] as const).map(type => ({ label: t(`habits.auto.${type}`), value: type })))
 const timesItems = computed(() => [1, 2, 3, 4, 5, 6].map(n => ({ label: t('habits.form.timesOption', { n }, n), value: n })))
 
 // 2026-12-14 is a Monday; the names come out in the person's language.
@@ -78,6 +82,7 @@ function build(): Omit<HabitInput, 'effectiveFrom'> {
     cue: state.cue.trim() || null,
     minimalLabel: state.minimalLabel.trim() || null,
     templateId: source?.templateId ?? template?.id ?? null,
+    auto: counted.value || state.autoType === 'none' ? null : state.autoType === 'workout' ? { type: 'workout' } : { type: 'sleep', hours: parseDecimal(state.sleepHours) ?? Number.NaN },
     archived: source?.archivedAt != null
   }
 }
@@ -96,6 +101,7 @@ function validate(): FormError[] {
     if (problem) errors.push({ name: problem.path, message: t(TARGET_MESSAGES[problem.path] ?? 'habits.form.targetInvalid') })
   }
   if (state.scheduleType === 'weekdays' && state.days.length === 0) errors.push({ name: 'days', message: t('habits.form.daysRequired') })
+  if (habit.auto?.type === 'sleep' && !(habit.auto.hours >= 1 && habit.auto.hours <= 14)) errors.push({ name: 'sleepHours', message: t('habits.form.sleepHoursInvalid') })
   return errors
 }
 
@@ -235,6 +241,35 @@ function onSubmit() {
         class="w-full sm:w-64"
       />
     </UFormField>
+
+    <div
+      v-if="!counted"
+      class="grid gap-5 sm:grid-cols-[1fr_10rem]"
+    >
+      <UFormField
+        name="autoType"
+        :label="t('habits.form.auto')"
+        :help="t('habits.form.autoHelp')"
+      >
+        <USelect
+          v-model="state.autoType"
+          :items="autoItems"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-if="state.autoType === 'sleep'"
+        name="sleepHours"
+        :label="t('habits.form.sleepHours')"
+      >
+        <UInput
+          v-model="state.sleepHours"
+          inputmode="decimal"
+          autocomplete="off"
+          class="w-full"
+        />
+      </UFormField>
+    </div>
 
     <fieldset class="grid gap-5 rounded-lg border border-default p-4">
       <legend class="px-1 text-sm font-medium text-highlighted">

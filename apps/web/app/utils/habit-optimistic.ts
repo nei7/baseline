@@ -16,6 +16,8 @@ export function withLocalLog(item: TodayHabit, date: string, input: HabitLogInpu
         habitId: item.habit.id,
         date,
         ...resolveLog(item.habit.kind, { target: item.habit.target, minimalTarget: item.habit.minimalTarget }, input),
+        // Logged by hand, here and now.
+        auto: false,
         updatedAt: now.toISOString()
       }
   const nowKept = isKept(log?.status)

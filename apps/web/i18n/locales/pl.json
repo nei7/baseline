@@ -213,7 +213,9 @@
       "undoNamed": "Cofnij: {name}",
       "less": "Mniej: {name}",
       "more": "Więcej: {name}",
-      "menu": "Więcej opcji: {name}"
+      "menu": "Więcej opcji: {name}",
+      "autoKept": "Zaliczone automatycznie",
+      "autoKeptNamed": "Zaliczone automatycznie: {name}"
     },
     "form": {
       "name": "Nazwa",
@@ -242,7 +244,16 @@
       "cueHelp": "Na przykład: „Po porannej kawie, w kuchni”.",
       "cueExample": "Na przykład: „{example}”.",
       "minimalLabel": "Wersja minimum",
-      "minimalLabelHelp": "Co zrobisz w dzień, w którym nie masz siły na całość? Dwie minuty wystarczą."
+      "minimalLabelHelp": "Co zrobisz w dzień, w którym nie masz siły na całość? Dwie minuty wystarczą.",
+      "auto": "Zaliczaj automatycznie",
+      "autoHelp": "Nawyk zaliczy się sam z tego, co już zapisujesz. To, co zaznaczysz ręcznie, zawsze ma pierwszeństwo.",
+      "sleepHours": "Co najmniej godzin",
+      "sleepHoursInvalid": "Podaj liczbę godzin od 1 do 14."
+    },
+    "auto": {
+      "none": "Nie, zaznaczam ręcznie",
+      "workout": "Po ukończonym treningu",
+      "sleep": "Gdy sen z check-inu jest dość długi"
     }
   },
   "library": {

@@ -27,7 +27,8 @@ export function useHabitActions() {
   }
 
   async function save(id: string, habit: Omit<HabitInput, 'effectiveFrom'>) {
-    const body = { ...habit, archived: habit.archived ?? false, effectiveFrom: today.currentDate() }
+    // The fields with a default in the contract are required in the generated type; say them out loud.
+    const body = { ...habit, archived: habit.archived ?? false, auto: habit.auto ?? null, effectiveFrom: today.currentDate() }
     const saved = await unwrap(api.PUT('/api/v1/habits/{id}', { params: { path: { id } }, body }))
     await refresh()
     return saved

@@ -226,3 +226,22 @@ test('body weight is kept per day and shown with its trend', async ({ page }) =>
   await expect(entry('82,9')).toBeVisible()
   await expect(entry('82,1')).toHaveCount(0)
 })
+
+test('a habit kept by training needs no tick: today\'s workouts already keep it', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/habits/library')
+  const strength = page.getByRole('listitem').filter({ hasText: 'Trening siłowy' }).first()
+  await strength.getByRole('link', { name: 'Dodaj' }).click()
+  await expect(page).toHaveURL(/\/habits\/new\?template=strength-training$/)
+
+  // The library entry comes set to be kept by a finished workout.
+  await expect(page.getByLabel('Zaliczaj automatycznie')).toContainText('Po ukończonym treningu')
+  await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
+  await expect(page).toHaveURL(/\/$/)
+
+  // Two workouts were finished today; nothing has to be ticked.
+  const row = page.getByRole('listitem').filter({ hasText: 'Trening siłowy' })
+  await expect(row.getByText('Zaliczone automatycznie')).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Zaliczone automatycznie: Trening siłowy' })).toHaveAttribute('aria-pressed', 'true')
+  await page.screenshot({ path: 'test-results/screens/today-auto-habit.png', fullPage: true })
+})

@@ -34,7 +34,7 @@ function item(overrides: Partial<TodayHabit['habit']> = {}, stats: Partial<Today
 describe('withLocalLog', () => {
   it('shows the log the server will store', () => {
     const logged = withLocalLog(item(), DAY, { value: 2.5 }, NOW)
-    expect(logged.log).toEqual({ habitId: '0193c1d2-0000-7000-8000-000000000001', date: DAY, status: 'done', value: 2.5, updatedAt: '2026-12-16T10:00:00.000Z' })
+    expect(logged.log).toEqual({ habitId: '0193c1d2-0000-7000-8000-000000000001', date: DAY, status: 'done', value: 2.5, auto: false, updatedAt: '2026-12-16T10:00:00.000Z' })
   })
 
   it('counts a newly kept day into the numbers of a daily habit', () => {
