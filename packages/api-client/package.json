@@ -1,0 +1,22 @@
+{
+  "name": "@baseline/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed client of the Baseline API, generated from its OpenAPI document. Used by the web app and, later, the mobile app",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../apps/api/openapi/openapi.json -o src/schema.d.ts",
+    "typecheck": "tsc --noEmit",
+    "check": "openapi-typescript ../../apps/api/openapi/openapi.json -o src/schema.d.ts --check && pnpm typecheck"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3"
+  }
+}
