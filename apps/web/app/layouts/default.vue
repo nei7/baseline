@@ -1,0 +1,111 @@
+<script setup lang="ts">
+/**
+ * The shell of the app for a logged-in person: a sidebar on a wide screen, a tab bar at the
+ * bottom on a phone, where the thumb is.
+ */
+const { t } = useI18n()
+const route = useRoute()
+const session = useSessionStore()
+
+const items = computed(() => [
+  { label: t('nav.today'), icon: 'i-lucide-sun', to: '/' },
+  { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }
+])
+
+const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
+</script>
+
+<template>
+  <div class="min-h-dvh lg:flex">
+    <aside class="hidden border-r border-default lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col">
+      <NuxtLink
+        to="/"
+        class="flex h-16 items-center gap-2.5 px-5"
+      >
+        <AppLogo class="size-7" />
+        <span class="font-semibold tracking-tight text-highlighted">{{ t('app.name') }}</span>
+      </NuxtLink>
+
+      <nav
+        :aria-label="t('nav.main')"
+        class="flex-1 overflow-y-auto px-3 py-2"
+      >
+        <UNavigationMenu
+          orientation="vertical"
+          :items="items"
+        />
+      </nav>
+
+      <div class="grid gap-1 border-t border-default p-3">
+        <UButton
+          to="/help"
+          :label="t('nav.help')"
+          icon="i-lucide-life-buoy"
+          color="neutral"
+          variant="ghost"
+          class="justify-start"
+        />
+        <p
+          v-if="session.me"
+          class="truncate px-2.5 py-1 text-sm text-muted"
+        >
+          {{ session.me.profile?.displayName ?? session.me.user.name }}
+        </p>
+      </div>
+    </aside>
+
+    <div class="min-w-0 flex-1">
+      <UAlert
+        v-if="session.stale"
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-wifi-off"
+        :title="t('errors.offlineTitle')"
+        :description="t('errors.network')"
+        class="rounded-none"
+      />
+      <!-- The bottom padding keeps the last element clear of the tab bar on a phone. -->
+      <main class="mx-auto w-full max-w-3xl px-4 pt-6 pb-28 sm:px-6 lg:pt-10 lg:pb-12">
+        <slot />
+      </main>
+    </div>
+
+    <nav
+      :aria-label="t('nav.main')"
+      class="fixed inset-x-0 bottom-0 z-40 border-t border-default bg-default/90 pb-safe backdrop-blur lg:hidden"
+    >
+      <ul class="mx-auto flex max-w-3xl">
+        <li
+          v-for="item in items"
+          :key="item.to"
+          class="flex-1"
+        >
+          <NuxtLink
+            :to="item.to"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
+            class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium"
+            :class="isActive(item.to) ? 'text-primary' : 'text-muted'"
+          >
+            <UIcon
+              :name="item.icon"
+              class="size-5.5"
+            />
+            {{ item.label }}
+          </NuxtLink>
+        </li>
+        <li class="flex-1">
+          <NuxtLink
+            to="/help"
+            class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted"
+          >
+            <UIcon
+              name="i-lucide-life-buoy"
+              class="size-5.5"
+            />
+            {{ t('nav.helpShort') }}
+          </NuxtLink>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</template>

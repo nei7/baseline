@@ -1,0 +1,21 @@
+/**
+ * Reads a number the way a person in Poland types it: with a comma or a dot as the decimal
+ * separator, and with spaces between thousands. The numeric keypad of a phone gives a comma, a
+ * desktop keyboard usually a dot; both must work in every field of the app.
+ *
+ * Returns null for an empty field and NaN for text that is not a number, so a form can tell
+ * "nothing entered" from "entered wrongly".
+ */
+export function parseDecimal(input: string | number | null | undefined): number | null {
+  if (input === null || input === undefined) return null
+  if (typeof input === 'number') return input
+  const text = input.replace(/\s/g, '').replace(',', '.')
+  if (text === '') return null
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : Number.NaN
+}
+
+/** A number as text for an input field: a comma as the separator, no trailing zeros. */
+export function formatDecimal(value: number | null | undefined, maxFractionDigits = 2): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return ''
+  return value.toLocaleString('pl-PL', { maximumFractionDigits: maxFractionDigits, useGrouping: false })
+}

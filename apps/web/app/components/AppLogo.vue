@@ -1,0 +1,45 @@
+<template>
+  <!-- Three bars rising from a line: the line is the baseline, the bars are the days. -->
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 100 100"
+    aria-hidden="true"
+  >
+    <rect
+      width="100"
+      height="100"
+      rx="22"
+      class="fill-primary-700"
+    />
+    <g fill="#fff">
+      <rect
+        x="20"
+        y="74"
+        width="60"
+        height="6"
+        rx="3"
+      />
+      <rect
+        x="24"
+        y="50"
+        width="12"
+        height="18"
+        rx="3.5"
+      />
+      <rect
+        x="44"
+        y="38"
+        width="12"
+        height="30"
+        rx="3.5"
+      />
+      <rect
+        x="64"
+        y="24"
+        width="12"
+        height="44"
+        rx="3.5"
+      />
+    </g>
+  </svg>
+</template>

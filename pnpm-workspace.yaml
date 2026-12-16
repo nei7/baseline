@@ -1,6 +1,13 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 
+# Dependencies whose install scripts may run. esbuild needs its binary (tsx and drizzle-kit use it);
+# the others ship prebuilt binaries and do not need theirs.
 allowBuilds:
+  '@parcel/watcher': false
+  '@tailwindcss/oxide': false
   esbuild: true
+  unrs-resolver: false
+  vue-demi: false

@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* No web font: the app uses the system font of the device. It is already there when the app
+   opens without a connection, it renders Polish letters well everywhere, and on a phone it makes
+   the app look like it belongs there. */
+
+@layer theme {
+  :root,
+  .light {
+    --ui-radius: 0.625rem;
+
+    /* The four areas: a categorical palette validated for colour-blind safety in this order. */
+    --area-strength: #f47230;
+    --area-nutrition: #00b894;
+    --area-mind: #257de0;
+    --area-organisation: #f2a600;
+  }
+
+  .dark {
+    --ui-bg: var(--ui-color-neutral-950);
+
+    /* The same four hues, stepped for the dark surface (not an automatic flip). */
+    --area-strength: #e76624;
+    --area-nutrition: #00a888;
+    --area-mind: #338ced;
+    --area-organisation: #d28e05;
+  }
+}
+
+@layer base {
+  html {
+    /* Tapping a button on a phone should not flash a grey rectangle over it. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    /* The app fills the screen of a phone; these keep it clear of the notch and the home bar. */
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    overscroll-behavior-y: none;
+  }
+
+  /* iOS zooms the page when a focused field has text smaller than 16px. */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}

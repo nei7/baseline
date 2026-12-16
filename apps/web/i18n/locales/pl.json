@@ -1,0 +1,195 @@
+{
+  "app": {
+    "name": "Baseline",
+    "tagline": "Twój punkt wyjścia. Każdego dnia."
+  },
+  "common": {
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "copied": "Skopiowano",
+    "retry": "Spróbuj ponownie",
+    "loading": "Wczytuję…",
+    "optional": "opcjonalnie"
+  },
+  "nav": {
+    "today": "Dziś",
+    "settings": "Ustawienia",
+    "help": "Pomoc w kryzysie",
+    "signOut": "Wyloguj się",
+    "main": "Główna nawigacja",
+    "helpShort": "Pomoc"
+  },
+  "errors": {
+    "validation_error": "Sprawdź zaznaczone pola i spróbuj jeszcze raz.",
+    "unauthorized": "Sesja wygasła. Zaloguj się ponownie.",
+    "forbidden": "Nie masz do tego dostępu.",
+    "not_found": "Nie ma tu tego, czego szukasz.",
+    "conflict": "Ta zmiana koliduje z obecnym stanem. Odśwież stronę i spróbuj ponownie.",
+    "rate_limited": "Za dużo prób. Odczekaj chwilę i spróbuj ponownie.",
+    "unavailable": "Usługa jest chwilowo niedostępna. Spróbuj za moment.",
+    "internal_error": "Coś poszło nie tak po naszej stronie. Spróbuj ponownie.",
+    "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
+    "unknown": "Coś poszło nie tak. Spróbuj ponownie.",
+    "pageTitle": "Coś poszło nie tak",
+    "offlineTitle": "Brak połączenia",
+    "offlineBody": "Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj ponownie.",
+    "notFoundTitle": "Nie ma takiej strony",
+    "notFoundBody": "Ten adres nie prowadzi do niczego w Baseline.",
+    "goHome": "Wróć na początek"
+  },
+  "auth": {
+    "login": {
+      "title": "Zaloguj się",
+      "subtitle": "Wróć do swojego dnia.",
+      "email": "E-mail",
+      "password": "Hasło",
+      "submit": "Zaloguj się",
+      "invalid": "Nieprawidłowy e-mail lub hasło.",
+      "noAccount": "Baseline działa na zaproszenia. Jeśli nie masz konta, poproś o link osobę, która już z niego korzysta."
+    },
+    "register": {
+      "title": "Załóż konto",
+      "subtitle": "Masz zaproszenie. Zostało kilka pól.",
+      "name": "Imię",
+      "nameHint": "Tak będziemy się do Ciebie zwracać.",
+      "email": "E-mail",
+      "emailLocked": "To zaproszenie jest przypisane do tego adresu.",
+      "password": "Hasło",
+      "passwordHint": "Co najmniej {min} znaków.",
+      "submit": "Załóż konto",
+      "checking": "Sprawdzam zaproszenie…",
+      "invalidTitle": "To zaproszenie nie działa",
+      "invalidBody": "Link mógł wygasnąć albo został już użyty. Poproś o nowy.",
+      "missingTitle": "Potrzebujesz zaproszenia",
+      "missingBody": "Konto w Baseline można założyć tylko z linku od osoby, która już z niego korzysta.",
+      "toLogin": "Mam już konto",
+      "emailTaken": "Konto z tym adresem już istnieje. Zaloguj się.",
+      "inviteRefused": "Zaproszenie nie zostało przyjęte. Sprawdź, czy podajesz adres, dla którego je wystawiono.",
+      "passwordTooShort": "Hasło jest za krótkie. Potrzeba co najmniej {min} znaków."
+    }
+  },
+  "onboarding": {
+    "title": "Ustawmy podstawy",
+    "subtitle": "To zajmie minutę. Wszystko zmienisz później w ustawieniach.",
+    "submit": "Zaczynamy",
+    "done": "Gotowe. Pierwsze punkty masz już na koncie."
+  },
+  "profile": {
+    "displayName": "Imię",
+    "displayNameHint": "Tak będziemy się do Ciebie zwracać.",
+    "timeZone": "Strefa czasowa",
+    "timeZoneHint": "Według niej liczymy, który dzień jest dziś.",
+    "dayStartHour": "Początek doby",
+    "dayStartHourHint": "Jeśli chodzisz spać po północy, ustaw późniejszą godzinę. Wpis z 1:30 trafi wtedy do poprzedniego dnia.",
+    "dayStartOption": "{hour}:00",
+    "body": "O Tobie",
+    "bodyHint": "Potrzebne dopiero do wyliczenia zapotrzebowania. Możesz uzupełnić później.",
+    "sex": "Płeć",
+    "sexFemale": "Kobieta",
+    "sexMale": "Mężczyzna",
+    "sexUnset": "Nie podaję",
+    "birthDate": "Data urodzenia",
+    "heightCm": "Wzrost",
+    "heightUnit": "cm",
+    "saved": "Zapisano profil."
+  },
+  "today": {
+    "title": "Dziś",
+    "morning": "Dzień dobry, {name}",
+    "afternoon": "Cześć, {name}",
+    "evening": "Dobry wieczór, {name}",
+    "night": "Jeszcze nie śpisz, {name}?",
+    "emptyTitle": "Tu będzie Twój dzień",
+    "emptyBody": "Nawyki, trening, posiłki i zadania pojawią się na tym ekranie, gdy tylko będą gotowe. Fundament już stoi.",
+    "nextUp": "Co dalej",
+    "roadmap": {
+      "habits": "Nawyki i szybki check-in nastroju",
+      "training": "Plany treningowe i logowanie serii",
+      "journal": "Dziennik i kwestionariusze",
+      "nutrition": "Posiłki, kalorie i makro",
+      "planner": "Kalendarz i zadania",
+      "assistant": "Asystent AI"
+    }
+  },
+  "progress": {
+    "levelLabel": "Poziom",
+    "toNext": "{xp} XP do poziomu {level}",
+    "total": "{xp} XP łącznie",
+    "areasTitle": "Obszary",
+    "areaLevel": "poz. {level}"
+  },
+  "areas": {
+    "strength": "Siła",
+    "nutrition": "Odżywianie",
+    "mind": "Głowa",
+    "organisation": "Organizacja"
+  },
+  "settings": {
+    "title": "Ustawienia",
+    "profile": "Profil",
+    "profileHint": "Imię, strefa czasowa i podstawowe dane.",
+    "appearance": "Wygląd",
+    "appearanceHint": "Jasny, ciemny albo zgodny z ustawieniami urządzenia.",
+    "theme": "Motyw",
+    "account": "Konto",
+    "signedInAs": "Zalogowano jako {email}",
+    "version": "Wersja {version}",
+    "install": "Zainstaluj aplikację",
+    "installHint": "Baseline zainstalowany na ekranie głównym otwiera się jak zwykła aplikacja i działa pewniej bez zasięgu."
+  },
+  "invites": {
+    "title": "Zaproszenia",
+    "hint": "Konto w Baseline można założyć tylko z zaproszenia. Link działa raz.",
+    "create": "Nowe zaproszenie",
+    "createTitle": "Nowe zaproszenie",
+    "email": "E-mail osoby",
+    "emailHint": "Jeśli go podasz, link zadziała tylko dla tego adresu.",
+    "note": "Notatka dla siebie",
+    "notePlaceholder": "np. dla Oli",
+    "validDays": "Ważność",
+    "validDaysOption": "{n} dzień | {n} dni | {n} dni",
+    "submit": "Utwórz link",
+    "createdTitle": "Link gotowy",
+    "createdBody": "Skopiuj go teraz i wyślij tej osobie. Ze względów bezpieczeństwa nie pokażemy go drugi raz.",
+    "copyLink": "Kopiuj link",
+    "empty": "Nie masz jeszcze żadnych zaproszeń.",
+    "state": {
+      "open": "Czeka",
+      "used": "Wykorzystane",
+      "expired": "Wygasło"
+    },
+    "anyone": "Dla dowolnego adresu",
+    "expires": "Ważne do {date}",
+    "expired": "Wygasło {date}",
+    "used": "Wykorzystane {date}",
+    "revoke": "Usuń zaproszenie",
+    "revoked": "Zaproszenie usunięte."
+  },
+  "help": {
+    "title": "Pomoc w kryzysie",
+    "lead": "Jeśli jest Ci teraz bardzo ciężko, nie musisz mierzyć się z tym w pojedynkę. Te linie są bezpłatne i działają całą dobę.",
+    "emergencyTitle": "Zagrożenie życia",
+    "emergencyBody": "Jeśli Ty albo ktoś obok jest w bezpośrednim niebezpieczeństwie, zadzwoń pod numer alarmowy.",
+    "call": "Zadzwoń {number}",
+    "openSite": "Otwórz stronę",
+    "lines": {
+      "adults116123": {
+        "name": "Telefon wsparcia dla dorosłych",
+        "description": "Rozmowa z psychologiem. Można też napisać na czacie."
+      },
+      "itaka": {
+        "name": "Centrum Wsparcia dla osób dorosłych w kryzysie psychicznym",
+        "description": "Rozmowa z psychologiem, także czat i e-mail."
+      }
+    },
+    "alwaysOn": "całą dobę, bezpłatnie",
+    "note": "Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Jeśli gorszy czas trwa dłużej, porozmawiaj ze specjalistą.",
+    "verified": "Numery sprawdzone {date}."
+  },
+  "pwa": {
+    "updateTitle": "Jest nowa wersja",
+    "updateBody": "Odśwież, żeby z niej korzystać.",
+    "updateAction": "Odśwież"
+  }
+}
