@@ -8,7 +8,7 @@
  * is forgiving for the same reason: one missed day in a row does not break it, two do.
  */
 import { type LocalDate, addDays, diffDays, isoWeekday, startOfIsoWeek } from '../dates'
-import type { HabitKind, HabitLogInput, HabitLogStatus, HabitSchedule, HabitStats } from '../schemas/habits'
+import type { HabitAuto, HabitKind, HabitLogInput, HabitLogStatus, HabitSchedule, HabitStats } from '../schemas/habits'
 
 /** A schedule and the day it came into force. A habit keeps every version it ever had. */
 export interface ScheduleVersion {
@@ -35,6 +35,22 @@ export function versionOn(versions: readonly ScheduleVersion[], date: LocalDate)
 /** Whether the schedule expects the habit on this day. A times-per-week habit may be done on any day. */
 export function isDueOn(schedule: HabitSchedule, date: LocalDate): boolean {
   return schedule.type === 'weekdays' ? schedule.days.includes(isoWeekday(date)) : true
+}
+
+/** What the rest of the app recorded on a day, as far as habits care. */
+export interface DayFacts {
+  /** Workouts finished with at least one set done. */
+  workouts: number
+  /** Sleep reported in the check-in of the day. */
+  sleepHours: number | null
+}
+
+export const NO_FACTS: DayFacts = { workouts: 0, sleepHours: null }
+
+/** Whether what was recorded on a day keeps a habit that is kept by itself. */
+export function keptByFacts(auto: HabitAuto, facts: DayFacts): boolean {
+  if (auto.type === 'workout') return facts.workouts > 0
+  return facts.sleepHours !== null && facts.sleepHours >= auto.hours
 }
 
 /** A log that counts: the target was met, or the minimal version was done. */

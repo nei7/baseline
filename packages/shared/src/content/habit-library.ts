@@ -9,7 +9,7 @@
  *  - nothing here promises an outcome or replaces treatment
  */
 import type { Area } from '../domain/xp'
-import type { HabitKind, HabitSchedule } from '../schemas/habits'
+import type { HabitAuto, HabitKind, HabitSchedule } from '../schemas/habits'
 
 /** A text in every language the app speaks. English comes with the English interface. */
 export interface Localised {
@@ -37,6 +37,8 @@ export interface HabitTemplate {
   target: number | null
   minimalTarget: number | null
   schedule: HabitSchedule
+  /** Kept by itself from what is recorded elsewhere in the app, when the template says so. */
+  auto?: HabitAuto
   name: Localised
   /** What the research found, in one or two plain sentences. */
   why: Localised
@@ -66,6 +68,8 @@ export const HABIT_LIBRARY: readonly HabitTemplate[] = [
     target: null,
     minimalTarget: null,
     schedule: { type: 'timesPerWeek', times: 3 },
+    // A finished workout keeps it: nobody should tick "I trained" after logging the training.
+    auto: { type: 'workout' },
     name: { pl: 'Trening siłowy' },
     why: {
       pl: 'W metaanalizie 33 badań z randomizacją trening oporowy wyraźnie zmniejszał objawy depresji, niezależnie od tego, ile siły przybyło. W nowszym przeglądzie należał do najskuteczniejszych form ruchu.'

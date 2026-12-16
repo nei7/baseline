@@ -36,6 +36,17 @@ export const HabitScheduleSchema = z
   .meta({ id: 'HabitSchedule' })
 export type HabitSchedule = z.infer<typeof HabitScheduleSchema>
 
+/**
+ * A habit that something recorded elsewhere in the app keeps, so nothing is ticked twice.
+ * workout  a workout finished that day, with at least one set done
+ * sleep    the check-in of the day reports at least `hours` of sleep
+ * What the person logs by hand for a day always has the last word.
+ */
+export const HabitAutoSchema = z
+  .discriminatedUnion('type', [z.object({ type: z.literal('workout') }), z.object({ type: z.literal('sleep'), hours: z.number().min(1).max(14) })])
+  .meta({ id: 'HabitAuto' })
+export type HabitAuto = z.infer<typeof HabitAutoSchema>
+
 const habitFields = {
   name: z.string().trim().min(1).max(80),
   kind: HabitKindSchema,
@@ -59,6 +70,8 @@ export const HabitSchema = z
   .object({
     id: IdSchema,
     ...habitFields,
+    /** What keeps the habit by itself; null for a habit that is only ticked by hand. */
+    auto: orNull(HabitAutoSchema),
     startDate: LocalDateSchema,
     position: z.number().int(),
     archivedAt: InstantSchema.nullable(),
@@ -88,6 +101,8 @@ export function habitTargetProblem(habit: { kind: HabitKind, unit: string | null
 export const HabitInputSchema = z
   .object({
     ...habitFields,
+    /** Only a yes/no habit can be kept by itself. */
+    auto: orNull(HabitAutoSchema).default(null),
     archived: z.boolean().default(false),
     position: z.number().int().min(0).max(10_000).optional(),
     /**
@@ -99,6 +114,7 @@ export const HabitInputSchema = z
   .superRefine((habit, context) => {
     const problem = habitTargetProblem(habit)
     if (problem) context.addIssue({ code: 'custom', path: [problem.path], message: problem.message })
+    if (habit.auto !== null && habit.kind !== 'boolean') context.addIssue({ code: 'custom', path: ['auto'], message: 'Only a yes/no habit can be kept automatically' })
   })
   .meta({ id: 'HabitInput' })
 export type HabitInput = z.input<typeof HabitInputSchema>
@@ -122,6 +138,8 @@ export const HabitLogSchema = z
     date: LocalDateSchema,
     status: HabitLogStatusSchema,
     value: z.number().nullable(),
+    /** true: nothing was logged by hand; the habit is kept by what was recorded elsewhere. */
+    auto: z.boolean(),
     updatedAt: InstantSchema
   })
   .meta({ id: 'HabitLog' })

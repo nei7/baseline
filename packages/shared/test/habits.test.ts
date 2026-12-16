@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays } from '../src/dates'
-import { type HabitHistory, type ScheduleVersion, habitStats, isDueOn, resolveLog, versionOn } from '../src/domain/habits'
+import { type HabitHistory, NO_FACTS, type ScheduleVersion, habitStats, isDueOn, keptByFacts, resolveLog, versionOn } from '../src/domain/habits'
 import { type HabitLogStatus, type HabitSchedule, HabitInputSchema, HabitLogInputSchema, HabitScheduleSchema, habitTargetProblem } from '../src/schemas/habits'
 
 // 2026-12-14 is a Monday.
@@ -275,5 +275,19 @@ describe('schemas', () => {
     expect(HabitLogInputSchema.safeParse({ value: 0 }).success).toBe(true)
     expect(HabitLogInputSchema.safeParse({ status: 'skipped' }).success).toBe(true)
     expect(HabitLogInputSchema.safeParse({ status: 'partial' }).success).toBe(false)
+  })
+})
+
+describe('keptByFacts', () => {
+  it('keeps a workout habit on a day with a finished workout', () => {
+    expect(keptByFacts({ type: 'workout' }, { workouts: 1, sleepHours: null })).toBe(true)
+    expect(keptByFacts({ type: 'workout' }, NO_FACTS)).toBe(false)
+  })
+
+  it('keeps a sleep habit when the check-in reports enough sleep', () => {
+    expect(keptByFacts({ type: 'sleep', hours: 7 }, { workouts: 0, sleepHours: 7 })).toBe(true)
+    expect(keptByFacts({ type: 'sleep', hours: 7 }, { workouts: 0, sleepHours: 6.5 })).toBe(false)
+    // No check-in is not a bad night: there is simply nothing to go by.
+    expect(keptByFacts({ type: 'sleep', hours: 7 }, NO_FACTS)).toBe(false)
   })
 })
