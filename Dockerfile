@@ -26,7 +26,21 @@ COPY apps/web apps/web
 RUN pnpm install --offline --frozen-lockfile --filter @baseline/web...
 RUN pnpm --filter @baseline/web build
 
+# ---- backups: the database tools and the two scripts (the `backup` service in compose.yaml) --
+#   docker build --target backup -t baseline-backup .
+FROM postgres:18-alpine AS backup
+
+COPY scripts/backup-db.sh scripts/restore-db.sh /usr/local/bin/
+# A new volume mounted here takes this owner, so the service can write without being root.
+RUN mkdir -p /backups && chown postgres:postgres /backups
+
+USER postgres
+ENV BACKUP_DIR=/backups
+ENTRYPOINT ["backup-db.sh"]
+CMD ["--watch"]
+
 # ---- what runs: the API with production dependencies, and those static files ---------------
+# The last stage, so a build without --target gives the app.
 FROM base
 
 ENV NODE_ENV=production \

@@ -55,6 +55,42 @@ services:
         max-size: 10m
         max-file: '3'
 
+  # Once a day: the whole database into one file on the `backups` volume, read back to make sure
+  # it can be restored; a month of them is kept. The container turns unhealthy when two days pass
+  # without a backup. The files are on the same machine as the database, so copy them elsewhere
+  # as well (README, "Kopie zapasowe").
+  backup:
+    build:
+      context: .
+      target: backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # The PG* variables of libpq: the password never appears on a command line.
+      PGHOST: postgres
+      PGUSER: baseline
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGDATABASE: baseline
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - backups:/backups
+    healthcheck:
+      test: ['CMD', 'backup-db.sh', '--check']
+      interval: 10m
+      timeout: 10s
+      start_period: 5m
+      retries: 1
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
 volumes:
   data:
   postgres:
+  backups:

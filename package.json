@@ -22,6 +22,8 @@
     "db:down": "scripts/dev-db.sh down",
     "db:reset": "scripts/dev-db.sh reset",
     "db:psql": "scripts/dev-db.sh psql",
+    "db:backup": "DATABASE_URL=\"${DATABASE_URL:-postgres://baseline@127.0.0.1:5433/baseline}\" scripts/backup-db.sh",
+    "db:restore": "DATABASE_URL=\"${DATABASE_URL:-postgres://baseline@127.0.0.1:5433/baseline}\" scripts/restore-db.sh",
     "db:generate": "pnpm --filter @baseline/api db:generate",
     "db:migrate": "pnpm --filter @baseline/api db:migrate",
     "user:create": "pnpm --filter @baseline/api user:create"

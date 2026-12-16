@@ -6,7 +6,12 @@ Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Str
 
 ## Stan
 
-Gotowy jest fundament (etap 0): logowanie na zaproszenie, profil i onboarding, księga aktywności z poziomami, powłoka aplikacji na telefon i komputer, instalacja jako PWA. Kolejne etapy: nawyki i check-in, trening, dziennik i samopoczucie, żywienie, kalendarz i zadania, asystent AI, postępy.
+Gotowe:
+
+- **Fundament (etap 0):** logowanie na zaproszenie, profil i onboarding, księga aktywności z poziomami, powłoka aplikacji na telefon i komputer, instalacja jako PWA.
+- **Dziś, nawyki, check-in (etap 1):** nawyki z harmonogramem, intencją i wersją minimum, biblioteka nawyków ze źródłami i oceną siły dowodów, spójność i wybaczająca seria, check-in nastroju, tryb gorszego dnia, praca bez połączenia z kolejką zmian na urządzeniu, kopie zapasowe bazy.
+
+Kolejne etapy: trening, dziennik i samopoczucie, żywienie, kalendarz i zadania, asystent AI, postępy.
 
 ## Budowa
 
@@ -45,6 +50,8 @@ Na telefonie funkcje PWA (instalacja, aparat, blokada wygaszania ekranu) wymagaj
 | `pnpm e2e` | buduje aplikację i przechodzi ją w przeglądarce |
 | `pnpm contract` | eksportuje `openapi.json` i odświeża typy klienta |
 | `pnpm db:up` / `db:down` / `db:reset` / `db:psql` | lokalna baza |
+| `pnpm db:backup` | kopia lokalnej bazy do `.data/backups` |
+| `pnpm db:restore <plik>` | odtworzenie kopii do pustej bazy |
 | `pnpm db:generate` | nowa migracja SQL ze zmian w schemacie |
 | `pnpm user:create` | konto bez zaproszenia (dla pierwszej osoby) |
 
@@ -52,13 +59,41 @@ Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po za
 
 ## Wdrożenie
 
-`compose.yaml` jest przygotowany jako zasób „Docker Compose" w Coolify: usługa `app` (API i aplikacja na porcie 8787) oraz `postgres`. Wymagane zmienne: `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`. Serwer sam stosuje migracje przy starcie. Pierwsze konto tworzy się w kontenerze `app`:
+`compose.yaml` jest przygotowany jako zasób „Docker Compose" w Coolify: usługa `app` (API i aplikacja na porcie 8787), `postgres` oraz `backup`. Wymagane zmienne: `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`. Serwer sam stosuje migracje przy starcie. Pierwsze konto tworzy się w kontenerze `app`:
 
 ```sh
 node_modules/.bin/tsx scripts/create-user.ts
 ```
 
-Obraz nie był jeszcze budowany na tej maszynie (brak Dockera); ta sama topologia, czyli API serwujące zbudowaną aplikację, jest sprawdzana przez testy end-to-end.
+Obrazy nie były jeszcze budowane na tej maszynie (brak Dockera). Ta sama topologia, czyli API serwujące zbudowaną aplikację, jest sprawdzana przez testy end-to-end, a skrypty kopii przez testy API, także pod powłoką i narzędziami BusyBox, których używa obraz Alpine.
+
+## Kopie zapasowe
+
+Usługa `backup` raz na dobę zapisuje całą bazę do jednego pliku na wolumenie `backups`. Każdy plik jest od razu odczytywany w całości, bo kopia, której nie da się odczytać, nie jest kopią. Pliki starsze niż 30 dni są usuwane, ale siedem najnowszych zostaje zawsze. Gdy przez dwie doby nie powstanie żadna kopia, kontener przechodzi w stan `unhealthy`.
+
+Na razie wszystko, co wpisujesz, jest w bazie. Gdy dojdą pliki (zdjęcia), kopia obejmie także wolumen `data`.
+
+**Kopie leżą na tym samym serwerze co baza.** Chronią przed błędem w danych i nieudaną migracją, nie przed utratą serwera. Pobieraj je także poza serwer:
+
+```sh
+docker compose exec backup backup-db.sh            # kopia teraz, np. przed wdrożeniem wersji z migracją
+docker compose exec backup ls -l /backups          # lista kopii
+docker compose cp backup:/backups ./kopie-baseline # pobranie kopii z kontenera
+```
+
+Odtwarzanie nigdy niczego nie nadpisuje: kopia trafia do nowej, pustej bazy, a potem bazy zamieniają się nazwami. Dotychczasowa zostaje jako `baseline_stara`, dopóki jej nie usuniesz.
+
+```sh
+docker compose stop app
+docker compose exec postgres createdb -U baseline baseline_odtworzona
+docker compose exec -e PGDATABASE=baseline_odtworzona backup restore-db.sh /backups/baseline-RRRRMMDDTGGMMSSZ.dump
+docker compose exec postgres psql -U baseline -d postgres \
+  -c 'alter database baseline rename to baseline_stara' \
+  -c 'alter database baseline_odtworzona rename to baseline'
+docker compose start app
+```
+
+Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej bazy, np. po `pnpm db:reset`).
 
 ## Konwencje
 

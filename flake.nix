@@ -43,6 +43,12 @@
               export PLAYWRIGHT_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
               export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
               export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
+            ''
+            # The shell and tools of the Alpine image in which scripts/backup-db.sh runs on the
+            # server. Not on PATH, where they would replace the usual tools: the backup tests put
+            # them in front for the script alone.
+            + pkgs.lib.optionalString pkgs.stdenv.isLinux ''
+              export BASELINE_BUSYBOX_BIN="${pkgs.busybox}/bin"
             '';
           };
         }
