@@ -11,7 +11,9 @@ Gotowe:
 - **Fundament (etap 0):** logowanie na zaproszenie, profil i onboarding, księga aktywności z poziomami, powłoka aplikacji na telefon i komputer, instalacja jako PWA.
 - **Dziś, nawyki, check-in (etap 1):** nawyki z harmonogramem, intencją i wersją minimum, biblioteka nawyków ze źródłami i oceną siły dowodów, spójność i wybaczająca seria, check-in nastroju, tryb gorszego dnia, praca bez połączenia z kolejką zmian na urządzeniu, kopie zapasowe bazy.
 
-Kolejne etapy: trening, dziennik i samopoczucie, żywienie, kalendarz i zadania, asystent AI, postępy.
+- **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą) i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
+
+Kolejne etapy: dziennik i samopoczucie, żywienie, kalendarz i zadania, asystent AI, postępy.
 
 ## Budowa
 
@@ -54,6 +56,7 @@ Na telefonie funkcje PWA (instalacja, aparat, blokada wygaszania ekranu) wymagaj
 | `pnpm db:restore <plik>` | odtworzenie kopii do pustej bazy |
 | `pnpm db:generate` | nowa migracja SQL ze zmian w schemacie |
 | `pnpm user:create` | konto bez zaproszenia (dla pierwszej osoby) |
+| `pnpm --filter @baseline/api catalog:exercises <plik>` | przebudowuje katalog ćwiczeń z pobranej bazy free-exercise-db |
 
 Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po zakończeniu.
 
@@ -94,6 +97,12 @@ docker compose start app
 ```
 
 Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej bazy, np. po `pnpm db:reset`).
+
+## Dane z zewnątrz
+
+| Dane | Źródło | Licencja | Jak używamy |
+|---|---|---|---|
+| Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |
 
 ## Konwencje
 
