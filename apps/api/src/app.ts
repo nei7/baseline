@@ -150,7 +150,9 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'progress', description: 'Experience points and levels' },
       { name: 'today', description: 'The first screen: a day in one answer, and its mode' },
       { name: 'habits', description: 'Habits, their schedule history and daily logs' },
-      { name: 'checkins', description: 'The daily check-in: mood, energy, stress, sleep' }
+      { name: 'checkins', description: 'The daily check-in: mood, energy, stress, sleep' },
+      { name: 'training', description: 'Strength training: exercises, plans, workouts and what is read back from them' },
+      { name: 'body', description: 'Body weight and circumferences' }
     ]
   })
 }

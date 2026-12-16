@@ -5,6 +5,7 @@
 import { resolve } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { seedExerciseCatalog } from '../training/catalog'
 import { db } from './client'
 
 const MIGRATIONS = resolve(import.meta.dirname, '../../drizzle')
@@ -18,5 +19,7 @@ export async function runMigrations(): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${MIGRATION_LOCK})`)
     await migrate(tx as unknown as typeof db, { migrationsFolder: MIGRATIONS })
+    // Data that ships with the code, kept in step with it the same way the schema is.
+    await seedExerciseCatalog(tx)
   })
 }

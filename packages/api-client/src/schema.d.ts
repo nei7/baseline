@@ -262,6 +262,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every exercise the person can use: the catalogue and their own */
+        get: operations["listExercises"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exercises/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create one of the person's own exercises or change it; the id is chosen by the client */
+        put: operations["putExercise"];
+        post?: never;
+        /** Remove one of the person's own exercises; answers the same whether or not there was one */
+        delete: operations["deleteExercise"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exercises/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sessions of one exercise, oldest first, and its bests */
+        get: operations["getExerciseProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The training plans of the person, with their days and exercises */
+        get: operations["listPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/programs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create a plan or replace it whole; the id is chosen by the client */
+        put: operations["putProgram"];
+        post?: never;
+        /** Remove a plan; answers the same whether or not there was one */
+        delete: operations["deleteProgram"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workouts between two days, newest first, each as one line */
+        get: operations["listWorkouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One workout with its exercises and sets */
+        get: operations["getWorkout"];
+        /** Save a workout as the device has it; a revision older than the stored one changes nothing */
+        put: operations["putWorkout"];
+        post?: never;
+        /** Remove a workout and the points it earned; answers the same whether or not there was one */
+        delete: operations["deleteWorkout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything a device needs to run a workout without a connection */
+        get: operations["getTrainingPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workouts, hard sets and work per muscle for the last weeks */
+        get: operations["getTrainingSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The values of one measurement between two days, in order of day */
+        get: operations["listMeasurements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurements/{metric}/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record a measurement of a day; sending it again replaces it */
+        put: operations["putMeasurement"];
+        post?: never;
+        /** Take back the measurement of a day; answers the same whether or not there was one */
+        delete: operations["deleteMeasurement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -503,6 +695,235 @@ export interface components {
             /** @enum {string} */
             status?: "done" | "minimal" | "skipped";
             value?: number | null;
+        };
+        ExerciseList: {
+            items: components["schemas"]["Exercise"][];
+        };
+        Exercise: {
+            id: string;
+            sourceKey: string | null;
+            name: string;
+            namePl: string | null;
+            /** @enum {string} */
+            category: "strength" | "powerlifting" | "olympic" | "strongman" | "plyometrics" | "stretching" | "cardio";
+            /** @enum {string} */
+            equipment: "barbell" | "dumbbell" | "machine" | "cable" | "bodyweight" | "kettlebell" | "ez_bar" | "bands" | "medicine_ball" | "exercise_ball" | "foam_roll" | "other";
+            /** @enum {string|null} */
+            mechanic: "compound" | "isolation" | null;
+            /** @enum {string} */
+            tracking: "weight_reps" | "bodyweight_reps" | "duration";
+            primaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            secondaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            custom: boolean;
+            archived: boolean;
+        };
+        ExerciseInput: {
+            name: string;
+            /** @enum {string} */
+            equipment: "barbell" | "dumbbell" | "machine" | "cable" | "bodyweight" | "kettlebell" | "ez_bar" | "bands" | "medicine_ball" | "exercise_ball" | "foam_roll" | "other";
+            /** @enum {string} */
+            tracking: "weight_reps" | "bodyweight_reps" | "duration";
+            primaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            secondaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+        };
+        Removed: {
+            id: string;
+        };
+        ExerciseProgress: {
+            exercise: components["schemas"]["Exercise"];
+            sessions: components["schemas"]["PastSession"][];
+            bests: components["schemas"]["Bests"];
+        };
+        PastSession: {
+            workoutId: string;
+            date: string;
+            sets: components["schemas"]["PastSet"][];
+            bests: components["schemas"]["Bests"];
+        };
+        PastSet: {
+            /** @enum {string} */
+            type: "warmup" | "working" | "drop" | "amrap";
+            weightKg: number | null;
+            reps: number | null;
+            rir: number | null;
+            durationSec: number | null;
+        };
+        Bests: {
+            weight: number | null;
+            e1rm: number | null;
+            volume: number | null;
+            reps: number | null;
+        };
+        ProgramList: {
+            items: components["schemas"]["Program"][];
+        };
+        Program: {
+            id: string;
+            name: string;
+            note: string | null;
+            active: boolean;
+            templateKey: string | null;
+            days: components["schemas"]["ProgramDay"][];
+            createdAt: string;
+            updatedAt: string;
+        };
+        ProgramDay: {
+            id: string;
+            name: string;
+            weekdays: number[];
+            exercises: components["schemas"]["ProgramExercise"][];
+        };
+        ProgramExercise: {
+            id: string;
+            exerciseId: string;
+            supersetGroup: number | null;
+            note: string | null;
+            sets: number;
+            repMin: number;
+            repMax: number;
+            targetRir: number | null;
+            restSec: number | null;
+            progression: components["schemas"]["Progression"];
+        };
+        Progression: {
+            /** @enum {string} */
+            type: "double" | "linear" | "none";
+            incrementKg: number;
+        };
+        ProgramInput: {
+            name: string;
+            note: string | null;
+            active: boolean;
+            templateKey: string | null;
+            days: components["schemas"]["ProgramDay"][];
+        };
+        WorkoutList: {
+            items: components["schemas"]["WorkoutSummary"][];
+        };
+        WorkoutSummary: {
+            id: string;
+            date: string;
+            name: string;
+            startedAt: string;
+            finishedAt: string | null;
+            exercises: number;
+            sets: number;
+            volumeKg: number;
+        };
+        Workout: {
+            id: string;
+            rev: number;
+            date: string;
+            name: string;
+            startedAt: string;
+            finishedAt: string | null;
+            programId: string | null;
+            programDayId: string | null;
+            bodyweightKg: number | null;
+            note: string | null;
+            exercises: components["schemas"]["WorkoutExercise"][];
+            updatedAt: string;
+        };
+        WorkoutExercise: {
+            id: string;
+            exerciseId: string;
+            supersetGroup: number | null;
+            note: string | null;
+            prescription: components["schemas"]["Prescription"] | null;
+            sets: components["schemas"]["WorkoutSet"][];
+        };
+        Prescription: {
+            sets: number;
+            repMin: number;
+            repMax: number;
+            targetRir: number | null;
+            restSec: number | null;
+            progression: components["schemas"]["Progression"];
+        };
+        WorkoutSet: {
+            id: string;
+            /** @enum {string} */
+            type: "warmup" | "working" | "drop" | "amrap";
+            weightKg: number | null;
+            reps: number | null;
+            rir: number | null;
+            durationSec: number | null;
+            completedAt: string | null;
+        };
+        WorkoutSaved: {
+            workout: components["schemas"]["Workout"];
+            xpGained: number;
+            progress: components["schemas"]["Progress"];
+            records: components["schemas"]["WorkoutRecord"][];
+        };
+        WorkoutRecord: {
+            exerciseId: string;
+            /** @enum {string} */
+            kind: "weight" | "e1rm" | "volume" | "reps";
+            value: number;
+            previous: number;
+        };
+        WorkoutInput: {
+            rev: number;
+            date: string;
+            name: string;
+            startedAt: string;
+            finishedAt: string | null;
+            programId: string | null;
+            programDayId: string | null;
+            bodyweightKg: number | null;
+            note: string | null;
+            exercises: components["schemas"]["WorkoutExercise"][];
+        };
+        TrainingPack: {
+            programs: components["schemas"]["Program"][];
+            activeWorkout: components["schemas"]["Workout"] | null;
+            history: components["schemas"]["ExerciseHistory"][];
+            bodyweightKg: number | null;
+            lastProgramDayId: string | null;
+            recent: components["schemas"]["WorkoutSummary"][];
+        };
+        ExerciseHistory: {
+            exerciseId: string;
+            sessions: components["schemas"]["PastSession"][];
+            bests: components["schemas"]["Bests"];
+        };
+        TrainingSummary: {
+            weeks: components["schemas"]["TrainingWeek"][];
+        };
+        TrainingWeek: {
+            weekStart: string;
+            workouts: number;
+            hardSets: number;
+            volumeKg: number;
+            muscles: {
+                /** @enum {string} */
+                muscle: "chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck";
+                sets: number;
+            }[];
+        };
+        MeasurementList: {
+            items: components["schemas"]["Measurement"][];
+        };
+        Measurement: {
+            /** @enum {string} */
+            metric: "weight" | "waist" | "hips" | "chest" | "thigh" | "arm";
+            date: string;
+            value: number;
+            updatedAt: string;
+        };
+        MeasurementSaved: {
+            measurement: components["schemas"]["Measurement"];
+            xpGained: number;
+            progress: components["schemas"]["Progress"];
+        };
+        MeasurementInput: {
+            value: number;
+        };
+        MeasurementRemoved: {
+            /** @enum {string} */
+            metric: "weight" | "waist" | "hips" | "chest" | "thigh" | "arm";
+            date: string;
         };
     };
     responses: never;
@@ -1451,6 +1872,880 @@ export interface operations {
             };
             /** @description No habit with this id */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listExercises: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exercises; the app keeps the list and searches it itself */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseInput"];
+            };
+        };
+        responses: {
+            /** @description The exercise as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to a catalogue exercise or to somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request changes how an exercise with sets is tracked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exercise is no longer offered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getExerciseProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sessions with their sets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseProgress"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No exercise with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plans, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramInput"];
+            };
+        };
+        responses: {
+            /** @description The plan as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Program"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to a plan of somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan was deleted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan is gone; workouts done from it stay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listWorkouts: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summaries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No workout with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutInput"];
+            };
+        };
+        responses: {
+            /** @description The workout as stored, the points earned, and the records of a finished workout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutSaved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to a workout of somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workout was deleted, or one of its ids is used by another workout */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workout is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTrainingPack: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plans, the workout in progress, and the last sessions of exercises used lately */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingPack"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTrainingSummary: {
+        parameters: {
+            query: {
+                date: string;
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per ISO week, oldest first, up to the week of `date` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingSummary"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMeasurements: {
+        parameters: {
+            query: {
+                metric: "weight" | "waist" | "hips" | "chest" | "thigh" | "arm";
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Weight in kilograms, circumferences in centimetres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putMeasurement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metric: "weight" | "waist" | "hips" | "chest" | "thigh" | "arm";
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasurementInput"];
+            };
+        };
+        responses: {
+            /** @description The measurement as saved, and the new level */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementSaved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteMeasurement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metric: "weight" | "waist" | "hips" | "chest" | "thigh" | "arm";
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The measurement is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementRemoved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

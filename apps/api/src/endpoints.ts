@@ -6,6 +6,8 @@
 import type { RouteConfig, RouteHandler } from '@hono/zod-openapi'
 import { checkInviteRoute, createInviteRoute, getMeRoute, listInvitesRoute, putProfileRoute, revokeInviteRoute } from './account/contract'
 import { checkInviteHandler, createInviteHandler, getMeHandler, listInvitesHandler, putProfileHandler, revokeInviteHandler } from './account/handlers'
+import { deleteMeasurementRoute, listMeasurementsRoute, putMeasurementRoute } from './body/contract'
+import { deleteMeasurementHandler, listMeasurementsHandler, putMeasurementHandler } from './body/handlers'
 import type { AppEnv } from './context'
 import { deleteHabitLogRoute, deleteHabitRoute, getHabitHistoryRoute, listHabitsRoute, putHabitLogRoute, putHabitRoute } from './habits/contract'
 import { deleteHabitHandler, deleteHabitLogHandler, getHabitHistoryHandler, listHabitsHandler, putHabitHandler, putHabitLogHandler } from './habits/handlers'
@@ -15,6 +17,36 @@ import { getProgressRoute } from './progress/contract'
 import { getProgressHandler } from './progress/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
 import { getTodayHandler, listCheckinsHandler, putCheckinHandler, putDayModeHandler } from './today/handlers'
+import {
+  deleteExerciseRoute,
+  deleteProgramRoute,
+  deleteWorkoutRoute,
+  getExerciseProgressRoute,
+  getTrainingPackRoute,
+  getTrainingSummaryRoute,
+  getWorkoutRoute,
+  listExercisesRoute,
+  listProgramsRoute,
+  listWorkoutsRoute,
+  putExerciseRoute,
+  putProgramRoute,
+  putWorkoutRoute
+} from './training/contract'
+import {
+  deleteExerciseHandler,
+  deleteProgramHandler,
+  deleteWorkoutHandler,
+  getExerciseProgressHandler,
+  getTrainingPackHandler,
+  getTrainingSummaryHandler,
+  getWorkoutHandler,
+  listExercisesHandler,
+  listProgramsHandler,
+  listWorkoutsHandler,
+  putExerciseHandler,
+  putProgramHandler,
+  putWorkoutHandler
+} from './training/handlers'
 
 export interface Endpoint {
   route: RouteConfig
@@ -52,5 +84,23 @@ export const endpoints: Endpoint[] = [
   endpoint(deleteHabitRoute, deleteHabitHandler),
   endpoint(getHabitHistoryRoute, getHabitHistoryHandler),
   endpoint(putHabitLogRoute, putHabitLogHandler),
-  endpoint(deleteHabitLogRoute, deleteHabitLogHandler)
+  endpoint(deleteHabitLogRoute, deleteHabitLogHandler),
+
+  endpoint(listExercisesRoute, listExercisesHandler),
+  endpoint(putExerciseRoute, putExerciseHandler),
+  endpoint(deleteExerciseRoute, deleteExerciseHandler),
+  endpoint(getExerciseProgressRoute, getExerciseProgressHandler),
+  endpoint(listProgramsRoute, listProgramsHandler),
+  endpoint(putProgramRoute, putProgramHandler),
+  endpoint(deleteProgramRoute, deleteProgramHandler),
+  endpoint(listWorkoutsRoute, listWorkoutsHandler),
+  endpoint(getWorkoutRoute, getWorkoutHandler),
+  endpoint(putWorkoutRoute, putWorkoutHandler),
+  endpoint(deleteWorkoutRoute, deleteWorkoutHandler),
+  endpoint(getTrainingPackRoute, getTrainingPackHandler),
+  endpoint(getTrainingSummaryRoute, getTrainingSummaryHandler),
+
+  endpoint(listMeasurementsRoute, listMeasurementsHandler),
+  endpoint(putMeasurementRoute, putMeasurementHandler),
+  endpoint(deleteMeasurementRoute, deleteMeasurementHandler)
 ]

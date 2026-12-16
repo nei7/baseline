@@ -109,3 +109,100 @@ describe('habits, their logs, check-ins and day modes', () => {
     expect(await (await as(b).get(`/api/v1/today?date=${DAY}`)).json()).toMatchObject({ checkin: { mood: 5 } })
   })
 })
+
+describe('exercises, plans, workouts and measurements', () => {
+  const DAY = '2026-06-10'
+  const ownExercise = { name: 'Tylko A', equipment: 'cable', tracking: 'weight_reps', primaryMuscles: ['shoulders'], secondaryMuscles: [] }
+  const prescription = { sets: 3, repMin: 6, repMax: 8, targetRir: 2, restSec: 120, progression: { type: 'double', incrementKg: 2.5 } }
+
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const exerciseId = newId()
+    const programId = newId()
+    const workoutId = newId()
+    const setId = newId()
+    const program = {
+      name: 'Plan A',
+      note: null,
+      active: true,
+      templateKey: null,
+      days: [{ id: newId(), name: 'Dzień', weekdays: [], exercises: [{ id: newId(), exerciseId, supersetGroup: null, note: null, ...prescription }] }]
+    }
+    const workout = {
+      rev: 1,
+      date: DAY,
+      name: 'Trening A',
+      startedAt: `${DAY}T17:00:00Z`,
+      finishedAt: `${DAY}T18:00:00Z`,
+      programId,
+      programDayId: program.days[0]!.id,
+      bodyweightKg: null,
+      note: 'prywatne',
+      exercises: [
+        {
+          id: newId(),
+          exerciseId,
+          supersetGroup: null,
+          note: null,
+          prescription,
+          sets: [{ id: setId, type: 'working', weightKg: 20, reps: 12, rir: null, durationSec: null, completedAt: `${DAY}T17:10:00Z` }]
+        }
+      ]
+    }
+    expect((await as(a).put(`/api/v1/exercises/${exerciseId}`, ownExercise)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/programs/${programId}`, program)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/workouts/${workoutId}`, workout)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/measurements/weight/${DAY}`, { value: 82 })).status).toBe(200)
+
+    // B sees the catalogue and nothing of A.
+    const exercisesOfB = (await (await as(b).get('/api/v1/exercises')).json()) as { items: { id: string, custom: boolean }[] }
+    expect(exercisesOfB.items.some((item) => item.id === exerciseId || item.custom)).toBe(false)
+    expect(await (await as(b).get('/api/v1/programs')).json()).toEqual({ items: [] })
+    expect(await (await as(b).get(`/api/v1/workouts?from=${DAY}&to=${DAY}`)).json()).toEqual({ items: [] })
+    expect(await (await as(b).get(`/api/v1/measurements?metric=weight&from=${DAY}&to=${DAY}`)).json()).toEqual({ items: [] })
+    expect(await (await as(b).get(`/api/v1/training/pack?date=${DAY}`)).json()).toEqual({ programs: [], activeWorkout: null, history: [], bodyweightKg: null, lastProgramDayId: null, recent: [] })
+    const summaryOfB = (await (await as(b).get(`/api/v1/training/summary?date=${DAY}&weeks=1`)).json()) as { weeks: unknown[] }
+    expect(summaryOfB.weeks).toMatchObject([{ workouts: 0, hardSets: 0, muscles: [] }])
+    expect((await as(b).get(`/api/v1/workouts/${workoutId}`)).status).toBe(404)
+    expect((await as(b).get(`/api/v1/exercises/${exerciseId}/progress`)).status).toBe(404)
+
+    // B cannot change any of it, take over an id, or use A's exercise in something of their own.
+    expect((await as(b).put(`/api/v1/exercises/${exerciseId}`, { ...ownExercise, name: 'Przejęte' })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/programs/${programId}`, { ...program, name: 'Przejęty' })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/workouts/${workoutId}`, { ...workout, rev: 2, name: 'Przejęty' })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/programs/${newId()}`, { ...program, days: [{ ...program.days[0]!, id: newId(), exercises: [{ ...program.days[0]!.exercises[0]!, id: newId() }] }] })).status).toBe(422)
+    expect((await as(b).put(`/api/v1/workouts/${newId()}`, { ...workout, programId: null, programDayId: null, exercises: [{ ...workout.exercises[0]!, id: newId(), sets: [] }] })).status).toBe(422)
+    // Removing answers the same as for something that never existed, and removes nothing.
+    expect((await as(b).delete(`/api/v1/exercises/${exerciseId}`)).status).toBe(200)
+    expect((await as(b).delete(`/api/v1/programs/${programId}`)).status).toBe(200)
+    expect((await as(b).delete(`/api/v1/workouts/${workoutId}`)).status).toBe(200)
+    expect((await as(b).delete(`/api/v1/measurements/weight/${DAY}`)).status).toBe(200)
+
+    const stillThere = (await (await as(a).get(`/api/v1/training/pack?date=${DAY}`)).json()) as {
+      programs: { name: string }[]
+      history: { exerciseId: string }[]
+      bodyweightKg: number | null
+      recent: { name: string }[]
+    }
+    expect(stillThere.programs).toMatchObject([{ name: 'Plan A' }])
+    expect(stillThere.recent).toMatchObject([{ name: 'Trening A' }])
+    expect(stillThere.history).toMatchObject([{ exerciseId }])
+    expect(stillThere.bodyweightKg).toBe(82)
+    expect(await (await as(a).get(`/api/v1/workouts/${workoutId}`)).json()).toMatchObject({ name: 'Trening A', note: 'prywatne' })
+    const exercisesOfA = (await (await as(a).get('/api/v1/exercises')).json()) as { items: { id: string, archived: boolean }[] }
+    expect(exercisesOfA.items.find((item) => item.id === exerciseId)).toMatchObject({ archived: false })
+    // 30 for the workout and 5 for the weighing: nothing of B's attempts touched the ledger.
+    expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ overall: { xp: 35 } })
+  })
+
+  it('keep the same day apart for two people', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    await as(a).put(`/api/v1/measurements/weight/${DAY}`, { value: 70 })
+    await as(b).put(`/api/v1/measurements/weight/${DAY}`, { value: 90 })
+    const weightOf = async (who: typeof a) => ((await (await as(who).get(`/api/v1/measurements?metric=weight&from=${DAY}&to=${DAY}`)).json()) as { items: { value: number }[] }).items[0]?.value
+    expect(await weightOf(a)).toBe(70)
+    expect(await weightOf(b)).toBe(90)
+  })
+})
