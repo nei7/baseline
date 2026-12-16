@@ -98,6 +98,22 @@ export default defineNuxtConfig({
     detectBrowserLanguage: false
   },
 
+  // Every icon is part of the build. By default a client-rendered app asks a public icon service
+  // for each icon the first time it is shown: a third party that learns when the app is opened,
+  // and that is not there without a connection.
+  icon: {
+    provider: 'none',
+    fallbackToApi: false,
+    serverBundle: false,
+    clientBundle: {
+      // Names are found by reading the sources, so they must be written out in full
+      // ('i-lucide-check'), never put together at run time. tests/unit/icons.test.ts checks that.
+      scan: {
+        globInclude: ['app/**/*.{vue,ts}']
+      }
+    }
+  },
+
   pwa: {
     // A new version waits until the person agrees to reload. Swapping the files under a workout
     // that is being logged could lose what is on the screen.
