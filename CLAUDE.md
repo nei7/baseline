@@ -57,6 +57,9 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Każde twierdzenie „naukowe" w treści aplikacji ma źródło sprawdzone u źródła (DOI lub PMID) i uczciwą ocenę siły dowodów. Słabe dowody opisujemy jako słabe.
 - Aplikacja wspiera, nie leczy: bez diagnoz, bez obietnic, bez skrajnych zaleceń dietetycznych.
 - Numery pomocowe są w `packages/shared/src/content/crisis-resources.ts` z datą weryfikacji. Zanim je zmienisz, sprawdź u operatora.
+- Pytań PHQ-9 i GAD-7 (`content/questionnaires.ts`) nie wolno przeredagowywać, także pod ton aplikacji: to oficjalne brzmienie, a inne słowa to inne narzędzie. Wynik liczy serwer z odpowiedzi, nie przechowujemy go.
+- Gdy w odpowiedziach pojawią się myśli o śmierci lub samookaleczeniu, ekran pokazuje numery pomocy niezależnie od wyniku i bez udziału AI. Przy wynikach kwestionariuszy nie świętujemy (żadnych „+XP”).
+- Wyniki opisujemy słowami autorów narzędzia i jako nasilenie objawów, nigdy jako diagnozę.
 - Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
 
 ## Wykresy i kolory
