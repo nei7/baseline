@@ -1,0 +1,17 @@
+{
+  "name": "@baseline/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests: the built web app and the API on one port, driven through a real browser",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "check": "pnpm typecheck"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1",
+    "@types/node": "^24.0.0",
+    "typescript": "^6.0.3"
+  }
+}

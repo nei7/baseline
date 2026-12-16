@@ -13,7 +13,8 @@
     "contract": "tsx scripts/export-openapi.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts",
-    "user:create": "tsx --env-file-if-exists=../../.env scripts/create-user.ts"
+    "user:create": "tsx --env-file-if-exists=../../.env scripts/create-user.ts",
+    "e2e:server": "tsx scripts/e2e-server.ts"
   },
   "dependencies": {
     "@baseline/shared": "workspace:*",

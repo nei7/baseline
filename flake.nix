@@ -32,10 +32,17 @@
               # PostgreSQL for development and tests. There is no Docker on the laptop, so the
               # dev cluster lives in .data/postgres (pnpm db:up) and the tests start their own.
               postgresql_18
+              # Browsers for the end-to-end tests. The ones Playwright downloads do not run on
+              # NixOS, so nixpkgs provides them; @playwright/test in e2e/package.json must be
+              # the same version as this package.
+              playwright-driver.browsers
             ];
 
             shellHook = ''
               export PATH="$PWD/node_modules/.bin:$PATH"
+              export PLAYWRIGHT_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
+              export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+              export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
             '';
           };
         }

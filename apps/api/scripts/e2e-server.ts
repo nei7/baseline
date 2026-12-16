@@ -1,0 +1,60 @@
+/**
+ * The whole app on one port, for the end-to-end tests: a throwaway database, the migrations, one
+ * account, and the API serving the built web app (apps/web/.output/public), exactly as the
+ * production image does. Playwright starts this and stops it when the tests are done.
+ *
+ *   pnpm --filter @baseline/web build && pnpm --filter @baseline/api e2e:server
+ */
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { startCluster } from '../test/setup/cluster'
+
+const port = process.env.E2E_PORT ?? '8799'
+// The address the browser uses. It differs from the API's own port only when something else (the
+// Nuxt dev server) stands in front and passes /api on.
+const origin = process.env.E2E_PUBLIC_URL ?? `http://localhost:${port}`
+const webDist = resolve(import.meta.dirname, '../../web/.output/public')
+
+if (!existsSync(resolve(webDist, 'index.html'))) {
+  console.error('The web app is not built. Run: pnpm --filter @baseline/web build')
+  process.exit(1)
+}
+
+const cluster = await startCluster(`postgres://baseline@127.0.0.1:${process.env.E2E_DB_PORT ?? '54330'}/baseline_e2e`)
+
+let stopped = false
+function stop() {
+  if (stopped) return
+  stopped = true
+  cluster.stop()
+}
+process.on('exit', stop)
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0))
+
+// The app reads its configuration when its modules load, so the environment comes first.
+Object.assign(process.env, {
+  PORT: port,
+  PUBLIC_URL: origin,
+  DATABASE_URL: cluster.url,
+  BETTER_AUTH_SECRET: 'e2e-secret-e2e-secret-e2e-secret-0000',
+  WEB_DIST: webDist,
+  TRUSTED_PROXY_HOPS: '0'
+})
+
+const { runMigrations } = await import('../src/db/migrate')
+await runMigrations()
+
+// The first person, who then invites the others from inside the app.
+const { auth } = await import('../src/auth/auth')
+const { signUpWithoutInvite } = await import('../src/auth/invites')
+await signUpWithoutInvite(() =>
+  auth.api.signUpEmail({
+    body: {
+      name: process.env.E2E_USER_NAME ?? 'Ala',
+      email: process.env.E2E_USER_EMAIL ?? 'ala@example.test',
+      password: process.env.E2E_USER_PASSWORD ?? 'correct horse battery staple'
+    }
+  })
+)
+
+await import('../src/server')

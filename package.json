@@ -16,6 +16,7 @@
     "check": "pnpm -r check",
     "test": "pnpm -r test",
     "lint": "pnpm --filter @baseline/web lint",
+    "e2e": "pnpm --filter @baseline/web build && pnpm --filter @baseline/e2e e2e",
     "contract": "pnpm --filter @baseline/api contract && pnpm --filter @baseline/api-client generate",
     "db:up": "scripts/dev-db.sh up",
     "db:down": "scripts/dev-db.sh down",
