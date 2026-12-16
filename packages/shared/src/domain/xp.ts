@@ -8,7 +8,8 @@ export const AREAS = ['strength', 'nutrition', 'mind', 'organisation'] as const
 export type Area = (typeof AREAS)[number]
 
 export interface ActivityRule {
-  area: Area
+  /** null: the area comes with the event (a habit belongs to the area the person chose for it). */
+  area: Area | null
   xp: number
   /** How many times a day this event earns XP. Further ones are still recorded, with 0 XP. */
   dailyCap: number | null
@@ -16,7 +17,15 @@ export interface ActivityRule {
 
 export const ACTIVITY_RULES = {
   /** Onboarding finished: the very first points, so the ledger is never empty. */
-  profile_completed: { area: 'organisation', xp: 20, dailyCap: 1 }
+  profile_completed: { area: 'organisation', xp: 20, dailyCap: 1 },
+  /**
+   * A habit kept on a day, by the full or the minimal version alike: on a hard day the small
+   * version is the achievement. The cap keeps a long list of trivial habits from being a way to
+   * farm points.
+   */
+  habit_kept: { area: null, xp: 10, dailyCap: 10 },
+  /** The daily check-in. */
+  checkin_done: { area: 'mind', xp: 5, dailyCap: 1 }
 } as const satisfies Record<string, ActivityRule>
 
 export type ActivityType = keyof typeof ACTIVITY_RULES

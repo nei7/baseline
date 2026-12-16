@@ -45,9 +45,9 @@ describe('levelProgress', () => {
 })
 
 describe('activity rules', () => {
-  it('give every event a known area, positive XP and a sane daily cap', () => {
+  it('give every event a known area (or leave it to the event), positive XP and a sane daily cap', () => {
     for (const [type, rule] of Object.entries(ACTIVITY_RULES)) {
-      expect(AREAS, type).toContain(rule.area)
+      if (rule.area !== null) expect(AREAS, type).toContain(rule.area)
       expect(rule.xp, type).toBeGreaterThan(0)
       expect(Number.isInteger(rule.xp), type).toBe(true)
       if (rule.dailyCap !== null) expect(rule.dailyCap, type).toBeGreaterThan(0)
