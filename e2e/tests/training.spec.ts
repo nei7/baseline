@@ -1,0 +1,228 @@
+/**
+ * Training: a plan from a ready-made one, a workout logged set by set, the next one suggested
+ * from the last and finished without a connection, a record, and body weight. Runs after
+ * habits.spec.ts, as the account first-day.spec.ts set up.
+ */
+import { type Page, expect, test } from './fixtures'
+
+const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
+const SQUAT = 'Przysiad ze sztangą na plecach'
+
+async function logIn(page: Page) {
+  await page.goto('/login')
+  await page.getByLabel('E-mail').fill(OWNER.email)
+  await page.getByLabel('Hasło').fill(OWNER.password)
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  await expect(page).toHaveURL(/\/$/)
+}
+
+/** Types a set of the squat and ticks it off. */
+async function doSquatSet(page: Page, n: number, kg: string, reps: string) {
+  await page.getByLabel(`Ciężar, seria ${n}: ${SQUAT}`).fill(kg)
+  await page.getByLabel(`Powtórzenia, seria ${n}: ${SQUAT}`).fill(reps)
+  await page.getByRole('button', { name: `Zalicz serię ${n}: ${SQUAT}` }).click()
+  await expect(page.getByRole('button', { name: `Cofnij serię ${n}: ${SQUAT}` })).toBeVisible()
+}
+
+test.describe.configure({ mode: 'serial' })
+
+test('a ready-made plan becomes the plan workouts are offered from', async ({ page }) => {
+  await logIn(page)
+  await page.getByRole('link', { name: 'Trening', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Nie masz jeszcze planu' })).toBeVisible()
+  await page.getByRole('link', { name: 'Wybierz plan' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Plany treningowe' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/training-plans.png', fullPage: true })
+  await page.getByRole('link', { name: 'Użyj planu: Całe ciało 3× w tygodniu' }).click()
+
+  // The form starts from the ready-made plan, with exercises under their Polish names.
+  await expect(page.getByLabel('Nazwa planu')).toHaveValue('Całe ciało 3× w tygodniu')
+  await expect(page.getByText(SQUAT)).toBeVisible()
+  await expect(page.getByText('3 × 5–8 · przerwa 3:00 · +2,5 kg').first()).toBeVisible()
+  await expect(page.getByText('3 × 30–60 s · przerwa 1:30')).toBeVisible()
+
+  // The numbers of an exercise can be changed before the plan is added.
+  await page.getByRole('button', { name: `Zmień ustawienia: ${SQUAT}` }).click()
+  const editor = page.getByRole('dialog')
+  await editor.getByLabel('Serie').fill('4')
+  await editor.getByLabel('Serie').blur()
+  await page.screenshot({ path: 'test-results/screens/training-plan-exercise.png' })
+  await editor.getByLabel('Serie').fill('3')
+  await editor.getByRole('button', { name: 'Gotowe' }).click()
+  await page.screenshot({ path: 'test-results/screens/training-plan-form.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Dodaj plan' }).click()
+  await expect(page).toHaveURL(/\/training$/)
+  await expect(page.getByText('Następny trening · Całe ciało 3× w tygodniu')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Trening A' })).toBeVisible()
+  await expect(page.getByText(/Przysiad ze sztangą na plecach · Wyciskanie sztangi na ławce poziomej/)).toBeVisible()
+})
+
+test('a workout is logged set by set and earns its points when it is finished', async ({ page }) => {
+  await logIn(page)
+  await page.getByRole('link', { name: 'Trening', exact: true }).click()
+  await page.getByRole('button', { name: 'Zacznij' }).click()
+  await expect(page).toHaveURL(/\/training\/workout\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Trening A' })).toBeVisible()
+
+  // Nothing to go by the first time: the plan's range is the guide.
+  await expect(page.getByText('Pierwszy raz: dobierz ciężar, z którym zrobisz 5–8 powtórzeń.').first()).toBeVisible()
+  // A timed exercise is guided by its range of seconds.
+  await expect(page.getByText('Cel: 30–60 s w każdej serii.')).toBeVisible()
+
+  // A set without a load cannot be ticked off; the app says what is missing.
+  await page.getByRole('button', { name: `Zalicz serię 1: ${SQUAT}` }).click()
+  await expect(page.getByText('Wpisz ciężar i powtórzenia, żeby zaliczyć serię. Bez obciążenia wpisz 0.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Cofnij serię 1: ${SQUAT}` })).toHaveCount(0)
+
+  await doSquatSet(page, 1, '60', '8')
+  // The rest starts by itself, with the time the plan gives this exercise.
+  const rest = page.getByRole('timer', { name: 'Przerwa' })
+  await expect(rest).toContainText(/2:5\d/)
+  await page.screenshot({ path: 'test-results/screens/workout.png', fullPage: true })
+  await rest.getByRole('button', { name: 'Pomiń' }).click()
+  await expect(rest).toBeHidden()
+
+  // A comma works as the decimal separator; the next sets are typed the same way.
+  await doSquatSet(page, 2, '60,0', '8')
+  await page.getByRole('timer', { name: 'Przerwa' }).getByRole('button', { name: 'Pomiń' }).click()
+  await doSquatSet(page, 3, '60', '8')
+
+  // A reload in the middle of a workout loses nothing: it lives on the device and on the server.
+  await page.reload()
+  await expect(page.getByLabel(`Ciężar, seria 2: ${SQUAT}`)).toHaveValue('60')
+  await expect(page.getByRole('button', { name: `Cofnij serię 3: ${SQUAT}` })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Zakończ', exact: true }).click()
+  // The other exercises of the day were not done; the app asks before leaving them out.
+  const confirm = page.getByRole('dialog', { name: 'Zakończyć trening?' })
+  await expect(confirm).toContainText('nie trafi do historii')
+  await confirm.getByRole('button', { name: 'Zakończ trening' }).click()
+
+  const summary = page.getByRole('dialog', { name: 'Trening zapisany' })
+  await expect(summary).toContainText('1440')
+  await expect(summary).toContainText('+30 XP za ukończony trening')
+  // The first session is the starting point, not a record.
+  await expect(summary).not.toContainText('rekord')
+  await page.screenshot({ path: 'test-results/screens/workout-summary.png' })
+  await summary.getByRole('button', { name: 'Gotowe' }).click()
+
+  await expect(page).toHaveURL(/\/training$/)
+  await expect(page.getByText('serie: 3 · 1440 kg')).toBeVisible()
+  // The plan moves on to its next day.
+  await expect(page.getByRole('heading', { name: 'Trening B' })).toBeVisible()
+  await expect(page.getByText('1 trening · 3 ciężkie serie')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/training.png', fullPage: true })
+})
+
+test('the next workout builds on the last one, works without a connection and names the record', async ({ page, context }) => {
+  await logIn(page)
+  await page.getByRole('link', { name: 'Trening', exact: true }).click()
+  // The same day of the plan again, to meet the squat a second time.
+  await page.getByRole('button', { name: 'Trening A', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Trening A' })).toBeVisible()
+
+  // Every set reached the top of the range last time, so the suggestion is more load.
+  await expect(page.getByText(/Ostatnio \(.+\): 60 kg × 8, 8, 8/)).toBeVisible()
+  await expect(page.getByText('Dziś: 62,5 kg × 5 powt. Ostatnio każda seria doszła do 8, więc ciężar idzie w górę.')).toBeVisible()
+  await expect(page.getByLabel(`Ciężar, seria 1: ${SQUAT}`)).toHaveAttribute('placeholder', '62,5')
+
+  // In the gym the connection goes. Ticking a set with empty fields takes the suggested numbers.
+  await context.setOffline(true)
+  await page.getByRole('button', { name: `Zalicz serię 1: ${SQUAT}` }).click()
+  await expect(page.getByLabel(`Ciężar, seria 1: ${SQUAT}`)).toHaveValue('62,5')
+  await expect(page.getByLabel(`Powtórzenia, seria 1: ${SQUAT}`)).toHaveValue('5')
+  await expect(page.getByText(/czeka na połączenie/).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Zakończ', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Zakończyć trening?' }).getByRole('button', { name: 'Zakończ trening' }).click()
+
+  // The record is told on the device, from what it kept of the last workout.
+  const summary = page.getByRole('dialog', { name: 'Trening zapisany' })
+  await expect(summary).toContainText('Nowy rekord')
+  await expect(summary).toContainText(`${SQUAT} · największy ciężar: 62,5 kg (było 60 kg)`)
+  await expect(summary).toContainText('Trening czeka na połączenie. Wyśle się sam.')
+
+  await context.setOffline(false)
+  await summary.getByRole('button', { name: 'Gotowe' }).click()
+  await expect(page).toHaveURL(/\/training$/)
+  await expect(page.getByText(/czeka na połączenie/)).toBeHidden({ timeout: 15_000 })
+
+  // The server has both workouts, and counts both in the week.
+  await page.reload()
+  await expect(page.getByText('2 treningi · 4 ciężkie serie')).toBeVisible()
+  await expect(page.getByText('serie: 1 · 313 kg')).toBeVisible()
+
+  // The first screen knows about today's training too.
+  await page.getByRole('link', { name: 'Dziś', exact: true }).click()
+  await expect(page.getByText('Zrobione dziś: Trening A')).toBeVisible()
+})
+
+test('an exercise shows its bests and sessions, and the catalogue is searched without Polish letters', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/training/exercises')
+  await page.getByLabel('Szukaj ćwiczenia').fill('przysiad plecach')
+  await page.getByRole('link', { name: new RegExp(SQUAT) }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: SQUAT })).toBeVisible()
+  await expect(page.getByText('Barbell Squat · Czworogłowe uda · Sztanga')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Najlepsze wyniki' })).toBeVisible()
+  // Heaviest load 62.5 kg; best estimate from 60 kg x 8.
+  await expect(page.getByText('62,5 kg', { exact: true })).toBeVisible()
+  await expect(page.getByText('76 kg', { exact: true })).toBeVisible()
+  await expect(page.getByText('60 kg × 8, 8, 8')).toBeVisible()
+  await expect(page.getByText('62,5 kg × 5')).toBeVisible()
+  // Both sessions were today: one day is a point, and a chart needs at least two.
+  await expect(page.getByRole('img', { name: /Szacowany 1RM w czasie/ })).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/screens/exercise.png', fullPage: true })
+
+  // An exercise of one's own, for the machine no catalogue knows.
+  await page.goto('/training/exercises')
+  await page.getByLabel('Szukaj ćwiczenia').fill('sciaganie drazka')
+  await expect(page.getByRole('link', { name: /Ściąganie drążka wyciągu górnego szerokim chwytem/ })).toBeVisible()
+  await page.getByLabel('Szukaj ćwiczenia').fill('Maszyna Hammer na plecy')
+  await expect(page.getByText('Nic nie pasuje.')).toBeVisible()
+  await page.getByRole('button', { name: 'Własne ćwiczenie' }).click()
+  const form = page.getByRole('dialog', { name: 'Własne ćwiczenie' })
+  await expect(form.getByLabel('Nazwa')).toHaveValue('Maszyna Hammer na plecy')
+  await form.getByRole('button', { name: 'Środek pleców' }).click()
+  await form.getByRole('button', { name: 'Dodaj ćwiczenie' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Maszyna Hammer na plecy' })).toBeVisible()
+  await expect(page.getByText('To ćwiczenie nie ma jeszcze żadnej zapisanej sesji.')).toBeVisible()
+})
+
+test('body weight is kept per day and shown with its trend', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/training/body')
+  await expect(page.getByRole('heading', { level: 1, name: 'Pomiary ciała' })).toBeVisible()
+  await expect(page.getByText('Nie ma jeszcze pomiarów.')).toBeVisible()
+
+  const today = await page.getByLabel('Dzień').inputValue()
+  /** The row of a value in the list of measurements (the trend above the chart shows numbers too). */
+  const entry = (value: string) => page.getByRole('listitem').filter({ hasText: `${value} kg` })
+  const before = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
+
+  for (const [days, value] of [[9, '83,2'], [6, '82,6'], [3, '82,9'], [0, '82,1']] as const) {
+    await page.getByLabel('Dzień').fill(before(days))
+    await page.getByLabel('Wartość (kg)').fill(value)
+    await page.getByRole('button', { name: 'Zapisz' }).click()
+    await expect(entry(value)).toBeVisible()
+  }
+
+  // The trend is smoother than the scale: it has not come all the way down to today's 82.1.
+  await expect(page.getByRole('img', { name: /Waga, od/ })).toBeVisible()
+  // The rate says over how many days it was measured.
+  await expect(page.getByText(/kg na tydzień \(z ostatnich 9 dni\)/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/body.png', fullPage: true })
+
+  // The values are on the server, and the latest one is the body weight of the next workout.
+  await page.reload()
+  await expect(entry('83,2')).toBeVisible()
+  // The newest one is first in the list.
+  await page.getByRole('button', { name: /Usuń pomiar: .*/ }).first().click()
+  await expect(entry('82,1')).toHaveCount(0)
+  await page.reload()
+  await expect(entry('82,9')).toBeVisible()
+  await expect(entry('82,1')).toHaveCount(0)
+})
