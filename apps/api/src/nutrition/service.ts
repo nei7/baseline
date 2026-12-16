@@ -1,0 +1,315 @@
+/** Foods, the meal diary and daily targets. */
+import {
+  type DiaryEntry,
+  type DiaryEntryInput,
+  type Food,
+  type FoodCategory,
+  type FoodInput,
+  type LocalDate,
+  type Macros,
+  type MealSlot,
+  type NutritionDay,
+  type NutritionTargets,
+  type NutritionTargetsInput,
+  nutrientsOf,
+  portionOf,
+  sumMacros
+} from '@baseline/shared'
+import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm'
+import { type Tx, db } from '../db/client'
+import { diaryEntries, foodUsage, foods, nutritionTargets } from '../db/schema'
+import { assertNotInFuture } from '../habits/service'
+import { ApiError } from '../http/errors'
+import { recordActivity, revokeActivity } from '../progress/service'
+
+type FoodRow = typeof foods.$inferSelect
+type EntryRow = typeof diaryEntries.$inferSelect
+
+const SEARCH_LIMIT = 30
+/** How alike what was typed and a name have to be for a match that is not a plain "contains". */
+const SIMILARITY = 0.4
+
+// ---- foods ------------------------------------------------------------------------------------
+
+function toFood(row: FoodRow, lastGrams: number | null = null): Food {
+  return {
+    id: row.id,
+    source: row.source as Food['source'],
+    name: row.name,
+    namePl: row.namePl,
+    brand: row.brand,
+    category: row.category as FoodCategory | null,
+    kcal: row.kcal,
+    proteinG: row.proteinG,
+    fatG: row.fatG,
+    carbsG: row.carbsG,
+    fiberG: row.fiberG,
+    sugarsG: row.sugarsG,
+    satFatG: row.satFatG,
+    saltG: row.saltG,
+    nutrients: row.nutrients,
+    servingLabel: row.servingLabel,
+    servingG: row.servingG,
+    custom: row.userId !== null,
+    archived: row.deletedAt !== null,
+    lastGrams
+  }
+}
+
+/** What a person may use: the catalogue and their own products. */
+const visibleTo = (userId: string) => or(isNull(foods.userId), eq(foods.userId, userId))
+const usageOf = (userId: string) => and(eq(foodUsage.foodId, foods.id), eq(foodUsage.userId, userId))
+
+/** The foods a person logged most recently, for a search box that is still empty. */
+async function recentFoods(userId: string): Promise<Food[]> {
+  const rows = await db
+    .select({ food: foods, lastGrams: foodUsage.lastGrams })
+    .from(foodUsage)
+    .innerJoin(foods, eq(foods.id, foodUsage.foodId))
+    .where(and(eq(foodUsage.userId, userId), visibleTo(userId), isNull(foods.deletedAt)))
+    .orderBy(desc(foodUsage.lastUsedAt))
+    .limit(SEARCH_LIMIT)
+  return rows.map((row) => toFood(row.food, row.lastGrams))
+}
+
+/**
+ * Foods matching what was typed. A name matches when it contains every word, or when it is
+ * alike enough: Polish words change their endings ("pierś", "piersi"), and people misspell.
+ * Foods the person logged before, their own products and foods with a Polish name come first.
+ */
+export async function searchFoods(userId: string, query: string): Promise<Food[]> {
+  // The wildcards of LIKE are taken out: a search for "100%" is a search for "100".
+  const typed = query.trim().toLowerCase().replace(/[%_\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+  if (typed.length < 2) return recentFoods(userId)
+
+  const needle = sql`f_unaccent(${typed})`
+  const hasWord = (word: string) => sql`${foods.searchText} like '%' || f_unaccent(${word}) || '%'`
+  const hasEveryWord = and(...typed.split(' ').slice(0, 6).map(hasWord))
+  const alike = sql<number>`word_similarity(${needle}, ${foods.searchText})`
+  const rank = sql`(case when ${hasEveryWord} then 1 else 0 end)
+    + (case when ${foodUsage.foodId} is not null then 0.4 else 0 end)
+    + (case when ${foods.userId} is not null then 0.3 else 0 end)
+    + (case when ${foods.namePl} is not null then 0.2 else 0 end)
+    + ${alike}`
+
+  const rows = await db
+    .select({ food: foods, lastGrams: foodUsage.lastGrams })
+    .from(foods)
+    .leftJoin(foodUsage, usageOf(userId))
+    .where(and(visibleTo(userId), isNull(foods.deletedAt), or(hasEveryWord, sql`${alike} >= ${SIMILARITY}`)))
+    .orderBy(desc(rank), asc(sql`length(${foods.searchText})`), asc(foods.id))
+    .limit(SEARCH_LIMIT)
+  return rows.map((row) => toFood(row.food, row.lastGrams))
+}
+
+async function visibleFood(tx: Tx, userId: string, id: string): Promise<FoodRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(foods)
+    .where(and(eq(foods.id, id), visibleTo(userId)))
+  return row
+}
+
+export async function getFood(userId: string, id: string): Promise<Food> {
+  const [row] = await db
+    .select({ food: foods, lastGrams: foodUsage.lastGrams })
+    .from(foods)
+    .leftJoin(foodUsage, usageOf(userId))
+    .where(and(eq(foods.id, id), visibleTo(userId)))
+  if (!row) throw new ApiError(404, 'not_found', 'No food with this id.')
+  return toFood(row.food, row.lastGrams)
+}
+
+/** Creates one of the person's own products or changes it. Saving a removed one brings it back. */
+export async function saveFood(userId: string, id: string, input: FoodInput): Promise<Food> {
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(foods).where(eq(foods.id, id)).for('update')
+    // A catalogue food or somebody else's: nothing here is this person's to change.
+    if (existing && existing.userId !== userId) throw new ApiError(404, 'not_found', 'No food of yours with this id.')
+    const fields = {
+      name: input.name,
+      brand: input.brand,
+      kcal: input.kcal,
+      proteinG: input.proteinG,
+      fatG: input.fatG,
+      carbsG: input.carbsG,
+      fiberG: input.fiberG,
+      sugarsG: input.sugarsG,
+      satFatG: input.satFatG,
+      saltG: input.saltG,
+      servingLabel: input.servingLabel,
+      servingG: input.servingG,
+      deletedAt: null
+    }
+    const [row] = existing
+      ? await tx.update(foods).set(fields).where(eq(foods.id, id)).returning()
+      : await tx
+          .insert(foods)
+          .values({ id, userId, source: 'custom', sourceId: null, namePl: null, category: null, nutrients: {}, ...fields })
+          .returning()
+    if (!row) throw new ApiError(500, 'internal_error', 'The food was not saved.')
+    return toFood(row)
+  })
+}
+
+/** Takes one of the person's own products out of the search. Diary entries made from it keep their numbers. */
+export async function removeFood(userId: string, id: string, now: Date = new Date()): Promise<void> {
+  await db
+    .update(foods)
+    .set({ deletedAt: now })
+    .where(and(eq(foods.id, id), eq(foods.userId, userId), isNull(foods.deletedAt)))
+}
+
+// ---- targets ----------------------------------------------------------------------------------
+
+/** The targets in force on a day: the latest ones that started on or before it. */
+export async function getTargets(userId: string, date: LocalDate, tx: Tx = db): Promise<NutritionTargets | null> {
+  const [row] = await tx
+    .select()
+    .from(nutritionTargets)
+    .where(and(eq(nutritionTargets.userId, userId), lte(nutritionTargets.effectiveFrom, date)))
+    .orderBy(desc(nutritionTargets.effectiveFrom))
+    .limit(1)
+  if (!row) return null
+  return { kcal: row.kcal, proteinG: row.proteinG, fatG: row.fatG, carbsG: row.carbsG, fiberG: row.fiberG, method: row.method, effectiveFrom: row.effectiveFrom }
+}
+
+/** Sets the targets from a day on. Days before it keep the targets they were lived under. */
+export async function saveTargets(userId: string, input: NutritionTargetsInput): Promise<NutritionTargets> {
+  assertNotInFuture(input.effectiveFrom)
+  const values = { kcal: input.kcal, proteinG: input.proteinG, fatG: input.fatG, carbsG: input.carbsG, fiberG: input.fiberG, method: input.method }
+  await db
+    .insert(nutritionTargets)
+    .values({ userId, effectiveFrom: input.effectiveFrom, ...values })
+    .onConflictDoUpdate({ target: [nutritionTargets.userId, nutritionTargets.effectiveFrom], set: values })
+  return { ...values, effectiveFrom: input.effectiveFrom }
+}
+
+// ---- the meal diary ---------------------------------------------------------------------------
+
+const macrosOf = (row: EntryRow): Macros => ({
+  kcal: row.kcal,
+  proteinG: row.proteinG,
+  fatG: row.fatG,
+  carbsG: row.carbsG,
+  fiberG: row.fiberG,
+  sugarsG: row.sugarsG,
+  satFatG: row.satFatG,
+  saltG: row.saltG
+})
+
+const toEntry = (row: EntryRow): DiaryEntry => ({
+  id: row.id,
+  date: row.localDate,
+  meal: row.meal as MealSlot,
+  kind: row.kind as DiaryEntry['kind'],
+  foodId: row.foodId,
+  name: row.name,
+  grams: row.grams,
+  ...macrosOf(row),
+  createdAt: row.createdAt.toISOString(),
+  updatedAt: row.updatedAt.toISOString()
+})
+
+const ownEntry = (userId: string) => and(eq(diaryEntries.userId, userId), isNull(diaryEntries.deletedAt))
+
+export async function getDay(userId: string, date: LocalDate, tx: Tx = db): Promise<NutritionDay> {
+  const rows = await tx
+    .select()
+    .from(diaryEntries)
+    .where(and(ownEntry(userId), eq(diaryEntries.localDate, date)))
+    .orderBy(asc(diaryEntries.createdAt), asc(diaryEntries.id))
+  return { date, entries: rows.map(toEntry), totals: sumMacros(rows.map(macrosOf)), targets: await getTargets(userId, date, tx) }
+}
+
+/** The points of the diary for a day follow what is there: an entry earns them, an empty day gives them back. */
+async function settleDiaryDay(userId: string, date: LocalDate, tx: Tx): Promise<number> {
+  const [any] = await tx
+    .select({ id: diaryEntries.id })
+    .from(diaryEntries)
+    .where(and(ownEntry(userId), eq(diaryEntries.localDate, date)))
+    .limit(1)
+  if (any) return (await recordActivity(userId, { type: 'food_logged', subject: date, localDate: date }, tx)).xp
+  await revokeActivity(userId, 'food_logged', date, tx)
+  return 0
+}
+
+export interface SavedEntry {
+  entry: DiaryEntry
+  day: NutritionDay
+  xpGained: number
+}
+
+/** Creates a diary entry or replaces it; the same request sent twice leaves one entry. */
+export async function saveEntry(userId: string, id: string, input: DiaryEntryInput): Promise<SavedEntry> {
+  assertNotInFuture(input.date)
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(diaryEntries).where(eq(diaryEntries.id, id)).for('update')
+    if (existing && existing.userId !== userId) throw new ApiError(404, 'not_found', 'No diary entry with this id.')
+    if (existing?.deletedAt) throw new ApiError(409, 'conflict', 'This entry was deleted.')
+
+    let values: { kind: string, foodId: string | null, name: string, grams: number | null, nutrients: Record<string, number> } & Macros
+    if (input.kind === 'food') {
+      const food = await visibleFood(tx, userId, input.foodId)
+      if (!food) throw new ApiError(422, 'validation_error', 'The entry names a food that does not exist.', [{ path: 'foodId', message: 'Unknown food' }])
+      // The numbers are worked out here, from the food as it is now, and then they stay.
+      values = {
+        kind: 'food',
+        foodId: food.id,
+        name: food.namePl ?? food.name,
+        grams: input.grams,
+        nutrients: nutrientsOf(food.nutrients, input.grams),
+        ...portionOf(food, input.grams)
+      }
+      await tx
+        .insert(foodUsage)
+        .values({ userId, foodId: food.id, lastGrams: input.grams })
+        .onConflictDoUpdate({
+          target: [foodUsage.userId, foodUsage.foodId],
+          // A repeat of the same request is not a second use.
+          set: { lastGrams: input.grams, lastUsedAt: new Date(), useCount: existing ? sql`${foodUsage.useCount}` : sql`${foodUsage.useCount} + 1` }
+        })
+    } else {
+      values = {
+        kind: 'quick',
+        foodId: null,
+        name: input.name,
+        grams: null,
+        nutrients: {},
+        kcal: input.kcal,
+        proteinG: input.proteinG ?? 0,
+        fatG: input.fatG ?? 0,
+        carbsG: input.carbsG ?? 0,
+        fiberG: null,
+        sugarsG: null,
+        satFatG: null,
+        saltG: null
+      }
+    }
+
+    const fields = { localDate: input.date, meal: input.meal, ...values }
+    const [row] = existing
+      ? await tx.update(diaryEntries).set(fields).where(eq(diaryEntries.id, id)).returning()
+      : await tx
+          .insert(diaryEntries)
+          .values({ id, userId, ...fields })
+          .returning()
+    if (!row) throw new ApiError(500, 'internal_error', 'The entry was not saved.')
+
+    let xpGained = await settleDiaryDay(userId, row.localDate, tx)
+    // An entry moved to another day takes its points along.
+    if (existing && existing.localDate !== row.localDate) xpGained += await settleDiaryDay(userId, existing.localDate, tx)
+    return { entry: toEntry(row), day: await getDay(userId, row.localDate, tx), xpGained }
+  })
+}
+
+export async function removeEntry(userId: string, id: string, now: Date = new Date()): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [gone] = await tx
+      .update(diaryEntries)
+      .set({ deletedAt: now })
+      .where(and(eq(diaryEntries.id, id), ownEntry(userId)))
+      .returning({ localDate: diaryEntries.localDate })
+    if (gone) await settleDiaryDay(userId, gone.localDate, tx)
+  })
+}

@@ -35,7 +35,9 @@ export const ACTIVITY_RULES = {
   /** A questionnaire filled in. The points are for answering, never for the score. */
   questionnaire_done: { area: 'mind', xp: 10, dailyCap: 2 },
   /** The safety plan written down for the first time. */
-  safety_plan_written: { area: 'mind', xp: 20, dailyCap: 1 }
+  safety_plan_written: { area: 'mind', xp: 20, dailyCap: 1 },
+  /** A day with something in the meal diary. For writing it down, whatever was eaten and however much. */
+  food_logged: { area: 'nutrition', xp: 10, dailyCap: 1 }
 } as const satisfies Record<string, ActivityRule>
 
 export type ActivityType = keyof typeof ACTIVITY_RULES

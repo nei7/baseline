@@ -239,3 +239,37 @@ describe('the journal, questionnaire answers and the safety plan', () => {
     expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { mind: { xp: 40 } } })
   })
 })
+
+describe('own products, the meal diary and targets', () => {
+  const DAY = '2026-06-10'
+  const product = { name: 'Produkt tylko A', brand: null, kcal: 250, proteinG: 10, fatG: 10, carbsG: 30, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null }
+
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const foodId = newId()
+    const entryId = newId()
+    expect((await as(a).put(`/api/v1/foods/${foodId}`, product)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/diary/${entryId}`, { kind: 'food', date: DAY, meal: 'lunch', foodId, grams: 200 })).status).toBe(200)
+    expect((await as(a).put('/api/v1/nutrition/targets', { kcal: 2000, proteinG: 120, fatG: 60, carbsG: 245, fiberG: 28, method: null, effectiveFrom: DAY })).status).toBe(200)
+
+    // B sees the catalogue and nothing of A: not in a search, not as recent, not by id.
+    const found = (await (await as(b).get('/api/v1/foods?q=produkt%20tylko')).json()) as { items: { id: string, custom: boolean }[] }
+    expect(found.items.some((item) => item.id === foodId || item.custom)).toBe(false)
+    expect(await (await as(b).get('/api/v1/foods')).json()).toEqual({ items: [] })
+    expect((await as(b).get(`/api/v1/foods/${foodId}`)).status).toBe(404)
+    expect(await (await as(b).get(`/api/v1/nutrition/days/${DAY}`)).json()).toMatchObject({ entries: [], totals: { kcal: 0 }, targets: null })
+    expect(await (await as(b).get(`/api/v1/nutrition/targets?date=${DAY}`)).json()).toEqual({ targets: null })
+
+    // B cannot change it, take over an id, or log A's product.
+    expect((await as(b).put(`/api/v1/foods/${foodId}`, { ...product, name: 'Przejęty' })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/diary/${entryId}`, { kind: 'quick', date: DAY, meal: 'lunch', name: 'Przejęty', kcal: 1, proteinG: null, fatG: null, carbsG: null })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/diary/${newId()}`, { kind: 'food', date: DAY, meal: 'lunch', foodId, grams: 100 })).status).toBe(422)
+    expect((await as(b).delete(`/api/v1/foods/${foodId}`)).status).toBe(200)
+    expect((await as(b).delete(`/api/v1/diary/${entryId}`)).status).toBe(200)
+
+    expect(await (await as(a).get(`/api/v1/nutrition/days/${DAY}`)).json()).toMatchObject({ entries: [{ id: entryId, name: 'Produkt tylko A', kcal: 500 }], totals: { kcal: 500 }, targets: { kcal: 2000 } })
+    expect(await (await as(a).get(`/api/v1/foods/${foodId}`)).json()).toMatchObject({ archived: false })
+    expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { nutrition: { xp: 10 } } })
+  })
+})

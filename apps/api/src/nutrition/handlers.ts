@@ -1,0 +1,54 @@
+import { DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
+import type { RouteHandler } from '@hono/zod-openapi'
+import type { AppEnv } from '../context'
+import { ok } from '../http/respond'
+import { RemovedSchema } from '../http/schemas'
+import { getProgress } from '../progress/service'
+import {
+  NutritionTargetsStateSchema,
+  type deleteDiaryEntryRoute,
+  type deleteFoodRoute,
+  type getFoodRoute,
+  type getNutritionDayRoute,
+  type getNutritionTargetsRoute,
+  type putDiaryEntryRoute,
+  type putFoodRoute,
+  type putNutritionTargetsRoute,
+  type searchFoodsRoute
+} from './contract'
+import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
+
+export const searchFoodsHandler: RouteHandler<typeof searchFoodsRoute, AppEnv> = async (c) =>
+  ok(c, FoodListSchema, { items: await searchFoods(c.get('user').id, c.req.valid('query').q) })
+
+export const getFoodHandler: RouteHandler<typeof getFoodRoute, AppEnv> = async (c) => ok(c, FoodSchema, await getFood(c.get('user').id, c.req.valid('param').id))
+
+export const putFoodHandler: RouteHandler<typeof putFoodRoute, AppEnv> = async (c) =>
+  ok(c, FoodSchema, await saveFood(c.get('user').id, c.req.valid('param').id, c.req.valid('json')))
+
+export const deleteFoodHandler: RouteHandler<typeof deleteFoodRoute, AppEnv> = async (c) => {
+  const { id } = c.req.valid('param')
+  await removeFood(c.get('user').id, id)
+  return ok(c, RemovedSchema, { id })
+}
+
+export const getNutritionDayHandler: RouteHandler<typeof getNutritionDayRoute, AppEnv> = async (c) =>
+  ok(c, NutritionDaySchema, await getDay(c.get('user').id, c.req.valid('param').date))
+
+export const putDiaryEntryHandler: RouteHandler<typeof putDiaryEntryRoute, AppEnv> = async (c) => {
+  const userId = c.get('user').id
+  const saved = await saveEntry(userId, c.req.valid('param').id, c.req.valid('json'))
+  return ok(c, DiaryEntrySavedSchema, { ...saved, progress: await getProgress(userId) })
+}
+
+export const deleteDiaryEntryHandler: RouteHandler<typeof deleteDiaryEntryRoute, AppEnv> = async (c) => {
+  const { id } = c.req.valid('param')
+  await removeEntry(c.get('user').id, id)
+  return ok(c, RemovedSchema, { id })
+}
+
+export const getNutritionTargetsHandler: RouteHandler<typeof getNutritionTargetsRoute, AppEnv> = async (c) =>
+  ok(c, NutritionTargetsStateSchema, { targets: await getTargets(c.get('user').id, c.req.valid('query').date) })
+
+export const putNutritionTargetsHandler: RouteHandler<typeof putNutritionTargetsRoute, AppEnv> = async (c) =>
+  ok(c, NutritionTargetsSchema, await saveTargets(c.get('user').id, c.req.valid('json')))

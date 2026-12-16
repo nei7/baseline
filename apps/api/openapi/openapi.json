@@ -47,6 +47,10 @@
     {
       "name": "mind",
       "description": "The journal, the PHQ-9 and GAD-7 questionnaires, and the safety plan"
+    },
+    {
+      "name": "nutrition",
+      "description": "Foods, the meal diary and daily targets"
     }
   ],
   "components": {
@@ -3283,6 +3287,834 @@
           "safePlace",
           "reasons"
         ]
+      },
+      "FoodList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Food"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Food": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "usda_foundation",
+              "usda_sr",
+              "custom"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "namePl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vegetables",
+              "fruits",
+              "dairy_eggs",
+              "poultry",
+              "beef",
+              "pork",
+              "lamb_game",
+              "sausages",
+              "fish",
+              "legumes",
+              "nuts_seeds",
+              "grains",
+              "baked",
+              "fats_oils",
+              "sweets",
+              "snacks",
+              "beverages",
+              "soups_sauces",
+              "spices",
+              "meals",
+              null
+            ]
+          },
+          "kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "proteinG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fatG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "carbsG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fiberG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "sugarsG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "satFatG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "saltG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "nutrients": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "servingLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "servingG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "custom": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "lastGrams": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "name",
+          "namePl",
+          "brand",
+          "category",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "fiberG",
+          "sugarsG",
+          "satFatG",
+          "saltG",
+          "nutrients",
+          "servingLabel",
+          "servingG",
+          "custom",
+          "archived",
+          "lastGrams"
+        ]
+      },
+      "FoodInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 900
+          },
+          "proteinG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "fatG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "carbsG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "fiberG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "sugarsG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "satFatG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "saltG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "servingLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "servingG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "name",
+          "brand",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "fiberG",
+          "sugarsG",
+          "satFatG",
+          "saltG",
+          "servingLabel",
+          "servingG"
+        ]
+      },
+      "NutritionDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiaryEntry"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Macros"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NutritionTargets"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "entries",
+          "totals",
+          "targets"
+        ]
+      },
+      "DiaryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "meal": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "quick"
+            ]
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "grams": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "proteinG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fatG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "carbsG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fiberG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "sugarsG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "satFatG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "saltG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "createdAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "meal",
+          "kind",
+          "foodId",
+          "name",
+          "grams",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "fiberG",
+          "sugarsG",
+          "satFatG",
+          "saltG",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Macros": {
+        "type": "object",
+        "properties": {
+          "kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "proteinG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fatG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "carbsG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fiberG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "sugarsG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "satFatG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "saltG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          }
+        },
+        "required": [
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "fiberG",
+          "sugarsG",
+          "satFatG",
+          "saltG"
+        ]
+      },
+      "NutritionTargets": {
+        "type": "object",
+        "properties": {
+          "kcal": {
+            "type": "integer",
+            "minimum": 800,
+            "maximum": 10000
+          },
+          "proteinG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "fatG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "carbsG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fiberG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "fiberG",
+          "method",
+          "effectiveFrom"
+        ]
+      },
+      "TargetMethod": {
+        "type": "object",
+        "properties": {
+          "sex": {
+            "type": "string",
+            "enum": [
+              "female",
+              "male"
+            ]
+          },
+          "ageYears": {
+            "type": "integer",
+            "minimum": 14,
+            "maximum": 110
+          },
+          "heightCm": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 250
+          },
+          "weightKg": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 400
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "sedentary",
+              "light",
+              "moderate",
+              "high",
+              "very_high"
+            ]
+          },
+          "goal": {
+            "type": "string",
+            "enum": [
+              "lose",
+              "maintain",
+              "gain"
+            ]
+          },
+          "ratePercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "proteinPerKg": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "sex",
+          "ageYears",
+          "heightCm",
+          "weightKg",
+          "activity",
+          "goal",
+          "ratePercent",
+          "proteinPerKg"
+        ]
+      },
+      "DiaryEntrySaved": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/DiaryEntry"
+          },
+          "day": {
+            "$ref": "#/components/schemas/NutritionDay"
+          },
+          "xpGained": {
+            "type": "integer"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          }
+        },
+        "required": [
+          "entry",
+          "day",
+          "xpGained",
+          "progress"
+        ]
+      },
+      "DiaryEntryInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "food"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "meal": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "foodId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "grams": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 5000
+              }
+            },
+            "required": [
+              "kind",
+              "date",
+              "meal",
+              "foodId",
+              "grams"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "quick"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "meal": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "kcal": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "proteinG": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "fatG": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "carbsG": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "kind",
+              "date",
+              "meal",
+              "name",
+              "kcal",
+              "proteinG",
+              "fatG",
+              "carbsG"
+            ]
+          }
+        ]
+      },
+      "NutritionTargetsState": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NutritionTargets"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "targets"
+        ]
+      },
+      "NutritionTargetsInput": {
+        "type": "object",
+        "properties": {
+          "kcal": {
+            "type": "integer",
+            "minimum": 800,
+            "maximum": 10000
+          },
+          "proteinG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "fatG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "carbsG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "fiberG": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "fiberG",
+          "method",
+          "effectiveFrom"
+        ]
       }
     },
     "parameters": {}
@@ -6474,6 +7306,661 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SafetyPlanSaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/foods": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "searchFoods",
+        "summary": "Foods matching what was typed; with nothing typed, the foods logged most recently",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "default": ""
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 30 foods, the likeliest first, each with its values per 100 g",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoodList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/foods/{id}": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "getFood",
+        "summary": "One food with everything known about 100 g of it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The food",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Food"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No food with this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "putFood",
+        "summary": "Create one of the person's own products or change it; the id is chosen by the client",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoodInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The product as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Food"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The id belongs to a catalogue food or to somebody else",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "deleteFood",
+        "summary": "Remove one of the person's own products; answers the same whether or not there was one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The product is no longer offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nutrition/days/{date}": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "getNutritionDay",
+        "summary": "What was eaten on a day, what it adds up to, and the targets in force on that day",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionDay"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diary/{id}": {
+      "put": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "putDiaryEntry",
+        "summary": "Log something eaten, or change the entry; the id is chosen by the client",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiaryEntryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry with its numbers worked out, the day it belongs to, and the new level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryEntrySaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The id belongs to an entry of somebody else",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The entry was deleted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "deleteDiaryEntry",
+        "summary": "Remove a diary entry; answers the same whether or not there was one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entry is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nutrition/targets": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "getNutritionTargets",
+        "summary": "The daily targets in force on a day, or null when none were ever set",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The targets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionTargetsState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "putNutritionTargets",
+        "summary": "Set the daily targets from a day on; earlier days keep theirs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NutritionTargetsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The targets as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutritionTargets"
                 }
               }
             }

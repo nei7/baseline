@@ -1,0 +1,124 @@
+/** Routes of foods, the meal diary and daily targets. No logic here. */
+import {
+  DiaryEntryInputSchema,
+  DiaryEntrySavedSchema,
+  FoodInputSchema,
+  FoodListSchema,
+  FoodSchema,
+  IdSchema,
+  LocalDateSchema,
+  NutritionDaySchema,
+  NutritionTargetsInputSchema,
+  NutritionTargetsSchema,
+  orNull
+} from '@baseline/shared'
+import { createRoute, z } from '@hono/zod-openapi'
+import { requireUser } from '../auth/middleware'
+import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
+import { RemovedSchema } from '../http/schemas'
+
+const guarded = { tags: ['nutrition'], security: sessionSecurity, middleware: [requireUser] }
+const idParams = z.object({ id: IdSchema })
+
+// ---- foods ------------------------------------------------------------------------------------
+
+export const searchFoodsRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/foods',
+  operationId: 'searchFoods',
+  summary: 'Foods matching what was typed; with nothing typed, the foods logged most recently',
+  request: { query: z.object({ q: z.string().max(80).default('') }) },
+  responses: { 200: json(FoodListSchema, 'At most 30 foods, the likeliest first, each with its values per 100 g'), ...sessionProblems }
+})
+
+export const getFoodRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/foods/{id}',
+  operationId: 'getFood',
+  summary: 'One food with everything known about 100 g of it',
+  request: { params: idParams },
+  responses: { 200: json(FoodSchema, 'The food'), 404: problem('No food with this id'), ...sessionProblems }
+})
+
+export const putFoodRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/foods/{id}',
+  operationId: 'putFood',
+  summary: "Create one of the person's own products or change it; the id is chosen by the client",
+  request: { params: idParams, body: jsonBody(FoodInputSchema) },
+  responses: { 200: json(FoodSchema, 'The product as saved'), 404: problem('The id belongs to a catalogue food or to somebody else'), ...sessionProblems }
+})
+
+export const deleteFoodRoute = createRoute({
+  ...guarded,
+  method: 'delete',
+  path: '/api/v1/foods/{id}',
+  operationId: 'deleteFood',
+  summary: "Remove one of the person's own products; answers the same whether or not there was one",
+  request: { params: idParams },
+  responses: { 200: json(RemovedSchema, 'The product is no longer offered'), ...sessionProblems }
+})
+
+// ---- the meal diary ---------------------------------------------------------------------------
+
+export const getNutritionDayRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/nutrition/days/{date}',
+  operationId: 'getNutritionDay',
+  summary: 'What was eaten on a day, what it adds up to, and the targets in force on that day',
+  request: { params: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(NutritionDaySchema, 'The day'), ...sessionProblems }
+})
+
+export const putDiaryEntryRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/diary/{id}',
+  operationId: 'putDiaryEntry',
+  summary: 'Log something eaten, or change the entry; the id is chosen by the client',
+  request: { params: idParams, body: jsonBody(DiaryEntryInputSchema) },
+  responses: {
+    200: json(DiaryEntrySavedSchema, 'The entry with its numbers worked out, the day it belongs to, and the new level'),
+    404: problem('The id belongs to an entry of somebody else'),
+    409: problem('The entry was deleted'),
+    ...sessionProblems
+  }
+})
+
+export const deleteDiaryEntryRoute = createRoute({
+  ...guarded,
+  method: 'delete',
+  path: '/api/v1/diary/{id}',
+  operationId: 'deleteDiaryEntry',
+  summary: 'Remove a diary entry; answers the same whether or not there was one',
+  request: { params: idParams },
+  responses: { 200: json(RemovedSchema, 'The entry is gone'), ...sessionProblems }
+})
+
+// ---- targets ----------------------------------------------------------------------------------
+
+export const NutritionTargetsStateSchema = z.object({ targets: orNull(NutritionTargetsSchema) }).meta({ id: 'NutritionTargetsState' })
+
+export const getNutritionTargetsRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/nutrition/targets',
+  operationId: 'getNutritionTargets',
+  summary: 'The daily targets in force on a day, or null when none were ever set',
+  request: { query: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(NutritionTargetsStateSchema, 'The targets'), ...sessionProblems }
+})
+
+export const putNutritionTargetsRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/nutrition/targets',
+  operationId: 'putNutritionTargets',
+  summary: 'Set the daily targets from a day on; earlier days keep theirs',
+  request: { body: jsonBody(NutritionTargetsInputSchema) },
+  responses: { 200: json(NutritionTargetsSchema, 'The targets as saved'), ...sessionProblems }
+})

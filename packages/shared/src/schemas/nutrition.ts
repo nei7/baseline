@@ -1,0 +1,179 @@
+/** Foods, the meal diary and daily targets. */
+import { z } from 'zod'
+import { ACTIVITY_LEVELS, FOOD_CATEGORIES, GOALS, MEAL_SLOTS } from '../domain/nutrition'
+import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
+import { ProgressSchema } from './progress'
+
+const amount = (max: number) => z.number().min(0).max(max)
+
+/** Energy and macronutrients; optional ones are null where a label or a source does not say. */
+const macroFields = {
+  kcal: amount(20_000),
+  proteinG: amount(2000),
+  fatG: amount(2000),
+  carbsG: amount(2000),
+  fiberG: amount(2000).nullable(),
+  sugarsG: amount(2000).nullable(),
+  satFatG: amount(2000).nullable(),
+  saltG: amount(2000).nullable()
+}
+
+export const MacrosSchema = z.object(macroFields).meta({ id: 'Macros' })
+
+// ---- foods ------------------------------------------------------------------------------------
+
+export const FOOD_SOURCES = ['usda_foundation', 'usda_sr', 'custom'] as const
+
+export const FoodSchema = z
+  .object({
+    id: IdSchema,
+    source: z.enum(FOOD_SOURCES),
+    /** English for catalogue foods, the person's own words for theirs. */
+    name: z.string(),
+    namePl: z.string().nullable(),
+    brand: z.string().nullable(),
+    category: z.enum(FOOD_CATEGORIES).nullable(),
+    // Per 100 g.
+    ...macroFields,
+    /** Vitamins and minerals per 100 g, by nutrient key, in the unit of that nutrient. */
+    nutrients: z.record(z.string(), z.number()),
+    /** A serving the person named for their own product ("kromka"), with its weight. */
+    servingLabel: z.string().nullable(),
+    servingG: z.number().nullable(),
+    custom: z.boolean(),
+    /** Removed by the person: old diary entries keep their numbers, the search no longer offers it. */
+    archived: z.boolean(),
+    /** How much of it the person took last time, to offer the same amount again. */
+    lastGrams: z.number().nullable()
+  })
+  .meta({ id: 'Food' })
+export type Food = z.infer<typeof FoodSchema>
+
+export const FoodListSchema = z.object({ items: z.array(FoodSchema) }).meta({ id: 'FoodList' })
+
+export const FoodInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    brand: z.string().trim().min(1).max(80).nullable(),
+    // Per 100 g, as on the label.
+    kcal: amount(900),
+    proteinG: amount(100),
+    fatG: amount(100),
+    carbsG: amount(100),
+    fiberG: amount(100).nullable(),
+    sugarsG: amount(100).nullable(),
+    satFatG: amount(100).nullable(),
+    saltG: amount(100).nullable(),
+    servingLabel: z.string().trim().min(1).max(40).nullable(),
+    servingG: z.number().min(1).max(5000).nullable()
+  })
+  // A hundred grams cannot hold more than a hundred grams; a little room for rounding on labels.
+  .refine((food) => food.proteinG + food.fatG + food.carbsG <= 101, { path: ['carbsG'], message: 'Protein, fat and carbohydrate add up to more than 100 g' })
+  .refine((food) => (food.servingLabel === null) === (food.servingG === null), { path: ['servingG'], message: 'A serving needs both a name and a weight' })
+  .meta({ id: 'FoodInput' })
+export type FoodInput = z.infer<typeof FoodInputSchema>
+
+// ---- the meal diary ---------------------------------------------------------------------------
+
+export const MealSlotSchema = z.enum(MEAL_SLOTS)
+
+export const DiaryEntrySchema = z
+  .object({
+    id: IdSchema,
+    date: LocalDateSchema,
+    meal: MealSlotSchema,
+    /** food: an amount of a food. quick: numbers typed in directly. */
+    kind: z.enum(['food', 'quick']),
+    /** The food the entry was made from; null for a quick entry, or when the food is gone. */
+    foodId: IdSchema.nullable(),
+    /** The name as it was when the entry was made. */
+    name: z.string(),
+    grams: z.number().nullable(),
+    // For what was eaten, fixed when the entry was made: changing the food later changes no history.
+    ...macroFields,
+    createdAt: InstantSchema,
+    updatedAt: InstantSchema
+  })
+  .meta({ id: 'DiaryEntry' })
+export type DiaryEntry = z.infer<typeof DiaryEntrySchema>
+
+export const DiaryEntryInputSchema = z
+  .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('food'),
+      date: LocalDateSchema,
+      meal: MealSlotSchema,
+      foodId: IdSchema,
+      grams: z.number().min(0.1).max(5000)
+    }),
+    z.object({
+      kind: z.literal('quick'),
+      date: LocalDateSchema,
+      meal: MealSlotSchema,
+      name: z.string().trim().min(1).max(120),
+      kcal: amount(10_000),
+      proteinG: amount(1000).nullable(),
+      fatG: amount(1000).nullable(),
+      carbsG: amount(1000).nullable()
+    })
+  ])
+  .meta({ id: 'DiaryEntryInput' })
+export type DiaryEntryInput = z.infer<typeof DiaryEntryInputSchema>
+
+// ---- targets ----------------------------------------------------------------------------------
+
+const targetFields = {
+  kcal: z.number().int().min(800).max(10_000),
+  proteinG: z.number().int().min(0).max(1000),
+  fatG: z.number().int().min(0).max(1000),
+  carbsG: z.number().int().min(0).max(2000),
+  fiberG: z.number().int().min(0).max(200)
+}
+
+/** What the targets were worked out from, kept so the person can see and redo it. */
+export const TargetMethodSchema = z
+  .object({
+    sex: z.enum(['female', 'male']),
+    ageYears: z.number().int().min(14).max(110),
+    heightCm: z.number().min(100).max(250),
+    weightKg: z.number().min(30).max(400),
+    activity: z.enum(ACTIVITY_LEVELS),
+    goal: z.enum(GOALS),
+    ratePercent: z.number().min(0).max(1),
+    proteinPerKg: z.number().min(1).max(3)
+  })
+  .meta({ id: 'TargetMethod' })
+export type TargetMethod = z.infer<typeof TargetMethodSchema>
+
+export const NutritionTargetsInputSchema = z
+  .object({
+    ...targetFields,
+    /** null when the person typed the numbers in themselves. */
+    method: orNull(TargetMethodSchema),
+    /** The person's today: the targets apply from this day on, earlier days keep theirs. */
+    effectiveFrom: LocalDateSchema
+  })
+  .meta({ id: 'NutritionTargetsInput' })
+export type NutritionTargetsInput = z.infer<typeof NutritionTargetsInputSchema>
+
+export const NutritionTargetsSchema = z
+  .object({ ...targetFields, method: orNull(TargetMethodSchema), effectiveFrom: LocalDateSchema })
+  .meta({ id: 'NutritionTargets' })
+export type NutritionTargets = z.infer<typeof NutritionTargetsSchema>
+
+// ---- a day ------------------------------------------------------------------------------------
+
+/** A day of the diary: what was eaten, what it adds up to, and the targets in force on that day. */
+export const NutritionDaySchema = z
+  .object({
+    date: LocalDateSchema,
+    entries: z.array(DiaryEntrySchema),
+    totals: MacrosSchema,
+    targets: orNull(NutritionTargetsSchema)
+  })
+  .meta({ id: 'NutritionDay' })
+export type NutritionDay = z.infer<typeof NutritionDaySchema>
+
+export const DiaryEntrySavedSchema = z
+  .object({ entry: DiaryEntrySchema, day: NutritionDaySchema, xpGained: z.number().int(), progress: ProgressSchema })
+  .meta({ id: 'DiaryEntrySaved' })

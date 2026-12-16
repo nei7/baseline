@@ -5,6 +5,7 @@
 import { resolve } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { seedFoodCatalog } from '../nutrition/catalog'
 import { seedExerciseCatalog } from '../training/catalog'
 import { db } from './client'
 
@@ -21,5 +22,6 @@ export async function runMigrations(): Promise<void> {
     await migrate(tx as unknown as typeof db, { migrationsFolder: MIGRATIONS })
     // Data that ships with the code, kept in step with it the same way the schema is.
     await seedExerciseCatalog(tx)
+    await seedFoodCatalog(tx)
   })
 }
