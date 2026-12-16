@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type DiaryEntry, MEAL_SLOTS, type MealSlot, addDays, sumMacros } from '@baseline/shared'
+import { type DiaryEntry, FOOD_DATA_SOURCE, MEAL_SLOTS, type MealSlot, addDays, sumMacros } from '@baseline/shared'
 
 /** A day of eating: the meals, what they add up to, and how that sits against the day's targets. */
 const { t, d } = useI18n()
@@ -215,6 +215,16 @@ async function removeEditing() {
             @click="add(group.meal)"
           />
         </UCard>
+
+        <p class="text-xs text-muted">
+          {{ t('nutrition.dataSource') }}
+          <a
+            :href="FOOD_DATA_SOURCE.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline decoration-1 underline-offset-2"
+          >{{ FOOD_DATA_SOURCE.citation }}</a>
+        </p>
       </template>
     </div>
 

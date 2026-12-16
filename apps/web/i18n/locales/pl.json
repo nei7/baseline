@@ -616,6 +616,7 @@
     "noTargetsThen": "Tego dnia nie było jeszcze celów.",
     "changeTargets": "Zmień cele",
     "setTargets": "Ustal cele",
+    "dataSource": "Wartości produktów z listy pochodzą stąd:",
     "addTo": {
       "breakfast": "Dodaj do śniadania",
       "lunch": "Dodaj do obiadu",
