@@ -1,0 +1,60 @@
+# Baseline as a Coolify "Docker Compose" resource: the app (API + web on one port) and its database.
+# Set the three required variables in Coolify and point the domain at the `app` service, port 8787.
+#
+#   PUBLIC_URL           the address people open, e.g. https://baseline.example.com
+#   BETTER_AUTH_SECRET   openssl rand -base64 32
+#   POSTGRES_PASSWORD    openssl rand -base64 24
+#
+# After the first deployment create the first account inside the app container:
+#   node_modules/.bin/tsx scripts/create-user.ts
+name: baseline
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL to the public address of the app}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET (openssl rand -base64 32)}
+      DATABASE_URL: postgres://baseline:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/baseline
+      # Coolify's proxy is the one hop in front of the app.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+    expose:
+      - '8787'
+    volumes:
+      - data:/data
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: baseline
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: baseline
+    volumes:
+      # From PostgreSQL 18 the image keeps its data in a versioned directory under this path.
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U baseline -d baseline']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+volumes:
+  data:
+  postgres:
