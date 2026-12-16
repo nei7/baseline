@@ -15,7 +15,9 @@ Gotowe:
 
 - **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), kwestionariusze PHQ-9 i GAD-7 w oficjalnym polskim brzmieniu z wynikiem w czasie, plan bezpieczeństwa dostępny offline i na stronie pomocy, wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
 
-Kolejne etapy: żywienie, kalendarz i zadania, asystent AI, postępy.
+- **Jedzenie (etap 4, rdzeń):** katalog 6443 produktów ogólnych z makro- i mikroskładnikami (413 z polską nazwą; wyszukiwanie po polsku i po angielsku, także bez polskich liter i w innej odmianie słowa), własne produkty z etykiety, dziennik posiłków na wagę albo szybkim wpisem samych liczb, także bez połączenia (z ostatnio jedzonych), cele dzienne z kalkulatora, który mówi, na czym się opiera, i nie schodzi poniżej potrzeb spoczynkowych.
+
+Kolejne etapy: kalendarz i zadania, asystent AI, postępy. Po asystencie wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji.
 
 ## Budowa
 
@@ -105,6 +107,7 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 | Dane | Źródło | Licencja | Jak używamy |
 |---|---|---|---|
 | Kwestionariusze PHQ-9 i GAD-7 | [phqscreeners.com](https://www.phqscreeners.com/), wersje „Polish for Poland” | domena publiczna, zgoda na powielanie nie jest wymagana | Brzmienie pytań przepisane bez zmian do `packages/shared/src/content/questionnaires.ts`; progi nasilenia z instrukcji autorów. Sprawdzone 2026-12-16. |
+| Produkty spożywcze | [USDA FoodData Central](https://fdc.nal.usda.gov/): Foundation Foods (2026-10-29) i SR Legacy (2018-04) | domena publiczna, CC0 1.0 | Wartości w 100 g w `apps/api/data/food-catalog.json`, zbudowane skryptem `catalog:foods` z plików pobranych ze strony USDA. Bez dań restauracyjnych, żywności dla niemowląt i pozycji z nazwami marek. Polskie nazwy są własne (`food-names-pl.json`). Aplikacja podaje źródło na ekranie jedzenia. |
 | Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |
 
 ## Konwencje
