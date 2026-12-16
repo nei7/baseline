@@ -29,6 +29,7 @@ const today = useTodayStore()
 const training = useTrainingStore()
 const mind = useMindStore()
 const nutrition = useNutritionStore()
+const planner = usePlannerStore()
 /** Shown when changes are still waiting to be sent: logging out would lose them. */
 const confirmingSignOut = ref(false)
 
@@ -47,6 +48,7 @@ async function signOut(force = false) {
     training.reset()
     mind.reset()
     nutrition.reset()
+    planner.reset()
     useRestTimer().stop()
     if (userId) await deleteLocalDb(userId)
     await navigateTo('/login', { replace: true })

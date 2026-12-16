@@ -14,6 +14,7 @@
   },
   "nav": {
     "today": "Dziś",
+    "plan": "Plan",
     "habits": "Nawyki",
     "training": "Trening",
     "nutrition": "Jedzenie",
@@ -112,7 +113,8 @@
     "hardOff": "Dziś jest ciężko",
     "hardOn": "Zwykły dzień",
     "hardTitle": "Dziś liczą się wersje minimum",
-    "hardBody": "Jedno dotknięcie zalicza najmniejszą wersję nawyku. To też się liczy, tak samo jak pełna."
+    "hardBody": "Jedno dotknięcie zalicza najmniejszą wersję nawyku. To też się liczy, tak samo jak pełna.",
+    "allHabits": "Wszystkie nawyki"
   },
   "sync": {
     "pending": "{n} zmiana czeka na połączenie | {n} zmiany czekają na połączenie | {n} zmian czeka na połączenie",
@@ -745,6 +747,160 @@
     "lunch": "Obiad",
     "dinner": "Kolacja",
     "snack": "Przekąski"
+  },
+  "plan": {
+    "title": "Plan",
+    "lead": "Zadania i wydarzenia. Co ma dzień, widać w kalendarzu. Reszta czeka w skrzynce.",
+    "kind": {
+      "task": "Zadanie",
+      "event": "Wydarzenie"
+    },
+    "views": {
+      "today": "Dziś",
+      "upcoming": "Nadchodzące",
+      "inbox": "Skrzynka",
+      "inboxCount": "Skrzynka ({n})",
+      "done": "Zrobione"
+    },
+    "quick": {
+      "label": "Nowe zadanie",
+      "today": "Dodaj zadanie na dziś",
+      "inbox": "Dodaj zadanie do skrzynki",
+      "day": "Dodaj zadanie na ten dzień",
+      "add": "Dodaj",
+      "more": "Więcej opcji"
+    },
+    "earlier": {
+      "title": "Z wcześniejszych dni",
+      "lead": "Czekają, aż znajdzie się na nie czas. Możesz je przenieść albo usunąć.",
+      "moveAll": "Przenieś wszystkie na dziś"
+    },
+    "empty": {
+      "today": "Na dziś nic nie ma w planie.",
+      "upcoming": "Na kolejne dni nic nie ma w planie.",
+      "inbox": "Skrzynka jest pusta. Trafiają tu zadania bez dnia.",
+      "done": "Tu pojawią się zadania zrobione w ostatnich dwóch tygodniach.",
+      "day": "Na ten dzień nic nie ma w planie."
+    },
+    "row": {
+      "doNamed": "Zrobione: {title}",
+      "undoNamed": "Cofnij: {title}",
+      "open": "{title}: otwórz",
+      "more": "Więcej: {title}",
+      "about": "ok. {time}",
+      "edit": "Zmień",
+      "toToday": "Przenieś na dziś",
+      "toTomorrow": "Przenieś na jutro",
+      "toInbox": "Zdejmij z dnia",
+      "remove": "Usuń"
+    },
+    "priority": {
+      "low": "może poczekać",
+      "high": "ważne"
+    },
+    "energyShort": {
+      "low": "mało energii",
+      "medium": "średnio energii",
+      "high": "dużo energii"
+    },
+    "repeat": {
+      "day": "codziennie | co {n} dni | co {n} dni",
+      "week": "co tydzień | co {n} tygodnie | co {n} tygodni",
+      "month": "co miesiąc | co {n} miesiące | co {n} miesięcy"
+    },
+    "form": {
+      "newTitle": {
+        "task": "Nowe zadanie",
+        "event": "Nowe wydarzenie"
+      },
+      "editTitle": {
+        "task": "Zadanie",
+        "event": "Wydarzenie"
+      },
+      "lead": "Zadanie można odhaczyć. Wydarzenie po prostu ma swój dzień i godzinę.",
+      "kind": "Rodzaj",
+      "title": "Co",
+      "titleRequired": "Wpisz, co to jest.",
+      "date": "Dzień",
+      "time": "Godzina",
+      "today": "Dziś",
+      "tomorrow": "Jutro",
+      "noDay": "Bez dnia",
+      "eventNeedsDay": "Wydarzenie potrzebuje dnia.",
+      "duration": "Ile to zajmie",
+      "noDuration": "Nie wiem",
+      "priority": "Jak ważne",
+      "priorityOption": {
+        "low": "Może poczekać",
+        "normal": "Zwykłe",
+        "high": "Ważne"
+      },
+      "energy": "Ile energii wymaga",
+      "energyOption": {
+        "low": "Mało",
+        "medium": "Średnio",
+        "high": "Dużo"
+      },
+      "energyHelp": "W gorszy dzień ekran „Dziś” zostawia tylko to, co wymaga mało energii.",
+      "repeat": "Powtarzanie",
+      "repeatUnit": {
+        "none": "Nie powtarzaj",
+        "day": "Co dzień lub co kilka dni",
+        "week": "Co tydzień",
+        "month": "Co miesiąc"
+      },
+      "repeatNeedsDay": "Powtarzanie potrzebuje pierwszego dnia.",
+      "repeatTaskHelp": "Kolejne zadanie pojawi się, gdy odhaczysz to. Spóźnione nie mnożą się w kolejce.",
+      "every": {
+        "day": "Co ile dni",
+        "week": "Co ile tygodni",
+        "month": "Co ile miesięcy"
+      },
+      "until": "Ostatni dzień",
+      "untilBeforeStart": "Ostatni dzień powtarzania jest wcześniej niż pierwszy.",
+      "weekdays": "Dni tygodnia",
+      "notes": "Notatka",
+      "add": "Dodaj",
+      "remove": "Usuń"
+    },
+    "activity": {
+      "switch": "To coś dla mnie",
+      "switchHelp": "Zapisz, czego się spodziewasz. Po wszystkim sprawdzisz, jak było.",
+      "expectPleasure": "Spodziewana przyjemność",
+      "expectMastery": "Spodziewane poczucie, że coś się udało",
+      "gotPleasure": "Przyjemność",
+      "gotMastery": "Poczucie, że coś się udało",
+      "none": "wcale",
+      "lots": "bardzo dużo",
+      "howWasIt": "Jak było?",
+      "skip": "Pomiń",
+      "outcome": "przyjemność: spodziewana {expected}, była {got}",
+      "whyTitle": "Skąd ten pomysł",
+      "ownRecord": "Oceny są tylko Twoją notatką. Aplikacja niczego z nich nie wylicza i niczego nie ocenia."
+    },
+    "calendar": {
+      "title": "Kalendarz",
+      "previous": "Poprzedni miesiąc",
+      "next": "Następny miesiąc",
+      "today": "Dziś",
+      "inPlan": "{n} rzecz w planie | {n} rzeczy w planie | {n} rzeczy w planie",
+      "legend": {
+        "plan": "plan",
+        "workout": "trening",
+        "questionnaire": "kwestionariusz"
+      },
+      "workoutDone": "Trening zrobiony",
+      "workoutPlanned": "Trening z planu",
+      "questionnaireDue": "Pora wypełnić ponownie"
+    },
+    "todayCard": {
+      "title": "Plan na dziś",
+      "open": "{n} do zrobienia",
+      "waiting": "{n} zadanie poczeka na lepszy dzień. | {n} zadania poczekają na lepszy dzień. | {n} zadań poczeka na lepszy dzień.",
+      "add": "Dodaj",
+      "earlier": "{n} z wcześniejszych dni",
+      "all": "Cały plan"
+    }
   },
   "mind": {
     "title": "Głowa",

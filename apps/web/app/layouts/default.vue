@@ -7,16 +7,23 @@ const { t } = useI18n()
 const route = useRoute()
 const session = useSessionStore()
 
-/** What the person does in the app: the tabs at the bottom of a phone. */
-const modules = computed(() => [
-  { label: t('nav.today'), icon: 'i-lucide-sun', to: '/' },
-  { label: t('nav.habits'), icon: 'i-lucide-repeat', to: '/habits' },
-  { label: t('nav.training'), icon: 'i-lucide-dumbbell', to: '/training' },
-  { label: t('nav.nutrition'), icon: 'i-lucide-utensils', to: '/nutrition' },
-  { label: t('nav.mind'), icon: 'i-lucide-brain', to: '/mind' }
-])
-/** The sidebar of a wide screen has room for the settings too. */
-const items = computed(() => [...modules.value, { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }])
+const links = computed(() => ({
+  today: { label: t('nav.today'), icon: 'i-lucide-sun', to: '/' },
+  plan: { label: t('nav.plan'), icon: 'i-lucide-calendar-check', to: '/plan' },
+  habits: { label: t('nav.habits'), icon: 'i-lucide-repeat', to: '/habits' },
+  training: { label: t('nav.training'), icon: 'i-lucide-dumbbell', to: '/training' },
+  nutrition: { label: t('nav.nutrition'), icon: 'i-lucide-utensils', to: '/nutrition' },
+  mind: { label: t('nav.mind'), icon: 'i-lucide-brain', to: '/mind' },
+  settings: { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }
+}))
+
+/**
+ * The tabs at the bottom of a phone: five, which is what fits a thumb. Habits are ticked off on
+ * the first screen and have their list one tap from there, so they give their place to the plan.
+ */
+const modules = computed(() => [links.value.today, links.value.plan, links.value.training, links.value.nutrition, links.value.mind])
+/** The sidebar of a wide screen has room for everything. */
+const items = computed(() => [links.value.today, links.value.plan, links.value.habits, links.value.training, links.value.nutrition, links.value.mind, links.value.settings])
 
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
 </script>
@@ -131,5 +138,8 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
         </li>
       </ul>
     </nav>
+
+    <!-- The windows of the plan, opened from any list of it. -->
+    <PlanDialogs />
   </div>
 </template>

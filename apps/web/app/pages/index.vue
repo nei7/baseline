@@ -156,6 +156,16 @@ watch(
           </ul>
         </template>
 
+        <UButton
+          v-if="day.habits.length > 0"
+          to="/habits"
+          :label="t('today.allHabits')"
+          color="neutral"
+          variant="link"
+          size="sm"
+          class="mt-2 -ml-2.5"
+        />
+
         <div
           v-if="day.habits.length === 0"
           class="mt-3"
@@ -179,6 +189,8 @@ watch(
           </div>
         </div>
       </UCard>
+
+      <PlanTodayCard :hard="hard" />
 
       <TrainingTodayCard />
 
