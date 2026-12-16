@@ -66,6 +66,14 @@ export async function readCached<T>(db: LocalDb, key: string): Promise<T | null>
   }
 }
 
+export async function deleteCached(db: LocalDb, key: string): Promise<void> {
+  try {
+    await db.cache.delete(key)
+  } catch {
+    // Nothing depends on the copy being gone.
+  }
+}
+
 export async function writeCached(db: LocalDb, key: string, value: unknown): Promise<void> {
   try {
     await db.cache.put({ key, value: plain(value), savedAt: Date.now() })

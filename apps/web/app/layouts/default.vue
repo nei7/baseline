@@ -10,6 +10,7 @@ const session = useSessionStore()
 const items = computed(() => [
   { label: t('nav.today'), icon: 'i-lucide-sun', to: '/' },
   { label: t('nav.habits'), icon: 'i-lucide-repeat', to: '/habits' },
+  { label: t('nav.training'), icon: 'i-lucide-dumbbell', to: '/training' },
   { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }
 ])
 

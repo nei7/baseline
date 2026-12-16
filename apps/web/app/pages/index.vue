@@ -180,6 +180,8 @@ watch(
         </div>
       </UCard>
 
+      <TrainingTodayCard />
+
       <LevelCard :progress="day.progress" />
     </template>
 

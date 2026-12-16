@@ -26,6 +26,7 @@ async function saveProfile(profile: Profile) {
 const signingOut = ref(false)
 const outbox = useOutbox()
 const today = useTodayStore()
+const training = useTrainingStore()
 /** Shown when changes are still waiting to be sent: logging out would lose them. */
 const confirmingSignOut = ref(false)
 
@@ -41,6 +42,8 @@ async function signOut(force = false) {
     await session.signOut()
     // Nothing of this person stays on the device for whoever logs in next.
     today.reset()
+    training.reset()
+    useRestTimer().stop()
     if (userId) await deleteLocalDb(userId)
     await navigateTo('/login', { replace: true })
   } catch (error) {
