@@ -273,3 +273,33 @@ describe('own products, the meal diary and targets', () => {
     expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { nutrition: { xp: 10 } } })
   })
 })
+
+describe('tasks, events and what the calendar shows', () => {
+  const DAY = '2026-06-10'
+  const task = { kind: 'task', title: 'tylko moje', notes: '', date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null }
+
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const taskId = newId()
+    const inboxId = newId()
+    expect((await as(a).put(`/api/v1/planner/items/${taskId}`, task)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/planner/items/${inboxId}`, { ...task, date: null })).status).toBe(200)
+    expect((await as(a).put(`/api/v1/questionnaires/gad7/responses/${DAY}`, { answers: [1, 1, 1, 1, 1, 1, 1], difficulty: 0 })).status).toBe(200)
+
+    // B sees none of it: not on the day, not among the open tasks, not on the calendar.
+    expect(await (await as(b).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()).toEqual({ items: [] })
+    expect(await (await as(b).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toEqual({ workouts: [], questionnaires: [] })
+
+    // B cannot change it, tick it off or take over its id; removing it does nothing.
+    expect((await as(b).put(`/api/v1/planner/items/${taskId}`, { ...task, title: 'przejęte' })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/planner/items/${taskId}`, { ...task, doneDate: DAY })).status).toBe(404)
+    expect((await as(b).delete(`/api/v1/planner/items/${taskId}`)).status).toBe(200)
+    expect((await as(b).delete(`/api/v1/planner/items/${inboxId}`)).status).toBe(200)
+
+    const mine = (await (await as(a).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()) as { items: { id: string, title: string, doneDate: string | null }[] }
+    expect(mine.items.map((item) => [item.id, item.title, item.doneDate]).sort()).toEqual([[taskId, 'tylko moje', null], [inboxId, 'tylko moje', null]].sort())
+    expect(await (await as(a).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toMatchObject({ questionnaires: [{ date: '2026-06-24', questionnaire: 'gad7' }] })
+    expect(await (await as(b).get('/api/v1/progress')).json()).toMatchObject({ areas: { organisation: { xp: 0 } } })
+  })
+})

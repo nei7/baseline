@@ -632,6 +632,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planner/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tasks and events between two days; with `open`, also every task still to do */
+        get: operations["listPlanner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planner/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create a task or an event, or replace it; the id is chosen by the client */
+        put: operations["putPlannerItem"];
+        post?: never;
+        /** Remove a task or an event */
+        delete: operations["deletePlannerItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planner/layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What training and the questionnaires put on the days between two days */
+        get: operations["getPlannerLayers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1370,6 +1422,79 @@ export interface components {
             fiberG: number;
             method: components["schemas"]["TargetMethod"] | null;
             effectiveFrom: string;
+        };
+        PlannerList: {
+            items: components["schemas"]["PlannerItem"][];
+        };
+        PlannerItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "task" | "event";
+            title: string;
+            notes: string;
+            date: string | null;
+            time: string | null;
+            durationMin: number | null;
+            /** @enum {string} */
+            priority: "low" | "normal" | "high";
+            /** @enum {string|null} */
+            energy: "low" | "medium" | "high" | null;
+            repeat: components["schemas"]["Repeat"] | null;
+            doneDate: string | null;
+            activity: components["schemas"]["ActivityRating"] | null;
+            seriesId: string | null;
+            doneAt: string | null;
+            createdAt: string;
+            updatedAt: string;
+        };
+        Repeat: {
+            /** @enum {string} */
+            every: "day" | "week" | "month";
+            interval: number;
+            weekdays: number[];
+            until: string | null;
+        };
+        ActivityRating: {
+            expectPleasure: number | null;
+            expectMastery: number | null;
+            gotPleasure: number | null;
+            gotMastery: number | null;
+        };
+        PlannerItemSaved: {
+            item: components["schemas"]["PlannerItem"];
+            next: components["schemas"]["PlannerItem"] | null;
+            removedId: string | null;
+            xpGained: number;
+            progress: components["schemas"]["Progress"];
+        };
+        PlannerItemInput: {
+            /** @enum {string} */
+            kind: "task" | "event";
+            title: string;
+            notes: string;
+            date: string | null;
+            time: string | null;
+            durationMin: number | null;
+            /** @enum {string} */
+            priority: "low" | "normal" | "high";
+            /** @enum {string|null} */
+            energy: "low" | "medium" | "high" | null;
+            repeat: components["schemas"]["Repeat"] | null;
+            doneDate: string | null;
+            activity: components["schemas"]["ActivityRating"] | null;
+        };
+        PlannerLayers: {
+            workouts: {
+                date: string;
+                name: string;
+                done: boolean;
+                workoutId: string | null;
+            }[];
+            questionnaires: {
+                date: string;
+                /** @enum {string} */
+                questionnaire: "phq9" | "gad7";
+            }[];
         };
     };
     responses: never;
@@ -4156,6 +4281,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NutritionTargets"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listPlanner: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                open?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items; a repeating event is listed once, on its first day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putPlannerItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerItemInput"];
+            };
+        };
+        responses: {
+            /** @description The item as saved, the next round of a repeating task that was done, and the new level */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerItemSaved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to an item of somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The item was deleted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deletePlannerItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or was not there */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPlannerLayers: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workouts done and planned, and questionnaires that come round again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerLayers"];
                 };
             };
             /** @description Not logged in */

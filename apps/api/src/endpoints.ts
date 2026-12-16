@@ -57,6 +57,8 @@ import {
   putNutritionTargetsHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
+import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
+import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { getProgressRoute } from './progress/contract'
 import { getProgressHandler } from './progress/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
@@ -166,5 +168,10 @@ export const endpoints: Endpoint[] = [
   endpoint(putDiaryEntryRoute, putDiaryEntryHandler),
   endpoint(deleteDiaryEntryRoute, deleteDiaryEntryHandler),
   endpoint(getNutritionTargetsRoute, getNutritionTargetsHandler),
-  endpoint(putNutritionTargetsRoute, putNutritionTargetsHandler)
+  endpoint(putNutritionTargetsRoute, putNutritionTargetsHandler),
+
+  endpoint(listPlannerRoute, listPlannerHandler),
+  endpoint(putPlannerItemRoute, putPlannerItemHandler),
+  endpoint(deletePlannerItemRoute, deletePlannerItemHandler),
+  endpoint(getPlannerLayersRoute, getPlannerLayersHandler)
 ]

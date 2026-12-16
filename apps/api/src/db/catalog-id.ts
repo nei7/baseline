@@ -4,6 +4,13 @@ import { createHash } from 'node:crypto'
 /** The namespace of catalogue ids. Changing it would change every id. */
 const NAMESPACE = '6f0c1e9a-5b7d-4c2e-9a41-3d8e2b7f1c50'
 
+/**
+ * An id that follows from other things: the same name always gives the same id, so a request
+ * sent twice makes the same row. For rows the server makes on its own, such as the next round of
+ * a repeating task.
+ */
+export const derivedId = (name: string): string => catalogId(name)
+
 /** UUID version 5 (RFC 9562): the SHA-1 of the namespace and a name such as `usda_sr:1123`. */
 export function catalogId(name: string): string {
   const namespace = Buffer.from(NAMESPACE.replaceAll('-', ''), 'hex')

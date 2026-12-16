@@ -154,7 +154,8 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'training', description: 'Strength training: exercises, plans, workouts and what is read back from them' },
       { name: 'body', description: 'Body weight and circumferences' },
       { name: 'mind', description: 'The journal, the PHQ-9 and GAD-7 questionnaires, and the safety plan' },
-      { name: 'nutrition', description: 'Foods, the meal diary and daily targets' }
+      { name: 'nutrition', description: 'Foods, the meal diary and daily targets' },
+      { name: 'planner', description: 'Tasks and events, and what else falls on the days of a calendar' }
     ]
   })
 }
