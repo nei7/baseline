@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Profile } from '@baseline/shared'
+import { deleteLocalDb } from '~/offline/db'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -23,11 +24,24 @@ async function saveProfile(profile: Profile) {
 }
 
 const signingOut = ref(false)
+const outbox = useOutbox()
+const today = useTodayStore()
+/** Shown when changes are still waiting to be sent: logging out would lose them. */
+const confirmingSignOut = ref(false)
 
-async function signOut() {
+async function signOut(force = false) {
+  if (!force && outbox.pending.value > 0 && !(await outbox.flush())) {
+    confirmingSignOut.value = true
+    return
+  }
+  confirmingSignOut.value = false
   signingOut.value = true
   try {
+    const userId = session.me?.user.id
     await session.signOut()
+    // Nothing of this person stays on the device for whoever logs in next.
+    today.reset()
+    if (userId) await deleteLocalDb(userId)
     await navigateTo('/login', { replace: true })
   } catch (error) {
     toast.add({ title: t(error instanceof AuthError ? error.messageKey : 'errors.unknown'), color: 'error' })
@@ -117,9 +131,21 @@ const version = useRuntimeConfig().public.version
             variant="outline"
             :loading="signingOut"
             class="shrink-0"
-            @click="signOut"
+            @click="signOut()"
           />
         </div>
+        <UAlert
+          v-if="confirmingSignOut"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-cloud-off"
+          :title="t('settings.signOutPending')"
+          :actions="[
+            { label: t('common.cancel'), color: 'neutral', variant: 'outline', onClick: () => { confirmingSignOut = false } },
+            { label: t('settings.signOutAnyway'), color: 'warning', onClick: () => void signOut(true) }
+          ]"
+          class="mt-4"
+        />
       </UCard>
 
       <p class="text-center text-sm text-dimmed">

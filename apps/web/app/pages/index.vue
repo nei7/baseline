@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { localDateAt } from '@baseline/shared'
-import { useQuery } from '@pinia/colada'
+import { isKept } from '@baseline/shared'
 
 const { t, d } = useI18n()
+const toast = useToast()
 const session = useSessionStore()
-const api = useApi()
+const store = useTodayStore()
+const outbox = useOutbox()
 
 useHead({ title: () => `${t('today.title')} · ${t('app.name')}` })
 
-const profile = computed(() => session.me?.profile ?? null)
-const name = computed(() => profile.value?.displayName ?? session.me?.user.name ?? '')
+const day = computed(() => store.day)
+const hard = computed(() => day.value?.mode === 'hard')
+const name = computed(() => session.me?.profile?.displayName ?? session.me?.user.name ?? '')
 
 const now = useNow({ interval: 60_000 })
 
@@ -19,69 +21,180 @@ const greeting = computed(() => {
   return t(`today.${key}`, { name: name.value })
 })
 
-/** The person's own day: at 01:30 with a day that starts at 3, this is still yesterday. */
-const today = computed(() => {
-  const zone = profile.value?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  return localDateAt(now.value, zone, profile.value?.dayStartHour ?? 0)
+// Noon UTC of the person's day shows the same calendar date in every time zone.
+const dateLabel = computed(() => {
+  const date = day.value?.date ?? store.currentDate()
+  return d(new Date(`${date}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 })
 
-// Noon UTC of that day shows the same calendar date in every time zone.
-const todayLabel = computed(() => d(new Date(`${today.value}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }))
+const due = computed(() => day.value?.habits.filter(item => item.due) ?? [])
+const notDue = computed(() => day.value?.habits.filter(item => !item.due) ?? [])
+const keptCount = computed(() => due.value.filter(item => isKept(item.log?.status)).length)
 
-const { data: progress, error: progressError } = useQuery({
-  key: ['progress'],
-  query: () => unwrap(api.GET('/api/v1/progress'))
+onMounted(() => {
+  outbox.listen()
+  void store.load()
 })
 
-const roadmap = ['habits', 'training', 'journal', 'nutrition', 'planner', 'assistant'] as const
+// Coming back to the app after a while, or after midnight: show the day as it is now.
+useEventListener(document, 'visibilitychange', () => {
+  if (document.visibilityState === 'visible') void store.load()
+})
+
+watch(
+  () => store.failed,
+  () => toast.add({ title: t('sync.failed'), description: t('sync.failedBody'), color: 'error', icon: 'i-lucide-triangle-alert' })
+)
+
+watch(
+  () => store.lastGain,
+  (gain) => {
+    if (gain <= 0) return
+    toast.add({ title: t('today.xpGained', { xp: gain }), icon: 'i-lucide-sparkles', duration: 2500 })
+    store.lastGain = 0
+  }
+)
 </script>
 
 <template>
   <div class="grid gap-6">
-    <header>
-      <p class="text-sm text-muted first-letter:uppercase">
-        {{ todayLabel }}
-      </p>
-      <h1 class="mt-1 text-2xl font-semibold tracking-tight text-highlighted">
-        {{ greeting }}
-      </h1>
+    <header class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <p class="text-sm text-muted first-letter:uppercase">
+          {{ dateLabel }}
+        </p>
+        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-highlighted">
+          {{ greeting }}
+        </h1>
+      </div>
+      <UButton
+        v-if="day"
+        :label="hard ? t('today.hardOn') : t('today.hardOff')"
+        :icon="hard ? 'i-lucide-cloud-sun' : 'i-lucide-cloud-rain'"
+        :color="hard ? 'primary' : 'neutral'"
+        :variant="hard ? 'soft' : 'ghost'"
+        size="sm"
+        class="shrink-0"
+        :aria-pressed="hard"
+        @click="store.setMode(hard ? 'normal' : 'hard')"
+      />
     </header>
 
-    <LevelCard
-      v-if="progress"
-      :progress="progress"
-    />
     <UAlert
-      v-else-if="progressError"
-      color="error"
+      v-if="hard"
+      color="primary"
       variant="subtle"
-      :title="t(problemMessageKey(progressError))"
-    />
-    <USkeleton
-      v-else
-      class="h-64 rounded-lg"
+      icon="i-lucide-feather"
+      :title="t('today.hardTitle')"
+      :description="t('today.hardBody')"
     />
 
-    <UCard>
-      <h2 class="font-medium text-highlighted">
-        {{ t('today.emptyTitle') }}
-      </h2>
-      <p class="mt-1 text-sm text-muted">
-        {{ t('today.emptyBody') }}
-      </p>
-      <h3 class="mt-5 text-sm font-medium text-highlighted">
-        {{ t('today.nextUp') }}
-      </h3>
-      <ol class="mt-2 grid gap-2">
-        <li
-          v-for="(step, index) in roadmap"
-          :key="step"
-          class="flex items-center gap-3 text-sm text-default"
+    <UAlert
+      v-if="outbox.pending.value > 0"
+      color="neutral"
+      variant="subtle"
+      icon="i-lucide-cloud-upload"
+      :title="t('sync.pending', { n: outbox.pending.value }, outbox.pending.value)"
+      :description="t('sync.pendingBody')"
+    />
+    <UAlert
+      v-if="outbox.dead.value > 0"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-triangle-alert"
+      :title="t('sync.rejected', { n: outbox.dead.value }, outbox.dead.value)"
+      :description="t('sync.rejectedBody')"
+      :actions="[{ label: t('common.close'), color: 'neutral', variant: 'outline', onClick: () => void outbox.discardDead() }]"
+    />
+
+    <template v-if="day">
+      <CheckinCard
+        :checkin="day.checkin"
+        @save="store.saveCheckin"
+      />
+
+      <UCard>
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="font-medium text-highlighted">
+            {{ t('today.habits') }}
+          </h2>
+          <p
+            v-if="due.length > 0"
+            class="text-sm text-muted tabular-nums"
+          >
+            {{ t('today.habitsKept', { kept: keptCount, all: due.length }) }}
+          </p>
+        </div>
+
+        <ul
+          v-if="due.length > 0"
+          class="mt-2 divide-y divide-default"
         >
-          <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-elevated text-xs text-muted tabular-nums">{{ index + 1 }}</span>
-          {{ t(`today.roadmap.${step}`) }}
-        </li>
-      </ol>
-    </UCard>
+          <HabitRow
+            v-for="item in due"
+            :key="item.habit.id"
+            :item="item"
+            :hard="hard"
+            @log="store.logHabit(item.habit.id, $event)"
+            @clear="store.clearHabitLog(item.habit.id)"
+          />
+        </ul>
+
+        <template v-if="notDue.length > 0">
+          <h3 class="mt-4 text-sm text-muted">
+            {{ t('today.notDue') }}
+          </h3>
+          <ul class="divide-y divide-default">
+            <HabitRow
+              v-for="item in notDue"
+              :key="item.habit.id"
+              :item="item"
+              :hard="hard"
+              @log="store.logHabit(item.habit.id, $event)"
+              @clear="store.clearHabitLog(item.habit.id)"
+            />
+          </ul>
+        </template>
+
+        <div
+          v-if="day.habits.length === 0"
+          class="mt-3"
+        >
+          <p class="text-sm text-muted">
+            {{ t('today.noHabits') }}
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <UButton
+              to="/habits/library"
+              :label="t('habits.fromLibrary')"
+              icon="i-lucide-library"
+            />
+            <UButton
+              to="/habits/new"
+              :label="t('habits.own')"
+              icon="i-lucide-plus"
+              color="neutral"
+              variant="outline"
+            />
+          </div>
+        </div>
+      </UCard>
+
+      <LevelCard :progress="day.progress" />
+    </template>
+
+    <UAlert
+      v-else-if="store.errorKey"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-wifi-off"
+      :title="t(store.errorKey)"
+      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void store.load() }]"
+    />
+    <template v-else>
+      <USkeleton class="h-28 rounded-lg" />
+      <USkeleton class="h-48 rounded-lg" />
+      <USkeleton class="h-64 rounded-lg" />
+    </template>
   </div>
 </template>
