@@ -7,12 +7,15 @@ const { t } = useI18n()
 const route = useRoute()
 const session = useSessionStore()
 
-const items = computed(() => [
+/** What the person does in the app: the tabs at the bottom of a phone. */
+const modules = computed(() => [
   { label: t('nav.today'), icon: 'i-lucide-sun', to: '/' },
   { label: t('nav.habits'), icon: 'i-lucide-repeat', to: '/habits' },
   { label: t('nav.training'), icon: 'i-lucide-dumbbell', to: '/training' },
-  { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }
+  { label: t('nav.mind'), icon: 'i-lucide-brain', to: '/mind' }
 ])
+/** The sidebar of a wide screen has room for the settings too. */
+const items = computed(() => [...modules.value, { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }])
 
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
 </script>
@@ -57,6 +60,23 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
     </aside>
 
     <div class="min-w-0 flex-1">
+      <!-- On a phone the tabs are taken by what is done every day; the settings sit up here. -->
+      <header class="flex h-12 items-center justify-between px-4 lg:hidden">
+        <NuxtLink
+          to="/"
+          class="flex items-center gap-2"
+        >
+          <AppLogo class="size-6" />
+          <span class="font-semibold tracking-tight text-highlighted">{{ t('app.name') }}</span>
+        </NuxtLink>
+        <UButton
+          to="/settings"
+          icon="i-lucide-settings"
+          color="neutral"
+          variant="ghost"
+          :aria-label="t('nav.settings')"
+        />
+      </header>
       <UAlert
         v-if="session.stale"
         color="warning"
@@ -67,7 +87,7 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
         class="rounded-none"
       />
       <!-- The bottom padding keeps the last element clear of the tab bar on a phone. -->
-      <main class="mx-auto w-full max-w-3xl px-4 pt-6 pb-28 sm:px-6 lg:pt-10 lg:pb-12">
+      <main class="mx-auto w-full max-w-3xl px-4 pt-3 pb-28 sm:px-6 lg:pt-10 lg:pb-12">
         <slot />
       </main>
     </div>
@@ -78,7 +98,7 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
     >
       <ul class="mx-auto flex max-w-3xl">
         <li
-          v-for="item in items"
+          v-for="item in modules"
           :key="item.to"
           class="flex-1"
         >

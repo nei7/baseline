@@ -16,6 +16,7 @@
     "today": "Dziś",
     "habits": "Nawyki",
     "training": "Trening",
+    "mind": "Głowa",
     "settings": "Ustawienia",
     "help": "Pomoc w kryzysie",
     "helpShort": "Pomoc",
@@ -253,7 +254,8 @@
     "auto": {
       "none": "Nie, zaznaczam ręcznie",
       "workout": "Po ukończonym treningu",
-      "sleep": "Gdy sen z check-inu jest dość długi"
+      "sleep": "Gdy sen z check-inu jest dość długi",
+      "journal": "Gdy w dzienniku jest wpis"
     }
   },
   "library": {
@@ -595,6 +597,129 @@
     "hideTable": "Ukryj tabelę",
     "date": "Dzień"
   },
+  "mind": {
+    "title": "Głowa",
+    "lead": "Dziennik, samopoczucie i plan na trudniejsze chwile.",
+    "mood": {
+      "title": "Nastrój z ostatnich tygodni",
+      "series": "Nastrój",
+      "unit": "na 5",
+      "note": "Z codziennych check-inów na ekranie Dziś: 1 to bardzo źle, 5 to bardzo dobrze.",
+      "empty": "Wykres pojawi się po dwóch check-inach. Check-in robisz jednym dotknięciem na ekranie Dziś."
+    }
+  },
+  "journal": {
+    "title": "Dziennik",
+    "lead": "Pisz po swojemu albo skorzystaj z gotowych pytań.",
+    "empty": "Nie ma jeszcze wpisów. Zacznij od jednego zdania.",
+    "save": "Zapisz wpis",
+    "saved": "Wpis zapisany.",
+    "savedOffline": "Wpis zapisany na urządzeniu. Wyśle się, gdy wróci połączenie.",
+    "delete": "Usuń wpis",
+    "deleteTitle": "Usunąć ten wpis?",
+    "deleteBody": "Tego nie da się cofnąć.",
+    "form": {
+      "body": "Treść",
+      "more": "Coś jeszcze",
+      "title": "Tytuł",
+      "date": "Dzień",
+      "empty": "Napisz choć jedno zdanie.",
+      "dateInvalid": "Wybierz dzień, który już był."
+    }
+  },
+  "questionnaires": {
+    "title": "Kwestionariusze",
+    "lead": "Krótkie pytania o ostatnie dwa tygodnie. Wypełniane co dwa tygodnie pokazują, w którą stronę idą objawy.",
+    "names": {
+      "phq9": "PHQ-9 · objawy depresji",
+      "gad7": "GAD-7 · objawy lęku"
+    },
+    "what": "Pytań: {n}. Wynik opisuje nasilenie objawów z ostatnich dwóch tygodni. To nie jest diagnoza.",
+    "last": "{date} · {score} z {max} pkt",
+    "never": "Jeszcze nie wypełniony",
+    "due": "pora wypełnić",
+    "notFound": "Nie ma takiego kwestionariusza.",
+    "resultOf": "Wynik z {date}",
+    "outOf": "z {max}",
+    "score": "Wynik",
+    "points": "pkt",
+    "severityLine": "Nasilenie objawów: {severity}",
+    "severity": {
+      "minimal": "minimalne",
+      "mild": "łagodne",
+      "moderate": "umiarkowane",
+      "moderately_severe": "umiarkowanie ciężkie",
+      "severe": "ciężkie"
+    },
+    "guidance": {
+      "minimal": "To najniższy przedział wyniku.",
+      "mild": "Wróć do kwestionariusza za dwa tygodnie i zobacz, w którą stronę to idzie.",
+      "moderate": "Przy wyniku 10 lub więcej autorzy kwestionariusza zalecają przyjrzeć się temu ze specjalistą: lekarzem rodzinnym, psychologiem albo psychiatrą. To sygnał, żeby porozmawiać.",
+      "high": "Przy wyniku 15 lub więcej autorzy kwestionariusza piszą, że leczenie jest zwykle wskazane. Jeśli nie masz opieki specjalisty, umów wizytę u lekarza rodzinnego albo psychiatry. Jeśli masz, pokaż ten wynik."
+    },
+    "notDiagnosis": "Kwestionariusz mierzy nasilenie objawów. Diagnozę stawia lekarz po rozmowie.",
+    "fill": "Wypełnij ponownie",
+    "correct": "Popraw dzisiejsze odpowiedzi",
+    "notDueYet": "Kwestionariusz pyta o dwa tygodnie, więc częściej niż co {days} dni nie ma potrzeby.",
+    "selfHarmTitle": "Nie musisz zostawać z tym w pojedynkę",
+    "selfHarmBody": "W odpowiedziach są myśli o śmierci albo o zrobieniu sobie krzywdy. Porozmawiaj o nich z kimś, kto pomoże. Te linie są bezpłatne i czynne całą dobę.",
+    "submit": "Pokaż wynik",
+    "answered": "Odpowiedzi: {done} z {all}",
+    "history": "Wyniki w czasie",
+    "remove": "Usuń wynik z {date}",
+    "wording": "Pytania mają oficjalne polskie brzmienie, dlatego zwracają się per „Pan/Pani”. Autorzy zaznaczają, że większości tłumaczeń nie sprawdzano tak dokładnie jak wersji angielskiej."
+  },
+  "safetyPlan": {
+    "title": "Plan bezpieczeństwa",
+    "lead": "Plan na najtrudniejszy moment, ułożony zawczasu. Czyta się go po kolei: od tego, co możesz zrobić na własną rękę, do telefonu po pomoc.",
+    "yours": "Twój plan bezpieczeństwa",
+    "ready": "Masz zapisany plan. Otworzy się też bez połączenia.",
+    "missing": "Kilka minut w spokojniejszej chwili: co pomaga, do kogo zadzwonić.",
+    "open": "Otwórz",
+    "write": "Ułóż plan bezpieczeństwa",
+    "edit": "Zmień",
+    "save": "Zapisz plan",
+    "saved": "Plan zapisany.",
+    "name": "Kto",
+    "phone": "Telefon",
+    "addRow": "Dodaj",
+    "removeRow": "Usuń ten wiersz",
+    "lineOf": "{section}, pozycja {n}",
+    "nameOf": "{section}, osoba {n}",
+    "phoneOf": "{section}, telefon {n}",
+    "call": "Zadzwoń: {name}, {phone}",
+    "about": "Układ planu pochodzi z interwencji planowania bezpieczeństwa. W gabinecie układa się go razem ze specjalistą. Jeśli masz terapeutę albo lekarza, pokaż mu swój.",
+    "sections": {
+      "warningSigns": {
+        "title": "Sygnały ostrzegawcze",
+        "hint": "Myśli, nastroje albo sytuacje, po których poznaję, że robi się źle."
+      },
+      "coping": {
+        "title": "Co mogę zrobić na własną rękę",
+        "hint": "Rzeczy, które odciągają uwagę bez niczyjej pomocy: spacer, prysznic, muzyka."
+      },
+      "distractions": {
+        "title": "Ludzie i miejsca, które odciągają uwagę",
+        "hint": "Dokąd mogę pójść i z kim pobyć, nawet bez rozmowy o tym, co się dzieje."
+      },
+      "supporters": {
+        "title": "Kogo mogę poprosić o pomoc",
+        "hint": "Bliscy, którym mogę powiedzieć, że jest źle."
+      },
+      "professionals": {
+        "title": "Specjaliści i telefony pomocowe",
+        "hint": "Lekarz, terapeuta, poradnia. Numery 116 123 i 800 70 2222 są zawsze na stronie Pomoc."
+      },
+      "safePlace": {
+        "title": "Jak uczynię otoczenie bezpieczniejszym",
+        "hint": "Co mogę odsunąć albo komu oddać na przechowanie."
+      },
+      "reasons": {
+        "title": "Dla czego warto przetrwać ten moment",
+        "hint": "Ludzie, zwierzęta, plany. To, co jest dla mnie ważne."
+      }
+    }
+  },
   "progress": {
     "levelLabel": "Poziom",
     "toNext": "{xp} XP do poziomu {level}",
@@ -668,7 +793,7 @@
         "description": "Rozmowa z psychologiem, także czat i e-mail."
       }
     },
-    "alwaysOn": "całą dobę, bezpłatnie",
+    "alwaysOn": "Całą dobę, bezpłatnie",
     "note": "Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Jeśli gorszy czas trwa dłużej, porozmawiaj ze specjalistą.",
     "verified": "Numery sprawdzone {date}."
   },

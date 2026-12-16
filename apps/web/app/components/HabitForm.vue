@@ -36,7 +36,7 @@ const state = reactive({
   cue: source?.cue ?? '',
   minimalLabel: source?.minimalLabel ?? template?.minimalLabel.pl ?? '',
   // Kept by what is recorded elsewhere in the app, so it is not ticked twice.
-  autoType: ((source ? source.auto?.type : template?.auto?.type) ?? 'none') as 'none' | 'workout' | 'sleep',
+  autoType: ((source ? source.auto?.type : template?.auto?.type) ?? 'none') as 'none' | 'workout' | 'sleep' | 'journal',
   sleepHours: formatDecimal(source?.auto?.type === 'sleep' ? source.auto.hours : 7)
 })
 
@@ -46,7 +46,9 @@ const hasMinimalTarget = computed(() => state.kind === 'quantity' || state.kind 
 const kindItems = computed(() => (['boolean', 'quantity', 'duration', 'limit'] as const).map(kind => ({ label: t(`habits.kinds.${kind}`), value: kind })))
 const areaItems = computed(() => AREAS.map(area => ({ label: t(`areas.${area}`), value: area })))
 const scheduleItems = computed(() => (['daily', 'weekdays', 'timesPerWeek'] as const).map(type => ({ label: t(`habits.schedules.${type}`), value: type })))
-const autoItems = computed(() => (['none', 'workout', 'sleep'] as const).map(type => ({ label: t(`habits.auto.${type}`), value: type })))
+const autoItems = computed(() => (['none', 'workout', 'sleep', 'journal'] as const).map(type => ({ label: t(`habits.auto.${type}`), value: type })))
+/** A habit made from the library may be kept by one kind of entry; one set up here by any kind. */
+const journalKind = (source ? (source.auto?.type === 'journal' ? source.auto.kind : null) : template?.auto?.type === 'journal' ? template.auto.kind : null) ?? null
 const timesItems = computed(() => [1, 2, 3, 4, 5, 6].map(n => ({ label: t('habits.form.timesOption', { n }, n), value: n })))
 
 // 2026-12-14 is a Monday; the names come out in the person's language.
@@ -82,7 +84,13 @@ function build(): Omit<HabitInput, 'effectiveFrom'> {
     cue: state.cue.trim() || null,
     minimalLabel: state.minimalLabel.trim() || null,
     templateId: source?.templateId ?? template?.id ?? null,
-    auto: counted.value || state.autoType === 'none' ? null : state.autoType === 'workout' ? { type: 'workout' } : { type: 'sleep', hours: parseDecimal(state.sleepHours) ?? Number.NaN },
+    auto: counted.value || state.autoType === 'none'
+      ? null
+      : state.autoType === 'workout'
+        ? { type: 'workout' }
+        : state.autoType === 'journal'
+          ? { type: 'journal', kind: journalKind }
+          : { type: 'sleep', hours: parseDecimal(state.sleepHours) ?? Number.NaN },
     archived: source?.archivedAt != null
   }
 }

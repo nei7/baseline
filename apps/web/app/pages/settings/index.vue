@@ -27,6 +27,7 @@ const signingOut = ref(false)
 const outbox = useOutbox()
 const today = useTodayStore()
 const training = useTrainingStore()
+const mind = useMindStore()
 /** Shown when changes are still waiting to be sent: logging out would lose them. */
 const confirmingSignOut = ref(false)
 
@@ -43,6 +44,7 @@ async function signOut(force = false) {
     // Nothing of this person stays on the device for whoever logs in next.
     today.reset()
     training.reset()
+    mind.reset()
     useRestTimer().stop()
     if (userId) await deleteLocalDb(userId)
     await navigateTo('/login', { replace: true })
