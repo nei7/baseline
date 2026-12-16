@@ -7,10 +7,14 @@ import type { RouteConfig, RouteHandler } from '@hono/zod-openapi'
 import { checkInviteRoute, createInviteRoute, getMeRoute, listInvitesRoute, putProfileRoute, revokeInviteRoute } from './account/contract'
 import { checkInviteHandler, createInviteHandler, getMeHandler, listInvitesHandler, putProfileHandler, revokeInviteHandler } from './account/handlers'
 import type { AppEnv } from './context'
+import { deleteHabitLogRoute, deleteHabitRoute, getHabitHistoryRoute, listHabitsRoute, putHabitLogRoute, putHabitRoute } from './habits/contract'
+import { deleteHabitHandler, deleteHabitLogHandler, getHabitHistoryHandler, listHabitsHandler, putHabitHandler, putHabitLogHandler } from './habits/handlers'
 import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
 import { getProgressRoute } from './progress/contract'
 import { getProgressHandler } from './progress/handlers'
+import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
+import { getTodayHandler, listCheckinsHandler, putCheckinHandler, putDayModeHandler } from './today/handlers'
 
 export interface Endpoint {
   route: RouteConfig
@@ -36,5 +40,17 @@ export const endpoints: Endpoint[] = [
   endpoint(createInviteRoute, createInviteHandler),
   endpoint(revokeInviteRoute, revokeInviteHandler),
 
-  endpoint(getProgressRoute, getProgressHandler)
+  endpoint(getProgressRoute, getProgressHandler),
+
+  endpoint(getTodayRoute, getTodayHandler),
+  endpoint(putDayModeRoute, putDayModeHandler),
+  endpoint(putCheckinRoute, putCheckinHandler),
+  endpoint(listCheckinsRoute, listCheckinsHandler),
+
+  endpoint(listHabitsRoute, listHabitsHandler),
+  endpoint(putHabitRoute, putHabitHandler),
+  endpoint(deleteHabitRoute, deleteHabitHandler),
+  endpoint(getHabitHistoryRoute, getHabitHistoryHandler),
+  endpoint(putHabitLogRoute, putHabitLogHandler),
+  endpoint(deleteHabitLogRoute, deleteHabitLogHandler)
 ]
