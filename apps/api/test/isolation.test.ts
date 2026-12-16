@@ -206,3 +206,36 @@ describe('exercises, plans, workouts and measurements', () => {
     expect(await weightOf(b)).toBe(90)
   })
 })
+
+describe('the journal, questionnaire answers and the safety plan', () => {
+  const DAY = '2026-06-10'
+  const emptyPlan = { warningSigns: [], coping: [], distractions: [], supporters: [], professionals: [], safePlace: [], reasons: [] }
+
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const entryId = newId()
+    const entry = { date: DAY, kind: 'free', title: null, body: 'tylko dla mnie', answers: {} }
+    expect((await as(a).put(`/api/v1/journal/${entryId}`, entry)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/questionnaires/phq9/responses/${DAY}`, { answers: [1, 1, 1, 1, 1, 1, 1, 1, 1], difficulty: 1 })).status).toBe(200)
+    expect((await as(a).put(`/api/v1/safety-plan?date=${DAY}`, { ...emptyPlan, reasons: ['prywatny powód'] })).status).toBe(200)
+
+    // B sees none of it.
+    expect(await (await as(b).get(`/api/v1/journal?from=${DAY}&to=${DAY}`)).json()).toEqual({ items: [] })
+    expect((await as(b).get(`/api/v1/journal/${entryId}`)).status).toBe(404)
+    expect(await (await as(b).get('/api/v1/questionnaires/phq9/responses')).json()).toEqual({ items: [] })
+    expect(await (await as(b).get('/api/v1/safety-plan')).json()).toEqual({ plan: null })
+
+    // B cannot change it or take over its id; what B writes is B's own.
+    expect((await as(b).put(`/api/v1/journal/${entryId}`, { ...entry, body: 'przejęte' })).status).toBe(404)
+    expect((await as(b).delete(`/api/v1/journal/${entryId}`)).status).toBe(200)
+    expect((await as(b).delete(`/api/v1/questionnaires/phq9/responses/${DAY}`)).status).toBe(200)
+    expect((await as(b).put(`/api/v1/safety-plan?date=${DAY}`, { ...emptyPlan, reasons: ['powód B'] })).status).toBe(200)
+
+    expect(await (await as(a).get(`/api/v1/journal/${entryId}`)).json()).toMatchObject({ body: 'tylko dla mnie' })
+    expect(await (await as(a).get('/api/v1/questionnaires/phq9/responses')).json()).toMatchObject({ items: [{ date: DAY, score: 9 }] })
+    expect(await (await as(a).get('/api/v1/safety-plan')).json()).toMatchObject({ plan: { reasons: ['prywatny powód'] } })
+    // 10 for the entry, 10 for the questionnaire, 20 for the plan.
+    expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { mind: { xp: 40 } } })
+  })
+})

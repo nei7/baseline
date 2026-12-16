@@ -19,11 +19,10 @@ import {
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
+import { RemovedSchema } from '../http/schemas'
 
 const guarded = { tags: ['training'], security: sessionSecurity, middleware: [requireUser] }
 const idParams = z.object({ id: IdSchema })
-
-export const RemovedSchema = z.object({ id: IdSchema }).meta({ id: 'Removed' })
 
 // ---- exercises --------------------------------------------------------------------------------
 

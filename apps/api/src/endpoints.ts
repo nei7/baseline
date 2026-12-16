@@ -13,6 +13,28 @@ import { deleteHabitLogRoute, deleteHabitRoute, getHabitHistoryRoute, listHabits
 import { deleteHabitHandler, deleteHabitLogHandler, getHabitHistoryHandler, listHabitsHandler, putHabitHandler, putHabitLogHandler } from './habits/handlers'
 import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
+import {
+  deleteJournalEntryRoute,
+  deleteQuestionnaireResponseRoute,
+  getJournalEntryRoute,
+  getSafetyPlanRoute,
+  listJournalRoute,
+  listQuestionnaireResponsesRoute,
+  putJournalEntryRoute,
+  putQuestionnaireResponseRoute,
+  putSafetyPlanRoute
+} from './mind/contract'
+import {
+  deleteJournalEntryHandler,
+  deleteQuestionnaireResponseHandler,
+  getJournalEntryHandler,
+  getSafetyPlanHandler,
+  listJournalHandler,
+  listQuestionnaireResponsesHandler,
+  putJournalEntryHandler,
+  putQuestionnaireResponseHandler,
+  putSafetyPlanHandler
+} from './mind/handlers'
 import { getProgressRoute } from './progress/contract'
 import { getProgressHandler } from './progress/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
@@ -102,5 +124,15 @@ export const endpoints: Endpoint[] = [
 
   endpoint(listMeasurementsRoute, listMeasurementsHandler),
   endpoint(putMeasurementRoute, putMeasurementHandler),
-  endpoint(deleteMeasurementRoute, deleteMeasurementHandler)
+  endpoint(deleteMeasurementRoute, deleteMeasurementHandler),
+
+  endpoint(listJournalRoute, listJournalHandler),
+  endpoint(getJournalEntryRoute, getJournalEntryHandler),
+  endpoint(putJournalEntryRoute, putJournalEntryHandler),
+  endpoint(deleteJournalEntryRoute, deleteJournalEntryHandler),
+  endpoint(listQuestionnaireResponsesRoute, listQuestionnaireResponsesHandler),
+  endpoint(putQuestionnaireResponseRoute, putQuestionnaireResponseHandler),
+  endpoint(deleteQuestionnaireResponseRoute, deleteQuestionnaireResponseHandler),
+  endpoint(getSafetyPlanRoute, getSafetyPlanHandler),
+  endpoint(putSafetyPlanRoute, putSafetyPlanHandler)
 ]

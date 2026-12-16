@@ -26,7 +26,7 @@ import {
 import type { z } from '@hono/zod-openapi'
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
-import { checkins, habitLogs, habitSchedules, habits, workoutSets, workouts } from '../db/schema'
+import { checkins, habitLogs, habitSchedules, habits, journalEntries, workoutSets, workouts } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
 
@@ -156,6 +156,14 @@ async function loadDayFacts(tx: Tx, userId: string, from: LocalDate, to: LocalDa
     .from(checkins)
     .where(and(eq(checkins.userId, userId), gte(checkins.localDate, from), lte(checkins.localDate, to), isNotNull(checkins.sleepHours)))
   for (const row of slept) on(row.date).sleepHours = row.hours
+  const written = await tx
+    .select({ date: journalEntries.localDate, kind: journalEntries.kind })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.userId, userId), isNull(journalEntries.deletedAt), gte(journalEntries.localDate, from), lte(journalEntries.localDate, to)))
+  for (const row of written) {
+    const day = on(row.date)
+    day.journalKinds = [...day.journalKinds, row.kind]
+  }
   return facts
 }
 

@@ -13,9 +13,9 @@ import {
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
+import { RemovedSchema } from '../http/schemas'
 import { getProgress } from '../progress/service'
 import {
-  RemovedSchema,
   type deleteExerciseRoute,
   type deleteProgramRoute,
   type deleteWorkoutRoute,
