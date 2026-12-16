@@ -1,0 +1,170 @@
+/**
+ * A day with habits: adding one from the library, keeping it, the check-in, a hard day, and
+ * changes made without a connection. Runs after first-day.spec.ts, as the account it set up.
+ */
+import { type Page, expect, test } from './fixtures'
+
+const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
+
+async function logIn(page: Page) {
+  await page.goto('/login')
+  await page.getByLabel('E-mail').fill(OWNER.email)
+  await page.getByLabel('Hasło').fill(OWNER.password)
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  await expect(page).toHaveURL(/\/$/)
+}
+
+test.describe.configure({ mode: 'serial' })
+
+test('a habit from the library shows what the research says and lands on today', async ({ page }) => {
+  await logIn(page)
+  await expect(page.getByText('Nie masz jeszcze żadnego nawyku.')).toBeVisible()
+  await page.getByRole('link', { name: 'Wybierz z biblioteki' }).click()
+  await expect(page).toHaveURL(/\/habits\/library$/)
+
+  // Every entry says how strong the evidence is and names its source.
+  const walk = page.getByRole('listitem').filter({ hasText: 'Chodzenie i bieganie' })
+  await expect(walk.getByText('Dowody: mocne')).toBeVisible()
+  await expect(walk.getByRole('link', { name: /Noetel M\. i in\. \(2024\)/ })).toHaveAttribute('href', 'https://doi.org/10.1136/bmj-2023-075847')
+  await page.screenshot({ path: 'test-results/screens/library.png', fullPage: true })
+
+  await walk.getByRole('link', { name: 'Dodaj' }).click()
+  await expect(page).toHaveURL(/\/habits\/new\?template=walk$/)
+  await expect(page.getByLabel('Nazwa')).toHaveValue('Spacer')
+  await expect(page.getByLabel('Cel na dzień')).toHaveValue('20')
+  await page.getByLabel('Po czym i gdzie').fill('Po obiedzie, dookoła osiedla')
+  await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
+
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByText('Spacer', { exact: true })).toBeVisible()
+  await expect(page.getByText('0 / 20 min')).toBeVisible()
+  await expect(page.getByText('0 z 1')).toBeVisible()
+})
+
+test('an amount grows with taps, and reaching the minimum already keeps the day', async ({ page }) => {
+  await logIn(page)
+  const more = page.getByRole('button', { name: 'Więcej: Spacer' })
+
+  await more.click()
+  // Five minutes: the minimal version, which counts.
+  await expect(page.getByText('5 / 20 min')).toBeVisible()
+  await expect(page.getByText('1 z 1')).toBeVisible()
+  await expect(page.getByText('+10 XP', { exact: true })).toBeVisible()
+
+  await more.click()
+  await more.click()
+  await more.click()
+  await expect(page.getByText('20 / 20 min')).toBeVisible()
+
+  // The day earned its points once; the server has it after a reload.
+  await page.reload()
+  await expect(page.getByText('20 / 20 min')).toBeVisible()
+  await expect(page.getByText('30 XP łącznie')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/today-habits.png', fullPage: true })
+})
+
+test('a tap on the round button takes the day back, and another keeps it again', async ({ page }) => {
+  await logIn(page)
+  await page.getByRole('button', { name: 'Cofnij: Spacer' }).click()
+  await expect(page.getByText('0 / 20 min')).toBeVisible()
+  await expect(page.getByText('20 XP łącznie')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Zalicz: Spacer' }).click()
+  await expect(page.getByText('20 / 20 min')).toBeVisible()
+  await expect(page.getByText('30 XP łącznie')).toBeVisible()
+})
+
+test('the check-in takes one tap, and the details are optional', async ({ page }) => {
+  await logIn(page)
+  await expect(page.getByRole('heading', { name: 'Jak się dziś czujesz?' })).toBeVisible()
+  await page.getByRole('radio', { name: 'Dobrze', exact: true }).click()
+
+  await expect(page.getByRole('heading', { name: 'Dzisiejszy check-in' })).toBeVisible()
+  await expect(page.getByText('+5 XP', { exact: true })).toBeVisible()
+
+  // The details opened by themselves after the first tap.
+  await page.getByRole('radio', { name: 'Energia: 2' }).click()
+  await page.getByLabel('Sen ostatniej nocy').fill('6,5')
+  // The request that carries the details, not the earlier one that carried only the mood.
+  const saved = page.waitForResponse(response => response.url().includes('/api/v1/checkins/') && (response.request().postData() ?? '').includes('"energy":2'))
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await saved
+
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Dobrze', exact: true })).toBeChecked()
+  await page.getByRole('button', { name: 'Szczegóły' }).click()
+  await expect(page.getByRole('radio', { name: 'Energia: 2' })).toBeChecked()
+  await expect(page.getByLabel('Sen ostatniej nocy')).toHaveValue('6,5')
+})
+
+test('on a hard day one tap records the smallest version', async ({ page }) => {
+  await logIn(page)
+  // A second habit, yes/no, with a minimal version.
+  await page.getByRole('link', { name: 'Nawyki' }).click()
+  await page.getByRole('link', { name: 'Własny nawyk' }).click()
+  await page.getByLabel('Nazwa').fill('Rozciąganie')
+  await page.getByLabel('Wersja minimum').fill('Trzy skłony')
+  await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
+  await expect(page).toHaveURL(/\/$/)
+
+  await page.getByRole('button', { name: 'Dziś jest ciężko' }).click()
+  await expect(page.getByText('Dziś liczą się wersje minimum')).toBeVisible()
+  await expect(page.getByText('Minimum: Trzy skłony')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Zalicz: Rozciąganie' }).click()
+  await expect(page.getByText('2 z 2')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/today-hard-day.png', fullPage: true })
+
+  // The history shows it as the minimal version, and it counts in full.
+  await page.getByRole('button', { name: 'Więcej opcji: Rozciąganie' }).click()
+  await page.getByRole('menuitem', { name: 'Szczegóły i historia' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Rozciąganie' })).toBeVisible()
+  await expect(page.getByText('100%')).toBeVisible()
+  // One day is "1 dzień", not "1 dni".
+  await expect(page.getByText('dzień', { exact: true })).toBeVisible()
+  await expect(page.locator('[title$=": wersja minimum"]')).toHaveCount(1)
+  await page.screenshot({ path: 'test-results/screens/habit-detail.png', fullPage: true })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Zwykły dzień' }).click()
+  await expect(page.getByText('Dziś liczą się wersje minimum')).toBeHidden()
+})
+
+test('a change made without a connection waits on the device and is sent when the connection returns', async ({ page, context }) => {
+  await logIn(page)
+  await expect(page.getByText('2 z 2')).toBeVisible()
+
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Cofnij: Rozciąganie' }).click()
+  // Shown at once, and the app says it is still on the device only.
+  await expect(page.getByText('1 z 2')).toBeVisible()
+  await expect(page.getByText('1 zmiana czeka na połączenie')).toBeVisible()
+
+  await context.setOffline(false)
+  // The browser announces the connection; the app sends what was waiting.
+  await expect(page.getByText('1 zmiana czeka na połączenie')).toBeHidden({ timeout: 15_000 })
+
+  await page.reload()
+  await expect(page.getByText('1 z 2')).toBeVisible()
+})
+
+test('a habit can be archived, restored and removed', async ({ page }) => {
+  await logIn(page)
+  await page.getByRole('link', { name: 'Nawyki' }).click()
+  await page.getByRole('link', { name: /Rozciąganie/ }).click()
+
+  await page.getByRole('button', { name: 'Archiwizuj' }).click()
+  await expect(page.getByText('Ten nawyk jest w archiwum')).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByText('Rozciąganie', { exact: true })).toBeHidden()
+
+  await page.getByRole('link', { name: 'Nawyki' }).click()
+  await page.getByRole('link', { name: 'Rozciąganie' }).click()
+  await page.getByRole('button', { name: 'Przywróć' }).click()
+  await expect(page.getByText('Ten nawyk jest w archiwum')).toBeHidden()
+
+  await page.getByRole('button', { name: 'Usuń' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Usuń' }).click()
+  await expect(page).toHaveURL(/\/habits$/)
+  await expect(page.getByRole('link', { name: /Rozciąganie/ })).toHaveCount(0)
+})

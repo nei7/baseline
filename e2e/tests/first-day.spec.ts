@@ -3,7 +3,7 @@
  * and that somebody registering. Runs against the built app served by the API on one port, with
  * one account that scripts/e2e-server.ts creates.
  */
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, expect, test } from './fixtures'
 
 const OWNER = { name: 'Ala', email: 'ala@example.test', password: 'correct horse battery staple' }
 const GUEST = { name: 'Ola', email: 'ola@example.test', password: 'another long password' }
