@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts",
     "user:create": "tsx --env-file-if-exists=../../.env scripts/create-user.ts",
     "catalog:exercises": "tsx scripts/build-exercise-catalog.ts",
+    "catalog:foods": "tsx --max-old-space-size=6000 scripts/build-food-catalog.ts",
     "e2e:server": "tsx scripts/e2e-server.ts"
   },
   "dependencies": {
