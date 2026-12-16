@@ -1,0 +1,62 @@
+# Baseline
+
+Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z asystentem AI. Monorepo pnpm:
+
+- `apps/api` — API (Hono + zod-openapi, PostgreSQL przez Drizzle, Better Auth), uruchamiane przez `tsx`.
+- `apps/web` — Nuxt 4 jako aplikacja kliencka (`ssr: false`) i PWA; rozmawia z API na własnym originie.
+- `packages/shared` — czysty TypeScript: schematy Zod, logika domenowa, treści statyczne. Bez Hono, Vue i Node.
+- `packages/api-client` — typy generowane z `apps/api/openapi/openapi.json` i klient `openapi-fetch`.
+- `e2e` — testy Playwright na zbudowanej aplikacji serwowanej przez API.
+
+## Środowisko
+
+- NixOS: `node`, `pnpm`, `postgres` i przeglądarki Playwright pochodzą z dev-shella. Polecenia uruchamiaj przez `nix develop -c pnpm …` (albo w powłoce z direnv).
+- Baza do pracy: `pnpm db:up` (klaster w `.data/postgres`, bez Dockera), pierwsze konto: `pnpm user:create`, start: `pnpm dev`.
+- Przed zakończeniem pracy: `pnpm check` (typy, lint, testy, zgodność kontraktu). Po zmianach w interfejsie także `pnpm e2e`.
+- Nie otwieraj plików `.env`. Sekrety istnieją tylko tam.
+
+## Commits
+
+- NIE dodawaj linii `Co-Authored-By` (ani żadnej innej atrybucji Claude) do wiadomości commitów.
+- Dotyczy to też opisów pull requestów: bez stopki "Generated with Claude Code".
+- Po zakończeniu pracy nad zadaniem zrób commit ze zmianami, bez czekania na osobną prośbę.
+- Commituj tylko pliki zmienione w tej rozmowie, w osobnych, logicznych commitach, z krótkim opisem po polsku w stylu istniejących commitów (`feat(web): ...`, `fix(api): ...`, `docs: ...`).
+- Nie commituj plików z sekretami i nie rób `git push`, chyba że użytkownik o to poprosi.
+
+## Kontrakt API
+
+- Każda trasa to `createRoute` w `apps/api/src/<moduł>/contract.ts`, handler w `handlers.ts`, logika i dostęp do bazy w `service.ts`. Trasę dopisuje się do tabeli w `src/endpoints.ts`.
+- Schematy żądań i odpowiedzi żyją w `packages/shared/src/schemas` jako zwykły Zod. Schemat, który ma być nazwanym typem w kliencie, dostaje `.meta({ id: 'Nazwa' })`.
+- Nazwany schemat, który może być `null`, zapisuj jako `orNull(Schemat)`, nie `.nullable()` — generator OpenAPI psuje to drugie.
+- Odpowiedzi wysyłaj przez `ok(c, Schemat, dane)`: treść niezgodna z kontraktem nie wychodzi z serwera.
+- Błędy to `throw new ApiError(status, code, opis)`; klient tłumaczy `code`, nie zdanie z serwera.
+- Po każdej zmianie trasy lub schematu: `pnpm contract` (eksport `openapi.json` i typów klienta). Test kontraktu wykrywa rozjazd.
+- Trasa bez sesji pod `/api/v1` to decyzja: trzeba ją dopisać do listy w `apps/api/test/contract.test.ts`.
+
+## Dane
+
+- Każda tabela aplikacji ma `user_id uuid not null references users(id) on delete cascade`. Serwisy przyjmują `userId` jako pierwszy argument i zawsze po nim filtrują. Każdy moduł dopisuje przypadki do `apps/api/test/isolation.test.ts`.
+- Identyfikatory wierszy nadaje klient (`newId()` z `@baseline/shared`, UUIDv7). Zapisy muszą być idempotentne: powtórzone żądanie nie tworzy drugiego wiersza.
+- Wpisy dzienne mają lokalną datę `YYYY-MM-DD`, którą wysyła klient. Serwer nie zgaduje dnia ze znacznika czasu. Chwile to `timestamptz`.
+- Tabela z kolumną `updated_at` dostaje w swojej migracji trigger `<tabela>_set_updated_at` (wzór: `drizzle/0001_updated_at_triggers.sql`).
+- Migracje: zmień schemat w `src/db/schema`, potem `pnpm db:generate` z nazwą; SQL przeczytaj przed commitem. Własny SQL: `drizzle-kit generate --custom`.
+- XP i poziomy liczone są z księgi `activity_events` (`recordActivity`), w której fakt zapisuje się raz. Poziomu nie przechowujemy.
+
+## Teksty w interfejsie
+
+- Żadnych tekstów wpisanych w komponenty: wszystko przez `t()` i `apps/web/i18n/locales/pl.json`. Test pilnuje, by nie było kluczy brakujących ani nieużywanych.
+- Piszemy ludzkim, prostym językiem po polsku, w formie „Ty", krótkimi zdaniami. Formy neutralne płciowo („Zapisano", nie „Zapisałeś").
+- Bez zawstydzania: aplikacja nie ocenia, nie straszy i nie używa czerwieni dla „przekroczono cel".
+- Liczby wpisywane przez ludzi czytaj przez `parseDecimal` (przecinek i kropka), pokazuj przez `formatDecimal`.
+
+## Dowody i bezpieczeństwo
+
+- Każde twierdzenie „naukowe" w treści aplikacji ma źródło sprawdzone u źródła (DOI lub PMID) i uczciwą ocenę siły dowodów. Słabe dowody opisujemy jako słabe.
+- Aplikacja wspiera, nie leczy: bez diagnoz, bez obietnic, bez skrajnych zaleceń dietetycznych.
+- Numery pomocowe są w `packages/shared/src/content/crisis-resources.ts` z datą weryfikacji. Zanim je zmienisz, sprawdź u operatora.
+- Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
+
+## Wykresy i kolory
+
+- Kolory czterech obszarów (`--area-*` w `apps/web/app/assets/css/main.css`) to zwalidowana paleta dla jasnego i ciemnego tła. Kolor wypełnia tylko znaki (paski, kropki); nazwy i liczby zostają w kolorach tekstu.
+- Zmiana palety wymaga ponownej walidacji pod kątem daltonizmu, nie oceny „na oko".
