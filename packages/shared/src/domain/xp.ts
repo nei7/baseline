@@ -25,7 +25,11 @@ export const ACTIVITY_RULES = {
    */
   habit_kept: { area: null, xp: 10, dailyCap: 10 },
   /** The daily check-in. */
-  checkin_done: { area: 'mind', xp: 5, dailyCap: 1 }
+  checkin_done: { area: 'mind', xp: 5, dailyCap: 1 },
+  /** A workout finished with at least one set done: a record day and a tired one earn the same. */
+  workout_completed: { area: 'strength', xp: 30, dailyCap: 1 },
+  /** Stepping on the scale. Small on purpose: the number on it earns nothing. */
+  weight_logged: { area: 'strength', xp: 5, dailyCap: 1 }
 } as const satisfies Record<string, ActivityRule>
 
 export type ActivityType = keyof typeof ACTIVITY_RULES
