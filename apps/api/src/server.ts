@@ -4,6 +4,7 @@ import { config } from './config'
 import { closeDb } from './db/client'
 import { runMigrations } from './db/migrate'
 import { endpoints } from './endpoints'
+import { startReminders } from './reminders/service'
 
 if (config.authSecret === '') {
   console.error('BETTER_AUTH_SECRET is not set. Generate one (openssl rand -base64 32) and set it before starting the API in production.')
@@ -34,9 +35,12 @@ server.on('error', (error: NodeJS.ErrnoException) => {
   process.exit(1)
 })
 
+const stopReminders = startReminders()
+
 // Let requests in flight finish and give the connections back before the container stops.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
+    stopReminders()
     server.close(() => {
       void closeDb().finally(() => process.exit(0))
     })

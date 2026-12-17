@@ -41,5 +41,12 @@ export const config = {
     summaryModel: env.AI_MODEL_SUMMARY || env.AI_MODEL_CHAT || 'claude-opus-5-5',
     /** The most one person's use may cost in a calendar month, in US dollars. */
     monthlyBudgetUsd: Math.max(0, Number(env.AI_MONTHLY_BUDGET_USD || 10) || 0)
+  },
+  /** Notifications. Without both keys (`pnpm push:keys`) the app offers none. */
+  push: {
+    publicKey: env.PUSH_PUBLIC_KEY || null,
+    privateKey: env.PUSH_PRIVATE_KEY || null,
+    /** Who is sending, for the push services: an address of a page, never a person's e-mail. */
+    subject: env.PUBLIC_URL?.startsWith('https://') ? env.PUBLIC_URL : 'https://baseline.invalid'
   }
 } as const

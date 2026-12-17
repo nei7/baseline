@@ -12,6 +12,7 @@
     "check": "pnpm typecheck && pnpm test",
     "contract": "tsx scripts/export-openapi.ts",
     "db:generate": "drizzle-kit generate",
+    "push:keys": "tsx scripts/push-keys.ts",
     "db:migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts",
     "user:create": "tsx --env-file-if-exists=../../.env scripts/create-user.ts",
     "catalog:exercises": "tsx scripts/build-exercise-catalog.ts",
@@ -29,11 +30,13 @@
     "hono": "^4.13.27",
     "pg": "^8.23.1",
     "tsx": "^4.23.16",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

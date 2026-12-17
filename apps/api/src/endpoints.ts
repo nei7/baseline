@@ -81,8 +81,10 @@ import {
 } from './nutrition/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
-import { getProgressRoute } from './progress/contract'
-import { getProgressHandler } from './progress/handlers'
+import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
+import { deleteGoalHandler, getProgressHandler, getProgressOverviewHandler, putGoalHandler } from './progress/handlers'
+import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putRemindersRoute, testPushRoute } from './reminders/contract'
+import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putRemindersHandler, testPushHandler } from './reminders/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
 import { getTodayHandler, listCheckinsHandler, putCheckinHandler, putDayModeHandler } from './today/handlers'
 import {
@@ -141,6 +143,15 @@ export const endpoints: Endpoint[] = [
   endpoint(revokeInviteRoute, revokeInviteHandler),
 
   endpoint(getProgressRoute, getProgressHandler),
+  endpoint(getProgressOverviewRoute, getProgressOverviewHandler),
+  endpoint(putGoalRoute, putGoalHandler),
+  endpoint(deleteGoalRoute, deleteGoalHandler),
+
+  endpoint(getRemindersRoute, getRemindersHandler),
+  endpoint(putRemindersRoute, putRemindersHandler),
+  endpoint(putPushDeviceRoute, putPushDeviceHandler),
+  endpoint(deletePushDeviceRoute, deletePushDeviceHandler),
+  endpoint(testPushRoute, testPushHandler),
 
   endpoint(getTodayRoute, getTodayHandler),
   endpoint(putDayModeRoute, putDayModeHandler),

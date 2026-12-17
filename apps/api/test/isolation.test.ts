@@ -357,3 +357,26 @@ describe('the assistant', () => {
     }
   })
 })
+
+describe('goals, challenges and reminders', () => {
+  const DAY = '2026-06-10'
+
+  it('belong to one person', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    await as(a).put(`/api/v1/measurements/weight/${DAY}`, { value: 80 })
+    const goalId = newId()
+    const goal = { kind: 'weight', exerciseId: null, targetKg: 78, date: DAY }
+    expect((await as(a).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(200)
+    await as(a).put('/api/v1/reminders/settings', { plan: '08:00', workout: null, checkin: null })
+
+    const seen = (await (await as(b).get(`/api/v1/progress/overview?date=${DAY}`)).json()) as { goals: unknown[], days: unknown[], achievements: { value: number }[] }
+    expect(seen).toMatchObject({ goals: [], days: [] })
+    expect(seen.achievements.every((achievement) => achievement.value === 0)).toBe(true)
+    expect(await (await as(b).get('/api/v1/reminders')).json()).toMatchObject({ settings: { plan: null } })
+    await as(b).put(`/api/v1/measurements/weight/${DAY}`, { value: 60 })
+    expect((await as(b).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(404)
+    expect((await as(b).delete(`/api/v1/goals/${goalId}`)).status).toBe(200)
+    expect(await (await as(a).get(`/api/v1/progress/overview?date=${DAY}`)).json()).toMatchObject({ goals: [{ id: goalId, startKg: 80 }] })
+  })
+})

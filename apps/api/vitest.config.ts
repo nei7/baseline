@@ -21,7 +21,9 @@ export default defineConfig({
       ANTHROPIC_API_KEY: '',
       AI_MODEL_CHAT: '',
       AI_MODEL_SUMMARY: '',
-      AI_MONTHLY_BUDGET_USD: ''
+      AI_MONTHLY_BUDGET_USD: '',
+      PUSH_PUBLIC_KEY: '',
+      PUSH_PRIVATE_KEY: ''
     },
     // One database for the whole run. Tests keep apart by creating their own users.
     fileParallelism: false

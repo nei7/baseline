@@ -26,6 +26,7 @@
     "db:restore": "DATABASE_URL=\"${DATABASE_URL:-postgres://baseline@127.0.0.1:5433/baseline}\" scripts/restore-db.sh",
     "db:generate": "pnpm --filter @baseline/api db:generate",
     "db:migrate": "pnpm --filter @baseline/api db:migrate",
+    "push:keys": "pnpm --silent --filter @baseline/api push:keys",
     "user:create": "pnpm --filter @baseline/api user:create"
   }
 }

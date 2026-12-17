@@ -147,7 +147,8 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
     tags: [
       { name: 'meta', description: 'Liveness' },
       { name: 'account', description: 'The logged-in person, their profile and invitations' },
-      { name: 'progress', description: 'Experience points and levels' },
+      { name: 'progress', description: 'Experience points and levels, achievements, weekly challenges and goals' },
+      { name: 'reminders', description: 'Reminders and the devices they are sent to' },
       { name: 'today', description: 'The first screen: a day in one answer, and its mode' },
       { name: 'habits', description: 'Habits, their schedule history and daily logs' },
       { name: 'checkins', description: 'The daily check-in: mood, energy, stress, sleep' },
