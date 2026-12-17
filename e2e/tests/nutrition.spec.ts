@@ -286,3 +286,18 @@ test('an earlier day keeps the targets it had, and today shows the day so far on
   await page.getByRole('link', { name: 'Dodaj posiłek' }).click()
   await expect(page).toHaveURL(/\/nutrition$/)
 })
+
+test('vitamins and minerals are shown next to reference values, with what the page does not know', async ({ page }) => {
+  await openNutrition(page)
+  await page.getByRole('link', { name: 'Witaminy i minerały' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Witaminy i minerały' })).toBeVisible()
+  // Part of the day was a product from a label, which says nothing of vitamins.
+  await expect(page.getByText(/^Średnia z 1 dnia\. Znamy skład \d+% zapisanej energii\.$/)).toBeVisible()
+  await expect(page.getByText('Te liczby są zaniżone')).toBeVisible()
+  const low = page.getByRole('region', { name: 'Tu jest najwięcej miejsca' })
+  await expect(low.getByRole('meter', { name: 'Witamina C' })).toHaveAttribute('aria-valuenow', '0')
+  await expect(low.getByText(/^Sporo mają: /).first()).toBeVisible()
+  await expect(page.getByText(/mniej nie znaczy niedobór/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /EFSA \(European Food Safety Authority\) \(2017\)/ })).toHaveAttribute('href', 'https://doi.org/10.2903/sp.efsa.2017.e15121')
+  await page.screenshot({ path: 'test-results/screens/nutrients.png', fullPage: true })
+})
