@@ -1,0 +1,9 @@
+# What differs when the images of compose.yaml run on a laptop: the app answers on a port of this
+# machine only, and no proxy stands in front of it. Used by scripts/docker.sh (pnpm docker:up);
+# Coolify reads compose.yaml alone.
+services:
+  app:
+    environment:
+      TRUSTED_PROXY_HOPS: '0'
+    ports:
+      - '127.0.0.1:${BASELINE_PORT:-8080}:8787'
