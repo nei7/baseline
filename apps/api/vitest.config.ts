@@ -16,7 +16,12 @@ export default defineConfig({
       PUBLIC_URL: 'http://localhost:3000',
       BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-0000',
       // No proxy in front of the tests: rate limits use the address of the connection.
-      TRUSTED_PROXY_HOPS: '0'
+      TRUSTED_PROXY_HOPS: '0',
+      // Never the real model, whatever the shell has: the tests that need one bring a stand-in.
+      ANTHROPIC_API_KEY: '',
+      AI_MODEL_CHAT: '',
+      AI_MODEL_SUMMARY: '',
+      AI_MONTHLY_BUDGET_USD: ''
     },
     // One database for the whole run. Tests keep apart by creating their own users.
     fileParallelism: false

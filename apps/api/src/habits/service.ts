@@ -14,6 +14,7 @@ import {
   type ScheduleVersion,
   type TodayHabit,
   addDays,
+  dateRange,
   habitStats,
   isDueOn,
   isKept,
@@ -346,6 +347,36 @@ export async function getTodayHabits(userId: string, date: LocalDate, tx: Tx = d
   const loaded = await loadHabits(tx, userId, and(isNull(habits.archivedAt), lte(habits.startDate, date)))
   const logs = await loadLogs(tx, userId, loaded, date)
   return loaded.map((habit) => todayItem(habit, logs.get(habit.row.id) ?? new Map(), date))
+}
+
+export interface HabitPeriod {
+  habit: Habit
+  /** Days kept between the two days, the minimal version included. */
+  kept: number
+  /** Days it was expected on; planned days off are left out, and the last day counts only once it is kept. */
+  expected: number
+}
+
+/** How each active habit went between two days, `to` being the latest day the person has lived. */
+export async function getHabitsBetween(userId: string, from: LocalDate, to: LocalDate): Promise<HabitPeriod[]> {
+  const loaded = await loadHabits(db, userId, and(isNull(habits.archivedAt), lte(habits.startDate, to)))
+  const logs = await loadLogs(db, userId, loaded, to)
+  return loaded.map((habit) => {
+    const days = logs.get(habit.row.id) ?? new Map<LocalDate, LogRow>()
+    const first = habit.row.startDate > from ? habit.row.startDate : from
+    let kept = 0
+    let expected = 0
+    for (const date of dateRange(first, to)) {
+      const status = days.get(date)?.status as HabitLogStatus | undefined
+      const { schedule } = versionOn(habit.versions, date)
+      if (isKept(status)) kept++
+      if (status === 'skipped' || (date === to && !isKept(status))) continue
+      // "Three times a week" expects a share of each day; it adds up over the week.
+      if (schedule.type === 'timesPerWeek') expected += schedule.times / 7
+      else if (isDueOn(schedule, date)) expected++
+    }
+    return { habit: toHabit(habit), kept, expected: Math.round(expected) }
+  })
 }
 
 export interface LoggedHabit {

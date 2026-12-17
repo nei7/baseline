@@ -15,7 +15,8 @@ import {
   portionOf,
   sumMacros
 } from '@baseline/shared'
-import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type Tx, db } from '../db/client'
 import { diaryEntries, foodUsage, foods, nutritionTargets } from '../db/schema'
 import { assertNotInFuture } from '../habits/service'
@@ -220,6 +221,25 @@ export async function getDay(userId: string, date: LocalDate, tx: Tx = db): Prom
     .where(and(ownEntry(userId), eq(diaryEntries.localDate, date)))
     .orderBy(asc(diaryEntries.createdAt), asc(diaryEntries.id))
   return { date, entries: rows.map(toEntry), totals: sumMacros(rows.map(macrosOf)), targets: await getTargets(userId, date, tx) }
+}
+
+export interface DiaryDay {
+  date: LocalDate
+  kcal: number
+  proteinG: number
+  fatG: number
+  carbsG: number
+}
+
+/** What each day with something in the diary adds up to. Days without entries are left out: nothing written down is not nothing eaten. */
+export async function listDiaryDays(userId: string, from: LocalDate, to: LocalDate): Promise<DiaryDay[]> {
+  const total = (column: AnyPgColumn) => sql<number>`round(sum(${column})::numeric, 1)::float`
+  return db
+    .select({ date: diaryEntries.localDate, kcal: total(diaryEntries.kcal), proteinG: total(diaryEntries.proteinG), fatG: total(diaryEntries.fatG), carbsG: total(diaryEntries.carbsG) })
+    .from(diaryEntries)
+    .where(and(ownEntry(userId), gte(diaryEntries.localDate, from), lte(diaryEntries.localDate, to)))
+    .groupBy(diaryEntries.localDate)
+    .orderBy(asc(diaryEntries.localDate))
 }
 
 /** The points of the diary for a day follow what is there: an entry earns them, an empty day gives them back. */

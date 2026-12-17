@@ -19,6 +19,7 @@
     "e2e:server": "tsx scripts/e2e-server.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@baseline/shared": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "@hono/zod-openapi": "^1.6.4",

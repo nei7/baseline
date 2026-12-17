@@ -1,0 +1,436 @@
+/** The assistant against a stand-in for the Claude API: the real SDK, a scripted model. */
+import Anthropic from '@anthropic-ai/sdk'
+import { type AssistantEvent, type ConversationView, newId } from '@baseline/shared'
+import { eq, sql } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { replaceClaude } from '../src/assistant/claude'
+import { costOf } from '../src/assistant/prices'
+import { CHAT_INSTRUCTIONS } from '../src/assistant/prompt'
+import { sendable } from '../src/assistant/service'
+import { TOOL_DEFINITIONS } from '../src/assistant/tools'
+import { db } from '../src/db/client'
+import { assistantConversations, assistantMessages, assistantUsage } from '../src/db/schema'
+import { type Person, as, createPerson } from './helpers'
+import { type Block, type Reply, type SentRequest, call, respond, text, thinking } from './setup/claude'
+
+const DAY = '2026-06-10'
+const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, mood: true, journal: true }
+
+/** What the model was sent, and what it will say next. */
+let requests: SentRequest[] = []
+let script: (Reply | ((request: SentRequest) => Reply))[] = []
+
+beforeEach(() => {
+  requests = []
+  script = []
+  const stand: typeof fetch = async (_, init) => {
+    const request = JSON.parse(String(init?.body)) as SentRequest
+    requests.push(request)
+    const step = script.shift()
+    if (!step) throw new Error('the script has no answer left')
+    return respond(request, typeof step === 'function' ? step(request) : step)
+  }
+  replaceClaude(new Anthropic({ apiKey: 'stand-in', fetch: stand, maxRetries: 0 }))
+})
+afterEach(() => {
+  expect(script, 'answers the model was never asked for').toEqual([])
+  replaceClaude(null)
+})
+
+async function personWith(allow: Partial<typeof EVERYTHING> = {}): Promise<Person> {
+  const person = await createPerson()
+  expect((await as(person).put('/api/v1/assistant/settings', { enabled: true, allow: { ...EVERYTHING, ...allow } })).status).toBe(200)
+  return person
+}
+
+async function askAs(person: Person, conversation: string, words: string, extra: { id?: string, date?: string } = {}) {
+  const response = await as(person).post(`/api/v1/assistant/conversations/${conversation}/messages`, { id: extra.id ?? newId(), text: words, date: extra.date ?? DAY })
+  if (response.status !== 200) return { status: response.status, problem: (await response.json()) as { code: string }, events: [] as AssistantEvent[], message: null }
+  const events = (await response.text())
+    .split('\n\n')
+    .filter((chunk) => chunk.startsWith('data: '))
+    .map((chunk) => JSON.parse(chunk.slice(6)) as AssistantEvent)
+  const last = events.at(-1)
+  return { status: 200, problem: null, events, message: last?.type === 'done' ? last.message : null }
+}
+const view = async (person: Person, conversation: string) => (await (await as(person).get(`/api/v1/assistant/conversations/${conversation}`)).json()) as ConversationView
+const spoken = (events: AssistantEvent[]) => events.map((event) => (event.type === 'text' ? event.text : '')).join('')
+const blocks = (request: SentRequest | undefined, index: number) => request?.messages.at(index)?.content as Block[]
+const resultOf = (request: SentRequest | undefined): string => String(blocks(request, -1).find((block) => block.type === 'tool_result')?.content)
+
+const taskInput = (title: string, extra: Record<string, unknown> = {}) => ({ kind: 'task', title, notes: null, date: DAY, time: null, durationMin: null, priority: 'normal', energy: 'low', repeat: null, ...extra })
+const planned = async (person: Person) => ((await (await as(person).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()) as { items: { title: string, time: string | null }[] }).items
+
+describe('without consent or a key', () => {
+  it('sends nothing, and says what is missing', async () => {
+    const person = await createPerson()
+    expect(await (await as(person).get('/api/v1/assistant')).json()).toMatchObject({ available: true, enabled: false, spentUsd: 0, budgetUsd: 10, allow: { plan: true, mood: false, journal: false } })
+    expect(await askAs(person, newId(), 'Cześć')).toMatchObject({ status: 403, problem: { code: 'forbidden' } })
+
+    replaceClaude(null)
+    expect(await (await as(person).get('/api/v1/assistant')).json()).toMatchObject({ available: false, model: null })
+    expect(await askAs(person, newId(), 'Cześć')).toMatchObject({ status: 503, problem: { code: 'unavailable' } })
+    expect(requests).toEqual([])
+  })
+})
+
+describe('a conversation', () => {
+  it('streams an answer, keeps it, and sends the whole history back word for word', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [thinking('sig-1'), text('Dzień dobry. W czym pomóc?')] }, { content: [text('Jasne.')] }]
+
+    const first = await askAs(person, conversation, 'Cześć')
+    expect(spoken(first.events)).toBe('Dzień dobry. W czym pomóc?')
+    expect(first.events.filter((event) => event.type === 'text').length).toBeGreaterThan(1)
+    expect(first.message).toMatchObject({ role: 'assistant', text: 'Dzień dobry. W czym pomóc?', actions: [], crisis: false, stopped: null })
+
+    await askAs(person, conversation, 'Pomóż mi zaplanować dzień', { date: '2026-06-11' })
+    const [one, two] = requests
+    // The same beginning, byte for byte, with the new question at the end.
+    expect(two!.messages.slice(0, 1)).toEqual(one!.messages)
+    expect(two!.messages[1]).toEqual({ role: 'assistant', content: [thinking('sig-1'), text('Dzień dobry. W czym pomóc?')] })
+    expect(JSON.stringify({ ...two, messages: null })).toBe(JSON.stringify({ ...one, messages: null }))
+    expect(one).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' }, fallbacks: 'default', cache_control: { type: 'ephemeral' } })
+    // The day travels with the question and never with the instructions.
+    expect(blocks(one, 0)[0]!.text).toContain('Today is Wednesday, 2026-06-10.')
+    expect(blocks(two, 2)[0]!.text).toContain('Today is Thursday, 2026-06-11.')
+    expect(CHAT_INSTRUCTIONS).not.toMatch(/202\d/)
+
+    const seen = await view(person, conversation)
+    expect(seen).toMatchObject({ running: false, conversation: { title: 'Cześć', open: true } })
+    expect(seen.messages.map((message) => [message.role, message.text])).toEqual([
+      ['user', 'Cześć'],
+      ['assistant', 'Dzień dobry. W czym pomóc?'],
+      ['user', 'Pomóż mi zaplanować dzień'],
+      ['assistant', 'Jasne.']
+    ])
+    expect(((await (await as(person).get('/api/v1/assistant/conversations')).json()) as { items: { id: string }[] }).items.map((item) => item.id)).toEqual([conversation])
+  })
+
+  it('looks things up and answers from what it found', async () => {
+    const person = await personWith()
+    await as(person).put(`/api/v1/planner/items/${newId()}`, { ...taskInput('Odebrać paczkę'), notes: '', doneDate: null, activity: null })
+    script = [{ content: [text('Sprawdzam plan.'), call('toolu_1', 'get_plan', { from: DAY, to: DAY })] }, { content: [text('Masz jedno zadanie.')] }]
+    const { events, message } = await askAs(person, newId(), 'Co mam dziś?')
+    expect(events).toContainEqual({ type: 'tool', name: 'get_plan' })
+    expect(resultOf(requests[1])).toContain('Odebrać paczkę')
+    expect(blocks(requests[1], -1)[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'toolu_1' })
+    // What was said before and after the lookup is one answer.
+    expect(message?.text).toBe('Sprawdzam plan.\n\nMasz jedno zadanie.')
+    expect(spoken(events)).toBe('Sprawdzam plan.\n\nMasz jedno zadanie.')
+  })
+
+  it('answers the same question once, however many times it is sent', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    const id = newId()
+    script = [{ content: [text('Raz.')] }]
+    const first = await askAs(person, conversation, 'Pytanie', { id })
+    const again = await askAs(person, conversation, 'Pytanie', { id })
+    expect(again.events).toEqual([{ type: 'done', message: first.message }])
+    expect(requests).toHaveLength(1)
+  })
+
+  it('goes on with a question whose answer was lost on the way', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    const id = newId()
+    script = [{ content: [call('toolu_1', 'get_habits')] }, { content: [text('Już prawie gotowa odpowiedź')], cutAfter: 3 }, { content: [text('Gotowe.')] }]
+    const lost = await askAs(person, conversation, 'Jakie mam nawyki?', { id })
+    expect(lost.events.at(-1)).toMatchObject({ type: 'failed' })
+    expect(await view(person, conversation)).toMatchObject({ running: false, messages: [{ id, role: 'user' }] })
+
+    // Asked again, it picks up after the lookup it already made.
+    const again = await askAs(person, conversation, 'Jakie mam nawyki?', { id })
+    expect(again.message?.text).toBe('Gotowe.')
+    expect(requests[2]!.messages).toEqual(requests[1]!.messages)
+  })
+
+  it('tells a busy model from a broken connection', async () => {
+    const person = await personWith()
+    script = [{ content: [], status: 429 }, { content: [], status: 529 }]
+    expect((await askAs(person, newId(), 'Halo')).events.at(-1)).toEqual({ type: 'failed', code: 'rate_limited' })
+    expect((await askAs(person, newId(), 'Halo')).events.at(-1)).toEqual({ type: 'failed', code: 'unavailable' })
+  })
+
+  it('stops looking things up after a while, and says the answer was cut short', async () => {
+    const person = await personWith()
+    script = Array.from({ length: 9 }, (_, round) => ({ content: [call(`toolu_${round}`, 'get_habits')] }))
+    const { message } = await askAs(person, newId(), 'Kręć się w kółko')
+    expect(message).toMatchObject({ text: '', stopped: 'length' })
+    expect(requests).toHaveLength(9)
+    expect(blocks(requests[8], -1).at(-1)).toMatchObject({ type: 'text', text: expect.stringContaining('last lookup') })
+  })
+
+  it('leaves a declined question out of what is sent next', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [text('Pół zda')], stop: 'refusal' }, { content: [text('Słucham.')] }]
+    expect((await askAs(person, conversation, 'Coś, na co model nie odpowie')).message).toMatchObject({ text: '', stopped: 'refusal' })
+    await askAs(person, conversation, 'To inaczej')
+    expect(requests[1]!.messages).toHaveLength(1)
+    expect(JSON.stringify(requests[1]!.messages)).not.toContain('nie odpowie')
+    expect((await view(person, conversation)).messages).toHaveLength(4)
+  })
+
+  it('cannot be continued once the rules it began under have changed', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [text('Tak.')] }]
+    await askAs(person, conversation, 'Jesteś?')
+    await db.update(assistantConversations).set({ rules: 'older' }).where(eq(assistantConversations.id, conversation))
+    expect(await askAs(person, conversation, 'A teraz?')).toMatchObject({ status: 409 })
+    expect(await view(person, conversation)).toMatchObject({ conversation: { open: false }, messages: [{ text: 'Jesteś?' }, { text: 'Tak.' }] })
+  })
+
+  it('writes one answer at a time, and forgets a hold left by a restart', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [text('Raz.')] }, { content: [text('Dwa.')] }]
+    await askAs(person, conversation, 'Raz?')
+    await db.update(assistantConversations).set({ runningSince: new Date() }).where(eq(assistantConversations.id, conversation))
+    expect(await askAs(person, conversation, 'Dwa?')).toMatchObject({ status: 409 })
+    expect(await view(person, conversation)).toMatchObject({ running: true })
+    await db.update(assistantConversations).set({ runningSince: new Date(Date.now() - 11 * 60_000) }).where(eq(assistantConversations.id, conversation))
+    expect((await askAs(person, conversation, 'Dwa?')).message?.text).toBe('Dwa.')
+  })
+
+  it('is removed with every word, while what it cost stays counted', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [text('Dobrze.')] }]
+    await askAs(person, conversation, 'Tajemnica')
+    // The history cannot be rewritten, only removed whole.
+    await expect(db.update(assistantMessages).set({ stopReason: 'x' }).where(eq(assistantMessages.conversationId, conversation))).rejects.toThrow()
+    expect((await as(person).delete(`/api/v1/assistant/conversations/${conversation}`)).status).toBe(200)
+    expect((await as(person).get(`/api/v1/assistant/conversations/${conversation}`)).status).toBe(404)
+    const left = await db.select({ n: sql<number>`count(*)::int` }).from(assistantMessages).where(eq(assistantMessages.conversationId, conversation))
+    expect(left[0]?.n).toBe(0)
+    expect((await db.select().from(assistantUsage).where(eq(assistantUsage.userId, person.id))).length).toBe(1)
+  })
+})
+
+describe('what it may read', () => {
+  it('follows the switches, one by one', async () => {
+    const person = await personWith({ mood: false, journal: false, nutrition: false })
+    await as(person).put(`/api/v1/journal/${newId()}`, { date: DAY, kind: 'free', title: null, body: 'nikomu tego nie mówię', answers: {} })
+    await as(person).put(`/api/v1/checkins/${DAY}`, { mood: 1, energy: 1, stress: 5, sleepHours: 4, sleepQuality: 1, tags: [], note: 'ciężka noc' })
+    script = [
+      { content: [call('a', 'get_journal', { from: DAY, to: DAY }), call('b', 'get_questionnaires'), call('c', 'get_day', { date: DAY }), call('d', 'get_period', { from: '2026-06-04', to: DAY }), call('e', 'search_foods', { name: 'ryż' })] },
+      { content: [text('Nie widzę dziennika.')] }
+    ]
+    await askAs(person, newId(), 'Co u mnie?')
+    const sent = JSON.stringify(requests[1])
+    expect(sent).not.toContain('nikomu tego')
+    expect(sent).not.toContain('ciężka noc')
+    const results = blocks(requests[1], -1)
+    expect(results[0]!.content).toBe('The person has not shared their journal with the assistant.')
+    expect(results[1]!.content).toContain('has not shared their mood')
+    expect(JSON.parse(String(results[2]!.content))).toMatchObject({ notShared: ['nutrition', 'mood'] })
+    expect(JSON.parse(String(results[3]!.content))).toMatchObject({ facts: { mood: null, journal: null, nutrition: null } })
+    expect(results[4]!.content).toContain('has not shared what they eat')
+  })
+
+  it('reads what is allowed', async () => {
+    const person = await personWith()
+    await as(person).put(`/api/v1/journal/${newId()}`, { date: DAY, kind: 'three_good_things', title: null, body: '', answers: { first: 'Spacer w słońcu' } })
+    await as(person).put(`/api/v1/checkins/${DAY}`, { mood: 4, energy: 3, stress: 2, sleepHours: 7.5, sleepQuality: 4, tags: [], note: null })
+    await as(person).put(`/api/v1/diary/${newId()}`, { kind: 'quick', date: DAY, meal: 'lunch', name: 'Zupa', kcal: 400, proteinG: 20, fatG: 10, carbsG: 50 })
+    script = [{ content: [call('a', 'get_journal', { from: DAY, to: DAY }), call('b', 'get_period', { from: '2026-06-04', to: DAY }), call('c', 'get_day', { date: DAY }), call('d', 'get_training')] }, { content: [text('Widzę.')] }]
+    await askAs(person, newId(), 'Co u mnie?')
+    const results = blocks(requests[1], -1).map((block) => String(block.content))
+    expect(results[0]).toContain('Spacer w słońcu')
+    expect(JSON.parse(results[1]!)).toMatchObject({ facts: { mood: { checkins: 1, mood: 4, sleepHours: 7.5 }, nutrition: { days: 1, kcal: 400 }, journal: { entries: 1 } } })
+    expect(JSON.parse(results[2]!)).toMatchObject({ checkin: { mood: 4 }, food: { total: { kcal: 400 } }, notShared: [] })
+    expect(JSON.parse(results[3]!)).toMatchObject({ plan: null })
+  })
+
+  it('answers a wrong request of the model with words, not with a failure', async () => {
+    const person = await personWith()
+    script = [{ content: [call('a', 'get_plan', { from: '2026-01-01', to: '2026-12-31' }), call('b', 'get_day', { date: 'jutro' }), call('c', 'no_such_tool')] }, { content: [text('Przepraszam.')] }]
+    const { message } = await askAs(person, newId(), 'Cały rok')
+    expect(message?.text).toBe('Przepraszam.')
+    for (const result of blocks(requests[1], -1)) expect(result.is_error).toBe(true)
+  })
+})
+
+describe('proposals', () => {
+  it('change nothing until they are accepted, and then once', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [text('Dodam dwa zadania.'), call('toolu_p', 'propose_plan', { items: [taskInput('Zadzwonić do przychodni', { time: '10:00', durationMin: 15 }), taskInput('Spacer')] })] }, { content: [text('Sprawdź kartę.')] }, { content: [text('Świetnie.')] }]
+    const { events, message } = await askAs(person, conversation, 'Zaplanuj mi dzień')
+    const [action] = message!.actions
+    expect(action).toMatchObject({ status: 'pending', proposal: { kind: 'plan', items: [{ title: 'Zadzwonić do przychodni', time: '10:00' }, { title: 'Spacer' }] } })
+    expect(events).toContainEqual({ type: 'action', action })
+    expect(resultOf(requests[1])).toContain('Nothing is in the app yet')
+    expect(await planned(person)).toEqual([])
+
+    const decide = async (accept: boolean) => (await (await as(person).put(`/api/v1/assistant/actions/${action!.id}/decision`, { accept, date: DAY })).json()) as { status: string }
+    expect(await decide(true)).toMatchObject({ status: 'accepted' })
+    // Sent again, or changed to the opposite afterwards, the first decision stays.
+    expect(await decide(true)).toMatchObject({ status: 'accepted' })
+    expect(await decide(false)).toMatchObject({ status: 'accepted' })
+    expect((await planned(person)).map((item) => item.title).sort()).toEqual(['Spacer', 'Zadzwonić do przychodni'])
+
+    // The model learns of it with the next question, and only once.
+    await askAs(person, conversation, 'Dzięki')
+    expect(blocks(requests[2], -1)[0]!.text).toContain('The person accepted items for the plan you proposed')
+    expect((await view(person, conversation)).messages[1]!.actions[0]).toMatchObject({ status: 'accepted' })
+  })
+
+  it('become a habit that starts on the day it is accepted', async () => {
+    const person = await personWith()
+    const habit = { name: 'Szklanka wody', kind: 'boolean', area: 'nutrition', unit: null, target: null, minimalTarget: null, cue: 'Po wstaniu', minimalLabel: 'Łyk wody', schedule: 'weekdays', weekdays: [1, 3, 5], timesPerWeek: null }
+    script = [{ content: [call('a', 'propose_habit', { ...habit, schedule: 'timesPerWeek', timesPerWeek: null }), call('b', 'propose_habit', habit)] }, { content: [text('Na karcie jest nawyk.')] }]
+    const { message } = await askAs(person, newId(), 'Chcę pić więcej wody')
+    // One that cannot be carried out never reaches the person.
+    expect(blocks(requests[1], -1)[0]).toMatchObject({ is_error: true, content: expect.stringContaining('Not shown to the person') })
+    expect(message!.actions).toHaveLength(1)
+    await as(person).put(`/api/v1/assistant/actions/${message!.actions[0]!.id}/decision`, { accept: true, date: '2026-06-12' })
+    const { items } = (await (await as(person).get('/api/v1/habits')).json()) as { items: unknown[] }
+    expect(items).toMatchObject([{ name: 'Szklanka wody', startDate: '2026-06-12', schedule: { type: 'weekdays', days: [1, 3, 5] } }])
+  })
+
+  it('log a meal with the numbers of the app, and an estimate as an estimate', async () => {
+    const person = await personWith()
+    script = [
+      { content: [call('s', 'search_foods', { name: 'ryż biały gotowany' })] },
+      (request) => {
+        const [rice] = JSON.parse(resultOf(request)) as { foodId: string, name: string }[]
+        expect(rice!.name).toBe('Ryż biały, gotowany')
+        return {
+          content: [
+            call('m', 'propose_meal', {
+              date: DAY,
+              meal: 'lunch',
+              foods: [
+                { foodId: rice!.foodId, name: 'ryż', grams: 200, estimate: null },
+                { foodId: null, name: 'Sos z baru', grams: null, estimate: { kcal: 150, proteinG: 3, fatG: 10, carbsG: 12 } }
+              ]
+            })
+          ]
+        }
+      },
+      { content: [text('Na karcie jest obiad.')] }
+    ]
+    const { message } = await askAs(person, newId(), 'Na obiad 200 g ryżu z sosem')
+    const [action] = message!.actions
+    expect(action!.proposal).toMatchObject({ kind: 'meal', foods: [{ name: 'Ryż biały, gotowany', kcal: 260 }, { foodId: null, kcal: 150 }] })
+    await as(person).put(`/api/v1/assistant/actions/${action!.id}/decision`, { accept: true, date: DAY })
+    expect(await (await as(person).get(`/api/v1/nutrition/days/${DAY}`)).json()).toMatchObject({ totals: { kcal: 410 }, entries: [{ meal: 'lunch', kind: 'food', grams: 200 }, { kind: 'quick', name: 'Sos z baru' }] })
+  })
+
+  it('can be turned down, and the model is told', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [call('a', 'propose_plan', { items: [taskInput('Sprzątanie')] })] }, { content: [text('Na karcie.')] }, { content: [text('Rozumiem.')] }]
+    const { message } = await askAs(person, conversation, 'Co mogę zrobić?')
+    await as(person).put(`/api/v1/assistant/actions/${message!.actions[0]!.id}/decision`, { accept: false, date: DAY })
+    expect(await planned(person)).toEqual([])
+    await askAs(person, conversation, 'Nie dziś')
+    expect(blocks(requests[2], -1)[0]!.text).toContain('The person rejected items for the plan')
+  })
+})
+
+describe('in a crisis', () => {
+  it('shows the numbers before the model says a word, and also when it fails', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    script = [{ content: [], status: 529 }]
+    const { events } = await askAs(person, conversation, 'Nie chcę już żyć')
+    expect(events).toEqual([{ type: 'crisis' }, { type: 'failed', code: 'unavailable' }])
+    expect((await view(person, conversation)).messages).toMatchObject([{ role: 'user', crisis: true }])
+  })
+
+  it('shows them when the model hears what the words did not say', async () => {
+    const person = await personWith()
+    script = [{ content: [call('c', 'show_crisis_resources')] }, { content: [text('Jestem tu. Czy jesteś teraz w bezpiecznym miejscu?')] }]
+    const { events, message } = await askAs(person, newId(), 'Pożegnałam się już ze wszystkimi')
+    expect(events.filter((event) => event.type === 'crisis')).toHaveLength(1)
+    expect(message).toMatchObject({ crisis: true })
+    // The numbers come from the app, not from the model's memory.
+    expect(resultOf(requests[1])).toContain('116 123')
+    expect(resultOf(requests[1])).toContain('112')
+  })
+})
+
+describe('the budget', () => {
+  it('counts every call and stops when the month is used up', async () => {
+    const person = await personWith()
+    script = [{ content: [text('Raz.')] }]
+    await askAs(person, newId(), 'Raz')
+    const [row] = await db.select().from(assistantUsage).where(eq(assistantUsage.userId, person.id))
+    // 100 × 4 + 50 × 20 + 1000 × 0.2 + 200 × 5 millionths of a dollar.
+    expect(row).toMatchObject({ feature: 'chat', model: 'claude-opus-5-5', costMicroUsd: 2600 })
+
+    await db.insert(assistantUsage).values({ ...row!, messageId: `big-${person.id}`, costMicroUsd: 10_000_000 })
+    expect(await askAs(person, newId(), 'Dwa')).toMatchObject({ status: 429, problem: { code: 'budget_exceeded' } })
+    expect(await (await as(person).get('/api/v1/assistant')).json()).toMatchObject({ spentUsd: 10, budgetUsd: 10 })
+    // Last month is over.
+    await db.update(assistantUsage).set({ createdAt: new Date(Date.now() - 32 * 86_400_000) }).where(eq(assistantUsage.userId, person.id))
+    expect(await (await as(person).get('/api/v1/assistant')).json()).toMatchObject({ spentUsd: 0 })
+  })
+
+  it('adds up every attempt when another model stepped in, and takes an unknown model for a dear one', () => {
+    const none = { cache_creation: null, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+    const usage = { ...none, input_tokens: 10, output_tokens: 10, iterations: [{ type: 'message', model: 'claude-opus-5-5', input_tokens: 100, output_tokens: 10, ...none }, { type: 'fallback_message', model: 'claude-opus-5', input_tokens: 100, output_tokens: 20, ...none }] }
+    expect(costOf('claude-opus-5', usage as never)).toMatchObject({ inputTokens: 200, outputTokens: 30, costMicroUsd: 100 * 4 + 10 * 20 + 100 * 5 + 20 * 25 })
+    expect(costOf('claude-something-new', { ...usage, iterations: null } as never).costMicroUsd).toBe(10 * 10 + 10 * 50)
+  })
+})
+
+describe('summaries', () => {
+  const words = { headline: 'Spokojny tydzień z jednym treningiem.', good: ['Zadanie zrobione.', 'b', 'c', 'd'], noticed: [], suggestions: ['Jutro krótki spacer.'] }
+
+  it('put words next to numbers the app counted itself', async () => {
+    const person = await personWith({ journal: false })
+    expect((await as(person).put(`/api/v1/assistant/summaries/week/${DAY}`)).status).toBe(409)
+
+    await as(person).put(`/api/v1/planner/items/${newId()}`, { ...taskInput('Umyć okna'), notes: '', doneDate: DAY, activity: null })
+    await as(person).put(`/api/v1/checkins/${DAY}`, { mood: 4, energy: null, stress: null, sleepHours: null, sleepQuality: null, tags: [], note: null })
+    script = [{ content: [text(JSON.stringify(words))] }, { content: [text(JSON.stringify({ ...words, headline: 'Nowa wersja.' }))] }]
+    const response = await as(person).put(`/api/v1/assistant/summaries/week/${DAY}`)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ kind: 'week', headline: words.headline, good: ['Zadanie zrobione.', 'b', 'c'], facts: { from: '2026-06-08', to: DAY, tasks: { done: 1, open: 0 }, mood: { checkins: 1, mood: 4 }, journal: null, training: null } })
+    expect(String(requests[0]!.messages[0]!.content)).toContain('Umyć okna')
+    expect(requests[0]).toMatchObject({ output_config: { effort: 'low', format: { type: 'json_schema' } } })
+
+    // Asked for again, it takes the place of the earlier one.
+    await as(person).put(`/api/v1/assistant/summaries/week/${DAY}`)
+    expect(await (await as(person).get(`/api/v1/assistant/summaries?date=2026-06-12`)).json()).toMatchObject({ day: null, week: { headline: 'Nowa wersja.' } })
+  })
+
+  it('say so when the model declines or cannot be reached', async () => {
+    const person = await personWith()
+    await as(person).put(`/api/v1/planner/items/${newId()}`, { ...taskInput('Cokolwiek'), notes: '', doneDate: DAY, activity: null })
+    script = [{ content: [], stop: 'refusal' }, { content: [], status: 529 }]
+    expect((await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)).status).toBe(503)
+    expect((await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)).status).toBe(503)
+  })
+})
+
+describe('what is sent', () => {
+  it('names every tool strictly, with schemas the API supports', () => {
+    const unsupported = /"(minimum|maximum|minLength|maxLength|minItems|maxItems|pattern|oneOf|\$schema)":/
+    expect(JSON.stringify(TOOL_DEFINITIONS)).not.toMatch(unsupported)
+    const walk = (schema: unknown): void => {
+      if (typeof schema !== 'object' || schema === null) return
+      if ((schema as { type?: unknown }).type === 'object') expect(schema).toMatchObject({ additionalProperties: false })
+      for (const value of Object.values(schema)) walk(value)
+    }
+    for (const tool of TOOL_DEFINITIONS) {
+      expect(tool.strict).toBe(true)
+      walk(tool.input_schema)
+    }
+  })
+
+  it('leaves behind the reasoning and the tool calls of a model another one took over from', () => {
+    const switched = { type: 'fallback', from: { model: 'a' }, to: { model: 'b' } }
+    const content = [thinking('old'), text('Zaczynam'), call('x', 'get_habits'), switched, thinking('new'), call('y', 'get_habits')]
+    expect(sendable(content as never)).toEqual([text('Zaczynam'), switched, thinking('new'), call('y', 'get_habits')])
+    expect(sendable([thinking('a'), text('b')] as never)).toHaveLength(2)
+  })
+})
+

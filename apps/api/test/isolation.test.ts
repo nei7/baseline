@@ -2,9 +2,12 @@
  * One person never sees or changes what belongs to another. Every module adds its cases here:
  * create something as A, then try everything on it as B.
  */
+import Anthropic from '@anthropic-ai/sdk'
 import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
+import { replaceClaude } from '../src/assistant/claude'
 import { as, createInviteAs, createPerson, signUpWithInvite, uniqueEmail, validProfile } from './helpers'
+import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
 
 describe('profiles and progress', () => {
   it('belong to the person who is logged in', async () => {
@@ -301,5 +304,56 @@ describe('tasks, events and what the calendar shows', () => {
     expect(mine.items.map((item) => [item.id, item.title, item.doneDate]).sort()).toEqual([[taskId, 'tylko moje', null], [inboxId, 'tylko moje', null]].sort())
     expect(await (await as(a).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toMatchObject({ questionnaires: [{ date: '2026-06-24', questionnaire: 'gad7' }] })
     expect(await (await as(b).get('/api/v1/progress')).json()).toMatchObject({ areas: { organisation: { xp: 0 } } })
+  })
+})
+
+describe('the assistant', () => {
+  const DAY = '2026-06-10'
+  const allow = { plan: true, habits: true, training: true, nutrition: true, mood: true, journal: true }
+
+  it('keeps conversations, proposals, summaries and the bill to their person', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    for (const person of [a, b]) await as(person).put('/api/v1/assistant/settings', { enabled: true, allow })
+    await as(a).put(`/api/v1/journal/${newId()}`, { date: DAY, kind: 'free', title: null, body: 'tylko dla mnie', answers: {} })
+
+    const sent: string[] = []
+    const script: Reply[] = [
+      { content: [call('p', 'propose_plan', { items: [{ kind: 'task', title: 'sekret A', notes: null, date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null }] })] },
+      { content: [text('Gotowe.')] },
+      { content: [text('{"headline":"Dzień A","good":[],"noticed":[],"suggestions":[]}')] },
+      { content: [call('j', 'get_journal', { from: DAY, to: DAY }), call('l', 'get_plan', { from: DAY, to: DAY })] },
+      { content: [text('Nic tu nie ma.')] }
+    ]
+    const stand: typeof fetch = async (_, init) => {
+      sent.push(String(init?.body))
+      return respond(JSON.parse(String(init?.body)) as SentRequest, script.shift()!)
+    }
+    replaceClaude(new Anthropic({ apiKey: 'stand-in', fetch: stand, maxRetries: 0 }))
+    try {
+      const conversation = newId()
+      const question = { id: newId(), text: 'sekretne pytanie A', date: DAY }
+      await (await as(a).post(`/api/v1/assistant/conversations/${conversation}/messages`, question)).text()
+      const mine = (await (await as(a).get(`/api/v1/assistant/conversations/${conversation}`)).json()) as { messages: { actions: { id: string }[] }[] }
+      const action = mine.messages[1]!.actions[0]!
+      expect((await as(a).put(`/api/v1/assistant/summaries/day/${DAY}`)).status).toBe(200)
+
+      // B sees none of it and cannot get into it.
+      expect(await (await as(b).get('/api/v1/assistant/conversations')).json()).toEqual({ items: [] })
+      expect((await as(b).get(`/api/v1/assistant/conversations/${conversation}`)).status).toBe(404)
+      expect((await as(b).post(`/api/v1/assistant/conversations/${conversation}/messages`, { ...question, id: newId() })).status).toBe(404)
+      expect((await as(b).post(`/api/v1/assistant/conversations/${newId()}/messages`, question)).status).toBe(409)
+      expect((await as(b).put(`/api/v1/assistant/actions/${action.id}/decision`, { accept: true, date: DAY })).status).toBe(404)
+      expect((await as(b).delete(`/api/v1/assistant/conversations/${conversation}`)).status).toBe(200)
+      expect(await (await as(b).get(`/api/v1/assistant/summaries?date=${DAY}`)).json()).toEqual({ day: null, week: null })
+      expect(await (await as(b).get('/api/v1/assistant')).json()).toMatchObject({ spentUsd: 0 })
+
+      // Nor does the model, working for B, read anything of A.
+      await (await as(b).post(`/api/v1/assistant/conversations/${newId()}/messages`, { id: newId(), text: 'Co mam dziś?', date: DAY })).text()
+      expect(sent.slice(-2).join()).not.toMatch(/sekret|tylko dla mnie/)
+      expect(await (await as(a).get(`/api/v1/assistant/conversations/${conversation}`)).json()).toMatchObject({ messages: [{}, { actions: [{ status: 'pending' }] }] })
+    } finally {
+      replaceClaude(null)
+    }
   })
 })

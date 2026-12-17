@@ -32,6 +32,7 @@
     "not_found": "Nie ma tu tego, czego szukasz.",
     "conflict": "Ta zmiana koliduje z obecnym stanem. Odśwież stronę i spróbuj ponownie.",
     "rate_limited": "Za dużo prób. Odczekaj chwilę i spróbuj ponownie.",
+    "budget_exceeded": "Budżet asystenta na ten miesiąc jest wykorzystany.",
     "unavailable": "Usługa jest chwilowo niedostępna. Spróbuj za moment.",
     "internal_error": "Coś poszło nie tak po naszej stronie. Spróbuj ponownie.",
     "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",

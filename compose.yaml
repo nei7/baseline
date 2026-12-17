@@ -22,6 +22,11 @@ services:
       DATABASE_URL: postgres://baseline:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/baseline
       # Coolify's proxy is the one hop in front of the app.
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      # The assistant. Without a key it is switched off and the rest works as before.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL_CHAT: ${AI_MODEL_CHAT:-}
+      AI_MODEL_SUMMARY: ${AI_MODEL_SUMMARY:-}
+      AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-}
     expose:
       - '8787'
     volumes:

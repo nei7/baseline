@@ -6,6 +6,28 @@
 import type { RouteConfig, RouteHandler } from '@hono/zod-openapi'
 import { checkInviteRoute, createInviteRoute, getMeRoute, listInvitesRoute, putProfileRoute, revokeInviteRoute } from './account/contract'
 import { checkInviteHandler, createInviteHandler, getMeHandler, listInvitesHandler, putProfileHandler, revokeInviteHandler } from './account/handlers'
+import {
+  askAssistantRoute,
+  decideActionRoute,
+  deleteConversationRoute,
+  getAssistantRoute,
+  getConversationRoute,
+  getSummariesRoute,
+  listConversationsRoute,
+  putAssistantSettingsRoute,
+  putSummaryRoute
+} from './assistant/contract'
+import {
+  askAssistantHandler,
+  decideActionHandler,
+  deleteConversationHandler,
+  getAssistantHandler,
+  getConversationHandler,
+  getSummariesHandler,
+  listConversationsHandler,
+  putAssistantSettingsHandler,
+  putSummaryHandler
+} from './assistant/handlers'
 import { deleteMeasurementRoute, listMeasurementsRoute, putMeasurementRoute } from './body/contract'
 import { deleteMeasurementHandler, listMeasurementsHandler, putMeasurementHandler } from './body/handlers'
 import type { AppEnv } from './context'
@@ -173,5 +195,15 @@ export const endpoints: Endpoint[] = [
   endpoint(listPlannerRoute, listPlannerHandler),
   endpoint(putPlannerItemRoute, putPlannerItemHandler),
   endpoint(deletePlannerItemRoute, deletePlannerItemHandler),
-  endpoint(getPlannerLayersRoute, getPlannerLayersHandler)
+  endpoint(getPlannerLayersRoute, getPlannerLayersHandler),
+
+  endpoint(getAssistantRoute, getAssistantHandler),
+  endpoint(putAssistantSettingsRoute, putAssistantSettingsHandler),
+  endpoint(listConversationsRoute, listConversationsHandler),
+  endpoint(getConversationRoute, getConversationHandler),
+  endpoint(deleteConversationRoute, deleteConversationHandler),
+  endpoint(askAssistantRoute, askAssistantHandler),
+  endpoint(decideActionRoute, decideActionHandler),
+  endpoint(getSummariesRoute, getSummariesHandler),
+  endpoint(putSummaryRoute, putSummaryHandler)
 ]

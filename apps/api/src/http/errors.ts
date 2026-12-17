@@ -29,6 +29,7 @@ const TITLES: Record<ErrorCode, string> = {
   not_found: 'Not found',
   conflict: 'Conflict with the current state',
   rate_limited: 'Too many requests',
+  budget_exceeded: 'Monthly budget used up',
   unavailable: 'Temporarily unavailable',
   internal_error: 'Internal error'
 }
