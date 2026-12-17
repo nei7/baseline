@@ -12,6 +12,7 @@ import '../../offline/local_db.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/overlays.dart';
+import '../reminders/reminders_card.dart';
 import 'account_card.dart';
 import 'invites_card.dart';
 import 'profile_form.dart';
@@ -53,10 +54,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         setState(() => _confirming = true);
         return;
       }
-      final session = ref.read(sessionProvider);
+      final (session, device) = (ref.read(sessionProvider), ref.read(deviceProvider));
       final userId = session.userId;
       await session.signOut();
-      await leaveNothing(userId);
+      await leaveNothing(userId, device);
     } on Object catch (error) {
       toastProblem(error);
     } finally {
@@ -88,6 +89,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
           ]),
         ),
+        const RemindersCard(),
         const InvitesCard(),
         AppCard(
           child: Gaps(12, [
@@ -125,7 +127,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 }
 
 /// Nothing of a person stays on the phone for whoever logs in next.
-Future<void> leaveNothing(String? userId) async {
+Future<void> leaveNothing(String? userId, DeviceSettings device) async {
+  await device.setReminders(on: false);
   // The stores of the person go away with them; a moment for the last of them to let go of the database.
   await Future<void>.delayed(const Duration(milliseconds: 50));
   if (userId != null) await LocalDb.deleteFor(userId);

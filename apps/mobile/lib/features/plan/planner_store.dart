@@ -14,7 +14,7 @@ final plannerProvider = personalStore(PlannerStore.new);
 const _backDays = 14;
 const _aheadDays = 84;
 
-const _itemsKey = 'planner:items';
+const plannerItemsKey = 'planner:items';
 const _noLayers = PlannerLayers(workouts: [], questionnaires: []);
 
 extension PlanInput on PlannerItem {
@@ -82,13 +82,13 @@ class PlannerStore extends PersonalStore {
 
   PlannerItem? find(String id) => known.where((item) => item.id == id).firstOrNull;
 
-  Future<void> _keepItems() => keep(_itemsKey, PlannerList(items: items).toJson());
+  Future<void> _keepItems() => keep(plannerItemsKey, PlannerList(items: items).toJson());
 
   /// Loads the plan: what the phone has at once, then what the server says when it answers.
   Future<void> load() async {
     errorKey = null;
     if (!loaded) {
-      final stored = await kept(_itemsKey, PlannerList.fromJson);
+      final stored = await kept(plannerItemsKey, PlannerList.fromJson);
       if (stored != null && !loaded) {
         items = stored.items;
         loaded = true;

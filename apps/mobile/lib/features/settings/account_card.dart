@@ -52,7 +52,7 @@ class _AccountCardState extends ConsumerState<AccountCard> {
   }
 
   Future<void> _leave() async {
-    final session = ref.read(sessionProvider);
+    final (session, device) = (ref.read(sessionProvider), ref.read(deviceProvider));
     final userId = session.userId;
     final gone = await showSheet<bool>(
       context,
@@ -66,7 +66,7 @@ class _AccountCardState extends ConsumerState<AccountCard> {
     );
     if (!(gone ?? false)) return;
     await session.forget();
-    await leaveNothing(userId);
+    await leaveNothing(userId, device);
     toast(t('account.delete.done'), icon: LucideIcons.check);
   }
 

@@ -32,7 +32,7 @@ const content = {
   programs: shared.PROGRAM_TEMPLATES,
   journal: shared.JOURNAL_TEMPLATES,
   safetyPlan: { order: shared.SAFETY_PLAN_ORDER, source: shared.SAFETY_PLAN_SOURCE },
-  reminders: shared.REMINDER_TEXTS,
+  reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
   sources: {
     bell2023: shared.BELL_2023,
     coleman2024: shared.COLEMAN_2024,

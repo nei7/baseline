@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/reminders/reminder_keeper.dart';
 import '../widgets/overlays.dart';
 import 'alarms.dart';
 import 'providers.dart';
@@ -26,13 +27,27 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     super.initState();
     // Opening the app, coming back to it and hearing from the server again are the moments worth
     // trying to send what waits.
-    _lifecycle = AppLifecycleListener(onResume: _comeBack, onHide: () => unawaited(ref.read(timerBookProvider).handOver()));
+    _lifecycle = AppLifecycleListener(onResume: _comeBack, onHide: _leaveScreen);
     unawaited(ref.read(alarmsProvider).start(openPath));
     ref.read(apiProvider).onBackOnline = () {
       unawaited(_askWhoIsIn());
       unawaited(ref.read(outboxProvider).retryNow());
     };
     unawaited(Future(_askWhoIsIn));
+    ref.listenManual(userIdProvider, (before, now) {
+      if (now != null) unawaited(Future(_refreshReminders));
+      if (before != null && now == null) unawaited(cancelReminders(ref.read(alarmsProvider)));
+    }, fireImmediately: true);
+  }
+
+  Future<void> _refreshReminders() async {
+    if (!mounted || ref.read(userIdProvider) == null || !ref.read(deviceProvider).reminders) return;
+    await ref.read(reminderKeeperProvider).refresh();
+  }
+
+  void _leaveScreen() {
+    unawaited(ref.read(timerBookProvider).handOver());
+    if (ref.exists(reminderKeeperProvider)) unawaited(ref.read(reminderKeeperProvider).planNow());
   }
 
   Future<void> _askWhoIsIn() async {
@@ -48,6 +63,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     unawaited(ref.read(timerBookProvider).takeBack());
     unawaited(_askWhoIsIn());
     unawaited(ref.read(outboxProvider).retryNow());
+    unawaited(_refreshReminders());
     ref.read(resumedProvider.notifier).state++;
   }
 

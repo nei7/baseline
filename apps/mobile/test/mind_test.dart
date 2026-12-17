@@ -58,11 +58,6 @@ void main() {
     return phone;
   }
 
-  Future<void> close(WidgetTester tester, Phone phone) async {
-    await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(() async => phone.container.dispose());
-  }
-
   /// "Wcale" to everything, and "Kilka dni" to the question about death.
   Future<void> answer(WidgetTester tester) async {
     for (var item = 0; item < 9; item++) {
