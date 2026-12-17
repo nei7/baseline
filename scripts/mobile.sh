@@ -67,7 +67,10 @@ case "${1:-}" in
     # Wireless debugging, once per phone (Android 11+): Developer options → Wireless debugging →
     # Pair device with pairing code. The address and code are the ones that screen shows.
     [ -n "${2:-}" ] || { echo "Usage: pnpm mobile:pair <address:port> [code], from Wireless debugging → Pair device with pairing code." >&2; exit 1; }
-    adb pair "$2" ${3:-}
+    adb pair "$2" ${3:-} || {
+      echo "Pairing failed. The pairing window must stay open on the phone while this runs, and each code works once: open it again and use the new address and code." >&2
+      exit 1
+    }
     echo "Paired. Now: pnpm mobile:phone <address:port>, with the address shown under Wireless debugging (not the pairing one)."
     ;;
   phone)
