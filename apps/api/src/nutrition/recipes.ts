@@ -1,25 +1,55 @@
-/** Recipes: a dish worked out from its ingredients and kept as a food of the person's own. */
-import { type LocalDate, EXPENDITURE_DAYS, type Expenditure, type Recipe, type RecipeInput, addDays, dishPer100, measuredExpenditure, pacePerWeek } from '@baseline/shared'
+/** Recipes: a dish worked out from its ingredients and kept as a food, and how it is made. */
+import { type LocalDate, EXPENDITURE_DAYS, type Expenditure, type FoodCategory, type ReadyRecipe, type Recipe, type RecipeInput, addDays, measuredExpenditure, pacePerWeek, portionOf } from '@baseline/shared'
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { listMeasurements } from '../body/service'
-import { db } from '../db/client'
+import { type Tx, db } from '../db/client'
 import { foods, recipes } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { dishFields } from './dish'
 import { listDiaryDays, toFood } from './service'
 
 type RecipeRow = typeof recipes.$inferSelect
 type FoodRow = typeof foods.$inferSelect
 
-const toRecipe = (row: RecipeRow, food: FoodRow): Recipe => ({ id: row.id, name: food.name, ingredients: row.ingredients, cookedG: row.cookedG, servings: row.servings, food: toFood(food) })
+/** Recipes as they are sent. The shelf of an ingredient comes from the food as it is now; one that is gone has none. */
+async function toRecipes(rows: { recipe: RecipeRow, food: FoodRow }[], tx: Tx = db): Promise<Recipe[]> {
+  const ids = [...new Set(rows.flatMap(({ recipe }) => recipe.ingredients.map(({ foodId }) => foodId)))]
+  const shelves = new Map(ids.length === 0 ? [] : (await tx.select({ id: foods.id, category: foods.category }).from(foods).where(inArray(foods.id, ids))).map((food) => [food.id, food.category as FoodCategory | null]))
+  return rows.map(({ recipe, food }) => ({
+    id: recipe.id,
+    name: food.name,
+    ready: recipe.userId === null,
+    ingredients: recipe.ingredients.map(({ foodId, name, grams, measure }) => ({ foodId, name, grams, measure: measure ?? null, category: shelves.get(foodId) ?? null })),
+    steps: recipe.steps,
+    minutes: recipe.minutes,
+    cookedG: recipe.cookedG,
+    servings: recipe.servings,
+    food: toFood(food)
+  }))
+}
 
+const withFood = () => db.select({ recipe: recipes, food: foods }).from(recipes).innerJoin(foods, eq(foods.id, recipes.id))
+
+/** The person's own recipes. The ready-made ones have a list of their own. */
 export async function listRecipes(userId: string): Promise<Recipe[]> {
-  const rows = await db
-    .select({ recipe: recipes, food: foods })
-    .from(recipes)
-    .innerJoin(foods, eq(foods.id, recipes.id))
-    .where(and(eq(recipes.userId, userId), isNull(foods.deletedAt)))
-    .orderBy(asc(foods.name), asc(foods.id))
-  return rows.map(({ recipe, food }) => toRecipe(recipe, food))
+  return toRecipes(await withFood().where(and(eq(recipes.userId, userId), isNull(foods.deletedAt))).orderBy(asc(foods.name), asc(foods.id)))
+}
+
+/** The recipes that come with the app, with what a person chooses by. The same for everybody. */
+export async function listReadyRecipes(): Promise<ReadyRecipe[]> {
+  const rows = await withFood().where(isNull(recipes.userId)).orderBy(asc(foods.name), asc(foods.id))
+  return rows.map(({ recipe, food }) => {
+    const portionG = food.servingG ?? 100
+    const { kcal, proteinG, fatG, carbsG } = portionOf(food, portionG)
+    return { id: recipe.id, name: food.name, minutes: recipe.minutes ?? 0, servings: recipe.servings, meals: recipe.meals, meatless: recipe.meatless, ingredients: recipe.ingredients.map(({ name }) => name), portionG, kcal, proteinG, fatG, carbsG }
+  })
+}
+
+/** One recipe, the person's own or a ready-made one. */
+export async function getRecipe(userId: string, id: string): Promise<Recipe> {
+  const [recipe] = await toRecipes(await withFood().where(and(eq(recipes.id, id), or(isNull(recipes.userId), eq(recipes.userId, userId)), isNull(foods.deletedAt))))
+  if (!recipe) throw new ApiError(404, 'not_found', 'No recipe with this id.')
+  return recipe
 }
 
 /**
@@ -35,22 +65,27 @@ export async function saveRecipe(userId: string, id: string, input: RecipeInput)
 
     const ids = [...new Set(input.ingredients.map((ingredient) => ingredient.foodId))]
     const known = new Map((await tx.select().from(foods).where(and(inArray(foods.id, ids), or(isNull(foods.userId), eq(foods.userId, userId))))).map((food) => [food.id, food]))
-    const ingredients = input.ingredients.map(({ foodId, grams }, index) => {
+    const ingredients = input.ingredients.map(({ foodId, grams, measure }, index) => {
       const food = known.get(foodId)
       if (!food) throw new ApiError(422, 'validation_error', 'The recipe names a food that does not exist.', [{ path: `ingredients.${index}.foodId`, message: 'Unknown food' }])
-      return { food, grams }
+      return { food, grams, measure }
     })
 
-    const cookedG = input.cookedG ?? ingredients.reduce((sum, { grams }) => sum + grams, 0)
-    const per100 = dishPer100(ingredients.map(({ food, grams }) => ({ per100: food, grams })), cookedG)
-    const fields = { name: input.name, ...per100, servingLabel: 'porcja', servingG: Math.max(1, Math.round(cookedG / input.servings)), deletedAt: null }
+    const fields = { name: input.name, ...dishFields(ingredients, input.cookedG, input.servings), deletedAt: null }
     const [food] = existing
       ? await tx.update(foods).set(fields).where(eq(foods.id, id)).returning()
       : await tx.insert(foods).values({ id, userId, source: 'recipe', ...fields }).returning()
-    const values = { ingredients: ingredients.map(({ food: { id: foodId, namePl, name }, grams }) => ({ foodId, name: namePl ?? name, grams })), cookedG: input.cookedG, servings: input.servings }
+    const values = {
+      ingredients: ingredients.map(({ food: { id: foodId, namePl, name }, grams, measure }) => ({ foodId, name: namePl ?? name, grams, measure })),
+      steps: input.steps,
+      minutes: input.minutes,
+      cookedG: input.cookedG,
+      servings: input.servings
+    }
     const [row] = await tx.insert(recipes).values({ id, userId, ...values }).onConflictDoUpdate({ target: recipes.id, set: values }).returning()
-    if (!food || !row) throw new ApiError(500, 'internal_error', 'The recipe was not saved.')
-    return toRecipe(row, food)
+    const [recipe] = food && row ? await toRecipes([{ recipe: row, food }], tx) : []
+    if (!recipe) throw new ApiError(500, 'internal_error', 'The recipe was not saved.')
+    return recipe
   })
 }
 

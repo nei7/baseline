@@ -54,7 +54,11 @@
     },
     {
       "name": "nutrition",
-      "description": "Foods, the meal diary and daily targets"
+      "description": "Foods, recipes, the meal diary and daily targets"
+    },
+    {
+      "name": "shopping",
+      "description": "The shopping list"
     },
     {
       "name": "planner",
@@ -4485,28 +4489,26 @@
           "name": {
             "type": "string"
           },
+          "ready": {
+            "type": "boolean"
+          },
           "ingredients": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "foodId": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "grams": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "foodId",
-                "name",
-                "grams"
-              ]
+              "$ref": "#/components/schemas/RecipeIngredient"
             }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeStep"
+            }
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "cookedG": {
             "type": [
@@ -4524,10 +4526,209 @@
         "required": [
           "id",
           "name",
+          "ready",
           "ingredients",
+          "steps",
+          "minutes",
           "cookedG",
           "servings",
           "food"
+        ]
+      },
+      "RecipeIngredient": {
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "grams": {
+            "type": "number"
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KitchenMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vegetables",
+              "fruits",
+              "dairy_eggs",
+              "poultry",
+              "beef",
+              "pork",
+              "lamb_game",
+              "sausages",
+              "fish",
+              "legumes",
+              "nuts_seeds",
+              "grains",
+              "baked",
+              "fats_oils",
+              "sweets",
+              "snacks",
+              "beverages",
+              "soups_sauces",
+              "spices",
+              "meals",
+              null
+            ]
+          }
+        },
+        "required": [
+          "foodId",
+          "name",
+          "grams",
+          "measure",
+          "category"
+        ]
+      },
+      "KitchenMeasure": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "piece",
+              "clove",
+              "slice",
+              "bread_slice",
+              "tbsp",
+              "tsp",
+              "cup",
+              "handful",
+              "pinch",
+              "bunch",
+              "can",
+              "pack"
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "unit"
+        ]
+      },
+      "RecipeStep": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "timerMin": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.25,
+            "maximum": 1440
+          }
+        },
+        "required": [
+          "text",
+          "timerMin"
+        ]
+      },
+      "ReadyRecipeList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadyRecipe"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ReadyRecipe": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "servings": {
+            "type": "integer"
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack"
+              ]
+            }
+          },
+          "meatless": {
+            "type": "boolean"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "portionG": {
+            "type": "number"
+          },
+          "kcal": {
+            "type": "number"
+          },
+          "proteinG": {
+            "type": "number"
+          },
+          "fatG": {
+            "type": "number"
+          },
+          "carbsG": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "minutes",
+          "servings",
+          "meals",
+          "meatless",
+          "ingredients",
+          "portionG",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG"
         ]
       },
       "RecipeInput": {
@@ -4551,15 +4752,41 @@
                   "type": "number",
                   "minimum": 0.1,
                   "maximum": 20000
+                },
+                "measure": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/KitchenMeasure"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
                 "foodId",
-                "grams"
+                "grams",
+                "measure"
               ]
             },
             "minItems": 1,
+            "maxItems": 60
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeStep"
+            },
             "maxItems": 40
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2880
           },
           "cookedG": {
             "type": [
@@ -4578,6 +4805,8 @@
         "required": [
           "name",
           "ingredients",
+          "steps",
+          "minutes",
           "cookedG",
           "servings"
         ]
@@ -4822,6 +5051,183 @@
           "fiberG",
           "method",
           "effectiveFrom"
+        ]
+      },
+      "ShoppingList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingItem"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ShoppingItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vegetables",
+              "fruits",
+              "dairy_eggs",
+              "poultry",
+              "beef",
+              "pork",
+              "lamb_game",
+              "sausages",
+              "fish",
+              "legumes",
+              "nuts_seeds",
+              "grains",
+              "baked",
+              "fats_oils",
+              "sweets",
+              "snacks",
+              "beverages",
+              "soups_sauces",
+              "spices",
+              "meals",
+              null
+            ]
+          },
+          "grams": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.1,
+            "maximum": 1000000
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KitchenMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "foodId",
+          "category",
+          "grams",
+          "measure",
+          "done",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ShoppingItemInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vegetables",
+              "fruits",
+              "dairy_eggs",
+              "poultry",
+              "beef",
+              "pork",
+              "lamb_game",
+              "sausages",
+              "fish",
+              "legumes",
+              "nuts_seeds",
+              "grains",
+              "baked",
+              "fats_oils",
+              "sweets",
+              "snacks",
+              "beverages",
+              "soups_sauces",
+              "spices",
+              "meals",
+              null
+            ]
+          },
+          "grams": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.1,
+            "maximum": 1000000
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KitchenMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "foodId",
+          "category",
+          "grams",
+          "measure",
+          "done"
         ]
       },
       "PlannerList": {
@@ -10540,7 +10946,7 @@
           }
         ],
         "operationId": "listRecipes",
-        "summary": "The recipes of the person, by name",
+        "summary": "The person's own recipes, by name",
         "responses": {
           "200": {
             "description": "Recipes with what a portion contains",
@@ -10585,7 +10991,138 @@
         }
       }
     },
+    "/api/v1/recipes/ready": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "listReadyRecipes",
+        "summary": "The recipes that come with the app, by name; the steps are in the recipe itself",
+        "responses": {
+          "200": {
+            "description": "Recipes with what to choose by",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyRecipeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/recipes/{id}": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "getRecipe",
+        "summary": "One recipe, the person's own or a ready-made one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recipe with its steps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No recipe with this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "nutrition"
@@ -10640,7 +11177,7 @@
             }
           },
           "404": {
-            "description": "The id belongs to a food of somebody else",
+            "description": "The id belongs to a ready-made recipe or to a food of somebody else",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11005,6 +11542,224 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NutritionTargets"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/items": {
+      "get": {
+        "tags": [
+          "shopping"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "listShopping",
+        "summary": "The shopping list: what to buy, and what is in the basket already",
+        "responses": {
+          "200": {
+            "description": "The list, in the order things were added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/items/{id}": {
+      "put": {
+        "tags": [
+          "shopping"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "putShoppingItem",
+        "summary": "Put something on the list, change it or tick it off; the id is chosen by the client",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The item as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The id belongs to an item of somebody else",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The item was removed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shopping"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "deleteShoppingItem",
+        "summary": "Take something off the list; answers the same whether or not it was there",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removed"
                 }
               }
             }

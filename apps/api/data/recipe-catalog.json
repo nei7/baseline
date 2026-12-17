@@ -1,0 +1,1272 @@
+{
+  "recipes": [
+    {
+      "key": "owsianka-jablko-cynamon",
+      "name": "Owsianka z jabłkiem i cynamonem",
+      "meals": ["breakfast"],
+      "meatless": true,
+      "minutes": 15,
+      "servings": 2,
+      "cookedG": 720,
+      "ingredients": [
+        {"ndb":"20038","grams":100,"measure":{"count":1,"unit":"cup"}},
+        {"ndb":"1079","grams":400},
+        {"ndb":"9003","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"12155","grams":30,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"19296","grams":20,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2010","grams":2,"measure":{"count":1,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Zetrzyj jabłko na grubych oczkach albo pokrój w drobną kostkę.","timerMin":null},
+        {"text":"Wsyp płatki do garnka, zalej mlekiem i dodaj jabłko z cynamonem.","timerMin":null},
+        {"text":"Gotuj na małym ogniu i często mieszaj, aż owsianka zgęstnieje.","timerMin":8},
+        {"text":"Przełóż do misek, posyp posiekanymi orzechami i polej miodem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "nocna-owsianka-maliny",
+      "name": "Nocna owsianka z malinami",
+      "meals": ["breakfast"],
+      "meatless": true,
+      "minutes": 10,
+      "servings": 2,
+      "cookedG": 740,
+      "ingredients": [
+        {"ndb":"20038","grams":100,"measure":{"count":1,"unit":"cup"}},
+        {"ndb":"1116","grams":300},
+        {"ndb":"1079","grams":150},
+        {"ndb":"12006","grams":20,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"9518","grams":150},
+        {"ndb":"19296","grams":20,"measure":{"count":1,"unit":"tbsp"}}
+      ],
+      "steps": [
+        {"text":"Wymieszaj płatki, nasiona chia, jogurt, mleko i miód.","timerMin":null},
+        {"text":"Przełóż połowę masy do słoików, dodaj połowę malin, a potem resztę masy i malin.","timerMin":null},
+        {"text":"Zakręć słoiki i wstaw do lodówki na całą noc. Minimum to 4 godziny.","timerMin":null},
+        {"text":"Rano zamieszaj. Jeśli owsianka jest za gęsta, dolej trochę mleka.","timerMin":null}
+      ]
+    },
+    {
+      "key": "jajecznica-szczypiorek",
+      "name": "Jajecznica ze szczypiorkiem i chlebem",
+      "meals": ["breakfast"],
+      "meatless": true,
+      "minutes": 10,
+      "servings": 2,
+      "cookedG": 350,
+      "ingredients": [
+        {"ndb":"1123","grams":220,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"1145","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"11156","grams":10,"measure":{"count":0.5,"unit":"bunch"}},
+        {"ndb":"18060","grams":120,"measure":{"count":4,"unit":"bread_slice"}},
+        {"ndb":"2047","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Posiekaj szczypiorek. Wbij jajka do miski, posól i lekko roztrzep widelcem.","timerMin":null},
+        {"text":"Rozpuść masło na patelni na małym ogniu.","timerMin":null},
+        {"text":"Wlej jajka i powoli zgarniaj je łopatką od brzegów do środka.","timerMin":3},
+        {"text":"Zdejmij z ognia, gdy są jeszcze lekko kremowe. Posyp szczypiorkiem i podaj z chlebem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "szakszuka",
+      "name": "Szakszuka z fetą",
+      "meals": ["breakfast","lunch"],
+      "meatless": true,
+      "minutes": 25,
+      "servings": 2,
+      "cookedG": 850,
+      "ingredients": [
+        {"ndb":"1123","grams":220,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"100193","grams":400,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"11282","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11821","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"1019","grams":60},
+        {"ndb":"4053","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2014","grams":2,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2028","grams":2.5,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"11297","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":1.5,"measure":{"count":0.25,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój cebulę i paprykę w kostkę, a czosnek posiekaj.","timerMin":null},
+        {"text":"Rozgrzej oliwę na dużej patelni i smaż cebulę z papryką, aż zmiękną.","timerMin":7},
+        {"text":"Dodaj czosnek, kmin i słodką paprykę. Smaż krótko, aż zaczną pachnieć.","timerMin":1},
+        {"text":"Wlej pomidory, posól i gotuj bez przykrycia, aż sos zgęstnieje.","timerMin":8},
+        {"text":"Zrób łyżką dołki w sosie i wbij w nie jajka. Przykryj i trzymaj na małym ogniu, aż białka się zetną.","timerMin":6},
+        {"text":"Posyp pokruszoną fetą i natką. Podaj prosto z patelni.","timerMin":null}
+      ]
+    },
+    {
+      "key": "placuszki-bananowe",
+      "name": "Placuszki bananowe z borówkami",
+      "meals": ["breakfast","snack"],
+      "meatless": true,
+      "minutes": 20,
+      "servings": 2,
+      "cookedG": 520,
+      "ingredients": [
+        {"ndb":"9040","grams":200,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"1123","grams":110,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"8120","grams":60,"measure":{"count":6,"unit":"tbsp"}},
+        {"ndb":"4582","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"1293","grams":100,"measure":{"count":4,"unit":"tbsp"}},
+        {"ndb":"9050","grams":100,"measure":{"count":2,"unit":"handful"}}
+      ],
+      "steps": [
+        {"text":"Rozgnieć banany widelcem, dodaj jajka i płatki. Wymieszaj.","timerMin":null},
+        {"text":"Odstaw masę, żeby płatki napęczniały.","timerMin":5},
+        {"text":"Rozgrzej olej na patelni. Nakładaj po łyżce masy na jeden placuszek.","timerMin":null},
+        {"text":"Smaż na średnim ogniu po 2–3 minuty z każdej strony, aż się zarumienią.","timerMin":null},
+        {"text":"Podaj z jogurtem i borówkami.","timerMin":null}
+      ]
+    },
+    {
+      "key": "nalesniki",
+      "name": "Naleśniki z dżemem",
+      "meals": ["breakfast","dinner"],
+      "meatless": true,
+      "minutes": 40,
+      "servings": 4,
+      "cookedG": 830,
+      "ingredients": [
+        {"ndb":"20081","grams":200,"measure":{"count":1.25,"unit":"cup"}},
+        {"ndb":"1079","grams":400,"measure":{"count":1.5,"unit":"cup"}},
+        {"ndb":"1123","grams":110,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"14411","grams":100,"measure":{"count":0.5,"unit":"cup"}},
+        {"ndb":"4582","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"19297","grams":120,"measure":{"count":8,"unit":"tsp"}},
+        {"ndb":"2047","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Zmiksuj mąkę, mleko, wodę, jajka, sól i połowę oleju na gładkie ciasto.","timerMin":null},
+        {"text":"Odstaw ciasto, żeby odpoczęło.","timerMin":15},
+        {"text":"Rozgrzej patelnię i posmaruj ją cienko resztą oleju.","timerMin":null},
+        {"text":"Wlej tyle ciasta, żeby cienko przykryło dno. Smaż około minuty, przewróć i smaż jeszcze pół minuty. Powtarzaj, aż skończy się ciasto.","timerMin":null},
+        {"text":"Posmaruj naleśniki dżemem i zwiń.","timerMin":null}
+      ]
+    },
+    {
+      "key": "jaglanka-gruszka",
+      "name": "Jaglanka z gruszką i orzechami",
+      "meals": ["breakfast"],
+      "meatless": true,
+      "minutes": 30,
+      "servings": 2,
+      "cookedG": 700,
+      "ingredients": [
+        {"ndb":"20031","grams":100,"measure":{"count":0.5,"unit":"cup"}},
+        {"ndb":"1079","grams":450},
+        {"ndb":"9412","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"12120","grams":30,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"19296","grams":20,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2010","grams":2,"measure":{"count":1,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Wsyp kaszę na sitko i przelej wrzątkiem. Dzięki temu nie będzie gorzka.","timerMin":null},
+        {"text":"Zagotuj mleko, wsyp kaszę i gotuj pod przykryciem na małym ogniu. Mieszaj co kilka minut.","timerMin":18},
+        {"text":"Pokrój gruszkę w kostkę. Dodaj ją z cynamonem do kaszy i podgrzewaj razem.","timerMin":3},
+        {"text":"Przełóż do misek, posyp posiekanymi orzechami i polej miodem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "kanapki-pasta-jajeczna",
+      "name": "Kanapki z pastą jajeczną",
+      "meals": ["breakfast","dinner"],
+      "meatless": true,
+      "minutes": 20,
+      "servings": 2,
+      "cookedG": 550,
+      "ingredients": [
+        {"ndb":"1123","grams":220,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"18060","grams":160,"measure":{"count":4,"unit":"bread_slice"}},
+        {"ndb":"4025","grams":22.5,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"1116","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"2046","grams":5,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"11156","grams":15,"measure":{"count":0.5,"unit":"bunch"}},
+        {"ndb":"11941","grams":100,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Włóż jajka do wrzątku i ugotuj na twardo.","timerMin":9},
+        {"text":"Przełóż je do zimnej wody i obierz, gdy ostygną.","timerMin":3},
+        {"text":"Rozgnieć jajka widelcem. Dodaj majonez, jogurt, musztardę, posiekany szczypiorek i pieprz. Wymieszaj.","timerMin":null},
+        {"text":"Posmaruj chleb pastą i podaj z ogórkami kiszonymi.","timerMin":null}
+      ]
+    },
+    {
+      "key": "tosty-awokado-jajko",
+      "name": "Tosty z awokado i jajkiem",
+      "meals": ["breakfast","dinner"],
+      "meatless": true,
+      "minutes": 15,
+      "servings": 2,
+      "cookedG": 470,
+      "ingredients": [
+        {"ndb":"18075","grams":120,"measure":{"count":4,"unit":"bread_slice"}},
+        {"ndb":"100348","grams":140,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"1123","grams":110,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100147","grams":100,"measure":{"count":6,"unit":"piece"}},
+        {"ndb":"9152","grams":5,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2047","grams":1,"measure":{"count":2,"unit":"pinch"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Włóż jajka do wrzątku. Po 7 minutach żółtko będzie jeszcze kremowe.","timerMin":7},
+        {"text":"Rozgnieć awokado widelcem z sokiem z cytryny, solą i pieprzem.","timerMin":null},
+        {"text":"Upiecz chleb w tosterze albo na suchej patelni.","timerMin":null},
+        {"text":"Schłodź jajka w zimnej wodzie, obierz i przekrój.","timerMin":null},
+        {"text":"Posmaruj tosty awokado, ułóż na nich jajka i pokrojone pomidorki.","timerMin":null}
+      ]
+    },
+    {
+      "key": "pasta-tunczyk",
+      "name": "Kanapki z pastą z tuńczyka",
+      "meals": ["breakfast","dinner","snack"],
+      "meatless": false,
+      "minutes": 10,
+      "servings": 2,
+      "cookedG": 480,
+      "ingredients": [
+        {"ndb":"15121","grams":120,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"1012","grams":100},
+        {"ndb":"11941","grams":60,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"100252","grams":30,"measure":{"count":0.25,"unit":"piece"}},
+        {"ndb":"4025","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"18060","grams":160,"measure":{"count":4,"unit":"bread_slice"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Odsącz tuńczyka. Pokrój ogórka i cebulę w drobną kostkę.","timerMin":null},
+        {"text":"Rozgnieć tuńczyka z serkiem wiejskim i majonezem. Dodaj warzywa i pieprz, wymieszaj.","timerMin":null},
+        {"text":"Posmaruj chleb pastą. Reszta pasty wytrzyma w lodówce do następnego dnia.","timerMin":null}
+      ]
+    },
+    {
+      "key": "omlet-szpinak-feta",
+      "name": "Omlet ze szpinakiem i fetą",
+      "meals": ["breakfast","dinner"],
+      "meatless": true,
+      "minutes": 10,
+      "servings": 1,
+      "cookedG": 260,
+      "ingredients": [
+        {"ndb":"1123","grams":165,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"100260","grams":60,"measure":{"count":2,"unit":"handful"}},
+        {"ndb":"1019","grams":40},
+        {"ndb":"1145","grams":8,"measure":{"count":1.5,"unit":"tsp"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Roztrzep jajka z pieprzem. Soli nie trzeba, feta jest słona.","timerMin":null},
+        {"text":"Rozpuść masło na patelni, wrzuć szpinak i smaż, aż zwiędnie.","timerMin":2},
+        {"text":"Wlej jajka. Odciągaj ścięte brzegi do środka, żeby płynna masa spłynęła pod spód.","timerMin":3},
+        {"text":"Posyp pokruszoną fetą, złóż omlet na pół i podgrzej jeszcze chwilę.","timerMin":1}
+      ]
+    },
+    {
+      "key": "kurczak-curry",
+      "name": "Curry z kurczakiem i ryżem",
+      "meals": ["lunch"],
+      "meatless": false,
+      "minutes": 35,
+      "servings": 4,
+      "cookedG": 1950,
+      "ingredients": [
+        {"ndb":"100304","grams":500},
+        {"ndb":"12118","grams":400,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"20444","grams":280},
+        {"ndb":"11282","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11821","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"11216","grams":10},
+        {"ndb":"2015","grams":10,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"4582","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"9160","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2047","grams":4.5,"measure":{"count":0.75,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój kurczaka w kostkę, cebulę w piórka, a paprykę w paski. Posiekaj czosnek i imbir.","timerMin":null},
+        {"text":"Wstaw ryż w osolonej wodzie i gotuj pod przykryciem.","timerMin":15},
+        {"text":"W tym czasie rozgrzej olej na dużej patelni i zeszklij cebulę.","timerMin":4},
+        {"text":"Dodaj czosnek, imbir i curry. Smaż krótko, aż zaczną pachnieć.","timerMin":1},
+        {"text":"Dodaj kurczaka i smaż, aż nie będzie różowy z wierzchu.","timerMin":5},
+        {"text":"Wlej mleko kokosowe, dodaj paprykę i sól. Gotuj na małym ogniu.","timerMin":10},
+        {"text":"Sprawdź, czy największy kawałek kurczaka jest biały w środku. Dopraw sokiem z limonki i podaj z ryżem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "spaghetti-bolognese",
+      "name": "Spaghetti bolognese",
+      "meals": ["lunch","dinner"],
+      "meatless": false,
+      "minutes": 55,
+      "servings": 4,
+      "cookedG": 2000,
+      "ingredients": [
+        {"ndb":"23562","grams":400},
+        {"ndb":"100419","grams":320},
+        {"ndb":"100193","grams":800,"measure":{"count":2,"unit":"can"}},
+        {"ndb":"11282","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11124","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11143","grams":60,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"11546","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"4053","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"2027","grams":2,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"1032","grams":40,"measure":{"count":4,"unit":"tbsp"}},
+        {"ndb":"2047","grams":4.5,"measure":{"count":0.75,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój cebulę, marchew i seler w drobną kostkę. Posiekaj czosnek.","timerMin":null},
+        {"text":"Rozgrzej oliwę w szerokim garnku i smaż warzywa, aż zmiękną.","timerMin":8},
+        {"text":"Dodaj mięso, rozdrobnij je łyżką i smaż, aż się zrumieni.","timerMin":8},
+        {"text":"Dodaj czosnek i koncentrat, smaż jeszcze chwilę.","timerMin":1},
+        {"text":"Wlej pomidory, dodaj oregano i sól. Gotuj na małym ogniu, mieszając od czasu do czasu.","timerMin":30},
+        {"text":"Pod koniec ugotuj makaron w osolonej wodzie według czasu z opakowania.","timerMin":9},
+        {"text":"Wymieszaj makaron z sosem i posyp parmezanem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "leczo-kielbasa",
+      "name": "Leczo z kiełbasą",
+      "meals": ["lunch","dinner"],
+      "meatless": false,
+      "minutes": 45,
+      "servings": 4,
+      "cookedG": 1650,
+      "ingredients": [
+        {"ndb":"7916","grams":250},
+        {"ndb":"11821","grams":600,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"100331","grams":400,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11282","grams":200,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100193","grams":400,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"2028","grams":5,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"4582","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}},
+        {"ndb":"2030","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Pokrój kiełbasę w półplasterki, a cebulę, paprykę i cukinię w grubą kostkę. Posiekaj czosnek.","timerMin":null},
+        {"text":"Rozgrzej olej w dużym garnku i podsmaż kiełbasę.","timerMin":5},
+        {"text":"Dodaj cebulę i smaż, aż się zeszkli.","timerMin":5},
+        {"text":"Dodaj paprykę, cukinię, czosnek i słodką paprykę. Duś pod przykryciem.","timerMin":10},
+        {"text":"Wlej pomidory, dopraw solą i pieprzem. Gotuj bez przykrycia, aż sos zgęstnieje.","timerMin":15}
+      ]
+    },
+    {
+      "key": "zupa-pomidorowa",
+      "name": "Zupa pomidorowa z ryżem",
+      "meals": ["lunch"],
+      "meatless": false,
+      "minutes": 35,
+      "servings": 4,
+      "cookedG": 2350,
+      "ingredients": [
+        {"ndb":"6172","grams":1200},
+        {"ndb":"100345","grams":500},
+        {"ndb":"11124","grams":150,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"20444","grams":150},
+        {"ndb":"1050","grams":120},
+        {"ndb":"11297","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Zetrzyj marchew na grubych oczkach.","timerMin":null},
+        {"text":"Zagotuj bulion z marchewką i gotuj na małym ogniu.","timerMin":10},
+        {"text":"W osobnym garnku ugotuj ryż w osolonej wodzie.","timerMin":15},
+        {"text":"Wlej do bulionu przecier pomidorowy, wymieszaj i gotuj.","timerMin":10},
+        {"text":"Odlej trochę gorącej zupy do kubka ze śmietanką i wymieszaj. Dopiero potem wlej całość do garnka, wtedy się nie zwarzy.","timerMin":null},
+        {"text":"Dopraw solą i pieprzem. Podaj z ryżem i posiekaną natką.","timerMin":null}
+      ]
+    },
+    {
+      "key": "krupnik",
+      "name": "Krupnik z kurczakiem",
+      "meals": ["lunch"],
+      "meatless": false,
+      "minutes": 60,
+      "servings": 4,
+      "cookedG": 2600,
+      "ingredients": [
+        {"ndb":"100305","grams":300},
+        {"ndb":"20005","grams":120},
+        {"ndb":"100283","grams":400,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"11124","grams":200,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"11141","grams":80},
+        {"ndb":"11246","grams":80,"measure":{"count":0.5,"unit":"piece"}},
+        {"ndb":"14411","grams":1600},
+        {"ndb":"11297","grams":15,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2004","grams":0.5,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"2023","grams":1,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2047","grams":9,"measure":{"count":1.5,"unit":"tsp"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Włóż mięso do zimnej wody, dodaj liść laurowy i sól. Zagotuj i zbierz pianę.","timerMin":null},
+        {"text":"Gotuj na małym ogniu pod przykryciem.","timerMin":20},
+        {"text":"Pokrój marchew, seler, por i ziemniaki w kostkę. Opłucz kaszę na sitku.","timerMin":null},
+        {"text":"Wrzuć kaszę i wszystkie warzywa do wywaru. Gotuj, aż będą miękkie.","timerMin":25},
+        {"text":"Wyjmij mięso, pokrój je albo porozrywaj i włóż z powrotem.","timerMin":null},
+        {"text":"Dopraw majerankiem i pieprzem. Podaj z posiekaną natką.","timerMin":null}
+      ]
+    },
+    {
+      "key": "krem-z-dyni",
+      "name": "Krem z dyni z mlekiem kokosowym",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 40,
+      "servings": 4,
+      "cookedG": 1700,
+      "ingredients": [
+        {"ndb":"11485","grams":800},
+        {"ndb":"11124","grams":150,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"11282","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"11216","grams":10},
+        {"ndb":"12118","grams":200,"measure":{"count":0.5,"unit":"can"}},
+        {"ndb":"14411","grams":500,"measure":{"count":2,"unit":"cup"}},
+        {"ndb":"4053","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"12014","grams":30,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"2015","grams":3,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój dynię, marchew i cebulę w kostkę. Posiekaj czosnek i imbir.","timerMin":null},
+        {"text":"Rozgrzej oliwę w garnku i zeszklij cebulę.","timerMin":4},
+        {"text":"Dodaj czosnek, imbir i curry, smaż krótko.","timerMin":1},
+        {"text":"Dodaj dynię i marchew, wlej wodę, posól. Gotuj pod przykryciem, aż warzywa będą miękkie.","timerMin":20},
+        {"text":"Wlej mleko kokosowe i zmiksuj zupę na gładko.","timerMin":null},
+        {"text":"Upraż pestki dyni na suchej patelni i posyp nimi zupę.","timerMin":3}
+      ]
+    },
+    {
+      "key": "zupa-soczewica",
+      "name": "Zupa z czerwonej soczewicy",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 35,
+      "servings": 4,
+      "cookedG": 1750,
+      "ingredients": [
+        {"ndb":"16144","grams":250,"measure":{"count":1.25,"unit":"cup"}},
+        {"ndb":"100193","grams":400,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"11124","grams":150,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"11282","grams":120,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"14411","grams":900},
+        {"ndb":"4053","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"9152","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"2014","grams":4,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2028","grams":3.75,"measure":{"count":1.5,"unit":"tsp"}},
+        {"ndb":"11297","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Posiekaj cebulę i czosnek, a marchew zetrzyj na grubych oczkach. Opłucz soczewicę na sitku.","timerMin":null},
+        {"text":"Rozgrzej oliwę w garnku i zeszklij cebulę z marchewką.","timerMin":5},
+        {"text":"Dodaj czosnek, kmin i słodką paprykę, smaż krótko.","timerMin":1},
+        {"text":"Wsyp soczewicę, wlej wodę i pomidory. Gotuj pod przykryciem, aż soczewica się rozpadnie.","timerMin":18},
+        {"text":"Posól i dodaj sok z cytryny. Możesz zmiksować część zupy, będzie bardziej kremowa.","timerMin":null},
+        {"text":"Podaj z posiekaną natką.","timerMin":null}
+      ]
+    },
+    {
+      "key": "barszcz-fasola",
+      "name": "Barszcz czerwony z fasolą",
+      "meals": ["lunch"],
+      "meatless": true,
+      "minutes": 50,
+      "servings": 4,
+      "cookedG": 2450,
+      "ingredients": [
+        {"ndb":"11080","grams":600,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"100283","grams":300,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"11124","grams":150,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100315","grams":240,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"14411","grams":1300},
+        {"ndb":"1050","grams":80},
+        {"ndb":"2048","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"2004","grams":0.5,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"2023","grams":1,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2047","grams":7.5,"measure":{"count":1.25,"unit":"tsp"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Obierz buraki i marchew, zetrzyj je na grubych oczkach. Ziemniaki pokrój w kostkę.","timerMin":null},
+        {"text":"Zagotuj wodę z liściem laurowym i solą. Wrzuć buraki, marchew i ziemniaki.","timerMin":null},
+        {"text":"Gotuj pod przykryciem na małym ogniu, aż warzywa będą miękkie.","timerMin":25},
+        {"text":"Dodaj odsączoną fasolę, posiekany czosnek i majeranek. Podgrzewaj.","timerMin":5},
+        {"text":"Wlej ocet. Dzięki niemu barszcz zachowa kolor.","timerMin":null},
+        {"text":"Wymieszaj śmietankę z kilkoma łyżkami gorącej zupy i wlej do garnka. Dopraw pieprzem i już nie gotuj.","timerMin":null}
+      ]
+    },
+    {
+      "key": "losos-ziemniaki-brokuly",
+      "name": "Pieczony łosoś z ziemniakami i brokułem",
+      "meals": ["lunch","dinner"],
+      "meatless": false,
+      "minutes": 50,
+      "servings": 2,
+      "cookedG": 1050,
+      "ingredients": [
+        {"ndb":"15236","grams":300,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100283","grams":500,"measure":{"count":5,"unit":"piece"}},
+        {"ndb":"11090","grams":350,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"4053","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"9152","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2045","grams":10,"measure":{"count":0.5,"unit":"bunch"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 200°C. Pokrój ziemniaki w ćwiartki, wymieszaj z połową oliwy i połową soli.","timerMin":null},
+        {"text":"Rozłóż ziemniaki na blasze i wstaw do piekarnika.","timerMin":20},
+        {"text":"Podziel brokuł na różyczki. Łososia skrop sokiem z cytryny, posól i popieprz.","timerMin":null},
+        {"text":"Dołóż na blachę łososia i brokuł, polej resztą oliwy i piecz dalej.","timerMin":15},
+        {"text":"Łosoś jest gotowy, gdy łatwo dzieli się widelcem. Posyp wszystko koperkiem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "dorsz-pomidory-bulgur",
+      "name": "Dorsz w pomidorach z kaszą bulgur",
+      "meals": ["lunch","dinner"],
+      "meatless": false,
+      "minutes": 30,
+      "servings": 3,
+      "cookedG": 1400,
+      "ingredients": [
+        {"ndb":"100328","grams":450,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"100193","grams":400,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"20012","grams":180,"measure":{"count":1,"unit":"cup"}},
+        {"ndb":"11282","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"9193","grams":50,"measure":{"count":12,"unit":"piece"}},
+        {"ndb":"4053","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2027","grams":1,"measure":{"count":0.5,"unit":"tsp"}},
+        {"ndb":"11297","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Zalej kaszę podwójną ilością wrzątku, lekko posól, przykryj i odstaw.","timerMin":15},
+        {"text":"Posiekaj cebulę i czosnek. Zeszklij je na oliwie na głębokiej patelni.","timerMin":4},
+        {"text":"Wlej pomidory, dodaj oregano, sól i oliwki. Gotuj bez przykrycia.","timerMin":8},
+        {"text":"Ułóż dorsza w sosie, przykryj i duś na małym ogniu.","timerMin":8},
+        {"text":"Ryba jest gotowa, gdy jest biała w środku i łatwo się rozpada. Posyp natką i podaj z kaszą.","timerMin":null}
+      ]
+    },
+    {
+      "key": "kotlety-indyk-buraczki",
+      "name": "Kotlety z indyka z kaszą i buraczkami",
+      "meals": ["lunch"],
+      "meatless": false,
+      "minutes": 50,
+      "servings": 4,
+      "cookedG": 1850,
+      "ingredients": [
+        {"ndb":"5665","grams":500},
+        {"ndb":"20009","grams":240},
+        {"ndb":"11081","grams":500,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"1123","grams":55,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"18079","grams":40,"measure":{"count":4,"unit":"tbsp"}},
+        {"ndb":"11282","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"4582","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"9152","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2030","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Wsyp kaszę do podwójnej ilości osolonego wrzątku i gotuj pod przykryciem na małym ogniu.","timerMin":15},
+        {"text":"Posiekaj drobno cebulę i zeszklij ją na odrobinie oleju.","timerMin":4},
+        {"text":"Wymieszaj mięso z cebulą, jajkiem, bułką tartą, solą i pieprzem. Uformuj kotlety.","timerMin":null},
+        {"text":"Smaż na reszcie oleju na średnim ogniu, po 5–6 minut z każdej strony.","timerMin":12},
+        {"text":"Zetrzyj ugotowane buraki, dopraw sokiem z cytryny i szczyptą soli.","timerMin":null},
+        {"text":"Przekrój jeden kotlet. W środku nie może być różowy. Podaj z kaszą i buraczkami.","timerMin":null}
+      ]
+    },
+    {
+      "key": "kurczak-warzywa-blacha",
+      "name": "Kurczak z warzywami z jednej blachy",
+      "meals": ["lunch"],
+      "meatless": false,
+      "minutes": 65,
+      "servings": 4,
+      "cookedG": 1750,
+      "ingredients": [
+        {"ndb":"100305","grams":600},
+        {"ndb":"100283","grams":800,"measure":{"count":8,"unit":"piece"}},
+        {"ndb":"11124","grams":300,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"100252","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11821","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"4053","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"11215","grams":15,"measure":{"count":3,"unit":"clove"}},
+        {"ndb":"2028","grams":5,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2042","grams":2,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2030","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 200°C. Wyłóż dużą blachę papierem do pieczenia.","timerMin":null},
+        {"text":"Wymieszaj oliwę, przeciśnięty czosnek, słodką paprykę, tymianek, sól i pieprz.","timerMin":null},
+        {"text":"Pokrój ziemniaki i marchew w kawałki podobnej wielkości, a cebulę i paprykę w grube paski.","timerMin":null},
+        {"text":"Wymieszaj mięso i warzywa z przyprawami. Rozłóż na blasze w jednej warstwie.","timerMin":null},
+        {"text":"Piecz, aż wszystko się zarumieni. W połowie czasu przemieszaj warzywa.","timerMin":45},
+        {"text":"Nakłuj najgrubszy kawałek mięsa. Sok powinien być przejrzysty, nie różowy.","timerMin":null}
+      ]
+    },
+    {
+      "key": "peczotto-pieczarki",
+      "name": "Pęczotto z pieczarkami",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 50,
+      "servings": 3,
+      "cookedG": 1250,
+      "ingredients": [
+        {"ndb":"20005","grams":240,"measure":{"count":1.25,"unit":"cup"}},
+        {"ndb":"11260","grams":500},
+        {"ndb":"11282","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":5,"measure":{"count":1,"unit":"clove"}},
+        {"ndb":"14411","grams":800},
+        {"ndb":"1032","grams":50,"measure":{"count":5,"unit":"tbsp"}},
+        {"ndb":"1145","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"4053","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"11297","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2030","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Pokrój pieczarki w plasterki, posiekaj cebulę i czosnek. Zagotuj wodę z solą.","timerMin":null},
+        {"text":"Rozgrzej oliwę i połowę masła w szerokim garnku. Smaż pieczarki, aż odparują i się zrumienią.","timerMin":8},
+        {"text":"Dodaj cebulę i czosnek, smaż, aż się zeszklą.","timerMin":4},
+        {"text":"Wsyp opłukaną kaszę, zamieszaj i wlej połowę gorącej wody.","timerMin":null},
+        {"text":"Gotuj na małym ogniu. Mieszaj i dolewaj wodę po trochu, gdy kasza ją wchłonie.","timerMin":28},
+        {"text":"Zdejmij z ognia, dodaj resztę masła, parmezan, pieprz i natkę. Wymieszaj.","timerMin":null}
+      ]
+    },
+    {
+      "key": "makaron-ciecierzyca-szpinak",
+      "name": "Makaron z ciecierzycą i szpinakiem",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 20,
+      "servings": 3,
+      "cookedG": 1000,
+      "ingredients": [
+        {"ndb":"100420","grams":240},
+        {"ndb":"100317","grams":240,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"100260","grams":150,"measure":{"count":5,"unit":"handful"}},
+        {"ndb":"11956","grams":60,"measure":{"count":6,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"4053","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"1032","grams":30,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Ugotuj makaron w osolonej wodzie według czasu z opakowania. Odlej kubek wody z gotowania.","timerMin":9},
+        {"text":"Posiekaj czosnek i suszone pomidory. Odsącz ciecierzycę.","timerMin":null},
+        {"text":"Rozgrzej oliwę i smaż ciecierzycę z pomidorami, aż lekko się zrumieni.","timerMin":4},
+        {"text":"Dodaj czosnek i szpinak. Smaż, aż liście zwiędną.","timerMin":2},
+        {"text":"Wrzuć makaron, dolej trochę odlanej wody i wymieszaj. Posyp parmezanem i pieprzem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "chili-sin-carne",
+      "name": "Chili z fasolą i kukurydzą",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 40,
+      "servings": 4,
+      "cookedG": 2150,
+      "ingredients": [
+        {"ndb":"100318","grams":240,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"100314","grams":240,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"11172","grams":150,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"100193","grams":800,"measure":{"count":2,"unit":"can"}},
+        {"ndb":"20444","grams":240},
+        {"ndb":"11282","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11821","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11215","grams":15,"measure":{"count":3,"unit":"clove"}},
+        {"ndb":"4582","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2014","grams":4,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2028","grams":3.75,"measure":{"count":1.5,"unit":"tsp"}},
+        {"ndb":"2031","grams":0.5,"measure":{"count":1,"unit":"pinch"}},
+        {"ndb":"19165","grams":5,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój cebulę i paprykę w kostkę, posiekaj czosnek. Odsącz i opłucz fasolę i kukurydzę.","timerMin":null},
+        {"text":"Rozgrzej olej w dużym garnku. Smaż cebulę z papryką, aż zmiękną.","timerMin":6},
+        {"text":"Dodaj czosnek, kmin, obie mielone papryki i kakao. Smaż krótko.","timerMin":1},
+        {"text":"Wlej pomidory, dodaj fasolę i sól. Gotuj na małym ogniu bez przykrycia.","timerMin":20},
+        {"text":"W tym czasie ugotuj ryż w osolonej wodzie.","timerMin":15},
+        {"text":"Dodaj kukurydzę i podgrzej. Spróbuj, dopraw i podaj z ryżem.","timerMin":3}
+      ]
+    },
+    {
+      "key": "tofu-brokuly-ryz",
+      "name": "Tofu z brokułami w sosie sojowym",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 35,
+      "servings": 2,
+      "cookedG": 1080,
+      "ingredients": [
+        {"ndb":"16426","grams":300},
+        {"ndb":"11090","grams":300,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11124","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"20444","grams":140},
+        {"ndb":"16123","grams":45,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"19296","grams":10,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"11216","grams":10},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"20027","grams":10,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"4582","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"12023","grams":10,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"14411","grams":60,"measure":{"count":4,"unit":"tbsp"}}
+      ],
+      "steps": [
+        {"text":"Ugotuj ryż pod przykryciem.","timerMin":15},
+        {"text":"Owiń tofu w ręcznik papierowy i dociśnij, żeby oddało wodę. Pokrój w kostkę i obtocz w skrobi.","timerMin":null},
+        {"text":"Wymieszaj sos sojowy, miód, wodę, starty imbir i przeciśnięty czosnek.","timerMin":null},
+        {"text":"Rozgrzej olej i smaż tofu, aż będzie złote z każdej strony. Przełóż na talerz.","timerMin":8},
+        {"text":"Na tę samą patelnię wrzuć różyczki brokułu i marchew w plasterkach. Smaż, mieszając.","timerMin":5},
+        {"text":"Wlej sos, dodaj tofu i podgrzewaj, aż sos zgęstnieje.","timerMin":2},
+        {"text":"Posyp sezamem i podaj z ryżem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "placki-ziemniaczane",
+      "name": "Placki ziemniaczane ze śmietaną",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 40,
+      "servings": 4,
+      "cookedG": 1050,
+      "ingredients": [
+        {"ndb":"100283","grams":1000,"measure":{"count":10,"unit":"piece"}},
+        {"ndb":"11282","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"1123","grams":55,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"20081","grams":40,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"4582","grams":50,"measure":{"count":3.5,"unit":"tbsp"}},
+        {"ndb":"1056","grams":120,"measure":{"count":8,"unit":"tbsp"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2030","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Zetrzyj ziemniaki i cebulę na drobnych oczkach.","timerMin":null},
+        {"text":"Przełóż masę na sito i odstaw, żeby odciekła.","timerMin":5},
+        {"text":"Dodaj jajko, mąkę, sól i pieprz. Wymieszaj.","timerMin":null},
+        {"text":"Rozgrzej olej na patelni. Nakładaj po łyżce masy i rozpłaszczaj na cienkie placki.","timerMin":null},
+        {"text":"Smaż po 3–4 minuty z każdej strony, aż będą złote i chrupiące. Odsączaj na ręczniku papierowym.","timerMin":null},
+        {"text":"Podawaj od razu, ze śmietaną.","timerMin":null}
+      ]
+    },
+    {
+      "key": "gulasz-wolowy",
+      "name": "Gulasz wołowy z kaszą gryczaną",
+      "meals": ["lunch"],
+      "meatless": false,
+      "minutes": 140,
+      "servings": 4,
+      "cookedG": 2250,
+      "ingredients": [
+        {"ndb":"100308","grams":600},
+        {"ndb":"20009","grams":240},
+        {"ndb":"11282","grams":300,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"11821","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11124","grams":200,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"11546","grams":37.5,"measure":{"count":2.5,"unit":"tbsp"}},
+        {"ndb":"20081","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"4582","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"2028","grams":8,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2004","grams":0.5,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"14411","grams":600,"measure":{"count":2.5,"unit":"cup"}},
+        {"ndb":"2047","grams":7.5,"measure":{"count":1.25,"unit":"tsp"}},
+        {"ndb":"2030","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Pokrój mięso w kostkę, osusz i obtocz w mące. Cebulę pokrój w piórka, paprykę i marchew w kostkę.","timerMin":null},
+        {"text":"Rozgrzej olej w ciężkim garnku i obsmaż mięso partiami, aż się zrumieni.","timerMin":10},
+        {"text":"Dodaj cebulę i smaż, aż zmięknie.","timerMin":6},
+        {"text":"Dodaj posiekany czosnek, słodką paprykę i koncentrat. Wymieszaj, wlej wodę, dodaj liść laurowy i sól.","timerMin":null},
+        {"text":"Duś pod przykryciem na bardzo małym ogniu. Co jakiś czas sprawdź, czy nie trzeba dolać wody.","timerMin":75},
+        {"text":"Dodaj marchew i paprykę, duś dalej, aż mięso będzie miękkie.","timerMin":30},
+        {"text":"W tym czasie ugotuj kaszę w podwójnej ilości osolonej wody.","timerMin":15},
+        {"text":"Dopraw gulasz pieprzem i podaj z kaszą.","timerMin":null}
+      ]
+    },
+    {
+      "key": "poledwiczka-pieczarki",
+      "name": "Polędwiczka wieprzowa w sosie pieczarkowym",
+      "meals": ["lunch"],
+      "meatless": false,
+      "minutes": 45,
+      "servings": 4,
+      "cookedG": 1800,
+      "ingredients": [
+        {"ndb":"100303","grams":500,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"100283","grams":800,"measure":{"count":8,"unit":"piece"}},
+        {"ndb":"11260","grams":400},
+        {"ndb":"11282","grams":120,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"1050","grams":150},
+        {"ndb":"4582","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"1145","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2042","grams":1,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2045","grams":10,"measure":{"count":0.5,"unit":"bunch"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2030","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Ugotuj ziemniaki w osolonej wodzie.","timerMin":20},
+        {"text":"Pokrój polędwiczkę w plastry grubości dwóch centymetrów. Posól, popieprz i obsmaż na oleju, po 2 minuty z każdej strony. Przełóż na talerz.","timerMin":null},
+        {"text":"Na tej samej patelni rozpuść masło. Smaż cebulę w piórkach i pieczarki w plasterkach, aż woda odparuje.","timerMin":8},
+        {"text":"Dodaj tymianek, wlej śmietankę i zagotuj.","timerMin":null},
+        {"text":"Włóż mięso do sosu i duś na małym ogniu pod przykryciem.","timerMin":8},
+        {"text":"Przekrój najgrubszy plaster i sprawdź, czy mięso jest ścięte w środku. Podaj z ziemniakami i koperkiem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "kopytka",
+      "name": "Kopytka z masłem i bułką tartą",
+      "meals": ["lunch"],
+      "meatless": true,
+      "minutes": 50,
+      "servings": 4,
+      "cookedG": 1250,
+      "ingredients": [
+        {"ndb":"100283","grams":900,"measure":{"count":9,"unit":"piece"}},
+        {"ndb":"20081","grams":230,"measure":{"count":1.5,"unit":"cup"}},
+        {"ndb":"1123","grams":55,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"1145","grams":40,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"18079","grams":30,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"2047","grams":6,"measure":{"count":1,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Ugotuj ziemniaki w osolonej wodzie do miękkości.","timerMin":20},
+        {"text":"Odcedź je, od razu przeciśnij przez praskę i zostaw do wystygnięcia.","timerMin":10},
+        {"text":"Dodaj mąkę, jajko i sól. Szybko zagnieć ciasto. Im krócej, tym kopytka będą delikatniejsze.","timerMin":null},
+        {"text":"Uformuj wałki na oprószonej mąką stolnicy i pokrój na ukos.","timerMin":null},
+        {"text":"Wrzucaj kopytka partiami do osolonego wrzątku. Wyjmuj je 2 minuty po wypłynięciu.","timerMin":null},
+        {"text":"Rozpuść masło na patelni, wsyp bułkę tartą i smaż, aż będzie złota. Polej kopytka.","timerMin":3}
+      ]
+    },
+    {
+      "key": "spaghetti-pomidory-mozzarella",
+      "name": "Spaghetti z pomidorami i mozzarellą",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 25,
+      "servings": 2,
+      "cookedG": 950,
+      "ingredients": [
+        {"ndb":"100419","grams":200},
+        {"ndb":"100341","grams":400,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"1026","grams":125,"measure":{"count":1,"unit":"pack"}},
+        {"ndb":"11215","grams":10,"measure":{"count":2,"unit":"clove"}},
+        {"ndb":"4053","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"2044","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój czosnek w plasterki i podgrzej go na oliwie na małym ogniu. Nie może zbrązowieć.","timerMin":2},
+        {"text":"Dodaj pomidory, rozgnieć je łyżką, posól i gotuj, aż sos zgęstnieje.","timerMin":15},
+        {"text":"W tym czasie ugotuj makaron w osolonej wodzie według czasu z opakowania.","timerMin":9},
+        {"text":"Wymieszaj makaron z sosem i połową bazylii.","timerMin":null},
+        {"text":"Porwij mozzarellę na kawałki, rozłóż na wierzchu i posyp resztą bazylii.","timerMin":null}
+      ]
+    },
+    {
+      "key": "salatka-grecka",
+      "name": "Sałatka grecka",
+      "meals": ["dinner","lunch"],
+      "meatless": true,
+      "minutes": 15,
+      "servings": 2,
+      "cookedG": 945,
+      "ingredients": [
+        {"ndb":"11529","grams":300,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"11205","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11821","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"100252","grams":50,"measure":{"count":0.5,"unit":"piece"}},
+        {"ndb":"1019","grams":150},
+        {"ndb":"9193","grams":60,"measure":{"count":15,"unit":"piece"}},
+        {"ndb":"4053","grams":25,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"9152","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2027","grams":1,"measure":{"count":0.5,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój pomidory i ogórek w grubą kostkę, paprykę w paski, a cebulę w cienkie piórka.","timerMin":null},
+        {"text":"Wymieszaj oliwę, sok z cytryny i oregano.","timerMin":null},
+        {"text":"Połącz warzywa z oliwkami, polej sosem i wymieszaj.","timerMin":null},
+        {"text":"Połóż na wierzchu fetę w plastrze albo w kostce.","timerMin":null}
+      ]
+    },
+    {
+      "key": "salatka-tunczyk-fasola",
+      "name": "Sałatka z tuńczykiem i białą fasolą",
+      "meals": ["dinner","lunch"],
+      "meatless": false,
+      "minutes": 10,
+      "servings": 2,
+      "cookedG": 710,
+      "ingredients": [
+        {"ndb":"15121","grams":120,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"100316","grams":240,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"100147","grams":200,"measure":{"count":12,"unit":"piece"}},
+        {"ndb":"100346","grams":60,"measure":{"count":2,"unit":"handful"}},
+        {"ndb":"100252","grams":50,"measure":{"count":0.5,"unit":"piece"}},
+        {"ndb":"4053","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"9152","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"11297","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":1,"measure":{"count":2,"unit":"pinch"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Opłucz i odsącz fasolę, odsącz tuńczyka.","timerMin":null},
+        {"text":"Przekrój pomidorki na połówki, cebulę pokrój w cienkie piórka, natkę posiekaj.","timerMin":null},
+        {"text":"Wymieszaj oliwę, sok z cytryny, sól i pieprz.","timerMin":null},
+        {"text":"Rozłóż rukolę na talerzach, dodaj resztę składników i polej sosem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "tortilla-kurczak",
+      "name": "Tortilla z kurczakiem i warzywami",
+      "meals": ["dinner","lunch"],
+      "meatless": false,
+      "minutes": 25,
+      "servings": 2,
+      "cookedG": 740,
+      "ingredients": [
+        {"ndb":"18970","grams":130,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100304","grams":250},
+        {"ndb":"11251","grams":80,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"11529","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11172","grams":80,"measure":{"count":5,"unit":"tbsp"}},
+        {"ndb":"1293","grams":80,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"11215","grams":3,"measure":{"count":0.5,"unit":"clove"}},
+        {"ndb":"2028","grams":2.5,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"4582","grams":8,"measure":{"count":1.5,"unit":"tsp"}},
+        {"ndb":"2047","grams":1.5,"measure":{"count":0.25,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój kurczaka w paski, wymieszaj z olejem, słodką papryką i solą.","timerMin":null},
+        {"text":"Smaż na mocno rozgrzanej patelni, aż mięso będzie rumiane i białe w środku.","timerMin":7},
+        {"text":"Wymieszaj jogurt z przeciśniętym czosnkiem i szczyptą soli.","timerMin":null},
+        {"text":"Podgrzej tortille na suchej patelni, po pół minuty z każdej strony.","timerMin":null},
+        {"text":"Posmaruj tortille sosem, dodaj porwaną sałatę, pokrojonego pomidora, kukurydzę i kurczaka. Zwiń.","timerMin":null}
+      ]
+    },
+    {
+      "key": "salatka-komosa-batat",
+      "name": "Sałatka z komosą, batatem i ciecierzycą",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 40,
+      "servings": 3,
+      "cookedG": 1150,
+      "ingredients": [
+        {"ndb":"20035","grams":130,"measure":{"count":0.75,"unit":"cup"}},
+        {"ndb":"100286","grams":450,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100317","grams":240,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"100346","grams":60,"measure":{"count":2,"unit":"handful"}},
+        {"ndb":"1019","grams":80},
+        {"ndb":"12014","grams":20,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"4053","grams":20,"measure":{"count":1.5,"unit":"tbsp"}},
+        {"ndb":"9152","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2028","grams":2.5,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 200°C. Pokrój bataty w kostkę, wymieszaj z ciecierzycą, połową oliwy, słodką papryką i solą.","timerMin":null},
+        {"text":"Rozłóż na blasze i piecz, aż bataty będą miękkie.","timerMin":25},
+        {"text":"Opłucz komosę na sitku i ugotuj w podwójnej ilości wody pod przykryciem.","timerMin":15},
+        {"text":"Zostaw komosę pod przykryciem, żeby doszła.","timerMin":5},
+        {"text":"Połącz komosę, warzywa z blachy i rukolę. Polej sokiem z cytryny i resztą oliwy.","timerMin":null},
+        {"text":"Posyp pokruszoną fetą i pestkami dyni.","timerMin":null}
+      ]
+    },
+    {
+      "key": "tabbouleh",
+      "name": "Tabbouleh z kaszą bulgur",
+      "meals": ["dinner","lunch"],
+      "meatless": true,
+      "minutes": 25,
+      "servings": 2,
+      "cookedG": 930,
+      "ingredients": [
+        {"ndb":"20012","grams":120,"measure":{"count":0.75,"unit":"cup"}},
+        {"ndb":"11297","grams":60,"measure":{"count":2,"unit":"bunch"}},
+        {"ndb":"2065","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"11529","grams":250,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"11205","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11291","grams":40,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"9152","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"4053","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Zalej kaszę podwójną ilością wrzątku, przykryj i odstaw.","timerMin":15},
+        {"text":"Posiekaj drobno natkę i miętę. Pokrój pomidory, ogórek i dymkę w drobną kostkę.","timerMin":null},
+        {"text":"Spulchnij kaszę widelcem i zostaw, żeby przestygła.","timerMin":5},
+        {"text":"Wymieszaj wszystko z sokiem z cytryny, oliwą i solą.","timerMin":null}
+      ]
+    },
+    {
+      "key": "frittata-cukinia",
+      "name": "Frittata z cukinią i papryką",
+      "meals": ["dinner","breakfast"],
+      "meatless": true,
+      "minutes": 35,
+      "servings": 3,
+      "cookedG": 820,
+      "ingredients": [
+        {"ndb":"1123","grams":330,"measure":{"count":6,"unit":"piece"}},
+        {"ndb":"100331","grams":250,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11821","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11282","grams":80,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"1022","grams":60,"measure":{"count":3,"unit":"slice"}},
+        {"ndb":"4053","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 180°C. Pokrój cukinię w półplasterki, paprykę w paski, a cebulę w piórka.","timerMin":null},
+        {"text":"Smaż warzywa na oliwie na patelni, którą można wstawić do piekarnika, aż zmiękną.","timerMin":8},
+        {"text":"Roztrzep jajka z solą, pieprzem i startym serem.","timerMin":null},
+        {"text":"Zalej warzywa jajkami i trzymaj na małym ogniu, aż zetną się brzegi.","timerMin":4},
+        {"text":"Wstaw patelnię do piekarnika i piecz, aż środek będzie ścięty.","timerMin":12},
+        {"text":"Odczekaj chwilę i pokrój na trójkąty. Na zimno też jest dobra.","timerMin":3}
+      ]
+    },
+    {
+      "key": "chlodnik",
+      "name": "Chłodnik z botwiną",
+      "meals": ["lunch","dinner"],
+      "meatless": true,
+      "minutes": 60,
+      "servings": 4,
+      "cookedG": 1750,
+      "ingredients": [
+        {"ndb":"1289","grams":900},
+        {"ndb":"11081","grams":300,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"11086","grams":80,"measure":{"count":2,"unit":"handful"}},
+        {"ndb":"11205","grams":200,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"100400","grams":100,"measure":{"count":8,"unit":"piece"}},
+        {"ndb":"1123","grams":220,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"2045","grams":15,"measure":{"count":1,"unit":"bunch"}},
+        {"ndb":"11156","grams":15,"measure":{"count":0.5,"unit":"bunch"}},
+        {"ndb":"9152","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2047","grams":4.5,"measure":{"count":0.75,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Ugotuj jajka na twardo, ostudź w zimnej wodzie i obierz.","timerMin":9},
+        {"text":"Posiekaj botwinę i zalej wrzątkiem. Po chwili odcedź i ostudź.","timerMin":3},
+        {"text":"Zetrzyj buraki, ogórek i rzodkiewki na grubych oczkach. Posiekaj koperek i szczypiorek.","timerMin":null},
+        {"text":"Wymieszaj kefir z warzywami i zieleniną. Dopraw solą i sokiem z cytryny.","timerMin":null},
+        {"text":"Schłodź w lodówce. Podawaj z połówkami jajek.","timerMin":30}
+      ]
+    },
+    {
+      "key": "hummus-warzywa",
+      "name": "Domowy hummus z marchewką",
+      "meals": ["snack","dinner"],
+      "meatless": true,
+      "minutes": 10,
+      "servings": 6,
+      "cookedG": 880,
+      "ingredients": [
+        {"ndb":"100317","grams":480,"measure":{"count":2,"unit":"can"}},
+        {"ndb":"100271","grams":60,"measure":{"count":4,"unit":"tbsp"}},
+        {"ndb":"9152","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"11215","grams":5,"measure":{"count":1,"unit":"clove"}},
+        {"ndb":"4053","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2014","grams":2,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"14411","grams":50,"measure":{"count":3,"unit":"tbsp"}},
+        {"ndb":"2047","grams":3,"measure":{"count":0.5,"unit":"tsp"}},
+        {"ndb":"11124","grams":300,"measure":{"count":3,"unit":"piece"}}
+      ],
+      "steps": [
+        {"text":"Opłucz i odsącz ciecierzycę.","timerMin":null},
+        {"text":"Zmiksuj ciecierzycę, tahini, sok z cytryny, czosnek, kmin i sól. Dolewaj zimną wodę, aż pasta będzie gładka.","timerMin":null},
+        {"text":"Przełóż do miski i polej oliwą.","timerMin":null},
+        {"text":"Pokrój marchew w słupki i maczaj w hummusie. W lodówce hummus wytrzyma 3–4 dni.","timerMin":null}
+      ]
+    },
+    {
+      "key": "koktajl-truskawka-banan",
+      "name": "Koktajl truskawkowo-bananowy",
+      "meals": ["breakfast","snack"],
+      "meatless": true,
+      "minutes": 5,
+      "servings": 2,
+      "cookedG": 650,
+      "ingredients": [
+        {"ndb":"9318","grams":200,"measure":{"count":2,"unit":"handful"}},
+        {"ndb":"9040","grams":120,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"1289","grams":300,"measure":{"count":1.25,"unit":"cup"}},
+        {"ndb":"8120","grams":30,"measure":{"count":3,"unit":"tbsp"}}
+      ],
+      "steps": [
+        {"text":"Wrzuć do kielicha blendera płatki, truskawki, banana i kefir.","timerMin":null},
+        {"text":"Miksuj, aż koktajl będzie gładki.","timerMin":1},
+        {"text":"Jeśli jest za gęsty, dolej trochę wody. Wypij od razu.","timerMin":null}
+      ]
+    },
+    {
+      "key": "batony-owsiane",
+      "name": "Batony owsiane z bananem i czekoladą",
+      "meals": ["snack","breakfast"],
+      "meatless": true,
+      "minutes": 65,
+      "servings": 10,
+      "cookedG": 560,
+      "ingredients": [
+        {"ndb":"20038","grams":200,"measure":{"count":2,"unit":"cup"}},
+        {"ndb":"9040","grams":240,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"16398","grams":80,"measure":{"count":4,"unit":"tbsp"}},
+        {"ndb":"19904","grams":50,"measure":{"count":0.5,"unit":"pack"}},
+        {"ndb":"9298","grams":50,"measure":{"count":4,"unit":"tbsp"}},
+        {"ndb":"2010","grams":2,"measure":{"count":1,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 180°C. Wyłóż małą formę papierem do pieczenia.","timerMin":null},
+        {"text":"Rozgnieć banany, wymieszaj je z masłem orzechowym i cynamonem.","timerMin":null},
+        {"text":"Dodaj płatki, rodzynki i posiekaną czekoladę. Wymieszaj.","timerMin":null},
+        {"text":"Przełóż masę do formy i mocno dociśnij łyżką.","timerMin":null},
+        {"text":"Piecz, aż brzegi się zarumienią.","timerMin":22},
+        {"text":"Ostudź całkowicie i dopiero potem pokrój. Na ciepło batony się kruszą.","timerMin":30}
+      ]
+    },
+    {
+      "key": "muffiny-marchewkowe",
+      "name": "Muffiny marchewkowe",
+      "meals": ["snack","breakfast"],
+      "meatless": true,
+      "minutes": 45,
+      "servings": 12,
+      "cookedG": 830,
+      "ingredients": [
+        {"ndb":"20080","grams":200,"measure":{"count":1.5,"unit":"cup"}},
+        {"ndb":"11124","grams":250,"measure":{"count":3,"unit":"piece"}},
+        {"ndb":"1123","grams":110,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"4582","grams":70,"measure":{"count":5,"unit":"tbsp"}},
+        {"ndb":"19334","grams":80,"measure":{"count":6,"unit":"tbsp"}},
+        {"ndb":"1116","grams":150},
+        {"ndb":"12155","grams":50,"measure":{"count":2,"unit":"handful"}},
+        {"ndb":"18369","grams":8,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2010","grams":4,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2047","grams":1,"measure":{"count":2,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 180°C. Wyłóż formę na muffiny papilotkami.","timerMin":null},
+        {"text":"Zetrzyj marchew na drobnych oczkach, posiekaj orzechy.","timerMin":null},
+        {"text":"W jednej misce wymieszaj mąkę, proszek do pieczenia, cynamon i sól.","timerMin":null},
+        {"text":"W drugiej wymieszaj jajka, cukier, olej i jogurt. Dodaj marchew.","timerMin":null},
+        {"text":"Połącz zawartość misek i wsyp orzechy. Mieszaj krótko, tylko do połączenia.","timerMin":null},
+        {"text":"Nałóż ciasto do papilotek i piecz. Patyczek wbity w środek powinien wyjść suchy.","timerMin":22}
+      ]
+    },
+    {
+      "key": "pieczona-ciecierzyca",
+      "name": "Chrupiąca pieczona ciecierzyca",
+      "meals": ["snack"],
+      "meatless": true,
+      "minutes": 45,
+      "servings": 2,
+      "cookedG": 160,
+      "ingredients": [
+        {"ndb":"100317","grams":240,"measure":{"count":1,"unit":"can"}},
+        {"ndb":"4053","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2028","grams":2.5,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2020","grams":2,"measure":{"count":1,"unit":"tsp"}},
+        {"ndb":"2047","grams":1.5,"measure":{"count":0.25,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 200°C. Opłucz ciecierzycę i bardzo dokładnie osusz ręcznikiem.","timerMin":null},
+        {"text":"Wymieszaj ją z oliwą i solą, rozsyp na blasze w jednej warstwie.","timerMin":null},
+        {"text":"Piecz, aż będzie chrupiąca. Co 10 minut potrząśnij blachą.","timerMin":35},
+        {"text":"Gorącą wymieszaj ze słodką papryką i czosnkiem granulowanym. Najlepsza jest tego samego dnia.","timerMin":null}
+      ]
+    },
+    {
+      "key": "pieczone-jablka",
+      "name": "Pieczone jabłka z orzechami",
+      "meals": ["snack"],
+      "meatless": true,
+      "minutes": 40,
+      "servings": 4,
+      "cookedG": 820,
+      "ingredients": [
+        {"ndb":"9003","grams":640,"measure":{"count":4,"unit":"piece"}},
+        {"ndb":"12155","grams":40,"measure":{"count":2,"unit":"handful"}},
+        {"ndb":"9298","grams":30,"measure":{"count":2,"unit":"tbsp"}},
+        {"ndb":"19296","grams":20,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"2010","grams":3,"measure":{"count":1.5,"unit":"tsp"}},
+        {"ndb":"1293","grams":200,"measure":{"count":8,"unit":"tbsp"}}
+      ],
+      "steps": [
+        {"text":"Rozgrzej piekarnik do 180°C. Wydrąż gniazda nasienne z jabłek, zostawiając spód.","timerMin":null},
+        {"text":"Posiekaj orzechy, wymieszaj je z rodzynkami, miodem i cynamonem.","timerMin":null},
+        {"text":"Napełnij jabłka i ustaw w naczyniu. Wlej na dno kilka łyżek wody.","timerMin":null},
+        {"text":"Piecz, aż jabłka będą miękkie.","timerMin":28},
+        {"text":"Podaj ciepłe, z jogurtem.","timerMin":null}
+      ]
+    },
+    {
+      "key": "guacamole",
+      "name": "Guacamole",
+      "meals": ["snack","dinner"],
+      "meatless": true,
+      "minutes": 10,
+      "servings": 3,
+      "cookedG": 430,
+      "ingredients": [
+        {"ndb":"100348","grams":280,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100261","grams":100,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"100252","grams":30,"measure":{"count":0.25,"unit":"piece"}},
+        {"ndb":"9160","grams":15,"measure":{"count":1,"unit":"tbsp"}},
+        {"ndb":"11165","grams":10,"measure":{"count":1,"unit":"handful"}},
+        {"ndb":"2047","grams":1.5,"measure":{"count":0.25,"unit":"tsp"}}
+      ],
+      "steps": [
+        {"text":"Pokrój pomidora i cebulę w bardzo drobną kostkę, posiekaj kolendrę.","timerMin":null},
+        {"text":"Rozgnieć awokado widelcem z sokiem z limonki i solą.","timerMin":null},
+        {"text":"Dodaj warzywa i kolendrę, wymieszaj. Podaj od razu, bo awokado szybko ciemnieje.","timerMin":null}
+      ]
+    },
+    {
+      "key": "salatka-ziemniaczana-sledz",
+      "name": "Sałatka ze śledziem i ziemniakami",
+      "meals": ["dinner","lunch"],
+      "meatless": false,
+      "minutes": 35,
+      "servings": 3,
+      "cookedG": 880,
+      "ingredients": [
+        {"ndb":"15041","grams":200},
+        {"ndb":"100285","grams":450,"measure":{"count":5,"unit":"piece"}},
+        {"ndb":"9003","grams":150,"measure":{"count":1,"unit":"piece"}},
+        {"ndb":"11941","grams":100,"measure":{"count":2,"unit":"piece"}},
+        {"ndb":"100252","grams":50,"measure":{"count":0.5,"unit":"piece"}},
+        {"ndb":"1116","grams":97.5,"measure":{"count":6.5,"unit":"tbsp"}},
+        {"ndb":"2046","grams":10,"measure":{"count":2,"unit":"tsp"}},
+        {"ndb":"2045","grams":10,"measure":{"count":0.5,"unit":"bunch"}},
+        {"ndb":"2030","grams":0.5,"measure":{"count":1,"unit":"pinch"}}
+      ],
+      "steps": [
+        {"text":"Ugotuj ziemniaki do miękkości i ostudź.","timerMin":20},
+        {"text":"Pokrój ziemniaki, jabłko, ogórki i śledzie w kostkę, a cebulę drobno posiekaj.","timerMin":null},
+        {"text":"Wymieszaj jogurt z musztardą, posiekanym koperkiem i pieprzem.","timerMin":null},
+        {"text":"Połącz wszystko i odstaw do lodówki, żeby smaki się przegryzły.","timerMin":10}
+      ]
+    }
+  ]
+}

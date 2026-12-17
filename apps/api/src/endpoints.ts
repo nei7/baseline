@@ -63,6 +63,8 @@ import {
   getFoodRoute,
   getExpenditureRoute,
   getNutrientReportRoute,
+  getRecipeRoute,
+  listReadyRecipesRoute,
   listRecipesRoute,
   putRecipeRoute,
   getNutritionDayRoute,
@@ -78,6 +80,8 @@ import {
   getFoodHandler,
   getExpenditureHandler,
   getNutrientReportHandler,
+  getRecipeHandler,
+  listReadyRecipesHandler,
   listRecipesHandler,
   putRecipeHandler,
   getNutritionDayHandler,
@@ -93,6 +97,8 @@ import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRou
 import { deleteGoalHandler, getProgressHandler, getProgressOverviewHandler, putGoalHandler } from './progress/handlers'
 import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putRemindersRoute, testPushRoute } from './reminders/contract'
 import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putRemindersHandler, testPushHandler } from './reminders/handlers'
+import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from './shopping/contract'
+import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
 import { getTodayHandler, listCheckinsHandler, putCheckinHandler, putDayModeHandler } from './today/handlers'
 import {
@@ -210,12 +216,19 @@ export const endpoints: Endpoint[] = [
   endpoint(getNutritionDayRoute, getNutritionDayHandler),
   endpoint(getNutrientReportRoute, getNutrientReportHandler),
   endpoint(listRecipesRoute, listRecipesHandler),
+  // Registered before /api/v1/recipes/{id}, which would otherwise read "ready" as an id.
+  endpoint(listReadyRecipesRoute, listReadyRecipesHandler),
+  endpoint(getRecipeRoute, getRecipeHandler),
   endpoint(putRecipeRoute, putRecipeHandler),
   endpoint(getExpenditureRoute, getExpenditureHandler),
   endpoint(putDiaryEntryRoute, putDiaryEntryHandler),
   endpoint(deleteDiaryEntryRoute, deleteDiaryEntryHandler),
   endpoint(getNutritionTargetsRoute, getNutritionTargetsHandler),
   endpoint(putNutritionTargetsRoute, putNutritionTargetsHandler),
+
+  endpoint(listShoppingRoute, listShoppingHandler),
+  endpoint(putShoppingItemRoute, putShoppingItemHandler),
+  endpoint(deleteShoppingItemRoute, deleteShoppingItemHandler),
 
   endpoint(listPlannerRoute, listPlannerHandler),
   endpoint(putPlannerItemRoute, putPlannerItemHandler),

@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { REFERENCE_KEYS } from '../domain/nutrients'
 import { ACTIVITY_LEVELS, FOOD_CATEGORIES, GOALS, MEAL_SLOTS } from '../domain/nutrition'
+import { MAX_STEPS, MAX_STEP_LENGTH, MEASURE_UNITS } from '../domain/recipes'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { ProgressSchema } from './progress'
 
@@ -211,10 +212,24 @@ export type NutrientReport = z.infer<typeof NutrientReportSchema>
 
 // ---- recipes ----------------------------------------------------------------------------------
 
+/** The same amount the way people say it: two cloves, a spoon. */
+export const KitchenMeasureSchema = z.object({ count: z.number().min(0.01).max(1000), unit: z.enum(MEASURE_UNITS) }).meta({ id: 'KitchenMeasure' })
+
+/** One thing to do. `timerMin`: how long to wait, for the ones with something to wait for. */
+export const RecipeStepSchema = z.object({ text: z.string().trim().min(1).max(MAX_STEP_LENGTH), timerMin: z.number().min(0.25).max(1440).nullable() }).meta({ id: 'RecipeStep' })
+export type RecipeStep = z.infer<typeof RecipeStepSchema>
+
 export const RecipeInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    ingredients: z.array(z.object({ foodId: IdSchema, grams: z.number().min(0.1).max(20_000) })).min(1).max(40),
+    ingredients: z
+      .array(z.object({ foodId: IdSchema, grams: z.number().min(0.1).max(20_000), measure: orNull(KitchenMeasureSchema) }))
+      .min(1)
+      .max(60),
+    /** In order; empty for a dish somebody only wants to count. */
+    steps: z.array(RecipeStepSchema).max(MAX_STEPS),
+    /** About how long it takes to make. */
+    minutes: z.number().int().min(1).max(2880).nullable(),
     /** What the finished dish weighs; null when nobody weighed it: then what went in. */
     cookedG: z.number().min(1).max(50_000).nullable(),
     servings: z.number().int().min(1).max(50)
@@ -222,11 +237,20 @@ export const RecipeInputSchema = z
   .meta({ id: 'RecipeInput' })
 export type RecipeInput = z.infer<typeof RecipeInputSchema>
 
+export const RecipeIngredientSchema = z
+  .object({ foodId: IdSchema, name: z.string(), grams: z.number(), measure: orNull(KitchenMeasureSchema), category: z.enum(FOOD_CATEGORIES).nullable() })
+  .meta({ id: 'RecipeIngredient' })
+export type RecipeIngredient = z.infer<typeof RecipeIngredientSchema>
+
 export const RecipeSchema = z
   .object({
     id: IdSchema,
     name: z.string(),
-    ingredients: z.array(z.object({ foodId: IdSchema, name: z.string(), grams: z.number() })),
+    /** One that came with the app: everybody has it and nobody changes it. */
+    ready: z.boolean(),
+    ingredients: z.array(RecipeIngredientSchema),
+    steps: z.array(RecipeStepSchema),
+    minutes: z.number().int().nullable(),
     cookedG: z.number().nullable(),
     servings: z.number().int(),
     /** The dish as a food of its own, found in the search like any other; its serving is one portion. */
@@ -236,6 +260,29 @@ export const RecipeSchema = z
 export type Recipe = z.infer<typeof RecipeSchema>
 
 export const RecipeListSchema = z.object({ items: z.array(RecipeSchema) }).meta({ id: 'RecipeList' })
+
+/** A ready-made recipe as it is listed: enough to choose by. */
+export const ReadyRecipeSchema = z
+  .object({
+    id: IdSchema,
+    name: z.string(),
+    minutes: z.number().int(),
+    servings: z.number().int(),
+    meals: z.array(MealSlotSchema),
+    /** Neither meat nor fish. */
+    meatless: z.boolean(),
+    ingredients: z.array(z.string()),
+    /** One portion. */
+    portionG: z.number(),
+    kcal: z.number(),
+    proteinG: z.number(),
+    fatG: z.number(),
+    carbsG: z.number()
+  })
+  .meta({ id: 'ReadyRecipe' })
+export type ReadyRecipe = z.infer<typeof ReadyRecipeSchema>
+
+export const ReadyRecipeListSchema = z.object({ items: z.array(ReadyRecipeSchema) }).meta({ id: 'ReadyRecipeList' })
 
 // ---- the energy a person really uses ----------------------------------------------------------
 

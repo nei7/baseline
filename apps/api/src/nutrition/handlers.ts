@@ -1,4 +1,4 @@
-import { ExpenditureSchema, NutrientReportSchema, RecipeListSchema, RecipeSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
+import { ExpenditureSchema, NutrientReportSchema, ReadyRecipeListSchema, RecipeListSchema, RecipeSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -15,13 +15,15 @@ import {
   type getNutritionTargetsRoute,
   type putDiaryEntryRoute,
   type putFoodRoute,
+  type getRecipeRoute,
+  type listReadyRecipesRoute,
   type listRecipesRoute,
   type putNutritionTargetsRoute,
   type putRecipeRoute,
   type searchFoodsRoute
 } from './contract'
 import { getNutrientReport } from './nutrients'
-import { getExpenditure, listRecipes, saveRecipe } from './recipes'
+import { getExpenditure, getRecipe, listReadyRecipes, listRecipes, saveRecipe } from './recipes'
 import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
 
 export const searchFoodsHandler: RouteHandler<typeof searchFoodsRoute, AppEnv> = async (c) =>
@@ -65,6 +67,10 @@ export const getNutrientReportHandler: RouteHandler<typeof getNutrientReportRout
 }
 
 export const listRecipesHandler: RouteHandler<typeof listRecipesRoute, AppEnv> = async (c) => ok(c, RecipeListSchema, { items: await listRecipes(c.get('user').id) })
+
+export const listReadyRecipesHandler: RouteHandler<typeof listReadyRecipesRoute, AppEnv> = async (c) => ok(c, ReadyRecipeListSchema, { items: await listReadyRecipes() })
+
+export const getRecipeHandler: RouteHandler<typeof getRecipeRoute, AppEnv> = async (c) => ok(c, RecipeSchema, await getRecipe(c.get('user').id, c.req.valid('param').id))
 
 export const putRecipeHandler: RouteHandler<typeof putRecipeRoute, AppEnv> = async (c) =>
   ok(c, RecipeSchema, await saveRecipe(c.get('user').id, c.req.valid('param').id, c.req.valid('json')))

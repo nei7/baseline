@@ -277,6 +277,35 @@ describe('own products, the meal diary and targets', () => {
   })
 })
 
+describe('recipes and the shopping list', () => {
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const { items } = (await (await as(a).get('/api/v1/foods?q=jajko')).json()) as { items: { id: string }[] }
+    const recipeId = newId()
+    const itemId = newId()
+    const recipe = { name: 'Danie tylko A', ingredients: [{ foodId: items[0]!.id, grams: 100, measure: null }], steps: [{ text: 'Tajny krok', timerMin: null }], minutes: null, cookedG: null, servings: 1 }
+    const item = { name: 'Kupuje tylko A', foodId: recipeId, category: null, grams: 100, measure: null, done: false }
+    expect((await as(a).put(`/api/v1/recipes/${recipeId}`, recipe)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/shopping/items/${itemId}`, item)).status).toBe(200)
+
+    expect(await (await as(b).get('/api/v1/recipes')).json()).toEqual({ items: [] })
+    expect((await as(b).get(`/api/v1/recipes/${recipeId}`)).status).toBe(404)
+    expect(JSON.stringify(await (await as(b).get('/api/v1/recipes/ready')).json())).not.toContain('tylko A')
+    expect(await (await as(b).get('/api/v1/shopping/items')).json()).toEqual({ items: [] })
+
+    // B cannot change either, take over an id, or point at A's dish; removing it does nothing.
+    expect((await as(b).put(`/api/v1/recipes/${recipeId}`, { ...recipe, name: 'Przejęte' })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/shopping/items/${itemId}`, { ...item, foodId: null, name: 'Przejęte' })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/shopping/items/${newId()}`, item)).status).toBe(422)
+    expect((await as(b).delete(`/api/v1/shopping/items/${itemId}`)).status).toBe(200)
+    expect((await as(b).delete(`/api/v1/foods/${recipeId}`)).status).toBe(200)
+
+    expect(await (await as(a).get(`/api/v1/recipes/${recipeId}`)).json()).toMatchObject({ name: 'Danie tylko A' })
+    expect(await (await as(a).get('/api/v1/shopping/items')).json()).toMatchObject({ items: [{ id: itemId, name: 'Kupuje tylko A', done: false }] })
+  })
+})
+
 describe('tasks, events and what the calendar shows', () => {
   const DAY = '2026-06-10'
   const task = { kind: 'task', title: 'tylko moje', notes: '', date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null }

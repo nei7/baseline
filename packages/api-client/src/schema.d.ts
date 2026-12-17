@@ -758,8 +758,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The recipes of the person, by name */
+        /** The person's own recipes, by name */
         get: operations["listRecipes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipes/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The recipes that come with the app, by name; the steps are in the recipe itself */
+        get: operations["listReadyRecipes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -775,7 +792,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** One recipe, the person's own or a ready-made one */
+        get: operations["getRecipe"];
         /** Save a recipe; the dish becomes a food with the same id. Remove it as a food */
         put: operations["putRecipe"];
         post?: never;
@@ -833,6 +851,41 @@ export interface paths {
         put: operations["putNutritionTargets"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shopping list: what to buy, and what is in the basket already */
+        get: operations["listShopping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put something on the list, change it or tick it off; the id is chosen by the client */
+        put: operations["putShoppingItem"];
+        post?: never;
+        /** Take something off the list; answers the same whether or not it was there */
+        delete: operations["deleteShoppingItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1848,21 +1901,57 @@ export interface components {
         Recipe: {
             id: string;
             name: string;
-            ingredients: {
-                foodId: string;
-                name: string;
-                grams: number;
-            }[];
+            ready: boolean;
+            ingredients: components["schemas"]["RecipeIngredient"][];
+            steps: components["schemas"]["RecipeStep"][];
+            minutes: number | null;
             cookedG: number | null;
             servings: number;
             food: components["schemas"]["Food"];
+        };
+        RecipeIngredient: {
+            foodId: string;
+            name: string;
+            grams: number;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+            /** @enum {string|null} */
+            category: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals" | null;
+        };
+        KitchenMeasure: {
+            count: number;
+            /** @enum {string} */
+            unit: "piece" | "clove" | "slice" | "bread_slice" | "tbsp" | "tsp" | "cup" | "handful" | "pinch" | "bunch" | "can" | "pack";
+        };
+        RecipeStep: {
+            text: string;
+            timerMin: number | null;
+        };
+        ReadyRecipeList: {
+            items: components["schemas"]["ReadyRecipe"][];
+        };
+        ReadyRecipe: {
+            id: string;
+            name: string;
+            minutes: number;
+            servings: number;
+            meals: ("breakfast" | "lunch" | "dinner" | "snack")[];
+            meatless: boolean;
+            ingredients: string[];
+            portionG: number;
+            kcal: number;
+            proteinG: number;
+            fatG: number;
+            carbsG: number;
         };
         RecipeInput: {
             name: string;
             ingredients: {
                 foodId: string;
                 grams: number;
+                measure: components["schemas"]["KitchenMeasure"] | null;
             }[];
+            steps: components["schemas"]["RecipeStep"][];
+            minutes: number | null;
             cookedG: number | null;
             servings: number;
         };
@@ -1910,6 +1999,30 @@ export interface components {
             fiberG: number;
             method: components["schemas"]["TargetMethod"] | null;
             effectiveFrom: string;
+        };
+        ShoppingList: {
+            items: components["schemas"]["ShoppingItem"][];
+        };
+        ShoppingItem: {
+            id: string;
+            name: string;
+            foodId: string | null;
+            /** @enum {string|null} */
+            category: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals" | null;
+            grams: number | null;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+            done: boolean;
+            createdAt: string;
+            updatedAt: string;
+        };
+        ShoppingItemInput: {
+            name: string;
+            foodId: string | null;
+            /** @enum {string|null} */
+            category: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals" | null;
+            grams: number | null;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+            done: boolean;
         };
         PlannerList: {
             items: components["schemas"]["PlannerItem"][];
@@ -5394,6 +5507,111 @@ export interface operations {
             };
         };
     };
+    listReadyRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recipes with what to choose by */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyRecipeList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipe with its steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recipe"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No recipe with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     putRecipe: {
         parameters: {
             query?: never;
@@ -5427,7 +5645,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The id belongs to a food of somebody else */
+            /** @description The id belongs to a ready-made recipe or to a food of somebody else */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5703,6 +5921,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NutritionTargets"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listShopping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list, in the order things were added */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putShoppingItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingItemInput"];
+            };
+        };
+        responses: {
+            /** @description The item as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to an item of somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The item was removed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteShoppingItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
                 };
             };
             /** @description Not logged in */

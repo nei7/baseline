@@ -1,7 +1,7 @@
 /** Foods (the shared catalogue and each person's own), the meal diary and daily targets. */
-import { date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import type { TargetMethod } from '@baseline/shared'
+import type { FoodCategory, MealSlot, Measure, RecipeStep, TargetMethod } from '@baseline/shared'
 import { users } from './auth'
 
 const owner = () =>
@@ -59,18 +59,46 @@ export const foods = pgTable(
   (table) => [unique('foods_source_source_id_unique').on(table.source, table.sourceId), index().on(table.userId)]
 )
 
-/** How a dish is made. Its values are kept in `foods` under the same id, so it is searched and logged like any food. */
+/**
+ * How a dish is made. Its values are kept in `foods` under the same id, so it is searched and
+ * logged like any food. A row without `user_id` is a ready-made recipe, written only from
+ * data/recipe-catalog.json when the server starts.
+ */
 export const recipes = pgTable(
   'recipes',
   {
     id: uuid()
       .primaryKey()
       .references(() => foods.id, { onDelete: 'cascade' }),
-    userId: owner(),
-    /** With the names as they were: an ingredient may be gone later. */
-    ingredients: jsonb().$type<{ foodId: string, name: string, grams: number }[]>().notNull(),
+    userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
+    /** With the names as they were: an ingredient may be gone later. Rows from before measures have none. */
+    ingredients: jsonb().$type<{ foodId: string, name: string, grams: number, measure?: Measure | null }[]>().notNull(),
+    steps: jsonb().$type<RecipeStep[]>().notNull().default([]),
+    minutes: integer(),
+    /** What a ready-made recipe is chosen by; unused for a person's own. */
+    meals: jsonb().$type<MealSlot[]>().notNull().default([]),
+    meatless: boolean().notNull().default(false),
     cookedG: doublePrecision(),
     servings: integer().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [index().on(table.userId)]
+)
+
+/** What to buy. Amounts are whole, never differences, so a change that arrives twice changes nothing more. */
+export const shoppingItems = pgTable(
+  'shopping_items',
+  {
+    id: uuid().primaryKey(),
+    userId: owner(),
+    name: text().notNull(),
+    foodId: uuid().references(() => foods.id, { onDelete: 'set null' }),
+    category: text().$type<FoodCategory>(),
+    grams: doublePrecision(),
+    measure: jsonb().$type<Measure>(),
+    done: boolean().notNull().default(false),
+    deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },

@@ -14,8 +14,8 @@ const IDEAS_SHOWN = 4
  * for comparing foods with each other, not advice on how much to eat.
  */
 const HELPINGS: Record<string, number> = { vegetables: 150, fruits: 150, legumes: 150, grains: 150, poultry: 120, beef: 120, pork: 120, lamb_game: 120, fish: 120, dairy_eggs: 60, nuts_seeds: 30 }
-/** Ingredients and dry goods: not eaten the way the catalogue lists them. */
-const NOT_A_DISH = '^(mąka|masło (nie)?solone|semolina|koncentrat)|such[aeyi]|susz|prosz|topiony'
+/** Ingredients, herbs and dry goods: not eaten the way the catalogue lists them, or not by the plate. Frozen ones are there fresh too. */
+const NOT_A_DISH = '^(mąka|masło (nie)?solone|semolina|koncentrat|skrobia|otręby|natka|szczypiorek|kolendra|imbir|papryczka|mleko kokosowe)|such[aeyi]|susz|prosz|topiony|mrożon[aey]$'
 /** Eaten by the spoon or the handful, whatever shelf the catalogue puts them on. */
 const SMALL = 'nasion|chia|orzech|orzesz|migdał|siemię|pest(ki|ek)|tahini|rodzynk|anchois|bekon|boczek|parmezan|oliwki'
 const SMALL_GRAMS = 30

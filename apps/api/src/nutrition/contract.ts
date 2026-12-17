@@ -9,6 +9,7 @@ import {
   LocalDateSchema,
   ExpenditureSchema,
   NutrientReportSchema,
+  ReadyRecipeListSchema,
   RecipeInputSchema,
   RecipeListSchema,
   RecipeSchema,
@@ -121,8 +122,27 @@ export const listRecipesRoute = createRoute({
   method: 'get',
   path: '/api/v1/recipes',
   operationId: 'listRecipes',
-  summary: 'The recipes of the person, by name',
+  summary: "The person's own recipes, by name",
   responses: { 200: json(RecipeListSchema, 'Recipes with what a portion contains'), ...sessionProblems }
+})
+
+export const listReadyRecipesRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/recipes/ready',
+  operationId: 'listReadyRecipes',
+  summary: 'The recipes that come with the app, by name; the steps are in the recipe itself',
+  responses: { 200: json(ReadyRecipeListSchema, 'Recipes with what to choose by'), ...sessionProblems }
+})
+
+export const getRecipeRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/recipes/{id}',
+  operationId: 'getRecipe',
+  summary: "One recipe, the person's own or a ready-made one",
+  request: { params: idParams },
+  responses: { 200: json(RecipeSchema, 'The recipe with its steps'), 404: problem('No recipe with this id'), ...sessionProblems }
 })
 
 export const putRecipeRoute = createRoute({
@@ -134,7 +154,7 @@ export const putRecipeRoute = createRoute({
   request: { params: z.object({ id: IdSchema }), body: jsonBody(RecipeInputSchema) },
   responses: {
     200: json(RecipeSchema, 'The recipe with what 100 g of the dish contain'),
-    404: problem('The id belongs to a food of somebody else'),
+    404: problem('The id belongs to a ready-made recipe or to a food of somebody else'),
     409: problem('The id belongs to a product'),
     ...sessionProblems
   }

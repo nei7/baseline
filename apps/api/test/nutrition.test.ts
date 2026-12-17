@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
 import { catalogFoodId, foodCatalog, seedFoodCatalog } from '../src/nutrition/catalog'
+import { catalogRecipeId, recipeCatalog, seedRecipeCatalog } from '../src/nutrition/recipe-catalog'
 import { type Person, as, createPerson } from './helpers'
 
 const catalog = foodCatalog()
@@ -55,7 +56,7 @@ describe('the food catalogue', () => {
   })
 
   it('can be loaded again without changing a row', async () => {
-    const state = async () => (await db.execute<{ n: number, latest: string }>(sql`select count(*)::int as n, max(updated_at)::text as latest from foods where user_id is null`)).rows[0]
+    const state = async () => (await db.execute<{ n: number, latest: string }>(sql`select count(*)::int as n, max(updated_at)::text as latest from foods where user_id is null and source <> 'recipe'`)).rows[0]
     const before = await state()
     expect(before?.n).toBe(catalog.foods.length)
     await db.transaction((tx) => seedFoodCatalog(tx))
@@ -290,7 +291,7 @@ describe('vitamins and minerals', () => {
 })
 
 describe('recipes', () => {
-  type SavedRecipe = { id: string, servings: number, ingredients: { name: string }[], food: { id: string, source: string, kcal: number, servingG: number, nutrients: Record<string, number> } }
+  type SavedRecipe = { id: string, ready: boolean, servings: number, minutes: number | null, ingredients: { foodId: string, name: string, grams: number, measure: unknown, category: string | null }[], steps: { text: string, timerMin: number | null }[], food: { id: string, source: string, kcal: number, servingG: number, nutrients: Record<string, number> } }
   const find = async (who: Person, name: string) => ((await (await as(who).get(`/api/v1/foods?q=${encodeURIComponent(name)}`)).json()) as { items: { id: string, name: string, namePl: string | null, kcal: number, nutrients: Record<string, number> }[] }).items
 
   it('become a food with the values of their ingredients, searched and logged like any other', async () => {
@@ -298,7 +299,7 @@ describe('recipes', () => {
     const [rice] = await find(person, 'ryż biały gotowany')
     const [egg] = await find(person, 'jajko na twardo')
     const id = newId()
-    const recipe = { name: 'Ryż z jajkiem', ingredients: [{ foodId: rice!.id, grams: 200 }, { foodId: egg!.id, grams: 100 }], cookedG: null, servings: 2 }
+    const recipe = { name: 'Ryż z jajkiem', ingredients: [{ foodId: rice!.id, grams: 200, measure: null }, { foodId: egg!.id, grams: 100, measure: { count: 2, unit: 'piece' } }], steps: [], minutes: null, cookedG: null, servings: 2 }
     const saved = (await (await as(person).put(`/api/v1/recipes/${id}`, recipe)).json()) as SavedRecipe
     expect(saved).toMatchObject({ id, servings: 2, ingredients: [{ name: 'Ryż biały, gotowany' }, { name: 'Jajko na twardo' }], food: { id, source: 'recipe', servingG: 150 } })
     expect(saved.food.kcal).toBeCloseTo((2 * rice!.kcal + egg!.kcal) / 3, 0)
@@ -321,7 +322,7 @@ describe('recipes', () => {
     const person = await createPerson()
     const [rice] = await find(person, 'ryż biały gotowany')
     const id = newId()
-    const recipe = (foodId: string) => ({ name: 'Danie', ingredients: [{ foodId, grams: 100 }], cookedG: null, servings: 1 })
+    const recipe = (foodId: string) => ({ name: 'Danie', ingredients: [{ foodId, grams: 100, measure: null }], steps: [], minutes: null, cookedG: null, servings: 1 })
     expect((await as(person).put(`/api/v1/recipes/${id}`, recipe(id))).status).toBe(422)
     expect((await as(person).put(`/api/v1/recipes/${id}`, recipe(newId()))).status).toBe(422)
     expect((await as(person).put(`/api/v1/recipes/${rice!.id}`, recipe(rice!.id))).status).toBe(404)
@@ -333,6 +334,124 @@ describe('recipes', () => {
     const other = await createPerson()
     expect((await as(other).put(`/api/v1/recipes/${newId()}`, recipe(id))).status).toBe(422)
     expect((await as(other).put(`/api/v1/recipes/${id}`, recipe(rice!.id))).status).toBe(404)
+  })
+})
+
+describe('how a dish is made', () => {
+  const recipe = (extra: Record<string, unknown> = {}) => ({ name: 'Ryż z kurczakiem', ingredients: [{ foodId: RICE.id, grams: 300, measure: null }, { foodId: CHICKEN.id, grams: 200, measure: { count: 1, unit: 'piece' } }], steps: [{ text: ' Pokrój kurczaka. ', timerMin: null }, { text: 'Smaż.', timerMin: 8 }], minutes: 20, cookedG: null, servings: 2, ...extra })
+
+  it('is kept in order, with the waiting times and the measures', async () => {
+    const person = await createPerson()
+    const id = newId()
+    expect((await as(person).put(`/api/v1/recipes/${id}`, recipe())).status).toBe(200)
+    const read = await (await as(person).get(`/api/v1/recipes/${id}`)).json()
+    expect(read).toMatchObject({
+      id,
+      ready: false,
+      minutes: 20,
+      steps: [{ text: 'Pokrój kurczaka.', timerMin: null }, { text: 'Smaż.', timerMin: 8 }],
+      ingredients: [{ name: 'Ryż biały, gotowany', category: 'grains', measure: null }, { category: 'poultry', measure: { count: 1, unit: 'piece' } }]
+    })
+    expect(await (await as(person).get('/api/v1/recipes')).json()).toEqual({ items: [read] })
+
+    // Saved again in another order: what was sent last is what there is.
+    await as(person).put(`/api/v1/recipes/${id}`, recipe({ steps: [{ text: 'Smaż.', timerMin: 8 }], minutes: null }))
+    expect(await (await as(person).get(`/api/v1/recipes/${id}`)).json()).toMatchObject({ minutes: null, steps: [{ text: 'Smaż.' }] })
+    await as(person).delete(`/api/v1/foods/${id}`)
+    expect((await as(person).get(`/api/v1/recipes/${id}`)).status).toBe(404)
+  })
+
+  it('reads a recipe saved before there were steps and measures', async () => {
+    const person = await createPerson()
+    const id = newId()
+    await as(person).put(`/api/v1/recipes/${id}`, recipe())
+    await db.execute(sql`update recipes set ingredients = ${JSON.stringify([{ foodId: RICE.id, name: 'Ryż', grams: 300 }])}::jsonb, steps = default where id = ${id}`)
+    expect(await (await as(person).get(`/api/v1/recipes/${id}`)).json()).toMatchObject({ steps: [], ingredients: [{ name: 'Ryż', grams: 300, measure: null }] })
+  })
+
+  it('refuses an empty step and a wait of no length', async () => {
+    const person = await createPerson()
+    for (const step of [{ text: '  ', timerMin: null }, { text: 'Czekaj.', timerMin: 0 }]) expect((await as(person).put(`/api/v1/recipes/${newId()}`, recipe({ steps: [step] }))).status).toBe(422)
+    expect((await as(person).put(`/api/v1/recipes/${newId()}`, recipe({ ingredients: [{ foodId: RICE.id, grams: 100, measure: { count: 1, unit: 'wiadro' } }] }))).status).toBe(422)
+  })
+})
+
+describe('ready-made recipes', () => {
+  type Ready = { id: string, name: string, minutes: number, servings: number, meals: string[], meatless: boolean, ingredients: string[], portionG: number, kcal: number, proteinG: number }
+  const ready = async (who: Person) => ((await (await as(who).get('/api/v1/recipes/ready')).json()) as { items: Ready[] }).items
+  const byNdb = new Map(catalog.foods.map((food) => [food.ndb, food]))
+
+  it('are written so that somebody could cook them', () => {
+    const all = recipeCatalog()
+    expect(all.length).toBeGreaterThanOrEqual(40)
+    expect(new Set(all.map(catalogRecipeId)).size).toBe(all.length)
+    expect(new Set(all.map((entry) => entry.name)).size).toBe(all.length)
+    for (const entry of all) {
+      const eaten = entry.ingredients.map(({ ndb }) => byNdb.get(ndb))
+      // Every ingredient is in the catalogue and has a Polish name.
+      expect(eaten.filter((food) => !food?.namePl), entry.name).toEqual([])
+      expect(new Set(entry.ingredients.map(({ ndb }) => ndb)).size, entry.name).toBe(entry.ingredients.length)
+      expect(entry.steps.length, entry.name).toBeGreaterThanOrEqual(3)
+      expect(entry.meals.length, entry.name).toBeGreaterThan(0)
+      // A dish takes at least as long as its longest wait.
+      expect(Math.max(0, ...entry.steps.map((step) => step.timerMin ?? 0)), entry.name).toBeLessThanOrEqual(entry.minutes)
+      const meat = eaten.some((food) => ['poultry', 'beef', 'pork', 'lamb_game', 'sausages', 'fish'].includes(food?.category ?? '') || food?.namePl?.startsWith('Bulion'))
+      expect(entry.meatless, entry.name).toBe(!meat)
+      // Amounts follow the number of portions; a number in a step would not.
+      for (const { text } of entry.steps) expect(text, entry.name).not.toMatch(/\d+ ?(g|ml|dag|kg|łyż\S*|szklan\S*)(?![\p{L}])/u)
+    }
+  })
+
+  it('have their numbers from their ingredients, and a portion of a sensible size', async () => {
+    const person = await createPerson()
+    const items = await ready(person)
+    expect(items).toHaveLength(recipeCatalog().length)
+    for (const item of items) {
+      expect(item.kcal, item.name).toBeGreaterThan(100)
+      expect(item.kcal, item.name).toBeLessThan(900)
+      expect(item.portionG, item.name).toBeLessThan(700)
+    }
+    const curry = items.find((item) => item.name === 'Curry z kurczakiem i ryżem')!
+    expect(curry).toMatchObject({ servings: 4, meals: ['lunch'], meatless: false })
+    const full = (await (await as(person).get(`/api/v1/recipes/${curry.id}`)).json()) as { ready: boolean, ingredients: { grams: number, foodId: string }[], steps: unknown[], food: { custom: boolean } }
+    expect(full).toMatchObject({ ready: true, food: { custom: false, source: 'recipe' } })
+    const energy = full.ingredients.reduce((sum, { foodId, grams }) => sum + (catalog.foods.find((food) => catalogFoodId(food) === foodId)!.kcal * grams) / 100, 0)
+    expect(curry.kcal * 4).toBeCloseTo(energy, -1)
+  })
+
+  it('can be loaded again without changing a row', async () => {
+    const state = async () => (await db.execute<{ n: number, dishes: string, latest: string }>(sql`select count(*)::int as n, max(f.updated_at)::text as dishes, max(r.updated_at)::text as latest from recipes r join foods f on f.id = r.id where r.user_id is null`)).rows[0]
+    const before = await state()
+    expect(before?.n).toBe(recipeCatalog().length)
+    await db.transaction((tx) => seedRecipeCatalog(tx))
+    expect(await state()).toEqual(before)
+  })
+
+  it('are found and logged like any food, and copied into one of one\'s own, never changed', async () => {
+    const person = await createPerson()
+    const [item] = (await ready(person)).filter((entry) => entry.name === 'Szakszuka z fetą')
+    expect((await search(person, 'szakszuka'))[0]).toMatchObject({ id: item!.id, custom: false })
+    const logged = (await (await as(person).put(`/api/v1/diary/${newId()}`, { kind: 'food', date: DAY, meal: 'breakfast', foodId: item!.id, grams: item!.portionG })).json()) as { entry: { kcal: number } }
+    expect(logged.entry.kcal).toBeCloseTo(item!.kcal, 0)
+
+    type Full = { name: string, ingredients: { foodId: string, grams: number, measure: unknown }[], steps: unknown[], minutes: number, cookedG: number, servings: number }
+    const full = (await (await as(person).get(`/api/v1/recipes/${item!.id}`)).json()) as Full
+    const copy = { name: 'Moja szakszuka', ingredients: full.ingredients.map(({ foodId, grams, measure }) => ({ foodId, grams, measure })), steps: full.steps, minutes: full.minutes, cookedG: full.cookedG, servings: full.servings }
+    expect((await as(person).put(`/api/v1/recipes/${item!.id}`, copy)).status).toBe(404)
+    expect((await as(person).put(`/api/v1/foods/${item!.id}`, ownFood())).status).toBe(404)
+    await as(person).delete(`/api/v1/foods/${item!.id}`)
+    expect(await (await as(person).get(`/api/v1/recipes/${item!.id}`)).json()).toEqual(full)
+
+    const own = await (await as(person).put(`/api/v1/recipes/${newId()}`, copy)).json()
+    expect(own).toMatchObject({ ready: false, name: 'Moja szakszuka', food: { custom: true } })
+    expect(await (await as(person).get('/api/v1/recipes')).json()).toEqual({ items: [own] })
+  })
+
+  it('are not part of the data a person takes away', async () => {
+    const person = await createPerson()
+    const data = (await (await as(person).get('/api/v1/me/export')).json()) as { tables: Record<string, unknown[]> }
+    expect(data.tables.recipes).toEqual([])
+    expect(data.tables.shopping_items).toEqual([])
   })
 })
 
