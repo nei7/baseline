@@ -18,6 +18,8 @@ final _tabs = [
   (path: '/mind', label: 'nav.mind', icon: LucideIcons.brain),
 ];
 
+bool isTab(String path) => _tabs.any((tab) => tab.path == path);
+
 /// The frame around every screen of a logged-in person. Help in a crisis is named in words and is
 /// there on each of them.
 class Shell extends ConsumerWidget {

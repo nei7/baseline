@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,11 @@ import '../features/plan/calendar_page.dart';
 import '../features/plan/plan_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/today/today_page.dart';
+import '../features/training/body_page.dart';
+import '../features/training/exercise_pages.dart';
+import '../features/training/program_pages.dart';
+import '../features/training/training_page.dart';
+import '../features/training/workout_page.dart';
 import '../widgets/basics.dart';
 import 'providers.dart';
 import 'session.dart';
@@ -20,7 +27,16 @@ final _root = GlobalKey<NavigatorState>();
 
 /// For what happens outside a screen: a tapped notification, a message with a way to go.
 GoRouter? _router;
-void openPath(String path) => _router?.push(path);
+void openPath(String path) {
+  final router = _router;
+  // Already there: the person tapped the notification to come back to what they were doing.
+  if (router == null || router.state.uri.path == path) return;
+  if (isTab(path)) {
+    router.go(path);
+  } else {
+    unawaited(router.push(path));
+  }
+}
 
 final routerProvider = Provider<GoRouter>((ref) {
   final session = ref.read(sessionProvider);
@@ -58,6 +74,21 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, _) => const NoTransitionPage(child: PlanPage()),
           ),
           GoRoute(path: '/plan/calendar', builder: (_, _) => const CalendarPage()),
+          GoRoute(
+            path: '/training',
+            pageBuilder: (_, _) => const NoTransitionPage(child: TrainingPage()),
+          ),
+          GoRoute(path: '/training/workout/:id', builder: (_, state) => WorkoutPage(state.pathParameters['id']!)),
+          GoRoute(path: '/training/programs', builder: (_, _) => const ProgramsPage()),
+          GoRoute(
+            path: '/training/programs/new',
+            builder: (_, state) => NewProgramPage(templateKey: state.uri.queryParameters['template']),
+          ),
+          GoRoute(path: '/training/programs/:id', builder: (_, state) => ProgramPage(state.pathParameters['id']!)),
+          GoRoute(path: '/training/exercises', builder: (_, _) => const ExercisesPage()),
+          GoRoute(path: '/training/exercises/:id', builder: (_, state) => ExercisePage(state.pathParameters['id']!)),
+          GoRoute(path: '/training/history', builder: (_, _) => const TrainingHistoryPage()),
+          GoRoute(path: '/training/body', builder: (_, _) => const BodyPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
           GoRoute(
             path: '/help',

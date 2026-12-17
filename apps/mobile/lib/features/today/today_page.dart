@@ -14,6 +14,7 @@ import '../../widgets/basics.dart';
 import '../habits/habit_row.dart';
 import '../plan/plan_today_card.dart';
 import '../progress/level_card.dart';
+import '../training/training_page.dart';
 import 'checkin_card.dart';
 import 'sync_notice.dart';
 import 'today_store.dart';
@@ -79,6 +80,7 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
           CheckinCard(checkin: day.checkin, onSave: store.saveCheckin),
           _HabitsCard(day, hard: hard),
           PlanTodayCard(hard: hard),
+          const TrainingTodayCard(),
           LevelCard(day.progress, link: true),
         ] else
           Waiting(errorKey: store.errorKey, onRetry: load),

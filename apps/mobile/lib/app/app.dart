@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../widgets/overlays.dart';
+import 'alarms.dart';
 import 'providers.dart';
 import 'reloading.dart';
 import 'router.dart';
@@ -25,8 +26,12 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     super.initState();
     // Opening the app, coming back to it and hearing from the server again are the moments worth
     // trying to send what waits.
-    _lifecycle = AppLifecycleListener(onResume: _comeBack);
-    ref.read(apiProvider).onBackOnline = () => unawaited(ref.read(outboxProvider).retryNow());
+    _lifecycle = AppLifecycleListener(onResume: _comeBack, onHide: () => unawaited(ref.read(timerBookProvider).handOver()));
+    unawaited(ref.read(alarmsProvider).start(openPath));
+    ref.read(apiProvider).onBackOnline = () {
+      unawaited(_askWhoIsIn());
+      unawaited(ref.read(outboxProvider).retryNow());
+    };
     unawaited(Future(_askWhoIsIn));
   }
 
@@ -40,6 +45,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
   }
 
   void _comeBack() {
+    unawaited(ref.read(timerBookProvider).takeBack());
     unawaited(_askWhoIsIn());
     unawaited(ref.read(outboxProvider).retryNow());
     ref.read(resumedProvider.notifier).state++;

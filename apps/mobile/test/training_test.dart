@@ -1,0 +1,253 @@
+import 'dart:convert';
+
+import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/app/alarms.dart';
+import 'package:baseline/app/providers.dart';
+import 'package:baseline/app/theme.dart';
+import 'package:baseline/domain/training.dart';
+import 'package:baseline/features/training/rest_timer.dart';
+import 'package:baseline/features/training/training_store.dart';
+import 'package:baseline/features/training/workout_card.dart';
+import 'package:baseline/features/training/workout_page.dart';
+import 'package:baseline/i18n/texts.dart';
+import 'package:baseline/widgets/inputs.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+import 'support/app.dart';
+
+const _bench = Exercise(
+  id: 'bench',
+  sourceKey: 'Barbell_Bench_Press',
+  name: 'Bench Press',
+  namePl: 'Wyciskanie sztangi leżąc',
+  category: ExerciseCategory.strength,
+  equipment: Equipment.barbell,
+  mechanic: null,
+  tracking: Tracking.weightReps,
+  primaryMuscles: [Muscle.chest],
+  secondaryMuscles: [Muscle.triceps],
+  custom: false,
+  archived: false,
+);
+
+const _prescription = Prescription(
+  sets: 2,
+  repMin: 8,
+  repMax: 12,
+  targetRir: 2,
+  restSec: 90,
+  progression: Progression(type: ProgressionType.double_, incrementKg: 2.5),
+);
+
+const _program = Program(
+  id: 'program',
+  name: 'Plan',
+  note: null,
+  active: true,
+  templateKey: null,
+  days: [
+    ProgramDay(
+      id: 'day-a',
+      name: 'Dzień A',
+      weekdays: [],
+      exercises: [
+        ProgramExercise(
+          id: 'planned',
+          exerciseId: 'bench',
+          supersetGroup: null,
+          note: null,
+          sets: 2,
+          repMin: 8,
+          repMax: 12,
+          targetRir: 2,
+          restSec: 90,
+          progression: Progression(type: ProgressionType.double_, incrementKg: 2.5),
+        ),
+      ],
+    ),
+  ],
+  createdAt: '2026-12-01T08:00:00.000Z',
+  updatedAt: '2026-12-01T08:00:00.000Z',
+);
+
+const _history = ExerciseHistory(
+  exerciseId: 'bench',
+  sessions: [
+    PastSession(
+      workoutId: 'before',
+      date: '2026-12-10',
+      sets: [
+        PastSet(type: SetType.working, weightKg: 60, reps: 10, rir: 2, durationSec: null),
+        PastSet(type: SetType.working, weightKg: 60, reps: 9, rir: 1, durationSec: null),
+      ],
+      bests: Bests(weight: 60, e1rm: 80, volume: 1140, reps: 10),
+    ),
+  ],
+  bests: Bests(weight: 60, e1rm: 80, volume: 1140, reps: 10),
+);
+
+const _pack = TrainingPack(programs: [_program], activeWorkout: null, history: [_history], bodyweightKg: 80, lastProgramDayId: null, recent: []);
+
+Map<String, Object?> _answers() => {
+  'GET /api/v1/training/pack': _pack.toJson(),
+  'GET /api/v1/exercises': const ExerciseList(items: [_bench]).toJson(),
+};
+
+WorkoutExercise _entry({Prescription? prescription = _prescription, int sets = 2}) => WorkoutExercise(
+  id: 'entry',
+  exerciseId: 'bench',
+  supersetGroup: null,
+  note: null,
+  prescription: prescription,
+  sets: [for (var n = 0; n < sets; n++) newWorkoutSet('set-$n')],
+);
+
+void main() {
+  setUpAll(prepare);
+
+  group('ticking a set off', () {
+    final now = DateTime.utc(2026, 12, 17, 17);
+
+    test('empty fields take the suggested numbers, and a second tap takes the tick back', () {
+      final (:entry, :missing) = toggleSet(_entry(), 0, tracking: Tracking.weightReps, history: _history, date: '2026-12-17', now: now);
+      expect(missing, isNull);
+      expect(entry.sets.first.weightKg, 60);
+      expect(entry.sets.first.reps, greaterThanOrEqualTo(10));
+      expect(entry.sets.first.completedAt, '2026-12-17T17:00:00.000Z');
+      expect(entry.sets.last.completedAt, isNull);
+
+      final back = toggleSet(entry, 0, tracking: Tracking.weightReps, history: _history, date: '2026-12-17', now: now).entry;
+      expect(back.sets.first.completedAt, isNull);
+      expect(back.sets.first.weightKg, 60, reason: 'what was written stays');
+    });
+
+    test('without anything to go by the numbers have to be written first', () {
+      final done = toggleSet(_entry(), 0, tracking: Tracking.weightReps, history: null, date: '2026-12-17', now: now);
+      expect(done.missing, 'training.workout.needWeightAndReps');
+      expect(done.entry.sets.first.completedAt, isNull);
+      expect(
+        toggleSet(_entry(prescription: null), 0, tracking: Tracking.duration, history: null, date: '2026-12-17', now: now).missing,
+        'training.workout.needSeconds',
+      );
+      expect(
+        toggleSet(_entry(prescription: null), 0, tracking: Tracking.bodyweightReps, history: null, date: '2026-12-17', now: now).missing,
+        'training.workout.needReps',
+      );
+    });
+  });
+
+  test('a workout without a connection outlives the app and reaches the server later, whole and once', () async {
+    final phone = await Phone.start(_answers());
+    var store = phone.container.read(trainingProvider);
+    await store.load();
+    expect(store.nextDay?.name, 'Dzień A');
+
+    phone.server
+      ..online = false
+      ..requests.clear();
+    final workout = await store.start(store.nextDay, 'Dzień A');
+    final entry = toggleSet(workout.exercises.first, 0, tracking: Tracking.weightReps, history: _history, date: workout.date, now: DateTime.now()).entry;
+    await store.commit(workout.copyWith(rev: 2, exercises: [entry]));
+
+    // The phone ran out of battery in the middle of the second set.
+    await phone.restart();
+    store = phone.container.read(trainingProvider);
+    await store.load();
+    expect(store.active?.id, workout.id);
+    expect(store.active?.exercises.first.sets.first.completedAt, isNotNull);
+    expect(store.exerciseById['bench']?.namePl, 'Wyciskanie sztangi leżąc');
+    expect(store.errorKey, isNull, reason: 'what the phone keeps is enough to train');
+
+    await store.commit(finishedWorkout(store.active!.copyWith(rev: 3), DateTime.now()));
+    expect(store.active, isNull);
+    expect(store.pack?.recent.single.id, workout.id);
+    expect(phone.server.requests, isEmpty);
+
+    phone.server
+      ..online = true
+      ..answers['PUT /api/v1/workouts/${workout.id}'] = {'ok': true};
+    await phone.container.read(outboxProvider).retryNow();
+    await phone.container.read(outboxProvider).flush();
+    final sent = phone.server.requests.where((request) => request.method == 'PUT').toList();
+    expect(sent, hasLength(1), reason: 'the workout is one document; only its latest state is worth sending');
+    final body = jsonDecode(sent.single.body) as Map;
+    expect(body['rev'], 3);
+    expect(body['finishedAt'], isNotNull);
+    phone.container.dispose();
+  });
+
+  test('the answer of the server does not take back a set ticked off while it was on its way', () async {
+    final phone = await Phone.start(_answers());
+    final store = phone.container.read(trainingProvider);
+    await store.load();
+    late Workout workout;
+    phone.server.answers['GET /api/v1/training/pack'] = (http.Request _) async {
+      workout = await store.start(store.nextDay, 'Dzień A');
+      return _pack.toJson();
+    };
+    await store.load();
+    expect(store.active?.id, workout.id);
+    phone.container.dispose();
+  });
+
+  test('a rest that counts when the app goes to the back rings through Android', () async {
+    final phone = await Phone.start(_answers());
+    final timer = phone.container.read(restTimerProvider)..start(90, workoutId: 'w');
+    final book = phone.container.read(timerBookProvider);
+    expect(timer.remainingSec, 90);
+    await book.handOver();
+    expect(phone.alarms.rings.single.title, t('training.rest.over'));
+    expect(phone.alarms.rings.single.at.difference(DateTime.now()).inSeconds, closeTo(90, 1));
+    await book.takeBack();
+    expect(phone.alarms.cancelled, [phone.alarms.rings.single.id]);
+
+    timer.stop();
+    await book.handOver();
+    expect(phone.alarms.rings, hasLength(1), reason: 'a rest that was skipped does not ring');
+    phone.container.dispose();
+  });
+
+  testWidgets('a set that goes to plan is one tap, and the rest starts by itself', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final phone = (await tester.runAsync(() => Phone.start({..._answers()})))!;
+    late final TrainingStore store;
+    final workout = (await tester.runAsync(() async {
+      store = phone.container.read(trainingProvider);
+      await store.load();
+      phone.server.online = false;
+      return store.start(store.nextDay, 'Dzień A');
+    }))!;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: phone.container,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(body: WorkoutPage(workout.id)),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Wyciskanie sztangi leżąc'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^${RegExp.escape(t('training.workout.doSet', {'n': 1, 'name': 'Wyciskanie sztangi leżąc'}))}')));
+    await settle(tester);
+    expect(store.active?.exercises.first.sets.first.weightKg, 60);
+    expect(phone.container.read(restTimerProvider).remainingSec, 90);
+    expect(find.text(t('training.rest.skip')), findsOneWidget);
+
+    // A number typed in and left there is taken when the set is ticked off.
+    await tester.enterText(find.byType(NumberBox).at(3), '62,5');
+    await tester.tap(find.bySemanticsLabel(RegExp('^${RegExp.escape(t('training.workout.doSet', {'n': 2, 'name': 'Wyciskanie sztangi leżąc'}))}')));
+    await settle(tester);
+    final second = store.active!.exercises.first.sets.last;
+    expect((second.weightKg, second.completedAt != null), (62.5, true));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async => phone.container.dispose());
+  });
+}
