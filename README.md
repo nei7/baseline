@@ -27,7 +27,14 @@ Gotowe:
 
 - **Utwardzenie (etap 8):** hamulec na zgadywanie haseł (na konto i na adres), polityka bezpieczeństwa stron, która nie dopuszcza obcych skryptów, zmiana hasła, pobranie wszystkich swoich danych w jednym pliku i usunięcie konta razem z każdym wierszem.
 
-Na później w postępach: zdjęcia sylwetki. Potem wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji. W planie na później: podzadania, widok tygodnia z przeciąganiem bloków i nawyki w kalendarzu.
+- **Jedzenie i trening, część zaawansowana:** witaminy i minerały jako średnia z 7 lub 28 dni wobec wartości EFSA, z informacją, ilu danych brakuje; przepisy, które stają się zwykłym produktem; posiłek „jak dzień wcześniej”; zapotrzebowanie policzone z własnego dziennika i wagi. W treningu: dokładanie ciężaru, gdy zapas powtórzeń był wyraźnie większy niż w planie, oraz rozpoznawanie ćwiczenia, które stoi w miejscu, z propozycją lżejszej sesji i uczciwym opisem, jak mało o niej wiadomo.
+
+Na później:
+
+- **Jedzenie:** kody kreskowe z Open Food Facts (wymagają adresu kontaktowego w `.env`) i skaner aparatem, zapisane zestawy posiłków, ocena jakości diety.
+- **Postępy:** zdjęcia sylwetki.
+- **Plan:** podzadania, widok tygodnia z przeciąganiem bloków, nawyki w kalendarzu.
+- **Asystent:** podsumowania tworzone o stałej porze, wpis posiłku ze zdjęcia.
 
 ## Budowa
 
@@ -135,6 +142,7 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 |---|---|---|---|
 | Kwestionariusze PHQ-9 i GAD-7 | [phqscreeners.com](https://www.phqscreeners.com/), wersje „Polish for Poland” | domena publiczna, zgoda na powielanie nie jest wymagana | Brzmienie pytań przepisane bez zmian do `packages/shared/src/content/questionnaires.ts`; progi nasilenia z instrukcji autorów. Sprawdzone 2026-12-16. |
 | Produkty spożywcze | [USDA FoodData Central](https://fdc.nal.usda.gov/): Foundation Foods (2026-10-29) i SR Legacy (2018-04) | domena publiczna, CC0 1.0 | Wartości w 100 g w `apps/api/data/food-catalog.json`, zbudowane skryptem `catalog:foods` z plików pobranych ze strony USDA. Bez dań restauracyjnych, żywności dla niemowląt i pozycji z nazwami marek. Polskie nazwy są własne (`food-names-pl.json`). Aplikacja podaje źródło na ekranie jedzenia. |
+| Wartości referencyjne witamin i minerałów | [EFSA, Dietary Reference Values, raport zbiorczy z 2017 r.](https://doi.org/10.2903/sp.efsa.2017.e15121) | powielanie dozwolone z podaniem źródła | Wartości dla dorosłych w `packages/shared/src/domain/nutrients.ts`. Ekran witamin podaje źródło i nie nazywa niższej średniej niedoborem. |
 | Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |
 
 ## Konwencje
