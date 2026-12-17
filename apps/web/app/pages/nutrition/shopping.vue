@@ -1,0 +1,199 @@
+<script setup lang="ts">
+import { AISLES, type ShoppingItem, aisleOf } from '@baseline/shared'
+
+/** The shopping list, in the order of a shop. What is in the basket moves to the end. */
+const { t } = useI18n()
+const toast = useToast()
+const store = useShoppingStore()
+const outbox = useOutbox()
+const { amountText } = useKitchenText()
+
+useHead({ title: () => `${t('shopping.title')} · ${t('app.name')}` })
+
+onMounted(() => {
+  outbox.listen()
+  void store.load()
+})
+
+useEventListener(document, 'visibilitychange', () => {
+  if (document.visibilityState === 'visible') void store.load()
+})
+
+watch(
+  () => store.failed,
+  () => toast.add({ title: t('sync.failed'), description: t('sync.failedBody'), color: 'error', icon: 'i-lucide-triangle-alert' })
+)
+
+const toBuy = computed(() => store.items.filter(item => !item.done))
+const inBasket = computed(() => store.items.filter(item => item.done))
+const groups = computed(() => [
+  ...AISLES.map(aisle => ({ key: aisle, title: t(`shopping.aisles.${aisle}`), items: toBuy.value.filter(item => aisleOf(item) === aisle) })),
+  { key: 'basket', title: t('shopping.basket'), items: inBasket.value }
+].filter(group => group.items.length > 0))
+
+const typed = ref('')
+
+function add() {
+  const name = typed.value.trim()
+  if (name === '') return
+  typed.value = ''
+  void store.add(name)
+}
+
+// ---- taking it along as text ------------------------------------------------------------------
+
+const { copy, copied } = useClipboard({ legacy: true })
+const line = (item: ShoppingItem) => {
+  const amount = amountText(item)
+  return amount === '' ? `- ${item.name}` : `- ${item.name}: ${amount}`
+}
+const copyList = () => copy(groups.value.filter(group => group.key !== 'basket').flatMap(group => group.items.map(line)).join('\n'))
+</script>
+
+<template>
+  <div>
+    <UButton
+      to="/nutrition"
+      :label="t('nutrition.title')"
+      icon="i-lucide-chevron-left"
+      color="neutral"
+      variant="link"
+      class="mb-2 -ml-2.5"
+    />
+    <PageHeader
+      :title="t('shopping.title')"
+      :description="t('shopping.lead')"
+    />
+
+    <div class="grid gap-5">
+      <form
+        class="flex gap-2"
+        novalidate
+        @submit.prevent="add"
+      >
+        <UInput
+          v-model="typed"
+          :placeholder="t('shopping.add')"
+          :aria-label="t('shopping.add')"
+          maxlength="120"
+          autocomplete="off"
+          enterkeyhint="done"
+          class="min-w-0 flex-1"
+        />
+        <UButton
+          type="submit"
+          icon="i-lucide-plus"
+          :label="t('shopping.addButton')"
+        />
+      </form>
+
+      <UAlert
+        v-if="outbox.pending.value > 0"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-cloud-upload"
+        :title="t('sync.pending', { n: outbox.pending.value }, outbox.pending.value)"
+        :description="t('sync.pendingBody')"
+      />
+      <UAlert
+        v-if="store.errorKey"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-wifi-off"
+        :title="t(store.errorKey)"
+        :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void store.load() }]"
+      />
+      <USkeleton
+        v-else-if="!store.loaded"
+        class="h-40 rounded-lg"
+      />
+      <p
+        v-else-if="store.items.length === 0"
+        class="text-sm text-muted"
+      >
+        {{ t('shopping.empty') }}
+      </p>
+
+      <section
+        v-for="group in groups"
+        :key="group.key"
+        :aria-label="group.title"
+      >
+        <h2 class="text-sm font-medium text-muted">
+          {{ group.title }}
+        </h2>
+        <ul class="mt-1 divide-y divide-default">
+          <li
+            v-for="item in group.items"
+            :key="item.id"
+            class="flex items-center gap-2"
+          >
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
+              :aria-pressed="item.done"
+              :aria-label="item.done ? t('shopping.putBack', { name: item.name }) : t('shopping.take', { name: item.name })"
+              @click="store.setDone(item, !item.done)"
+            >
+              <span
+                class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+                :class="item.done ? 'border-primary bg-primary text-inverted' : 'border-accented text-transparent'"
+                aria-hidden="true"
+              >
+                <UIcon
+                  name="i-lucide-check"
+                  class="size-4"
+                />
+              </span>
+              <span class="min-w-0">
+                <span
+                  class="block"
+                  :class="item.done ? 'text-muted line-through decoration-1' : 'text-highlighted'"
+                >{{ item.name }}</span>
+                <span
+                  v-if="item.grams !== null || item.measure"
+                  class="block text-sm text-muted tabular-nums"
+                >{{ amountText(item) }}</span>
+              </span>
+            </button>
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              :aria-label="t('shopping.remove', { name: item.name })"
+              @click="store.remove([item.id])"
+            />
+          </li>
+        </ul>
+        <UButton
+          v-if="group.key === 'basket'"
+          :label="t('shopping.clear')"
+          icon="i-lucide-trash-2"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          class="mt-3"
+          @click="store.remove(inBasket.map(item => item.id))"
+        />
+      </section>
+
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          v-if="toBuy.length > 0"
+          :label="copied ? t('common.copied') : t('shopping.copy')"
+          :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
+          color="neutral"
+          variant="outline"
+          @click="copyList"
+        />
+        <UButton
+          to="/nutrition/recipes"
+          :label="t('shopping.toRecipes')"
+          icon="i-lucide-cooking-pot"
+          color="neutral"
+          variant="outline"
+        />
+      </div>
+    </div>
+  </div>
+</template>

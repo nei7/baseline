@@ -1,29 +1,65 @@
 <script setup lang="ts">
-import type { Recipe } from '@baseline/shared'
+import { MEAL_SLOTS, type Recipe } from '@baseline/shared'
 
-/** The person's recipes, each with what one portion brings. */
+/** Recipes: the person's own, and the ready-made ones to choose from by meal, time and what is in the fridge. */
 const { t } = useI18n()
-const api = useApi()
+const route = useRoute()
+const router = useRouter()
+const store = useRecipesStore()
+const { timeText } = useKitchenText()
+const filters = store.filters
 
 useHead({ title: () => `${t('recipes.title')} · ${t('app.name')}` })
 
-const recipes = ref<Recipe[] | null>(null)
-const errorKey = ref<string | null>(null)
+/** What "quick" means, in minutes. */
+const QUICK_MINUTES = 30
 
-async function load() {
-  errorKey.value = null
-  try {
-    recipes.value = (await unwrap(api.GET('/api/v1/recipes'))).items
-  } catch (error) {
-    errorKey.value = problemMessageKey(error)
-  }
+onMounted(() => void store.load())
+
+type Tab = 'own' | 'ready'
+const tab = computed<Tab>({
+  // Without recipes of one's own there is more to see among the ready-made ones.
+  get: () => (route.query.tab === 'own' || route.query.tab === 'ready' ? route.query.tab : store.own?.length === 0 ? 'ready' : 'own'),
+  set: value => void router.replace({ query: { tab: value } })
+})
+const tabs = computed(() => [
+  { label: t('recipes.tabs.own'), value: 'own' as const },
+  { label: t('recipes.tabs.ready'), value: 'ready' as const }
+])
+
+/** Every word typed has to be somewhere in the name or among the ingredients. */
+function matches(name: string, ingredients: string[]): boolean {
+  const text = normaliseText(`${name} ${ingredients.join(' ')}`)
+  return normaliseText(filters.query).split(/\s+/).filter(Boolean).every(word => text.includes(word))
 }
-onMounted(load)
+
+const own = computed(() => (store.own ?? []).filter(recipe => matches(recipe.name, recipe.ingredients.map(ingredient => ingredient.name))))
+const ready = computed(() =>
+  (store.ready ?? []).filter(recipe =>
+    matches(recipe.name, recipe.ingredients)
+    && (filters.meal === null || recipe.meals.includes(filters.meal))
+    && (!filters.quick || recipe.minutes <= QUICK_MINUTES)
+    && (!filters.meatless || recipe.meatless)
+  )
+)
 
 const perPortion = (recipe: Recipe) => {
   const share = (recipe.food.servingG ?? 100) / 100
   return t('recipes.line', { kcal: formatDecimal(recipe.food.kcal * share, 0), protein: formatDecimal(recipe.food.proteinG * share, 0), grams: formatDecimal(recipe.food.servingG, 0) })
 }
+
+/** Both lists as the same rows. */
+const rows = computed(() =>
+  tab.value === 'own'
+    ? own.value.map(recipe => ({ id: recipe.id, name: recipe.name, line: perPortion(recipe) }))
+    : ready.value.map(recipe => ({ id: recipe.id, name: recipe.name, line: t('recipes.readyLine', { time: timeText(recipe.minutes), kcal: formatDecimal(recipe.kcal, 0), protein: formatDecimal(recipe.proteinG, 0) }) }))
+)
+
+const chips = computed(() => [
+  ...MEAL_SLOTS.map(meal => ({ key: meal, label: t(`meals.${meal}`), on: filters.meal === meal, toggle: () => (filters.meal = filters.meal === meal ? null : meal) })),
+  { key: 'quick', label: t('recipes.filter.quick'), on: filters.quick, toggle: () => (filters.quick = !filters.quick) },
+  { key: 'meatless', label: t('recipes.filter.meatless'), on: filters.meatless, toggle: () => (filters.meatless = !filters.meatless) }
+])
 </script>
 
 <template>
@@ -48,45 +84,99 @@ const perPortion = (recipe: Recipe) => {
     </PageHeader>
 
     <UAlert
-      v-if="errorKey"
+      v-if="store.errorKey"
       color="error"
       variant="subtle"
       icon="i-lucide-wifi-off"
-      :title="t(errorKey)"
-      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void load() }]"
+      :title="t(store.errorKey)"
+      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void store.load() }]"
     />
     <USkeleton
-      v-else-if="!recipes"
+      v-else-if="!store.own && !store.ready"
       class="h-40 rounded-lg"
     />
-    <p
-      v-else-if="recipes.length === 0"
-      class="text-sm text-muted"
-    >
-      {{ t('recipes.empty') }}
-    </p>
-    <ul
+    <div
       v-else
-      class="divide-y divide-default"
+      class="grid gap-4"
     >
-      <li
-        v-for="recipe in recipes"
-        :key="recipe.id"
-      >
-        <NuxtLink
-          :to="`/nutrition/recipes/${recipe.id}`"
-          class="flex items-center justify-between gap-3 py-3 focus-visible:outline-3 focus-visible:outline-primary/40"
+      <UTabs
+        v-model="tab"
+        :items="tabs"
+        :content="false"
+        class="w-full"
+      />
+
+      <template v-if="tab === 'ready' || (store.own?.length ?? 0) > 0">
+        <UInput
+          v-model="filters.query"
+          icon="i-lucide-search"
+          :placeholder="t('recipes.search')"
+          :aria-label="t('recipes.search')"
+          autocomplete="off"
+          class="w-full"
+        />
+        <div
+          v-if="tab === 'ready'"
+          role="group"
+          :aria-label="t('recipes.filters')"
+          class="flex flex-wrap gap-2"
         >
-          <span class="min-w-0">
-            <span class="block truncate font-medium text-highlighted">{{ recipe.name }}</span>
-            <span class="block text-sm text-muted tabular-nums">{{ perPortion(recipe) }}</span>
-          </span>
-          <UIcon
-            name="i-lucide-chevron-right"
-            class="size-5 shrink-0 text-dimmed"
+          <UButton
+            v-for="chip in chips"
+            :key="chip.key"
+            :label="chip.label"
+            :color="chip.on ? 'primary' : 'neutral'"
+            :variant="chip.on ? 'solid' : 'outline'"
+            :aria-pressed="chip.on"
+            size="sm"
+            @click="chip.toggle"
           />
-        </NuxtLink>
-      </li>
-    </ul>
+        </div>
+      </template>
+
+      <ul
+        v-if="rows.length > 0"
+        class="divide-y divide-default"
+      >
+        <li
+          v-for="row in rows"
+          :key="row.id"
+        >
+          <NuxtLink
+            :to="`/nutrition/recipes/${row.id}`"
+            class="flex items-center justify-between gap-3 py-3 focus-visible:outline-3 focus-visible:outline-primary/40"
+          >
+            <span class="min-w-0">
+              <span class="block truncate font-medium text-highlighted">{{ row.name }}</span>
+              <span class="block text-sm text-muted tabular-nums">{{ row.line }}</span>
+            </span>
+            <UIcon
+              name="i-lucide-chevron-right"
+              class="size-5 shrink-0 text-dimmed"
+            />
+          </NuxtLink>
+        </li>
+      </ul>
+      <div
+        v-else-if="tab === 'own' && store.own?.length === 0"
+        class="grid justify-items-start gap-3"
+      >
+        <p class="text-sm text-muted">
+          {{ t('recipes.empty') }}
+        </p>
+        <UButton
+          :label="t('recipes.browseReady')"
+          color="neutral"
+          variant="outline"
+          @click="tab = 'ready'"
+        />
+      </div>
+      <p
+        v-else
+        class="text-sm text-muted"
+      >
+        {{ t('recipes.none') }}
+      </p>
+    </div>
   </div>
 </template>

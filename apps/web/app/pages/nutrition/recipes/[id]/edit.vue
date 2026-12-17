@@ -1,26 +1,25 @@
 <script setup lang="ts">
-import { type Recipe, type RecipeInput, newId } from '@baseline/shared'
+import type { Recipe, RecipeInput } from '@baseline/shared'
 
-/** Writing a recipe down, or changing one. `new` in the address stands for one that does not exist yet. */
+/** Changing one's own recipe, or removing it. */
 const { t } = useI18n()
 const toast = useToast()
 const route = useRoute()
-const api = useApi()
+const store = useRecipesStore()
 
-const isNew = computed(() => route.params.id === 'new')
+const id = String(route.params.id)
 const recipe = ref<Recipe | null>(null)
 const errorKey = ref<string | null>(null)
 const saving = ref(false)
-/** One id for this page, so a request that is repeated makes no second recipe. */
-const id = isNew.value ? newId() : String(route.params.id)
 
-useHead({ title: () => `${isNew.value ? t('recipes.new') : (recipe.value?.name ?? t('recipes.title'))} · ${t('app.name')}` })
+useHead({ title: () => `${recipe.value?.name ?? t('recipes.edit')} · ${t('app.name')}` })
 
 onMounted(async () => {
-  if (isNew.value) return
   try {
-    recipe.value = (await unwrap(api.GET('/api/v1/recipes'))).items.find(other => other.id === id) ?? null
-    if (!recipe.value) errorKey.value = 'errors.not_found'
+    const found = await store.open(id)
+    // A ready-made one is nobody's to change: what there is to do is to copy it.
+    if (found.ready) await navigateTo({ path: '/nutrition/recipes/new', query: { from: id } }, { replace: true })
+    else recipe.value = found
   } catch (error) {
     errorKey.value = problemMessageKey(error)
   }
@@ -29,9 +28,9 @@ onMounted(async () => {
 async function save(input: RecipeInput) {
   saving.value = true
   try {
-    await unwrap(api.PUT('/api/v1/recipes/{id}', { params: { path: { id } }, body: input }))
+    await store.save(id, input)
     toast.add({ title: t('recipes.saved'), icon: 'i-lucide-check' })
-    await navigateTo('/nutrition/recipes')
+    await navigateTo(`/nutrition/recipes/${id}`, { replace: true })
   } catch (error) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
   } finally {
@@ -41,8 +40,8 @@ async function save(input: RecipeInput) {
 
 async function remove() {
   try {
-    await unwrap(api.DELETE('/api/v1/foods/{id}', { params: { path: { id } } }))
-    await navigateTo('/nutrition/recipes')
+    await store.remove(id)
+    await navigateTo('/nutrition/recipes', { replace: true })
   } catch (error) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
   }
@@ -52,14 +51,14 @@ async function remove() {
 <template>
   <div>
     <UButton
-      to="/nutrition/recipes"
-      :label="t('recipes.title')"
+      :to="`/nutrition/recipes/${id}`"
+      :label="recipe?.name ?? t('recipes.title')"
       icon="i-lucide-chevron-left"
       color="neutral"
       variant="link"
       class="mb-2 -ml-2.5"
     />
-    <PageHeader :title="isNew ? t('recipes.new') : t('recipes.edit')">
+    <PageHeader :title="t('recipes.edit')">
       <UButton
         v-if="recipe"
         icon="i-lucide-trash-2"
@@ -77,8 +76,8 @@ async function remove() {
       :title="t(errorKey)"
     />
     <RecipeForm
-      v-else-if="isNew || recipe"
-      :recipe="recipe ?? undefined"
+      v-else-if="recipe"
+      :recipe="recipe"
       :loading="saving"
       @submit="save"
     />

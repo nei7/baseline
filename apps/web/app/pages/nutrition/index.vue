@@ -256,6 +256,13 @@ async function removeEditing() {
             color="neutral"
             variant="outline"
           />
+          <UButton
+            to="/nutrition/shopping"
+            :label="t('shopping.title')"
+            icon="i-lucide-shopping-basket"
+            color="neutral"
+            variant="outline"
+          />
         </div>
 
         <p class="text-xs text-muted">

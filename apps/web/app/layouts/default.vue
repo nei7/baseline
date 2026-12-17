@@ -153,6 +153,9 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
       </ul>
     </nav>
 
+    <!-- A pot on the stove does not care which screen is open. -->
+    <KitchenTimers />
+
     <!-- The windows of the plan, opened from any list of it. -->
     <PlanDialogs />
   </div>

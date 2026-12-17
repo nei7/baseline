@@ -29,6 +29,15 @@ describe('polishPlural with three forms', () => {
   })
 })
 
+describe('polishPlural with a form for parts', () => {
+  const measure = (count: number) => ['ząbek', 'ząbki', 'ząbków', 'ząbka'][polishPlural(count, 4)]
+
+  it('uses it for every number that is not whole, and the usual ones otherwise', () => {
+    expect([0.5, 1.5, 2.25].map(measure)).toEqual(['ząbka', 'ząbka', 'ząbka'])
+    expect([1, 3, 5, 12].map(measure)).toEqual(['ząbek', 'ząbki', 'ząbków', 'ząbków'])
+  })
+})
+
 describe('polishPlural with fewer forms', () => {
   it('picks singular or the other form when there are two', () => {
     expect(polishPlural(1, 2)).toBe(0)

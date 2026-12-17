@@ -159,6 +159,12 @@ const heading = computed(() => {
                 color="neutral"
                 variant="subtle"
               />
+              <UBadge
+                v-else-if="food.source === 'recipe'"
+                :label="t('recipes.badge')"
+                color="neutral"
+                variant="subtle"
+              />
             </button>
           </li>
         </ul>

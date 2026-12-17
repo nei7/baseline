@@ -6,9 +6,11 @@
  * nouns whose "few" and "many" forms differ it reads: 1 trening, 2 treningi, 5 treningów.
  *
  * A message with three forms is written "jeden | kilka | wiele". With two forms the second one
- * serves every number but 1.
+ * serves every number but 1. A fourth form is for parts of a whole: 1 ząbek, 2 ząbki, 5 ząbków,
+ * ½ ząbka.
  */
 export function polishPlural(choice: number, choicesLength: number): number {
+  if (choicesLength === 4 && !Number.isInteger(choice)) return 3
   const count = Math.abs(Math.trunc(choice))
   if (choicesLength < 3) return count === 1 ? 0 : Math.min(1, choicesLength - 1)
   if (count === 1) return 0
