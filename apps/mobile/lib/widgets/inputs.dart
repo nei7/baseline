@@ -77,6 +77,7 @@ class TextBox extends StatefulWidget {
     this.semanticLabel,
     this.action,
     this.trailing,
+    this.private = false,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -96,6 +97,9 @@ class TextBox extends StatefulWidget {
   final String? semanticLabel;
   final TextInputAction? action;
   final Widget? trailing;
+
+  /// The keyboard is asked not to learn from what is written here.
+  final bool private;
 
   @override
   State<TextBox> createState() => _TextBoxState();
@@ -140,6 +144,7 @@ class _TextBoxState extends State<TextBox> {
       obscureText: _hidden,
       autocorrect: !plain,
       enableSuggestions: !plain,
+      enableIMEPersonalizedLearning: !plain && !widget.private,
       readOnly: widget.readOnly,
       autofocus: widget.autofocus,
       style: context.body.copyWith(color: widget.readOnly ? context.colors.muted : context.colors.highlighted),
