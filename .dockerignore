@@ -16,4 +16,5 @@
 
 # Not needed to build or run.
 e2e
+apps/mobile
 *.log
