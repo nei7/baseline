@@ -6,17 +6,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app/theme.dart';
 import '../i18n/texts.dart';
+import 'gaps.dart';
 
-/// A column with even gaps.
-class Gaps extends StatelessWidget {
-  const Gaps(this.gap, this.children, {super.key, this.align = CrossAxisAlignment.stretch});
-  final double gap;
-  final List<Widget> children;
-  final CrossAxisAlignment align;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: align, mainAxisSize: MainAxisSize.min, spacing: gap, children: children);
-}
+export 'gaps.dart';
 
 /// The content of a screen: its title, what can be done about all of it, and the rest below.
 class PageBody extends StatelessWidget {

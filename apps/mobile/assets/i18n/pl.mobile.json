@@ -2,6 +2,7 @@
   "common": {
     "back": "Wstecz",
     "clear": "Wyczyść",
+    "more": "Więcej",
     "noDate": "Wybierz dzień",
     "noTime": "Bez godziny",
     "showPassword": "Pokaż hasło",
@@ -34,5 +35,9 @@
   },
   "account": {
     "exported": "Kopia zapisana"
+  },
+  "alarms": {
+    "timers": "Minutniki",
+    "reminders": "Przypomnienia"
   }
 }

@@ -21,6 +21,9 @@ String weekdayDayMonth(LocalDate date) => DateFormat.MMMMEEEEd('pl').format(toUt
 /// `czw., 17 gru`
 String weekdayDayMonthShort(LocalDate date) => DateFormat.MMMEd('pl').format(toUtc(date));
 
+/// `czw., 17 grudnia 2026`
+String weekdayDayMonthYear(LocalDate date) => DateFormat('EEE, d MMMM y', 'pl').format(toUtc(date));
+
 /// `grudzień 2026`
 String monthYear(LocalDate date) => DateFormat('LLLL y', 'pl').format(toUtc(date));
 

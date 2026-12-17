@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/schema.g.dart';
+import '../../app/theme.dart';
 import '../../domain/content.dart';
 import '../../domain/dates.dart';
 import '../../domain/habits.dart';
@@ -256,22 +257,45 @@ class WeekdayPicker extends StatelessWidget {
   final ValueChanged<Set<int>> onChanged;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      for (var day = 1; day <= 7; day++)
-        Semantics(
-          container: true,
-          label: weekdayLong(day),
-          selected: value.contains(day),
-          button: true,
-          excludeSemantics: true,
-          onTap: () => _toggle(day),
-          child: Chip2(weekdayShort(day), selected: value.contains(day), onTap: () => _toggle(day)),
-        ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      spacing: 4,
+      children: [
+        for (var day = 1; day <= 7; day++)
+          Expanded(
+            child: Semantics(
+              container: true,
+              label: weekdayLong(day),
+              selected: value.contains(day),
+              button: true,
+              excludeSemantics: true,
+              onTap: () => _toggle(day),
+              child: Material(
+                color: value.contains(day) ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(color: value.contains(day) ? c.primary : c.accented),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _toggle(day),
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(weekdayShort(day), style: context.tiny.copyWith(fontSize: 13, color: value.contains(day) ? c.primary : c.text)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   void _toggle(int day) => onChanged(value.contains(day) ? ({...value}..remove(day)) : {...value, day});
 }

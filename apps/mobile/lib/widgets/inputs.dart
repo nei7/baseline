@@ -279,6 +279,13 @@ class _NumberBoxState extends State<NumberBox> {
   );
 }
 
+/// Leaves the field being typed in, so that a number still in it is told to the screen. Done before
+/// anything that reads what was typed.
+Future<void> leaveField() async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await Future<void>.delayed(Duration.zero);
+}
+
 /// One of several things, chosen from a list that opens.
 class Choice<T> extends StatelessWidget {
   const Choice({super.key, required this.value, required this.options, required this.onChanged, this.label, this.enabled = true});

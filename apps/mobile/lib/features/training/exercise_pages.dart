@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../api/problem.dart';
+import '../../api/schema.g.dart';
+import '../../app/providers.dart';
+import '../../app/reloading.dart';
+import '../../app/theme.dart';
+import '../../domain/training.dart';
+import '../../domain/words.dart';
+import '../../i18n/day_names.dart';
+import '../../i18n/texts.dart';
+import '../../widgets/basics.dart';
+import '../../widgets/inputs.dart';
+import '../../widgets/line_chart.dart';
+import '../../widgets/more.dart';
+import '../../widgets/overlays.dart';
+import 'exercise_picker.dart';
+import 'training_store.dart';
+
+/// The exercise catalogue and the person's own exercises, with a search that works offline.
+class ExercisesPage extends ConsumerStatefulWidget {
+  const ExercisesPage({super.key});
+
+  @override
+  ConsumerState<ExercisesPage> createState() => _ExercisesPageState();
+}
+
+class _ExercisesPageState extends ConsumerState<ExercisesPage> with Reloading {
+  String _query = '';
+  Muscle? _muscle;
+  Equipment? _equipment;
+
+  @override
+  Future<void> load() async {
+    final store = ref.read(trainingProvider);
+    await store.restore();
+    if (store.exercises.isEmpty) await store.load();
+  }
+
+  Future<void> _create() async {
+    final made = await openExerciseForm(context, suggestedName: _query.trim());
+    if (made == null || !mounted) return;
+    toast(t('training.exercises.created'), icon: LucideIcons.check);
+    await context.push('/training/exercises/${made.id}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ref.watch(trainingProvider);
+    final results = searchExercises(store.exercises, query: _query, muscle: _muscle, equipment: _equipment, limit: 80);
+    return PageBody(
+      title: t('training.exercises.title'),
+      description: t('training.exercises.lead'),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Btn(t('training.picker.own'), icon: LucideIcons.plus, look: Look.outline, tone: Tone.neutral, onPressed: _create),
+        ),
+        AppCard(
+          child: Gaps(12, [
+            TextBox(
+              value: _query,
+              onChanged: (query) => setState(() => _query = query),
+              prefixIcon: LucideIcons.search,
+              placeholder: t('training.picker.search'),
+              semanticLabel: t('training.picker.search'),
+            ),
+            MuscleChoice(value: _muscle, onChanged: (muscle) => setState(() => _muscle = muscle)),
+            Choice<Equipment?>(
+              label: t('training.exercises.equipment'),
+              value: _equipment,
+              options: {null: t('training.exercises.allEquipment'), for (final value in Equipment.values) value: equipmentName(value)},
+              onChanged: (value) => setState(() => _equipment = value),
+            ),
+            if (store.exercises.isEmpty)
+              Waiting(errorKey: store.errorKey, onRetry: load)
+            else if (results.isEmpty)
+              Text(t('training.picker.none'), style: context.smallMuted)
+            else
+              ExerciseRows(results, onTap: (exercise) => context.push('/training/exercises/${exercise.id}')),
+          ]),
+        ),
+        Text(t('training.exercises.source'), style: context.smallMuted),
+      ],
+    );
+  }
+}
+
+final _progressProvider = FutureProvider.autoDispose.family<ExerciseProgress, String>((ref, id) {
+  ref.watch(userIdProvider);
+  return ref.watch(apiProvider).getExerciseProgress(id: id);
+});
+
+/// One exercise: how it went over time, its bests, and the latest sessions.
+class ExercisePage extends ConsumerStatefulWidget {
+  const ExercisePage(this.id, {super.key});
+  final String id;
+
+  @override
+  ConsumerState<ExercisePage> createState() => _ExercisePageState();
+}
+
+class _ExercisePageState extends ConsumerState<ExercisePage> with Reloading {
+  @override
+  Future<void> load() => ref.read(trainingProvider).restore();
+
+  Future<void> _edit(Exercise exercise) async {
+    if (await openExerciseForm(context, exercise: exercise) != null) ref.invalidate(_progressProvider(widget.id));
+  }
+
+  Future<void> _remove(Exercise exercise) async {
+    final sure = await confirm(
+      context,
+      title: t('training.exercise.removeTitle', {'name': exerciseName(exercise)}),
+      body: t('training.exercise.removeBody'),
+      yes: t('training.exercise.remove'),
+    );
+    if (!sure) return;
+    try {
+      await ref.read(trainingProvider).removeExercise(exercise.id);
+      if (mounted) context.pop();
+    } on Object catch (error) {
+      toastProblem(error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final answer = ref.watch(_progressProvider(widget.id));
+    final progress = answer.valueOrNull;
+    final exercise = progress?.exercise ?? ref.watch(trainingProvider).exerciseById[widget.id];
+    void retry() => ref.invalidate(_progressProvider(widget.id));
+    if (exercise == null) {
+      return PageBody(
+        children: [Waiting(errorKey: answer.hasError && !answer.isLoading ? problemMessageKey(answer.error!) : null, onRetry: retry)],
+      );
+    }
+    return PageBody(
+      title: exerciseName(exercise),
+      description: [if (exercise.namePl != null) exercise.name, describeExercise(exercise)].join(' · '),
+      actions: [
+        if (exercise.custom && !exercise.archived)
+          MoreMenu([
+            (label: t('training.exercise.edit'), icon: LucideIcons.pencil, onTap: () => _edit(exercise)),
+            (label: t('training.exercise.remove'), icon: LucideIcons.trash2, onTap: () => _remove(exercise)),
+          ], label: t('common.more')),
+      ],
+      children: [Answer(answer, onRetry: retry, builder: (progress) => Gaps(16, _told(context, progress, exercise)))],
+    );
+  }
+
+  List<Widget> _told(BuildContext context, ExerciseProgress progress, Exercise exercise) {
+    if (progress.sessions.isEmpty) return [AppCard(child: Text(t('training.exercise.noSessions'), style: context.smallMuted))];
+    final bests = [
+      for (final kind in RecordKind.values)
+        if (bestOf(progress.bests, kind) case final value?)
+          Figure(
+            t('training.exercise.best.${kind.wire}'),
+            formatDecimal(value, kind == RecordKind.volume ? 0 : 1),
+            unit: kind == RecordKind.reps ? null : 'kg',
+          ),
+    ];
+    final newestFirst = [...progress.sessions.reversed];
+    final stall = findStall(
+      pastSessions(ExerciseHistory(exerciseId: exercise.id, sessions: newestFirst, bests: progress.bests)),
+      ref.read(sessionProvider).today(),
+    );
+    final chart = _chart(context, progress);
+    return [
+      if (bests.isNotEmpty)
+        AppCard(
+          child: Gaps(12, [
+            Heading(t('training.exercise.bests')),
+            for (var at = 0; at < bests.length; at += 2)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: bests[at]),
+                  Expanded(child: at + 1 < bests.length ? bests[at + 1] : const SizedBox.shrink()),
+                ],
+              ),
+          ]),
+        ),
+      if (stall != null) StallCard(stall),
+      if (chart != null)
+        AppCard(
+          child: Gaps(12, [
+            Heading(chart.label),
+            LineChart([chart.series], label: chart.label, unit: chart.unit),
+            Text(chart.note, style: context.smallMuted),
+          ]),
+        ),
+      AppCard(
+        child: Gaps(8, [
+          Heading(t('training.exercise.sessions')),
+          Rows([
+            for (final session in newestFirst.take(12))
+              InkWell(
+                key: ValueKey(session.workoutId),
+                onTap: () => context.push('/training/workout/${session.workoutId}'),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(capitalised(weekdayDayMonthYear(session.date)), style: context.smallMuted),
+                      Text(switch (describeSets(session.sets, exercise.tracking)) {
+                        '' => t('training.exercise.warmupsOnly'),
+                        final sets => sets,
+                      }, style: context.body.copyWith(fontFeatures: tabular)),
+                    ],
+                  ),
+                ),
+              ),
+          ], gap: 8),
+        ]),
+      ),
+    ];
+  }
+
+  /// The estimated one-rep max where sets have a load; reps for exercises done with the body alone.
+  ({ChartSeries series, String label, String unit, String note})? _chart(BuildContext context, ExerciseProgress progress) {
+    // One point per day: two sessions on one day would draw a vertical line that says nothing.
+    List<DayValue> of(RecordKind kind) {
+      final byDay = <String, double>{};
+      for (final session in progress.sessions) {
+        final value = bestOf(session.bests, kind);
+        if (value != null) byDay.update(session.date, (most) => value > most ? value : most, ifAbsent: () => value);
+      }
+      return [for (final MapEntry(key: date, :value) in byDay.entries) (date: date, value: value)];
+    }
+
+    ChartSeries line(String label, List<DayValue> points) => ChartSeries(label: label, color: context.colors.strength, points: points);
+    final (estimates, reps) = (of(RecordKind.e1rm), of(RecordKind.reps));
+    if (estimates.length >= 2) {
+      return (series: line(t('training.exercise.e1rm'), estimates), label: t('training.exercise.e1rmChart'), unit: 'kg', note: t('training.exercise.e1rmNote'));
+    }
+    if (reps.length >= 2) {
+      return (
+        series: line(t('training.exercise.reps'), reps),
+        label: t('training.exercise.repsChart'),
+        unit: t('training.workout.reps'),
+        note: t('training.exercise.repsNote'),
+      );
+    }
+    return null;
+  }
+}
+
+/// An exercise that has been standing still: what that means here, what can be checked or tried,
+/// and how little is known about the most popular way out.
+class StallCard extends ConsumerWidget {
+  const StallCard(this.stall, {super.key});
+  final Stall stall;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final content = ref.watch(contentProvider);
+    return AppCard(
+      child: Gaps(12, [
+        Heading(t('training.stall.title')),
+        Text(t('training.stall.body', {'date': dayMonth(stall.since), 'n': stall.sessions}, stall.sessions), style: context.small),
+        Bullets([
+          for (final idea in const ['recovery', 'step', 'lighter', 'change']) t('training.stall.idea.$idea'),
+        ]),
+        Fold(
+          t('training.stall.evidence'),
+          child: Gaps(8, [
+            Text(t('training.stall.evidenceBody'), style: context.smallMuted),
+            Text(t('training.stall.rule', {'sessions': stallSessions, 'weeks': stallDays ~/ 7}), style: context.smallMuted),
+            Sources([content.source('bell2023'), content.source('coleman2024')]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
