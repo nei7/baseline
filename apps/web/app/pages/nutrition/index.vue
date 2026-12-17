@@ -49,6 +49,19 @@ function add(meal: MealSlot) {
   adding.value = true
 }
 
+const copying = ref<MealSlot | null>(null)
+
+async function copyMeal(meal: MealSlot) {
+  copying.value = meal
+  try {
+    if ((await store.copyFromDayBefore(meal)) === 0) toast.add({ title: t('nutrition.copyNothing'), icon: 'i-lucide-info' })
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  } finally {
+    copying.value = null
+  }
+}
+
 // ---- changing an entry ------------------------------------------------------------------------
 
 const editing = ref<DiaryEntry | null>(null)
@@ -205,25 +218,45 @@ async function removeEditing() {
             </li>
           </ul>
 
-          <UButton
-            :label="t(`nutrition.addTo.${group.meal}`)"
-            icon="i-lucide-plus"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            class="mt-2"
-            @click="add(group.meal)"
-          />
+          <div class="mt-2 flex flex-wrap gap-1">
+            <UButton
+              :label="t(`nutrition.addTo.${group.meal}`)"
+              icon="i-lucide-plus"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              @click="add(group.meal)"
+            />
+            <UButton
+              v-if="group.entries.length === 0"
+              :label="t('nutrition.copyDayBefore')"
+              icon="i-lucide-copy"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :loading="copying === group.meal"
+              :aria-label="t('nutrition.copyNamed', { meal: t(`meals.${group.meal}`) })"
+              @click="copyMeal(group.meal)"
+            />
+          </div>
         </UCard>
 
-        <UButton
-          to="/nutrition/nutrients"
-          :label="t('nutrients.title')"
-          icon="i-lucide-citrus"
-          color="neutral"
-          variant="outline"
-          class="justify-self-start"
-        />
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            to="/nutrition/nutrients"
+            :label="t('nutrients.title')"
+            icon="i-lucide-citrus"
+            color="neutral"
+            variant="outline"
+          />
+          <UButton
+            to="/nutrition/recipes"
+            :label="t('recipes.title')"
+            icon="i-lucide-cooking-pot"
+            color="neutral"
+            variant="outline"
+          />
+        </div>
 
         <p class="text-xs text-muted">
           {{ t('nutrition.dataSource') }}

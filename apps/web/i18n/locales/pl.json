@@ -744,8 +744,19 @@
       "honest": "Potrzeby spoczynkowe liczymy wzorem Mifflina i St Jeora, wyprowadzonym z pomiarów 498 zdrowych dorosłych. W przeglądzie badań z 2005 roku ten wzór częściej niż inne mieścił się w 10% od zmierzonej wartości, ale u pojedynczych osób błędy bywały wyraźne. Twoje faktyczne potrzeby mogą być wyższe albo niższe.",
       "protein": "Białko: w metaanalizie 49 badań przy treningu siłowym korzyść dla beztłuszczowej masy ciała rosła do około 1,6 g na kilogram dziennie. Wyższe wartości z listy to zapas. Metaanaliza nie pokazała, że dają więcej. Przy chorobach nerek ilość białka ustala lekarz.",
       "conventions": "Mnożniki ruchu, 7700 kcal na kilogram, podział reszty energii na tłuszcz i węglowodany oraz 14 g błonnika na 1000 kcal to przyjęte konwencje, nie pomiar Twojego ciała. Tempo ma granice: do 1% masy ciała tygodniowo przy redukcji i 0,5% przy budowaniu masy. Wyliczony cel nie schodzi poniżej potrzeb spoczynkowych.",
-      "startingPoint": "Traktuj wynik jak punkt startu. Po 2–3 tygodniach zapisywania porównaj go z trendem wagi i popraw."
-    }
+      "startingPoint": "Traktuj wynik jak punkt startu. Po 2–3 tygodniach zapisywania porównaj go z trendem wagi i popraw.",
+      "measured": {
+        "title": "Z Twoich własnych danych",
+        "missing": "Aplikacja policzy, ile energii naprawdę zużywasz, gdy z ostatnich 4 tygodni będzie co najmniej 20 dni z zapisanym jedzeniem i 6 pomiarów wagi. Teraz: {days} dni i {weighings} pomiarów.",
+        "result": "Zużywasz około {kcal} kcal dziennie.",
+        "basis": "Średnio {eaten} kcal z {days} dni, przy zmianie wagi {pace} kg na tydzień. Wynik jest tak dobry, jak dziennik: to, czego nie zapisano, zaniża go.",
+        "use": "Policz cele od tej liczby",
+        "useHelp": "Zamiast od szacunku z ruchu na co dzień."
+      }
+    },
+    "copyDayBefore": "Jak dzień wcześniej",
+    "copyNamed": "{meal}: jak dzień wcześniej",
+    "copyNothing": "Dzień wcześniej nic tu nie ma."
   },
   "nutrients": {
     "title": "Witaminy i minerały",
@@ -789,6 +800,28 @@
     },
     "honest": "To średnia z dziennika, nie badanie. Wartości odniesienia wystarczają prawie wszystkim zdrowym dorosłym, więc mniej nie znaczy niedobór. Niedobór stwierdza lekarz na podstawie badań, i z nim ustal suplementy.",
     "notes": "Witamina D powstaje też w skórze na słońcu, a wartość EFSA zakłada, że prawie go nie ma. Żelazo dla kobiet przed menopauzą wynosi 16 mg, potem 11 mg; aplikacja przyjmuje granicę 51 lat. W ciąży i podczas karmienia wartości są inne. Niacyny nie porównujemy, bo organizm wytwarza ją też z białka."
+  },
+  "recipes": {
+    "title": "Przepisy",
+    "lead": "Danie wpisane raz znajdziesz potem w wyszukiwarce jak każdy produkt.",
+    "new": "Nowy przepis",
+    "edit": "Zmień przepis",
+    "empty": "Nie ma jeszcze przepisów. Zacznij od dania, które jesz najczęściej.",
+    "line": "Porcja {grams} g: {kcal} kcal, {protein} g białka",
+    "name": "Nazwa dania",
+    "nameRequired": "Podaj nazwę dania.",
+    "ingredients": "Składniki",
+    "ingredientsRequired": "Dodaj składniki i podaj, ile waży każdy z nich.",
+    "addIngredient": "Dodaj składnik",
+    "gramsOf": "Ile gramów: {name}",
+    "removeIngredient": "Usuń składnik: {name}",
+    "servings": "Liczba porcji",
+    "cooked": "Waga po ugotowaniu (g)",
+    "cookedHelp": "Jeśli zważysz danie po ugotowaniu, wartości będą dokładniejsze: woda odparowuje albo wsiąka. Bez tego liczy się suma składników.",
+    "portion": "Jedna porcja:",
+    "save": "Zapisz przepis",
+    "saved": "Przepis zapisany",
+    "remove": "Usuń przepis"
   },
   "meals": {
     "breakfast": "Śniadanie",

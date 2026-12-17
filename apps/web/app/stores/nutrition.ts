@@ -8,6 +8,7 @@ import {
   type NutritionDay,
   type NutritionTargets,
   type NutritionTargetsInput,
+  addDays,
   newId,
   portionOf,
   sumMacros
@@ -179,6 +180,24 @@ export const useNutritionStore = defineStore('nutrition', () => {
     await send({ method: 'PUT', path: `/api/v1/diary/${id}`, key: `diary:${id}`, body })
   }
 
+  /** Puts the same things into a meal as on the day before. Answers with how many there were. */
+  async function copyFromDayBefore(meal: MealSlot): Promise<number> {
+    if (!day.value) return 0
+    const { date } = day.value
+    const before = await unwrap(api.GET('/api/v1/nutrition/days/{date}', { params: { path: { date: addDays(date, -1) } } }))
+    const same = before.entries.filter(entry => entry.meal === meal)
+    if (day.value?.date !== date || same.length === 0) return same.length
+    const now = new Date().toISOString()
+    const copies = same.map((entry): DiaryEntry => ({ ...entry, id: newId(), date, createdAt: now, updatedAt: now }))
+    withEntries([...day.value.entries, ...copies])
+    for (const { id, foodId, grams, name, kcal, proteinG, fatG, carbsG } of copies) {
+      // A food that is gone since is copied by its numbers.
+      const body: DiaryEntryInput = foodId !== null && grams !== null ? { kind: 'food', date, meal, foodId, grams } : { kind: 'quick', date, meal, name, kcal, proteinG, fatG, carbsG }
+      await send({ method: 'PUT', path: `/api/v1/diary/${id}`, key: `diary:${id}`, body })
+    }
+    return same.length
+  }
+
   async function removeEntry(id: string) {
     if (!day.value) return
     withEntries(day.value.entries.filter(entry => entry.id !== id))
@@ -206,5 +225,5 @@ export const useNutritionStore = defineStore('nutrition', () => {
     errorKey.value = null
   }
 
-  return { day, recent, loading, errorKey, failed, load, loadRecent, search, logFood, logQuick, changeGrams, removeEntry, saveFood, saveTargets, reset }
+  return { day, recent, loading, errorKey, failed, load, loadRecent, search, logFood, logQuick, copyFromDayBefore, changeGrams, removeEntry, saveFood, saveTargets, reset }
 })

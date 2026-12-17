@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Schemas } from '@baseline/api-client'
 import {
   ACTIVITY_LEVELS,
   type ActivityLevel,
@@ -42,8 +43,12 @@ const facts = reactive({
   activity: 'light' as ActivityLevel,
   goal: 'maintain' as Goal,
   ratePercent: DEFAULT_RATE,
-  proteinPerKg: PROTEIN_PER_KG.default as number
+  proteinPerKg: PROTEIN_PER_KG.default as number,
+  measuredKcal: null as number | null
 })
+
+/** What four weeks of the diary and the scale say, next to what the equation says. */
+const expenditure = ref<Schemas['Expenditure'] | null>(null)
 
 /** The numbers that will be saved: the suggestion, until the person changes one. */
 const numbers = reactive<{ kcal: number | null, proteinG: number | null, fatG: number | null, carbsG: number | null, fiberG: number | null }>({
@@ -76,6 +81,7 @@ onMounted(async () => {
     // The latest weighing is the weight to start from.
     const weighings = (await unwrap(api.GET('/api/v1/measurements', { params: { query: { metric: 'weight', from: addDays(to, -120), to } } }))).items
     const latest = weighings.at(-1)
+    expenditure.value = await unwrap(api.GET('/api/v1/nutrition/expenditure', { params: { query: { date: to } } }))
     if (latest) facts.weightKg = latest.value
   } catch {
     // Without a connection the form starts from what the device has.
@@ -103,7 +109,7 @@ const method = computed<TargetMethod | null>(() => {
   const { sex, ageYears, heightCm, weightKg } = facts
   if (!sex || ageYears === null || heightCm === null || weightKg === null) return null
   if (ageYears < 14 || heightCm < 100 || weightKg < 30) return null
-  return { sex, ageYears, heightCm, weightKg, activity: facts.activity, goal: facts.goal, ratePercent: facts.goal === 'maintain' ? 0 : facts.ratePercent, proteinPerKg: facts.proteinPerKg }
+  return { sex, ageYears, heightCm, weightKg, activity: facts.activity, goal: facts.goal, ratePercent: facts.goal === 'maintain' ? 0 : facts.ratePercent, proteinPerKg: facts.proteinPerKg, measuredKcal: facts.measuredKcal }
 })
 const suggestion = computed(() => (method.value ? suggestTargets(method.value) : null))
 
@@ -247,6 +253,37 @@ const sources = [MIFFLIN_1990, FRANKENFIELD_2005, ...(findHabitTemplate('protein
             />
           </UFormField>
         </div>
+      </UCard>
+
+      <UCard
+        v-if="expenditure"
+        as="section"
+        :aria-label="t('nutrition.targets.measured.title')"
+      >
+        <h2 class="font-medium text-highlighted">
+          {{ t('nutrition.targets.measured.title') }}
+        </h2>
+        <p
+          v-if="expenditure.kcal === null"
+          class="mt-1 text-sm text-muted"
+        >
+          {{ t('nutrition.targets.measured.missing', { days: expenditure.diaryDays, weighings: expenditure.weighings }) }}
+        </p>
+        <template v-else>
+          <p class="mt-1 text-default tabular-nums">
+            {{ t('nutrition.targets.measured.result', { kcal: expenditure.kcal }) }}
+          </p>
+          <p class="mt-1 text-sm text-muted tabular-nums">
+            {{ t('nutrition.targets.measured.basis', { eaten: expenditure.eatenKcal ?? 0, days: expenditure.diaryDays, pace: formatDecimal(expenditure.perWeekKg) }) }}
+          </p>
+          <USwitch
+            class="mt-3"
+            :model-value="facts.measuredKcal !== null"
+            :label="t('nutrition.targets.measured.use')"
+            :description="t('nutrition.targets.measured.useHelp')"
+            @update:model-value="facts.measuredKcal = $event ? (expenditure?.kcal ?? null) : null"
+          />
+        </template>
       </UCard>
 
       <UCard>
