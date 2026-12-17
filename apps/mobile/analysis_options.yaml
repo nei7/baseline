@@ -1,0 +1,19 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-raw-types: true
+  exclude:
+    - lib/api/schema.g.dart
+
+linter:
+  rules:
+    directives_ordering: true
+    prefer_single_quotes: true
+    unawaited_futures: true
+    # Its automatic fix drops the rest of the condition the element stands under.
+    use_null_aware_elements: false
+
+formatter:
+  page_width: 160

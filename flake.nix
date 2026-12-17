@@ -22,8 +22,62 @@
         system:
         let
           pkgs = nixpkgsFor.${system};
+
+          # Building the Android app. A shell of its own, because the Android SDK is several
+          # gigabytes and under Google's licence, which entering this shell accepts.
+          pkgsAndroid = import nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+            config.android_sdk.accept_license = true;
+          };
+          # The versions Flutter asks for (FlutterExtension.kt of the same release). The SDK in the
+          # store is read-only, so Gradle cannot download what is missing: change them together
+          # with Flutter.
+          android = pkgsAndroid.androidenv.composeAndroidPackages {
+            platformVersions = [ "36" ];
+            buildToolsVersions = [
+              "36.0.0"
+              "35.0.0"
+            ];
+            includeNDK = true;
+            ndkVersions = [ "28.2.13676358" ];
+            cmakeVersions = [ "3.22.1" ];
+            includeEmulator = true;
+            includeSystemImages = true;
+            systemImageTypes = [ "google_apis" ];
+            abiVersions = [ "x86_64" ];
+          };
+          androidHome = "${android.androidsdk}/libexec/android-sdk";
         in
         {
+          mobile = pkgsAndroid.mkShell {
+            packages = with pkgsAndroid; [
+              nodejs_24
+              pnpm
+              jq
+              # The API with its throwaway database, which the tests on the emulator talk to.
+              postgresql_18
+              flutter
+              jdk17
+              android.androidsdk
+            ];
+
+            ANDROID_HOME = androidHome;
+            ANDROID_SDK_ROOT = androidHome;
+            JAVA_HOME = "${pkgsAndroid.jdk17.home}";
+            # The aapt2 that Gradle downloads is linked against a loader NixOS does not have.
+            GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${androidHome}/build-tools/36.0.0/aapt2";
+
+            shellHook = ''
+              export PATH="$PWD/node_modules/.bin:$PATH"
+              # The tests that run on this machine open a real SQLite database.
+              export LD_LIBRARY_PATH="${pkgsAndroid.sqlite.out}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+              # The virtual phone of this project, apart from any others on this machine.
+              export ANDROID_USER_HOME="$PWD/.data/android"
+              export ANDROID_AVD_HOME="$PWD/.data/android/avd"
+            '';
+          };
+
           default = pkgs.mkShell {
             packages = with pkgs; [
               nodejs_24
