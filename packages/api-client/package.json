@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Typed client of the Baseline API, generated from its OpenAPI document. Used by the web app and, later, the mobile app",
+  "description": "Typed client of the Baseline API, generated from its OpenAPI document. The same document gives the mobile app its Dart types (scripts/generate-dart.ts)",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
-    "generate": "openapi-typescript ../../apps/api/openapi/openapi.json -o src/schema.d.ts",
+    "generate": "openapi-typescript ../../apps/api/openapi/openapi.json -o src/schema.d.ts && node scripts/generate-dart.ts",
     "typecheck": "tsc --noEmit",
-    "check": "openapi-typescript ../../apps/api/openapi/openapi.json -o src/schema.d.ts --check && pnpm typecheck"
+    "check": "openapi-typescript ../../apps/api/openapi/openapi.json -o src/schema.d.ts --check && node scripts/generate-dart.ts --check && pnpm typecheck"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"
