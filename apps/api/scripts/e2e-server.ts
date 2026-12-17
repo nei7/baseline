@@ -4,6 +4,8 @@
  * production image does. Playwright starts this and stops it when the tests are done.
  *
  *   pnpm --filter @baseline/web build && pnpm --filter @baseline/api e2e:server
+ *
+ * The mobile app's scenarios need only the API: with E2E_API_ONLY=1 the web app is left out.
  */
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -14,9 +16,9 @@ const port = process.env.E2E_PORT ?? '8799'
 // The address the browser uses. It differs from the API's own port only when something else (the
 // Nuxt dev server) stands in front and passes /api on.
 const origin = process.env.E2E_PUBLIC_URL ?? `http://localhost:${port}`
-const webDist = resolve(import.meta.dirname, '../../web/.output/public')
+const webDist = process.env.E2E_API_ONLY ? '' : resolve(import.meta.dirname, '../../web/.output/public')
 
-if (!existsSync(resolve(webDist, 'index.html'))) {
+if (webDist && !existsSync(resolve(webDist, 'index.html'))) {
   console.error('The web app is not built. Run: pnpm --filter @baseline/web build')
   process.exit(1)
 }

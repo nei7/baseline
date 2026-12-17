@@ -68,11 +68,11 @@ case "${1:-}" in
   e2e)
     emulator_up
     cd "$root"
-    E2E_PORT=$api_port pnpm --filter @baseline/api exec tsx scripts/e2e-server.ts &
+    E2E_API_ONLY=1 E2E_PORT=$api_port pnpm --filter @baseline/api exec tsx scripts/e2e-server.ts &
     server=$!
     trap 'kill $server 2>/dev/null || true' EXIT
     for _ in $(seq 60); do
-      if curl -sf "http://127.0.0.1:$api_port/health" >/dev/null; then break; fi
+      if curl -sf "http://127.0.0.1:$api_port/api/health" >/dev/null; then break; fi
       sleep 1
     done
     cd "$app"
