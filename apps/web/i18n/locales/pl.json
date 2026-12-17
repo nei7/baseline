@@ -747,6 +747,49 @@
       "startingPoint": "Traktuj wynik jak punkt startu. Po 2–3 tygodniach zapisywania porównaj go z trendem wagi i popraw."
     }
   },
+  "nutrients": {
+    "title": "Witaminy i minerały",
+    "lead": "Co średnio wnosi jeden dzień, obok ilości, która wystarcza zdrowym dorosłym.",
+    "week": "Ostatnie 7 dni",
+    "month": "Ostatnie 28 dni",
+    "empty": "Nie ma jeszcze zapisanego jedzenia z tych dni.",
+    "basis": "Średnia z {n} dnia. Znamy skład {percent}% zapisanej energii. | Średnia z {n} dni. Znamy skład {percent}% zapisanej energii. | Średnia z {n} dni. Znamy skład {percent}% zapisanej energii.",
+    "partial": {
+      "title": "Te liczby są zaniżone",
+      "body": "Szybkie wpisy i własne produkty z etykiety nie mają witamin. Im więcej produktów z listy, tym więcej mówi ta strona."
+    },
+    "groups": {
+      "low": "Tu jest najwięcej miejsca",
+      "enough": "Tu jest w porządku"
+    },
+    "ofReference": "{value} z {reference} {unit}",
+    "richIn": "Sporo mają: {foods}.",
+    "from": "Głównie: {foods}.",
+    "names": {
+      "vit_a": "Witamina A",
+      "vit_c": "Witamina C",
+      "vit_d": "Witamina D",
+      "vit_e": "Witamina E",
+      "vit_k": "Witamina K",
+      "b1": "Witamina B1 (tiamina)",
+      "b2": "Witamina B2 (ryboflawina)",
+      "b5": "Witamina B5 (kwas pantotenowy)",
+      "b6": "Witamina B6",
+      "folate": "Foliany",
+      "b12": "Witamina B12",
+      "ca": "Wapń",
+      "fe": "Żelazo",
+      "mg": "Magnez",
+      "p": "Fosfor",
+      "k": "Potas",
+      "zn": "Cynk",
+      "cu": "Miedź",
+      "mn": "Mangan",
+      "se": "Selen"
+    },
+    "honest": "To średnia z dziennika, nie badanie. Wartości odniesienia wystarczają prawie wszystkim zdrowym dorosłym, więc mniej nie znaczy niedobór. Niedobór stwierdza lekarz na podstawie badań, i z nim ustal suplementy.",
+    "notes": "Witamina D powstaje też w skórze na słońcu, a wartość EFSA zakłada, że prawie go nie ma. Żelazo dla kobiet przed menopauzą wynosi 16 mg, potem 11 mg; aplikacja przyjmuje granicę 51 lat. W ciąży i podczas karmienia wartości są inne. Niacyny nie porównujemy, bo organizm wytwarza ją też z białka."
+  },
   "meals": {
     "breakfast": "Śniadanie",
     "lunch": "Obiad",

@@ -216,6 +216,15 @@ async function removeEditing() {
           />
         </UCard>
 
+        <UButton
+          to="/nutrition/nutrients"
+          :label="t('nutrients.title')"
+          icon="i-lucide-citrus"
+          color="neutral"
+          variant="outline"
+          class="justify-self-start"
+        />
+
         <p class="text-xs text-muted">
           {{ t('nutrition.dataSource') }}
           <a
