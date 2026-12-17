@@ -22,6 +22,8 @@ dependencies:
   intl: ^0.20.2
   lucide_icons_flutter: ^4.0.5
   path: ^1.9.1
+  # Not used here directly. From 2.3 on it brings in native code (jni), which nothing of ours calls.
+  path_provider_android: ">=2.2.0 <2.3.0"
   sqflite: ^2.4.2+1
   timezone: ^0.11.2
   url_launcher: ^6.3.3
