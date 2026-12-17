@@ -19,6 +19,7 @@
     "training": "Trening",
     "nutrition": "Jedzenie",
     "mind": "Głowa",
+    "progress": "Postępy",
     "assistant": "Asystent",
     "settings": "Ustawienia",
     "help": "Pomoc w kryzysie",
@@ -116,7 +117,9 @@
     "hardOn": "Zwykły dzień",
     "hardTitle": "Dziś liczą się wersje minimum",
     "hardBody": "Jedno dotknięcie zalicza najmniejszą wersję nawyku. To też się liczy, tak samo jak pełna.",
-    "allHabits": "Wszystkie nawyki"
+    "allHabits": "Wszystkie nawyki",
+    "levelUp": "Poziom {level}",
+    "levelUpBody": "Uzbierało się z wielu małych rzeczy."
   },
   "sync": {
     "pending": "{n} zmiana czeka na połączenie | {n} zmiany czekają na połączenie | {n} zmian czeka na połączenie",
@@ -1170,7 +1173,86 @@
     "toNext": "{xp} XP do poziomu {level}",
     "total": "{xp} XP łącznie",
     "areasTitle": "Obszary",
-    "areaLevel": "poz. {level}"
+    "areaLevel": "poz. {level}",
+    "title": "Postępy",
+    "lead": "Liczy się to, że coś się dzieje. Przerwy niczego nie odbierają.",
+    "open": "Zobacz postępy",
+    "challenges": {
+      "title": "Wyzwania tego tygodnia",
+      "lead": "Trochę więcej niż Twoja średnia z ostatnich tygodni. Za każde 25 XP, a bez nich nic się nie dzieje.",
+      "kinds": {
+        "workouts": "{n} trening | {n} treningi | {n} treningów",
+        "food_days": "{n} dzień z zapisanym jedzeniem | {n} dni z zapisanym jedzeniem | {n} dni z zapisanym jedzeniem",
+        "checkins": "{n} check-in | {n} check-iny | {n} check-inów",
+        "journal_days": "{n} dzień z wpisem w dzienniku | {n} dni z wpisem w dzienniku | {n} dni z wpisem w dzienniku",
+        "habits": "{n} odhaczony nawyk | {n} odhaczone nawyki | {n} odhaczonych nawyków",
+        "tasks": "{n} zrobione zadanie | {n} zrobione zadania | {n} zrobionych zadań"
+      }
+    },
+    "goals": {
+      "title": "Cele",
+      "add": "Nowy cel",
+      "empty": "Ustaw cel wagi albo ciężaru w ćwiczeniu, a zobaczysz drogę do niego i to, dokąd prowadzi obecne tempo.",
+      "weight": "Masa ciała",
+      "lift": "Ćwiczenie",
+      "kind": "Rodzaj celu",
+      "edit": "Zmień cel: {name}",
+      "ofTarget": "kg, cel {target} kg",
+      "since": "Start: {start} kg, {date}",
+      "reached": "Cel osiągnięty.",
+      "tooEarly": "Za mało pomiarów, żeby powiedzieć coś o tempie.",
+      "noForecast": "Ostatnie tempo: {pace} kg na tydzień. Na razie nie prowadzi do celu.",
+      "forecast": "Ostatnie tempo: {pace} kg na tydzień. Gdyby się utrzymało, cel wypada {date}. Tempo zwykle się zmienia.",
+      "newTitle": "Nowy cel",
+      "editTitle": "Zmień cel",
+      "formLead": "Droga liczy się od miejsca, w którym jesteś dziś.",
+      "liftLead": "Liczy się szacowany ciężar na jedno powtórzenie, policzony z Twoich serii. To szacunek, nie próba maksymalna.",
+      "chooseLift": "Wybierz ćwiczenie",
+      "target": "Cel (kg)",
+      "needsLift": "Wybierz ćwiczenie.",
+      "needsTarget": "Podaj liczbę kilogramów.",
+      "underweight": "Ta waga jest poniżej granicy niedowagi według WHO dla Twojego wzrostu. Taki cel ustal z lekarzem.",
+      "nothingYet": {
+        "weight": "Najpierw zapisz swoją wagę w Trening → Ciało.",
+        "lift": "Najpierw zapisz trening z tym ćwiczeniem."
+      },
+      "remove": "Usuń cel"
+    },
+    "year": {
+      "title": "Ostatni rok",
+      "hint": "Dotknij dnia, żeby zobaczyć punkty.",
+      "day": "{date}: {xp} XP",
+      "summary": "Mapa ostatniego roku: {n} dzień z punktami | Mapa ostatniego roku: {n} dni z punktami | Mapa ostatniego roku: {n} dni z punktami",
+      "less": "mniej",
+      "more": "więcej",
+      "table": "To samo w liczbach",
+      "month": "Miesiąc",
+      "days": "Dni z punktami"
+    },
+    "achievements": {
+      "title": "Osiągnięcia",
+      "next": "{value} z {count} do kolejnego",
+      "names": {
+        "active_days": "Dni z aplikacją",
+        "comeback": "Powroty",
+        "workouts": "Treningi",
+        "food_days": "Zapisane jedzenie",
+        "checkins": "Check-iny",
+        "journal_days": "Dziennik",
+        "habit_days": "Jeden nawyk",
+        "tasks": "Zadania"
+      },
+      "counts": {
+        "active_days": "{n} dzień | {n} dni | {n} dni",
+        "comeback": "{n} powrót po przerwie | {n} powroty po przerwie | {n} powrotów po przerwie",
+        "workouts": "{n} trening | {n} treningi | {n} treningów",
+        "food_days": "{n} dzień | {n} dni | {n} dni",
+        "checkins": "{n} check-in | {n} check-iny | {n} check-inów",
+        "journal_days": "{n} dzień z wpisem | {n} dni z wpisem | {n} dni z wpisem",
+        "habit_days": "{n} dzień | {n} dni | {n} dni",
+        "tasks": "{n} zadanie | {n} zadania | {n} zadań"
+      }
+    }
   },
   "areas": {
     "strength": "Siła",
@@ -1192,6 +1274,35 @@
     "version": "Wersja {version}",
     "install": "Zainstaluj aplikację",
     "installHint": "Baseline zainstalowany na ekranie głównym otwiera się jak zwykła aplikacja i działa pewniej bez zasięgu."
+  },
+  "reminders": {
+    "title": "Przypomnienia",
+    "lead": "Przychodzą najwyżej raz dziennie i tylko wtedy, gdy jest o czym przypomnieć. Nie ma w nich niczego z Twoich danych.",
+    "noServer": "Ten serwer nie ma kluczy do powiadomień, więc przypomnienia są wyłączone.",
+    "kinds": {
+      "plan": {
+        "name": "Plan dnia",
+        "when": "Gdy w planie na dziś coś jest."
+      },
+      "workout": {
+        "name": "Trening",
+        "when": "W dni z treningiem w planie."
+      },
+      "checkin": {
+        "name": "Check-in",
+        "when": "Gdy dziś jeszcze go nie było."
+      }
+    },
+    "hour": "Godzina: {name}",
+    "here": "To urządzenie dostaje powiadomienia.",
+    "notHere": "To urządzenie nie dostaje jeszcze powiadomień.",
+    "switchOn": "Włącz tutaj",
+    "switchOff": "Wyłącz tutaj",
+    "test": "Wyślij próbne",
+    "denied": "Przeglądarka nie pozwala na powiadomienia",
+    "deniedBody": "Możesz to zmienić w ustawieniach przeglądarki albo telefonu.",
+    "unsupported": "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie działają po dodaniu aplikacji do ekranu głównego.",
+    "failed": "Powiadomienie nie poszło. Spróbuj ponownie za chwilę."
   },
   "invites": {
     "title": "Zaproszenia",

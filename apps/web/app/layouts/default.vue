@@ -18,6 +18,7 @@ const links = computed(() => ({
   training: { label: t('nav.training'), icon: 'i-lucide-dumbbell', to: '/training' },
   nutrition: { label: t('nav.nutrition'), icon: 'i-lucide-utensils', to: '/nutrition' },
   mind: { label: t('nav.mind'), icon: 'i-lucide-brain', to: '/mind' },
+  progress: { label: t('nav.progress'), icon: 'i-lucide-chart-no-axes-column', to: '/progress' },
   assistant: { label: t('nav.assistant'), icon: 'i-lucide-sparkles', to: '/assistant' },
   settings: { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }
 }))
@@ -28,7 +29,7 @@ const links = computed(() => ({
  */
 const modules = computed(() => [links.value.today, links.value.plan, links.value.training, links.value.nutrition, links.value.mind])
 /** The sidebar of a wide screen has room for everything. */
-const items = computed(() => [links.value.today, links.value.plan, links.value.habits, links.value.training, links.value.nutrition, links.value.mind, ...(assistant.state?.available ? [links.value.assistant] : []), links.value.settings])
+const items = computed(() => [links.value.today, links.value.plan, links.value.habits, links.value.training, links.value.nutrition, links.value.mind, links.value.progress, ...(assistant.state?.available ? [links.value.assistant] : []), links.value.settings])
 
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
 </script>

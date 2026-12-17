@@ -54,6 +54,15 @@ watch(
     store.lastGain = 0
   }
 )
+
+watch(
+  () => store.levelUp,
+  (level) => {
+    if (level === null) return
+    toast.add({ title: t('today.levelUp', { level }), description: t('today.levelUpBody'), icon: 'i-lucide-party-popper', actions: [{ label: t('progress.open'), color: 'neutral', variant: 'outline', onClick: () => void navigateTo('/progress') }] })
+    store.levelUp = null
+  }
+)
 </script>
 
 <template>
@@ -196,7 +205,10 @@ watch(
 
       <NutritionTodayCard />
 
-      <LevelCard :progress="day.progress" />
+      <LevelCard
+        :progress="day.progress"
+        link
+      />
     </template>
 
     <UAlert

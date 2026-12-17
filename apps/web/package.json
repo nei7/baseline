@@ -6,7 +6,7 @@
   "description": "Baseline web app: Nuxt as a client-rendered, installable app that talks to the API on its own origin",
   "scripts": {
     "dev": "nuxt dev",
-    "build": "nuxt generate",
+    "build": "nuxt generate && node scripts/add-push-to-worker.mjs",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "icons": "node scripts/generate-icons.mjs",

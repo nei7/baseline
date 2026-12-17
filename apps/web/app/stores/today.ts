@@ -15,6 +15,8 @@ export const useTodayStore = defineStore('today', () => {
   const errorKey = ref<string | null>(null)
   /** Points earned by the last change, for a brief "+10 XP". */
   const lastGain = ref(0)
+  /** A level just reached, until the screen has said so. */
+  const levelUp = ref<number | null>(null)
   /** Counts changes that could not be stored at all; the screen tells the person each time it grows. */
   const failed = ref(0)
 
@@ -49,8 +51,10 @@ export const useTodayStore = defineStore('today', () => {
       // and the load that follows the new change will bring the right one.
       if (outbox.pending.value > 0 && day.value) return
       const before = day.value?.progress.overall.xp
+      const levelBefore = day.value?.progress.overall.level
       day.value = fresh
       if (before !== undefined && fresh.progress.overall.xp > before) lastGain.value = fresh.progress.overall.xp - before
+      if (levelBefore !== undefined && fresh.progress.overall.level > levelBefore) levelUp.value = fresh.progress.overall.level
       await keep(fresh)
     } catch (error) {
       const local = db()
@@ -119,7 +123,8 @@ export const useTodayStore = defineStore('today', () => {
     day.value = null
     errorKey.value = null
     lastGain.value = 0
+    levelUp.value = null
   }
 
-  return { day, loading, errorKey, lastGain, failed, currentDate, load, logHabit, clearHabitLog, saveCheckin, setMode, reset }
+  return { day, loading, errorKey, lastGain, levelUp, failed, currentDate, load, logHabit, clearHabitLog, saveCheckin, setMode, reset }
 })

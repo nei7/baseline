@@ -5,7 +5,11 @@ import type { Progress } from '@baseline/shared'
  * The level and the four areas. One big number, one meter under it, then a list of meters with
  * aligned bars. Colour only fills the bars; names and numbers stay in the text colours.
  */
-const props = defineProps<{ progress: Progress }>()
+const props = defineProps<{
+  progress: Progress
+  /** Offer the way to the progress screen. */
+  link?: boolean
+}>()
 
 const { t } = useI18n()
 
@@ -87,5 +91,14 @@ const track = (color: string) => `color-mix(in oklab, ${color} 22%, transparent)
         </span>
       </li>
     </ul>
+    <UButton
+      v-if="link"
+      to="/progress"
+      :label="t('progress.open')"
+      color="neutral"
+      variant="link"
+      size="sm"
+      class="mt-3 -ml-2.5"
+    />
   </UCard>
 </template>

@@ -31,6 +31,7 @@ const mind = useMindStore()
 const nutrition = useNutritionStore()
 const planner = usePlannerStore()
 const assistant = useAssistantStore()
+const progress = useProgressStore()
 /** Shown when changes are still waiting to be sent: logging out would lose them. */
 const confirmingSignOut = ref(false)
 
@@ -43,6 +44,8 @@ async function signOut(force = false) {
   signingOut.value = true
   try {
     const userId = session.me?.user.id
+    // Without a connection logging out fails anyway; with one, this browser stops getting reminders.
+    await forgetThisDevice().catch(() => undefined)
     await session.signOut()
     // Nothing of this person stays on the device for whoever logs in next.
     today.reset()
@@ -51,6 +54,7 @@ async function signOut(force = false) {
     nutrition.reset()
     planner.reset()
     assistant.reset()
+    progress.reset()
     useRestTimer().stop()
     if (userId) await deleteLocalDb(userId)
     await navigateTo('/login', { replace: true })
@@ -102,6 +106,8 @@ const version = useRuntimeConfig().public.version
           />
         </div>
       </UCard>
+
+      <RemindersCard />
 
       <InvitesCard />
 
