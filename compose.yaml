@@ -3,7 +3,7 @@
 #
 #   PUBLIC_URL           the address people open, e.g. https://baseline.example.com
 #   BETTER_AUTH_SECRET   openssl rand -base64 32
-#   POSTGRES_PASSWORD    openssl rand -base64 24
+#   POSTGRES_PASSWORD    openssl rand -hex 24 (not base64: it becomes part of an address, where / breaks it)
 #
 # After the first deployment create the first account inside the app container:
 #   node_modules/.bin/tsx scripts/create-user.ts

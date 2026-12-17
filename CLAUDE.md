@@ -12,6 +12,7 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 
 - NixOS: `node`, `pnpm`, `postgres` i przeglądarki Playwright pochodzą z dev-shella. Polecenia uruchamiaj przez `nix develop -c pnpm …` (albo w powłoce z direnv).
 - Baza do pracy: `pnpm db:up` (klaster w `.data/postgres`, bez Dockera), pierwsze konto: `pnpm user:create`, start: `pnpm dev`.
+- Całość w Dockerze, jak na serwerze: `pnpm docker:up` (http://localhost:8080, własna baza na wolumenie, sekrety w `.env.docker`). Kontenery działają z `NODE_ENV=production`, więc zmiany w logowaniu i limitach sprawdzaj także tam.
 - Przed zakończeniem pracy: `pnpm check` (typy, lint, testy, zgodność kontraktu). Po zmianach w interfejsie także `pnpm e2e`.
 - Nie otwieraj plików `.env`. Sekrety istnieją tylko tam.
 

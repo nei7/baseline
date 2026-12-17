@@ -64,6 +64,25 @@ Dokumentacja API: <http://localhost:8787/api/docs>.
 
 Na telefonie funkcje PWA (instalacja, aparat, blokada wygaszania ekranu) wymagają HTTPS, więc do testów na urządzeniu potrzebny jest tunel albo wdrożenie.
 
+## Uruchomienie w Dockerze
+
+Te same obrazy i ten sam `compose.yaml` co na serwerze, na własnym komputerze:
+
+```sh
+pnpm docker:up          # buduje obrazy, uruchamia aplikację, bazę i kopie; http://localhost:8080
+pnpm docker:user        # pierwsze konto
+pnpm docker:down        # zatrzymuje kontenery, dane zostają na wolumenach
+scripts/docker.sh ps    # każde inne polecenie trafia do docker compose (logs -f app, exec …)
+```
+
+Jeśli na komputerze nie działa żaden Docker, skrypt uruchamia go w trybie rootless jako usługę użytkownika: bez `sudo` i bez zmian w systemie, z danymi w `~/.local/share/docker`. Działa do wylogowania, a po nim wystarczy znowu `pnpm docker:up`. Na stałe włącza go w konfiguracji NixOS:
+
+```nix
+virtualisation.docker.rootless = { enable = true; setSocketVariable = true; };
+```
+
+Hasło bazy i sekret sesji powstają przy pierwszym uruchomieniu w `.env.docker` (poza gitem). Nie usuwaj tego pliku, dopóki potrzebujesz danych: baza zna tylko to hasło. Klucze asystenta i powiadomień są brane z `.env`, jeśli istnieje. To osobna baza niż ta z `pnpm db:up`. Inny port: `BASELINE_PORT=9000 pnpm docker:up`.
+
 ## Polecenia
 
 | Polecenie | Co robi |
@@ -100,13 +119,13 @@ Bez kluczy przypomnienia są wyłączone. `pnpm push:keys` drukuje parę kluczy 
 
 ## Wdrożenie
 
-`compose.yaml` jest przygotowany jako zasób „Docker Compose" w Coolify: usługa `app` (API i aplikacja na porcie 8787), `postgres` oraz `backup`. Wymagane zmienne: `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`. Serwer sam stosuje migracje przy starcie. Pierwsze konto tworzy się w kontenerze `app`:
+`compose.yaml` jest przygotowany jako zasób „Docker Compose" w Coolify: usługa `app` (API i aplikacja na porcie 8787), `postgres` oraz `backup`. Wymagane zmienne: `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`. Hasło bazy zrób poleceniem `openssl rand -hex 24`: staje się częścią adresu, a znaki `/` i `+` by go zepsuły. Serwer sam stosuje migracje przy starcie. Pierwsze konto tworzy się w kontenerze `app`:
 
 ```sh
 node_modules/.bin/tsx scripts/create-user.ts
 ```
 
-Obrazy nie były jeszcze budowane na tej maszynie (brak Dockera). Ta sama topologia, czyli API serwujące zbudowaną aplikację, jest sprawdzana przez testy end-to-end, a skrypty kopii przez testy API, także pod powłoką i narzędziami BusyBox, których używa obraz Alpine.
+Obrazy zbudowano i sprawdzono lokalnie 2026-12-17: scenariusze end-to-end (bez asystenta i powiadomień, które wymagają kluczy), ponowne uruchomienie z zachowaniem danych oraz kopia i odtworzenie według instrukcji niżej. Samego wdrożenia w Coolify jeszcze nie było. Na co dzień tę samą topologię, czyli API serwujące zbudowaną aplikację, sprawdza `pnpm e2e`.
 
 ## Kopie zapasowe
 
