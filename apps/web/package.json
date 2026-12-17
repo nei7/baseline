@@ -10,10 +10,11 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "icons": "node scripts/generate-icons.mjs",
+    "export:mobile": "tsx scripts/export-mobile.ts",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && tsx scripts/export-mobile.ts --check"
   },
   "dependencies": {
     "@baseline/api-client": "workspace:*",
@@ -36,6 +37,7 @@
     "@nuxt/eslint": "^1.17.0",
     "eslint": "^10.17.0",
     "eslint-plugin-better-tailwindcss": "^4.12.0",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.1"

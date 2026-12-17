@@ -1,0 +1,1601 @@
+{
+  "app": {
+    "name": "Baseline",
+    "tagline": "Twój punkt wyjścia. Każdego dnia."
+  },
+  "common": {
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "copied": "Skopiowano",
+    "retry": "Spróbuj ponownie",
+    "loading": "Wczytuję…",
+    "optional": "opcjonalnie"
+  },
+  "nav": {
+    "today": "Dziś",
+    "plan": "Plan",
+    "habits": "Nawyki",
+    "training": "Trening",
+    "nutrition": "Jedzenie",
+    "mind": "Głowa",
+    "progress": "Postępy",
+    "assistant": "Asystent",
+    "settings": "Ustawienia",
+    "help": "Pomoc w kryzysie",
+    "helpShort": "Pomoc",
+    "signOut": "Wyloguj się",
+    "main": "Główna nawigacja"
+  },
+  "errors": {
+    "validation_error": "Sprawdź zaznaczone pola i spróbuj jeszcze raz.",
+    "unauthorized": "Sesja wygasła. Zaloguj się ponownie.",
+    "forbidden": "Nie masz do tego dostępu.",
+    "not_found": "Nie ma tu tego, czego szukasz.",
+    "conflict": "Ta zmiana koliduje z obecnym stanem. Odśwież stronę i spróbuj ponownie.",
+    "rate_limited": "Za dużo prób. Odczekaj chwilę i spróbuj ponownie.",
+    "budget_exceeded": "Budżet asystenta na ten miesiąc jest wykorzystany.",
+    "unavailable": "Usługa jest chwilowo niedostępna. Spróbuj za moment.",
+    "internal_error": "Coś poszło nie tak po naszej stronie. Spróbuj ponownie.",
+    "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
+    "unknown": "Coś poszło nie tak. Spróbuj ponownie.",
+    "pageTitle": "Coś poszło nie tak",
+    "offlineTitle": "Brak połączenia",
+    "offlineBody": "Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj ponownie.",
+    "notFoundTitle": "Nie ma takiej strony",
+    "notFoundBody": "Ten adres nie prowadzi do niczego w Baseline.",
+    "goHome": "Wróć na początek"
+  },
+  "auth": {
+    "login": {
+      "title": "Zaloguj się",
+      "subtitle": "Wróć do swojego dnia.",
+      "email": "E-mail",
+      "password": "Hasło",
+      "submit": "Zaloguj się",
+      "invalid": "Nieprawidłowy e-mail lub hasło.",
+      "noAccount": "Baseline działa na zaproszenia. Jeśli nie masz konta, poproś o link osobę, która już z niego korzysta."
+    },
+    "register": {
+      "title": "Załóż konto",
+      "subtitle": "Masz zaproszenie. Zostało kilka pól.",
+      "name": "Imię",
+      "nameHint": "Tak będziemy się do Ciebie zwracać.",
+      "email": "E-mail",
+      "emailLocked": "To zaproszenie jest przypisane do tego adresu.",
+      "password": "Hasło",
+      "passwordHint": "Co najmniej {min} znaków.",
+      "submit": "Załóż konto",
+      "checking": "Sprawdzam zaproszenie…",
+      "invalidTitle": "To zaproszenie nie działa",
+      "invalidBody": "Link mógł wygasnąć albo został już użyty. Poproś o nowy.",
+      "missingTitle": "Potrzebujesz zaproszenia",
+      "missingBody": "Konto w Baseline można założyć tylko z linku od osoby, która już z niego korzysta.",
+      "toLogin": "Mam już konto",
+      "emailTaken": "Konto z tym adresem już istnieje. Zaloguj się.",
+      "inviteRefused": "Zaproszenie nie zostało przyjęte. Sprawdź, czy podajesz adres, dla którego je wystawiono.",
+      "passwordTooShort": "Hasło jest za krótkie. Potrzeba co najmniej {min} znaków."
+    }
+  },
+  "onboarding": {
+    "title": "Ustawmy podstawy",
+    "subtitle": "To zajmie minutę. Wszystko zmienisz później w ustawieniach.",
+    "submit": "Zaczynamy",
+    "done": "Gotowe. Pierwsze punkty masz już na koncie."
+  },
+  "profile": {
+    "displayName": "Imię",
+    "displayNameHint": "Tak będziemy się do Ciebie zwracać.",
+    "timeZone": "Strefa czasowa",
+    "timeZoneHint": "Według niej liczymy, który dzień jest dziś.",
+    "dayStartHour": "Początek doby",
+    "dayStartHourHint": "Jeśli chodzisz spać po północy, ustaw późniejszą godzinę. Wpis z 1:30 trafi wtedy do poprzedniego dnia.",
+    "dayStartOption": "{hour}:00",
+    "body": "O Tobie",
+    "bodyHint": "Potrzebne dopiero do wyliczenia zapotrzebowania. Możesz uzupełnić później.",
+    "sex": "Płeć",
+    "sexFemale": "Kobieta",
+    "sexMale": "Mężczyzna",
+    "sexUnset": "Nie podaję",
+    "birthDate": "Data urodzenia",
+    "heightCm": "Wzrost",
+    "heightUnit": "cm",
+    "saved": "Zapisano profil."
+  },
+  "today": {
+    "title": "Dziś",
+    "morning": "Dzień dobry, {name}",
+    "afternoon": "Cześć, {name}",
+    "evening": "Dobry wieczór, {name}",
+    "night": "Jeszcze nie śpisz, {name}?",
+    "habits": "Nawyki na dziś",
+    "habitsKept": "{kept} z {all}",
+    "notDue": "Nie na dziś, ale można",
+    "noHabits": "Nie masz jeszcze żadnego nawyku. Zacznij od jednego, małego. Biblioteka podpowie, co ma oparcie w badaniach.",
+    "xpGained": "+{xp} XP",
+    "hardOff": "Dziś jest ciężko",
+    "hardOn": "Zwykły dzień",
+    "hardTitle": "Dziś liczą się wersje minimum",
+    "hardBody": "Jedno dotknięcie zalicza najmniejszą wersję nawyku. To też się liczy, tak samo jak pełna.",
+    "allHabits": "Wszystkie nawyki",
+    "levelUp": "Poziom {level}",
+    "levelUpBody": "Uzbierało się z wielu małych rzeczy."
+  },
+  "sync": {
+    "pending": "{n} zmiana czeka na połączenie | {n} zmiany czekają na połączenie | {n} zmian czeka na połączenie",
+    "pendingBody": "Są zapisane na tym urządzeniu i wyślą się same, gdy wróci internet.",
+    "rejected": "Serwer nie przyjął {n} zmiany | Serwer nie przyjął {n} zmian | Serwer nie przyjął {n} zmian",
+    "rejectedBody": "Najpewniej dotyczyły czegoś, co w międzyczasie zostało usunięte. Ekran pokazuje już stan z serwera.",
+    "failed": "Nie udało się zapisać zmiany",
+    "failedBody": "Nic nie zostało zmienione. Spróbuj jeszcze raz."
+  },
+  "checkin": {
+    "question": "Jak się dziś czujesz?",
+    "done": "Dzisiejszy check-in",
+    "details": "Szczegóły",
+    "mood": "Nastrój",
+    "moods": {
+      "1": "Bardzo źle",
+      "2": "Źle",
+      "3": "Tak sobie",
+      "4": "Dobrze",
+      "5": "Bardzo dobrze"
+    },
+    "energy": "Energia",
+    "energyLow": "brak sił",
+    "energyHigh": "pełnia sił",
+    "stress": "Napięcie",
+    "stressLow": "spokój",
+    "stressHigh": "przytłoczenie",
+    "sleepHours": "Sen ostatniej nocy",
+    "sleepInvalid": "Podaj liczbę godzin od 0 do 24.",
+    "hours": "godz.",
+    "sleepQuality": "Jakość snu",
+    "sleepLow": "fatalna",
+    "sleepHigh": "świetna",
+    "note": "Notatka",
+    "skipDetails": "Nie teraz"
+  },
+  "habits": {
+    "title": "Nawyki",
+    "lead": "Mało, regularnie i z planem. Jeden opuszczony dzień niczego nie przekreśla.",
+    "add": "Dodaj nawyk",
+    "empty": "Nie masz jeszcze żadnego nawyku.",
+    "fromLibrary": "Wybierz z biblioteki",
+    "own": "Własny nawyk",
+    "archived": "Zarchiwizowane",
+    "newTitle": "Nowy nawyk",
+    "newLead": "Zacznij od wersji tak małej, że trudno jej nie zrobić.",
+    "newFromTemplate": "Pola są wypełnione propozycją z biblioteki. Dopasuj je do siebie.",
+    "create": "Dodaj nawyk",
+    "created": "Nawyk dodany.",
+    "saved": "Zapisano zmiany.",
+    "archive": "Archiwizuj",
+    "restore": "Przywróć",
+    "archivedDone": "Nawyk trafił do archiwum.",
+    "restored": "Nawyk przywrócony.",
+    "archivedNote": "Ten nawyk jest w archiwum i nie pojawia się na ekranie Dziś.",
+    "delete": "Usuń",
+    "deleteTitle": "Usunąć „{name}”?",
+    "deleteBody": "Nawyk zniknie ze wszystkich list. Punkty, które już dzięki niemu masz, zostają. Jeśli chcesz tylko zrobić przerwę, wybierz archiwum.",
+    "deleted": "Nawyk usunięty.",
+    "edit": "Zmień",
+    "editNote": "Zmiana harmonogramu albo celu obowiązuje od dziś. Wcześniejsze dni zostają ocenione po staremu.",
+    "settings": "Ustawienia nawyku",
+    "why": "Dlaczego warto",
+    "consistency": "Spójność",
+    "streak": "Seria",
+    "kept30": "Ostatnie 30 dni",
+    "unitDays": "dzień | dni | dni",
+    "unitWeeks": "tydzień | tygodnie | tygodni",
+    "statsNote": "Spójność to zaliczone dni wśród oczekiwanych z ostatnich 30. Serii nie przerywa jeden opuszczony dzień, przerywają ją dopiero dwa z rzędu.",
+    "last12Weeks": "Ostatnie 12 tygodni",
+    "streakDays": "{n} dzień z rzędu | {n} dni z rzędu | {n} dni z rzędu",
+    "streakWeeks": "{n} tydzień z rzędu | {n} tygodnie z rzędu | {n} tygodni z rzędu",
+    "status": {
+      "done": "zaliczone",
+      "minimal": "wersja minimum",
+      "partial": "częściowo",
+      "missed": "ponad limit",
+      "skipped": "zaplanowana przerwa",
+      "none": "brak wpisu"
+    },
+    "kinds": {
+      "boolean": "Tak / nie",
+      "quantity": "Ilość do osiągnięcia",
+      "duration": "Czas do osiągnięcia",
+      "limit": "Limit, którego nie przekraczam"
+    },
+    "schedules": {
+      "daily": "Codziennie",
+      "weekdays": "W wybrane dni tygodnia",
+      "timesPerWeek": "Kilka razy w tygodniu"
+    },
+    "row": {
+      "skipped": "Zaplanowana przerwa",
+      "minimal": "Minimum: {label}",
+      "doMinimal": "Zalicz wersję minimum",
+      "skip": "Dziś przerwa",
+      "undo": "Cofnij dzisiejszy wpis",
+      "details": "Szczegóły i historia",
+      "keepNamed": "Zalicz: {name}",
+      "undoNamed": "Cofnij: {name}",
+      "less": "Mniej: {name}",
+      "more": "Więcej: {name}",
+      "menu": "Więcej opcji: {name}",
+      "autoKept": "Zaliczone automatycznie",
+      "autoKeptNamed": "Zaliczone automatycznie: {name}"
+    },
+    "form": {
+      "name": "Nazwa",
+      "namePlaceholder": "np. Spacer po obiedzie",
+      "nameRequired": "Nazwij ten nawyk.",
+      "kind": "Jak go liczyć",
+      "kindLocked": "Sposobu liczenia nie da się zmienić po utworzeniu.",
+      "area": "Obszar",
+      "target": "Cel na dzień",
+      "limit": "Najwyżej",
+      "unit": "Jednostka",
+      "unitPlaceholder": "np. l, min, stron",
+      "unitRequired": "Podaj, w czym to liczysz.",
+      "minutes": "min",
+      "minimalTarget": "Minimum",
+      "targetInvalid": "Podaj liczbę większą od zera.",
+      "minimalTargetInvalid": "Minimum musi być większe od zera i mniejsze od celu.",
+      "schedule": "Jak często",
+      "days": "Dni",
+      "daysRequired": "Wybierz co najmniej jeden dzień.",
+      "times": "Ile razy w tygodniu",
+      "timesOption": "{n} raz w tygodniu | {n} razy w tygodniu | {n} razy w tygodniu",
+      "plan": "Plan",
+      "planHint": "Nawyk przyjmuje się łatwiej, gdy wiadomo, po czym i gdzie się dzieje, i gdy ma wersję na słabszy dzień.",
+      "cue": "Po czym i gdzie",
+      "cueHelp": "Na przykład: „Po porannej kawie, w kuchni”.",
+      "cueExample": "Na przykład: „{example}”.",
+      "minimalLabel": "Wersja minimum",
+      "minimalLabelHelp": "Co zrobisz w dzień, w którym nie masz siły na całość? Dwie minuty wystarczą.",
+      "auto": "Zaliczaj automatycznie",
+      "autoHelp": "Nawyk zaliczy się sam z tego, co już zapisujesz. To, co zaznaczysz ręcznie, zawsze ma pierwszeństwo.",
+      "sleepHours": "Co najmniej godzin",
+      "sleepHoursInvalid": "Podaj liczbę godzin od 1 do 14."
+    },
+    "auto": {
+      "none": "Nie, zaznaczam ręcznie",
+      "workout": "Po ukończonym treningu",
+      "sleep": "Gdy sen z check-inu jest dość długi",
+      "journal": "Gdy w dzienniku jest wpis"
+    }
+  },
+  "library": {
+    "title": "Biblioteka nawyków",
+    "lead": "Nawyki, za którymi stoją badania. Przy każdym piszemy też, czego badania nie pokazują.",
+    "howTitle": "Jak przyjmuje się nawyk",
+    "how1": "Nawyk automatyzuje się przez powtarzanie w tych samych okolicznościach. W badaniu trwało to od kilku tygodni do wielu miesięcy, zależnie od osoby i czynności.",
+    "how2": "Jeden opuszczony dzień nie cofał tego procesu. Dlatego liczymy spójność z 30 dni, a nie tylko serię.",
+    "how3": "Widok zerwanej serii zniechęca do dalszych prób. Stąd wersja minimum, zaplanowane przerwy i seria, której nie przerywa pojedynczy dzień.",
+    "add": "Dodaj",
+    "taken": "Masz już ten nawyk",
+    "verified": "Źródła sprawdzone {date}. Biblioteka nie zastępuje porady lekarza ani terapeuty."
+  },
+  "evidence": {
+    "A": {
+      "label": "Dowody: mocne",
+      "description": "Metaanalizy badań z randomizacją wskazują w tym samym kierunku."
+    },
+    "B": {
+      "label": "Dowody: umiarkowane",
+      "description": "Są badania z randomizacją, ale nieliczne, pośrednie albo o niskiej pewności."
+    },
+    "C": {
+      "label": "Dowody: słabe",
+      "description": "Małe albo niejednoznaczne badania. Warto spróbować, ale bez dużych oczekiwań."
+    }
+  },
+  "training": {
+    "title": "Trening",
+    "lead": "Plan, serie i ciężary. Działa też bez zasięgu.",
+    "inProgress": "Trening w toku",
+    "continue": "Wróć do treningu",
+    "next": "Następny trening · {program}",
+    "start": "Zacznij",
+    "freeWorkout": "Trening bez planu",
+    "noProgramTitle": "Nie masz jeszcze planu",
+    "noProgramBody": "Wybierz gotowy plan albo ułóż własny. Możesz też po prostu zacząć trening i dodawać ćwiczenia po kolei.",
+    "choosePlan": "Wybierz plan",
+    "recent": "Ostatnie treningi",
+    "allHistory": "Cała historia",
+    "setsAndVolume": "serie: {sets} · {volume} kg",
+    "backToTraining": "Do treningu",
+    "links": {
+      "label": "Więcej w treningu",
+      "programs": "Plany",
+      "exercises": "Ćwiczenia",
+      "history": "Historia",
+      "body": "Pomiary ciała"
+    },
+    "week": {
+      "title": "Ten tydzień",
+      "workouts": "{n} trening | {n} treningi | {n} treningów",
+      "hardSets": "{n} ciężka seria | {n} ciężkie serie | {n} ciężkich serii",
+      "setsOf": "{muscle}: {n}",
+      "note": "Liczymy serie, w których do końca sił zostawały najwyżej 4 powtórzenia, bez rozgrzewkowych. Partia, która w ćwiczeniu tylko pomaga, dostaje pół serii. To umowna miara, nie pomiar."
+    },
+    "today": {
+      "inProgress": "W toku: {name}",
+      "done": "Zrobione dziś: {name}",
+      "next": "Następny: {name}",
+      "open": "Otwórz"
+    },
+    "rest": {
+      "label": "Przerwa",
+      "less": "−15 s",
+      "lessLabel": "Skróć przerwę o 15 sekund",
+      "more": "+15 s",
+      "moreLabel": "Wydłuż przerwę o 15 sekund",
+      "skip": "Pomiń",
+      "over": "Przerwa skończona. Następna seria."
+    },
+    "aim": {
+      "firstTime": "Pierwszy raz: dobierz ciężar, z którym zrobisz {min}–{max} powtórzeń.",
+      "firstTimeBodyweight": "Pierwszy raz: celuj w {min}–{max} powtórzeń w serii.",
+      "seconds": "Cel: {min}–{max} s w każdej serii.",
+      "increase": "Dziś: {target} powt. Ostatnio każda seria doszła do {max}, więc ciężar idzie w górę.",
+      "addReps": "Dziś: {target} powt. w każdej serii.",
+      "spare": "Dziś: {target} powt. Ostatnio w każdej serii zostawał zapas większy niż w planie, więc ciężar idzie w górę.",
+      "afterLighter": "Dziś: {target} powt. Po lżejszej sesji wracasz do poprzedniego ciężaru.",
+      "repeat": "Dziś: {target} powt., jak ostatnio."
+    },
+    "stall": {
+      "title": "Wynik stoi w miejscu",
+      "body": "Od {date} ({n} sesja) nie przybyło tu ani ciężaru, ani powtórzeń. Tak bywa w każdym treningu. Oto, co można sprawdzić albo wypróbować: | Od {date} ({n} sesje) nie przybyło tu ani ciężaru, ani powtórzeń. Tak bywa w każdym treningu. Oto, co można sprawdzić albo wypróbować: | Od {date} ({n} sesji) nie przybyło tu ani ciężaru, ani powtórzeń. Tak bywa w każdym treningu. Oto, co można sprawdzić albo wypróbować:",
+      "idea": {
+        "recovery": "Sen i jedzenie: czy ostatnio było ich tyle, co zwykle?",
+        "step": "Mniejszy krok: jedno powtórzenie więcej w jednej serii to też krok naprzód, a ciężar może rosnąć o 1,25 kg.",
+        "lighter": "Lżejsza sesja: około 10% mniej ciężaru, a następnym razem powrót do poprzedniego. Podpowiemy ją w treningu z planu.",
+        "change": "Zmiana na kilka tygodni: inny zakres powtórzeń albo podobne ćwiczenie."
+      },
+      "evidence": "Co o tym wiadomo",
+      "evidenceBody": "Niewiele. Lżejsze okresy poleca wielu trenerów, ale to ich doświadczenie, a nie wynik badań. W jednym badaniu 39 osób trenowało w dwóch grupach przez 9 tygodni, a jedna z grup miała w środku tydzień pełnej przerwy. Mięśnie rosły tak samo, a siła nóg poprawiła się mniej niż u osób bez przerwy. Dlatego to propozycja, a nie zalecenie.",
+      "rule": "Zastój pokazujemy po co najmniej {sessions} sesjach i {weeks} tygodniach bez poprawy. Ta granica jest umowna.",
+      "hint": "Bez kroku naprzód od {date}. Jeśli chcesz, zrób dziś lżej.",
+      "lighten": "Lżej dziś: {target}"
+    },
+    "setType": {
+      "warmup": "Rozgrzewkowa",
+      "working": "Robocza",
+      "drop": "Drop set",
+      "amrap": "Do oporu (AMRAP)"
+    },
+    "setTypeShort": {
+      "warmup": "R",
+      "drop": "D",
+      "amrap": "M"
+    },
+    "tracking": {
+      "weight_reps": "Ciężar i powtórzenia",
+      "bodyweight_reps": "Masa ciała i powtórzenia",
+      "duration": "Czas"
+    },
+    "progression": {
+      "double": "Podwójna",
+      "linear": "Liniowa",
+      "none": "Wyłączona"
+    },
+    "progressionHelp": {
+      "double": "Zostajesz przy ciężarze, aż każda seria dojdzie do górnej granicy powtórzeń. Wtedy dokładasz i wracasz do dolnej.",
+      "linear": "Dokładasz za każdym razem, gdy każda seria miała co najmniej dolną granicę powtórzeń.",
+      "none": "Podpowiadamy tylko to, co było ostatnio."
+    },
+    "records": {
+      "weight": "największy ciężar: {value} kg (było {previous} kg)",
+      "e1rm": "szacowany 1RM: {value} kg (było {previous} kg)",
+      "volume": "objętość w sesji: {value} kg (było {previous} kg)",
+      "reps": "najwięcej powtórzeń w serii: {value} (było {previous})"
+    },
+    "workout": {
+      "last": "Ostatnio ({date}): {sets}",
+      "unknownExercise": "Ćwiczenie",
+      "kg": "kg",
+      "addedKg": "+ kg",
+      "reps": "powt.",
+      "rir": "RIR",
+      "seconds": "sekundy",
+      "weightOf": "Ciężar, seria {n}: {name}",
+      "repsOf": "Powtórzenia, seria {n}: {name}",
+      "rirOf": "Zapas powtórzeń, seria {n}: {name}",
+      "secondsOf": "Sekundy, seria {n}: {name}",
+      "doSet": "Zalicz serię {n}: {name}",
+      "undoSet": "Cofnij serię {n}: {name}",
+      "setMenu": "Rodzaj serii {n}: {name}",
+      "exerciseMenu": "Więcej opcji: {name}",
+      "exerciseHistory": "Historia ćwiczenia",
+      "swapExercise": "Zamień ćwiczenie",
+      "removeExercise": "Usuń ćwiczenie z treningu",
+      "removeSet": "Usuń serię",
+      "addSet": "Dodaj serię",
+      "addExercise": "Dodaj ćwiczenie",
+      "needReps": "Wpisz powtórzenia, żeby zaliczyć serię.",
+      "needWeightAndReps": "Wpisz ciężar i powtórzenia, żeby zaliczyć serię. Bez obciążenia wpisz 0.",
+      "needSeconds": "Wpisz czas, żeby zaliczyć serię.",
+      "empty": "Ten trening nie ma jeszcze ćwiczeń. Dodaj pierwsze.",
+      "elapsed": "Czas treningu",
+      "finish": "Zakończ",
+      "finishTitle": "Zakończyć trening?",
+      "finishEmpty": "Żadna seria nie jest zaliczona. Trening zapisze się pusty.",
+      "finishUndone": "{n} seria nie jest zaliczona i nie trafi do historii. | {n} serie nie są zaliczone i nie trafią do historii. | {n} serii nie jest zaliczonych i nie trafi do historii.",
+      "keepGoing": "Trenuję dalej",
+      "finishNow": "Zakończ trening",
+      "finishedLine": "{minutes} min · serie: {sets} · {volume} kg",
+      "menu": "Więcej opcji treningu",
+      "reopen": "Wznów trening",
+      "remove": "Usuń trening",
+      "removeTitle": "Usunąć ten trening?",
+      "removeBody": "Zniknie z historii razem z punktami, które dał. Tego nie da się cofnąć.",
+      "bodyweight": "Masa ciała (kg)",
+      "bodyweightHelp": "Potrzebna przy ćwiczeniach z ciężarem ciała.",
+      "note": "Notatka"
+    },
+    "summary": {
+      "title": "Trening zapisany",
+      "lead": "Każdy trening się liczy, niezależnie od liczb.",
+      "time": "Czas",
+      "minutes": "min",
+      "sets": "Serie",
+      "volume": "Objętość",
+      "records": "Nowy rekord | Nowe rekordy | Nowe rekordy",
+      "xp": "+{xp} XP za ukończony trening",
+      "waiting": "Trening czeka na połączenie. Wyśle się sam.",
+      "done": "Gotowe"
+    },
+    "picker": {
+      "title": "Wybierz ćwiczenie",
+      "lead": "Szukaj po polsku albo po angielsku.",
+      "search": "Szukaj ćwiczenia",
+      "muscle": "Partia",
+      "allMuscles": "Wszystkie partie",
+      "none": "Nic nie pasuje. Spróbuj innego słowa albo dodaj własne ćwiczenie.",
+      "own": "Własne ćwiczenie",
+      "ownBadge": "własne",
+      "ownTitle": "Własne ćwiczenie",
+      "ownLead": "Dla maszyny albo wariantu, którego nie ma na liście.",
+      "ownSave": "Dodaj ćwiczenie"
+    },
+    "exerciseForm": {
+      "name": "Nazwa",
+      "nameRequired": "Podaj nazwę ćwiczenia.",
+      "equipment": "Sprzęt",
+      "tracking": "Co zapisujesz w serii",
+      "trackingLocked": "Tego nie da się zmienić po dodaniu ćwiczenia.",
+      "primary": "Główna partia",
+      "secondary": "Partie pomocnicze",
+      "secondaryHelp": "W podsumowaniu tygodnia dostają pół serii."
+    },
+    "exercises": {
+      "title": "Ćwiczenia",
+      "lead": "Katalog i Twoje własne ćwiczenia.",
+      "allEquipment": "Każdy sprzęt",
+      "equipment": "Sprzęt",
+      "created": "Ćwiczenie dodane.",
+      "source": "Katalog pochodzi z otwartej bazy free-exercise-db. Najczęstsze ćwiczenia mają polskie nazwy, pozostałe angielskie."
+    },
+    "exercise": {
+      "bests": "Najlepsze wyniki",
+      "best": {
+        "weight": "Ciężar",
+        "e1rm": "Szacowany 1RM",
+        "volume": "Objętość sesji",
+        "reps": "Powtórzenia w serii"
+      },
+      "e1rm": "Szacowany 1RM",
+      "e1rmChart": "Szacowany 1RM w czasie",
+      "e1rmNote": "1RM to ciężar na jedno powtórzenie. Szacujemy go wzorem Epleya z najlepszej serii treningu: ciężar × (1 + powtórzenia / 30). To przybliżenie, tym mniej pewne, im więcej powtórzeń miała seria. Serii powyżej 12 powtórzeń nie liczymy.",
+      "reps": "Powtórzenia",
+      "repsChart": "Najwięcej powtórzeń w serii",
+      "repsNote": "Żeby liczyć też ciężar, wpisz masę ciała w treningu albo w pomiarach.",
+      "sessions": "Ostatnie sesje",
+      "noSessions": "To ćwiczenie nie ma jeszcze żadnej zapisanej sesji.",
+      "warmupsOnly": "Tylko serie rozgrzewkowe",
+      "edit": "Zmień",
+      "remove": "Usuń ćwiczenie",
+      "removeTitle": "Usunąć „{name}”?",
+      "removeBody": "Zniknie z list wyboru. Zapisane treningi zostają."
+    },
+    "programs": {
+      "title": "Plany treningowe",
+      "lead": "Jeden plan jest aktywny: z niego podpowiadamy następny trening.",
+      "empty": "Pusty plan",
+      "yours": "Twoje plany",
+      "active": "aktywny",
+      "ready": "Gotowe plany",
+      "readyLead": "Zwykłe, powszechnie używane układy. Każdą liczbę zmienisz po dodaniu.",
+      "use": "Użyj",
+      "useNamed": "Użyj planu: {name}",
+      "newTitle": "Nowy plan",
+      "newLead": "Ułóż dni i ćwiczenia po swojemu.",
+      "newFromTemplate": "Zacznij od gotowego układu i zmień, co chcesz.",
+      "create": "Dodaj plan",
+      "created": "Plan dodany.",
+      "saved": "Zapisano plan.",
+      "editLead": "Zmiany dotyczą przyszłych treningów. Zapisane treningi zostają bez zmian.",
+      "delete": "Usuń plan",
+      "deleteTitle": "Usunąć plan „{name}”?",
+      "deleteBody": "Treningi zrobione z tego planu zostają w historii.",
+      "notFound": "Nie ma takiego planu."
+    },
+    "programForm": {
+      "name": "Nazwa planu",
+      "nameRequired": "Podaj nazwę planu.",
+      "active": "Aktywny plan",
+      "activeHelp": "Z aktywnego planu podpowiadamy następny trening. Aktywny może być jeden.",
+      "day": "Dzień {n}",
+      "dayName": "Trening {n}",
+      "dayNameRequired": "Każdy dzień potrzebuje nazwy.",
+      "dayEmpty": "Każdy dzień potrzebuje przynajmniej jednego ćwiczenia.",
+      "removeDay": "Usuń dzień: {name}",
+      "weekdays": "Dni tygodnia (opcjonalnie)",
+      "addDay": "Dodaj dzień",
+      "editExercise": "Zmień ustawienia: {name}",
+      "moveUp": "Przesuń wyżej: {name}",
+      "moveDown": "Przesuń niżej: {name}",
+      "removeExercise": "Usuń z planu: {name}",
+      "restShort": "przerwa {time}",
+      "editLead": "Serie, zakres powtórzeń, przerwa i sposób dokładania ciężaru.",
+      "sets": "Serie",
+      "repsFrom": "Powt. od",
+      "repsTo": "Powt. do",
+      "secondsFrom": "Sekundy od",
+      "secondsTo": "Sekundy do",
+      "rest": "Przerwa",
+      "rir": "Zapas (RIR)",
+      "rirHelp": "Ile powtórzeń zostawiasz w zapasie.",
+      "progression": "Progresja",
+      "increment": "Dokładaj (kg)",
+      "note": "Notatka do ćwiczenia",
+      "editDone": "Gotowe"
+    },
+    "history": {
+      "title": "Historia treningów",
+      "lead": "Ostatnie 12 miesięcy.",
+      "empty": "Nie ma jeszcze żadnego treningu."
+    }
+  },
+  "muscles": {
+    "chest": "Klatka piersiowa",
+    "shoulders": "Barki",
+    "triceps": "Triceps",
+    "lats": "Najszersze grzbietu",
+    "middle_back": "Środek pleców",
+    "traps": "Kaptury",
+    "biceps": "Biceps",
+    "forearms": "Przedramiona",
+    "lower_back": "Dół pleców",
+    "abdominals": "Brzuch",
+    "glutes": "Pośladki",
+    "quadriceps": "Czworogłowe uda",
+    "hamstrings": "Dwugłowe uda",
+    "adductors": "Przywodziciele",
+    "abductors": "Odwodziciele",
+    "calves": "Łydki",
+    "neck": "Szyja"
+  },
+  "equipment": {
+    "barbell": "Sztanga",
+    "dumbbell": "Hantle",
+    "machine": "Maszyna",
+    "cable": "Wyciąg",
+    "bodyweight": "Masa ciała",
+    "kettlebell": "Kettlebell",
+    "ez_bar": "Sztanga łamana",
+    "bands": "Gumy",
+    "medicine_ball": "Piłka lekarska",
+    "exercise_ball": "Piłka gimnastyczna",
+    "foam_roll": "Wałek",
+    "other": "Inny"
+  },
+  "body": {
+    "title": "Pomiary ciała",
+    "lead": "Waga i obwody. Bez ocen, same liczby.",
+    "metric": "Co mierzysz",
+    "date": "Dzień",
+    "value": "Wartość ({unit})",
+    "metrics": {
+      "weight": "Waga",
+      "waist": "Talia",
+      "hips": "Biodra",
+      "chest": "Klatka piersiowa",
+      "thigh": "Udo",
+      "arm": "Ramię"
+    },
+    "invalid": "Wpisz wartość i dzień, który już był.",
+    "saved": "Zapisano.",
+    "empty": "Nie ma jeszcze pomiarów. Dodaj pierwszy powyżej.",
+    "weighing": "Pomiar",
+    "trend": "Trend",
+    "rate": "{value} kg na tydzień (z ostatnich {days} dni)",
+    "trendNote": "Trend to średnia, która wygładza skoki z dnia na dzień i pokazuje kierunek.",
+    "entries": "Pomiary",
+    "remove": "Usuń pomiar: {date}"
+  },
+  "chart": {
+    "summary": "{label}, od {from} do {to}",
+    "showTable": "Pokaż jako tabelę",
+    "hideTable": "Ukryj tabelę",
+    "date": "Dzień"
+  },
+  "nutrition": {
+    "title": "Jedzenie",
+    "energy": "Energia",
+    "ofKcal": "z {target} kcal",
+    "ofGrams": "{value} z {target} g",
+    "macros": {
+      "protein": "Białko",
+      "fat": "Tłuszcz",
+      "carbs": "Węglowodany"
+    },
+    "previousDay": "Poprzedni dzień",
+    "today": "Dziś",
+    "nextDay": "Następny dzień",
+    "targetsNote": "Cele to punkt odniesienia, nie ocena dnia.",
+    "noTargets": "Posiłki możesz zapisywać bez celów. Z celami widać, jak dzień ma się do Twoich potrzeb.",
+    "noTargetsThen": "Tego dnia nie było jeszcze celów.",
+    "changeTargets": "Zmień cele",
+    "setTargets": "Ustal cele",
+    "dataSource": "Wartości produktów z listy pochodzą stąd:",
+    "addTo": {
+      "breakfast": "Dodaj do śniadania",
+      "lunch": "Dodaj do obiadu",
+      "dinner": "Dodaj do kolacji",
+      "snack": "Dodaj przekąskę"
+    },
+    "entry": {
+      "open": "{name}: zmień ilość albo usuń",
+      "macros": "B {protein} g · T {fat} g · W {carbs} g",
+      "lead": "Zmień ilość albo usuń wpis.",
+      "remove": "Usuń wpis"
+    },
+    "add": {
+      "lead": "Znajdź produkt, wpisz same liczby albo dodaj własny produkt z etykiety.",
+      "amountTitle": "Ile tego było?",
+      "amountLead": "Podaj ilość w gramach. Wartości przeliczą się same.",
+      "search": "Szukaj produktu",
+      "offline": "Brak połączenia. Pokazuję tylko to, co ostatnio zapisujesz.",
+      "recent": "Ostatnio zapisywane",
+      "per100": "{kcal} kcal i {protein} g białka w 100 g",
+      "lastTime": "ostatnio {grams} g",
+      "empty": "Wpisz nazwę, na przykład „jajko” albo „ryż”.",
+      "none": "Nic nie pasuje. Spróbuj krótszej nazwy albo dodaj własny produkt.",
+      "grams": "Ilość (g)",
+      "serving": "{label} · {grams} g",
+      "portion": "{kcal} kcal · białko {protein} g · tłuszcz {fat} g · węglowodany {carbs} g",
+      "back": "Wróć",
+      "confirm": "Dodaj"
+    },
+    "quick": {
+      "title": "Szybki wpis",
+      "lead": "Gdy nie chcesz szukać: wpisz, ile to mniej więcej było.",
+      "name": "Co to było",
+      "defaultName": "Szybki wpis",
+      "kcal": "Energia (kcal)",
+      "kcalRequired": "Podaj liczbę kalorii."
+    },
+    "custom": {
+      "title": "Własny produkt",
+      "lead": "Przepisz wartości z etykiety. Produkt zostanie na Twojej liście.",
+      "badge": "własny",
+      "name": "Nazwa",
+      "brand": "Marka",
+      "per100": "Wartości w 100 g, jak na etykiecie",
+      "fields": {
+        "kcal": "Energia (kcal)",
+        "proteinG": "Białko (g)",
+        "fatG": "Tłuszcz (g)",
+        "carbsG": "Węglowodany (g)",
+        "satFatG": "Kwasy nasycone (g)",
+        "sugarsG": "Cukry (g)",
+        "fiberG": "Błonnik (g)",
+        "saltG": "Sól (g)"
+      },
+      "servingLabel": "Porcja",
+      "servingPlaceholder": "np. kromka, opakowanie",
+      "servingG": "Waga (g)",
+      "nameRequired": "Podaj nazwę produktu.",
+      "valuesRequired": "Podaj energię, białko, tłuszcz i węglowodany w 100 g.",
+      "tooMuch": "Białko, tłuszcz i węglowodany dają razem ponad 100 g. Sprawdź, czy to wartości na 100 g produktu.",
+      "servingBoth": "Podaj nazwę porcji i jej wagę albo zostaw oba pola puste.",
+      "save": "Zapisz produkt"
+    },
+    "todayCard": {
+      "withTargets": "{kcal} z {target} kcal · białko {protein} z {proteinTarget} g",
+      "plain": "{kcal} kcal · białko {protein} g",
+      "nothing": "Dziś jeszcze bez wpisów.",
+      "open": "Dodaj posiłek"
+    },
+    "targets": {
+      "title": "Cele żywieniowe",
+      "lead": "Punkt wyjścia policzony z kilku informacji o Tobie. Każdą liczbę możesz zmienić.",
+      "about": "O Tobie",
+      "sexLabel": "Płeć (do wzoru)",
+      "sex": {
+        "female": "kobieta",
+        "male": "mężczyzna"
+      },
+      "choose": "Wybierz",
+      "age": "Wiek (lata)",
+      "height": "Wzrost (cm)",
+      "weight": "Masa ciała (kg)",
+      "activityLabel": "Ruch na co dzień",
+      "activity": {
+        "sedentary": "Mało ruchu, praca siedząca",
+        "light": "Lekki: 1–3 treningi w tygodniu",
+        "moderate": "Umiarkowany: 3–5 treningów w tygodniu",
+        "high": "Duży: 6–7 treningów w tygodniu",
+        "very_high": "Bardzo duży: praca fizyczna i treningi"
+      },
+      "goalLabel": "Cel",
+      "goal": {
+        "lose": "Redukcja",
+        "maintain": "Utrzymanie",
+        "gain": "Budowanie masy"
+      },
+      "rateLabel": "Tempo",
+      "rateHelp": "Procent masy ciała na tydzień.",
+      "rateOption": "{rate}% tygodniowo",
+      "proteinLabel": "Białko",
+      "proteinOption": "{grams} g na kg masy ciała",
+      "numbers": "Cele na dzień",
+      "useSuggestion": "Wróć do wyliczonych",
+      "basis": "Szacunek: w spoczynku około {resting} kcal, z ruchem około {maintenance} kcal dziennie.",
+      "raised": "Przy tym tempie cel spadłby poniżej potrzeb spoczynkowych, więc zatrzymuje się na nich.",
+      "fillIn": "Uzupełnij pola wyżej, a pojawi się propozycja. Możesz też wpisać własne liczby.",
+      "fields": {
+        "kcal": "Energia (kcal)",
+        "proteinG": "Białko (g)",
+        "fatG": "Tłuszcz (g)",
+        "carbsG": "Węglowodany (g)",
+        "fiberG": "Błonnik (g)"
+      },
+      "belowResting": "To mniej niż szacowane potrzeby spoczynkowe ({resting} kcal). Tak niski cel warto ustalić z lekarzem albo dietetykiem.",
+      "save": "Zapisz cele",
+      "incomplete": "Uzupełnij wszystkie pola. Energia to co najmniej 800 kcal.",
+      "saved": "Cele zapisane",
+      "honest": "Potrzeby spoczynkowe liczymy wzorem Mifflina i St Jeora, wyprowadzonym z pomiarów 498 zdrowych dorosłych. W przeglądzie badań z 2005 roku ten wzór częściej niż inne mieścił się w 10% od zmierzonej wartości, ale u pojedynczych osób błędy bywały wyraźne. Twoje faktyczne potrzeby mogą być wyższe albo niższe.",
+      "protein": "Białko: w metaanalizie 49 badań przy treningu siłowym korzyść dla beztłuszczowej masy ciała rosła do około 1,6 g na kilogram dziennie. Wyższe wartości z listy to zapas. Metaanaliza nie pokazała, że dają więcej. Przy chorobach nerek ilość białka ustala lekarz.",
+      "conventions": "Mnożniki ruchu, 7700 kcal na kilogram, podział reszty energii na tłuszcz i węglowodany oraz 14 g błonnika na 1000 kcal to przyjęte konwencje, nie pomiar Twojego ciała. Tempo ma granice: do 1% masy ciała tygodniowo przy redukcji i 0,5% przy budowaniu masy. Wyliczony cel nie schodzi poniżej potrzeb spoczynkowych.",
+      "startingPoint": "Traktuj wynik jak punkt startu. Po 2–3 tygodniach zapisywania porównaj go z trendem wagi i popraw.",
+      "measured": {
+        "title": "Z Twoich własnych danych",
+        "missing": "Aplikacja policzy, ile energii naprawdę zużywasz, gdy z ostatnich 4 tygodni będzie co najmniej 20 dni z zapisanym jedzeniem i 6 pomiarów wagi. Teraz: {days} dni i {weighings} pomiarów.",
+        "result": "Zużywasz około {kcal} kcal dziennie.",
+        "basis": "Średnio {eaten} kcal z {days} dni, przy zmianie wagi {pace} kg na tydzień. Wynik jest tak dobry, jak dziennik: to, czego nie zapisano, zaniża go.",
+        "use": "Policz cele od tej liczby",
+        "useHelp": "Zamiast od szacunku z ruchu na co dzień."
+      }
+    },
+    "copyDayBefore": "Jak dzień wcześniej",
+    "copyNamed": "{meal}: jak dzień wcześniej",
+    "copyNothing": "Dzień wcześniej nic tu nie ma."
+  },
+  "nutrients": {
+    "title": "Witaminy i minerały",
+    "lead": "Co średnio wnosi jeden dzień, obok ilości, która wystarcza zdrowym dorosłym.",
+    "week": "Ostatnie 7 dni",
+    "month": "Ostatnie 28 dni",
+    "empty": "Nie ma jeszcze zapisanego jedzenia z tych dni.",
+    "basis": "Średnia z {n} dnia. Znamy skład {percent}% zapisanej energii. | Średnia z {n} dni. Znamy skład {percent}% zapisanej energii. | Średnia z {n} dni. Znamy skład {percent}% zapisanej energii.",
+    "partial": {
+      "title": "Te liczby są zaniżone",
+      "body": "Szybkie wpisy i własne produkty z etykiety nie mają witamin. Im więcej produktów z listy, tym więcej mówi ta strona."
+    },
+    "groups": {
+      "low": "Tu jest najwięcej miejsca",
+      "enough": "Tu jest w porządku"
+    },
+    "ofReference": "{value} z {reference} {unit}",
+    "richIn": "Sporo mają: {foods}.",
+    "from": "Głównie: {foods}.",
+    "names": {
+      "vit_a": "Witamina A",
+      "vit_c": "Witamina C",
+      "vit_d": "Witamina D",
+      "vit_e": "Witamina E",
+      "vit_k": "Witamina K",
+      "b1": "Witamina B1 (tiamina)",
+      "b2": "Witamina B2 (ryboflawina)",
+      "b5": "Witamina B5 (kwas pantotenowy)",
+      "b6": "Witamina B6",
+      "folate": "Foliany",
+      "b12": "Witamina B12",
+      "ca": "Wapń",
+      "fe": "Żelazo",
+      "mg": "Magnez",
+      "p": "Fosfor",
+      "k": "Potas",
+      "zn": "Cynk",
+      "cu": "Miedź",
+      "mn": "Mangan",
+      "se": "Selen"
+    },
+    "honest": "To średnia z dziennika, nie badanie. Wartości odniesienia wystarczają prawie wszystkim zdrowym dorosłym, więc mniej nie znaczy niedobór. Niedobór stwierdza lekarz na podstawie badań, i z nim ustal suplementy.",
+    "notes": "Witamina D powstaje też w skórze na słońcu, a wartość EFSA zakłada, że prawie go nie ma. Żelazo dla kobiet przed menopauzą wynosi 16 mg, potem 11 mg; aplikacja przyjmuje granicę 51 lat. W ciąży i podczas karmienia wartości są inne. Niacyny nie porównujemy, bo organizm wytwarza ją też z białka."
+  },
+  "recipes": {
+    "title": "Przepisy",
+    "lead": "Zapisz danie ze składnikami i krokami, a potem gotuj z telefonem w ręku.",
+    "new": "Nowy przepis",
+    "edit": "Zmień przepis",
+    "badge": "przepis",
+    "tabs": {
+      "own": "Moje",
+      "ready": "Gotowe"
+    },
+    "empty": "Nie ma jeszcze przepisów. Zacznij od dania, które jesz najczęściej.",
+    "browseReady": "Zobacz gotowe przepisy",
+    "line": "Porcja {grams} g: {kcal} kcal, {protein} g białka",
+    "search": "Szukaj po nazwie albo składniku",
+    "none": "Nic nie pasuje. Spróbuj innego słowa albo mniej filtrów.",
+    "filters": "Filtry",
+    "filter": {
+      "quick": "Do 30 minut",
+      "meatless": "Bez mięsa i ryb"
+    },
+    "readyLine": "{time} · {kcal} kcal i {protein} g białka w porcji",
+    "readyNote": "Wartości są policzone ze składników. Waga gotowego dania to szacunek, więc traktuj je jako przybliżone.",
+    "copy": "Zmień po swojemu",
+    "copyLead": "To kopia gotowego przepisu. Zmień, co chcesz, i zapisz jako swój.",
+    "name": "Nazwa dania",
+    "nameRequired": "Podaj nazwę dania.",
+    "minutes": "Czas (min)",
+    "ingredients": "Składniki",
+    "ingredientsRequired": "Dodaj składniki i podaj, ile waży każdy z nich.",
+    "addIngredient": "Dodaj składnik",
+    "noIngredient": "Nie ma takiego produktu. Możesz dodać własny z etykiety.",
+    "ownIngredient": "Dodaj własny produkt",
+    "gramsOf": "Ile gramów: {name}",
+    "removeIngredient": "Usuń składnik: {name}",
+    "measure": {
+      "add": "Dodaj miarę",
+      "none": "bez miary",
+      "count": "Ile sztuk lub łyżek: {name}",
+      "unit": "Miara: {name}"
+    },
+    "units": {
+      "piece": "sztuka | sztuki | sztuk | sztuki",
+      "clove": "ząbek | ząbki | ząbków | ząbka",
+      "slice": "plaster | plastry | plastrów | plastra",
+      "bread_slice": "kromka | kromki | kromek | kromki",
+      "tbsp": "łyżka | łyżki | łyżek | łyżki",
+      "tsp": "łyżeczka | łyżeczki | łyżeczek | łyżeczki",
+      "cup": "szklanka | szklanki | szklanek | szklanki",
+      "handful": "garść | garście | garści | garści",
+      "pinch": "szczypta | szczypty | szczypt | szczypty",
+      "bunch": "pęczek | pęczki | pęczków | pęczka",
+      "can": "puszka | puszki | puszek | puszki",
+      "pack": "opakowanie | opakowania | opakowań | opakowania"
+    },
+    "steps": "Kroki",
+    "stepsHelp": "Wklejasz przepis skądinąd? Każda linia stanie się osobnym krokiem.",
+    "step": "Krok {n}",
+    "addStep": "Dodaj krok",
+    "stepPlaceholder": "Co trzeba zrobić",
+    "timer": "Minutnik (min)",
+    "timerOf": "Minutnik do kroku {n}, w minutach",
+    "stepUp": "Przesuń w górę krok {n}",
+    "stepDown": "Przesuń w dół krok {n}",
+    "removeStep": "Usuń krok {n}",
+    "servings": "Liczba porcji",
+    "cooked": "Waga po ugotowaniu (g)",
+    "cookedHelp": "Jeśli zważysz danie po ugotowaniu, wartości będą dokładniejsze: woda odparowuje albo wsiąka. Bez tego liczy się suma składników.",
+    "portion": "Jedna porcja:",
+    "save": "Zapisz przepis",
+    "saved": "Przepis zapisany",
+    "remove": "Usuń przepis",
+    "portions": "{n} porcja | {n} porcje | {n} porcji",
+    "fewer": "Mniej porcji",
+    "more": "Więcej porcji",
+    "noSteps": "Ten przepis nie ma jeszcze kroków.",
+    "addSteps": "Dopisz kroki",
+    "start": "Gotuj krok po kroku",
+    "toShopping": "Do listy zakupów",
+    "toDiary": "Zapisz w dzienniku",
+    "cook": {
+      "prepare": "Przygotuj składniki",
+      "prepareLead": "Odhaczaj to, co już leży na blacie.",
+      "progress": "Krok {n} z {total}",
+      "ingredients": "Pokaż składniki",
+      "start": "Zaczynamy",
+      "next": "Dalej",
+      "back": "Wstecz",
+      "finish": "Gotowe",
+      "leave": "Wyjdź z gotowania",
+      "setTimer": "Włącz minutnik: {time}",
+      "timerRunning": "Minutnik do tego kroku odlicza.",
+      "done": "Smacznego!",
+      "doneLead": "Zapisz porcję w dzienniku, póki pamiętasz, ile tego było.",
+      "backToRecipe": "Wróć do przepisu"
+    },
+    "timers": {
+      "label": "Minutniki",
+      "name": "Krok {n} · {dish}",
+      "over": "Czas minął",
+      "more": "+1 min",
+      "moreLabel": "Dodaj minutę: {name}",
+      "stop": "Wyłącz",
+      "stopLabel": "Wyłącz minutnik: {name}"
+    },
+    "log": {
+      "title": "Zapisz w dzienniku",
+      "lead": "Ile z tego zjadasz? Trafi do dzisiejszego dnia.",
+      "meal": "Posiłek",
+      "portions": "Liczba porcji",
+      "confirm": "Zapisz",
+      "saved": "Zapisano w dzienniku"
+    },
+    "buy": {
+      "title": "Co trzeba kupić?",
+      "lead": "Odznacz to, co masz w domu. Reszta trafi na listę zakupów.",
+      "confirm": "Dodaj do listy",
+      "added": "Dodano do listy zakupów",
+      "open": "Otwórz listę"
+    }
+  },
+  "shopping": {
+    "title": "Lista zakupów",
+    "lead": "Działa też bez zasięgu, na przykład w sklepie.",
+    "add": "Co kupić?",
+    "addButton": "Dodaj",
+    "empty": "Lista jest pusta. Wpisz coś wyżej albo dodaj składniki prosto z przepisu.",
+    "basket": "W koszyku",
+    "clear": "Usuń kupione",
+    "copy": "Skopiuj listę",
+    "toRecipes": "Przepisy",
+    "take": "W koszyku: {name}",
+    "putBack": "Jeszcze do kupienia: {name}",
+    "remove": "Usuń z listy: {name}",
+    "aisles": {
+      "produce": "Warzywa i owoce",
+      "bakery": "Pieczywo i wypieki",
+      "dairy": "Nabiał i jajka",
+      "meat": "Mięso i wędliny",
+      "fish": "Ryby",
+      "dry": "Kasze, makarony, strączki, orzechy",
+      "canned": "Puszki i słoiki",
+      "seasoning": "Przyprawy, oleje, sosy",
+      "sweets": "Słodycze i przekąski",
+      "drinks": "Napoje",
+      "frozen": "Mrożonki",
+      "other": "Pozostałe"
+    }
+  },
+  "meals": {
+    "breakfast": "Śniadanie",
+    "lunch": "Obiad",
+    "dinner": "Kolacja",
+    "snack": "Przekąski"
+  },
+  "plan": {
+    "title": "Plan",
+    "lead": "Zadania i wydarzenia. Co ma dzień, widać w kalendarzu. Reszta czeka w skrzynce.",
+    "kind": {
+      "task": "Zadanie",
+      "event": "Wydarzenie"
+    },
+    "views": {
+      "today": "Dziś",
+      "upcoming": "Nadchodzące",
+      "inbox": "Skrzynka",
+      "inboxCount": "Skrzynka ({n})",
+      "done": "Zrobione"
+    },
+    "quick": {
+      "label": "Nowe zadanie",
+      "today": "Dodaj zadanie na dziś",
+      "inbox": "Dodaj zadanie do skrzynki",
+      "day": "Dodaj zadanie na ten dzień",
+      "add": "Dodaj",
+      "more": "Więcej opcji"
+    },
+    "earlier": {
+      "title": "Z wcześniejszych dni",
+      "lead": "Czekają, aż znajdzie się na nie czas. Możesz je przenieść albo usunąć.",
+      "moveAll": "Przenieś wszystkie na dziś"
+    },
+    "empty": {
+      "today": "Na dziś nic nie ma w planie.",
+      "upcoming": "Na kolejne dni nic nie ma w planie.",
+      "inbox": "Skrzynka jest pusta. Trafiają tu zadania bez dnia.",
+      "done": "Tu pojawią się zadania zrobione w ostatnich dwóch tygodniach.",
+      "day": "Na ten dzień nic nie ma w planie."
+    },
+    "row": {
+      "doNamed": "Zrobione: {title}",
+      "undoNamed": "Cofnij: {title}",
+      "open": "{title}: otwórz",
+      "more": "Więcej: {title}",
+      "about": "ok. {time}",
+      "edit": "Zmień",
+      "toToday": "Przenieś na dziś",
+      "toTomorrow": "Przenieś na jutro",
+      "toInbox": "Zdejmij z dnia",
+      "remove": "Usuń"
+    },
+    "priority": {
+      "low": "może poczekać",
+      "high": "ważne"
+    },
+    "energyShort": {
+      "low": "mało energii",
+      "medium": "średnio energii",
+      "high": "dużo energii"
+    },
+    "repeat": {
+      "day": "codziennie | co {n} dni | co {n} dni",
+      "week": "co tydzień | co {n} tygodnie | co {n} tygodni",
+      "month": "co miesiąc | co {n} miesiące | co {n} miesięcy"
+    },
+    "form": {
+      "newTitle": {
+        "task": "Nowe zadanie",
+        "event": "Nowe wydarzenie"
+      },
+      "editTitle": {
+        "task": "Zadanie",
+        "event": "Wydarzenie"
+      },
+      "lead": "Zadanie można odhaczyć. Wydarzenie po prostu ma swój dzień i godzinę.",
+      "kind": "Rodzaj",
+      "title": "Co",
+      "titleRequired": "Wpisz, co to jest.",
+      "date": "Dzień",
+      "time": "Godzina",
+      "today": "Dziś",
+      "tomorrow": "Jutro",
+      "noDay": "Bez dnia",
+      "eventNeedsDay": "Wydarzenie potrzebuje dnia.",
+      "duration": "Ile to zajmie",
+      "noDuration": "Nie wiem",
+      "priority": "Jak ważne",
+      "priorityOption": {
+        "low": "Może poczekać",
+        "normal": "Zwykłe",
+        "high": "Ważne"
+      },
+      "energy": "Ile energii wymaga",
+      "energyOption": {
+        "low": "Mało",
+        "medium": "Średnio",
+        "high": "Dużo"
+      },
+      "energyHelp": "W gorszy dzień ekran „Dziś” zostawia tylko to, co wymaga mało energii.",
+      "repeat": "Powtarzanie",
+      "repeatUnit": {
+        "none": "Nie powtarzaj",
+        "day": "Co dzień lub co kilka dni",
+        "week": "Co tydzień",
+        "month": "Co miesiąc"
+      },
+      "repeatNeedsDay": "Powtarzanie potrzebuje pierwszego dnia.",
+      "repeatTaskHelp": "Kolejne zadanie pojawi się, gdy odhaczysz to. Spóźnione nie mnożą się w kolejce.",
+      "every": {
+        "day": "Co ile dni",
+        "week": "Co ile tygodni",
+        "month": "Co ile miesięcy"
+      },
+      "until": "Ostatni dzień",
+      "untilBeforeStart": "Ostatni dzień powtarzania jest wcześniej niż pierwszy.",
+      "weekdays": "Dni tygodnia",
+      "notes": "Notatka",
+      "add": "Dodaj",
+      "remove": "Usuń"
+    },
+    "activity": {
+      "switch": "To coś dla mnie",
+      "switchHelp": "Zapisz, czego się spodziewasz. Po wszystkim sprawdzisz, jak było.",
+      "expectPleasure": "Spodziewana przyjemność",
+      "expectMastery": "Spodziewane poczucie, że coś się udało",
+      "gotPleasure": "Przyjemność",
+      "gotMastery": "Poczucie, że coś się udało",
+      "none": "wcale",
+      "lots": "bardzo dużo",
+      "howWasIt": "Jak było?",
+      "skip": "Pomiń",
+      "outcome": "przyjemność: spodziewana {expected}, była {got}",
+      "whyTitle": "Skąd ten pomysł",
+      "ownRecord": "Oceny są tylko Twoją notatką. Aplikacja niczego z nich nie wylicza i niczego nie ocenia."
+    },
+    "calendar": {
+      "title": "Kalendarz",
+      "previous": "Poprzedni miesiąc",
+      "next": "Następny miesiąc",
+      "today": "Dziś",
+      "inPlan": "{n} rzecz w planie | {n} rzeczy w planie | {n} rzeczy w planie",
+      "legend": {
+        "plan": "plan",
+        "workout": "trening",
+        "questionnaire": "kwestionariusz"
+      },
+      "workoutDone": "Trening zrobiony",
+      "workoutPlanned": "Trening z planu",
+      "questionnaireDue": "Pora wypełnić ponownie"
+    },
+    "todayCard": {
+      "title": "Plan na dziś",
+      "open": "{n} do zrobienia",
+      "waiting": "{n} zadanie poczeka na lepszy dzień. | {n} zadania poczekają na lepszy dzień. | {n} zadań poczeka na lepszy dzień.",
+      "add": "Dodaj",
+      "earlier": "{n} z wcześniejszych dni",
+      "all": "Cały plan"
+    }
+  },
+  "assistant": {
+    "title": "Asystent",
+    "lead": "Sprawdza w Twoich danych, co się dzieje, i proponuje kolejny mały krok.",
+    "off": {
+      "title": "Asystent jest wyłączony",
+      "body": "Serwer nie ma klucza do modelu. Reszta aplikacji działa jak zwykle."
+    },
+    "consent": {
+      "title": "Zanim zaczniesz",
+      "where": "Asystent to model AI (Claude). Żeby odpowiedzieć, serwer wysyła do niego Twoje pytanie i te dane, na które się zgodzisz. Tylko wtedy, gdy o coś pytasz albo prosisz o podsumowanie.",
+      "provider": "Model prowadzi firma Anthropic i przetwarza to, co dostanie, według własnych zasad.",
+      "privacy": "Polityka prywatności Anthropic",
+      "kept": "Rozmowy zapisują się na serwerze tej aplikacji. Możesz usunąć każdą z nich.",
+      "choose": "Co asystent może czytać",
+      "limits": "Asystent może się mylić. Nie stawia diagnoz i nie zastępuje lekarza ani terapeuty. Niczego nie zmieni w aplikacji, dopóki tego nie zatwierdzisz.",
+      "agree": "Włącz asystenta"
+    },
+    "data": {
+      "plan": {
+        "name": "Plan",
+        "what": "Zadania i wydarzenia."
+      },
+      "habits": {
+        "name": "Nawyki",
+        "what": "Nawyki i to, kiedy się udały."
+      },
+      "training": {
+        "name": "Trening",
+        "what": "Plan, treningi, rekordy i waga."
+      },
+      "nutrition": {
+        "name": "Jedzenie",
+        "what": "Posiłki, cele i waga."
+      },
+      "mood": {
+        "name": "Samopoczucie",
+        "what": "Nastrój, sen, stres oraz wyniki PHQ-9 i GAD-7."
+      },
+      "journal": {
+        "name": "Dziennik",
+        "what": "Treść Twoich wpisów."
+      }
+    },
+    "composer": {
+      "label": "Wiadomość do asystenta",
+      "first": "O co chcesz zapytać?",
+      "next": "Napisz wiadomość",
+      "send": "Wyślij"
+    },
+    "ideas": {
+      "day": "Pomóż mi ułożyć dzisiejszy dzień",
+      "week": "Jak minął mi tydzień?",
+      "habit": "Zaproponuj mały nawyk na początek",
+      "meal": "Co zjeść, żeby dobić białko?"
+    },
+    "earlier": "Wcześniejsze rozmowy",
+    "conversation": "Rozmowa",
+    "from": {
+      "user": "Ty: ",
+      "assistant": "Asystent: "
+    },
+    "writing": {
+      "thinking": "Zastanawiam się…",
+      "looking": "Zaglądam do Twoich danych…",
+      "proposing": "Przygotowuję propozycję…"
+    },
+    "stopped": {
+      "refusal": "Na to asystent nie odpowie. Spróbuj zapytać inaczej.",
+      "length": "Odpowiedź jest niepełna. Możesz poprosić o dokończenie."
+    },
+    "unanswered": "To pytanie nie ma jeszcze odpowiedzi.",
+    "askAgain": "Zapytaj jeszcze raz",
+    "closed": "Asystent zmienił się od tej rozmowy. Możesz ją czytać, ale dalej rozmawiaj w nowej.",
+    "startNew": "Nowa rozmowa",
+    "notAPerson": "To model AI, nie człowiek. Może się mylić.",
+    "helpLink": "Pomoc w kryzysie",
+    "crisis": {
+      "title": "Nie zostawaj z tym bez wsparcia",
+      "body": "Pod tymi numerami ktoś odbierze o każdej porze, bezpłatnie."
+    },
+    "action": {
+      "plan": "Do planu",
+      "habit": "Nowy nawyk",
+      "noDay": "bez dnia",
+      "estimate": "szacunek",
+      "accept": "Dodaj",
+      "reject": "Nie teraz",
+      "accepted": "Dodano do aplikacji",
+      "rejected": "Nie dodano"
+    },
+    "summary": {
+      "title": {
+        "day": "Podsumowanie dnia",
+        "week": "Podsumowanie tygodnia"
+      },
+      "lead": {
+        "day": "Krótko o tym, co się dziś wydarzyło, i jeden pomysł na jutro.",
+        "week": "Co się udało od poniedziałku, co widać w liczbach i co dalej."
+      },
+      "write": "Napisz",
+      "again": "Napisz od nowa",
+      "nothing": "Nie ma jeszcze czego podsumować. Zapisz cokolwiek i wróć.",
+      "tiles": {
+        "habits": "Nawyki",
+        "tasks": "Zadania",
+        "workouts": "Treningi",
+        "kcal": "Energia",
+        "kcalAverage": "Energia dziennie",
+        "protein": "Białko",
+        "proteinAverage": "Białko dziennie",
+        "mood": "Nastrój",
+        "sleep": "Sen"
+      },
+      "groups": {
+        "good": "Co się udało",
+        "noticed": "Co widać",
+        "suggestions": "Co dalej"
+      },
+      "note": "Liczby policzyła aplikacja. Zdania napisał model AI i może się mylić."
+    },
+    "settings": {
+      "title": "Ustawienia asystenta",
+      "saved": "Zapisano",
+      "switchedOff": "Asystent wyłączony",
+      "cost": "Koszt w tym miesiącu",
+      "spent": "{spent} z {budget} USD",
+      "costNote": "Model: {model}. Po wykorzystaniu budżetu asystent wraca pierwszego dnia kolejnego miesiąca.",
+      "off": "Wyłącz asystenta",
+      "offNote": "Przestanie czytać cokolwiek. Rozmowy zostaną, dopóki ich nie usuniesz.",
+      "offButton": "Wyłącz"
+    },
+    "remove": {
+      "open": "Usuń rozmowę",
+      "title": "Usunąć tę rozmowę?",
+      "body": "Zniknie na stałe. To, co z niej dodano do aplikacji, zostanie.",
+      "confirm": "Usuń"
+    }
+  },
+  "mind": {
+    "title": "Głowa",
+    "lead": "Dziennik, samopoczucie i plan na trudniejsze chwile.",
+    "mood": {
+      "title": "Nastrój z ostatnich tygodni",
+      "series": "Nastrój",
+      "unit": "na 5",
+      "note": "Z codziennych check-inów na ekranie Dziś: 1 to bardzo źle, 5 to bardzo dobrze.",
+      "empty": "Wykres pojawi się po dwóch check-inach. Check-in robisz jednym dotknięciem na ekranie Dziś."
+    }
+  },
+  "journal": {
+    "title": "Dziennik",
+    "lead": "Pisz po swojemu albo skorzystaj z gotowych pytań.",
+    "empty": "Nie ma jeszcze wpisów. Zacznij od jednego zdania.",
+    "save": "Zapisz wpis",
+    "saved": "Wpis zapisany.",
+    "savedOffline": "Wpis zapisany na urządzeniu. Wyśle się, gdy wróci połączenie.",
+    "delete": "Usuń wpis",
+    "deleteTitle": "Usunąć ten wpis?",
+    "deleteBody": "Tego nie da się cofnąć.",
+    "form": {
+      "body": "Treść",
+      "more": "Coś jeszcze",
+      "title": "Tytuł",
+      "date": "Dzień",
+      "empty": "Napisz choć jedno zdanie.",
+      "dateInvalid": "Wybierz dzień, który już był."
+    }
+  },
+  "questionnaires": {
+    "title": "Kwestionariusze",
+    "lead": "Krótkie pytania o ostatnie dwa tygodnie. Wypełniane co dwa tygodnie pokazują, w którą stronę idą objawy.",
+    "names": {
+      "phq9": "PHQ-9 · objawy depresji",
+      "gad7": "GAD-7 · objawy lęku"
+    },
+    "what": "Pytań: {n}. Wynik opisuje nasilenie objawów z ostatnich dwóch tygodni. To nie jest diagnoza.",
+    "last": "{date} · {score} z {max} pkt",
+    "never": "Jeszcze nie wypełniony",
+    "due": "pora wypełnić",
+    "notFound": "Nie ma takiego kwestionariusza.",
+    "resultOf": "Wynik z {date}",
+    "outOf": "z {max}",
+    "score": "Wynik",
+    "points": "pkt",
+    "severityLine": "Nasilenie objawów: {severity}",
+    "severity": {
+      "minimal": "minimalne",
+      "mild": "łagodne",
+      "moderate": "umiarkowane",
+      "moderately_severe": "umiarkowanie ciężkie",
+      "severe": "ciężkie"
+    },
+    "guidance": {
+      "minimal": "To najniższy przedział wyniku.",
+      "mild": "Wróć do kwestionariusza za dwa tygodnie i zobacz, w którą stronę to idzie.",
+      "moderate": "Przy wyniku 10 lub więcej autorzy kwestionariusza zalecają przyjrzeć się temu ze specjalistą: lekarzem rodzinnym, psychologiem albo psychiatrą. To sygnał, żeby porozmawiać.",
+      "high": "Przy wyniku 15 lub więcej autorzy kwestionariusza piszą, że leczenie jest zwykle wskazane. Jeśli nie masz opieki specjalisty, umów wizytę u lekarza rodzinnego albo psychiatry. Jeśli masz, pokaż ten wynik."
+    },
+    "notDiagnosis": "Kwestionariusz mierzy nasilenie objawów. Diagnozę stawia lekarz po rozmowie.",
+    "fill": "Wypełnij ponownie",
+    "correct": "Popraw dzisiejsze odpowiedzi",
+    "notDueYet": "Kwestionariusz pyta o dwa tygodnie, więc częściej niż co {days} dni nie ma potrzeby.",
+    "selfHarmTitle": "Nie musisz zostawać z tym w pojedynkę",
+    "selfHarmBody": "W odpowiedziach są myśli o śmierci albo o zrobieniu sobie krzywdy. Porozmawiaj o nich z kimś, kto pomoże. Te linie są bezpłatne i czynne całą dobę.",
+    "submit": "Pokaż wynik",
+    "answered": "Odpowiedzi: {done} z {all}",
+    "history": "Wyniki w czasie",
+    "remove": "Usuń wynik z {date}",
+    "wording": "Pytania mają oficjalne polskie brzmienie, dlatego zwracają się per „Pan/Pani”. Autorzy zaznaczają, że większości tłumaczeń nie sprawdzano tak dokładnie jak wersji angielskiej."
+  },
+  "safetyPlan": {
+    "title": "Plan bezpieczeństwa",
+    "lead": "Plan na najtrudniejszy moment, ułożony zawczasu. Czyta się go po kolei: od tego, co możesz zrobić na własną rękę, do telefonu po pomoc.",
+    "yours": "Twój plan bezpieczeństwa",
+    "ready": "Masz zapisany plan. Otworzy się też bez połączenia.",
+    "missing": "Kilka minut w spokojniejszej chwili: co pomaga, do kogo zadzwonić.",
+    "open": "Otwórz",
+    "write": "Ułóż plan bezpieczeństwa",
+    "edit": "Zmień",
+    "save": "Zapisz plan",
+    "saved": "Plan zapisany.",
+    "name": "Kto",
+    "phone": "Telefon",
+    "addRow": "Dodaj",
+    "removeRow": "Usuń ten wiersz",
+    "lineOf": "{section}, pozycja {n}",
+    "nameOf": "{section}, osoba {n}",
+    "phoneOf": "{section}, telefon {n}",
+    "call": "Zadzwoń: {name}, {phone}",
+    "about": "Układ planu pochodzi z interwencji planowania bezpieczeństwa. W gabinecie układa się go razem ze specjalistą. Jeśli masz terapeutę albo lekarza, pokaż mu swój.",
+    "sections": {
+      "warningSigns": {
+        "title": "Sygnały ostrzegawcze",
+        "hint": "Myśli, nastroje albo sytuacje, po których poznaję, że robi się źle."
+      },
+      "coping": {
+        "title": "Co mogę zrobić na własną rękę",
+        "hint": "Rzeczy, które odciągają uwagę bez niczyjej pomocy: spacer, prysznic, muzyka."
+      },
+      "distractions": {
+        "title": "Ludzie i miejsca, które odciągają uwagę",
+        "hint": "Dokąd mogę pójść i z kim pobyć, nawet bez rozmowy o tym, co się dzieje."
+      },
+      "supporters": {
+        "title": "Kogo mogę poprosić o pomoc",
+        "hint": "Bliscy, którym mogę powiedzieć, że jest źle."
+      },
+      "professionals": {
+        "title": "Specjaliści i telefony pomocowe",
+        "hint": "Lekarz, terapeuta, poradnia. Numery 116 123 i 800 70 2222 są zawsze na stronie Pomoc."
+      },
+      "safePlace": {
+        "title": "Jak uczynię otoczenie bezpieczniejszym",
+        "hint": "Co mogę odsunąć albo komu oddać na przechowanie."
+      },
+      "reasons": {
+        "title": "Dla czego warto przetrwać ten moment",
+        "hint": "Ludzie, zwierzęta, plany. To, co jest dla mnie ważne."
+      }
+    }
+  },
+  "progress": {
+    "levelLabel": "Poziom",
+    "toNext": "{xp} XP do poziomu {level}",
+    "total": "{xp} XP łącznie",
+    "areasTitle": "Obszary",
+    "areaLevel": "poz. {level}",
+    "title": "Postępy",
+    "lead": "Liczy się to, że coś się dzieje. Przerwy niczego nie odbierają.",
+    "open": "Zobacz postępy",
+    "challenges": {
+      "title": "Wyzwania tego tygodnia",
+      "lead": "Trochę więcej niż Twoja średnia z ostatnich tygodni. Za każde 25 XP, a bez nich nic się nie dzieje.",
+      "kinds": {
+        "workouts": "{n} trening | {n} treningi | {n} treningów",
+        "food_days": "{n} dzień z zapisanym jedzeniem | {n} dni z zapisanym jedzeniem | {n} dni z zapisanym jedzeniem",
+        "checkins": "{n} check-in | {n} check-iny | {n} check-inów",
+        "journal_days": "{n} dzień z wpisem w dzienniku | {n} dni z wpisem w dzienniku | {n} dni z wpisem w dzienniku",
+        "habits": "{n} odhaczony nawyk | {n} odhaczone nawyki | {n} odhaczonych nawyków",
+        "tasks": "{n} zrobione zadanie | {n} zrobione zadania | {n} zrobionych zadań"
+      }
+    },
+    "goals": {
+      "title": "Cele",
+      "add": "Nowy cel",
+      "empty": "Ustaw cel wagi albo ciężaru w ćwiczeniu, a zobaczysz drogę do niego i to, dokąd prowadzi obecne tempo.",
+      "weight": "Masa ciała",
+      "lift": "Ćwiczenie",
+      "kind": "Rodzaj celu",
+      "edit": "Zmień cel: {name}",
+      "ofTarget": "kg, cel {target} kg",
+      "since": "Start: {start} kg, {date}",
+      "reached": "Cel osiągnięty.",
+      "tooEarly": "Za mało pomiarów, żeby powiedzieć coś o tempie.",
+      "noForecast": "Ostatnie tempo: {pace} kg na tydzień. Na razie nie prowadzi do celu.",
+      "forecast": "Ostatnie tempo: {pace} kg na tydzień. Gdyby się utrzymało, cel wypada {date}. Tempo zwykle się zmienia.",
+      "newTitle": "Nowy cel",
+      "editTitle": "Zmień cel",
+      "formLead": "Droga liczy się od miejsca, w którym jesteś dziś.",
+      "liftLead": "Liczy się szacowany ciężar na jedno powtórzenie, policzony z Twoich serii. To szacunek, nie próba maksymalna.",
+      "chooseLift": "Wybierz ćwiczenie",
+      "target": "Cel (kg)",
+      "needsLift": "Wybierz ćwiczenie.",
+      "needsTarget": "Podaj liczbę kilogramów.",
+      "underweight": "Ta waga jest poniżej granicy niedowagi według WHO dla Twojego wzrostu. Taki cel ustal z lekarzem.",
+      "nothingYet": {
+        "weight": "Najpierw zapisz swoją wagę w Trening → Ciało.",
+        "lift": "Najpierw zapisz trening z tym ćwiczeniem."
+      },
+      "remove": "Usuń cel"
+    },
+    "year": {
+      "title": "Ostatni rok",
+      "hint": "Dotknij dnia, żeby zobaczyć punkty.",
+      "day": "{date}: {xp} XP",
+      "summary": "Mapa ostatniego roku: {n} dzień z punktami | Mapa ostatniego roku: {n} dni z punktami | Mapa ostatniego roku: {n} dni z punktami",
+      "less": "mniej",
+      "more": "więcej",
+      "table": "To samo w liczbach",
+      "month": "Miesiąc",
+      "days": "Dni z punktami"
+    },
+    "achievements": {
+      "title": "Osiągnięcia",
+      "next": "{value} z {count} do kolejnego",
+      "names": {
+        "active_days": "Dni z aplikacją",
+        "comeback": "Powroty",
+        "workouts": "Treningi",
+        "food_days": "Zapisane jedzenie",
+        "checkins": "Check-iny",
+        "journal_days": "Dziennik",
+        "habit_days": "Jeden nawyk",
+        "tasks": "Zadania"
+      },
+      "counts": {
+        "active_days": "{n} dzień | {n} dni | {n} dni",
+        "comeback": "{n} powrót po przerwie | {n} powroty po przerwie | {n} powrotów po przerwie",
+        "workouts": "{n} trening | {n} treningi | {n} treningów",
+        "food_days": "{n} dzień | {n} dni | {n} dni",
+        "checkins": "{n} check-in | {n} check-iny | {n} check-inów",
+        "journal_days": "{n} dzień z wpisem | {n} dni z wpisem | {n} dni z wpisem",
+        "habit_days": "{n} dzień | {n} dni | {n} dni",
+        "tasks": "{n} zadanie | {n} zadania | {n} zadań"
+      }
+    }
+  },
+  "areas": {
+    "strength": "Siła",
+    "nutrition": "Odżywianie",
+    "mind": "Głowa",
+    "organisation": "Organizacja"
+  },
+  "settings": {
+    "title": "Ustawienia",
+    "profile": "Profil",
+    "profileHint": "Imię, strefa czasowa i podstawowe dane.",
+    "appearance": "Wygląd",
+    "appearanceHint": "Jasny, ciemny albo zgodny z ustawieniami urządzenia.",
+    "theme": "Motyw",
+    "account": "Konto",
+    "signedInAs": "Zalogowano jako {email}",
+    "signOutPending": "Na tym urządzeniu są zmiany, których serwer jeszcze nie dostał. Wylogowanie je usunie.",
+    "signOutAnyway": "Wyloguj mimo to",
+    "version": "Wersja {version}",
+    "install": "Zainstaluj aplikację",
+    "installHint": "Baseline zainstalowany na ekranie głównym otwiera się jak zwykła aplikacja i działa pewniej bez zasięgu."
+  },
+  "reminders": {
+    "title": "Przypomnienia",
+    "lead": "Przychodzą najwyżej raz dziennie i tylko wtedy, gdy jest o czym przypomnieć. Nie ma w nich niczego z Twoich danych.",
+    "noServer": "Ten serwer nie ma kluczy do powiadomień, więc przypomnienia są wyłączone.",
+    "kinds": {
+      "plan": {
+        "name": "Plan dnia",
+        "when": "Gdy w planie na dziś coś jest."
+      },
+      "workout": {
+        "name": "Trening",
+        "when": "W dni z treningiem w planie."
+      },
+      "checkin": {
+        "name": "Check-in",
+        "when": "Gdy dziś jeszcze go nie było."
+      }
+    },
+    "hour": "Godzina: {name}",
+    "here": "To urządzenie dostaje powiadomienia.",
+    "notHere": "To urządzenie nie dostaje jeszcze powiadomień.",
+    "switchOn": "Włącz tutaj",
+    "switchOff": "Wyłącz tutaj",
+    "test": "Wyślij próbne",
+    "denied": "Przeglądarka nie pozwala na powiadomienia",
+    "deniedBody": "Możesz to zmienić w ustawieniach przeglądarki albo telefonu.",
+    "unsupported": "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie działają po dodaniu aplikacji do ekranu głównego.",
+    "failed": "Powiadomienie nie poszło. Spróbuj ponownie za chwilę."
+  },
+  "account": {
+    "title": "Twoje dane",
+    "lead": "Wszystko, co tu jest, należy do Ciebie. Możesz to zabrać albo usunąć.",
+    "export": "Pobierz kopię",
+    "wrongPassword": "To hasło się nie zgadza.",
+    "password": {
+      "change": "Zmień hasło",
+      "lead": "Na innych urządzeniach trzeba będzie zalogować się od nowa.",
+      "current": "Obecne hasło",
+      "next": "Nowe hasło",
+      "changed": "Hasło zmienione"
+    },
+    "delete": {
+      "open": "Usuń konto",
+      "title": "Usunąć konto?",
+      "body": "Zniknie wszystko: nawyki, treningi, posiłki, dziennik, plan i rozmowy. Tego nie da się cofnąć. Wcześniej możesz pobrać kopię.",
+      "password": "Wpisz hasło, żeby potwierdzić",
+      "confirm": "Usuń na zawsze",
+      "done": "Konto usunięte"
+    }
+  },
+  "invites": {
+    "title": "Zaproszenia",
+    "hint": "Konto w Baseline można założyć tylko z zaproszenia. Link działa raz.",
+    "create": "Nowe zaproszenie",
+    "createTitle": "Nowe zaproszenie",
+    "email": "E-mail osoby",
+    "emailHint": "Jeśli go podasz, link zadziała tylko dla tego adresu.",
+    "note": "Notatka dla siebie",
+    "notePlaceholder": "np. dla Oli",
+    "validDays": "Ważność",
+    "validDaysOption": "{n} dzień | {n} dni | {n} dni",
+    "submit": "Utwórz link",
+    "createdTitle": "Link gotowy",
+    "createdBody": "Skopiuj go teraz i wyślij tej osobie. Ze względów bezpieczeństwa nie pokażemy go drugi raz.",
+    "copyLink": "Kopiuj link",
+    "empty": "Nie masz jeszcze żadnych zaproszeń.",
+    "state": {
+      "open": "Czeka",
+      "used": "Wykorzystane",
+      "expired": "Wygasło"
+    },
+    "anyone": "Dla dowolnego adresu",
+    "expires": "Ważne do {date}",
+    "expired": "Wygasło {date}",
+    "used": "Wykorzystane {date}",
+    "revoke": "Usuń zaproszenie",
+    "revoked": "Zaproszenie usunięte."
+  },
+  "help": {
+    "title": "Pomoc w kryzysie",
+    "lead": "Jeśli jest Ci teraz bardzo ciężko, nie musisz mierzyć się z tym w pojedynkę. Te linie są bezpłatne i działają całą dobę.",
+    "emergencyTitle": "Zagrożenie życia",
+    "emergencyBody": "Jeśli Ty albo ktoś obok jest w bezpośrednim niebezpieczeństwie, zadzwoń pod numer alarmowy.",
+    "call": "Zadzwoń {number}",
+    "openSite": "Otwórz stronę",
+    "lines": {
+      "adults116123": {
+        "name": "Telefon wsparcia dla dorosłych",
+        "description": "Rozmowa z psychologiem. Można też napisać na czacie."
+      },
+      "itaka": {
+        "name": "Centrum Wsparcia dla osób dorosłych w kryzysie psychicznym",
+        "description": "Rozmowa z psychologiem, także czat i e-mail."
+      }
+    },
+    "alwaysOn": "Całą dobę, bezpłatnie",
+    "note": "Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Jeśli gorszy czas trwa dłużej, porozmawiaj ze specjalistą.",
+    "verified": "Numery sprawdzone {date}."
+  },
+  "pwa": {
+    "updateTitle": "Jest nowa wersja",
+    "updateBody": "Odśwież, żeby z niej korzystać.",
+    "updateAction": "Odśwież"
+  }
+}
