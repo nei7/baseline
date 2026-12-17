@@ -7,11 +7,12 @@ import { Scalar } from '@scalar/hono-api-reference'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
-import { auth } from './auth/auth'
+import { CLIENT_IP_HEADER, auth } from './auth/auth'
 import { slowDownGuessing } from './auth/guessing'
 import { config } from './config'
 import type { AppEnv } from './context'
 import { endpoints } from './endpoints'
+import { clientIp } from './http/client-ip'
 import { ApiError, problemResponse } from './http/errors'
 import { webHeaders } from './http/web-headers'
 
@@ -68,7 +69,12 @@ export function createApp() {
   app.use('/api/auth/sign-in/*', slowDownGuessing)
 
   // Logging in, logging out, the session: Better Auth serves its own routes.
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => {
+    // Set here, whatever the caller wrote in it: its limits are counted per address.
+    const headers = new Headers(c.req.raw.headers)
+    headers.set(CLIENT_IP_HEADER, clientIp(c))
+    return auth.handler(new Request(c.req.raw, { headers }))
+  })
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
     type: 'apiKey',

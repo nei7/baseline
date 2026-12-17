@@ -4,9 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { newId } from '@baseline/shared'
 import { sql } from 'drizzle-orm'
+import { betterAuth } from 'better-auth'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
+import { CLIENT_IP_HEADER, auth } from '../src/auth/auth'
 import { countFailures } from '../src/auth/guessing'
+import { config } from '../src/config'
 import { personalTables } from '../src/account/data'
 import { db } from '../src/db/client'
 import { inlineScriptHashes, webHeaders } from '../src/http/web-headers'
@@ -42,6 +45,24 @@ describe('guessing a password', () => {
     // Others go on as before.
     const other = await createPerson()
     expect((await signIn(other.email, PASSWORD)).status).toBe(200)
+  })
+})
+
+describe('the limits of Better Auth, which are on only in production', () => {
+  const asInProduction = betterAuth({ ...auth.options, rateLimit: { ...auth.options.rateLimit, enabled: true } })
+  const post = (path: string, address: string, body: unknown) =>
+    asInProduction.handler(new Request(`${config.publicUrl}/api/auth${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', [CLIENT_IP_HEADER]: address }, body: JSON.stringify(body) }))
+
+  it('never refuse the right password, however often', async () => {
+    const person = await createPerson()
+    for (let attempt = 0; attempt < 6; attempt++) expect((await post('/sign-in/email', '192.0.2.1', { email: person.email, password: PASSWORD })).status).toBe(200)
+  })
+
+  it('count every address on its own', async () => {
+    const register = (address: string) => post('/sign-up/email', address, { name: 'Ktoś', email: uniqueEmail(), password: PASSWORD })
+    for (let attempt = 0; attempt < 3; attempt++) expect((await register('192.0.2.2')).status).toBe(403)
+    expect((await register('192.0.2.2')).status).toBe(429)
+    expect((await register('192.0.2.3')).status).toBe(403)
   })
 })
 

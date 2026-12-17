@@ -14,6 +14,9 @@ import { bindInvite, claimInvite, inviteNotRequired, releaseInvite } from './inv
 /** The registration form sends the invitation in this header, next to the usual sign-up body. */
 export const INVITE_HEADER = 'x-invite-token'
 
+/** Carries the address of the caller as this app reads it; src/app.ts sets it on every request. */
+export const CLIENT_IP_HEADER = 'x-baseline-client-ip'
+
 const SIGN_UP = '/sign-up/email'
 
 export const auth = betterAuth({
@@ -24,8 +27,15 @@ export const auth = betterAuth({
   trustedOrigins: [config.publicUrl],
   database: drizzleAdapter(db, { provider: 'pg', schema, usePlural: true }),
   advanced: {
-    database: { generateId: 'uuid' }
+    database: { generateId: 'uuid' },
+    // Better Auth would read X-Forwarded-For by its own rules, and count everybody as one caller
+    // when there is no proxy to write it.
+    ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] }
   },
+  // In production Better Auth allows three requests in ten seconds per address and route that
+  // takes a password. Logging in is left out: it would also refuse the right password, and
+  // guessing.ts already counts the wrong ones.
+  rateLimit: { customRules: { '/sign-in/email': false } },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: PASSWORD_MIN_LENGTH,
