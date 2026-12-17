@@ -1,0 +1,343 @@
+/**
+ * Everything the mobile app (apps/mobile) takes from here instead of writing it down again:
+ *
+ *   assets/i18n/pl.json            the texts of this app, word for word
+ *   assets/content/content.json    questionnaires, crisis lines, the habit library and the rest
+ *   test/fixtures/domain.json      what the rules written in TypeScript answer to many questions.
+ *                                  The same rules are written in Dart, and have to answer the same.
+ *
+ *   tsx scripts/export-mobile.ts           write the files
+ *   tsx scripts/export-mobile.ts --check   fail when the committed files are out of date
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import * as shared from '@baseline/shared'
+import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, TodayHabit, TrainingPack, Workout } from '@baseline/shared'
+import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
+import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
+import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
+import { formatDecimal, parseDecimal } from '../app/utils/numbers'
+import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
+import { polishPlural } from '../app/utils/plural'
+import * as training from '../app/utils/training'
+
+const MOBILE = resolve(import.meta.dirname, '../../mobile')
+
+// ---- content ----------------------------------------------------------------------------------
+
+const content = {
+  crisis: shared.CRISIS_RESOURCES_PL,
+  questionnaires: { answers: shared.FREQUENCY_ANSWERS_PL, items: shared.QUESTIONNAIRE_IDS.map(id => shared.QUESTIONNAIRES[id]) },
+  habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
+  programs: shared.PROGRAM_TEMPLATES,
+  journal: shared.JOURNAL_TEMPLATES,
+  safetyPlan: { order: shared.SAFETY_PLAN_ORDER, source: shared.SAFETY_PLAN_SOURCE },
+  reminders: shared.REMINDER_TEXTS,
+  sources: {
+    bell2023: shared.BELL_2023,
+    coleman2024: shared.COLEMAN_2024,
+    mifflin1990: shared.MIFFLIN_1990,
+    frankenfield2005: shared.FRANKENFIELD_2005,
+    foodData: shared.FOOD_DATA_SOURCE,
+    reference: shared.REFERENCE_SOURCE
+  },
+  nutrientUnits: shared.NUTRIENT_UNITS
+}
+
+// ---- chance that is the same every time -------------------------------------------------------
+
+let seed = 20261217
+function random(): number {
+  seed = (seed + 0x6D2B79F5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+const int = (from: number, to: number): number => from + Math.floor(random() * (to - from + 1))
+const pick = <T>(items: readonly T[]): T => items[int(0, items.length - 1)]!
+const chance = (share: number): boolean => random() < share
+const orNull = <T>(share: number, make: () => T): T | null => (chance(share) ? null : make())
+const times = <T>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index))
+const decimal = (from: number, to: number, digits: number): number => Number((from + random() * (to - from)).toFixed(digits))
+
+let made = 0
+/** Short ids, to keep the file small; nothing here cares what an id looks like. They sort in the order they were made. */
+const id = (): string => `i${String(++made).padStart(5, '0')}`
+
+const TODAY = '2026-12-17'
+const day = (from = -60, to = 60): string => shared.addDays(TODAY, int(from, to))
+const clock = (): string => `${String(int(0, 23)).padStart(2, '0')}:${String(int(0, 59)).padStart(2, '0')}`
+const instant = (date: string): string => `${date}T${clock()}:00.000Z`
+
+// ---- questions --------------------------------------------------------------------------------
+
+/** The exercises of every question about training. They are written down once, under their own name. */
+const exercise = (name: string, namePl: string | null, over: Partial<Exercise> = {}): Exercise => ({ id: id(), sourceKey: null, name, namePl, category: 'strength', equipment: 'barbell', mechanic: 'compound', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: ['triceps'], custom: false, archived: false, ...over } as Exercise)
+const exercises = [
+  exercise('Barbell Bench Press - Medium Grip', 'Wyciskanie sztangi na ławce płaskiej'), exercise('Dumbbell Bench Press', 'Wyciskanie hantli na ławce płaskiej', { equipment: 'dumbbell' }), exercise('Wide-Grip Lat Pulldown', 'Ściąganie drążka wyciągu szeroko', { equipment: 'cable', primaryMuscles: ['lats'] }),
+  exercise('Pullups', 'Podciąganie na drążku', { equipment: 'bodyweight', tracking: 'bodyweight_reps', primaryMuscles: ['lats'] }), exercise('Plank', 'Deska', { equipment: 'bodyweight', tracking: 'duration', primaryMuscles: ['abdominals'] }), exercise('Ab Roller', null, { primaryMuscles: ['abdominals'] }),
+  exercise('Ab Crunch Machine', null, { equipment: 'machine', primaryMuscles: ['abdominals'] }), exercise('Moja ławka', null, { custom: true }), exercise('Stare ćwiczenie', null, { custom: true, archived: true }), exercise('Barbell Squat', 'Przysiad ze sztangą', { primaryMuscles: ['quadriceps'] }), exercise('3/4 Sit-Up', null, { primaryMuscles: ['abdominals'] }), exercise('Łydki (stojąc), maszyna', null, { primaryMuscles: ['calves'] })
+]
+
+const cases: Record<string, { args: unknown[], result: unknown }[]> = {}
+/** Asks a function and writes down the question with the answer. */
+function ask<A extends unknown[]>(name: string, call: (...args: A) => unknown, ...args: A) {
+  // The arguments are copied first: what is written down is the question, not what became of it.
+  const asked = JSON.parse(JSON.stringify(args.map(arg => (arg === exercises ? '@exercises' : arg)))) as unknown[]
+  const result = call(...args)
+  ;(cases[name] ??= []).push({ args: asked, result: result === undefined ? null : JSON.parse(JSON.stringify(result)) })
+}
+
+// Dates
+for (const date of ['2026-12-17', '2026-12-31', '2028-02-28', '2028-02-29', '2027-03-28', '2026-10-25', '2025-01-01', ...times(12, () => day(-900, 900))]) {
+  for (const by of [0, 1, -1, 31, -400]) ask('addDays', shared.addDays, date, by)
+  ask('isoWeekday', shared.isoWeekday, date)
+  ask('startOfIsoWeek', shared.startOfIsoWeek, date)
+  ask('diffDays', shared.diffDays, date, day(-900, 900))
+  ask('yearStart', shared.yearStart, date)
+  ask('monthGrid', monthGrid, date)
+  ask('shiftMonth', shiftMonth, date, int(-14, 14))
+  ask('ageOn', shared.ageOn, day(-30000, -5000), date)
+}
+for (const moment of ['2026-12-17T22:59:59Z', '2026-12-17T23:00:00Z', '2026-12-18T01:59:00Z', '2026-12-18T02:00:00Z', '2027-03-28T00:30:00Z', '2027-03-28T01:30:00Z', '2026-10-25T00:30:00Z', '2026-10-25T01:30:00Z']) {
+  for (const zone of ['Europe/Warsaw', 'America/New_York', 'Asia/Kolkata', 'UTC']) {
+    for (const start of [0, 3]) ask('localDateAt', (at: string, timeZone: string, hour: number) => shared.localDateAt(new Date(at), timeZone, hour), moment, zone, start)
+  }
+}
+for (const now of [0, 1_765_929_600_000, 1_797_465_599_999, 2 ** 40]) ask('newId', (at: number, byte: number) => shared.newId(at, bytes => bytes.fill(byte)), now, int(0, 255))
+for (let weekday = 1; weekday <= 7; weekday++) {
+  ask('weekdayShort', weekdayShort, weekday)
+  ask('weekdayLong', weekdayLong, weekday)
+}
+
+// Numbers and words
+for (const text of ['', ' ', '1', '1,5', '1.5', '1 250,75', '-3', '+3', ',5', '5,', 'abc', '1,2,3', '--1', '12kg', '0']) {
+  ask('parseDecimal', (input: string) => {
+    const value = parseDecimal(input)
+    return Number.isNaN(value) ? 'NaN' : value
+  }, text)
+}
+for (const value of [null, 0, 1, 1.5, 1.005, 2.345, 82.5, 1234.5, 1_000_000, -0.4, 0.1 + 0.2, 99.995, 0.005, ...times(20, () => decimal(0, 500, 3))]) for (const digits of [0, 1, 2]) ask('formatDecimal', formatDecimal, value, digits)
+for (const value of [0, 0.5, 1, 1.5, 2, 3, 4, 5, 11, 12, 13, 14, 21, 22, 25, 101, 102, 112, 122, -1, -2]) for (const forms of [1, 2, 3, 4]) ask('polishPlural', polishPlural, value, forms)
+for (const minutes of [0, 5, 45, 60, 75, 90, 120, 1440]) ask('formatMinutes', formatMinutes, minutes)
+for (const seconds of [0, 5, 59.6, 60, 65, 600, 3599, 3600, 3725, -4]) ask('formatClock', training.formatClock, seconds)
+times(12, () => ask('timeRange', timeRange, { time: orNull(0.2, clock), durationMin: orNull(0.3, () => int(5, 900)) }))
+times(12, () => ask('endTime', shared.endTime, clock(), int(5, 1440)))
+
+// Charts
+for (const [min, max] of [[0, 0], [5, 5], [80.2, 84.9], [0, 1], [1, 5], [-3, 12], [1200, 3400], [0.1, 0.3], [99.9, 100.1], [0, 1000]] as const) ask('niceAxis', niceAxis, min, max, 4)
+times(10, () => ask('linearScale', (domain: [number, number], range: [number, number], value: number) => linearScale(domain, range)(value), [int(0, 5), int(6, 20)], [int(0, 50), int(60, 300)], decimal(0, 20, 2)))
+times(8, () => ask('nearestIndex', nearestIndex, times(int(0, 6), index => index * 10 + int(0, 5)), int(-5, 70)))
+
+// What must never wait for the assistant
+for (const text of [
+  'Chcę się zabić', 'nie chcę żyć', 'Nie chce mi się już żyć', 'NIE CHCĘ  JUŻ\nŻYĆ', 'myślę o samobójstwie', 'samobojcze mysli', 'odebrać sobie życie', 'Odbiorę sobie życie', 'skończę ze sobą', 'skończyć ze sobą', 'targnąć się na swoje życie',
+  'chcę umrzeć', 'chciałabym umrzeć', 'chciałbym już umrzeć', 'wolałabym nie żyć', 'okaleczam się', 'samookaleczenie', 'potnę się', 'ciąć się', 'chcę się pociąć', 'lepiej by było beze mnie', 'lepiej wam beze mnie', 'wszystkim lepiej beze mnie',
+  'suicide', 'kill myself', 'end my life', 'self-harm', 'selfharm', 'zabije sie', 'się zabiję', 'zabiłbym się',
+  'Zabić nudę treningiem', 'zabić czas', 'Jak zacząć biegać?', 'Chcę żyć zdrowiej', 'Ile białka ma twaróg?', 'ciąć cebulę', 'umrę z głodu', 'Bez mnie nie zaczynajcie', 'skończyłem trening', 'pociąć warzywa', '', '😀', 'ŻYĆ', 'nie chcę żyć', 'mieszkam beze mnie', 'końcówka życia baterii'
+]) ask('mentionsSelfHarm', shared.mentionsSelfHarm, text)
+
+// Habits
+const schedule = (): Habit['schedule'] => pick([{ type: 'daily' }, { type: 'weekdays', days: [1, 3, 5] }, { type: 'timesPerWeek', times: int(1, 5) }] as const) as Habit['schedule']
+function todayHabit(): TodayHabit {
+  const kind = pick(['boolean', 'quantity', 'duration', 'limit'] as const)
+  const target = kind === 'boolean' ? null : pick([2, 5, 8, 30, 150, 8000])
+  const minimalTarget = kind === 'quantity' || kind === 'duration' ? orNull(0.4, () => target! / 2) : null
+  const habitId = id()
+  const habit: Habit = { id: habitId, name: 'Woda', kind, area: pick(shared.AREAS), unit: kind === 'boolean' ? null : 'l', target, minimalTarget, cue: null, minimalLabel: null, schedule: schedule(), templateId: null, auto: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' }
+  const expected = int(0, 30)
+  const kept = int(0, expected)
+  const status = pick(['done', 'minimal', 'partial', 'missed', 'skipped'] as const)
+  return {
+    habit,
+    due: true,
+    log: orNull(0.5, () => ({ habitId, date: TODAY, status, value: kind === 'boolean' ? null : int(0, 9), auto: false, updatedAt: '2026-12-17T08:00:00.000Z' })),
+    stats: { consistency: expected === 0 ? null : kept / expected, kept, expected, streak: int(0, 12), streakUnit: habit.schedule.type === 'timesPerWeek' ? 'weeks' : 'days', keptThisWeek: int(0, 6) }
+  }
+}
+times(60, () => {
+  const item = todayHabit()
+  const input = pick<() => HabitLogInput | null>([() => null, () => ({ status: 'done' }), () => ({ status: 'minimal' }), () => ({ status: 'skipped' }), () => ({ value: decimal(0, 12, 1) })])()
+  ask('withLocalLog', (habit: TodayHabit, date: string, log: HabitLogInput | null) => withLocalLog(habit, date, log, new Date('2026-12-17T10:00:00.000Z')), item, TODAY, item.habit.kind === 'boolean' && input?.value !== undefined ? { status: 'done' } : input)
+  ask('habitTargetProblem', (habit: Parameters<typeof shared.habitTargetProblem>[0]) => shared.habitTargetProblem(habit)?.path ?? null, { kind: item.habit.kind, unit: null, target: orNull(0.2, () => int(0, 5)), minimalTarget: orNull(0.4, () => int(0, 6)) })
+})
+for (const kind of ['boolean', 'quantity', 'duration', 'limit'] as const) for (const target of [null, 1, 4, 5, 20, 100, 1000, 8000]) ask('stepFor', stepFor, kind, target)
+
+// The plan
+const repeat = (): Repeat => ({ every: pick(['day', 'week', 'month'] as const), interval: int(1, 4), weekdays: pick([[], [1, 4], [2], [5, 6, 7]]), until: orNull(0.7, () => day(0, 90)) })
+function planItem(): PlannerItem {
+  const kind = pick(['task', 'event'] as const)
+  const date = kind === 'event' ? day(-40, 40) : orNull(0.3, () => day(-40, 40))
+  const created = instant(day(-60, 0))
+  return {
+    id: id(), kind, title: `Sprawa ${made}`, notes: '', date, time: date === null ? null : orNull(0.5, clock), durationMin: orNull(0.5, () => int(5, 180)), priority: pick(['low', 'normal', 'high'] as const), energy: orNull(0.4, () => pick(['low', 'medium', 'high'] as const)),
+    repeat: date === null ? null : orNull(0.5, repeat), doneDate: kind === 'task' ? orNull(0.7, () => day(-20, 0)) : null, activity: null, seriesId: null, doneAt: null, createdAt: created, updatedAt: created
+  }
+}
+times(6, () => {
+  const items = times(25, planItem)
+  const ids = (list: readonly { id: string }[]) => list.map(item => item.id)
+  ask('inboxTasks', (list: PlannerItem[]) => ids(shared.inboxTasks(list)), items)
+  ask('earlierTasks', (list: PlannerItem[], today: string) => ids(shared.earlierTasks(list, today)), items, TODAY)
+  ask('planBetween', (list: PlannerItem[], from: string, to: string) => Object.fromEntries([...shared.planBetween(list, from, to)].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, found]) => [date, found.map(({ item, repeated }) => [item.id, repeated])])), items, TODAY, shared.addDays(TODAY, 20))
+})
+times(40, () => {
+  const start = pick(['2026-12-16', '2027-01-31', '2028-01-31', day()])
+  ask('occurrencesBetween', shared.occurrencesBetween, start, orNull(0.1, repeat), start, shared.addDays(start, 120))
+})
+
+// Training
+const prescription = (): Prescription => {
+  const repMin = pick([3, 5, 6, 8, 10])
+  return { sets: int(2, 4), repMin, repMax: repMin + int(0, 4), targetRir: orNull(0.3, () => int(0, 3)), restSec: orNull(0.2, () => pick([60, 90, 180])), progression: { type: pick(['double', 'double', 'linear', 'none'] as const), incrementKg: pick([0, 1.25, 2.5, 5]) } }
+}
+const performed = (weight: number | null): PerformedSet => ({ type: pick(['working', 'working', 'working', 'working', 'warmup', 'drop', 'amrap'] as const), weightKg: weight, reps: orNull(0.05, () => int(0, 14)), rir: orNull(0.3, () => int(0, 6)), durationSec: null, completed: chance(0.9) })
+const past = (): shared.PastSession[] => {
+  let date = shared.addDays(TODAY, -int(0, 12))
+  const weight = pick([0, 20, 60, 82.5, 100])
+  return times(int(0, 12), () => {
+    const session = { workoutId: id(), date, sets: times(int(0, 5), () => performed(weight === 0 ? null : pick([weight, weight, weight, weight - 2.5, weight * 0.9]))) }
+    date = shared.addDays(date, -pick([2, 3, 4, 7, 7, 25]))
+    return session
+  })
+}
+/** An exercise on which nothing moves, the case the rules about standing still are for. */
+const still = (): shared.PastSession[] => times(int(4, 9), index => ({ workoutId: id(), date: shared.addDays(TODAY, -index * pick([7, 7, 8])), sets: times(3, () => ({ type: 'working' as const, weightKg: 80, reps: pick([8, 8, 7]), rir: 1, durationSec: null, completed: true })) }))
+times(60, (index) => {
+  const history = index % 3 === 0 ? still() : past()
+  const plan = prescription()
+  ask('suggestNext', shared.suggestNext, plan, history)
+  ask('findStall', shared.findStall, history, TODAY)
+  ask('lighterSession', shared.lighterSession, plan, history)
+})
+times(60, () => {
+  const tracking = pick(shared.TRACKING)
+  const body = orNull(0.3, () => decimal(55, 110, 1))
+  const sets = times(int(0, 5), () => performed(orNull(0.2, () => decimal(0, 140, 2))))
+  ask('sessionBests', shared.sessionBests, sets, tracking, body)
+  ask('newRecords', shared.newRecords, shared.sessionBests(sets, tracking, body), shared.sessionBests(times(3, () => performed(decimal(0, 140, 1))), tracking, body))
+  ask('effectiveLoad', shared.effectiveLoad, tracking, orNull(0.2, () => decimal(0, 100, 2)), body)
+})
+times(20, () => {
+  const days = times(int(0, 4), () => ({ id: id(), weekdays: pick([[], [1], [2, 4], [5]]) }))
+  ask('nextPlanDay', (list: typeof days, weekday: number, last: string | null) => shared.nextPlanDay(list, weekday, last)?.id ?? null, days, int(1, 7), orNull(0.3, () => (days.length > 0 ? pick(days).id : id())))
+})
+
+for (const query of ['', 'lawka', 'ławka', 'sciaganie', 'bench press', 'press bench', 'wyc', 'ab', 'deska', 'hantle', 'nic takiego', '  Ława  ']) {
+  for (const muscle of [null, 'abdominals'] as const) ask('searchExercises', (list: Exercise[], text: string, part: 'abdominals' | null, equipment: 'machine' | null) => training.searchExercises(list, { query: text, muscle: part, equipment }).map(found => found.id), exercises, query, muscle, muscle && chance(0.3) ? 'machine' : null)
+}
+
+const exerciseMap = new Map(exercises.map(item => [item.id, item]))
+function workout(finished: boolean): Workout {
+  const date = day(-5, 0)
+  return {
+    id: id(), rev: int(1, 40), date, name: 'Góra', startedAt: `${date}T16:00:00.000Z`, finishedAt: finished ? `${date}T17:${String(int(10, 59))}:20.000Z` : null, programId: null, programDayId: orNull(0.5, id), bodyweightKg: orNull(0.3, () => decimal(55, 110, 1)), note: null, updatedAt: `${date}T17:00:00.000Z`,
+    exercises: times(int(1, 4), () => ({ id: id(), exerciseId: pick(exercises).id, supersetGroup: null, note: null, prescription: orNull(0.3, prescription), sets: times(int(1, 4), () => ({ id: id(), type: pick(shared.SET_TYPES), weightKg: orNull(0.2, () => decimal(0, 140, 1)), reps: orNull(0.1, () => int(0, 14)), rir: orNull(0.5, () => int(0, 4)), durationSec: orNull(0.7, () => int(10, 90)), completedAt: orNull(0.2, () => `${date}T16:30:00.000Z`) })) }))
+  }
+}
+const NONE = shared.NO_BESTS
+function historyOf(exerciseId: string): ExerciseHistory {
+  const tracking = exerciseMap.get(exerciseId)!.tracking
+  const sessions = past().map((session) => {
+    const bests = shared.sessionBests(session.sets, tracking, 80)
+    return { workoutId: session.workoutId, date: session.date, sets: session.sets.map(({ completed: _, ...set }) => set), bests }
+  })
+  return { exerciseId, sessions, bests: sessions[0]?.bests ?? NONE }
+}
+const pack = (): TrainingPack => ({ programs: [], lastProgramDayId: orNull(0.5, id), activeWorkout: null, bodyweightKg: 80, recent: times(int(0, 3), () => ({ id: id(), date: day(-20, -1), name: 'Dół', startedAt: instant(day(-20, -1)), finishedAt: instant(day(-20, -1)), exercises: 3, sets: 12, volumeKg: 4200 })), history: exercises.slice(0, int(0, 5)).map(item => historyOf(item.id)) })
+times(14, () => {
+  const done = training.finishedWorkout(workout(true), new Date('2026-12-17T18:00:00.000Z'))
+  const known = pack()
+  const open = workout(false)
+  ask('finishedWorkout', (item: Workout, now: string) => training.finishedWorkout(item, new Date(now)), open, '2026-12-17T18:00:00.000Z')
+  ask('workoutTotals', (item: Workout, list: Exercise[]) => training.workoutTotals(item, new Map(list.map(one => [one.id, one]))), done, exercises)
+  ask('recordsOfWorkout', (item: Workout, device: TrainingPack, list: Exercise[]) => training.recordsOfWorkout(item, device, new Map(list.map(one => [one.id, one]))), done, known, exercises)
+  ask('withFinishedWorkout', (device: TrainingPack, item: Workout, list: Exercise[]) => training.withFinishedWorkout(device, item, new Map(list.map(one => [one.id, one]))), known, done, exercises)
+})
+times(40, () => {
+  const tracking = pick(shared.TRACKING)
+  ask('exerciseGuide', (plan: Prescription | null, kind: typeof tracking, history: ExerciseHistory, today: string) => training.exerciseGuide({ prescription: plan }, kind, history, today), orNull(0.2, prescription), tracking, historyOf(pick(exercises).id), TODAY)
+})
+const makeIds = () => {
+  let count = 0
+  return () => `new${String(++count).padStart(3, '0')}`
+}
+{
+  const planned = { id: id(), name: 'Góra A', weekdays: [1], exercises: times(3, () => ({ id: id(), exerciseId: pick(exercises).id, supersetGroup: orNull(0.5, () => 1), note: null, ...prescription() })) }
+  const program = { id: id(), name: 'Plan', active: true, days: [planned] } as unknown as Program
+  ask('newWorkout', (args: { id: string, date: string, now: string, name: string, program: Program | null, day: typeof planned | null, bodyweightKg: number | null }) => training.newWorkout({ ...args, now: new Date(args.now), day: args.day as never, makeId: makeIds() }), { id: id(), date: TODAY, now: '2026-12-17T16:00:00.000Z', name: 'Góra A', program, day: planned, bodyweightKg: 81.2 })
+  ask('newWorkout', (args: { id: string, date: string, now: string, name: string, program: Program | null, day: typeof planned | null, bodyweightKg: number | null }) => training.newWorkout({ ...args, now: new Date(args.now), day: null, makeId: makeIds() }), { id: id(), date: TODAY, now: '2026-12-17T16:00:00.000Z', name: 'Trening', program: null, day: null, bodyweightKg: null })
+}
+
+// The body
+times(12, () => {
+  let date = shared.addDays(TODAY, -int(10, 50))
+  const weighings = times(int(0, 14), () => {
+    date = shared.addDays(date, int(1, 5))
+    return { date, value: decimal(78, 84, 1) }
+  })
+  ask('weightTrend', shared.weightTrend, weighings)
+  ask('weeklyRate', shared.weeklyRate, shared.weightTrend(weighings), TODAY)
+})
+
+// Food
+const macros = () => ({ kcal: decimal(0, 900, 1), proteinG: decimal(0, 40, 2), fatG: decimal(0, 60, 2), carbsG: decimal(0, 90, 2), fiberG: orNull(0.3, () => decimal(0, 20, 2)), sugarsG: orNull(0.3, () => decimal(0, 50, 2)), satFatG: orNull(0.3, () => decimal(0, 20, 2)), saltG: orNull(0.3, () => decimal(0, 3, 3)) })
+times(40, () => {
+  ask('portionOf', shared.portionOf, macros(), pick([0, 10, 33.3, 100, 150, decimal(1, 900, 1)]))
+  ask('sumMacros', shared.sumMacros, times(int(0, 6), macros))
+  const nutrients = () => Object.fromEntries((['ca', 'fe', 'vit_c', 'k'] as const).filter(() => chance(0.6)).map(key => [key, decimal(0, 300, 3)]))
+  const ingredients = times(int(1, 6), () => ({ per100: { ...macros(), nutrients: nutrients() }, grams: decimal(1, 600, 1) }))
+  ask('dishPer100', shared.dishPer100, ingredients, int(200, 1500))
+  ask('suggestTargets', shared.suggestTargets, { sex: pick(shared.SEXES), ageYears: int(18, 80), heightCm: int(150, 200), weightKg: decimal(45, 130, 1), activity: pick(shared.ACTIVITY_LEVELS), goal: pick(shared.GOALS), ratePercent: pick([0, 0.25, 0.5, 0.75, 1, 3]), proteinPerKg: pick([1, 1.6, 1.8, 2.2, 4]), measuredKcal: orNull(0.6, () => int(30, 70) * 50) })
+  ask('scaleAmount', shared.scaleAmount, { grams: decimal(0.5, 700, 1), measure: orNull(0.3, () => ({ count: pick([0.5, 1, 2, 3, 12]), unit: pick(shared.MEASURE_UNITS) })) }, pick([0.25, 0.5, 1, 1.5, 2, 3]))
+})
+for (const name of ['Marchew, surowa', 'Ryż biały, suchy', 'Fasola czerwona z puszki, odsączona', 'Ziemniaki, obrane', 'Bazylia, świeża', 'Pomidory krojone z puszki', 'Groszek mrożony', 'Szpinak mrożony, surowy', 'Maliny mrożone', 'Ogórki ze słoika', 'Mleko 2%', 'Jajka']) {
+  ask('kitchenName', shared.kitchenName, name)
+  for (const category of [null, 'vegetables', 'legumes', 'grains'] as const) ask('aisleOf', (item: { name: string, category: Food['category'] }) => shared.aisleOf(item), { name, category })
+}
+for (const text of ['Krok 1: Pokrój cebulę.\nKrok 2:\n  Podsmaż.', '1. Zagotuj wodę\n2) Wrzuć makaron\r\n\r\n- Odcedź\n• Podaj', '2.5 dl mleka\n10 minut pod przykryciem', 'KROK 3 – Wymieszaj', '', '   ', '1.5 godziny', `${'ą'.repeat(1010)}`]) ask('splitSteps', shared.splitSteps, text)
+const shoppingItem = (foodId: string): ShoppingItem => ({ id: id(), name: 'Cebula', foodId, category: 'vegetables', grams: decimal(10, 500, 1), measure: orNull(0.4, () => ({ count: int(1, 4), unit: pick(['piece', 'tbsp'] as const) })), done: chance(0.3), createdAt: '2026-12-17T08:00:00.000Z' } as unknown as ShoppingItem)
+times(15, () => {
+  const foods = times(5, id)
+  ask('addToShopping', (list: ShoppingItem[], wanted: shared.WantedFood[]) => shared.addToShopping(list, wanted, makeIds()).map(({ id: rowId, name, foodId, category, grams, measure, done }) => ({ id: rowId, name, foodId, category, grams, measure, done })), times(int(0, 5), () => shoppingItem(pick(foods))), times(int(1, 5), () => ({ foodId: pick(foods), name: 'Cebula', category: 'vegetables' as const, grams: decimal(5, 300, 1), measure: orNull(0.4, () => ({ count: int(1, 4), unit: pick(['piece', 'tbsp'] as const) })) })))
+})
+
+// The rest
+for (const xp of [0, 1, 15, 16, 40, 41, 70, 71, 500]) ask('dayStep', shared.dayStep, xp)
+for (const questionnaire of shared.QUESTIONNAIRE_IDS) for (const last of [null, '2026-12-17', '2026-12-04', '2026-12-03', '2026-12-02']) ask('isDue', (which: typeof questionnaire, lastDate: string | null, today: string) => shared.isDue(shared.QUESTIONNAIRES[which], lastDate, today), questionnaire, last, TODAY)
+
+cases.exercises = [{ args: [], result: exercises }]
+
+/** Numbers the app works with, held in the Dart code and compared here. */
+cases.constants = [{
+  args: [],
+  result: {
+    PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
+    TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW
+  }
+}]
+
+// ---- the files --------------------------------------------------------------------------------
+
+const questions = Object.entries(cases).map(([name, list]) => `  ${JSON.stringify(name)}: [\n${list.map(item => `    ${JSON.stringify(item)}`).join(',\n')}\n  ]`)
+const files: Record<string, string> = {
+  'assets/i18n/pl.json': readFileSync(resolve(import.meta.dirname, '../i18n/locales/pl.json'), 'utf8'),
+  'assets/content/content.json': `${JSON.stringify(content, null, 2)}\n`,
+  'test/fixtures/domain.json': `{\n${questions.join(',\n')}\n}\n`
+}
+
+const stale: string[] = []
+for (const [name, text] of Object.entries(files)) {
+  const path = resolve(MOBILE, name)
+  if (process.argv.includes('--check')) {
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) stale.push(name)
+  } else {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, text)
+    console.log(`apps/mobile/${name}: ${Math.round(text.length / 1024)} kB`)
+  }
+}
+if (stale.length > 0) {
+  console.error(`Out of date in apps/mobile: ${stale.join(', ')}. Run: pnpm mobile:sync`)
+  process.exit(1)
+}

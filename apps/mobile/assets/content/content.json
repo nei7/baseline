@@ -1,0 +1,1424 @@
+{
+  "crisis": {
+    "country": "PL",
+    "verifiedOn": "2026-12-16",
+    "emergencyNumber": "112",
+    "lines": [
+      {
+        "key": "adults116123",
+        "phone": "116123",
+        "phoneLabel": "116 123",
+        "url": "https://116sos.pl/",
+        "alwaysOn": true
+      },
+      {
+        "key": "itaka",
+        "phone": "800702222",
+        "phoneLabel": "800 70 2222",
+        "url": "https://centrumwsparcia.pl/",
+        "alwaysOn": true
+      }
+    ]
+  },
+  "questionnaires": {
+    "answers": [
+      "Wcale nie dokuczały",
+      "Kilka dni",
+      "Więcej niż połowę dni",
+      "Niemal codziennie"
+    ],
+    "items": [
+      {
+        "id": "phq9",
+        "title": "Kwestionariusz zdrowia pacjenta-9 (PHQ-9)",
+        "lead": "Jak często w ciągu ostatnich 2 tygodni dokuczały Panu/Pani następujące problemy?",
+        "items": [
+          "Niewielkie zainteresowanie lub odczuwanie przyjemności z wykonywania czynności",
+          "Uczucie smutku, przygnębienia lub beznadziejności",
+          "Kłopoty z zaśnięciem lub przerywany sen, albo zbyt długi sen",
+          "Uczucie zmęczenia lub brak energii",
+          "Brak apetytu lub przejadanie się",
+          "Poczucie niezadowolenia z siebie — lub uczucie, że jest się do niczego, albo że zawiódł/zawiodła Pan/Pani siebie lub rodzinę",
+          "Problemy ze skupieniem się na przykład przy czytaniu gazety lub oglądaniu telewizji",
+          "Poruszanie się lub mówienie tak wolno, że inni mogliby to zauważyć? Albo wręcz przeciwnie — niemożność usiedzenia w miejscu lub podenerwowanie powodujące ruchliwość znacznie większą niż zwykle",
+          "Myśli, że lepiej byłoby umrzeć, albo chęć zrobienia sobie jakiejś krzywdy"
+        ],
+        "selfHarmItem": 8,
+        "difficulty": {
+          "question": "Jeżeli zaznaczył/-a Pan/Pani którekolwiek z problemów, jak bardzo utrudniły one Panu/Pani wykonywanie pracy, zajmowanie się domem lub relacje z innymi ludźmi?",
+          "answers": [
+            "W ogóle nie utrudniły",
+            "Trochę utrudniły",
+            "Bardzo utrudniły",
+            "Niezmiernie utrudniły"
+          ]
+        },
+        "maxScore": 27,
+        "bands": [
+          {
+            "from": 0,
+            "severity": "minimal"
+          },
+          {
+            "from": 5,
+            "severity": "mild"
+          },
+          {
+            "from": 10,
+            "severity": "moderate"
+          },
+          {
+            "from": 15,
+            "severity": "moderately_severe"
+          },
+          {
+            "from": 20,
+            "severity": "severe"
+          }
+        ],
+        "followUpFrom": 10,
+        "intervalDays": 14,
+        "sources": [
+          {
+            "citation": "Kroenke K., Spitzer R.L., Williams J.B.W. (2001). The PHQ-9: validity of a brief depression severity measure. Journal of General Internal Medicine 16(9):606–613.",
+            "url": "https://doi.org/10.1046/j.1525-1497.2001.016009606.x"
+          },
+          {
+            "citation": "Spitzer R.L., Williams J.B.W., Kroenke K. i in. Instructions for Patient Health Questionnaire (PHQ) and GAD-7 Measures.",
+            "url": "https://www.phqscreeners.com/images/sites/g/files/g10016261/f/201412/instructions.pdf"
+          }
+        ]
+      },
+      {
+        "id": "gad7",
+        "title": "GAD-7",
+        "lead": "Jak często w ciągu ostatnich 2 tygodni dokuczały Panu(i) następujące problemy?",
+        "items": [
+          "Czuł(a) się Pan(i) podenerwowany(a), niespokojny(a), mocno spięty(a)",
+          "Nie mógł(a) Pan(i) przestać się martwić albo zapanować nad tym",
+          "Za bardzo się Pan(i) martwił(a) różnymi rzeczami",
+          "Miał(a) Pan(i) trudności z relaksowaniem się",
+          "Był(a) Pan(i) tak niespokojny(a), że nie mógł(a) usiedzieć na miejscu",
+          "Łatwo stawał(a) się Pan(i) rozdrażniony(a) lub poirytowany(a)",
+          "Obawiał(a) się Pan(i), tak jakby miało się stać coś strasznego"
+        ],
+        "selfHarmItem": null,
+        "difficulty": null,
+        "maxScore": 21,
+        "bands": [
+          {
+            "from": 0,
+            "severity": "minimal"
+          },
+          {
+            "from": 5,
+            "severity": "mild"
+          },
+          {
+            "from": 10,
+            "severity": "moderate"
+          },
+          {
+            "from": 15,
+            "severity": "severe"
+          }
+        ],
+        "followUpFrom": 10,
+        "intervalDays": 14,
+        "sources": [
+          {
+            "citation": "Spitzer R.L., Kroenke K., Williams J.B.W., Löwe B. (2006). A brief measure for assessing generalized anxiety disorder: the GAD-7. Archives of Internal Medicine 166(10):1092–1097.",
+            "url": "https://doi.org/10.1001/archinte.166.10.1092"
+          },
+          {
+            "citation": "Spitzer R.L., Williams J.B.W., Kroenke K. i in. Instructions for Patient Health Questionnaire (PHQ) and GAD-7 Measures.",
+            "url": "https://www.phqscreeners.com/images/sites/g/files/g10016261/f/201412/instructions.pdf"
+          }
+        ]
+      }
+    ]
+  },
+  "habits": {
+    "verifiedOn": "2026-12-16",
+    "formationSources": [
+      {
+        "citation": "Lally P. i in. (2010). How are habits formed: modelling habit formation in the real world. European Journal of Social Psychology 40(6):998–1009.",
+        "url": "https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit"
+      },
+      {
+        "citation": "Silverman J., Barasch A. (2023). On or off track: how (broken) streaks affect consumer decisions. Journal of Consumer Research 49(6):1095–1117.",
+        "url": "https://doi.org/10.1093/jcr/ucac029"
+      }
+    ],
+    "library": [
+      {
+        "id": "strength-training",
+        "kind": "boolean",
+        "area": "strength",
+        "unit": null,
+        "target": null,
+        "minimalTarget": null,
+        "schedule": {
+          "type": "timesPerWeek",
+          "times": 3
+        },
+        "auto": {
+          "type": "workout"
+        },
+        "name": {
+          "pl": "Trening siłowy"
+        },
+        "why": {
+          "pl": "W metaanalizie 33 badań z randomizacją trening oporowy wyraźnie zmniejszał objawy depresji, niezależnie od tego, ile siły przybyło. W nowszym przeglądzie należał do najskuteczniejszych form ruchu."
+        },
+        "caveat": {
+          "pl": "W badaniach z lepszym zaślepieniem efekt był mniejszy. Ruch może być ważną częścią zdrowienia, ale nie zastępuje leczenia."
+        },
+        "cueExample": {
+          "pl": "W poniedziałek, środę i piątek po pracy, od razu jadę na siłownię"
+        },
+        "minimalLabel": {
+          "pl": "Jedna seria każdego ćwiczenia"
+        },
+        "evidence": "A",
+        "sources": [
+          {
+            "citation": "Gordon B.R. i in. (2018). Association of efficacy of resistance exercise training with depressive symptoms. JAMA Psychiatry 75(6):566–576.",
+            "url": "https://doi.org/10.1001/jamapsychiatry.2018.0572"
+          },
+          {
+            "citation": "Noetel M. i in. (2024). Effect of exercise for depression: systematic review and network meta-analysis of randomised controlled trials. BMJ 384:e075847.",
+            "url": "https://doi.org/10.1136/bmj-2023-075847"
+          }
+        ]
+      },
+      {
+        "id": "walk",
+        "kind": "duration",
+        "area": "strength",
+        "unit": {
+          "pl": "min"
+        },
+        "target": 20,
+        "minimalTarget": 5,
+        "schedule": {
+          "type": "daily"
+        },
+        "name": {
+          "pl": "Spacer"
+        },
+        "why": {
+          "pl": "Chodzenie i bieganie należały do form ruchu, które w dużym przeglądzie badań z randomizacją najbardziej zmniejszały objawy depresji. Im intensywniejszy wysiłek, tym większy był efekt."
+        },
+        "caveat": {
+          "pl": "Pewność tych wyników autorzy ocenili jako niską lub bardzo niską. Dawka nie jest ustalona, więc 20 minut to punkt wyjścia, a nie norma."
+        },
+        "cueExample": {
+          "pl": "Po obiedzie wychodzę na spacer dookoła osiedla"
+        },
+        "minimalLabel": {
+          "pl": "Pięć minut na zewnątrz"
+        },
+        "evidence": "A",
+        "sources": [
+          {
+            "citation": "Noetel M. i in. (2024). Effect of exercise for depression: systematic review and network meta-analysis of randomised controlled trials. BMJ 384:e075847.",
+            "url": "https://doi.org/10.1136/bmj-2023-075847"
+          }
+        ]
+      },
+      {
+        "id": "yoga",
+        "kind": "duration",
+        "area": "strength",
+        "unit": {
+          "pl": "min"
+        },
+        "target": 15,
+        "minimalTarget": 5,
+        "schedule": {
+          "type": "timesPerWeek",
+          "times": 2
+        },
+        "name": {
+          "pl": "Joga lub rozciąganie"
+        },
+        "why": {
+          "pl": "Joga, obok chodzenia i treningu siłowego, wypadła w przeglądzie badań lepiej niż inne formy ruchu i była dobrze tolerowana."
+        },
+        "caveat": {
+          "pl": "Badania dotyczą jogi, nie samego rozciągania. Pewność dowodów autorzy ocenili jako niską lub bardzo niską."
+        },
+        "cueExample": {
+          "pl": "We wtorek i sobotę rano, po wstaniu z łóżka, rozkładam matę"
+        },
+        "minimalLabel": {
+          "pl": "Trzy pozycje, które lubię"
+        },
+        "evidence": "B",
+        "sources": [
+          {
+            "citation": "Noetel M. i in. (2024). Effect of exercise for depression: systematic review and network meta-analysis of randomised controlled trials. BMJ 384:e075847.",
+            "url": "https://doi.org/10.1136/bmj-2023-075847"
+          }
+        ]
+      },
+      {
+        "id": "planned-activity",
+        "kind": "boolean",
+        "area": "mind",
+        "unit": null,
+        "target": null,
+        "minimalTarget": null,
+        "schedule": {
+          "type": "daily"
+        },
+        "name": {
+          "pl": "Jedna zaplanowana rzecz, która jest dla mnie ważna albo przyjemna"
+        },
+        "why": {
+          "pl": "To rdzeń aktywizacji behawioralnej: planujesz konkretną aktywność i robisz ją niezależnie od nastroju. W metaanalizie 26 badań z randomizacją działała wyraźnie lepiej niż brak terapii, a w dużym badaniu nie gorzej niż terapia poznawczo-behawioralna."
+        },
+        "caveat": {
+          "pl": "Te badania dotyczą terapii prowadzonej przez przeszkoloną osobę. Samodzielne planowanie aktywności to jej element, a nie cała metoda."
+        },
+        "cueExample": {
+          "pl": "Wieczorem, przy herbacie, wybieram jedną rzecz na jutro i wpisuję godzinę"
+        },
+        "minimalLabel": {
+          "pl": "Dziesięć minut czegoś, co kiedyś sprawiało mi przyjemność"
+        },
+        "evidence": "A",
+        "sources": [
+          {
+            "citation": "Ekers D. i in. (2014). Behavioural activation for depression; an update of meta-analysis of effectiveness and sub group analysis. PLoS ONE 9(6):e100100.",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/24936656/"
+          },
+          {
+            "citation": "Richards D.A. i in. (2016). Badanie COBRA, The Lancet 388:871–880. Omówienie NIHR.",
+            "url": "https://evidence.nihr.ac.uk/alert/simpler-cheaper-therapy-behavioural-activation-can-be-as-good-as-cbt-for-treating-depression/"
+          }
+        ]
+      },
+      {
+        "id": "wake-time",
+        "kind": "boolean",
+        "area": "mind",
+        "unit": null,
+        "target": null,
+        "minimalTarget": null,
+        "schedule": {
+          "type": "daily"
+        },
+        "name": {
+          "pl": "Wstaję o stałej porze"
+        },
+        "why": {
+          "pl": "W badaniu z udziałem ponad 3700 osób poprawa snu dzięki terapii bezsenności poprawiała też zdrowie psychiczne. Stała pora wstawania to jeden ze zwykłych elementów takiej terapii."
+        },
+        "caveat": {
+          "pl": "Badano cały program terapii, a nie samą porę wstawania, i tylko wśród studentów. Jeśli bezsenność trwa tygodniami, warto powiedzieć o niej lekarzowi."
+        },
+        "cueExample": {
+          "pl": "Budzik dzwoni o 7:00 także w weekend. Wstaję i od razu odsłaniam okno"
+        },
+        "minimalLabel": {
+          "pl": "Wstaję najpóźniej godzinę po budziku"
+        },
+        "evidence": "B",
+        "sources": [
+          {
+            "citation": "Freeman D. i in. (2017). The effects of improving sleep on mental health (OASIS): a randomised controlled trial with mediation analysis. Lancet Psychiatry 4(10):749–758.",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/28888927/"
+          }
+        ]
+      },
+      {
+        "id": "caffeine-cutoff",
+        "kind": "boolean",
+        "area": "mind",
+        "unit": null,
+        "target": null,
+        "minimalTarget": null,
+        "schedule": {
+          "type": "daily"
+        },
+        "name": {
+          "pl": "Ostatnia kawa co najmniej 6 godzin przed snem"
+        },
+        "why": {
+          "pl": "W badaniu duża dawka kofeiny wypita nawet 6 godzin przed snem skracała sen o ponad godzinę, choć badani sami tego nie zauważali."
+        },
+        "caveat": {
+          "pl": "To małe badanie: 12 osób i dawka odpowiadająca około czterem kawom naraz. Wrażliwość na kofeinę jest bardzo różna."
+        },
+        "cueExample": {
+          "pl": "Po obiedzie zamiast kawy parzę herbatę owocową"
+        },
+        "minimalLabel": {
+          "pl": "Po południu najwyżej mała kawa"
+        },
+        "evidence": "C",
+        "sources": [
+          {
+            "citation": "Drake C. i in. (2013). Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed. Journal of Clinical Sleep Medicine 9(11):1195–1200.",
+            "url": "https://doi.org/10.5664/jcsm.3170"
+          }
+        ]
+      },
+      {
+        "id": "three-good-things",
+        "auto": {
+          "type": "journal",
+          "kind": "three_good_things"
+        },
+        "kind": "boolean",
+        "area": "mind",
+        "unit": null,
+        "target": null,
+        "minimalTarget": null,
+        "schedule": {
+          "type": "daily"
+        },
+        "name": {
+          "pl": "Trzy dobre rzeczy"
+        },
+        "why": {
+          "pl": "Zapisywanie wieczorem trzech rzeczy, które się udały, i tego, dlaczego się udały, było w badaniu związane z lepszym nastrojem."
+        },
+        "caveat": {
+          "pl": "To jedno badanie prowadzone przez internet, a efekty takich ćwiczeń są zwykle małe. To dodatek, nie metoda leczenia."
+        },
+        "cueExample": {
+          "pl": "Po umyciu zębów zapisuję trzy rzeczy w dzienniku"
+        },
+        "minimalLabel": {
+          "pl": "Jedna dobra rzecz, w myślach"
+        },
+        "evidence": "C",
+        "sources": [
+          {
+            "citation": "Seligman M.E.P. i in. (2005). Positive psychology progress: empirical validation of interventions. American Psychologist 60(5):410–421.",
+            "url": "https://doi.org/10.1037/0003-066X.60.5.410"
+          }
+        ]
+      },
+      {
+        "id": "protein",
+        "kind": "boolean",
+        "area": "nutrition",
+        "unit": null,
+        "target": null,
+        "minimalTarget": null,
+        "schedule": {
+          "type": "daily"
+        },
+        "name": {
+          "pl": "Białko w każdym głównym posiłku"
+        },
+        "why": {
+          "pl": "Przy treningu siłowym większe spożycie białka zwiększa przyrost siły i masy mięśniowej. Korzyść rośnie do około 1,6 g na kilogram masy ciała dziennie."
+        },
+        "caveat": {
+          "pl": "Powyżej tej ilości metaanaliza nie pokazała dalszej korzyści. Przy chorobach nerek ilość białka ustala lekarz."
+        },
+        "cueExample": {
+          "pl": "Układając talerz, zaczynam od źródła białka"
+        },
+        "minimalLabel": {
+          "pl": "Białko w jednym posiłku"
+        },
+        "evidence": "A",
+        "sources": [
+          {
+            "citation": "Morton R.W. i in. (2018). A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. British Journal of Sports Medicine 52(6):376–384.",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/28698222/"
+          }
+        ]
+      },
+      {
+        "id": "vegetables",
+        "kind": "quantity",
+        "area": "nutrition",
+        "unit": {
+          "pl": "porcji"
+        },
+        "target": 5,
+        "minimalTarget": 2,
+        "schedule": {
+          "type": "daily"
+        },
+        "name": {
+          "pl": "Warzywa i owoce"
+        },
+        "why": {
+          "pl": "W metaanalizie 16 badań z randomizacją poprawa diety zmniejszała objawy depresji. W jednym z nich dieta w stylu śródziemnomorskim pomagała osobom z rozpoznaną depresją jako dodatek do leczenia."
+        },
+        "caveat": {
+          "pl": "Efekt był niewielki, a większość badań dotyczyła osób bez rozpoznanej depresji. Badano całą dietę, nie samą liczbę porcji."
+        },
+        "cueExample": {
+          "pl": "Do każdego posiłku dokładam jedno warzywo albo owoc"
+        },
+        "minimalLabel": {
+          "pl": "Dwie porcje w ciągu dnia"
+        },
+        "evidence": "B",
+        "sources": [
+          {
+            "citation": "Firth J. i in. (2019). The effects of dietary improvement on symptoms of depression and anxiety: a meta-analysis of randomized controlled trials. Psychosomatic Medicine 81(3):265–280.",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6455094/"
+          },
+          {
+            "citation": "Jacka F.N. i in. (2017). A randomised controlled trial of dietary improvement for adults with major depression (the SMILES trial). BMC Medicine 15:23.",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5282719/"
+          }
+        ]
+      }
+    ]
+  },
+  "programs": [
+    {
+      "key": "full-body-3",
+      "name": {
+        "pl": "Całe ciało 3× w tygodniu"
+      },
+      "summary": {
+        "pl": "Dwa treningi na zmianę, trzy dni w tygodniu. Dobry początek i dobry powrót po przerwie."
+      },
+      "daysPerWeek": 3,
+      "days": [
+        {
+          "name": {
+            "pl": "Trening A"
+          },
+          "weekdays": [],
+          "exercises": [
+            {
+              "exercise": "Barbell_Squat",
+              "sets": 3,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Barbell_Bench_Press_-_Medium_Grip",
+              "sets": 3,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Bent_Over_Barbell_Row",
+              "sets": 3,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Side_Lateral_Raise",
+              "sets": 2,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 1
+            },
+            {
+              "exercise": "Triceps_Pushdown",
+              "sets": 2,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Plank",
+              "sets": 3,
+              "repMin": 30,
+              "repMax": 60,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            }
+          ]
+        },
+        {
+          "name": {
+            "pl": "Trening B"
+          },
+          "weekdays": [],
+          "exercises": [
+            {
+              "exercise": "Romanian_Deadlift",
+              "sets": 3,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Standing_Military_Press",
+              "sets": 3,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Wide-Grip_Lat_Pulldown",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Leg_Press",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Barbell_Curl",
+              "sets": 2,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Hanging_Leg_Raise",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "upper-lower-4",
+      "name": {
+        "pl": "Góra / dół 4× w tygodniu"
+      },
+      "summary": {
+        "pl": "Dwa dni na górę i dwa na dół. Każda partia pracuje dwa razy w tygodniu."
+      },
+      "daysPerWeek": 4,
+      "days": [
+        {
+          "name": {
+            "pl": "Góra A"
+          },
+          "weekdays": [
+            1
+          ],
+          "exercises": [
+            {
+              "exercise": "Barbell_Bench_Press_-_Medium_Grip",
+              "sets": 4,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Bent_Over_Barbell_Row",
+              "sets": 4,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Dumbbell_Shoulder_Press",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2
+            },
+            {
+              "exercise": "Wide-Grip_Lat_Pulldown",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Triceps_Pushdown",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Barbell_Curl",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            }
+          ]
+        },
+        {
+          "name": {
+            "pl": "Dół A"
+          },
+          "weekdays": [
+            2
+          ],
+          "exercises": [
+            {
+              "exercise": "Barbell_Squat",
+              "sets": 4,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Romanian_Deadlift",
+              "sets": 3,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Leg_Press",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Lying_Leg_Curls",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Standing_Calf_Raises",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Plank",
+              "sets": 3,
+              "repMin": 30,
+              "repMax": 60,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            }
+          ]
+        },
+        {
+          "name": {
+            "pl": "Góra B"
+          },
+          "weekdays": [
+            4
+          ],
+          "exercises": [
+            {
+              "exercise": "Standing_Military_Press",
+              "sets": 4,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Pullups",
+              "sets": 4,
+              "repMin": 5,
+              "repMax": 10,
+              "restSec": 120,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Incline_Dumbbell_Press",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2
+            },
+            {
+              "exercise": "Seated_Cable_Rows",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Side_Lateral_Raise",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 1
+            },
+            {
+              "exercise": "Face_Pull",
+              "sets": 3,
+              "repMin": 12,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            }
+          ]
+        },
+        {
+          "name": {
+            "pl": "Dół B"
+          },
+          "weekdays": [
+            5
+          ],
+          "exercises": [
+            {
+              "exercise": "Barbell_Deadlift",
+              "sets": 3,
+              "repMin": 3,
+              "repMax": 6,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Front_Barbell_Squat",
+              "sets": 3,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Dumbbell_Lunges",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2
+            },
+            {
+              "exercise": "Leg_Extensions",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Seated_Calf_Raise",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Hanging_Leg_Raise",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "push-pull-legs",
+      "name": {
+        "pl": "Push / pull / nogi"
+      },
+      "summary": {
+        "pl": "Pchanie, ciągnięcie i nogi na zmianę. Trzy dni w tygodniu albo sześć, gdy powtarzasz cykl."
+      },
+      "daysPerWeek": 3,
+      "days": [
+        {
+          "name": {
+            "pl": "Push"
+          },
+          "weekdays": [],
+          "exercises": [
+            {
+              "exercise": "Barbell_Bench_Press_-_Medium_Grip",
+              "sets": 4,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Standing_Military_Press",
+              "sets": 3,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Incline_Dumbbell_Press",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2
+            },
+            {
+              "exercise": "Side_Lateral_Raise",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 1
+            },
+            {
+              "exercise": "Triceps_Pushdown",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Standing_Dumbbell_Triceps_Extension",
+              "sets": 2,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2
+            }
+          ]
+        },
+        {
+          "name": {
+            "pl": "Pull"
+          },
+          "weekdays": [],
+          "exercises": [
+            {
+              "exercise": "Barbell_Deadlift",
+              "sets": 3,
+              "repMin": 3,
+              "repMax": 6,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Pullups",
+              "sets": 3,
+              "repMin": 5,
+              "repMax": 10,
+              "restSec": 120,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Bent_Over_Barbell_Row",
+              "sets": 3,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Face_Pull",
+              "sets": 3,
+              "repMin": 12,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Barbell_Curl",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 12,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Hammer_Curls",
+              "sets": 2,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2
+            }
+          ]
+        },
+        {
+          "name": {
+            "pl": "Nogi"
+          },
+          "weekdays": [],
+          "exercises": [
+            {
+              "exercise": "Barbell_Squat",
+              "sets": 4,
+              "repMin": 5,
+              "repMax": 8,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Romanian_Deadlift",
+              "sets": 3,
+              "repMin": 6,
+              "repMax": 10,
+              "restSec": 180,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Leg_Press",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Lying_Leg_Curls",
+              "sets": 3,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            },
+            {
+              "exercise": "Standing_Calf_Raises",
+              "sets": 4,
+              "repMin": 10,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 5
+            },
+            {
+              "exercise": "Hanging_Leg_Raise",
+              "sets": 3,
+              "repMin": 8,
+              "repMax": 15,
+              "restSec": 90,
+              "progression": "double",
+              "incrementKg": 2.5
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "kind": "free",
+      "name": {
+        "pl": "Wpis swobodny"
+      },
+      "lead": {
+        "pl": "Pusta kartka. Pisz, co chcesz i ile chcesz."
+      },
+      "prompts": []
+    },
+    {
+      "kind": "morning",
+      "name": {
+        "pl": "Poranna intencja"
+      },
+      "lead": {
+        "pl": "Dwie minuty rano: co dziś jest ważne i od czego zacząć."
+      },
+      "prompts": [
+        {
+          "key": "intention",
+          "label": {
+            "pl": "Co dziś jest najważniejsze?"
+          }
+        },
+        {
+          "key": "first_step",
+          "label": {
+            "pl": "Jaki będzie pierwszy, mały krok?"
+          }
+        },
+        {
+          "key": "kindness",
+          "label": {
+            "pl": "Co dobrego mogę dziś zrobić dla siebie?"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "evening",
+      "name": {
+        "pl": "Wieczorna refleksja"
+      },
+      "lead": {
+        "pl": "Krótkie zamknięcie dnia, bez ocen."
+      },
+      "prompts": [
+        {
+          "key": "went_well",
+          "label": {
+            "pl": "Co dziś poszło dobrze?"
+          }
+        },
+        {
+          "key": "hard",
+          "label": {
+            "pl": "Co było trudne?"
+          }
+        },
+        {
+          "key": "tomorrow",
+          "label": {
+            "pl": "Co chcę zabrać na jutro?"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "three_good_things",
+      "name": {
+        "pl": "Trzy dobre rzeczy"
+      },
+      "lead": {
+        "pl": "Trzy rzeczy, które dziś się udały albo były dobre, i przy każdej: dlaczego się wydarzyła. Mogą być małe."
+      },
+      "prompts": [
+        {
+          "key": "first",
+          "label": {
+            "pl": "Pierwsza dobra rzecz i dlaczego się wydarzyła"
+          }
+        },
+        {
+          "key": "second",
+          "label": {
+            "pl": "Druga"
+          }
+        },
+        {
+          "key": "third",
+          "label": {
+            "pl": "Trzecia"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "thought_record",
+      "name": {
+        "pl": "Zapis myśli"
+      },
+      "lead": {
+        "pl": "Ćwiczenie z terapii poznawczo-behawioralnej: trudną myśl ogląda się z kilku stron. W terapii robi się je z terapeutą, tutaj masz sam formularz."
+      },
+      "prompts": [
+        {
+          "key": "situation",
+          "label": {
+            "pl": "Sytuacja"
+          },
+          "help": {
+            "pl": "Co się stało, gdzie, z kim?"
+          }
+        },
+        {
+          "key": "thought",
+          "label": {
+            "pl": "Myśl, która się pojawiła"
+          }
+        },
+        {
+          "key": "emotion",
+          "label": {
+            "pl": "Emocja i jej siła"
+          },
+          "help": {
+            "pl": "Na przykład: smutek 80 na 100."
+          }
+        },
+        {
+          "key": "evidence_for",
+          "label": {
+            "pl": "Co przemawia za tą myślą?"
+          }
+        },
+        {
+          "key": "evidence_against",
+          "label": {
+            "pl": "Co przemawia przeciw niej?"
+          }
+        },
+        {
+          "key": "balanced",
+          "label": {
+            "pl": "Myśl bardziej wyważona"
+          }
+        },
+        {
+          "key": "after",
+          "label": {
+            "pl": "Emocja teraz"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "weekly_review",
+      "name": {
+        "pl": "Przegląd tygodnia"
+      },
+      "lead": {
+        "pl": "Raz w tygodniu: spojrzenie wstecz i jedno, dwa postanowienia na kolejny."
+      },
+      "prompts": [
+        {
+          "key": "wins",
+          "label": {
+            "pl": "Co się udało w tym tygodniu?"
+          }
+        },
+        {
+          "key": "lessons",
+          "label": {
+            "pl": "Czego się dowiaduję o sobie?"
+          }
+        },
+        {
+          "key": "focus",
+          "label": {
+            "pl": "Na czym chcę się skupić w przyszłym tygodniu?"
+          }
+        },
+        {
+          "key": "let_go",
+          "label": {
+            "pl": "Co mogę odpuścić?"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "woop",
+      "name": {
+        "pl": "Życzenie, rezultat, przeszkoda, plan"
+      },
+      "lead": {
+        "pl": "Cztery kroki od życzenia do planu: czego chcę, co to da, co we mnie stanie na drodze i co wtedy zrobię."
+      },
+      "prompts": [
+        {
+          "key": "wish",
+          "label": {
+            "pl": "Życzenie"
+          },
+          "help": {
+            "pl": "Coś wymagającego, ale możliwego w najbliższych tygodniach."
+          }
+        },
+        {
+          "key": "outcome",
+          "label": {
+            "pl": "Najlepszy rezultat"
+          },
+          "help": {
+            "pl": "Co najlepszego się stanie, gdy to się spełni?"
+          }
+        },
+        {
+          "key": "obstacle",
+          "label": {
+            "pl": "Przeszkoda"
+          },
+          "help": {
+            "pl": "Co we mnie samym może to utrudnić?"
+          }
+        },
+        {
+          "key": "plan",
+          "label": {
+            "pl": "Plan"
+          },
+          "help": {
+            "pl": "Jeśli pojawi się ta przeszkoda, to co zrobię?"
+          }
+        }
+      ]
+    }
+  ],
+  "safetyPlan": {
+    "order": [
+      "warningSigns",
+      "coping",
+      "distractions",
+      "supporters",
+      "professionals",
+      "safePlace",
+      "reasons"
+    ],
+    "source": {
+      "citation": "Stanley B., Brown G.K. (2012). Safety Planning Intervention: a brief intervention to mitigate suicide risk. Cognitive and Behavioral Practice 19(2):256–264.",
+      "url": "https://doi.org/10.1016/j.cbpra.2011.01.001"
+    }
+  },
+  "reminders": {
+    "plan": {
+      "title": {
+        "pl": "Dzień dobry"
+      },
+      "body": {
+        "pl": "W planie na dziś coś jest. Zobacz, od czego zacząć."
+      },
+      "url": "/plan"
+    },
+    "workout": {
+      "title": {
+        "pl": "Trening z planu"
+      },
+      "body": {
+        "pl": "Jeśli dziś pasuje, wszystko jest przygotowane."
+      },
+      "url": "/training"
+    },
+    "checkin": {
+      "title": {
+        "pl": "Jak minął dzień?"
+      },
+      "body": {
+        "pl": "Jedno dotknięcie wystarczy."
+      },
+      "url": "/"
+    }
+  },
+  "sources": {
+    "bell2023": {
+      "citation": "Bell L., Strafford B.W., Coleman M., Androulakis Korakakis P., Nolan D. (2023). Integrating Deloading into Strength and Physique Sports Training Programmes: An International Delphi Consensus Approach. Sports Medicine - Open 9(1):87.",
+      "url": "https://doi.org/10.1186/s40798-023-00633-0"
+    },
+    "coleman2024": {
+      "citation": "Coleman M., Burke R., Augustin F., Piñero A., Maldonado J., Fisher J.P., Israetel M., Androulakis Korakakis P., Swinton P., Oberlin D., Schoenfeld B.J. (2024). Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. PeerJ 12:e16777.",
+      "url": "https://doi.org/10.7717/peerj.16777"
+    },
+    "mifflin1990": {
+      "citation": "Mifflin M.D., St Jeor S.T., Hill L.A., Scott B.J., Daugherty S.A., Koh Y.O. (1990). A new predictive equation for resting energy expenditure in healthy individuals. American Journal of Clinical Nutrition 51(2):241–247.",
+      "url": "https://doi.org/10.1093/ajcn/51.2.241"
+    },
+    "frankenfield2005": {
+      "citation": "Frankenfield D., Roth-Yousey L., Compher C. (2005). Comparison of predictive equations for resting metabolic rate in healthy nonobese and obese adults: a systematic review. Journal of the American Dietetic Association 105(5):775–789.",
+      "url": "https://doi.org/10.1016/j.jada.2005.02.005"
+    },
+    "foodData": {
+      "citation": "U.S. Department of Agriculture, Agricultural Research Service. FoodData Central (Foundation Foods, SR Legacy). Domena publiczna, CC0 1.0.",
+      "url": "https://fdc.nal.usda.gov/"
+    },
+    "reference": {
+      "citation": "EFSA (European Food Safety Authority) (2017). Dietary reference values for nutrients: Summary report. EFSA supporting publication 2017:e15121.",
+      "url": "https://doi.org/10.2903/sp.efsa.2017.e15121"
+    }
+  },
+  "nutrientUnits": {
+    "ca": "mg",
+    "fe": "mg",
+    "mg": "mg",
+    "p": "mg",
+    "k": "mg",
+    "na": "mg",
+    "zn": "mg",
+    "cu": "mg",
+    "mn": "mg",
+    "se": "µg",
+    "vit_a": "µg",
+    "vit_c": "mg",
+    "vit_d": "µg",
+    "vit_e": "mg",
+    "vit_k": "µg",
+    "b1": "mg",
+    "b2": "mg",
+    "b3": "mg",
+    "b5": "mg",
+    "b6": "mg",
+    "folate": "µg",
+    "b12": "µg",
+    "chol": "mg",
+    "mufa": "g",
+    "pufa": "g",
+    "caffeine": "mg",
+    "alcohol": "g",
+    "water": "g"
+  }
+}

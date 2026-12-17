@@ -1,0 +1,318 @@
+/// The rules written in Dart have to answer every question the way the TypeScript ones did. The
+/// questions and the answers come from apps/web/scripts/export-mobile.ts.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/domain/assistant.dart';
+import 'package:baseline/domain/body.dart';
+import 'package:baseline/domain/chart.dart';
+import 'package:baseline/domain/content.dart';
+import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/habits.dart';
+import 'package:baseline/domain/ids.dart';
+import 'package:baseline/domain/kitchen.dart';
+import 'package:baseline/domain/nutrition.dart';
+import 'package:baseline/domain/planner.dart';
+import 'package:baseline/domain/progress.dart';
+import 'package:baseline/domain/training.dart';
+import 'package:baseline/domain/words.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:timezone/data/latest_all.dart' as zones;
+
+List<T> list<T>(Object? value, T Function(Json json) make) => [for (final item in value! as List) make(item as Json)];
+double? number(Object? value) => (value as num?)?.toDouble();
+List<double> numbers(Object? value) => (value! as List).map((item) => (item as num).toDouble()).toList();
+KitchenMeasure? measure(Object? value) => value == null ? null : KitchenMeasure.fromJson(value as Json);
+PerformedSet performed(Json json) => PerformedSet(
+  type: SetType.of(json['type']),
+  weightKg: number(json['weightKg']),
+  reps: json['reps'] as int?,
+  rir: json['rir'] as int?,
+  durationSec: json['durationSec'] as int?,
+  completed: json['completed'] as bool,
+);
+DoneSession session(Json json) => DoneSession(workoutId: json['workoutId'] as String, date: json['date'] as String, sets: list(json['sets'], performed));
+Json suggestion(Suggestion value) => {'weightKg': value.weightKg, 'reps': value.reps, 'reason': value.reason.wire};
+List<String> itemIds(List<PlannerItem> items) => [for (final item in items) item.id];
+String Function() countedIds() {
+  var count = 0;
+  return () => 'new${(++count).toString().padLeft(3, '0')}';
+}
+
+void main() {
+  final cases = jsonDecode(File('test/fixtures/domain.json').readAsStringSync()) as Json;
+  final content = Content.fromJson(jsonDecode(File('assets/content/content.json').readAsStringSync()) as Json);
+  Object? answerOf(String name) => ((cases[name] as List).single as Json)['result'];
+  final exercises = list(answerOf('exercises'), Exercise.fromJson);
+  final byId = {for (final item in exercises) item.id: item};
+
+  setUpAll(() async {
+    zones.initializeTimeZones();
+    await initializeDateFormatting('pl');
+  });
+
+  final answers = <String, Object? Function(List<dynamic> args)>{
+    'addDays': (a) => addDays(a[0] as String, a[1] as int),
+    'isoWeekday': (a) => isoWeekday(a[0] as String),
+    'startOfIsoWeek': (a) => startOfIsoWeek(a[0] as String),
+    'diffDays': (a) => diffDays(a[0] as String, a[1] as String),
+    'yearStart': (a) => yearStart(a[0] as String),
+    'monthGrid': (a) => monthGrid(a[0] as String),
+    'shiftMonth': (a) => shiftMonth(a[0] as String, a[1] as int),
+    'ageOn': (a) => ageOn(a[0] as String, a[1] as String),
+    'localDateAt': (a) => localDateAt(DateTime.parse(a[0] as String), a[1] as String, a[2] as int),
+    'newId': (a) => newId(a[0] as int, (bytes) => bytes.fillRange(0, bytes.length, a[1] as int)),
+    'weekdayShort': (a) => weekdayShort(a[0] as int),
+    'weekdayLong': (a) => weekdayLong(a[0] as int),
+    'parseDecimal': (a) => switch (parseDecimal(a[0] as String)) {
+      final value? when value.isNaN => 'NaN',
+      final value => value,
+    },
+    'formatDecimal': (a) => formatDecimal(a[0] as num?, a[1] as int),
+    'polishPlural': (a) => polishPlural(a[0] as num, a[1] as int),
+    'formatMinutes': (a) => formatMinutes(a[0] as int),
+    'formatClock': (a) => formatClock(a[0] as num),
+    'timeRange': (a) => timeRange((a[0] as Json)['time'] as String?, (a[0] as Json)['durationMin'] as int?),
+    'endTime': (a) => endTime(a[0] as String, a[1] as int),
+    'niceAxis': (a) {
+      final axis = niceAxis(number(a[0])!, number(a[1])!, a[2] as int);
+      return {
+        'domain': [axis.low, axis.high],
+        'ticks': axis.ticks,
+      };
+    },
+    'linearScale': (a) {
+      final (domain, range) = (numbers(a[0]), numbers(a[1]));
+      return linearScale((domain[0], domain[1]), (range[0], range[1]))(number(a[2])!);
+    },
+    'nearestIndex': (a) => nearestIndex(numbers(a[0]), number(a[1])!),
+    'mentionsSelfHarm': (a) => mentionsSelfHarm(a[0] as String),
+    'withLocalLog': (a) => withLocalLog(
+      TodayHabit.fromJson(a[0] as Json),
+      a[1] as String,
+      a[2] == null ? null : HabitLogInput.fromJson(a[2] as Json),
+      DateTime.utc(2026, 12, 17, 10),
+    ).toJson(),
+    'habitTargetProblem': (a) => habitTargetProblem(
+      kind: HabitKind.of((a[0] as Json)['kind']),
+      target: number((a[0] as Json)['target']),
+      minimalTarget: number((a[0] as Json)['minimalTarget']),
+    )?.name,
+    'stepFor': (a) => stepFor(HabitKind.of(a[0]), number(a[1])),
+    'inboxTasks': (a) => itemIds(inboxTasks(list(a[0], PlannerItem.fromJson))),
+    'earlierTasks': (a) => itemIds(earlierTasks(list(a[0], PlannerItem.fromJson), a[1] as String)),
+    'planBetween': (a) => planBetween(list(a[0], PlannerItem.fromJson), a[1] as String, a[2] as String).map(
+      (date, found) => MapEntry(date, [
+        for (final entry in found) [entry.item.id, entry.repeated],
+      ]),
+    ),
+    'occurrencesBetween': (a) => occurrencesBetween(a[0] as String, a[1] == null ? null : Repeat.fromJson(a[1] as Json), a[2] as String, a[3] as String),
+    'suggestNext': (a) => suggestion(suggestNext(Prescription.fromJson(a[0] as Json), list(a[1], session))),
+    'findStall': (a) => switch (findStall(list(a[0], session), a[1] as String)) {
+      null => null,
+      final stall => {'since': stall.since, 'sessions': stall.sessions},
+    },
+    'lighterSession': (a) => switch (lighterSession(Prescription.fromJson(a[0] as Json), list(a[1], session))) {
+      null => null,
+      final lighter => {'weightKg': lighter.weightKg, 'reps': lighter.reps},
+    },
+    'sessionBests': (a) => sessionBests(list(a[0], performed), Tracking.of(a[1]), number(a[2])).toJson(),
+    'newRecords': (a) => [
+      for (final record in newRecords('', Bests.fromJson(a[0] as Json), Bests.fromJson(a[1] as Json))) record.toJson()..remove('exerciseId'),
+    ],
+    'effectiveLoad': (a) => effectiveLoad(Tracking.of(a[0]), number(a[1]), number(a[2])),
+    'nextPlanDay': (a) => nextPlanDay(
+      list(a[0], (json) => json),
+      a[1] as int,
+      a[2] as String?,
+      idOf: (day) => day['id'] as String,
+      weekdaysOf: (day) => (day['weekdays'] as List).cast<int>(),
+    )?['id'],
+    'searchExercises': (a) => [
+      for (final found in searchExercises(
+        exercises,
+        query: a[1] as String,
+        muscle: a[2] == null ? null : Muscle.of(a[2]),
+        equipment: a[3] == null ? null : Equipment.of(a[3]),
+      ))
+        found.id,
+    ],
+    'finishedWorkout': (a) => finishedWorkout(Workout.fromJson(a[0] as Json), DateTime.parse(a[1] as String)).toJson(),
+    'workoutTotals': (a) {
+      final totals = workoutTotals(Workout.fromJson(a[0] as Json), byId);
+      return {'sets': totals.sets, 'volumeKg': totals.volumeKg, 'minutes': totals.minutes};
+    },
+    'recordsOfWorkout': (a) => [
+      for (final record in recordsOfWorkout(Workout.fromJson(a[0] as Json), TrainingPack.fromJson(a[1] as Json), byId)) record.toJson(),
+    ],
+    'withFinishedWorkout': (a) => withFinishedWorkout(TrainingPack.fromJson(a[0] as Json), Workout.fromJson(a[1] as Json), byId).toJson(),
+    'exerciseGuide': (a) {
+      final guide = exerciseGuide(
+        a[0] == null ? null : Prescription.fromJson(a[0] as Json),
+        Tracking.of(a[1]),
+        ExerciseHistory.fromJson(a[2] as Json),
+        a[3] as String,
+      );
+      return {
+        'last': guide.last == null ? null : {'date': guide.last!.date, 'text': guide.last!.text},
+        'suggestion': guide.suggestion == null ? null : suggestion(guide.suggestion!),
+        'lighter': switch (guide.lighter) {
+          null => null,
+          final lighter => {'since': lighter.since, 'sessions': lighter.sessions, 'weightKg': lighter.weightKg, 'reps': lighter.reps},
+        },
+      };
+    },
+    'newWorkout': (a) {
+      final args = a[0] as Json;
+      return newWorkout(
+        id: args['id'] as String,
+        date: args['date'] as String,
+        now: DateTime.parse(args['now'] as String),
+        name: args['name'] as String,
+        programId: (args['program'] as Json?)?['id'] as String?,
+        day: args['day'] == null ? null : ProgramDay.fromJson(args['day'] as Json),
+        bodyweightKg: number(args['bodyweightKg']),
+        makeId: countedIds(),
+      ).toJson();
+    },
+    'weightTrend': (a) => [
+      for (final point in weightTrend(list(a[0], (json) => Weighing(json['date'] as String, number(json['value'])!))))
+        {'date': point.date, 'value': point.value, 'trend': point.trend},
+    ],
+    'weeklyRate': (a) =>
+        switch (weeklyRate(list(a[0], (json) => TrendPoint(json['date'] as String, number(json['value'])!, number(json['trend'])!)), a[1] as String)) {
+          null => null,
+          final rate => {'perWeek': rate.perWeek, 'days': rate.days},
+        },
+    'portionOf': (a) => portionOf(Macros.fromJson(a[0] as Json), number(a[1])!).toJson(),
+    'sumMacros': (a) => sumMacros(list(a[0], Macros.fromJson)).toJson(),
+    'dishPer100': (a) {
+      final dish = dishPer100(
+        list(a[0], (json) {
+          final per100 = json['per100'] as Json;
+          return (
+            per100: Macros.fromJson(per100),
+            nutrients: (per100['nutrients'] as Json).map((key, value) => MapEntry(key, number(value)!)),
+            grams: number(json['grams'])!,
+          );
+        }),
+        number(a[1])!,
+      );
+      return {...dish.macros.toJson(), 'nutrients': dish.nutrients};
+    },
+    'suggestTargets': (a) {
+      final input = a[0] as Json;
+      final targets = suggestTargets(
+        sex: Sex.of(input['sex']),
+        ageYears: input['ageYears'] as int,
+        heightCm: number(input['heightCm'])!,
+        weightKg: number(input['weightKg'])!,
+        activity: ActivityLevel.of(input['activity']),
+        goal: WeightAim.of(input['goal']),
+        ratePercent: number(input['ratePercent'])!,
+        protein: number(input['proteinPerKg'])!,
+        measuredKcal: number(input['measuredKcal']),
+      );
+      return {
+        'kcal': targets.kcal,
+        'proteinG': targets.proteinG,
+        'fatG': targets.fatG,
+        'carbsG': targets.carbsG,
+        'fiberG': targets.fiberG,
+        'restingKcal': targets.restingKcal,
+        'maintenanceKcal': targets.maintenanceKcal,
+        'raisedToResting': targets.raisedToResting,
+      };
+    },
+    'scaleAmount': (a) {
+      final amount = scaleAmount((grams: number((a[0] as Json)['grams'])!, measure: measure((a[0] as Json)['measure'])), number(a[1])!);
+      return {'grams': amount.grams, 'measure': amount.measure?.toJson()};
+    },
+    'kitchenName': (a) => kitchenName(a[0] as String),
+    'aisleOf': (a) => aisleOf((a[0] as Json)['name'] as String, (a[0] as Json)['category'] == null ? null : FoodCategory.of((a[0] as Json)['category'])).name,
+    'splitSteps': (a) => splitSteps(a[0] as String),
+    'addToShopping': (a) => [
+      for (final MapEntry(:key, :value) in addToShopping(
+        list(a[0], (json) => ShoppingItem.fromJson({'updatedAt': json['createdAt'], ...json})),
+        list(
+          a[1],
+          (json) => (
+            foodId: json['foodId'] as String,
+            name: json['name'] as String,
+            category: json['category'] == null ? null : FoodCategory.of(json['category']),
+            grams: number(json['grams'])!,
+            measure: measure(json['measure']),
+          ),
+        ),
+        countedIds(),
+      ).entries)
+        {'id': key, ...value.toJson()},
+    ],
+    'dayStep': (a) => dayStep(a[0] as int),
+    'isDue': (a) => content.questionnaire(QuestionnaireId.of(a[0])).isDue(a[1] as String?, a[2] as String),
+    'constants': (_) => {
+      'PASSWORD_MIN_LENGTH': passwordMinLength,
+      'LOW_SHARE': lowShare,
+      'FAIR_COVERAGE': fairCoverage,
+      'MAX_RATE_PERCENT': maxRatePercent.map((key, value) => MapEntry(key.wire, value)),
+      'PROTEIN_PER_KG': {'min': proteinPerKg.min, 'max': proteinPerKg.max, 'default': proteinPerKg.start},
+      'MAX_STEPS': maxSteps,
+      'MAX_STEP_LENGTH': maxStepLength,
+      'TEMPLATE_TARGET_RIR': templateTargetRir,
+      'STALL_DAYS': stallDays,
+      'STALL_SESSIONS': stallSessions,
+      'SESSIONS_AT_HAND': sessionsAtHand,
+      'TAP_WATER': tapWater,
+      'AISLES': [for (final aisle in Aisle.values) aisle.name],
+      'DEFAULT_REST_SEC': defaultRestSec,
+      'DEFAULT_ALLOW': defaultAllow.toJson(),
+    },
+    'exercises': (_) => [for (final item in exercises) item.toJson()],
+  };
+
+  test('every rule with questions has an answer here, and the other way round', () {
+    expect(answers.keys.toSet(), cases.keys.toSet());
+  });
+
+  for (final MapEntry(key: name, value: questions) in cases.entries) {
+    test(name, () {
+      for (final question in (questions as List).cast<Json>()) {
+        final args = question['args'] as List;
+        expect(answers[name]!(args), _same(question['result']), reason: '$name(${_short(args)})');
+      }
+    });
+  }
+}
+
+String _short(Object? value) {
+  final text = jsonEncode(value);
+  return text.length > 1500 ? '${text.substring(0, 1500)}…' : text;
+}
+
+/// Equal all the way down. Numbers may differ in the last bits: some of them went through pow and log.
+Matcher _same(Object? expected) => switch (expected) {
+  final num value => value is int ? equals(value) : closeTo(value, value.abs() * 1e-12 + 1e-12),
+  final List<dynamic> items => predicate<Object?>((actual) => _matches(actual, items), 'matches ${_short(items)}'),
+  final Map<dynamic, dynamic> map => predicate<Object?>((actual) => _matches(actual, map), 'matches ${_short(map)}'),
+  _ => equals(expected),
+};
+
+bool _matches(Object? actual, Object? expected) {
+  if (expected is num) return actual is num && (actual - expected).abs() <= expected.abs() * 1e-12 + 1e-12;
+  if (expected is List) {
+    return actual is List &&
+        actual.length == expected.length &&
+        [for (var i = 0; i < expected.length; i++) _matches(actual[i], expected[i])].every((same) => same);
+  }
+  if (expected is Map) {
+    return actual is Map &&
+        actual.keys.toSet().containsAll(expected.keys) &&
+        expected.keys.toSet().containsAll(actual.keys) &&
+        expected.keys.every((key) => _matches(actual[key], expected[key]));
+  }
+  return actual == expected;
+}
