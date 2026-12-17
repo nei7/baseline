@@ -21,6 +21,7 @@ import '../features/nutrition/nutrition_page.dart';
 import '../features/nutrition/targets_page.dart';
 import '../features/plan/calendar_page.dart';
 import '../features/plan/plan_page.dart';
+import '../features/progress/progress_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/today/today_page.dart';
 import '../features/training/body_page.dart';
@@ -142,6 +143,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/mind/journal/:id', onExit: (context, _) => mayLeave(context), builder: (_, state) => JournalEntryPage(state.pathParameters['id']!)),
           GoRoute(path: '/mind/questionnaires/:id', builder: (_, state) => QuestionnairePage(state.pathParameters['id']!)),
           GoRoute(path: '/mind/safety-plan', onExit: (context, _) => mayLeave(context), builder: (_, _) => const SafetyPlanPage()),
+          GoRoute(path: '/progress', builder: (_, _) => const ProgressPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
           GoRoute(
             path: '/help',
