@@ -4,6 +4,7 @@
 #   nix develop .#mobile -c pnpm mobile:check      analyse the code and run the tests
 #   nix develop .#mobile -c pnpm mobile:emulator   start an Android emulator and wait until it is up
 #   nix develop .#mobile -c pnpm mobile:dev        run the app, with hot reload, against `pnpm dev`
+#   nix develop .#mobile -c pnpm mobile:phone      the same on a phone plugged in by USB, over the network
 #   nix develop .#mobile -c pnpm mobile:build      build the APK to install on a phone
 #   nix develop .#mobile -c pnpm mobile:e2e        the scenarios, on the emulator and a real server
 #
@@ -61,6 +62,22 @@ case "${1:-}" in
     BASELINE_URL="${BASELINE_URL:-http://10.0.2.2:8787}"
     flutter run -d "$serial" $(url_define)
     ;;
+  phone)
+    # A phone plugged in by USB (or paired with `adb pair`), talking to `pnpm dev` over the network:
+    # this computer's address in it, port 8787. Only a debug build accepts plain http.
+    phone="${PHONE_SERIAL:-$(adb devices | awk 'NR > 1 && $2 == "device" && $1 !~ /^emulator-/ { print $1; exit }')}"
+    if [ -z "$phone" ]; then
+      echo "No phone found. Turn on USB debugging, plug it in and allow this computer on the phone; adb devices lists it." >&2
+      exit 1
+    fi
+    if [ -z "${BASELINE_URL:-}" ]; then
+      address="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')"
+      [ -n "$address" ] || { echo "Could not find this computer's address in the network. Set BASELINE_URL=http://<address>:8787." >&2; exit 1; }
+      BASELINE_URL="http://$address:8787"
+    fi
+    echo "The app on $phone will talk to $BASELINE_URL (the phone must be in the same network, and the firewall must let port 8787 in)."
+    flutter run -d "$phone" $(url_define)
+    ;;
   build)
     flutter build apk --release $(url_define)
     [ -f android/key.properties ] || echo "Signed with the debug key: see README, \"Aplikacja na Androida\"."
@@ -79,7 +96,7 @@ case "${1:-}" in
     flutter test integration_test -d "$serial" --dart-define=BASELINE_URL="http://10.0.2.2:$api_port"
     ;;
   *)
-    sed -n '2,12p' "$0"
+    sed -n '2,13p' "$0"
     exit 1
     ;;
 esac
