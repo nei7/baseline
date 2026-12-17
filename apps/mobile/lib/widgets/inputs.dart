@@ -33,9 +33,12 @@ class Field extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                label,
-                style: context.small.copyWith(fontWeight: FontWeight.w500, color: context.colors.highlighted),
+              // Said once, by the field itself.
+              child: ExcludeSemantics(
+                child: Text(
+                  label,
+                  style: context.small.copyWith(fontWeight: FontWeight.w500, color: context.colors.highlighted),
+                ),
               ),
             ),
             if (hint != null) Text(hint!, style: context.tiny),
@@ -339,6 +342,8 @@ class Segments<T> extends StatelessWidget {
             children: [
               for (final MapEntry(:key, value: text) in options.entries)
                 Expanded(
+                  // With many of them, a long word gets more room than a short one.
+                  flex: options.length > 3 ? text.length + 5 : 1,
                   child: Semantics(
                     container: true,
                     selected: key == value,
