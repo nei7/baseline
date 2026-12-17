@@ -341,7 +341,24 @@
       "seconds": "Cel: {min}–{max} s w każdej serii.",
       "increase": "Dziś: {target} powt. Ostatnio każda seria doszła do {max}, więc ciężar idzie w górę.",
       "addReps": "Dziś: {target} powt. w każdej serii.",
+      "spare": "Dziś: {target} powt. Ostatnio w każdej serii zostawał zapas większy niż w planie, więc ciężar idzie w górę.",
+      "afterLighter": "Dziś: {target} powt. Po lżejszej sesji wracasz do poprzedniego ciężaru.",
       "repeat": "Dziś: {target} powt., jak ostatnio."
+    },
+    "stall": {
+      "title": "Wynik stoi w miejscu",
+      "body": "Od {date} ({n} sesja) nie przybyło tu ani ciężaru, ani powtórzeń. Tak bywa w każdym treningu. Oto, co można sprawdzić albo wypróbować: | Od {date} ({n} sesje) nie przybyło tu ani ciężaru, ani powtórzeń. Tak bywa w każdym treningu. Oto, co można sprawdzić albo wypróbować: | Od {date} ({n} sesji) nie przybyło tu ani ciężaru, ani powtórzeń. Tak bywa w każdym treningu. Oto, co można sprawdzić albo wypróbować:",
+      "idea": {
+        "recovery": "Sen i jedzenie: czy ostatnio było ich tyle, co zwykle?",
+        "step": "Mniejszy krok: jedno powtórzenie więcej w jednej serii to też krok naprzód, a ciężar może rosnąć o 1,25 kg.",
+        "lighter": "Lżejsza sesja: około 10% mniej ciężaru, a następnym razem powrót do poprzedniego. Podpowiemy ją w treningu z planu.",
+        "change": "Zmiana na kilka tygodni: inny zakres powtórzeń albo podobne ćwiczenie."
+      },
+      "evidence": "Co o tym wiadomo",
+      "evidenceBody": "Niewiele. Lżejsze okresy poleca wielu trenerów, ale to ich doświadczenie, a nie wynik badań. W jednym badaniu 39 osób trenowało w dwóch grupach przez 9 tygodni, a jedna z grup miała w środku tydzień pełnej przerwy. Mięśnie rosły tak samo, a siła nóg poprawiła się mniej niż u osób bez przerwy. Dlatego to propozycja, a nie zalecenie.",
+      "rule": "Zastój pokazujemy po co najmniej {sessions} sesjach i {weeks} tygodniach bez poprawy. Ta granica jest umowna.",
+      "hint": "Bez kroku naprzód od {date}. Jeśli chcesz, zrób dziś lżej.",
+      "lighten": "Lżej dziś: {target}"
     },
     "setType": {
       "warmup": "Rozgrzewkowa",

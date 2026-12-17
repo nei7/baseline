@@ -283,6 +283,7 @@ const recordText = (record: WorkoutRecord) =>
           :entry="entry"
           :exercise="store.exerciseById.get(entry.exerciseId)"
           :history="store.historyById.get(entry.exerciseId)"
+          :date="workout.date"
           @update="updateEntry(index, $event)"
           @done="onSetDone"
           @swap="pickSwap(index)"

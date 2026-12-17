@@ -131,19 +131,31 @@ describe('describeSets', () => {
 
 describe('exerciseGuide', () => {
   it('shows last time and what to aim for today', () => {
-    const guide = exerciseGuide({ prescription }, 'weight_reps', benchHistory())
+    const guide = exerciseGuide({ prescription }, 'weight_reps', benchHistory(), '2026-12-12')
     expect(guide.last).toEqual({ date: '2026-12-10', text: '80 kg × 8, 8, 7' })
     expect(guide.suggestion).toEqual({ weightKg: 80, reps: 8, reason: 'add_reps' })
   })
 
   it('has nothing to say about last time for a new exercise, and no load to suggest', () => {
-    expect(exerciseGuide({ prescription }, 'weight_reps', null)).toEqual({ last: null, suggestion: { weightKg: null, reps: 6, reason: 'first_time' } })
+    expect(exerciseGuide({ prescription }, 'weight_reps', null, '2026-12-12')).toEqual({ last: null, suggestion: { weightKg: null, reps: 6, reason: 'first_time' }, lighter: null })
   })
 
   it('suggests nothing without a plan or for a timed exercise', () => {
-    expect(exerciseGuide({ prescription: null }, 'weight_reps', benchHistory()).suggestion).toBeNull()
+    expect(exerciseGuide({ prescription: null }, 'weight_reps', benchHistory(), '2026-12-12').suggestion).toBeNull()
     const holds = { exerciseId: plank.id, sessions: [{ workoutId: newId(), date: '2026-12-10', sets: [{ type: 'working' as const, weightKg: null, reps: null, rir: null, durationSec: 45 }], bests: { weight: null, e1rm: null, volume: null, reps: null } }], bests: { weight: null, e1rm: null, volume: null, reps: null } }
-    expect(exerciseGuide({ prescription }, 'duration', holds)).toEqual({ last: { date: '2026-12-10', text: '45 s' }, suggestion: null })
+    expect(exerciseGuide({ prescription }, 'duration', holds, '2026-12-12')).toEqual({ last: { date: '2026-12-10', text: '45 s' }, suggestion: null, lighter: null })
+  })
+
+  it('offers a lighter session when the exercise stands still, unless the next step is more load', () => {
+    const history = benchHistory()
+    const weekly = (reps: number[]) => ({
+      ...history,
+      sessions: ['2026-12-10', '2026-12-03', '2026-11-26', '2026-11-19', '2026-11-12'].map(date => ({ ...history.sessions[0]!, workoutId: newId(), date, sets: reps.map(count => ({ type: 'working' as const, weightKg: 80, reps: count, rir: null, durationSec: null })) }))
+    })
+    expect(exerciseGuide({ prescription }, 'weight_reps', weekly([8, 8, 7]), '2026-12-12').lighter).toEqual({ since: '2026-11-12', sessions: 4, weightKg: 72.5, reps: 6 })
+    expect(exerciseGuide({ prescription }, 'weight_reps', weekly([8, 8, 8]), '2026-12-12')).toMatchObject({ suggestion: { reason: 'increase' }, lighter: null })
+    // After a long break it is a fresh start, not a standstill.
+    expect(exerciseGuide({ prescription }, 'weight_reps', weekly([8, 8, 7]), '2027-02-01').lighter).toBeNull()
   })
 })
 

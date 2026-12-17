@@ -11,6 +11,8 @@ import {
   type Program,
   type ProgramDay,
   RECORD_KINDS,
+  SESSIONS_AT_HAND,
+  type Stall,
   type Suggestion,
   type Tracking,
   type TrainingPack,
@@ -20,8 +22,10 @@ import {
   type WorkoutRecord,
   type WorkoutSet,
   effectiveLoad,
+  findStall,
   isWorkDone,
   lastSession,
+  lighterSession,
   newRecords,
   sessionBests,
   suggestNext
@@ -117,7 +121,7 @@ export function describeSets(sets: readonly Pick<WorkoutSet, 'type' | 'weightKg'
 }
 
 /** What was done before, in the shape the progression rules read. */
-export function pastSessions(history: ExerciseHistory | null | undefined): PastSession[] {
+export function pastSessions(history: Pick<ExerciseHistory, 'sessions'> | null | undefined): PastSession[] {
   return (history?.sessions ?? []).map(session => ({ workoutId: session.workoutId, date: session.date, sets: session.sets.map(set => ({ ...set, completed: true })) }))
 }
 
@@ -126,16 +130,26 @@ export interface ExerciseGuide {
   last: { date: LocalDate, text: string } | null
   /** What to aim for today; null when the plan says nothing or the exercise is timed. */
   suggestion: Suggestion | null
+  /** The exercise has been standing still, and this is what a lighter session would be. */
+  lighter: (Stall & { weightKg: number, reps: number }) | null
 }
 
-/** What the card of an exercise shows above its sets: last time, and what to aim for today. */
-export function exerciseGuide(entry: Pick<WorkoutExercise, 'prescription'>, tracking: Tracking, history: ExerciseHistory | null | undefined): ExerciseGuide {
+/**
+ * What the card of an exercise shows above its sets: last time, what to aim for today, and the
+ * way out when it has been standing still. `today` is the day of the workout.
+ */
+export function exerciseGuide(entry: Pick<WorkoutExercise, 'prescription'>, tracking: Tracking, history: ExerciseHistory | null | undefined, today: LocalDate): ExerciseGuide {
   const sessions = pastSessions(history)
   const latest = tracking === 'duration' ? (sessions[0] ?? null) : lastSession(sessions)
   const text = latest ? describeSets(latest.sets, tracking) : ''
+  const suggestion = entry.prescription && tracking !== 'duration' ? suggestNext(entry.prescription, sessions) : null
+  // When the next step is more load, that is the way out, and nothing else has to be said.
+  const stall = suggestion?.reason === 'add_reps' || suggestion?.reason === 'repeat' ? findStall(sessions, today) : null
+  const lighter = stall && entry.prescription ? lighterSession(entry.prescription, sessions) : null
   return {
     last: latest && text ? { date: latest.date, text } : null,
-    suggestion: entry.prescription && tracking !== 'duration' ? suggestNext(entry.prescription, sessions) : null
+    suggestion,
+    lighter: stall && lighter ? { ...stall, ...lighter } : null
   }
 }
 
@@ -253,8 +267,6 @@ export function recordsOfWorkout(workout: Workout, pack: TrainingPack | null, ex
   })
 }
 
-const SESSIONS_KEPT = 3
-
 /**
  * What the device knows after a workout was finished on it, before the server confirms: the
  * workout joins the latest ones, and its sets become "last time" for its exercises.
@@ -271,7 +283,7 @@ export function withFinishedWorkout(pack: TrainingPack, workout: Workout, exerci
     const session = { workoutId: workout.id, date: workout.date, sets: done.map(({ completed: _completed, ...set }) => set), bests }
     const existing = history.find(entry => entry.exerciseId === exerciseId)
     if (existing) {
-      existing.sessions = [session, ...existing.sessions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, SESSIONS_KEPT)
+      existing.sessions = [session, ...existing.sessions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, SESSIONS_AT_HAND)
       existing.bests = mergeBests(existing.bests, bests)
     } else {
       history.push({ exerciseId, sessions: [session], bests })

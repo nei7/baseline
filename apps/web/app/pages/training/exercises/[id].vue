@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ExerciseInput, type ExerciseProgress, RECORD_KINDS } from '@baseline/shared'
+import { type ExerciseInput, type ExerciseProgress, RECORD_KINDS, findStall } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
 /** One exercise: how it went over time, its bests, and the latest sessions. */
@@ -7,6 +7,7 @@ const { t, d } = useI18n()
 const route = useRoute()
 const toast = useToast()
 const store = useTrainingStore()
+const today = useTodayStore()
 const api = useApi()
 
 const id = computed(() => String(route.params.id))
@@ -60,7 +61,9 @@ const bests = computed(() =>
   })
 )
 
-const latest = computed(() => [...(progress.value?.sessions ?? [])].reverse().slice(0, 12))
+const newestFirst = computed(() => [...(progress.value?.sessions ?? [])].reverse())
+const latest = computed(() => newestFirst.value.slice(0, 12))
+const stall = computed(() => findStall(pastSessions({ sessions: newestFirst.value }), today.currentDate()))
 
 // ---- the person's own exercise can be changed and removed ---------------------------------------
 
@@ -174,6 +177,11 @@ async function remove() {
               </div>
             </dl>
           </UCard>
+
+          <StallCard
+            v-if="stall"
+            :stall="stall"
+          />
 
           <UCard v-if="chart">
             <h2 class="font-medium text-highlighted">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Exercise, type ExerciseHistory, SET_TYPES, type SetType, type WorkoutExercise, type WorkoutSet, newId } from '@baseline/shared'
+import { type Exercise, type ExerciseHistory, type LocalDate, SET_TYPES, type SetType, type WorkoutExercise, type WorkoutSet, newId } from '@baseline/shared'
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 /**
@@ -11,6 +11,8 @@ const props = defineProps<{
   entry: WorkoutExercise
   exercise: Exercise | undefined
   history: ExerciseHistory | undefined
+  /** The day of the workout. */
+  date: LocalDate
 }>()
 
 const emit = defineEmits<{
@@ -27,7 +29,7 @@ const toast = useToast()
 
 const tracking = computed(() => props.exercise?.tracking ?? 'weight_reps')
 const name = computed(() => exerciseName(props.exercise) || t('training.workout.unknownExercise'))
-const guide = computed(() => exerciseGuide(props.entry, tracking.value, props.history))
+const guide = computed(() => exerciseGuide(props.entry, tracking.value, props.history, props.date))
 
 const shortDate = (date: string) => d(new Date(`${date}T12:00:00Z`), { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
@@ -45,9 +47,25 @@ const aim = computed(() => {
   const load = suggestion.weightKg === null ? '' : `${tracking.value === 'bodyweight_reps' ? '+' : ''}${formatDecimal(suggestion.weightKg)} kg × `
   const target = `${load}${suggestion.reps}`
   if (suggestion.reason === 'increase') return t('training.aim.increase', { target, max: plan.repMax })
+  if (suggestion.reason === 'spare') return t('training.aim.spare', { target })
+  if (suggestion.reason === 'after_lighter') return t('training.aim.afterLighter', { target })
   if (suggestion.reason === 'add_reps') return t('training.aim.addReps', { target })
   return t('training.aim.repeat', { target })
 })
+
+/** Sets a lighter session would change; none once the first is ticked off or all are light. */
+const toLighten = computed(() => {
+  const lighter = guide.value.lighter
+  const sets = props.entry.sets.filter(set => set.type !== 'warmup')
+  if (!lighter || sets.some(set => set.completedAt !== null)) return []
+  return sets.filter(set => set.weightKg !== lighter.weightKg || set.reps !== lighter.reps)
+})
+
+function lighten() {
+  const { weightKg, reps } = guide.value.lighter!
+  const ids = new Set(toLighten.value.map(set => set.id))
+  withSets(props.entry.sets.map(set => (ids.has(set.id) ? { ...set, weightKg, reps } : set)))
+}
 
 /** What a set would be if it went as suggested, or as last time when the plan says nothing. */
 function expected(index: number): { weightKg: number | null, reps: number | null, durationSec: number | null } {
@@ -145,6 +163,21 @@ const menu = computed<DropdownMenuItem[][]>(() => [
         >
           {{ aim }}
         </p>
+        <div
+          v-if="guide.lighter && toLighten.length > 0"
+          class="mt-1.5 text-sm text-muted"
+        >
+          <p>{{ t('training.stall.hint', { date: shortDate(guide.lighter.since) }) }}</p>
+          <UButton
+            :label="t('training.stall.lighten', { target: `${tracking === 'bodyweight_reps' ? '+' : ''}${formatDecimal(guide.lighter.weightKg)} kg × ${guide.lighter.reps}` })"
+            icon="i-lucide-feather"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="mt-1.5"
+            @click="lighten"
+          />
+        </div>
         <p
           v-if="entry.note"
           class="mt-0.5 text-sm text-muted italic"
