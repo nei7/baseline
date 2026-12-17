@@ -1,6 +1,6 @@
 # Baseline
 
-Jedna aplikacja do codziennych nawyków, treningu siłowego, żywienia, dziennika i planu dnia, z asystentem AI. Działa w przeglądarce i instaluje się na telefonie jako PWA. Backend jest osobnym API w TypeScripcie z kontraktem OpenAPI, żeby w przyszłości mogła z niego korzystać także aplikacja mobilna.
+Jedna aplikacja do codziennych nawyków, treningu siłowego, żywienia, dziennika i planu dnia, z asystentem AI. Działa w przeglądarce, instaluje się na telefonie jako PWA, a na Androidzie jest też aplikacją we Flutterze. Backend jest osobnym API w TypeScripcie z kontraktem OpenAPI, z którego korzystają oba klienty.
 
 Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Strona „Pomoc w kryzysie" jest dostępna bez logowania i bez połączenia.
 
@@ -31,6 +31,8 @@ Gotowe:
 
 - **Przepisy i zakupy:** przepis ze składnikami (gramy i miary: łyżki, sztuki, puszki) i krokami dodawanymi po kolei, każdy z własnym minutnikiem. Ekran gotowania prowadzi krok po kroku, przelicza porcje i nie gasi ekranu, a minutniki widać w całej aplikacji. Do tego 47 gotowych przepisów, które można zmienić po swojemu, i lista zakupów ułożona działami sklepu, działająca bez zasięgu: składniki z kilku przepisów sumują się na niej same.
 
+- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Szczegóły niżej, w „Aplikacja na Androida”.
+
 Na później:
 
 - **Jedzenie:** kody kreskowe z Open Food Facts (wymagają adresu kontaktowego w `.env`) i skaner aparatem, zapisane zestawy posiłków, ocena jakości diety.
@@ -45,7 +47,8 @@ Na później:
 | `apps/api` | API: Hono + zod-openapi, PostgreSQL przez Drizzle, Better Auth. Uruchamiane przez `tsx`, bez kroku budowania. |
 | `apps/web` | Nuxt 4 renderowany w przeglądarce (`ssr: false`), Nuxt UI, i18n, PWA. |
 | `packages/shared` | Schematy Zod, logika domenowa i treści statyczne wspólne dla API i klientów. |
-| `packages/api-client` | Typy wygenerowane z `apps/api/openapi/openapi.json` i klient `openapi-fetch`. |
+| `packages/api-client` | Typy wygenerowane z `apps/api/openapi/openapi.json` i klient `openapi-fetch`. Ten sam dokument daje typy w Darcie dla aplikacji mobilnej. |
+| `apps/mobile` | Aplikacja na Androida we Flutterze. Bez `package.json`: `pnpm check` nie wymaga Fluttera. |
 | `e2e` | Testy Playwright na zbudowanej aplikacji. |
 
 Przeglądarka rozmawia z jednym adresem. W pracy lokalnej serwer Nuxt przekazuje `/api` do API; na produkcji API samo serwuje zbudowaną aplikację.
@@ -101,6 +104,62 @@ Hasło bazy i sekret sesji powstają przy pierwszym uruchomieniu w `.env.docker`
 | `pnpm --filter @baseline/api catalog:exercises <plik>` | przebudowuje katalog ćwiczeń z pobranej bazy free-exercise-db |
 
 Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po zakończeniu.
+
+Polecenia aplikacji na Androida są w „Aplikacja na Androida”.
+
+## Aplikacja na Androida
+
+Aplikacja w `apps/mobile` łączy się z tym samym serwerem co przeglądarka. Adres serwera wpisuje się przy logowaniu, a konto zakłada z linku z zaproszeniem. Wydanie łączy się tylko przez HTTPS.
+
+Flutter, Android SDK i emulator są w osobnym dev-shellu. Jego pierwsze uruchomienie pobiera kilka GB i akceptuje licencję Android SDK Google.
+
+| Polecenie | Co robi |
+|---|---|
+| `nix develop .#mobile -c pnpm mobile:check` | format, analiza i testy (w tym zgodność reguł z TypeScriptem) |
+| `nix develop .#mobile -c pnpm mobile:emulator` | uruchamia emulator Androida i czeka, aż wstanie |
+| `nix develop .#mobile -c pnpm mobile:dev` | aplikacja na emulatorze z przeładowaniem na żywo, połączona z `pnpm dev` |
+| `nix develop .#mobile -c pnpm mobile:e2e` | scenariusze na emulatorze z prawdziwym API i tymczasową bazą |
+| `nix develop .#mobile -c pnpm mobile:build` | APK do zainstalowania na telefonie |
+| `pnpm mobile:sync` | po zmianie kontraktu, tekstów albo treści: typy w Darcie, `pl.json`, treści i przypadki testowe reguł |
+
+`pnpm check` wykrywa nieaktualne pliki z `mobile:sync`, więc aplikacja nie rozjedzie się z serwerem po cichu. Reguły domenowe są napisane w Darcie drugi raz; testy porównują je z wynikami kodu TypeScript.
+
+APK z `mobile:build` ma adres serwera do wpisania. `BASELINE_URL=https://baseline.example.com pnpm mobile:build` wpisuje go z góry. Na telefonie trzeba zezwolić na instalację z pliku.
+
+### Klucz podpisu
+
+Bez klucza APK jest podpisany kluczem deweloperskim tego komputera. Telefon przyjmuje aktualizację tylko z tym samym kluczem, a zmiana klucza oznacza odinstalowanie aplikacji razem z niewysłanymi zmianami. Dlatego zrób własny klucz, zanim zaczniesz jej używać na co dzień:
+
+```sh
+keytool -genkey -v -keystore ~/baseline-release.jks -keyalg RSA -keysize 4096 -validity 10000 -alias baseline
+```
+
+Potem utwórz `apps/mobile/android/key.properties` (git go pomija):
+
+```properties
+storeFile=/home/ty/baseline-release.jks
+storePassword=…
+keyAlias=baseline
+keyPassword=…
+```
+
+Klucz i hasło przechowuj poza repozytorium i zrób ich kopię. Bez nich nie wydasz już aktualizacji tej samej aplikacji.
+
+### Przypomnienia i minutniki
+
+Godziny przypomnień są wspólne z przeglądarką, ale włącza się je osobno na każdym urządzeniu. Telefon sam planuje tydzień przypomnień i przelicza go po każdej zmianie i otwarciu aplikacji. Wynikają z tego trzy ograniczenia:
+
+- Android może dostarczyć przypomnienie do godziny później, żeby oszczędzać baterię.
+- Zmiany zrobione w przeglądarce telefon uwzględni dopiero po otwarciu aplikacji.
+- Po tygodniu bez otwierania aplikacji przypomnienia milkną.
+
+Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza.
+
+### Co zostaje na telefonie
+
+Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają na urządzeniu, poza niewysłanymi wpisami. Plan bezpieczeństwa zostaje, żeby był pod ręką bez sieci. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
+
+Aplikację sprawdzono na emulatorze z Androidem 16, z lokalnym serwerem i atrapą modelu. Na prawdziwym telefonie, z wdrożonym serwerem po HTTPS i z prawdziwym modelem jeszcze jej nie uruchamiano.
 
 ## Asystent
 
