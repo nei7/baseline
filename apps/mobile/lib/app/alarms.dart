@@ -21,8 +21,9 @@ abstract interface class Alarms {
   /// Asks the person, through Android. False when they said no, now or before.
   Future<bool> ask();
 
-  /// A timer: rings on time, even when the phone sleeps.
-  Future<void> ring(Ring ring);
+  /// A timer: rings on time, even when the phone sleeps. With [untilHeard] it rings again and
+  /// again until the person reacts: a pot is louder than a phone.
+  Future<void> ring(Ring ring, {bool untilHeard = false});
 
   /// A reminder: comes at about its hour, when it suits the battery.
   Future<void> remind(Ring ring);
@@ -31,6 +32,9 @@ abstract interface class Alarms {
   /// The ids of what is planned and has not been shown yet.
   Future<Set<int>> planned();
 }
+
+/// Notification.FLAG_INSISTENT of Android.
+const _insistent = 4;
 
 class PhoneAlarms implements Alarms {
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -68,7 +72,7 @@ class PhoneAlarms implements Alarms {
   );
 
   @override
-  Future<void> ring(Ring ring) async {
+  Future<void> ring(Ring ring, {bool untilHeard = false}) async {
     final exact = await _android?.canScheduleExactNotifications() ?? false;
     await _plan(
       ring,
@@ -81,6 +85,7 @@ class PhoneAlarms implements Alarms {
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 400, 200, 400]),
+        additionalFlags: untilHeard ? Int32List.fromList([_insistent]) : null,
       ),
       exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
     );
@@ -110,7 +115,7 @@ class NoAlarms implements Alarms {
   @override
   Future<bool> ask() async => false;
   @override
-  Future<void> ring(Ring ring) async {}
+  Future<void> ring(Ring ring, {bool untilHeard = false}) async {}
   @override
   Future<void> remind(Ring ring) async {}
   @override

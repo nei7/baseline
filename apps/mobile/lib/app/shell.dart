@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../features/kitchen/kitchen_timers.dart';
 import '../i18n/texts.dart';
 import '../widgets/basics.dart';
 import '../widgets/logo.dart';
@@ -77,6 +78,7 @@ class Shell extends ConsumerWidget {
                 child: Notice(t('errors.offlineTitle'), body: t('errors.network'), icon: LucideIcons.wifiOff, tone: Tone.warning),
               ),
             Expanded(child: child),
+            const KitchenTimersBar(),
           ],
         ),
         bottomNavigationBar: DecoratedBox(

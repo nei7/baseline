@@ -321,22 +321,13 @@ class _NumbersOfState extends State<_NumbersOf> {
     child: NumberBox(value: value, integer: integer, min: min, max: max, label: t('training.programForm.$key'), onChanged: onChanged),
   );
 
-  Widget _pair(Widget left, Widget right) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 12,
-    children: [
-      Expanded(child: left),
-      Expanded(child: right),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     final (planned, timed, progression) = (_planned, widget.timed, _planned.progression);
     final rest = planned.restSec ?? defaultRestSec;
     return Gaps(20, [
       _number('sets', planned.sets.toDouble(), min: 1, max: 12, (value) => _set(planned.copyWith(sets: value?.toInt() ?? 3))),
-      _pair(
+      Pair(
         _number(
           timed ? 'secondsFrom' : 'repsFrom',
           planned.repMin.toDouble(),

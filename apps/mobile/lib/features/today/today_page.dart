@@ -12,6 +12,7 @@ import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../habits/habit_row.dart';
+import '../nutrition/macro_meters.dart';
 import '../plan/plan_today_card.dart';
 import '../progress/level_card.dart';
 import '../training/training_page.dart';
@@ -81,6 +82,7 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
           _HabitsCard(day, hard: hard),
           PlanTodayCard(hard: hard),
           const TrainingTodayCard(),
+          const NutritionTodayCard(),
           LevelCard(day.progress, link: true),
         ] else
           Waiting(errorKey: store.errorKey, onRetry: load),

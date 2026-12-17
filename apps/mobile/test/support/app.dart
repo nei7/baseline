@@ -50,7 +50,7 @@ class SpyAlarms extends NoAlarms {
   @override
   Future<bool> allowed() async => true;
   @override
-  Future<void> ring(Ring ring) async => rings.add(ring);
+  Future<void> ring(Ring ring, {bool untilHeard = false}) async => rings.add(ring);
   @override
   Future<void> remind(Ring ring) async => reminders[ring.id] = ring;
   @override
