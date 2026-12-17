@@ -45,6 +45,7 @@ export const ERROR_CODES = [
   'not_found',
   'conflict',
   'rate_limited',
+  'budget_exceeded',
   'unavailable',
   'internal_error'
 ] as const
