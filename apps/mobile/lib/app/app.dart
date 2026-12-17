@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/assistant/assistant_store.dart';
 import '../features/reminders/reminder_keeper.dart';
 import '../widgets/overlays.dart';
 import 'alarms.dart';
@@ -36,6 +37,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     unawaited(Future(_askWhoIsIn));
     ref.listenManual(userIdProvider, (before, now) {
       if (now != null) unawaited(Future(_refreshReminders));
+      if (now != null) unawaited(Future(() => mounted ? ref.read(assistantProvider).loadState() : null));
       if (before != null && now == null) unawaited(cancelReminders(ref.read(alarmsProvider)));
     }, fireImmediately: true);
   }

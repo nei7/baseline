@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../features/assistant/assistant_store.dart';
 import '../features/kitchen/kitchen_timers.dart';
 import '../i18n/texts.dart';
 import '../widgets/basics.dart';
@@ -32,6 +33,8 @@ class Shell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stale = ref.watch(sessionProvider.select((session) => session.stale));
+    // Whether there is an assistant at all depends on the server: without a key nothing points to it.
+    final assistant = ref.watch(assistantProvider.select((store) => store.state?.available ?? false));
     final tab = _tabs.indexWhere(
       (tab) => tab.path == '/' ? location == '/' || location.startsWith('/habits') || location.startsWith('/progress') : location.startsWith(tab.path),
     );
@@ -66,6 +69,8 @@ class Shell extends ConsumerWidget {
               semanticLabel: t('nav.help'),
               onPressed: location == '/help' ? null : () => context.push('/help'),
             ),
+            if (assistant)
+              IconBtn(LucideIcons.sparkles, label: t('nav.assistant'), onPressed: location.startsWith('/assistant') ? null : () => context.push('/assistant')),
             IconBtn(LucideIcons.settings, label: t('nav.settings'), onPressed: location == '/settings' ? null : () => context.push('/settings')),
             const SizedBox(width: 4),
           ],
