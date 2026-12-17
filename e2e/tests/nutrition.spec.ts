@@ -301,3 +301,50 @@ test('vitamins and minerals are shown next to reference values, with what the pa
   await expect(page.getByRole('link', { name: /EFSA \(European Food Safety Authority\) \(2017\)/ })).toHaveAttribute('href', 'https://doi.org/10.2903/sp.efsa.2017.e15121')
   await page.screenshot({ path: 'test-results/screens/nutrients.png', fullPage: true })
 })
+
+test('a recipe becomes a food, and a meal can be taken over from the day before', async ({ page }) => {
+  await openNutrition(page)
+  await page.getByRole('link', { name: 'Przepisy' }).click()
+  await page.getByRole('link', { name: 'Nowy przepis' }).click()
+  await page.getByLabel('Nazwa dania').fill('Ryż z jajkiem')
+  await page.getByRole('button', { name: 'Zapisz przepis' }).click()
+  await expect(page.getByText('Dodaj składniki i podaj, ile waży każdy z nich.')).toBeVisible()
+
+  const add = async (words: string, name: RegExp, grams: string) => {
+    await page.getByLabel('Dodaj składnik').fill(words)
+    await page.getByRole('region', { name: 'Składniki' }).getByRole('button', { name }).first().click()
+    await page.getByLabel(/^Ile gramów: /).last().fill(grams)
+  }
+  await add('ryż biały gotowany', /^Ryż biały, gotowany/, '200')
+  await add('jajko na twardo', /^Jajko na twardo/, '100')
+  // 2 × 130 + 155 kcal in two portions.
+  await expect(page.getByText(/^Jedna porcja: 207,5 kcal|^Jedna porcja: 208 kcal/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/recipe.png', fullPage: true })
+  await page.getByRole('button', { name: 'Zapisz przepis' }).click()
+  await expect(page.getByRole('link', { name: /Ryż z jajkiem.*Porcja 150 g: 20[78] kcal/ })).toBeVisible()
+
+  // It is found like any food, with a portion to begin with. Logged for a supper two days ago…
+  await page.getByRole('link', { name: 'Jedzenie', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Poprzedni dzień' }).click()
+  await page.getByRole('button', { name: 'Poprzedni dzień' }).click()
+  await page.getByRole('button', { name: 'Dodaj do kolacji' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Szukaj produktu').fill('ryz z jajkiem')
+  await dialog.getByRole('button', { name: /^Ryż z jajkiem/ }).click()
+  await expect(dialog.getByLabel('Ilość (g)')).toHaveValue('150')
+  await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click()
+  await expect(meal(page, 'Kolacja').getByRole('button', { name: /^Ryż z jajkiem/ })).toBeVisible()
+
+  // …it is taken over to the supper of yesterday with one tap, and stays there.
+  await page.getByRole('button', { name: 'Następny dzień' }).click()
+  await expect(meal(page, 'Kolacja').getByRole('button', { name: /^Ryż z jajkiem/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Kolacja: jak dzień wcześniej' }).click()
+  await expect(meal(page, 'Kolacja').getByRole('button', { name: /^Ryż z jajkiem/ })).toContainText('150 g')
+  await page.getByRole('button', { name: 'Poprzedni dzień' }).click()
+  await page.getByRole('button', { name: 'Następny dzień' }).click()
+  await expect(meal(page, 'Kolacja').getByRole('button', { name: /^Ryż z jajkiem/ })).toHaveCount(1)
+
+  // Where the day before had nothing, that is said plainly.
+  await page.getByRole('button', { name: 'Śniadanie: jak dzień wcześniej' }).click()
+  await expect(page.getByText('Dzień wcześniej nic tu nie ma.', { exact: true })).toBeVisible()
+})
