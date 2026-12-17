@@ -10,6 +10,7 @@ import { bearer } from 'better-auth/plugins/bearer'
 import { config } from '../config'
 import { db } from '../db/client'
 import * as schema from '../db/schema'
+import { allowedOrigins } from '../http/origins'
 import { bindInvite, claimInvite, inviteNotRequired, releaseInvite } from './invites'
 
 /** The registration form sends the invitation in this header, next to the usual sign-up body. */
@@ -28,7 +29,7 @@ export const auth = betterAuth({
   baseURL: config.publicUrl,
   basePath: '/api/auth',
   secret: config.authSecret,
-  trustedOrigins: [config.publicUrl],
+  trustedOrigins: () => allowedOrigins(),
   database: drizzleAdapter(db, { provider: 'pg', schema, usePlural: true }),
   advanced: {
     database: { generateId: 'uuid' },

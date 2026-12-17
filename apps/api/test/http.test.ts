@@ -1,5 +1,7 @@
 /** Behaviour of the HTTP layer that every route shares. */
+import type { NetworkInterfaceInfo } from 'node:os'
 import { describe, expect, it } from 'vitest'
+import { allowedOrigins, appOrigins } from '../src/http/origins'
 import { throttle } from '../src/http/throttle'
 import { PASSWORD, app, as, createPerson, validProfile } from './helpers'
 
@@ -60,6 +62,41 @@ describe('requests from another site', () => {
     expect(own.status).toBe(200)
   })
 })
+
+describe('the dev server opened from another device in the network', () => {
+  const lan = { eth0: [address('192.168.1.20', 'IPv4'), address('2a02:1:2::7', 'IPv6'), address('fe80::1', 'IPv6')], lo: [address('127.0.0.1', 'IPv4', true)] }
+
+  it("counts this computer's own addresses as the app, with the same scheme and port", () => {
+    expect(appOrigins('http://localhost:3000', false, lan)).toEqual(['http://localhost:3000', 'http://192.168.1.20:3000', 'http://[2a02:1:2::7]:3000'])
+  })
+
+  it('is not a thing in production', () => {
+    expect(appOrigins('https://baseline.example.com', true, lan)).toEqual(['https://baseline.example.com'])
+  })
+
+  it('can log in and save from that address', async () => {
+    const own = allowedOrigins().at(-1)!
+    const person = await createPerson()
+    const login = await app.request('/api/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: own },
+      body: JSON.stringify({ email: person.email, password: PASSWORD })
+    })
+    expect(login.status).toBe(200)
+    expect((await as(person).put('/api/v1/me/profile', validProfile, { Origin: own })).status).toBe(200)
+  })
+
+  it('does not let another machine in the network in', async () => {
+    const person = await createPerson()
+    expect((await as(person).put('/api/v1/me/profile', validProfile, { Origin: 'http://192.0.2.99:3000' })).status).toBe(403)
+  })
+})
+
+function address(value: string, family: 'IPv4' | 'IPv6', internal = false): NetworkInterfaceInfo {
+  return family === 'IPv4'
+    ? { address: value, family, internal, netmask: '255.255.255.0', mac: '00:00:00:00:00:00', cidr: null }
+    : { address: value, family, internal, netmask: 'ffff:ffff:ffff:ffff::', mac: '00:00:00:00:00:00', cidr: null, scopeid: 0 }
+}
 
 describe('sessions', () => {
   it('end at sign-out', async () => {

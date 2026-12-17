@@ -14,6 +14,7 @@ import type { AppEnv } from './context'
 import { endpoints } from './endpoints'
 import { clientIp } from './http/client-ip'
 import { ApiError, problemResponse } from './http/errors'
+import { isAllowedOrigin } from './http/origins'
 import { webHeaders } from './http/web-headers'
 
 /** JSON bodies are small; file uploads get their own, larger limit on their own route. */
@@ -52,7 +53,7 @@ export function createApp() {
   // one that names none (a script, a test, later the mobile app) carries no browser cookies to abuse.
   app.use('/api/*', async (c, next) => {
     const origin = c.req.header('origin')
-    if (!SAFE_METHODS.has(c.req.method) && origin !== undefined && origin !== config.publicUrl) {
+    if (!SAFE_METHODS.has(c.req.method) && origin !== undefined && !isAllowedOrigin(origin)) {
       return problemResponse(c, 403, 'forbidden', `Requests from ${origin} are not accepted.`)
     }
     await next()
