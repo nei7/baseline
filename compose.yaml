@@ -85,6 +85,10 @@ services:
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
     volumes:
       - backups:/backups
+    # The PostgreSQL image declares a volume here. This service keeps no database, and without this
+    # line every new container would leave an empty, nameless volume behind.
+    tmpfs:
+      - /var/lib/postgresql
     healthcheck:
       test: ['CMD', 'backup-db.sh', '--check']
       interval: 10m
