@@ -120,6 +120,7 @@ Flutter, Android SDK i emulator są w osobnym dev-shellu. Jego pierwsze uruchomi
 | `nix develop .#mobile -c pnpm mobile:check` | format, analiza i testy (w tym zgodność reguł z TypeScriptem) |
 | `nix develop .#mobile -c pnpm mobile:emulator` | uruchamia emulator Androida i czeka, aż wstanie |
 | `nix develop .#mobile -c pnpm mobile:dev` | aplikacja na emulatorze z przeładowaniem na żywo, połączona z `pnpm dev` |
+| `nix develop .#mobile -c pnpm mobile:phone` | to samo na telefonie podłączonym przez USB; łączy się z `pnpm dev` przez sieć, pod adresem tego komputera |
 | `nix develop .#mobile -c pnpm mobile:e2e` | scenariusze na emulatorze z prawdziwym API i tymczasową bazą |
 | `nix develop .#mobile -c pnpm mobile:build` | APK do zainstalowania na telefonie |
 | `pnpm mobile:sync` | po zmianie kontraktu, tekstów albo treści: typy w Darcie, `pl.json`, treści i przypadki testowe reguł |

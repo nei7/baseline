@@ -22,6 +22,7 @@
     "mobile:check": "scripts/mobile.sh check",
     "mobile:emulator": "scripts/mobile.sh emulator",
     "mobile:dev": "scripts/mobile.sh dev",
+    "mobile:phone": "scripts/mobile.sh phone",
     "mobile:build": "scripts/mobile.sh build",
     "mobile:e2e": "scripts/mobile.sh e2e",
     "db:up": "scripts/dev-db.sh up",
