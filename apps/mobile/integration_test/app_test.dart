@@ -1,0 +1,179 @@
+// The scenarios on an emulator, against a real API (apps/api/scripts/e2e-server.ts): a throwaway
+// database, one account and a stand-in for Claude. Run them with `pnpm mobile:e2e`.
+import 'dart:io';
+
+import 'package:baseline/api/api_client.dart';
+import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/app/session.dart';
+import 'package:baseline/domain/content.dart';
+import 'package:baseline/i18n/texts.dart';
+import 'package:baseline/main.dart';
+import 'package:baseline/offline/local_db.dart';
+import 'package:baseline/widgets/basics.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:sqflite/sqflite.dart';
+
+const _server = String.fromEnvironment('BASELINE_URL', defaultValue: 'http://10.0.2.2:8799');
+const _email = 'ala@example.test';
+const _password = 'correct horse battery staple';
+
+/// Every connection the app opens goes through here: it is written down, and refused while the
+/// phone is "offline", as it would be with no signal.
+class _Network extends HttpOverrides {
+  bool online = true;
+  final Set<String> reached = {};
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => super.createHttpClient(context)
+    // A connection kept open would outlive the signal: each request opens its own.
+    ..idleTimeout = const Duration(milliseconds: 1)
+    ..connectionFactory = (uri, proxyHost, proxyPort) {
+      reached.add('${uri.host}:${uri.port}');
+      if (!online) return Future.error(const SocketException('No connection (the test is offline)'));
+      return uri.scheme == 'https' ? SecureSocket.startConnect(uri.host, uri.port) : Socket.startConnect(uri.host, uri.port);
+    };
+
+  /// For the test's own look at the server, which has a signal whatever the phone has.
+  HttpClient direct() => super.createHttpClient(null);
+}
+
+class _MemorySecrets implements SecretStore {
+  String? kept;
+  @override
+  Future<String?> read() async => kept;
+  @override
+  Future<void> write(String value) async => kept = value;
+}
+
+final _network = _Network();
+late Content _content;
+
+/// Draws frames until [finder] shows up. A real phone and a real server take real time.
+Future<void> _until(WidgetTester tester, Finder finder, {Duration within = const Duration(seconds: 20)}) async {
+  final end = DateTime.now().add(within);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) return;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  final shown = find.byType(Text).evaluate().map((element) => (element.widget as Text).data).nonNulls;
+  throw TestFailure('Not on the screen after ${within.inSeconds} s: $finder\nOn the screen: ${shown.join(' | ')}');
+}
+
+/// Lets a page finish coming in: while it moves, it takes no touch.
+Future<void> _still(WidgetTester tester) async {
+  try {
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+  } on FlutterError {
+    // Something keeps moving (a spinner): whatever is still is still enough.
+  }
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await _until(tester, finder);
+  await _still(tester);
+  await tester.ensureVisible(finder.first);
+  await _still(tester);
+  await tester.tap(finder.first);
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Opens the app as a person does: what is kept on the phone is [secrets] and the databases.
+Future<void> _open(WidgetTester tester, _MemorySecrets secrets) async {
+  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Closes the app the way Android kills it: nothing in memory survives, only what was written down.
+Future<void> _kill(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// The server as seen from outside the app: Ala's profile, and her workouts.
+Future<Session> _ala() async {
+  final session = Session(Api(IOClient(_network.direct())), _MemorySecrets());
+  await session.signIn(_server, _email, _password);
+  return session;
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // A tap that misses is a scenario that did not happen.
+  WidgetController.hitTestWarningShouldBeFatal = true;
+
+  setUpAll(() async {
+    HttpOverrides.global = _network;
+    await deleteDatabase('baseline-e2e-device.db');
+    // A fresh server has the account but not the answers of the first screen.
+    final ala = await _ala();
+    if (ala.profile == null) {
+      await ala.api.putProfile(
+        body: const Profile(displayName: 'Ala', locale: AppLocale.pl, timeZone: 'Europe/Warsaw', dayStartHour: 3, sex: null, birthDate: null, heightCm: null),
+      );
+    }
+    await LocalDb.deleteFor(ala.userId!);
+    _content = await Content.load();
+    _network.reached.clear();
+  });
+
+  testWidgets('help is there without an account and without a connection', (tester) async {
+    _network.online = false;
+    await _open(tester, _MemorySecrets());
+    await _tap(tester, find.text(t('nav.help')));
+    final first = _content.crisis.lines.first;
+    await _until(tester, find.text(t('help.call', {'number': first.phoneLabel})));
+    expect(find.text(t('help.call', {'number': _content.crisis.emergencyNumber})), findsOneWidget);
+    expect(_network.reached, isEmpty, reason: 'nothing on this screen comes from the network');
+    await _kill(tester);
+  });
+
+  testWidgets('a workout started with no signal reaches the server, even after the app is killed', (tester) async {
+    _network.online = true;
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(1), _email);
+    await tester.enterText(fields.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _tap(tester, find.text(t('nav.training')));
+    await _until(tester, find.text(t('training.freeWorkout')));
+
+    _network.online = false;
+    await _tap(tester, find.widgetWithText(Btn, t('training.freeWorkout')));
+    await _until(tester, find.text(t('training.freeWorkout')));
+    await tester.pump(const Duration(seconds: 1));
+    await _kill(tester);
+
+    final ala = await _ala();
+    final today = ala.today(DateTime.now());
+    expect(
+      (await ala.api.listWorkouts(from: today, to: today)).items,
+      isEmpty,
+      reason: 'it could not have left the phone',
+    );
+
+    _network.online = true;
+    await _open(tester, secrets);
+    await _tap(tester, find.text(t('nav.training')));
+    final end = DateTime.now().add(const Duration(seconds: 30));
+    var workouts = <WorkoutSummary>[];
+    while (workouts.isEmpty && DateTime.now().isBefore(end)) {
+      await tester.pump(const Duration(milliseconds: 500));
+      workouts = (await ala.api.listWorkouts(from: today, to: today)).items;
+    }
+    expect(workouts.map((workout) => workout.name), [t('training.freeWorkout')]);
+    await _kill(tester);
+  });
+
+  tearDownAll(() {
+    final server = Uri.parse(_server);
+    expect(_network.reached, everyElement('${server.host}:${server.port}'), reason: 'the app talks to its own server and nobody else');
+  });
+}
