@@ -88,3 +88,19 @@ export const InviteCheckSchema = z
   })
   .meta({ id: 'InviteCheck' })
 export type InviteCheck = z.infer<typeof InviteCheckSchema>
+
+// ---- one's data -------------------------------------------------------------------------------
+
+/** Everything the app keeps about a person, table by table, as it is stored. */
+export const AccountExportSchema = z
+  .object({
+    app: z.string(),
+    version: z.string(),
+    exportedAt: InstantSchema,
+    account: z.object({ name: z.string(), email: z.string() }),
+    tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown())))
+  })
+  .meta({ id: 'AccountExport' })
+export type AccountExport = z.infer<typeof AccountExportSchema>
+
+export const AccountDeletionSchema = z.object({ password: z.string().min(1).max(200) }).meta({ id: 'AccountDeletion' })

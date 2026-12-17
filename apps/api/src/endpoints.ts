@@ -4,8 +4,8 @@
  * lists them. After adding a row run `pnpm contract`.
  */
 import type { RouteConfig, RouteHandler } from '@hono/zod-openapi'
-import { checkInviteRoute, createInviteRoute, getMeRoute, listInvitesRoute, putProfileRoute, revokeInviteRoute } from './account/contract'
-import { checkInviteHandler, createInviteHandler, getMeHandler, listInvitesHandler, putProfileHandler, revokeInviteHandler } from './account/handlers'
+import { checkInviteRoute, createInviteRoute, deleteAccountRoute, exportAccountRoute, getMeRoute, listInvitesRoute, putProfileRoute, revokeInviteRoute } from './account/contract'
+import { checkInviteHandler, createInviteHandler, deleteAccountHandler, exportAccountHandler, getMeHandler, listInvitesHandler, putProfileHandler, revokeInviteHandler } from './account/handlers'
 import {
   askAssistantRoute,
   decideActionRoute,
@@ -136,6 +136,8 @@ export const endpoints: Endpoint[] = [
 
   endpoint(getMeRoute, getMeHandler),
   endpoint(putProfileRoute, putProfileHandler),
+  endpoint(exportAccountRoute, exportAccountHandler),
+  endpoint(deleteAccountRoute, deleteAccountHandler),
   // Registered before /api/v1/invites/{id}, which would otherwise read "check" as an id.
   endpoint(checkInviteRoute, checkInviteHandler),
   endpoint(listInvitesRoute, listInvitesHandler),

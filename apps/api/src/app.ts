@@ -8,10 +8,12 @@ import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth/auth'
+import { slowDownGuessing } from './auth/guessing'
 import { config } from './config'
 import type { AppEnv } from './context'
 import { endpoints } from './endpoints'
 import { ApiError, problemResponse } from './http/errors'
+import { webHeaders } from './http/web-headers'
 
 /** JSON bodies are small; file uploads get their own, larger limit on their own route. */
 const MAX_BODY_BYTES = 1024 * 1024
@@ -63,6 +65,8 @@ export function createApp() {
     })
   )
 
+  app.use('/api/auth/sign-in/*', slowDownGuessing)
+
   // Logging in, logging out, the session: Better Auth serves its own routes.
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 
@@ -113,6 +117,8 @@ function serveWebApp(app: OpenAPIHono<AppEnv>, root: string) {
     return
   }
   const index = readFileSync(indexFile, 'utf8')
+  const headers = webHeaders(root)
+  app.use('*', async (c, next) => (c.req.path.startsWith('/api/') ? next() : headers(c, next)))
   app.use('*', async (c, next) => {
     if (c.req.path.startsWith('/api/')) return next()
     return serveStatic({ root })(c, next)

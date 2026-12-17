@@ -12,6 +12,7 @@
     "check": "pnpm typecheck && pnpm test",
     "contract": "tsx scripts/export-openapi.ts",
     "db:generate": "drizzle-kit generate",
+    "user:password": "tsx scripts/set-password.ts",
     "push:keys": "tsx scripts/push-keys.ts",
     "db:migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts",
     "user:create": "tsx --env-file-if-exists=../../.env scripts/create-user.ts",
