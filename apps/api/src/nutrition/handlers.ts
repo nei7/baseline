@@ -1,4 +1,4 @@
-import { DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
+import { NutrientReportSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -9,6 +9,7 @@ import {
   type deleteDiaryEntryRoute,
   type deleteFoodRoute,
   type getFoodRoute,
+  type getNutrientReportRoute,
   type getNutritionDayRoute,
   type getNutritionTargetsRoute,
   type putDiaryEntryRoute,
@@ -16,6 +17,7 @@ import {
   type putNutritionTargetsRoute,
   type searchFoodsRoute
 } from './contract'
+import { getNutrientReport } from './nutrients'
 import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
 
 export const searchFoodsHandler: RouteHandler<typeof searchFoodsRoute, AppEnv> = async (c) =>
@@ -52,3 +54,8 @@ export const getNutritionTargetsHandler: RouteHandler<typeof getNutritionTargets
 
 export const putNutritionTargetsHandler: RouteHandler<typeof putNutritionTargetsRoute, AppEnv> = async (c) =>
   ok(c, NutritionTargetsSchema, await saveTargets(c.get('user').id, c.req.valid('json')))
+
+export const getNutrientReportHandler: RouteHandler<typeof getNutrientReportRoute, AppEnv> = async (c) => {
+  const { date, days } = c.req.valid('query')
+  return ok(c, NutrientReportSchema, await getNutrientReport(c.get('user').id, date, Number(days ?? 7)))
+}

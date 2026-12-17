@@ -31,6 +31,7 @@ import {
 import { z } from 'zod'
 import { listHabits } from '../habits/service'
 import { listJournal, listResponses } from '../mind/service'
+import { getNutrientReport } from '../nutrition/nutrients'
 import { getDay, getFood, searchFoods } from '../nutrition/service'
 import { getPlannerLayers, listPlanner } from '../planner/service'
 import { getToday } from '../today/service'
@@ -244,6 +245,14 @@ const getJournalTool = tool({
   }
 })
 
+const getNutrientsTool = tool({
+  name: 'get_nutrients',
+  description: 'Average vitamins and minerals a day over the last 7 days next to reference values for adults, what most of each came from, and common foods rich in the low ones. coverage is the share of the energy from foods whose nutrients are known: when it is small, say the numbers are too low to judge by. Below the reference is not a deficiency; never call it one, and do not recommend supplements or doses.',
+  schema: z.object({}),
+  needs: 'nutrition',
+  run: async ({ userId, today }) => say(await getNutrientReport(userId, today, 7))
+})
+
 const searchFoodsTool = tool({
   name: 'search_foods',
   description: 'Foods of the app matching a name, in Polish or English, with values per 100 g and the amount the person ate last time. Use it before propose_meal, once per food, with a short plain name such as "ryż gotowany".',
@@ -400,6 +409,7 @@ const TOOLS: readonly Tool[] = [
   getHabitsTool,
   getMoodTool,
   getJournalTool,
+  getNutrientsTool,
   searchFoodsTool,
   showCrisisTool,
   proposePlanTool,

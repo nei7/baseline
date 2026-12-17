@@ -7,6 +7,7 @@ import {
   FoodSchema,
   IdSchema,
   LocalDateSchema,
+  NutrientReportSchema,
   NutritionDaySchema,
   NutritionTargetsInputSchema,
   NutritionTargetsSchema,
@@ -97,6 +98,16 @@ export const deleteDiaryEntryRoute = createRoute({
   summary: 'Remove a diary entry; answers the same whether or not there was one',
   request: { params: idParams },
   responses: { 200: json(RemovedSchema, 'The entry is gone'), ...sessionProblems }
+})
+
+export const getNutrientReportRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/nutrition/nutrients',
+  operationId: 'getNutrientReport',
+  summary: 'Average vitamins and minerals over the last days, next to reference values for adults',
+  request: { query: z.object({ date: LocalDateSchema, days: z.enum(['7', '28']).optional() }) },
+  responses: { 200: json(NutrientReportSchema, 'The averages over the days with a diary'), ...sessionProblems }
 })
 
 // ---- targets ----------------------------------------------------------------------------------

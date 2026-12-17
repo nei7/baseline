@@ -1,5 +1,6 @@
 /** Foods, the meal diary and daily targets. */
 import { z } from 'zod'
+import { REFERENCE_KEYS } from '../domain/nutrients'
 import { ACTIVITY_LEVELS, FOOD_CATEGORIES, GOALS, MEAL_SLOTS } from '../domain/nutrition'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { ProgressSchema } from './progress'
@@ -177,3 +178,30 @@ export type NutritionDay = z.infer<typeof NutritionDaySchema>
 export const DiaryEntrySavedSchema = z
   .object({ entry: DiaryEntrySchema, day: NutritionDaySchema, xpGained: z.number().int(), progress: ProgressSchema })
   .meta({ id: 'DiaryEntrySaved' })
+
+// ---- vitamins and minerals --------------------------------------------------------------------
+
+/** Average vitamins and minerals over the days with a diary, next to reference values for adults. */
+export const NutrientReportSchema = z
+  .object({
+    from: LocalDateSchema,
+    to: LocalDateSchema,
+    /** Days with something in the diary; the averages are over these. */
+    days: z.number().int(),
+    /** Share of the energy, 0..1, that comes from foods whose nutrients are known. */
+    coverage: z.number(),
+    nutrients: z.array(
+      z.object({
+        key: z.enum(REFERENCE_KEYS),
+        /** A day on average, in the unit of NUTRIENT_UNITS. */
+        average: z.number(),
+        reference: z.number(),
+        /** What most of it came from, the most first, in a day's average. */
+        from: z.array(z.object({ name: z.string(), amount: z.number() })),
+        /** For one that is low: common foods with much of it in a helping of `grams`. */
+        richIn: z.array(z.object({ name: z.string(), grams: z.number(), amount: z.number() }))
+      })
+    )
+  })
+  .meta({ id: 'NutrientReport' })
+export type NutrientReport = z.infer<typeof NutrientReportSchema>

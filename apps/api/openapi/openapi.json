@@ -4340,6 +4340,118 @@
           "proteinPerKg"
         ]
       },
+      "NutrientReport": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "coverage": {
+            "type": "number"
+          },
+          "nutrients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "vit_a",
+                    "vit_c",
+                    "vit_d",
+                    "vit_e",
+                    "vit_k",
+                    "b1",
+                    "b2",
+                    "b5",
+                    "b6",
+                    "folate",
+                    "b12",
+                    "ca",
+                    "fe",
+                    "mg",
+                    "p",
+                    "k",
+                    "zn",
+                    "cu",
+                    "mn",
+                    "se"
+                  ]
+                },
+                "average": {
+                  "type": "number"
+                },
+                "reference": {
+                  "type": "number"
+                },
+                "from": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "amount"
+                    ]
+                  }
+                },
+                "richIn": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "grams": {
+                        "type": "number"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "grams",
+                      "amount"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "average",
+                "reference",
+                "from",
+                "richIn"
+              ]
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "coverage",
+          "nutrients"
+        ]
+      },
       "DiaryEntrySaved": {
         "type": "object",
         "properties": {
@@ -10135,6 +10247,85 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NutritionDay"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nutrition/nutrients": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "getNutrientReport",
+        "summary": "Average vitamins and minerals over the last days, next to reference values for adults",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7",
+                "28"
+              ]
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The averages over the days with a diary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutrientReport"
                 }
               }
             }

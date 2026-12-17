@@ -734,6 +734,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nutrition/nutrients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Average vitamins and minerals over the last days, next to reference values for adults */
+        get: operations["getNutrientReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/diary/{id}": {
         parameters: {
             query?: never;
@@ -1751,6 +1768,27 @@ export interface components {
             goal: "lose" | "maintain" | "gain";
             ratePercent: number;
             proteinPerKg: number;
+        };
+        NutrientReport: {
+            from: string;
+            to: string;
+            days: number;
+            coverage: number;
+            nutrients: {
+                /** @enum {string} */
+                key: "vit_a" | "vit_c" | "vit_d" | "vit_e" | "vit_k" | "b1" | "b2" | "b5" | "b6" | "folate" | "b12" | "ca" | "fe" | "mg" | "p" | "k" | "zn" | "cu" | "mn" | "se";
+                average: number;
+                reference: number;
+                from: {
+                    name: string;
+                    amount: number;
+                }[];
+                richIn: {
+                    name: string;
+                    grams: number;
+                    amount: number;
+                }[];
+            }[];
         };
         DiaryEntrySaved: {
             entry: components["schemas"]["DiaryEntry"];
@@ -5145,6 +5183,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NutritionDay"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getNutrientReport: {
+        parameters: {
+            query: {
+                date: string;
+                days?: "7" | "28";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The averages over the days with a diary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NutrientReport"];
                 };
             };
             /** @description Not logged in */

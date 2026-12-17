@@ -244,3 +244,47 @@ describe('daily targets', () => {
     expect((await as(person).put('/api/v1/nutrition/targets', { ...targets, method: { ...method, ratePercent: 2 }, effectiveFrom: DAY })).status).toBe(422)
   })
 })
+
+describe('vitamins and minerals', () => {
+  type Report = { days: number, coverage: number, nutrients: { key: string, average: number, reference: number, from: { name: string, amount: number }[], richIn: { name: string }[] }[] }
+  const report = async (who: Person, date: string, days = '7') => (await (await as(who).get(`/api/v1/nutrition/nutrients?date=${date}&days=${days}`)).json()) as Report
+
+  it('are averaged over the days with a diary, and said to be partial when part of the food is unknown', async () => {
+    const person = await createPerson()
+    expect(await report(person, '2026-06-10')).toMatchObject({ days: 0, coverage: 0, nutrients: [] })
+
+    const { items } = (await (await as(person).get(`/api/v1/foods?q=${encodeURIComponent('papryka czerwona')}`)).json()) as { items: { id: string, namePl: string | null, nutrients: Record<string, number>, kcal: number }[] }
+    const pepper = items.find((food) => food.nutrients.vit_c)!
+    const eat = (date: string, grams: number) => as(person).put(`/api/v1/diary/${newId()}`, { kind: 'food', date, meal: 'lunch', foodId: pepper.id, grams })
+    await eat('2026-06-09', 100)
+    await eat('2026-06-10', 300)
+    // Outside the week: not counted.
+    await eat('2026-06-01', 500)
+    const week = await report(person, '2026-06-10')
+    const vitaminC = week.nutrients.find((nutrient) => nutrient.key === 'vit_c')!
+    expect(week).toMatchObject({ days: 2, coverage: 1 })
+    expect(vitaminC.average).toBeCloseTo(pepper.nutrients.vit_c! * 2, 0)
+    expect(vitaminC.from).toMatchObject([{ name: pepper.namePl }])
+    // Plenty of it: no ideas needed. B12 is not in any pepper: the ideas are foods people eat by the plate.
+    expect(vitaminC.richIn).toEqual([])
+    const b12 = week.nutrients.find((nutrient) => nutrient.key === 'b12')!
+    expect(b12).toMatchObject({ average: 0, reference: 4, from: [] })
+    expect(b12.richIn).toHaveLength(4)
+    // Compared by the helping: seeds and nuts by the handful, nothing dry or ground.
+    const ideas = week.nutrients.flatMap((nutrient) => nutrient.richIn as { name: string, grams: number }[])
+    expect(ideas.filter((food) => /orzech|nasion|chia/i.test(food.name) && food.grams !== 30)).toEqual([])
+    expect(ideas.filter((food) => /^mąka|such[ay]|koncentrat/i.test(food.name))).toEqual([])
+
+    await as(person).put(`/api/v1/diary/${newId()}`, { kind: 'quick', date: '2026-06-10', meal: 'dinner', name: 'Obiad u mamy', kcal: 900, proteinG: null, fatG: null, carbsG: null })
+    expect((await report(person, '2026-06-10')).coverage).toBeLessThan(0.2)
+    expect((await report(person, '2026-06-10', '28')).days).toBe(3)
+  })
+
+  it('follow the person where the reference does', async () => {
+    const person = await createPerson()
+    await as(person).put('/api/v1/me/profile', { displayName: 'A', locale: 'pl', timeZone: 'Europe/Warsaw', dayStartHour: 3, sex: 'male', birthDate: '1990-01-01', heightCm: 180 })
+    await as(person).put(`/api/v1/diary/${newId()}`, { kind: 'quick', date: '2026-06-10', meal: 'dinner', name: 'Obiad', kcal: 2000, proteinG: null, fatG: null, carbsG: null })
+    const { nutrients } = await report(person, '2026-06-10')
+    expect(Object.fromEntries(nutrients.map((nutrient) => [nutrient.key, nutrient.reference]))).toMatchObject({ fe: 11, vit_c: 110, zn: 11.7, b1: 0.84 })
+  })
+})
