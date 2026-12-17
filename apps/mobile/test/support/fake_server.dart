@@ -21,8 +21,12 @@ class FakeServer {
     if (!online) throw const SocketException('no network');
     requests.add(request);
     final key = '${request.method} ${request.url.path}';
-    if (!answers.containsKey(key)) return http.Response('{}', 404, headers: _json);
-    var answer = answers[key];
+    // A key that ends with * stands for every path that begins with the rest of it.
+    final found = answers.containsKey(key)
+        ? key
+        : answers.keys.where((pattern) => pattern.endsWith('*') && key.startsWith(pattern.substring(0, pattern.length - 1))).firstOrNull;
+    if (found == null) return http.Response('{}', 404, headers: _json);
+    var answer = answers[found];
     if (answer is FutureOr<Object?> Function(http.Request)) answer = await answer(request);
     return answer is http.Response ? answer : http.Response.bytes(utf8.encode(jsonEncode(answer)), 200, headers: _json);
   });

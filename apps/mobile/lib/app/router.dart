@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/assistant/assistant_pages.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/onboarding_page.dart';
 import '../features/auth/register_page.dart';
@@ -143,6 +144,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/mind/journal/:id', onExit: (context, _) => mayLeave(context), builder: (_, state) => JournalEntryPage(state.pathParameters['id']!)),
           GoRoute(path: '/mind/questionnaires/:id', builder: (_, state) => QuestionnairePage(state.pathParameters['id']!)),
           GoRoute(path: '/mind/safety-plan', onExit: (context, _) => mayLeave(context), builder: (_, _) => const SafetyPlanPage()),
+          GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
+          GoRoute(path: '/assistant/settings', builder: (_, _) => const AssistantSettingsPage()),
+          GoRoute(path: '/assistant/:id', builder: (_, state) => ConversationPage(state.pathParameters['id']!)),
           GoRoute(path: '/progress', builder: (_, _) => const ProgressPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
           GoRoute(
