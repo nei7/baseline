@@ -1,0 +1,38 @@
+{
+  "common": {
+    "back": "Wstecz",
+    "clear": "Wyczyść",
+    "noDate": "Wybierz dzień",
+    "noTime": "Bez godziny",
+    "showPassword": "Pokaż hasło",
+    "hidePassword": "Ukryj hasło"
+  },
+  "errors": {
+    "conflict": "Ta zmiana koliduje z obecnym stanem. Odśwież widok i spróbuj ponownie.",
+    "outdated": "Ta wersja aplikacji jest starsza niż serwer. Zainstaluj nowszą i spróbuj ponownie."
+  },
+  "server": {
+    "label": "Adres serwera",
+    "hint": "Ten sam, pod którym otwierasz Baseline w przeglądarce.",
+    "invalid": "To nie wygląda na adres. Wpisz na przykład baseline.example.com.",
+    "needsHttps": "Aplikacja łączy się tylko z adresami, które zaczynają się od https.",
+    "notBaseline": "Pod tym adresem nie ma serwera Baseline albo jest w starszej wersji."
+  },
+  "invite": {
+    "open": "Mam zaproszenie",
+    "label": "Link z zaproszenia",
+    "hint": "Wklej cały link od osoby, która Cię zaprasza.",
+    "check": "Dalej",
+    "invalid": "To nie jest link z zaproszeniem. Skopiuj go w całości."
+  },
+  "settings": {
+    "themes": {
+      "system": "Jak w telefonie",
+      "light": "Jasny",
+      "dark": "Ciemny"
+    }
+  },
+  "account": {
+    "exported": "Kopia zapisana"
+  }
+}
