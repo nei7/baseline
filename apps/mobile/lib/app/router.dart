@@ -65,14 +65,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       ShellRoute(
-        builder: (context, state, child) {
-          // Counted from the route, not asked of the navigator: it learns of a new screen only after this.
-          final canGoBack = _depth(GoRouter.of(context).routerDelegate.currentConfiguration.matches) > 1;
-          return session.profile == null
-              // Help is open to everybody; the tabs are not.
-              ? Doorway(back: canGoBack, help: false, child: const HelpContent())
-              : Shell(location: state.uri.path, canGoBack: canGoBack, child: child);
-        },
+        // Help is open to everybody; the tabs are not. Without the tabs [child] stays in place
+        // all the same: it is what going back closes.
+        builder: (context, state, child) => session.profile == null ? child : Shell(location: state.uri.path, canGoBack: _canGoBack(context), child: child),
         routes: [
           GoRoute(
             path: '/',
@@ -151,7 +146,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
           GoRoute(
             path: '/help',
-            builder: (_, _) => const PageBody(children: [HelpContent()]),
+            builder: (context, _) => session.profile == null
+                ? Doorway(back: _canGoBack(context), help: false, child: const HelpContent())
+                : const PageBody(children: [HelpContent()]),
           ),
         ],
       ),
@@ -160,6 +157,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return _router = router;
 });
+
+// Counted from the route, not asked of the navigator: it learns of a new screen only after this.
+bool _canGoBack(BuildContext context) => _depth(GoRouter.of(context).routerDelegate.currentConfiguration.matches) > 1;
 
 int _depth(List<RouteMatchBase> matches) => matches.fold(0, (sum, match) => sum + (match is ShellRouteMatch ? _depth(match.matches) : 1));
 
