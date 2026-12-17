@@ -64,6 +64,15 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Wyniki opisujemy słowami autorów narzędzia i jako nasilenie objawów, nigdy jako diagnozę.
 - Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
 
+## Asystent AI
+
+- Moduł `apps/api/src/assistant`. Model dostaje dane wyłącznie przez narzędzia z `tools.ts`, a każde sprawdza zgodę (`needs` i `allow`). Nowa część danych to nowy przełącznik, domyślnie wyłączony dla istniejących zgód.
+- Model niczego nie zapisuje. Narzędzia `propose_*` zwracają propozycję, a zapis robi `decideAction` po zatwierdzeniu, tymi samymi serwisami co zwykłe trasy.
+- Historia rozmowy jest tylko dopisywana i wraca do modelu co do znaku (bloki myślenia są ważne tylko w niezmienionej rozmowie). Data, godzina i decyzje idą w notatce `<app>` przy pytaniu, nigdy w instrukcjach.
+- Zmiana instrukcji, narzędzi, ich opisów lub modelu zamyka rozpoczęte rozmowy (zostają do czytania). Nie zmieniaj ich bez powodu.
+- Liczby na ekranie pochodzą z aplikacji (`facts.ts`), nie z tekstu modelu. Numery pomocy tylko z `crisis-resources.ts`, a `mentionsSelfHarm` pokazuje je bez udziału modelu.
+- Testy nigdy nie wołają prawdziwego API: `test/setup/claude.ts` udaje je w jego formacie. Przed zmianą wywołań przeczytaj aktualną dokumentację Claude API.
+
 ## Wykresy i kolory
 
 - Kolory czterech obszarów (`--area-*` w `apps/web/app/assets/css/main.css`) to zwalidowana paleta dla jasnego i ciemnego tła. Kolor wypełnia tylko znaki (paski, kropki); nazwy i liczby zostają w kolorach tekstu.

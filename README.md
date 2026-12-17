@@ -19,7 +19,11 @@ Gotowe:
 
 - **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami i terminami kwestionariuszy, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
 
-Kolejne etapy: asystent AI, postępy. Po asystencie wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji. W planie na później: podzadania, widok tygodnia z przeciąganiem bloków i nawyki w kalendarzu.
+- **Asystent AI (etap 6):** rozmowa, w której model sam zagląda do danych (tylko tych, na które jest zgoda, osobno dla każdej części), proponuje zadania, wydarzenia, nawyki i wpisy posiłków jako karty do zatwierdzenia, oraz podsumowania dnia i tygodnia z liczbami policzonymi przez aplikację. Numery pomocy pojawiają się od razu po słowach o śmierci lub samookaleczeniu, bez czekania na model. Miesięczny limit kosztu na osobę.
+
+  Sprawdzone na atrapie API mówiącej jego formatem, przez prawdziwe SDK. Rozmowy z prawdziwym modelem jeszcze nie było: wymaga klucza.
+
+Kolejny etap: postępy. Potem wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji. W planie na później: podzadania, widok tygodnia z przeciąganiem bloków i nawyki w kalendarzu.
 
 ## Budowa
 
@@ -65,6 +69,15 @@ Na telefonie funkcje PWA (instalacja, aparat, blokada wygaszania ekranu) wymagaj
 | `pnpm --filter @baseline/api catalog:exercises <plik>` | przebudowuje katalog ćwiczeń z pobranej bazy free-exercise-db |
 
 Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po zakończeniu.
+
+## Asystent
+
+Bez klucza asystent jest ukryty, a reszta działa jak zwykle. Żeby go włączyć:
+
+1. Utwórz klucz na <https://platform.claude.com> i wpisz go do `.env` jako `ANTHROPIC_API_KEY` (wzór w `.env.example`).
+2. Uruchom API ponownie. W górnym pasku pojawi się ikona asystenta, a pierwsze wejście pyta o zgodę.
+
+Modele (`AI_MODEL_CHAT`, `AI_MODEL_SUMMARY`) i limit kosztu na osobę w miesiącu (`AI_MONTHLY_BUDGET_USD`, domyślnie 10) też ustawia się w `.env`. Cennik, z którego liczony jest koszt, jest w `apps/api/src/assistant/prices.ts`; po zmianie cen u dostawcy trzeba go poprawić.
 
 ## Wdrożenie
 
