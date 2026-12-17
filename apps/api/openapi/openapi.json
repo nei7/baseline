@@ -76,6 +76,11 @@
         "in": "cookie",
         "name": "better-auth.session_token",
         "description": "Session cookie set by POST /api/auth/sign-in/email"
+      },
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The same session for an app without cookies: the value of the Set-Auth-Token header of the login"
       }
     },
     "schemas": {
@@ -6631,6 +6636,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "responses": {
@@ -6687,6 +6695,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "requestBody": {
@@ -6753,6 +6764,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "responses": {
@@ -6809,6 +6823,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "requestBody": {
@@ -6957,6 +6974,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "responses": {
@@ -7011,6 +7031,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "requestBody": {
@@ -7087,6 +7110,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "parameters": [
@@ -7172,6 +7198,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getProgress",
@@ -7228,6 +7257,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getProgressOverview",
@@ -7295,6 +7327,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putGoal",
@@ -7390,6 +7425,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteGoal",
@@ -7457,6 +7495,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getReminders",
@@ -7513,6 +7554,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putReminders",
@@ -7579,6 +7623,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putPushDevice",
@@ -7643,6 +7690,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deletePushDevice",
@@ -7711,6 +7761,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "testPush",
@@ -7774,6 +7827,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getToday",
@@ -7841,6 +7897,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putDayMode",
@@ -7918,6 +7977,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putCheckin",
@@ -7995,6 +8057,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listCheckins",
@@ -8074,6 +8139,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listHabits",
@@ -8130,6 +8198,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putHabit",
@@ -8225,6 +8296,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteHabit",
@@ -8292,6 +8366,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getHabitHistory",
@@ -8387,6 +8464,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putHabitLog",
@@ -8490,6 +8570,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteHabitLog",
@@ -8585,6 +8668,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listExercises",
@@ -8641,6 +8727,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putExercise",
@@ -8736,6 +8825,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteExercise",
@@ -8803,6 +8895,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getExerciseProgress",
@@ -8880,6 +8975,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listPrograms",
@@ -8936,6 +9034,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putProgram",
@@ -9031,6 +9132,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteProgram",
@@ -9098,6 +9202,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listWorkouts",
@@ -9174,6 +9281,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getWorkout",
@@ -9249,6 +9359,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putWorkout",
@@ -9344,6 +9457,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteWorkout",
@@ -9411,6 +9527,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getTrainingPack",
@@ -9478,6 +9597,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getTrainingSummary",
@@ -9556,6 +9678,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listMeasurements",
@@ -9648,6 +9773,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putMeasurement",
@@ -9739,6 +9867,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteMeasurement",
@@ -9822,6 +9953,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listJournal",
@@ -9898,6 +10032,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getJournalEntry",
@@ -9973,6 +10110,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putJournalEntry",
@@ -10068,6 +10208,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteJournalEntry",
@@ -10135,6 +10278,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listQuestionnaireResponses",
@@ -10205,6 +10351,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putQuestionnaireResponse",
@@ -10292,6 +10441,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteQuestionnaireResponse",
@@ -10371,6 +10523,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getSafetyPlan",
@@ -10425,6 +10580,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putSafetyPlan",
@@ -10502,6 +10660,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "searchFoods",
@@ -10570,6 +10731,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getFood",
@@ -10645,6 +10809,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putFood",
@@ -10730,6 +10897,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteFood",
@@ -10797,6 +10967,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getNutritionDay",
@@ -10864,6 +11037,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getNutrientReport",
@@ -10943,6 +11119,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listRecipes",
@@ -10999,6 +11178,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listReadyRecipes",
@@ -11055,6 +11237,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getRecipe",
@@ -11130,6 +11315,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putRecipe",
@@ -11227,6 +11415,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getExpenditure",
@@ -11294,6 +11485,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putDiaryEntry",
@@ -11389,6 +11583,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteDiaryEntry",
@@ -11456,6 +11653,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getNutritionTargets",
@@ -11521,6 +11721,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putNutritionTargets",
@@ -11587,6 +11790,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listShopping",
@@ -11643,6 +11849,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putShoppingItem",
@@ -11738,6 +11947,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteShoppingItem",
@@ -11805,6 +12017,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listPlanner",
@@ -11893,6 +12108,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putPlannerItem",
@@ -11988,6 +12206,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deletePlannerItem",
@@ -12055,6 +12276,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getPlannerLayers",
@@ -12140,6 +12364,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getAssistant",
@@ -12196,6 +12423,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putAssistantSettings",
@@ -12262,6 +12492,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "listConversations",
@@ -12318,6 +12551,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getConversation",
@@ -12393,6 +12629,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "deleteConversation",
@@ -12460,6 +12699,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "askAssistant",
@@ -12588,6 +12830,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "decideAssistantAction",
@@ -12675,6 +12920,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "getAssistantSummaries",
@@ -12742,6 +12990,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "operationId": "putAssistantSummary",

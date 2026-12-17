@@ -29,5 +29,5 @@ export const sessionProblems = {
   ...problems
 }
 
-/** Marks an operation as needing the session cookie, in the OpenAPI document. */
-export const sessionSecurity = [{ session: [] as string[] }]
+/** Marks an operation as needing a session, as a cookie or as a token, in the OpenAPI document. */
+export const sessionSecurity: Record<string, string[]>[] = [{ session: [] }, { bearer: [] }]
