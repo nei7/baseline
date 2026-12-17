@@ -23,7 +23,9 @@ Gotowe:
 
   Sprawdzone na atrapie API mówiącej jego formatem, przez prawdziwe SDK. Rozmowy z prawdziwym modelem jeszcze nie było: wymaga klucza.
 
-Kolejny etap: postępy. Potem wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji. W planie na później: podzadania, widok tygodnia z przeciąganiem bloków i nawyki w kalendarzu.
+- **Postępy (etap 7):** poziom i cztery obszary, wyzwania tygodnia dobrane do średniej z ostatnich tygodni, cele wagi i ciężaru z prognozą przy obecnym tempie (bez celów poniżej granicy niedowagi WHO), mapa roku, osiągnięcia za pojawianie się, także za powrót po przerwie. Przypomnienia push o planie, treningu i check-inie, tylko gdy jest o czym, bez danych w treści. Prawdziwego dostarczenia powiadomienia jeszcze nie sprawdzono: wymaga kluczy i HTTPS.
+
+Na później w postępach: zdjęcia sylwetki. Potem wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji. W planie na później: podzadania, widok tygodnia z przeciąganiem bloków i nawyki w kalendarzu.
 
 ## Budowa
 
@@ -78,6 +80,10 @@ Bez klucza asystent jest ukryty, a reszta działa jak zwykle. Żeby go włączy�
 2. Uruchom API ponownie. W górnym pasku pojawi się ikona asystenta, a pierwsze wejście pyta o zgodę.
 
 Modele (`AI_MODEL_CHAT`, `AI_MODEL_SUMMARY`) i limit kosztu na osobę w miesiącu (`AI_MONTHLY_BUDGET_USD`, domyślnie 10) też ustawia się w `.env`. Cennik, z którego liczony jest koszt, jest w `apps/api/src/assistant/prices.ts`; po zmianie cen u dostawcy trzeba go poprawić.
+
+## Powiadomienia
+
+Bez kluczy przypomnienia są wyłączone. `pnpm push:keys` drukuje parę kluczy do wklejenia w `.env` (`PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`). Zmiana kluczy oznacza, że każde urządzenie musi zgodzić się ponownie. Powiadomienia wymagają HTTPS (poza localhost), a na iPhonie aplikacji dodanej do ekranu głównego.
 
 ## Wdrożenie
 

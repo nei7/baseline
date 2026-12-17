@@ -41,6 +41,8 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Tabela z kolumną `updated_at` dostaje w swojej migracji trigger `<tabela>_set_updated_at` (wzór: `drizzle/0001_updated_at_triggers.sql`).
 - Migracje: zmień schemat w `src/db/schema`, potem `pnpm db:generate` z nazwą; SQL przeczytaj przed commitem. Własny SQL: `drizzle-kit generate --custom`.
 - XP i poziomy liczone są z księgi `activity_events` (`recordActivity`), w której fakt zapisuje się raz. Poziomu nie przechowujemy.
+- Osiągnięcia i mapa roku nie mają tabel: liczy je z księgi `domain/milestones.ts`. Nagradzamy pojawianie się, nigdy wynik, wagę ani nieprzerwaną serię. Nieudane wyzwanie nic nie kosztuje i nic o nim nie mówimy.
+- Treść powiadomień (`content/reminders.ts`) widać na zablokowanym ekranie: żadnych danych użytkownika i żadnego „opuszczono”. Adres urządzenia musi należeć do znanej usługi push (`isPushService`), inaczej serwer dałoby się skłonić do wywołania dowolnego adresu.
 - Wyjątek od `user_id not null`: wspólne katalogi (dziś `exercises`). Wiersz bez `user_id` jest katalogowy, czyta go każdy, a zapisuje wyłącznie ładowanie pliku z `apps/api/data` przy starcie serwera (`src/training/catalog.ts`). Id katalogowe wynika z klucza źródła, więc ponowne ładowanie go nie zmienia.
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
 - Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
