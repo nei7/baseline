@@ -7,7 +7,7 @@ import { Scalar } from '@scalar/hono-api-reference'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
-import { CLIENT_IP_HEADER, auth } from './auth/auth'
+import { CLIENT_IP_HEADER, SESSION_TOKEN_HEADER, auth } from './auth/auth'
 import { slowDownGuessing } from './auth/guessing'
 import { config } from './config'
 import type { AppEnv } from './context'
@@ -69,11 +69,18 @@ export function createApp() {
   app.use('/api/auth/sign-in/*', slowDownGuessing)
 
   // Logging in, logging out, the session: Better Auth serves its own routes.
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => {
+  app.on(['GET', 'POST'], '/api/auth/*', async (c) => {
     // Set here, whatever the caller wrote in it: its limits are counted per address.
     const headers = new Headers(c.req.raw.headers)
     headers.set(CLIENT_IP_HEADER, clientIp(c))
-    return auth.handler(new Request(c.req.raw, { headers }))
+    const response = await auth.handler(new Request(c.req.raw, { headers }))
+    // A browser keeps its session in a cookie that no script can read, and must not be handed the
+    // same thing in a header that every script can. It always says it is a browser: these two
+    // headers are its own, and a script can neither remove nor change them.
+    if (!response.headers.has(SESSION_TOKEN_HEADER) || !(headers.has('origin') || headers.has('sec-fetch-site'))) return response
+    const kept = new Headers(response.headers)
+    kept.delete(SESSION_TOKEN_HEADER)
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers: kept })
   })
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
@@ -81,6 +88,12 @@ export function createApp() {
     in: 'cookie',
     name: 'better-auth.session_token',
     description: 'Session cookie set by POST /api/auth/sign-in/email'
+  })
+
+  app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'The same session for an app without cookies: the value of the Set-Auth-Token header of the login'
   })
 
   for (const endpoint of endpoints) app.openapi(endpoint.route, endpoint.handler)

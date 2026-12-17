@@ -6,6 +6,7 @@ import { PASSWORD_MIN_LENGTH } from '@baseline/shared'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { bearer } from 'better-auth/plugins/bearer'
 import { config } from '../config'
 import { db } from '../db/client'
 import * as schema from '../db/schema'
@@ -16,6 +17,9 @@ export const INVITE_HEADER = 'x-invite-token'
 
 /** Carries the address of the caller as this app reads it; src/app.ts sets it on every request. */
 export const CLIENT_IP_HEADER = 'x-baseline-client-ip'
+
+/** Carries a new session to the mobile app, which has no cookies. src/app.ts keeps it from browsers. */
+export const SESSION_TOKEN_HEADER = 'set-auth-token'
 
 const SIGN_UP = '/sign-up/email'
 
@@ -41,6 +45,9 @@ export const auth = betterAuth({
     minPasswordLength: PASSWORD_MIN_LENGTH,
     autoSignIn: true
   },
+  // The mobile app sends its session as `Authorization: Bearer`. Only the signed form is taken: the
+  // bare token, which is in the database and in the body of a login, opens nothing by itself.
+  plugins: [bearer({ requireSignature: true })],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== SIGN_UP || inviteNotRequired()) return
