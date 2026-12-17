@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For Android 7, which has no adaptive icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="100" android:viewportHeight="100">
+        <path android:fillColor="#0F766E" android:pathData="M22,0h56a22,22 0,0 1,22 22v56a22,22 0,0 1,-22 22h-56a22,22 0,0 1,-22 -22v-56a22,22 0,0 1,22 -22z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M23,74h54a3,3 0,0 1,0 6h-54a3,3 0,0 1,0 -6z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M27.5,50h5a3.5,3.5 0,0 1,3.5 3.5v11a3.5,3.5 0,0 1,-3.5 3.5h-5a3.5,3.5 0,0 1,-3.5 -3.5v-11a3.5,3.5 0,0 1,3.5 -3.5z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M47.5,38h5a3.5,3.5 0,0 1,3.5 3.5v23a3.5,3.5 0,0 1,-3.5 3.5h-5a3.5,3.5 0,0 1,-3.5 -3.5v-23a3.5,3.5 0,0 1,3.5 -3.5z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M67.5,24h5a3.5,3.5 0,0 1,3.5 3.5v37a3.5,3.5 0,0 1,-3.5 3.5h-5a3.5,3.5 0,0 1,-3.5 -3.5v-37a3.5,3.5 0,0 1,3.5 -3.5z" />
+</vector>
