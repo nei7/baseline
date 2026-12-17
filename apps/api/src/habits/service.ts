@@ -375,7 +375,8 @@ export async function getHabitsBetween(userId: string, from: LocalDate, to: Loca
       if (schedule.type === 'timesPerWeek') expected += schedule.times / 7
       else if (isDueOn(schedule, date)) expected++
     }
-    return { habit: toHabit(habit), kept, expected: Math.round(expected) }
+    // A share of a week rounds down to nothing on a single day; what was kept was never less than expected.
+    return { habit: toHabit(habit), kept, expected: Math.max(kept, Math.round(expected)) }
   })
 }
 

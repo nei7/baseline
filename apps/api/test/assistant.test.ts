@@ -402,6 +402,22 @@ describe('summaries', () => {
     expect(await (await as(person).get(`/api/v1/assistant/summaries?date=2026-06-12`)).json()).toMatchObject({ day: null, week: { headline: 'Nowa wersja.' } })
   })
 
+  it('never count more days kept than expected, also for a habit of a few times a week', async () => {
+    const person = await personWith()
+    const habit = (schedule: unknown) => ({ name: 'Nawyk', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule, templateId: null, effectiveFrom: '2026-06-08' })
+    const ids = [newId(), newId(), newId()]
+    await as(person).put(`/api/v1/habits/${ids[0]}`, habit({ type: 'daily' }))
+    await as(person).put(`/api/v1/habits/${ids[1]}`, habit({ type: 'timesPerWeek', times: 3 }))
+    await as(person).put(`/api/v1/habits/${ids[2]}`, habit({ type: 'weekdays', days: [1] }))
+    for (const id of ids.slice(0, 2)) expect((await as(person).put(`/api/v1/habits/${id}/logs/${DAY}`, { status: 'done' })).status).toBe(200)
+    script = [{ content: [call('a', 'get_period', { from: DAY, to: DAY }), call('b', 'get_period', { from: '2026-06-08', to: '2026-06-14' })] }, { content: [text('Widzę.')] }]
+    await askAs(person, newId(), 'Jak nawyki?')
+    const [day, week] = blocks(requests[1], -1).map((block) => JSON.parse(String(block.content)) as { facts: { habits: unknown } })
+    expect(day!.facts.habits).toEqual({ kept: 2, expected: 2 })
+    // Six days of the daily one (the last day is not over), three of the second, the Monday of the third.
+    expect(week!.facts.habits).toEqual({ kept: 2, expected: 10 })
+  })
+
   it('say so when the model declines or cannot be reached', async () => {
     const person = await personWith()
     await as(person).put(`/api/v1/planner/items/${newId()}`, { ...taskInput('Cokolwiek'), notes: '', doneDate: DAY, activity: null })
