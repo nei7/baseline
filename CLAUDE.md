@@ -7,6 +7,7 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - `packages/shared` — czysty TypeScript: schematy Zod, logika domenowa, treści statyczne. Bez Hono, Vue i Node.
 - `packages/api-client` — typy generowane z `apps/api/openapi/openapi.json` i klient `openapi-fetch`.
 - `e2e` — testy Playwright na zbudowanej aplikacji serwowanej przez API.
+- `apps/mobile` — aplikacja na Androida we Flutterze (Riverpod, go_router, sqflite), bez `package.json`. Zasady niżej, w „Aplikacja mobilna”.
 
 ## Środowisko
 
@@ -78,6 +79,17 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Zmiana instrukcji, narzędzi, ich opisów lub modelu zamyka rozpoczęte rozmowy (zostają do czytania). Nie zmieniaj ich bez powodu.
 - Liczby na ekranie pochodzą z aplikacji (`facts.ts`), nie z tekstu modelu. Numery pomocy tylko z `crisis-resources.ts`, a `mentionsSelfHarm` pokazuje je bez udziału modelu.
 - Testy nigdy nie wołają prawdziwego API: `test/setup/claude.ts` udaje je w jego formacie. Przed zmianą wywołań przeczytaj aktualną dokumentację Claude API.
+
+## Aplikacja mobilna
+
+- Flutter, Android SDK i emulator są tylko w `nix develop .#mobile`. Przed zakończeniem pracy nad `apps/mobile`: `pnpm mobile:check`, a po zmianach w interfejsie także `pnpm mobile:e2e` (emulator, prawdziwe API, tymczasowa baza).
+- Nic, co ma źródło w TypeScripcie, nie jest przepisywane ręcznie. `lib/api/schema.g.dart` powstaje z `openapi.json`, a `assets/i18n/pl.json`, `assets/content/content.json` i `test/fixtures/domain.json` z `apps/web/scripts/export-mobile.ts`. Po zmianie kontraktu, `pl.json` albo treści w `packages/shared`: `pnpm mobile:sync`. `pnpm check` wykrywa nieaktualną kopię.
+- Teksty tylko mobilne i zamienniki (np. zamiast „Odśwież stronę”) są w `assets/i18n/pl.mobile.json`. Kopii `pl.json` nie poprawiaj, tylko źródło w `apps/web`. Te same zasady języka co wyżej.
+- Reguły z `packages/shared/src/domain` mają drugą wersję w `lib/domain`. Zmiana reguły to zmiana po obu stronach i nowe przypadki w eksporcie: test porównuje wyniki Dartu z wynikami TypeScriptu.
+- Zapisy idą przez kolejkę (`PersonalStore.queue`, port `outbox-core.ts`) z tymi samymi kluczami zmian co w `apps/web/app/stores`. Dane trzymane na telefonie to decyzja (`keep`), jak w service workerze. Dziennik i rozmowy z asystentem tam nie trafiają.
+- Aplikacja rozmawia wyłącznie z serwerem, który wpisała osoba: bez Firebase, analityki i obcych adresów. Scenariusz `mobile:e2e` to sprawdza.
+- Nie zmieniaj `applicationId` (`io.github.nei7.baseline`): dla telefonu inny identyfikator to inna aplikacja, bez danych tej. Klucza podpisu nie ma w repozytorium (`android/key.properties`, opis w README).
+- Ekran, który dotyka bazy w teście widgetu, startuje w `tester.runAsync`. Wspólne pomocniki są w `test/support/app.dart`.
 
 ## Wykresy i kolory
 
