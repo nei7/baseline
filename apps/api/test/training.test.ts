@@ -1,4 +1,4 @@
-import { PROGRAM_TEMPLATES, newId } from '@baseline/shared'
+import { PROGRAM_TEMPLATES, SESSIONS_AT_HAND, addDays, newId } from '@baseline/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
@@ -421,12 +421,14 @@ describe('looking back', () => {
 
   it('keeps only the latest sessions of an exercise at hand, newest first', async () => {
     const person = await createPerson()
-    for (const [index, date] of ['2026-06-01', '2026-06-03', '2026-06-05', MONDAY, WEDNESDAY].entries()) {
+    const dates = Array.from({ length: SESSIONS_AT_HAND + 2 }, (_, index) => addDays(WEDNESDAY, -2 * index))
+    for (const [index, date] of dates.entries()) {
       await put(person, newId(), workoutOn(date, [{ exerciseId: BENCH.id, sets: [set(70 + index, 8)] }]))
     }
     const history = (await pack(person)).history.find((entry) => entry.exerciseId === BENCH.id)
-    expect(history?.sessions.map((session) => session.date)).toEqual([WEDNESDAY, MONDAY, '2026-06-05'])
-    expect(history?.bests.weight).toBe(74)
+    expect(history?.sessions.map((session) => session.date)).toEqual(dates.slice(0, SESSIONS_AT_HAND))
+    // The best is of all workouts, also of those no longer at hand.
+    expect(history?.bests.weight).toBe(70 + SESSIONS_AT_HAND + 1)
   })
 })
 

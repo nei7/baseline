@@ -14,6 +14,7 @@ import {
   type PerformedSet,
   type Program,
   type ProgramInput,
+  SESSIONS_AT_HAND,
   type SetType,
   type Tracking,
   type TrainingPack,
@@ -45,8 +46,6 @@ type WorkoutRow = typeof workouts.$inferSelect
 type WorkoutExerciseRow = typeof workoutExercises.$inferSelect
 type WorkoutSetRow = typeof workoutSets.$inferSelect
 
-/** How many of the latest sessions of an exercise the app keeps at hand. */
-const SESSIONS_IN_PACK = 3
 /** An exercise done within this many days counts as "used lately". */
 const RECENT_DAYS = 180
 const RECENT_WORKOUTS = 8
@@ -651,7 +650,7 @@ export async function getTrainingPack(userId: string, today: LocalDate): Promise
       ...(activeWorkout?.exercises.map((exercise) => exercise.exerciseId) ?? [])
     ])
   ]
-  const sessions = await latestSessions(tx, userId, exerciseIds, SESSIONS_IN_PACK)
+  const sessions = await latestSessions(tx, userId, exerciseIds, SESSIONS_AT_HAND)
   const bests = await loadBests(tx, userId, exerciseIds)
 
   return {

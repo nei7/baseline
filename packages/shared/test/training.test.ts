@@ -7,10 +7,13 @@ import {
   PROGRAM_TEMPLATES,
   ProgramInputSchema,
   WorkoutInputSchema,
+  addDays,
   effectiveLoad,
   estimateOneRepMax,
+  findStall,
   isHardSet,
   lastSession,
+  lighterSession,
   newId,
   newRecords,
   nextPlanDay,
@@ -154,6 +157,117 @@ describe('suggestNext, double progression', () => {
   it('avoids floating point leftovers in the load', () => {
     const history = [session([set(0.1 + 0.2, 8), set(0.1 + 0.2, 8), set(0.1 + 0.2, 8)])]
     expect(suggestNext(plan({ progression: { type: 'double', incrementKg: 0.1 } }), history).weightKg).toBe(0.4)
+  })
+})
+
+describe('suggestNext, reps in reserve', () => {
+  const easy = { rir: 4 }
+
+  it('adds load before the top of the range when every set left clearly more than the plan asks for', () => {
+    expect(suggestNext(plan(), [session([set(80, 7, easy), set(80, 7, easy), set(80, 6, easy)])])).toEqual({ weightKg: 82.5, reps: 6, reason: 'spare' })
+  })
+
+  it.each([
+    ['one set was harder', [set(80, 7, easy), set(80, 7, easy), set(80, 6, { rir: 3 })]],
+    ['one set has no rating', [set(80, 7, easy), set(80, 7, easy), set(80, 6)]],
+    ['a set is missing', [set(80, 7, easy), set(80, 7, easy)]],
+    ['the reps were below the range', [set(80, 5, easy), set(80, 5, easy), set(80, 5, easy)]]
+  ])('keeps the load when %s', (_, sets) => {
+    expect(suggestNext(plan(), [session(sets)])).toMatchObject({ weightKg: 80, reason: 'add_reps' })
+  })
+
+  it('does not read the reserve when the plan names none', () => {
+    expect(suggestNext(plan({ targetRir: null }), [session([set(80, 7, easy), set(80, 7, easy), set(80, 7, easy)])])).toMatchObject({ weightKg: 80, reason: 'add_reps' })
+  })
+})
+
+/** Sessions a number of days apart, given oldest first as "load x reps", returned newest first. */
+const weeks = (sessions: [number | null, number[]][], everyDays = 7): PastSession[] =>
+  sessions.map(([load, reps], index) => session(reps.map((count) => set(load, count)), addDays('2026-09-01', index * everyDays))).reverse()
+
+describe('findStall', () => {
+  it('speaks up after four sessions and three weeks without a step forward', () => {
+    const still = weeks([[80, [8, 8, 7]], [80, [8, 7, 7]], [80, [8, 8, 7]], [80, [7, 7, 7]], [80, [8, 7, 6]]])
+    expect(findStall(still)).toEqual({ since: '2026-09-01', sessions: 4 })
+    expect(findStall(still.slice(1))).toBeNull()
+  })
+
+  it('waits for three weeks when the exercise is trained often', () => {
+    const often: [number, number[]][] = Array.from({ length: 7 }, () => [80, [8, 8, 7]])
+    expect(findStall(weeks(often, 3))).toBeNull()
+    expect(findStall(weeks([...often, [80, [8, 8, 7]]], 3))).toEqual({ since: '2026-09-01', sessions: 7 })
+  })
+
+  it('sees one more rep in a later set as a step forward, though the estimated maximum is the same', () => {
+    expect(findStall(weeks([[80, [8, 6, 6]], [80, [8, 7, 6]], [80, [8, 7, 7]], [80, [8, 8, 7]], [80, [8, 8, 8]]]))).toBeNull()
+  })
+
+  it('sees more load with fewer reps, and more reps in one set, as a step forward', () => {
+    expect(findStall(weeks([[80, [8, 8, 8]], [80, [8, 8, 8]], [80, [8, 8, 8]], [80, [8, 8, 8]], [82.5, [6, 6, 6]]]))).toBeNull()
+    expect(findStall(weeks([[80, [8, 8, 8]], [80, [8, 8, 8]], [80, [8, 8, 8]], [80, [8, 8, 8]], [80, [9, 6, 5]]]))).toBeNull()
+  })
+
+  it('counts from the last step forward, not from the first session', () => {
+    expect(findStall(weeks([[75, [8, 8, 8]], [80, [8, 8, 7]], [80, [8, 8, 7]], [80, [8, 7, 7]], [80, [8, 8, 7]], [80, [8, 8, 7]]]))).toEqual({ since: '2026-09-08', sessions: 4 })
+  })
+
+  it('says nothing to somebody coming back after a break', () => {
+    const before: [number, number[]][] = Array.from({ length: 5 }, () => [100, [5, 5, 5]])
+    const back = session([set(95, 5), set(95, 5), set(95, 5)], '2026-12-01')
+    expect(findStall(weeks(before))).not.toBeNull()
+    expect(findStall([back, ...weeks(before)])).toBeNull()
+  })
+
+  it('says nothing about an exercise left alone for weeks', () => {
+    const still = weeks(Array.from({ length: 5 }, () => [80, [8, 8, 7]]))
+    expect(findStall(still, '2026-10-06')).not.toBeNull()
+    expect(findStall(still, '2026-10-21')).toBeNull()
+  })
+
+  it('starts again after a lighter session', () => {
+    const still: [number, number[]][] = Array.from({ length: 5 }, () => [80, [8, 8, 7]])
+    expect(findStall(weeks([...still, [72.5, [6, 6, 6]]]))).toBeNull()
+    expect(findStall(weeks([...still, [72.5, [6, 6, 6]], [80, [8, 8, 7]]]))).toBeNull()
+  })
+
+  it('works for exercises done with the body, and has no answer for warm-ups and timed sets', () => {
+    expect(findStall(weeks(Array.from({ length: 5 }, () => [null, [8, 7, 6]])))).toEqual({ since: '2026-09-01', sessions: 4 })
+    const holds = Array.from({ length: 6 }, (_, index) => session([set(null, null, { durationSec: 45 })], addDays('2026-09-01', index * 7))).reverse()
+    expect(findStall(holds)).toBeNull()
+    expect(findStall([])).toBeNull()
+  })
+})
+
+describe('lighterSession and the way back', () => {
+  const still: [number, number[]][] = Array.from({ length: 5 }, () => [80, [8, 8, 7]])
+
+  it('takes about a tenth off, in steps of the plan', () => {
+    expect(lighterSession(plan(), weeks(still))).toEqual({ weightKg: 72.5, reps: 6 })
+    expect(lighterSession(plan({ progression: { type: 'double', incrementKg: 2 } }), weeks([[10, [8, 8, 8]]]))).toEqual({ weightKg: 8, reps: 6 })
+    expect(lighterSession(plan({ progression: { type: 'linear', incrementKg: 5 } }), weeks([[100, [5, 5, 5]]]))).toEqual({ weightKg: 90, reps: 6 })
+    expect(lighterSession(plan({ progression: { type: 'none', incrementKg: 0 } }), weeks([[60, [8, 8, 8]]]))).toEqual({ weightKg: 55, reps: 6 })
+  })
+
+  it('has nothing to offer without a load to take off', () => {
+    expect(lighterSession(plan(), [])).toBeNull()
+    expect(lighterSession(plan(), weeks([[null, [8, 8, 8]]]))).toBeNull()
+    expect(lighterSession(plan(), weeks([[2.5, [8, 8, 8]]]))).toBeNull()
+  })
+
+  it('is always seen as a lighter one afterwards', () => {
+    for (const load of [5, 7.5, 12.5, 20, 33.5, 47.5, 80, 102.5, 180]) {
+      const lighter = lighterSession(plan(), weeks([[load, [8, 8, 8]]]))
+      expect(lighter!.weightKg, String(load)).toBeLessThanOrEqual(load * 0.925)
+    }
+  })
+
+  it('goes back to the load from before, not on from the lighter one', () => {
+    const history = weeks([...still, [72.5, [6, 6, 6]]])
+    expect(suggestNext(plan(), history)).toEqual({ weightKg: 80, reps: 7, reason: 'after_lighter' })
+  })
+
+  it('goes on from a lighter load when nothing stood still before it', () => {
+    expect(suggestNext(plan(), weeks([[80, [8, 8, 7]], [70, [7, 7, 7]]]))).toEqual({ weightKg: 70, reps: 8, reason: 'add_reps' })
   })
 })
 

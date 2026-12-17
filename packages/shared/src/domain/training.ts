@@ -7,8 +7,10 @@
  *  - the one-rep max is an estimate (Epley's formula), less certain the more reps a set had
  *  - a muscle that only assists in an exercise gets half a set
  *  - a set counts as "hard" when it was stopped at most four reps before failure
+ *  - an exercise "stands still" after four sessions and three weeks without a step forward
+ *  - a lighter session is about a tenth lighter
  */
-import { type LocalDate, startOfIsoWeek } from '../dates'
+import { type LocalDate, diffDays, startOfIsoWeek } from '../dates'
 
 export const MUSCLES = [
   'chest',
@@ -141,6 +143,10 @@ export type SuggestionReason =
   | 'first_time'
   /** Every set reached the goal last time: more load, back to the bottom of the range. */
   | 'increase'
+  /** Every set left clearly more in reserve than the plan asks for: more load already now. */
+  | 'spare'
+  /** Last time was lighter on purpose: back to the load before it. */
+  | 'after_lighter'
   /** Same load, more reps than last time. */
   | 'add_reps'
   /** Same as last time. */
@@ -163,13 +169,29 @@ export function lastSession(history: readonly PastSession[]): PastSession | null
 }
 
 /**
+ * Reps in reserve above the plan, in every set, that make the load too light. People tend to say
+ * they have about one rep less left than they really do (Halperin et al. 2022,
+ * doi:10.1007/s40279-021-01559-x), so a reserve this far above the plan is not a misjudged set.
+ */
+const SPARE_RIR = 2
+
+/**
  * The load and reps to aim for today, from the plan and the last session of the exercise.
- * Never a decrease: after a bad day the suggestion is the same load again.
+ * Never a decrease: after a bad day the suggestion is the same load again, and after a session
+ * made lighter on purpose it is the load from before it.
  */
 export function suggestNext(prescription: Prescription, history: readonly PastSession[]): Suggestion {
-  const last = lastSession(history)
-  if (!last) return { weightKg: null, reps: prescription.repMin, reason: 'first_time' }
+  const sessions = history.filter((session) => progressionSets(session).length > 0)
+  const [latest, before] = sessions
+  if (!latest) return { weightKg: null, reps: prescription.repMin, reason: 'first_time' }
+  if (before && isLighter(latest, before) && findStall(sessions.slice(1))) {
+    const back = nextAfter(prescription, before)
+    return back.reason === 'increase' || back.reason === 'spare' ? back : { ...nextAfter({ ...prescription, progression: { type: 'none', incrementKg: 0 } }, before), reason: 'after_lighter' }
+  }
+  return nextAfter(prescription, latest)
+}
 
+function nextAfter(prescription: Prescription, last: PastSession): Suggestion {
   const sets = progressionSets(last)
   const top = Math.max(...sets.map((set) => set.weightKg ?? 0))
   const atTop = sets.filter((set) => (set.weightKg ?? 0) === top).slice(0, prescription.sets)
@@ -183,12 +205,102 @@ export function suggestNext(prescription: Prescription, history: readonly PastSe
   const everySetThere = atTop.length >= prescription.sets && fewest >= goal
   if (everySetThere && incrementKg > 0) return { weightKg: roundLoad(top + incrementKg), reps: prescription.repMin, reason: 'increase' }
 
+  const { targetRir } = prescription
+  const toSpare = targetRir !== null && atTop.length >= prescription.sets && fewest >= prescription.repMin && atTop.every((set) => set.rir !== null && set.rir >= targetRir + SPARE_RIR)
+  if (toSpare && top > 0 && incrementKg > 0) return { weightKg: roundLoad(top + incrementKg), reps: prescription.repMin, reason: 'spare' }
+
   if (type === 'linear') return { weightKg: load, reps: prescription.repMin, reason: 'repeat' }
   // One more rep than the weakest set of last time, inside the range.
   return { weightKg: load, reps: clamp(fewest + 1, prescription.repMin, prescription.repMax), reason: 'add_reps' }
 }
 
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
+
+// ---- when an exercise stands still ------------------------------------------------------------
+
+/** Both have to pass without a step forward: with one session a week the first decides, with three the second. */
+export const STALL_SESSIONS = 4
+export const STALL_DAYS = 21
+/** After a longer gap the count starts again: coming back is not standing still. */
+const LONGEST_GAP_DAYS = 21
+/**
+ * How many of the latest sessions of an exercise the app keeps at hand without a connection:
+ * four weeks of an exercise done three times a week, which `findStall` needs.
+ */
+export const SESSIONS_AT_HAND = 12
+/** A session at this share of the load before it, or below, was a lighter one. */
+const LIGHTER_AT_MOST = 0.925
+const LIGHTER_BY = 0.1
+/** The step of the load when the plan does not say. */
+const DEFAULT_STEP_KG = 2.5
+
+const topLoad = (session: PastSession): number => Math.max(...progressionSets(session).map((set) => set.weightKg ?? 0))
+
+function isLighter(session: PastSession, before: PastSession): boolean {
+  const reference = topLoad(before)
+  return reference > 0 && topLoad(session) <= reference * LIGHTER_AT_MOST
+}
+
+/**
+ * Was the session a step forward: a load never used before, or at its load (or above it) more
+ * reps than ever, in total or in one set? More reps in the second set is progress that an
+ * estimated one-rep max does not see.
+ */
+function isStepForward(session: PastSession, earlier: readonly PastSession[]): boolean {
+  const load = topLoad(session)
+  const at = (other: PastSession) => {
+    const reps = progressionSets(other).filter((set) => (set.weightKg ?? 0) >= load).map((set) => set.reps ?? 0)
+    return { total: reps.reduce((sum, value) => sum + value, 0), most: Math.max(0, ...reps) }
+  }
+  const now = at(session)
+  const before = earlier.map(at)
+  return now.total > Math.max(0, ...before.map((other) => other.total)) || now.most > Math.max(0, ...before.map((other) => other.most))
+}
+
+export interface Stall {
+  /** The last session that was a step forward. */
+  since: LocalDate
+  /** Sessions after it. */
+  sessions: number
+}
+
+/**
+ * Has the exercise been standing still? `history` is newest first. Looks only at the sessions
+ * since the last long break and since the last lighter session, so somebody coming back, or
+ * somebody who has just taken it easier, hears nothing. With `today` given, an exercise left
+ * alone for longer than such a break has no answer either, and neither do timed exercises.
+ */
+export function findStall(history: readonly PastSession[], today?: LocalDate): Stall | null {
+  const sessions = history.filter((session) => progressionSets(session).length > 0)
+  const run: PastSession[] = []
+  for (const [index, session] of sessions.entries()) {
+    const older = sessions[index + 1]
+    if (older && isLighter(session, older)) break
+    run.push(session)
+    if (older && diffDays(older.date, session.date) > LONGEST_GAP_DAYS) break
+  }
+  const newest = run[0]
+  // The oldest session is the starting point; the newest one that beat all before it counts.
+  const forward = run.findIndex((session, index) => index === run.length - 1 || isStepForward(session, run.slice(index + 1)))
+  const last = run[forward]
+  if (!newest || !last || forward < STALL_SESSIONS || diffDays(last.date, newest.date) < STALL_DAYS) return null
+  if (today !== undefined && diffDays(newest.date, today) > LONGEST_GAP_DAYS) return null
+  return { since: last.date, sessions: forward }
+}
+
+/**
+ * The same exercise made lighter for one session: about a tenth off the last load, in steps the
+ * plan uses, and the bottom of the rep range. null when there is no load to take off.
+ */
+export function lighterSession(prescription: Prescription, history: readonly PastSession[]): { weightKg: number, reps: number } | null {
+  const last = lastSession(history)
+  const top = last ? topLoad(last) : 0
+  if (!(top > 0)) return null
+  const step = prescription.progression.incrementKg > 0 ? prescription.progression.incrementKg : DEFAULT_STEP_KG
+  const steps = Math.max(Math.ceil(round((top * (1 - LIGHTER_AT_MOST)) / step, 6)), Math.round((top * LIGHTER_BY) / step))
+  const weightKg = roundLoad(top - steps * step)
+  return weightKg > 0 ? { weightKg, reps: prescription.repMin } : null
+}
 
 // ---- records ----------------------------------------------------------------------------------
 

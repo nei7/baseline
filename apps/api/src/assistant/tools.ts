@@ -24,6 +24,7 @@ import {
   addDays,
   diffDays,
   findJournalTemplate,
+  findStall,
   isLocalDate,
   portionOf,
   suggestNext
@@ -164,12 +165,14 @@ const getTrainingTool = tool({
               exercises: planDay.exercises.map((exercise) => {
                 const past = history.get(exercise.exerciseId)
                 const last = past?.sessions[0]
+                const sessions = past?.sessions.map(({ workoutId, date, sets }) => ({ workoutId, date, sets: sets.map((set) => ({ ...set, completed: true })) })) ?? []
                 return {
                   name: names.get(exercise.exerciseId) ?? 'unknown exercise',
                   sets: exercise.sets,
                   reps: `${exercise.repMin}-${exercise.repMax}`,
                   last: last ? { date: last.date, sets: last.sets.filter((set) => set.type !== 'warmup').map(({ weightKg, reps, rir, durationSec }) => ({ weightKg, reps, rir, durationSec })) } : null,
-                  suggestedNext: suggestNext(exercise, past?.sessions.map(({ workoutId, date, sets }) => ({ workoutId, date, sets: sets.map((set) => ({ ...set, completed: true })) })) ?? []),
+                  suggestedNext: suggestNext(exercise, sessions),
+                  noStepForwardSince: findStall(sessions, today)?.since ?? null,
                   bestEstimated1RmKg: past?.bests.e1rm ?? null
                 }
               })
