@@ -45,8 +45,14 @@ Object.assign(process.env, {
   ANTHROPIC_BASE_URL: startClaude(Number(process.env.E2E_CLAUDE_PORT ?? 8798)),
   AI_MODEL_CHAT: '',
   AI_MODEL_SUMMARY: '',
-  AI_MONTHLY_BUDGET_USD: ''
+  AI_MONTHLY_BUDGET_USD: '',
+  PUSH_PUBLIC_KEY: '',
+  PUSH_PRIVATE_KEY: ''
 })
+
+// Notifications end here instead of at a push service.
+const { replaceSender } = await import('../src/reminders/push')
+replaceSender(async () => 'sent')
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()

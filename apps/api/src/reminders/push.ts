@@ -42,7 +42,7 @@ export function replaceSender(stand: Sender | null): void {
 export const canSend = (): boolean => sender !== null
 
 /** The key browsers subscribe with; null when this server sends nothing. */
-export const pushKey = (): string | null => (sender ? (publicKey ?? 'stand-in') : null)
+export const pushKey = (): string | null => (sender ? (publicKey ?? 'c3RhbmQtaW4') : null)
 
 /** What the service worker of the app shows. Encrypted on the way; only the browser can read it. */
 const payloadOf = ({ title, body, url }: ReminderText, tag: string): string => JSON.stringify({ title: title.pl, body: body.pl, url, tag })

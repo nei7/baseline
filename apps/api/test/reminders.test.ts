@@ -38,7 +38,7 @@ const planTask = (person: Person, extra: Record<string, unknown> = {}) =>
 describe('reminders', () => {
   it('are off until asked for, and offered only where the server can send them', async () => {
     const person = await createPerson()
-    expect(await (await as(person).get('/api/v1/reminders')).json()).toEqual({ publicKey: 'stand-in', settings: NONE, devices: 0 })
+    expect(await (await as(person).get('/api/v1/reminders')).json()).toEqual({ publicKey: 'c3RhbmQtaW4', settings: NONE, devices: 0 })
     replaceSender(null)
     expect(await (await as(person).get('/api/v1/reminders')).json()).toMatchObject({ publicKey: null })
     expect((await as(person).post('/api/v1/reminders/test')).status).toBe(503)
