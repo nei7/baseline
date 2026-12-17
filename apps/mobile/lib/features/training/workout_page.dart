@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../api/problem.dart';
 import '../../api/schema.g.dart';
 import '../../app/providers.dart';
+import '../../app/stay_on.dart';
 import '../../app/theme.dart';
 import '../../domain/ids.dart';
 import '../../domain/training.dart';
@@ -52,12 +52,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   void dispose() {
-    unawaited(_stayOn(on: false));
+    unawaited(stayOn(on: false));
     super.dispose();
   }
 
   /// The screen stays on during a workout: nobody wants to unlock the phone between sets.
-  void _keepAwake() => unawaited(_stayOn(on: _inProgress));
+  void _keepAwake() => unawaited(stayOn(on: _inProgress));
 
   Future<void> _open() async {
     final store = _store;
@@ -306,15 +306,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         ),
       ],
     );
-  }
-}
-
-/// A screen that goes dark is a nuisance and not an error.
-Future<void> _stayOn({required bool on}) async {
-  try {
-    await WakelockPlus.toggle(enable: on);
-  } on Exception catch (error) {
-    debugPrint('The screen cannot be kept on: $error');
   }
 }
 

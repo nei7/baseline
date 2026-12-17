@@ -78,6 +78,7 @@ class TextBox extends StatefulWidget {
     this.action,
     this.trailing,
     this.private = false,
+    this.forMore = false,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -100,6 +101,9 @@ class TextBox extends StatefulWidget {
 
   /// The keyboard is asked not to learn from what is written here.
   final bool private;
+
+  /// The keyboard stays after [onSubmitted], for the next thing to write.
+  final bool forMore;
 
   @override
   State<TextBox> createState() => _TextBoxState();
@@ -134,6 +138,7 @@ class _TextBoxState extends State<TextBox> {
       controller: _controller,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
+      onEditingComplete: widget.forMore ? () {} : null,
       minLines: widget.lines,
       maxLines: widget.secret ? 1 : (widget.maxLines ?? widget.lines),
       inputFormatters: widget.maxLength == null ? null : [LengthLimitingTextInputFormatter(widget.maxLength)],
@@ -597,4 +602,57 @@ class _PickBox extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Something to tick off, with its name and a word about it.
+class CheckRow extends StatelessWidget {
+  const CheckRow(this.label, {super.key, required this.value, required this.onChanged, this.description});
+  final String label;
+  final String? description;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          spacing: 4,
+          children: [
+            Checkbox(value: value, onChanged: (next) => onChanged(next ?? false)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(label, style: context.body),
+                  if (description != null && description!.isNotEmpty) Text(description!, style: context.smallMuted.copyWith(fontFeatures: tabular)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Two fields next to each other.
+class Pair extends StatelessWidget {
+  const Pair(this.left, this.right, {super.key, this.flex = (1, 1)});
+  final Widget left;
+  final Widget right;
+  final (int, int) flex;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      Expanded(flex: flex.$1, child: left),
+      Expanded(flex: flex.$2, child: right),
+    ],
+  );
 }

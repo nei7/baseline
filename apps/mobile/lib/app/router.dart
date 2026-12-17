@@ -9,10 +9,16 @@ import '../features/auth/onboarding_page.dart';
 import '../features/auth/register_page.dart';
 import '../features/habits/habit_pages.dart';
 import '../features/help/help_page.dart';
+import '../features/kitchen/cook_page.dart';
+import '../features/kitchen/recipe_pages.dart';
+import '../features/kitchen/shopping_page.dart';
 import '../features/mind/journal_pages.dart';
 import '../features/mind/mind_page.dart';
 import '../features/mind/questionnaire_page.dart';
 import '../features/mind/safety_plan_page.dart';
+import '../features/nutrition/nutrients_page.dart';
+import '../features/nutrition/nutrition_page.dart';
+import '../features/nutrition/targets_page.dart';
 import '../features/plan/calendar_page.dart';
 import '../features/plan/plan_page.dart';
 import '../features/settings/settings_page.dart';
@@ -35,9 +41,12 @@ GoRouter? _router;
 void openPath(String path) {
   final router = _router;
   // Already there: the person tapped the notification to come back to what they were doing.
-  if (router == null || router.state.uri.path == path) return;
+  if (router == null || router.state.uri == Uri.parse(path)) return;
   if (isTab(path)) {
     router.go(path);
+  } else if (router.state.uri.path == Uri.parse(path).path) {
+    // Another step of the same dish: turn the page instead of opening the dish once more.
+    router.replace<void>(path);
   } else {
     unawaited(router.push(path));
   }
@@ -94,6 +103,33 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/training/exercises/:id', builder: (_, state) => ExercisePage(state.pathParameters['id']!)),
           GoRoute(path: '/training/history', builder: (_, _) => const TrainingHistoryPage()),
           GoRoute(path: '/training/body', builder: (_, _) => const BodyPage()),
+          GoRoute(
+            path: '/nutrition',
+            pageBuilder: (_, _) => const NoTransitionPage(child: NutritionPage()),
+          ),
+          GoRoute(path: '/nutrition/targets', builder: (_, _) => const TargetsPage()),
+          GoRoute(path: '/nutrition/nutrients', builder: (_, _) => const NutrientsPage()),
+          GoRoute(path: '/nutrition/shopping', builder: (_, _) => const ShoppingPage()),
+          GoRoute(path: '/nutrition/recipes', builder: (_, _) => const RecipesPage()),
+          GoRoute(
+            path: '/nutrition/recipes/new',
+            onExit: (context, _) => mayLeave(context),
+            builder: (_, state) => NewRecipePage(from: state.uri.queryParameters['from']),
+          ),
+          GoRoute(path: '/nutrition/recipes/:id', builder: (_, state) => RecipePage(state.pathParameters['id']!)),
+          GoRoute(
+            path: '/nutrition/recipes/:id/edit',
+            onExit: (context, _) => mayLeave(context),
+            builder: (_, state) => EditRecipePage(state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/nutrition/recipes/:id/cook',
+            builder: (_, state) => CookPage(
+              state.pathParameters['id']!,
+              portions: int.tryParse(state.uri.queryParameters['portions'] ?? ''),
+              step: int.tryParse(state.uri.queryParameters['step'] ?? '') ?? 0,
+            ),
+          ),
           GoRoute(
             path: '/mind',
             pageBuilder: (_, _) => const NoTransitionPage(child: MindPage()),

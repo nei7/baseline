@@ -392,9 +392,12 @@ class Dot extends StatelessWidget {
 
 /// How far something is, from 0 to 1.
 class Bar extends StatelessWidget {
-  const Bar(this.value, {super.key, this.color, this.height = 8, this.label});
+  const Bar(this.value, {super.key, this.color, this.track, this.height = 8, this.label});
   final double value;
   final Color? color;
+
+  /// The part that is not full yet.
+  final Color? track;
   final double height;
   final String? label;
 
@@ -405,7 +408,7 @@ class Bar extends StatelessWidget {
       value: value.isNaN ? 0 : value.clamp(0, 1),
       minHeight: height,
       color: color ?? context.colors.primary,
-      backgroundColor: context.colors.elevated,
+      backgroundColor: track ?? context.colors.elevated,
       semanticsLabel: label,
     ),
   );
