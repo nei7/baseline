@@ -36,6 +36,11 @@
   "account": {
     "exported": "Kopia zapisana"
   },
+  "unsaved": {
+    "title": "Wyjść bez zapisywania?",
+    "body": "To, co tu jest wpisane, zniknie.",
+    "leave": "Wyjdź"
+  },
   "alarms": {
     "timers": "Minutniki",
     "reminders": "Przypomnienia"

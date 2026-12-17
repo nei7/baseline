@@ -9,6 +9,10 @@ import '../features/auth/onboarding_page.dart';
 import '../features/auth/register_page.dart';
 import '../features/habits/habit_pages.dart';
 import '../features/help/help_page.dart';
+import '../features/mind/journal_pages.dart';
+import '../features/mind/mind_page.dart';
+import '../features/mind/questionnaire_page.dart';
+import '../features/mind/safety_plan_page.dart';
 import '../features/plan/calendar_page.dart';
 import '../features/plan/plan_page.dart';
 import '../features/settings/settings_page.dart';
@@ -22,6 +26,7 @@ import '../widgets/basics.dart';
 import 'providers.dart';
 import 'session.dart';
 import 'shell.dart';
+import 'unsaved.dart';
 
 final _root = GlobalKey<NavigatorState>();
 
@@ -89,6 +94,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/training/exercises/:id', builder: (_, state) => ExercisePage(state.pathParameters['id']!)),
           GoRoute(path: '/training/history', builder: (_, _) => const TrainingHistoryPage()),
           GoRoute(path: '/training/body', builder: (_, _) => const BodyPage()),
+          GoRoute(
+            path: '/mind',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MindPage()),
+          ),
+          GoRoute(
+            path: '/mind/journal/new',
+            onExit: (context, _) => mayLeave(context),
+            builder: (_, state) => NewJournalEntryPage(kind: state.uri.queryParameters['kind']),
+          ),
+          GoRoute(path: '/mind/journal/:id', onExit: (context, _) => mayLeave(context), builder: (_, state) => JournalEntryPage(state.pathParameters['id']!)),
+          GoRoute(path: '/mind/questionnaires/:id', builder: (_, state) => QuestionnairePage(state.pathParameters['id']!)),
+          GoRoute(path: '/mind/safety-plan', onExit: (context, _) => mayLeave(context), builder: (_, _) => const SafetyPlanPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
           GoRoute(
             path: '/help',

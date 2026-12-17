@@ -18,8 +18,6 @@ import 'training_store.dart';
 
 const _restChoices = [45, 60, 90, 120, 150, 180, 240, 300];
 
-/// Reps left in reserve in a ready-made plan. The same as TEMPLATE_TARGET_RIR in packages/shared.
-const _targetRir = 2;
 const _mostDays = 10;
 
 ProgramDay _emptyDay(int n) => ProgramDay(id: newId(), name: t('training.programForm.dayName', {'n': n}), weekdays: const [], exercises: const []);
@@ -46,7 +44,7 @@ List<ProgramDay> _daysOf(ProgramTemplate template, Iterable<Exercise> exercises)
                 sets: planned.sets,
                 repMin: planned.repMin,
                 repMax: planned.repMax,
-                targetRir: exercise.tracking == Tracking.duration ? null : _targetRir,
+                targetRir: exercise.tracking == Tracking.duration ? null : templateTargetRir,
                 restSec: planned.restSec,
                 progression: Progression(type: planned.progression, incrementKg: planned.incrementKg),
               ),
@@ -107,7 +105,7 @@ class _ProgramFormState extends ConsumerState<ProgramForm> {
       sets: 3,
       repMin: timed ? 30 : 8,
       repMax: timed ? 60 : 12,
-      targetRir: timed ? null : _targetRir,
+      targetRir: timed ? null : templateTargetRir,
       restSec: defaultRestSec,
       progression: const Progression(type: ProgressionType.double_, incrementKg: 2.5),
     );
