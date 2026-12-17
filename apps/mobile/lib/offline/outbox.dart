@@ -27,9 +27,6 @@ class OutboxQueue extends Store {
   int pending = 0;
   int dead = 0;
 
-  /// Called whenever a change was made or sent: reminders are planned again from what is known.
-  void Function()? onChange;
-
   Future<void> _start() async {
     _show(await _outbox.counts());
     if (pending > 0) await flush();
@@ -63,7 +60,6 @@ class OutboxQueue extends Store {
   Future<bool> change({required String method, required String path, required String key, Json? body}) async {
     await _outbox.enqueue(method: method, path: path, key: key, body: body);
     _show(await _outbox.counts());
-    onChange?.call();
     return flush();
   }
 

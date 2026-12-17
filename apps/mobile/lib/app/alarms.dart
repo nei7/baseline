@@ -27,6 +27,9 @@ abstract interface class Alarms {
 
   /// A reminder: comes at about its hour, when it suits the battery.
   Future<void> remind(Ring ring);
+
+  /// The same, at once.
+  Future<void> show(Ring ring);
   Future<void> cancel(int id);
 
   /// The ids of what is planned and has not been shown yet.
@@ -91,11 +94,18 @@ class PhoneAlarms implements Alarms {
     );
   }
 
+  AndroidNotificationDetails get _reminder => AndroidNotificationDetails('reminders', t('alarms.reminders'), category: AndroidNotificationCategory.reminder);
+
   @override
-  Future<void> remind(Ring ring) => _plan(
-    ring,
-    AndroidNotificationDetails('reminders', t('alarms.reminders'), category: AndroidNotificationCategory.reminder),
-    AndroidScheduleMode.inexactAllowWhileIdle,
+  Future<void> remind(Ring ring) => _plan(ring, _reminder, AndroidScheduleMode.inexactAllowWhileIdle);
+
+  @override
+  Future<void> show(Ring ring) => _plugin.show(
+    id: ring.id,
+    title: ring.title,
+    body: ring.body,
+    payload: ring.path,
+    notificationDetails: NotificationDetails(android: _reminder),
   );
 
   @override
@@ -118,6 +128,8 @@ class NoAlarms implements Alarms {
   Future<void> ring(Ring ring, {bool untilHeard = false}) async {}
   @override
   Future<void> remind(Ring ring) async {}
+  @override
+  Future<void> show(Ring ring) async {}
   @override
   Future<void> cancel(int id) async {}
   @override

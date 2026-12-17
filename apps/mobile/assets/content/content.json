@@ -1363,6 +1363,15 @@
         "pl": "Jedno dotknięcie wystarczy."
       },
       "url": "/"
+    },
+    "test": {
+      "title": {
+        "pl": "Powiadomienia działają"
+      },
+      "body": {
+        "pl": "Tak będą wyglądać przypomnienia."
+      },
+      "url": "/settings"
     }
   },
   "sources": {

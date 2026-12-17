@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/providers.dart';
-import 'package:baseline/app/router.dart';
 import 'package:baseline/app/theme.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/features/kitchen/kitchen_text.dart';
@@ -90,36 +88,7 @@ void main() {
     'GET /api/v1/recipes/dish': _dish.toJson(),
   };
 
-  Future<Phone> open(WidgetTester tester, String path, {bool online = true}) async {
-    tester.view.physicalSize = const Size(1080, 6000);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    final phone = (await tester.runAsync(() => Phone.start(answers())))!;
-    phone.server.online = online;
-    await tester.pumpWidget(phone.app);
-    await settle(tester);
-    phone.container.read(routerProvider).go(path);
-    await settle(tester);
-    return phone;
-  }
-
-  /// Starts something outside the screen. It may wait for what the screen began, so it is not awaited here.
-  Future<void> begin(WidgetTester tester, Future<void> Function() what) async {
-    await tester.runAsync(() async => unawaited(what()));
-    await settle(tester);
-  }
-
-  Future<void> close(WidgetTester tester, Phone phone) async {
-    await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(() async => phone.container.dispose());
-  }
-
-  Future<void> tap(WidgetTester tester, Finder finder) async {
-    await tester.tap(finder);
-    await settle(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
-  }
+  Future<Phone> open(WidgetTester tester, String path) => openAt(tester, path, answers());
 
   testWidgets('a food is searched for, weighed and logged; the offline day is sent later', (tester) async {
     final phone = await open(tester, '/nutrition');

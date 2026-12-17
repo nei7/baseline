@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:baseline/api/api_client.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/app.dart';
 import 'package:baseline/app/providers.dart';
+import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/i18n/texts.dart';
@@ -53,6 +55,8 @@ class SpyAlarms extends NoAlarms {
   Future<void> ring(Ring ring, {bool untilHeard = false}) async => rings.add(ring);
   @override
   Future<void> remind(Ring ring) async => reminders[ring.id] = ring;
+  @override
+  Future<void> show(Ring ring) async => rings.add(ring);
   @override
   Future<void> cancel(int id) async {
     cancelled.add(id);
@@ -104,4 +108,35 @@ class Phone {
   }
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());
+}
+
+/// The app with the screen at [path] open, on a phone tall enough to hold all of it.
+Future<Phone> openAt(WidgetTester tester, String path, Map<String, Object?> answers) async {
+  tester.view.physicalSize = const Size(1080, 6000);
+  tester.view.devicePixelRatio = 2.625;
+  addTearDown(tester.view.reset);
+  final phone = (await tester.runAsync(() => Phone.start(answers)))!;
+  await tester.pumpWidget(phone.app);
+  await settle(tester);
+  phone.container.read(routerProvider).go(path);
+  await settle(tester);
+  return phone;
+}
+
+/// Starts something outside the screen. It may wait for what the screen began, so it is not awaited here.
+Future<void> begin(WidgetTester tester, Future<void> Function() what) async {
+  await tester.runAsync(() async => unawaited(what()));
+  await settle(tester);
+}
+
+Future<void> tap(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await settle(tester);
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> close(WidgetTester tester, Phone phone) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.runAsync(() async => phone.container.dispose());
 }
