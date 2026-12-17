@@ -25,6 +25,8 @@ Gotowe:
 
 - **Postępy (etap 7):** poziom i cztery obszary, wyzwania tygodnia dobrane do średniej z ostatnich tygodni, cele wagi i ciężaru z prognozą przy obecnym tempie (bez celów poniżej granicy niedowagi WHO), mapa roku, osiągnięcia za pojawianie się, także za powrót po przerwie. Przypomnienia push o planie, treningu i check-inie, tylko gdy jest o czym, bez danych w treści. Prawdziwego dostarczenia powiadomienia jeszcze nie sprawdzono: wymaga kluczy i HTTPS.
 
+- **Utwardzenie (etap 8):** hamulec na zgadywanie haseł (na konto i na adres), polityka bezpieczeństwa stron, która nie dopuszcza obcych skryptów, zmiana hasła, pobranie wszystkich swoich danych w jednym pliku i usunięcie konta razem z każdym wierszem.
+
 Na później w postępach: zdjęcia sylwetki. Potem wraca żywienie i trening w części zaawansowanej: przepisy i zapisane zestawy, raporty witamin i minerałów, kody kreskowe (Open Food Facts), zapotrzebowanie liczone z trendu wagi, wykrywanie stagnacji. W planie na później: podzadania, widok tygodnia z przeciąganiem bloków i nawyki w kalendarzu.
 
 ## Budowa
@@ -80,6 +82,10 @@ Bez klucza asystent jest ukryty, a reszta działa jak zwykle. Żeby go włączy�
 2. Uruchom API ponownie. W górnym pasku pojawi się ikona asystenta, a pierwsze wejście pyta o zgodę.
 
 Modele (`AI_MODEL_CHAT`, `AI_MODEL_SUMMARY`) i limit kosztu na osobę w miesiącu (`AI_MONTHLY_BUDGET_USD`, domyślnie 10) też ustawia się w `.env`. Cennik, z którego liczony jest koszt, jest w `apps/api/src/assistant/prices.ts`; po zmianie cen u dostawcy trzeba go poprawić.
+
+## Zapomniane hasło
+
+Aplikacja nie wysyła maili, więc nowe hasło ustawia osoba, która prowadzi serwer: `pnpm user:password` (w kontenerze `app`: `node_modules/.bin/tsx scripts/set-password.ts`). Wszystkie urządzenia zostaną wylogowane.
 
 ## Powiadomienia
 

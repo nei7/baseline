@@ -66,6 +66,9 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Wyniki opisujemy słowami autorów narzędzia i jako nasilenie objawów, nigdy jako diagnozę.
 - Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
 
+- Strony mają ścisłą politykę bezpieczeństwa (`src/http/web-headers.ts`): skrypty tylko z builda, żadnych obcych adresów. Nowe źródło (np. mapa, obcy obrazek) to decyzja, a nie poprawka. Fixture E2E wykrywa naruszenia na każdym ekranie.
+- Tabela z `user_id` sama trafia do eksportu danych i znika z kontem. Tabelę z sekretami dopisz do `LEFT_OUT` w `src/account/data.ts`.
+
 ## Asystent AI
 
 - Moduł `apps/api/src/assistant`. Model dostaje dane wyłącznie przez narzędzia z `tools.ts`, a każde sprawdza zgodę (`needs` i `allow`). Nowa część danych to nowy przełącznik, domyślnie wyłączony dla istniejących zgód.
