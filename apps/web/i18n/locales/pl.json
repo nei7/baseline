@@ -19,6 +19,7 @@
     "training": "Trening",
     "nutrition": "Jedzenie",
     "mind": "Głowa",
+    "assistant": "Asystent",
     "settings": "Ustawienia",
     "help": "Pomoc w kryzysie",
     "helpShort": "Pomoc",
@@ -901,6 +902,144 @@
       "add": "Dodaj",
       "earlier": "{n} z wcześniejszych dni",
       "all": "Cały plan"
+    }
+  },
+  "assistant": {
+    "title": "Asystent",
+    "lead": "Sprawdza w Twoich danych, co się dzieje, i proponuje kolejny mały krok.",
+    "off": {
+      "title": "Asystent jest wyłączony",
+      "body": "Serwer nie ma klucza do modelu. Reszta aplikacji działa jak zwykle."
+    },
+    "consent": {
+      "title": "Zanim zaczniesz",
+      "where": "Asystent to model AI (Claude). Żeby odpowiedzieć, serwer wysyła do niego Twoje pytanie i te dane, na które się zgodzisz. Tylko wtedy, gdy o coś pytasz albo prosisz o podsumowanie.",
+      "provider": "Model prowadzi firma Anthropic i przetwarza to, co dostanie, według własnych zasad.",
+      "privacy": "Polityka prywatności Anthropic",
+      "kept": "Rozmowy zapisują się na serwerze tej aplikacji. Możesz usunąć każdą z nich.",
+      "choose": "Co asystent może czytać",
+      "limits": "Asystent może się mylić. Nie stawia diagnoz i nie zastępuje lekarza ani terapeuty. Niczego nie zmieni w aplikacji, dopóki tego nie zatwierdzisz.",
+      "agree": "Włącz asystenta"
+    },
+    "data": {
+      "plan": {
+        "name": "Plan",
+        "what": "Zadania i wydarzenia."
+      },
+      "habits": {
+        "name": "Nawyki",
+        "what": "Nawyki i to, kiedy się udały."
+      },
+      "training": {
+        "name": "Trening",
+        "what": "Plan, treningi, rekordy i waga."
+      },
+      "nutrition": {
+        "name": "Jedzenie",
+        "what": "Posiłki, cele i waga."
+      },
+      "mood": {
+        "name": "Samopoczucie",
+        "what": "Nastrój, sen, stres oraz wyniki PHQ-9 i GAD-7."
+      },
+      "journal": {
+        "name": "Dziennik",
+        "what": "Treść Twoich wpisów."
+      }
+    },
+    "composer": {
+      "label": "Wiadomość do asystenta",
+      "first": "O co chcesz zapytać?",
+      "next": "Napisz wiadomość",
+      "send": "Wyślij"
+    },
+    "ideas": {
+      "day": "Pomóż mi ułożyć dzisiejszy dzień",
+      "week": "Jak minął mi tydzień?",
+      "habit": "Zaproponuj mały nawyk na początek",
+      "meal": "Co zjeść, żeby dobić białko?"
+    },
+    "earlier": "Wcześniejsze rozmowy",
+    "conversation": "Rozmowa",
+    "from": {
+      "user": "Ty: ",
+      "assistant": "Asystent: "
+    },
+    "writing": {
+      "thinking": "Zastanawiam się…",
+      "looking": "Zaglądam do Twoich danych…",
+      "proposing": "Przygotowuję propozycję…"
+    },
+    "stopped": {
+      "refusal": "Na to asystent nie odpowie. Spróbuj zapytać inaczej.",
+      "length": "Odpowiedź jest niepełna. Możesz poprosić o dokończenie."
+    },
+    "unanswered": "To pytanie nie ma jeszcze odpowiedzi.",
+    "askAgain": "Zapytaj jeszcze raz",
+    "closed": "Asystent zmienił się od tej rozmowy. Możesz ją czytać, ale dalej rozmawiaj w nowej.",
+    "startNew": "Nowa rozmowa",
+    "notAPerson": "To model AI, nie człowiek. Może się mylić.",
+    "helpLink": "Pomoc w kryzysie",
+    "crisis": {
+      "title": "Nie zostawaj z tym bez wsparcia",
+      "body": "Pod tymi numerami ktoś odbierze o każdej porze, bezpłatnie."
+    },
+    "action": {
+      "plan": "Do planu",
+      "habit": "Nowy nawyk",
+      "noDay": "bez dnia",
+      "estimate": "szacunek",
+      "accept": "Dodaj",
+      "reject": "Nie teraz",
+      "accepted": "Dodano do aplikacji",
+      "rejected": "Nie dodano"
+    },
+    "summary": {
+      "title": {
+        "day": "Podsumowanie dnia",
+        "week": "Podsumowanie tygodnia"
+      },
+      "lead": {
+        "day": "Krótko o tym, co się dziś wydarzyło, i jeden pomysł na jutro.",
+        "week": "Co się udało od poniedziałku, co widać w liczbach i co dalej."
+      },
+      "write": "Napisz",
+      "again": "Napisz od nowa",
+      "nothing": "Nie ma jeszcze czego podsumować. Zapisz cokolwiek i wróć.",
+      "tiles": {
+        "habits": "Nawyki",
+        "tasks": "Zadania",
+        "workouts": "Treningi",
+        "kcal": "Energia",
+        "kcalAverage": "Energia dziennie",
+        "protein": "Białko",
+        "proteinAverage": "Białko dziennie",
+        "mood": "Nastrój",
+        "sleep": "Sen"
+      },
+      "groups": {
+        "good": "Co się udało",
+        "noticed": "Co widać",
+        "suggestions": "Co dalej"
+      },
+      "note": "Liczby policzyła aplikacja. Zdania napisał model AI i może się mylić."
+    },
+    "settings": {
+      "title": "Ustawienia asystenta",
+      "saved": "Zapisano",
+      "switchedOff": "Asystent wyłączony",
+      "cost": "Koszt w tym miesiącu",
+      "spent": "{spent} z {budget} USD",
+      "costNote": "Model: {model}. Po wykorzystaniu budżetu asystent wraca pierwszego dnia kolejnego miesiąca.",
+      "off": "Wyłącz asystenta",
+      "offNote": "Przestanie czytać cokolwiek. Rozmowy zostaną, dopóki ich nie usuniesz.",
+      "offButton": "Wyłącz"
+    },
+    "remove": {
+      "open": "Usuń rozmowę",
+      "title": "Usunąć tę rozmowę?",
+      "body": "Zniknie na stałe. To, co z niej dodano do aplikacji, zostanie.",
+      "confirm": "Usuń"
     }
   },
   "mind": {

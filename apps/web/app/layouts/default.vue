@@ -6,6 +6,10 @@
 const { t } = useI18n()
 const route = useRoute()
 const session = useSessionStore()
+const assistant = useAssistantStore()
+
+// Whether there is an assistant at all depends on the server: without a key nothing points to it.
+onMounted(() => void assistant.loadState())
 
 const links = computed(() => ({
   today: { label: t('nav.today'), icon: 'i-lucide-sun', to: '/' },
@@ -14,6 +18,7 @@ const links = computed(() => ({
   training: { label: t('nav.training'), icon: 'i-lucide-dumbbell', to: '/training' },
   nutrition: { label: t('nav.nutrition'), icon: 'i-lucide-utensils', to: '/nutrition' },
   mind: { label: t('nav.mind'), icon: 'i-lucide-brain', to: '/mind' },
+  assistant: { label: t('nav.assistant'), icon: 'i-lucide-sparkles', to: '/assistant' },
   settings: { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }
 }))
 
@@ -23,7 +28,7 @@ const links = computed(() => ({
  */
 const modules = computed(() => [links.value.today, links.value.plan, links.value.training, links.value.nutrition, links.value.mind])
 /** The sidebar of a wide screen has room for everything. */
-const items = computed(() => [links.value.today, links.value.plan, links.value.habits, links.value.training, links.value.nutrition, links.value.mind, links.value.settings])
+const items = computed(() => [links.value.today, links.value.plan, links.value.habits, links.value.training, links.value.nutrition, links.value.mind, ...(assistant.state?.available ? [links.value.assistant] : []), links.value.settings])
 
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
 </script>
@@ -81,6 +86,14 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
           <span class="font-semibold tracking-tight text-highlighted">{{ t('app.name') }}</span>
         </NuxtLink>
         <div class="flex items-center gap-1">
+          <UButton
+            v-if="assistant.state?.available"
+            to="/assistant"
+            icon="i-lucide-sparkles"
+            color="neutral"
+            variant="ghost"
+            :aria-label="t('nav.assistant')"
+          />
           <UButton
             to="/help"
             :label="t('nav.helpShort')"

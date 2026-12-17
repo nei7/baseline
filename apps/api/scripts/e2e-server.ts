@@ -8,6 +8,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { startCluster } from '../test/setup/cluster'
+import { startClaude } from './e2e-claude'
 
 const port = process.env.E2E_PORT ?? '8799'
 // The address the browser uses. It differs from the API's own port only when something else (the
@@ -38,7 +39,13 @@ Object.assign(process.env, {
   DATABASE_URL: cluster.url,
   BETTER_AUTH_SECRET: 'e2e-secret-e2e-secret-e2e-secret-0000',
   WEB_DIST: webDist,
-  TRUSTED_PROXY_HOPS: '0'
+  TRUSTED_PROXY_HOPS: '0',
+  // The assistant answers from a script on this machine, whatever key the shell has.
+  ANTHROPIC_API_KEY: 'stand-in',
+  ANTHROPIC_BASE_URL: startClaude(Number(process.env.E2E_CLAUDE_PORT ?? 8798)),
+  AI_MODEL_CHAT: '',
+  AI_MODEL_SUMMARY: '',
+  AI_MONTHLY_BUDGET_USD: ''
 })
 
 const { runMigrations } = await import('../src/db/migrate')
