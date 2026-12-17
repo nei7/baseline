@@ -245,3 +245,62 @@ test('a habit kept by training needs no tick: today\'s workouts already keep it'
   await expect(row.getByRole('button', { name: 'Zaliczone automatycznie: Trening siłowy' })).toHaveAttribute('aria-pressed', 'true')
   await page.screenshot({ path: 'test-results/screens/today-auto-habit.png', fullPage: true })
 })
+
+test('an exercise that stands still says so kindly, and a lighter session is one tap away', async ({ page }) => {
+  await logIn(page)
+  const bench = 'Wyciskanie sztangi na ławce poziomej'
+  const { items } = (await (await page.request.get('/api/v1/exercises')).json()) as { items: { id: string, namePl: string | null }[] }
+  const exerciseId = items.find(exercise => exercise.namePl === bench)!.id
+
+  // Five weeks of the same three sets, the last of them a week ago.
+  for (const week of [5, 4, 3, 2, 1]) {
+    const at = new Date(Date.now() - week * 7 * 86_400_000).toISOString()
+    const response = await page.request.put(`/api/v1/workouts/${crypto.randomUUID()}`, {
+      data: {
+        rev: 1,
+        date: at.slice(0, 10),
+        name: 'Trening A',
+        startedAt: at,
+        finishedAt: at,
+        programId: null,
+        programDayId: null,
+        bodyweightKg: null,
+        note: null,
+        exercises: [{
+          id: crypto.randomUUID(),
+          exerciseId,
+          supersetGroup: null,
+          note: null,
+          prescription: null,
+          sets: [8, 7, 7].map(reps => ({ id: crypto.randomUUID(), type: 'working', weightKg: 80, reps, rir: null, durationSec: null, completedAt: at }))
+        }]
+      }
+    })
+    expect(response.ok()).toBe(true)
+  }
+
+  await page.goto(`/training/exercises/${exerciseId}`)
+  const card = page.getByRole('region', { name: 'Wynik stoi w miejscu' })
+  await expect(card).toContainText('(4 sesje) nie przybyło tu ani ciężaru, ani powtórzeń')
+  await card.getByText('Co o tym wiadomo').click()
+  await expect(card.getByText(/^Niewiele\./)).toBeVisible()
+  await expect(card.getByRole('link', { name: /PeerJ/ })).toHaveAttribute('href', 'https://doi.org/10.7717/peerj.16777')
+  await page.screenshot({ path: 'test-results/screens/exercise-stall.png', fullPage: true })
+
+  // In the workout the suggestion stays, and the lighter session is an offer next to it.
+  await page.getByRole('link', { name: 'Trening', exact: true }).click()
+  await page.getByRole('button', { name: 'Trening A', exact: true }).click()
+  await expect(page.getByText('Dziś: 80 kg × 8 powt. w każdej serii.')).toBeVisible()
+  await expect(page.getByText(/^Bez kroku naprzód od .+\. Jeśli chcesz, zrób dziś lżej\.$/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/workout-stall.png', fullPage: true })
+  await page.getByRole('button', { name: /^Lżej dziś: 72,5 kg × \d+$/ }).click()
+  await expect(page.getByLabel(`Ciężar, seria 1: ${bench}`)).toHaveValue('72,5')
+  await expect(page.getByLabel(`Ciężar, seria 3: ${bench}`)).toHaveValue('72,5')
+  await expect(page.getByRole('button', { name: /^Lżej dziś/ })).toHaveCount(0)
+
+  // Not a workout to keep.
+  await page.getByRole('button', { name: 'Więcej opcji treningu' }).click()
+  await page.getByRole('menuitem', { name: 'Usuń trening' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Usuń trening' }).click()
+  await expect(page).toHaveURL(/\/training$/)
+})
