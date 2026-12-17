@@ -4,7 +4,8 @@
 #   nix develop .#mobile -c pnpm mobile:check      analyse the code and run the tests
 #   nix develop .#mobile -c pnpm mobile:emulator   start an Android emulator and wait until it is up
 #   nix develop .#mobile -c pnpm mobile:dev        run the app, with hot reload, against `pnpm dev`
-#   nix develop .#mobile -c pnpm mobile:phone      the same on a phone plugged in by USB, over the network
+#   nix develop .#mobile -c pnpm mobile:pair       pair a phone for wireless debugging, once
+#   nix develop .#mobile -c pnpm mobile:phone      the same on a phone, over Wi-Fi or USB, against `pnpm dev` in the network
 #   nix develop .#mobile -c pnpm mobile:build      build the APK to install on a phone
 #   nix develop .#mobile -c pnpm mobile:e2e        the scenarios, on the emulator and a real server
 #
@@ -62,12 +63,35 @@ case "${1:-}" in
     BASELINE_URL="${BASELINE_URL:-http://10.0.2.2:8787}"
     flutter run -d "$serial" $(url_define)
     ;;
+  pair)
+    # Wireless debugging, once per phone (Android 11+): Developer options → Wireless debugging →
+    # Pair device with pairing code. The address and code are the ones that screen shows.
+    [ -n "${2:-}" ] || { echo "Usage: pnpm mobile:pair <address:port> [code], from Wireless debugging → Pair device with pairing code." >&2; exit 1; }
+    adb pair "$2" ${3:-}
+    echo "Paired. Now: pnpm mobile:phone <address:port>, with the address shown under Wireless debugging (not the pairing one)."
+    ;;
   phone)
-    # A phone plugged in by USB (or paired with `adb pair`), talking to `pnpm dev` over the network:
-    # this computer's address in it, port 8787. Only a debug build accepts plain http.
-    phone="${PHONE_SERIAL:-$(adb devices | awk 'NR > 1 && $2 == "device" && $1 !~ /^emulator-/ { print $1; exit }')}"
+    # A phone over Wi-Fi (wireless debugging, see `pair`) or plugged in by USB, talking to
+    # `pnpm dev` over the network: this computer's address in it, port 8787. Only a debug build
+    # accepts plain http. The address of a phone over Wi-Fi changes each time wireless debugging is
+    # turned on, so it is given here rather than kept.
+    if [ -n "${2:-}" ]; then
+      # adb says whether it worked only in its output, its exit status is 0 either way. An address
+      # nobody answers at would keep it waiting for minutes.
+      connected="$(timeout 15 adb connect "$2" 2>&1 || true)"
+      case "$connected" in
+        "connected to"* | "already connected to"*) ;;
+        *)
+          echo "Could not connect to $2 (${connected:-no answer}). Is wireless debugging on, the phone paired (pnpm mobile:pair) and in this network?" >&2
+          exit 1
+          ;;
+      esac
+      phone="$2"
+    else
+      phone="${PHONE_SERIAL:-$(adb devices | awk 'NR > 1 && $2 == "device" && $1 !~ /^emulator-/ { print $1; exit }')}"
+    fi
     if [ -z "$phone" ]; then
-      echo "No phone found. Turn on USB debugging, plug it in and allow this computer on the phone; adb devices lists it." >&2
+      echo "No phone found. Over Wi-Fi: pnpm mobile:pair once, then pnpm mobile:phone <address:port>. By USB: turn on USB debugging and plug it in." >&2
       exit 1
     fi
     if [ -z "${BASELINE_URL:-}" ]; then
@@ -96,7 +120,7 @@ case "${1:-}" in
     flutter test integration_test -d "$serial" --dart-define=BASELINE_URL="http://10.0.2.2:$api_port"
     ;;
   *)
-    sed -n '2,13p' "$0"
+    sed -n '2,14p' "$0"
     exit 1
     ;;
 esac

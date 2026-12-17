@@ -120,12 +120,15 @@ Flutter, Android SDK i emulator są w osobnym dev-shellu. Jego pierwsze uruchomi
 | `nix develop .#mobile -c pnpm mobile:check` | format, analiza i testy (w tym zgodność reguł z TypeScriptem) |
 | `nix develop .#mobile -c pnpm mobile:emulator` | uruchamia emulator Androida i czeka, aż wstanie |
 | `nix develop .#mobile -c pnpm mobile:dev` | aplikacja na emulatorze z przeładowaniem na żywo, połączona z `pnpm dev` |
-| `nix develop .#mobile -c pnpm mobile:phone` | to samo na telefonie podłączonym przez USB; łączy się z `pnpm dev` przez sieć, pod adresem tego komputera |
+| `nix develop .#mobile -c pnpm mobile:pair <adres:port> <kod>` | paruje telefon do debugowania przez Wi-Fi, raz na telefon |
+| `nix develop .#mobile -c pnpm mobile:phone [adres:port]` | to samo na telefonie, przez Wi-Fi (z adresem) albo USB; łączy się z `pnpm dev` przez sieć, pod adresem tego komputera |
 | `nix develop .#mobile -c pnpm mobile:e2e` | scenariusze na emulatorze z prawdziwym API i tymczasową bazą |
 | `nix develop .#mobile -c pnpm mobile:build` | APK do zainstalowania na telefonie |
 | `pnpm mobile:sync` | po zmianie kontraktu, tekstów albo treści: typy w Darcie, `pl.json`, treści i przypadki testowe reguł |
 
 `pnpm check` wykrywa nieaktualne pliki z `mobile:sync`, więc aplikacja nie rozjedzie się z serwerem po cichu. Reguły domenowe są napisane w Darcie drugi raz; testy porównują je z wynikami kodu TypeScript.
+
+Telefon przez Wi-Fi (Android 11+): w opcjach programisty włącz „Debugowanie bezprzewodowe”, wybierz „Sparuj urządzenie za pomocą kodu parowania” i wpisz pokazany adres i kod: `pnpm mobile:pair 192.168.1.42:37123 123456`. Parowanie wystarczy raz. Potem `pnpm mobile:phone 192.168.1.42:41234`, z adresem z głównego ekranu „Debugowania bezprzewodowego”. Port zmienia się po każdym włączeniu. Telefon i komputer muszą być w tej samej sieci, a zapora musi przepuszczać port `8787`.
 
 APK z `mobile:build` ma adres serwera do wpisania. `BASELINE_URL=https://baseline.example.com pnpm mobile:build` wpisuje go z góry. Na telefonie trzeba zezwolić na instalację z pliku.
 
