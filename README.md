@@ -67,6 +67,8 @@ pnpm dev                # API na :8787, aplikacja na http://localhost:3000
 
 Dokumentacja API: <http://localhost:8787/api/docs>.
 
+`pnpm dev` słucha na wszystkich interfejsach, więc aplikację otworzysz też z telefonu albo innego komputera w tej samej sieci, pod adresem tego komputera (np. `http://192.168.1.20:3000`; Nuxt wypisuje je przy starcie jako „Network”). Poza produkcją API uznaje adresy tego komputera za adres aplikacji, więc logowanie działa także z nich. Na NixOS zapora domyślnie blokuje porty: otwórz `3000` (przeglądarka) i `8787` (aplikacja na Androida) w `networking.firewall.allowedTCPPorts`.
+
 Na telefonie funkcje PWA (instalacja, aparat, blokada wygaszania ekranu) wymagają HTTPS, więc do testów na urządzeniu potrzebny jest tunel albo wdrożenie.
 
 ## Uruchomienie w Dockerze

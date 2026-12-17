@@ -69,6 +69,12 @@ export default defineNuxtConfig({
     }
   },
 
+  // Reachable from a phone or another computer in the same network, at this computer's address
+  // there. The API accepts that address as the app's own only outside production (src/http/origins.ts).
+  devServer: {
+    host: '0.0.0.0'
+  },
+
   compatibilityDate: '2026-06-30',
 
   nitro: {
