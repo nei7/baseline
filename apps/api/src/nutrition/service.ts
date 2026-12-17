@@ -32,7 +32,7 @@ const SIMILARITY = 0.4
 
 // ---- foods ------------------------------------------------------------------------------------
 
-function toFood(row: FoodRow, lastGrams: number | null = null): Food {
+export function toFood(row: FoodRow, lastGrams: number | null = null): Food {
   return {
     id: row.id,
     source: row.source as Food['source'],
@@ -127,6 +127,8 @@ export async function saveFood(userId: string, id: string, input: FoodInput): Pr
     const [existing] = await tx.select().from(foods).where(eq(foods.id, id)).for('update')
     // A catalogue food or somebody else's: nothing here is this person's to change.
     if (existing && existing.userId !== userId) throw new ApiError(404, 'not_found', 'No food of yours with this id.')
+    // The numbers of a dish follow from its ingredients; typed over, the two would disagree.
+    if (existing?.source === 'recipe') throw new ApiError(409, 'conflict', 'This is a recipe; change its ingredients instead.')
     const fields = {
       name: input.name,
       brand: input.brand,

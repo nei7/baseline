@@ -23,7 +23,8 @@ export const MacrosSchema = z.object(macroFields).meta({ id: 'Macros' })
 
 // ---- foods ------------------------------------------------------------------------------------
 
-export const FOOD_SOURCES = ['usda_foundation', 'usda_sr', 'custom'] as const
+/** custom: a product typed in from its label. recipe: a dish worked out from its ingredients. */
+export const FOOD_SOURCES = ['usda_foundation', 'usda_sr', 'custom', 'recipe'] as const
 
 export const FoodSchema = z
   .object({
@@ -141,7 +142,9 @@ export const TargetMethodSchema = z
     activity: z.enum(ACTIVITY_LEVELS),
     goal: z.enum(GOALS),
     ratePercent: z.number().min(0).max(1),
-    proteinPerKg: z.number().min(1).max(3)
+    proteinPerKg: z.number().min(1).max(3),
+    /** The day's energy worked out from the person's own diary and weight, when that was used. */
+    measuredKcal: z.number().min(800).max(10_000).nullable().optional()
   })
   .meta({ id: 'TargetMethod' })
 export type TargetMethod = z.infer<typeof TargetMethodSchema>
@@ -205,3 +208,44 @@ export const NutrientReportSchema = z
   })
   .meta({ id: 'NutrientReport' })
 export type NutrientReport = z.infer<typeof NutrientReportSchema>
+
+// ---- recipes ----------------------------------------------------------------------------------
+
+export const RecipeInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    ingredients: z.array(z.object({ foodId: IdSchema, grams: z.number().min(0.1).max(20_000) })).min(1).max(40),
+    /** What the finished dish weighs; null when nobody weighed it: then what went in. */
+    cookedG: z.number().min(1).max(50_000).nullable(),
+    servings: z.number().int().min(1).max(50)
+  })
+  .meta({ id: 'RecipeInput' })
+export type RecipeInput = z.infer<typeof RecipeInputSchema>
+
+export const RecipeSchema = z
+  .object({
+    id: IdSchema,
+    name: z.string(),
+    ingredients: z.array(z.object({ foodId: IdSchema, name: z.string(), grams: z.number() })),
+    cookedG: z.number().nullable(),
+    servings: z.number().int(),
+    /** The dish as a food of its own, found in the search like any other; its serving is one portion. */
+    food: FoodSchema
+  })
+  .meta({ id: 'Recipe' })
+export type Recipe = z.infer<typeof RecipeSchema>
+
+export const RecipeListSchema = z.object({ items: z.array(RecipeSchema) }).meta({ id: 'RecipeList' })
+
+// ---- the energy a person really uses ----------------------------------------------------------
+
+export const ExpenditureSchema = z
+  .object({
+    /** null while there is too little to go by. */
+    kcal: z.number().nullable(),
+    diaryDays: z.number().int(),
+    weighings: z.number().int(),
+    eatenKcal: z.number().nullable(),
+    perWeekKg: z.number().nullable()
+  })
+  .meta({ id: 'Expenditure' })

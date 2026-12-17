@@ -3744,7 +3744,8 @@
             "enum": [
               "usda_foundation",
               "usda_sr",
-              "custom"
+              "custom",
+              "recipe"
             ]
           },
           "name": {
@@ -4327,6 +4328,14 @@
             "type": "number",
             "minimum": 1,
             "maximum": 3
+          },
+          "measuredKcal": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 800,
+            "maximum": 10000
           }
         },
         "required": [
@@ -4450,6 +4459,163 @@
           "days",
           "coverage",
           "nutrients"
+        ]
+      },
+      "RecipeList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recipe"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Recipe": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "foodId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "grams": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "foodId",
+                "name",
+                "grams"
+              ]
+            }
+          },
+          "cookedG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "servings": {
+            "type": "integer"
+          },
+          "food": {
+            "$ref": "#/components/schemas/Food"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ingredients",
+          "cookedG",
+          "servings",
+          "food"
+        ]
+      },
+      "RecipeInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "foodId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "grams": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 20000
+                }
+              },
+              "required": [
+                "foodId",
+                "grams"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 40
+          },
+          "cookedG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 50000
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "name",
+          "ingredients",
+          "cookedG",
+          "servings"
+        ]
+      },
+      "Expenditure": {
+        "type": "object",
+        "properties": {
+          "kcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "diaryDays": {
+            "type": "integer"
+          },
+          "weighings": {
+            "type": "integer"
+          },
+          "eatenKcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "perWeekKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kcal",
+          "diaryDays",
+          "weighings",
+          "eatenKcal",
+          "perWeekKg"
         ]
       },
       "DiaryEntrySaved": {
@@ -10326,6 +10492,226 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NutrientReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "listRecipes",
+        "summary": "The recipes of the person, by name",
+        "responses": {
+          "200": {
+            "description": "Recipes with what a portion contains",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/{id}": {
+      "put": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "putRecipe",
+        "summary": "Save a recipe; the dish becomes a food with the same id. Remove it as a food",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recipe with what 100 g of the dish contain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The id belongs to a food of somebody else",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The id belongs to a product",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nutrition/expenditure": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "operationId": "getExpenditure",
+        "summary": "The energy the person uses a day, worked out from four weeks of their diary and weighings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The estimate, or how much is still missing for one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expenditure"
                 }
               }
             }

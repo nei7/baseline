@@ -177,6 +177,33 @@ export function sumMacros(items: readonly Macros[]): Macros {
   }
 }
 
+export interface Ingredient {
+  per100: Macros & { nutrients: Record<string, number> }
+  grams: number
+}
+
+/**
+ * What 100 g of a dish contain, from its ingredients and the weight of the finished dish: water
+ * that boils away makes a gram of it richer. A value no ingredient knows stays unknown; one that
+ * only some know is "at least this much", as everywhere in the diary.
+ */
+export function dishPer100(ingredients: readonly Ingredient[], cookedG: number): Macros & { nutrients: Record<string, number> } {
+  const all = (pick: (food: Ingredient['per100']) => number | null) => ingredients.reduce((sum, { per100, grams }) => sum + ((pick(per100) ?? 0) * grams) / cookedG, 0)
+  const optional = (pick: (food: Ingredient['per100']) => number | null, digits: number) => (ingredients.every(({ per100 }) => pick(per100) === null) ? null : round(all(pick), digits))
+  const keys = new Set(ingredients.flatMap(({ per100 }) => Object.keys(per100.nutrients)))
+  return {
+    kcal: round(all((food) => food.kcal), 1),
+    proteinG: round(all((food) => food.proteinG), 2),
+    fatG: round(all((food) => food.fatG), 2),
+    carbsG: round(all((food) => food.carbsG), 2),
+    fiberG: optional((food) => food.fiberG, 2),
+    sugarsG: optional((food) => food.sugarsG, 2),
+    satFatG: optional((food) => food.satFatG, 2),
+    saltG: optional((food) => food.saltG, 3),
+    nutrients: Object.fromEntries([...keys].map((key) => [key, round(all((food) => food.nutrients[key] ?? 0), 3)]))
+  }
+}
+
 /** Energy by the general Atwater factors: 4 kcal per gram of protein and carbohydrate, 9 per gram of fat. */
 export const kcalFromMacros = (proteinG: number, fatG: number, carbsG: number): number => round(4 * proteinG + 9 * fatG + 4 * carbsG, 1)
 
@@ -214,6 +241,8 @@ export interface TargetInput {
   /** How fast to lose or gain, in percent of body weight per week. Ignored for `maintain`. */
   ratePercent: number
   proteinPerKg: number
+  /** The day's energy as it came out of the person's own diary and weight, in place of the estimate from activity. */
+  measuredKcal?: number | null | undefined
 }
 
 /** Resting energy expenditure in kcal per day, by Mifflin and St Jeor (1990). */
@@ -242,7 +271,7 @@ const clamp = (value: number, low: number, high: number): number => Math.min(hig
  */
 export function suggestTargets(input: TargetInput): SuggestedTargets {
   const resting = restingEnergy(input)
-  const maintenance = resting * ACTIVITY_FACTORS[input.activity]
+  const maintenance = input.measuredKcal ?? resting * ACTIVITY_FACTORS[input.activity]
   const rate = clamp(input.ratePercent, 0, MAX_RATE_PERCENT[input.goal])
   const perDay = ((rate / 100) * input.weightKg * KCAL_PER_KG) / 7
   const wanted = input.goal === 'lose' ? maintenance - perDay : input.goal === 'gain' ? maintenance + perDay : maintenance
@@ -261,6 +290,46 @@ export function suggestTargets(input: TargetInput): SuggestedTargets {
     restingKcal: Math.round(resting),
     maintenanceKcal: Math.round(maintenance),
     raisedToResting: wanted < resting
+  }
+}
+
+// ---- what the person's own numbers say --------------------------------------------------------
+
+/** How long back the energy a person really uses is worked out from, up to yesterday: today is not over. */
+export const EXPENDITURE_DAYS = 28
+const LEAST_DIARY_DAYS = 20
+const LEAST_WEIGHINGS = 6
+const LEAST_WEIGHING_SPAN = 21
+
+export interface Expenditure {
+  /** Energy used a day, to the nearest 50 kcal; null while there is too little to go by. */
+  kcal: number | null
+  diaryDays: number
+  weighings: number
+  /** Average energy written down a day. */
+  eatenKcal: number | null
+  /** Change of body weight per week over the same days. */
+  perWeekKg: number | null
+}
+
+/**
+ * The energy a person uses, from what they ate and what their weight did meanwhile: what was
+ * eaten and not found back as weight was used. It is only as good as the diary. Days without
+ * entries are taken to be like the others, and everything not written down makes it too low.
+ * `diary` and `weighings` hold the days before `today`, in order.
+ */
+export function measuredExpenditure(diary: readonly { date: string, kcal: number }[], weighings: readonly { date: string, value: number }[], pace: number | null): Expenditure {
+  const eaten = diary.length > 0 ? diary.reduce((sum, day) => sum + day.kcal, 0) / diary.length : null
+  const [first] = weighings
+  const last = weighings.at(-1)
+  const span = first && last ? (Date.parse(last.date) - Date.parse(first.date)) / 86_400_000 : 0
+  const enough = eaten !== null && pace !== null && diary.length >= LEAST_DIARY_DAYS && weighings.length >= LEAST_WEIGHINGS && span >= LEAST_WEIGHING_SPAN
+  return {
+    kcal: enough ? Math.round((eaten - (pace * KCAL_PER_KG) / 7) / 50) * 50 : null,
+    diaryDays: diary.length,
+    weighings: weighings.length,
+    eatenKcal: eaten === null ? null : Math.round(eaten),
+    perWeekKg: pace === null ? null : round(pace, 2)
   }
 }
 

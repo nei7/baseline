@@ -25,7 +25,7 @@ export const foods = pgTable(
     /** Catalogue: derived from the source and its key. Own: chosen by the client. */
     id: uuid().primaryKey(),
     userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
-    /** usda_foundation, usda_sr or custom. */
+    /** usda_foundation, usda_sr, custom or recipe. */
     source: text().notNull(),
     sourceId: text(),
     /** English for catalogue rows, the person's own words for theirs. */
@@ -57,6 +57,24 @@ export const foods = pgTable(
     updatedAt: updatedAt()
   },
   (table) => [unique('foods_source_source_id_unique').on(table.source, table.sourceId), index().on(table.userId)]
+)
+
+/** How a dish is made. Its values are kept in `foods` under the same id, so it is searched and logged like any food. */
+export const recipes = pgTable(
+  'recipes',
+  {
+    id: uuid()
+      .primaryKey()
+      .references(() => foods.id, { onDelete: 'cascade' }),
+    userId: owner(),
+    /** With the names as they were: an ingredient may be gone later. */
+    ingredients: jsonb().$type<{ foodId: string, name: string, grams: number }[]>().notNull(),
+    cookedG: doublePrecision(),
+    servings: integer().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [index().on(table.userId)]
 )
 
 /** What a person took of a food last time, and how often: the amount to offer, and what to list first. */

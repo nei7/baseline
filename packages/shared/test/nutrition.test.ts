@@ -6,7 +6,9 @@ import {
   NUTRIENT_UNITS,
   type TargetInput,
   ageOn,
+  dishPer100,
   kcalFromMacros,
+  measuredExpenditure,
   nutrientsOf,
   portionOf,
   restingEnergy,
@@ -124,5 +126,49 @@ describe('ageOn', () => {
     expect(ageOn('1996-12-16', '2026-12-16')).toBe(30)
     expect(ageOn('1996-02-29', '2026-02-28')).toBe(29)
     expect(ageOn('1996-02-29', '2026-03-01')).toBe(30)
+  })
+})
+
+describe('dishPer100', () => {
+  const oil: Macros & { nutrients: Record<string, number> } = { kcal: 900, proteinG: 0, fatG: 100, carbsG: 0, fiberG: null, sugarsG: null, satFatG: 14, saltG: null, nutrients: { vit_e: 14 } }
+  const dryRice = { ...rice, kcal: 360, nutrients: { fe: 1 } }
+
+  it('spreads what went in over the weight of the finished dish', () => {
+    // 100 g of rice and 10 g of oil, cooked up to 300 g.
+    const dish = dishPer100([{ per100: dryRice, grams: 100 }, { per100: oil, grams: 10 }], 300)
+    expect(dish.kcal).toBe(150)
+    expect(dish.fatG).toBeCloseTo((0.28 + 10) / 3, 2)
+    expect(dish.nutrients).toEqual({ fe: 0.333, vit_e: 0.467 })
+  })
+
+  it('keeps unknown what no ingredient knows', () => {
+    expect(dishPer100([{ per100: oil, grams: 10 }], 10)).toMatchObject({ fiberG: null, satFatG: 14 })
+    expect(dishPer100([{ per100: oil, grams: 50 }, { per100: dryRice, grams: 50 }], 100).fiberG).toBe(0.2)
+  })
+})
+
+describe('measuredExpenditure', () => {
+  const days = (count: number, kcal: number) => Array.from({ length: count }, (_, index) => ({ date: `2026-11-${String(index + 1).padStart(2, '0')}`, kcal }))
+  const weighings = [1, 5, 9, 13, 17, 21, 25].map((day) => ({ date: `2026-11-${String(day).padStart(2, '0')}`, value: 80 }))
+
+  it('adds what came off the body to what was eaten', () => {
+    expect(measuredExpenditure(days(25, 2000), weighings, 0).kcal).toBe(2000)
+    // Half a kilogram a week is 550 kcal a day.
+    expect(measuredExpenditure(days(25, 2000), weighings, -0.5)).toMatchObject({ kcal: 2550, eatenKcal: 2000, perWeekKg: -0.5 })
+    // A quarter gained a week is 275 kcal a day not used; rounded to fifty.
+    expect(measuredExpenditure(days(25, 3000), weighings, 0.25).kcal).toBe(2750)
+  })
+
+  it('says nothing from too little', () => {
+    expect(measuredExpenditure(days(19, 2000), weighings, 0)).toMatchObject({ kcal: null, diaryDays: 19 })
+    expect(measuredExpenditure(days(25, 2000), weighings.slice(0, 5), 0).kcal).toBeNull()
+    expect(measuredExpenditure(days(25, 2000), weighings, null).kcal).toBeNull()
+    expect(measuredExpenditure([], [], null)).toEqual({ kcal: null, diaryDays: 0, weighings: 0, eatenKcal: null, perWeekKg: null })
+  })
+
+  it('takes the place of the estimate from activity in the targets', () => {
+    const person: TargetInput = { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goal: 'maintain', ratePercent: 0, proteinPerKg: 1.8 }
+    expect(suggestTargets({ ...person, measuredKcal: 2700 })).toMatchObject({ kcal: 2700, maintenanceKcal: 2700 })
+    expect(suggestTargets({ ...person, measuredKcal: 1000 })).toMatchObject({ kcal: 1780, raisedToResting: true })
   })
 })

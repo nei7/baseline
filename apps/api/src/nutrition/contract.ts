@@ -7,7 +7,11 @@ import {
   FoodSchema,
   IdSchema,
   LocalDateSchema,
+  ExpenditureSchema,
   NutrientReportSchema,
+  RecipeInputSchema,
+  RecipeListSchema,
+  RecipeSchema,
   NutritionDaySchema,
   NutritionTargetsInputSchema,
   NutritionTargetsSchema,
@@ -108,6 +112,42 @@ export const getNutrientReportRoute = createRoute({
   summary: 'Average vitamins and minerals over the last days, next to reference values for adults',
   request: { query: z.object({ date: LocalDateSchema, days: z.enum(['7', '28']).optional() }) },
   responses: { 200: json(NutrientReportSchema, 'The averages over the days with a diary'), ...sessionProblems }
+})
+
+// ---- recipes ----------------------------------------------------------------------------------
+
+export const listRecipesRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/recipes',
+  operationId: 'listRecipes',
+  summary: 'The recipes of the person, by name',
+  responses: { 200: json(RecipeListSchema, 'Recipes with what a portion contains'), ...sessionProblems }
+})
+
+export const putRecipeRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/recipes/{id}',
+  operationId: 'putRecipe',
+  summary: 'Save a recipe; the dish becomes a food with the same id. Remove it as a food',
+  request: { params: z.object({ id: IdSchema }), body: jsonBody(RecipeInputSchema) },
+  responses: {
+    200: json(RecipeSchema, 'The recipe with what 100 g of the dish contain'),
+    404: problem('The id belongs to a food of somebody else'),
+    409: problem('The id belongs to a product'),
+    ...sessionProblems
+  }
+})
+
+export const getExpenditureRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/nutrition/expenditure',
+  operationId: 'getExpenditure',
+  summary: 'The energy the person uses a day, worked out from four weeks of their diary and weighings',
+  request: { query: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(ExpenditureSchema, 'The estimate, or how much is still missing for one'), ...sessionProblems }
 })
 
 // ---- targets ----------------------------------------------------------------------------------

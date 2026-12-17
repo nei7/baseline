@@ -288,3 +288,63 @@ describe('vitamins and minerals', () => {
     expect(Object.fromEntries(nutrients.map((nutrient) => [nutrient.key, nutrient.reference]))).toMatchObject({ fe: 11, vit_c: 110, zn: 11.7, b1: 0.84 })
   })
 })
+
+describe('recipes', () => {
+  type SavedRecipe = { id: string, servings: number, ingredients: { name: string }[], food: { id: string, source: string, kcal: number, servingG: number, nutrients: Record<string, number> } }
+  const find = async (who: Person, name: string) => ((await (await as(who).get(`/api/v1/foods?q=${encodeURIComponent(name)}`)).json()) as { items: { id: string, name: string, namePl: string | null, kcal: number, nutrients: Record<string, number> }[] }).items
+
+  it('become a food with the values of their ingredients, searched and logged like any other', async () => {
+    const person = await createPerson()
+    const [rice] = await find(person, 'ryż biały gotowany')
+    const [egg] = await find(person, 'jajko na twardo')
+    const id = newId()
+    const recipe = { name: 'Ryż z jajkiem', ingredients: [{ foodId: rice!.id, grams: 200 }, { foodId: egg!.id, grams: 100 }], cookedG: null, servings: 2 }
+    const saved = (await (await as(person).put(`/api/v1/recipes/${id}`, recipe)).json()) as SavedRecipe
+    expect(saved).toMatchObject({ id, servings: 2, ingredients: [{ name: 'Ryż biały, gotowany' }, { name: 'Jajko na twardo' }], food: { id, source: 'recipe', servingG: 150 } })
+    expect(saved.food.kcal).toBeCloseTo((2 * rice!.kcal + egg!.kcal) / 3, 0)
+    expect(saved.food.nutrients.b12).toBeGreaterThan(0)
+
+    expect((await find(person, 'ryz z jajkiem'))[0]).toMatchObject({ id })
+    const entry = (await (await as(person).put(`/api/v1/diary/${newId()}`, { kind: 'food', date: '2026-06-10', meal: 'lunch', foodId: id, grams: 150 })).json()) as { entry: { kcal: number } }
+    expect(entry.entry.kcal).toBeCloseTo(saved.food.kcal * 1.5, 0)
+
+    // Weighed after cooking, the same dish is denser; what was eaten before keeps its numbers.
+    const denser = (await (await as(person).put(`/api/v1/recipes/${id}`, { ...recipe, cookedG: 250 })).json()) as SavedRecipe
+    expect(denser.food.kcal).toBeGreaterThan(saved.food.kcal)
+    expect(await (await as(person).get('/api/v1/nutrition/days/2026-06-10')).json()).toMatchObject({ entries: [{ kcal: entry.entry.kcal }] })
+
+    await as(person).delete(`/api/v1/foods/${id}`)
+    expect(await (await as(person).get('/api/v1/recipes')).json()).toEqual({ items: [] })
+  })
+
+  it('refuse what cannot be cooked', async () => {
+    const person = await createPerson()
+    const [rice] = await find(person, 'ryż biały gotowany')
+    const id = newId()
+    const recipe = (foodId: string) => ({ name: 'Danie', ingredients: [{ foodId, grams: 100 }], cookedG: null, servings: 1 })
+    expect((await as(person).put(`/api/v1/recipes/${id}`, recipe(id))).status).toBe(422)
+    expect((await as(person).put(`/api/v1/recipes/${id}`, recipe(newId()))).status).toBe(422)
+    expect((await as(person).put(`/api/v1/recipes/${rice!.id}`, recipe(rice!.id))).status).toBe(404)
+    expect((await as(person).put(`/api/v1/recipes/${id}`, recipe(rice!.id))).status).toBe(200)
+    // Its numbers follow from the ingredients and are not typed over.
+    const label = { name: 'Danie', brand: null, kcal: 1, proteinG: 0, fatG: 0, carbsG: 0, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null }
+    expect((await as(person).put(`/api/v1/foods/${id}`, label)).status).toBe(409)
+    // Somebody else's product is no ingredient.
+    const other = await createPerson()
+    expect((await as(other).put(`/api/v1/recipes/${newId()}`, recipe(id))).status).toBe(422)
+    expect((await as(other).put(`/api/v1/recipes/${id}`, recipe(rice!.id))).status).toBe(404)
+  })
+})
+
+describe('the energy a person really uses', () => {
+  it('comes from four weeks of the diary and the scale, up to yesterday', async () => {
+    const person = await createPerson()
+    const TODAY = '2026-06-29'
+    const day = (back: number) => new Date(Date.parse(TODAY) - back * 86_400_000).toISOString().slice(0, 10)
+    expect(await (await as(person).get(`/api/v1/nutrition/expenditure?date=${TODAY}`)).json()).toEqual({ kcal: null, diaryDays: 0, weighings: 0, eatenKcal: null, perWeekKg: null })
+    for (let back = 0; back <= 24; back++) await as(person).put(`/api/v1/diary/${newId()}`, { kind: 'quick', date: day(back), meal: 'lunch', name: 'Dzień', kcal: back === 0 ? 100 : 2000, proteinG: null, fatG: null, carbsG: null })
+    for (const back of [25, 21, 17, 13, 9, 5, 1]) await as(person).put(`/api/v1/measurements/weight/${day(back)}`, { value: Math.round((80 + (back / 7) * 0.5) * 100) / 100 })
+    // Half a kilogram a week lighter: 550 kcal a day more than was eaten. Today, barely begun, is left out.
+    expect(await (await as(person).get(`/api/v1/nutrition/expenditure?date=${TODAY}`)).json()).toEqual({ kcal: 2550, diaryDays: 24, weighings: 7, eatenKcal: 2000, perWeekKg: -0.5 })
+  })
+})

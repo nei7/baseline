@@ -1,4 +1,4 @@
-import { NutrientReportSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
+import { ExpenditureSchema, NutrientReportSchema, RecipeListSchema, RecipeSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -8,16 +8,20 @@ import {
   NutritionTargetsStateSchema,
   type deleteDiaryEntryRoute,
   type deleteFoodRoute,
+  type getExpenditureRoute,
   type getFoodRoute,
   type getNutrientReportRoute,
   type getNutritionDayRoute,
   type getNutritionTargetsRoute,
   type putDiaryEntryRoute,
   type putFoodRoute,
+  type listRecipesRoute,
   type putNutritionTargetsRoute,
+  type putRecipeRoute,
   type searchFoodsRoute
 } from './contract'
 import { getNutrientReport } from './nutrients'
+import { getExpenditure, listRecipes, saveRecipe } from './recipes'
 import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
 
 export const searchFoodsHandler: RouteHandler<typeof searchFoodsRoute, AppEnv> = async (c) =>
@@ -59,3 +63,11 @@ export const getNutrientReportHandler: RouteHandler<typeof getNutrientReportRout
   const { date, days } = c.req.valid('query')
   return ok(c, NutrientReportSchema, await getNutrientReport(c.get('user').id, date, Number(days ?? 7)))
 }
+
+export const listRecipesHandler: RouteHandler<typeof listRecipesRoute, AppEnv> = async (c) => ok(c, RecipeListSchema, { items: await listRecipes(c.get('user').id) })
+
+export const putRecipeHandler: RouteHandler<typeof putRecipeRoute, AppEnv> = async (c) =>
+  ok(c, RecipeSchema, await saveRecipe(c.get('user').id, c.req.valid('param').id, c.req.valid('json')))
+
+export const getExpenditureHandler: RouteHandler<typeof getExpenditureRoute, AppEnv> = async (c) =>
+  ok(c, ExpenditureSchema, await getExpenditure(c.get('user').id, c.req.valid('query').date))

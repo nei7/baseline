@@ -71,6 +71,13 @@
       "when": 1797506662120,
       "tag": "0009_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797509196828,
+      "tag": "0010_recipes",
+      "breakpoints": true
     }
   ]
 }
