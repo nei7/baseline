@@ -56,6 +56,40 @@ class MoreMenu extends StatelessWidget {
   );
 }
 
+/// The round button that marks something as done, and takes that back.
+class RoundTick extends StatelessWidget {
+  const RoundTick({super.key, required this.on, required this.label, required this.onTap, this.off = false, this.icon, this.enabled = true});
+  final bool on;
+
+  /// Set aside on purpose: neither done nor waiting.
+  final bool off;
+  final IconData? icon;
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      label: label,
+      button: true,
+      toggled: on,
+      enabled: enabled,
+      child: Material(
+        color: on ? c.primary : (off ? c.elevated : Colors.transparent),
+        shape: CircleBorder(side: BorderSide(width: 2, color: on ? c.primary : (off ? c.border : c.accented))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.square(dimension: 44, child: on || off ? Icon(icon ?? LucideIcons.check, size: 20, color: on ? c.onPrimary : c.muted) : null),
+        ),
+      ),
+    );
+  }
+}
+
 /// A scale from one to five: five buttons in a row, with a word at each end. A second tap takes the answer back.
 class ScaleInput extends StatelessWidget {
   const ScaleInput({super.key, required this.label, required this.low, required this.high, required this.value, required this.onChanged});

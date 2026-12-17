@@ -7,6 +7,8 @@ import '../features/auth/onboarding_page.dart';
 import '../features/auth/register_page.dart';
 import '../features/habits/habit_pages.dart';
 import '../features/help/help_page.dart';
+import '../features/plan/calendar_page.dart';
+import '../features/plan/plan_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/today/today_page.dart';
 import '../widgets/basics.dart';
@@ -51,6 +53,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => NewHabitPage(templateId: state.uri.queryParameters['template']),
           ),
           GoRoute(path: '/habits/:id', builder: (_, state) => HabitPage(state.pathParameters['id']!)),
+          GoRoute(
+            path: '/plan',
+            pageBuilder: (_, _) => const NoTransitionPage(child: PlanPage()),
+          ),
+          GoRoute(path: '/plan/calendar', builder: (_, _) => const CalendarPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
           GoRoute(
             path: '/help',

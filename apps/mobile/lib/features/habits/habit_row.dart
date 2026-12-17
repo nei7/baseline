@@ -67,34 +67,13 @@ class HabitRow extends StatelessWidget {
 
     return Row(
       children: [
-        Semantics(
-          container: true,
+        RoundTick(
+          on: kept,
+          off: skipped,
           label: toggleLabel,
-          button: true,
-          toggled: kept,
           enabled: !automatic,
-          child: Material(
-            color: kept ? c.primary : (skipped ? c.elevated : Colors.transparent),
-            shape: CircleBorder(side: BorderSide(width: 2, color: kept ? c.primary : (skipped ? c.border : c.accented))),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: toggle,
-              child: SizedBox.square(
-                dimension: 44,
-                child: kept || skipped
-                    ? Icon(
-                        skipped
-                            ? LucideIcons.moon
-                            : log?.status == HabitLogStatus.minimal
-                            ? LucideIcons.feather
-                            : LucideIcons.check,
-                        size: 20,
-                        color: kept ? c.onPrimary : c.muted,
-                      )
-                    : null,
-              ),
-            ),
-          ),
+          icon: skipped ? LucideIcons.moon : (log?.status == HabitLogStatus.minimal ? LucideIcons.feather : null),
+          onTap: toggle,
         ),
         const SizedBox(width: 12),
         Expanded(

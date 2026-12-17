@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api/problem.dart';
 import '../app/theme.dart';
@@ -49,22 +50,32 @@ Future<T?> showSheet<T>(BuildContext context, {required String title, String? de
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
-  showDragHandle: true,
   constraints: const BoxConstraints(maxWidth: 640),
   builder: (context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
       child: Gaps(16, [
-        Column(
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(header: true, namesRoute: true, child: Text(title, style: context.strong.copyWith(fontSize: 18))),
-            if (description != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(description, style: context.smallMuted),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(header: true, namesRoute: true, child: Text(title, style: context.strong.copyWith(fontSize: 18))),
+                    if (description != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(description, style: context.smallMuted),
+                      ),
+                  ],
+                ),
               ),
+            ),
+            IconBtn(LucideIcons.x, label: t('common.close'), onPressed: () => Navigator.pop(context)),
           ],
         ),
         Builder(builder: builder),
