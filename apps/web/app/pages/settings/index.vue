@@ -35,6 +35,28 @@ const progress = useProgressStore()
 /** Shown when changes are still waiting to be sent: logging out would lose them. */
 const confirmingSignOut = ref(false)
 
+/** Nothing of this person stays on the device for whoever logs in next. */
+async function leaveNothing(userId: string | undefined) {
+  today.reset()
+  training.reset()
+  mind.reset()
+  nutrition.reset()
+  planner.reset()
+  assistant.reset()
+  progress.reset()
+  useRestTimer().stop()
+  if (userId) await deleteLocalDb(userId)
+  await navigateTo('/login', { replace: true })
+}
+
+/** The account is gone on the server; here goes what this device kept of it. */
+async function onDeleted() {
+  const userId = session.me?.user.id
+  session.forget()
+  await leaveNothing(userId)
+  toast.add({ title: t('account.delete.done'), icon: 'i-lucide-check' })
+}
+
 async function signOut(force = false) {
   if (!force && outbox.pending.value > 0 && !(await outbox.flush())) {
     confirmingSignOut.value = true
@@ -43,21 +65,11 @@ async function signOut(force = false) {
   confirmingSignOut.value = false
   signingOut.value = true
   try {
-    const userId = session.me?.user.id
     // Without a connection logging out fails anyway; with one, this browser stops getting reminders.
     await forgetThisDevice().catch(() => undefined)
+    const userId = session.me?.user.id
     await session.signOut()
-    // Nothing of this person stays on the device for whoever logs in next.
-    today.reset()
-    training.reset()
-    mind.reset()
-    nutrition.reset()
-    planner.reset()
-    assistant.reset()
-    progress.reset()
-    useRestTimer().stop()
-    if (userId) await deleteLocalDb(userId)
-    await navigateTo('/login', { replace: true })
+    await leaveNothing(userId)
   } catch (error) {
     toast.add({ title: t(error instanceof AuthError ? error.messageKey : 'errors.unknown'), color: 'error' })
   } finally {
@@ -164,6 +176,8 @@ const version = useRuntimeConfig().public.version
           class="mt-4"
         />
       </UCard>
+
+      <AccountCard @deleted="onDeleted" />
 
       <p class="text-center text-sm text-dimmed">
         {{ t('app.name') }} · {{ t('settings.version', { version }) }}

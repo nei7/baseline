@@ -16,6 +16,7 @@ const MESSAGE_KEYS: Record<string, string> = {
   INVITE_REQUIRED: 'auth.register.inviteRefused',
   USER_ALREADY_EXISTS: 'auth.register.emailTaken',
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'auth.register.emailTaken',
+  INVALID_PASSWORD: 'account.wrongPassword',
   PASSWORD_TOO_SHORT: 'auth.register.passwordTooShort',
   INVALID_EMAIL: 'errors.validation_error'
 }
@@ -44,5 +45,7 @@ async function post(path: string, body: unknown, headers: Record<string, string>
 export const authApi = {
   signIn: (email: string, password: string) => post('/sign-in/email', { email, password, rememberMe: true }),
   signUp: (input: { name: string, email: string, password: string }, inviteToken: string) => post('/sign-up/email', input, { 'X-Invite-Token': inviteToken }),
+  /** Every other device has to log in again. */
+  changePassword: (currentPassword: string, newPassword: string) => post('/change-password', { currentPassword, newPassword, revokeOtherSessions: true }),
   signOut: () => post('/sign-out', {})
 }

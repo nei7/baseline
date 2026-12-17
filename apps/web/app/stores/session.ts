@@ -68,6 +68,11 @@ export const useSessionStore = defineStore('session', () => {
     await load(true)
   }
 
+  /** Nobody is logged in any more, and the server knows it already. */
+  function forget() {
+    set(null)
+  }
+
   async function signOut() {
     await authApi.signOut()
     set(null)
@@ -77,5 +82,5 @@ export const useSessionStore = defineStore('session', () => {
     set(await unwrap(useApi().PUT('/api/v1/me/profile', { body: profile })))
   }
 
-  return { me, loaded, stale, load, signIn, signUp, signOut, saveProfile }
+  return { me, loaded, stale, load, signIn, signUp, signOut, forget, saveProfile }
 })

@@ -1304,6 +1304,27 @@
     "unsupported": "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie działają po dodaniu aplikacji do ekranu głównego.",
     "failed": "Powiadomienie nie poszło. Spróbuj ponownie za chwilę."
   },
+  "account": {
+    "title": "Twoje dane",
+    "lead": "Wszystko, co tu jest, należy do Ciebie. Możesz to zabrać albo usunąć.",
+    "export": "Pobierz kopię",
+    "wrongPassword": "To hasło się nie zgadza.",
+    "password": {
+      "change": "Zmień hasło",
+      "lead": "Na innych urządzeniach trzeba będzie zalogować się od nowa.",
+      "current": "Obecne hasło",
+      "next": "Nowe hasło",
+      "changed": "Hasło zmienione"
+    },
+    "delete": {
+      "open": "Usuń konto",
+      "title": "Usunąć konto?",
+      "body": "Zniknie wszystko: nawyki, treningi, posiłki, dziennik, plan i rozmowy. Tego nie da się cofnąć. Wcześniej możesz pobrać kopię.",
+      "password": "Wpisz hasło, żeby potwierdzić",
+      "confirm": "Usuń na zawsze",
+      "done": "Konto usunięte"
+    }
+  },
   "invites": {
     "title": "Zaproszenia",
     "hint": "Konto w Baseline można założyć tylko z zaproszenia. Link działa raz.",
