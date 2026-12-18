@@ -6,6 +6,7 @@ import type { ChartSeries } from '~/components/LineChart.vue'
 const { t, d } = useI18n()
 const toast = useToast()
 const store = useMindStore()
+const nights = useNightsStore()
 const outbox = useOutbox()
 
 useHead({ title: () => `${t('mind.title')} · ${t('app.name')}` })
@@ -13,10 +14,13 @@ useHead({ title: () => `${t('mind.title')} · ${t('app.name')}` })
 onMounted(() => {
   outbox.listen()
   void store.load()
+  void nights.load()
 })
 
 useEventListener(document, 'visibilitychange', () => {
-  if (document.visibilityState === 'visible') void store.load()
+  if (document.visibilityState !== 'visible') return
+  void store.load()
+  void nights.load()
 })
 
 watch(
@@ -29,6 +33,8 @@ const shortDate = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 
 const mood = computed<ChartSeries[]>(() => [
   { key: 'mood', label: t('mind.mood.series'), color: areaColor('mind'), mark: 'line', points: store.checkins.map(checkin => ({ date: checkin.date, value: checkin.mood })) }
 ])
+
+const lastNight = computed(() => nights.nights.at(-1) ?? null)
 
 /** The first words of an entry, for the list. */
 function preview(entry: JournalEntry): string {
@@ -127,6 +133,27 @@ function preview(entry: JournalEntry): string {
         <p class="mt-3 text-sm text-muted">
           {{ store.checkins.length >= 2 ? t('mind.mood.note') : t('mind.mood.empty') }}
         </p>
+      </UCard>
+
+      <UCard>
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="font-medium text-highlighted">
+              {{ t('nights.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-muted first-letter:uppercase">
+              {{ lastNight ? `${shortDate(lastNight.date)}: ${nightText('asleep', lastNight.asleepMin)}` : t('nights.about') }}
+            </p>
+          </div>
+          <UButton
+            to="/mind/sleep"
+            :label="t('nights.open')"
+            :aria-label="t('nights.openLabel')"
+            color="neutral"
+            variant="outline"
+            class="shrink-0"
+          />
+        </div>
       </UCard>
     </div>
   </div>

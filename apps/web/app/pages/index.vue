@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { isKept } from '@baseline/shared'
+import { isKept, sleepHoursOf } from '@baseline/shared'
 
 const { t, d } = useI18n()
 const toast = useToast()
 const session = useSessionStore()
 const store = useTodayStore()
+const nights = useNightsStore()
 const outbox = useOutbox()
 
 useHead({ title: () => `${t('today.title')} · ${t('app.name')}` })
@@ -34,11 +35,20 @@ const keptCount = computed(() => due.value.filter(item => isKept(item.log?.statu
 onMounted(() => {
   outbox.listen()
   void store.load()
+  void nights.load()
 })
 
 // Coming back to the app after a while, or after midnight: show the day as it is now.
 useEventListener(document, 'visibilitychange', () => {
-  if (document.visibilityState === 'visible') void store.load()
+  if (document.visibilityState !== 'visible') return
+  void store.load()
+  void nights.load()
+})
+
+/** What a strap measured last night, to fill in the check-in with. */
+const measuredSleep = computed(() => {
+  const night = day.value && nights.nightOf(day.value.date)
+  return night ? sleepHoursOf(night) : null
 })
 
 watch(
@@ -119,6 +129,7 @@ watch(
     <template v-if="day">
       <CheckinCard
         :checkin="day.checkin"
+        :measured-sleep="measuredSleep"
         @save="store.saveCheckin"
       />
 
@@ -198,6 +209,8 @@ watch(
           </div>
         </div>
       </UCard>
+
+      <NightTodayCard :date="day.date" />
 
       <PlanTodayCard :hard="hard" />
 

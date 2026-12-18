@@ -5,7 +5,11 @@ import type { Checkin, CheckinInput } from '@baseline/shared'
  * The daily check-in. One tap on a face saves the mood and that is enough; the rest (energy,
  * stress, sleep, a note) is optional and opens underneath.
  */
-const props = defineProps<{ checkin: Checkin | null }>()
+const props = defineProps<{
+  checkin: Checkin | null
+  /** Hours of sleep measured by a strap last night, offered until the person writes their own. */
+  measuredSleep: number | null
+}>()
 
 const emit = defineEmits<{ save: [input: CheckinInput] }>()
 
@@ -26,7 +30,7 @@ const form = reactive({
 function fill() {
   form.energy = props.checkin?.energy ?? null
   form.stress = props.checkin?.stress ?? null
-  form.sleepHours = formatDecimal(props.checkin?.sleepHours)
+  form.sleepHours = formatDecimal(props.checkin?.sleepHours ?? props.measuredSleep)
   form.sleepQuality = props.checkin?.sleepQuality ?? null
   form.note = props.checkin?.note ?? ''
 }
@@ -52,6 +56,11 @@ function openDetails() {
   editing.value = true
 }
 
+// The night may come from the server while the details are already open.
+watch(() => props.measuredSleep, (hours) => {
+  if (editing.value && form.sleepHours === '' && (props.checkin?.sleepHours ?? null) === null) form.sleepHours = formatDecimal(hours)
+})
+
 function saveDetails() {
   if (!props.checkin) return
   const hours = parseDecimal(form.sleepHours)
@@ -66,6 +75,9 @@ function saveDetails() {
   })
   editing.value = false
 }
+
+/** The hours in the field are those of the strap, and not a part of the check-in yet. */
+const sleepOffered = computed(() => props.measuredSleep !== null && (props.checkin?.sleepHours ?? null) === null && form.sleepHours === formatDecimal(props.measuredSleep))
 
 const sleepInvalid = computed(() => {
   const hours = parseDecimal(form.sleepHours)
@@ -136,6 +148,7 @@ const sleepInvalid = computed(() => {
       <UFormField
         :label="t('checkin.sleepHours')"
         :error="sleepInvalid ? t('checkin.sleepInvalid') : undefined"
+        :help="sleepOffered ? t('checkin.sleepMeasured') : undefined"
       >
         <UInput
           v-model="form.sleepHours"
