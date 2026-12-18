@@ -5,9 +5,11 @@ import 'dart:io';
 import 'package:baseline/api/api_client.dart';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/alarms.dart';
+import 'package:baseline/app/health.dart';
 import 'package:baseline/app/session.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/ids.dart';
+import 'package:baseline/domain/nights.dart';
 import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
@@ -53,6 +55,25 @@ class _MemorySecrets implements SecretStore {
   Future<void> write(String value) async => kept = value;
 }
 
+/// Health Connect with what the app of a strap left in it. Writing there takes another app with
+/// another permission, so the scenario has its own.
+class _Strap implements HealthStore {
+  _Strap(this.records);
+  final HealthRecords records;
+  bool _allowed = false;
+
+  @override
+  Future<bool> available() async => true;
+  @override
+  Future<bool> allowed() async => _allowed;
+  @override
+  Future<bool> ask() async => _allowed = true;
+  @override
+  Future<void> openSettings() async {}
+  @override
+  Future<HealthRecords> read(DateTime from, DateTime to) async => records;
+}
+
 final _network = _Network();
 
 /// Draws frames until [finder] shows up. A real phone and a real server take real time.
@@ -90,8 +111,8 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens the app as a person does: what is kept on the phone is [secrets] and the databases.
-Future<void> _open(WidgetTester tester, _MemorySecrets secrets, {Alarms alarms = const NoAlarms()}) async {
-  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server, alarms: alarms));
+Future<void> _open(WidgetTester tester, _MemorySecrets secrets, {Alarms alarms = const NoAlarms(), HealthStore health = const NoHealth()}) async {
+  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server, alarms: alarms, health: health));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -218,6 +239,64 @@ void main() {
     final ala = await _ala();
     final again = await ala.api.lookUpBarcode(barcode: '5902057001748');
     expect((again.outcome, again.food?.name, again.food?.lastGrams), (BarcodeOutcome.own, 'Kefir', 420));
+    await _kill(tester);
+  });
+
+  testWidgets('a night of a strap reaches the server once, and stands on the first screen', (tester) async {
+    _network.online = true;
+    final ala = await _ala();
+    final today = ala.today(DateTime.now());
+    final start = momentOf(addDays(today, -1), '22:40', zoneNamed(ala.timeZone)).add(const Duration(seconds: 17, milliseconds: 250));
+    var at = start;
+    StageSpan stage(SleepStage stage, int minutes) => (stage: stage, start: at, end: at = at.add(Duration(minutes: minutes)));
+    final stages = [
+      stage(SleepStage.light, 190),
+      stage(SleepStage.deep, 80),
+      stage(SleepStage.awake, 12),
+      stage(SleepStage.light, 60),
+      stage(SleepStage.rem, 90),
+    ];
+    Sample sample(double value) => Sample(source: 'test.strap', at: start.add(const Duration(hours: 3)), offset: const Duration(hours: 1), value: value);
+    final strap = _Strap(
+      HealthRecords(
+        sleep: [SleepSession(source: 'test.strap', start: start, end: at, offset: const Duration(hours: 1), modified: at, stages: stages)],
+        restingHr: [sample(52)],
+        hrv: [sample(64.2371)],
+        breaths: [sample(14.06)],
+        apps: const {'test.strap': 'Edge'},
+      ),
+    );
+
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets, health: strap);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _tap(tester, find.byTooltip(t('nav.settings')));
+    final row = find.text(t('health.here'));
+    await tester.scrollUntilVisible(row, 400, scrollable: find.byType(Scrollable).hitTestable().first);
+    await _tap(tester, row);
+    await _until(tester, find.text(t('health.found', {'app': 'Edge', 'days': 30}, 1)));
+
+    // The screen knows the night before the server does.
+    Future<List<Night>> saved() async => (await ala.api.listNights(from: today, to: today)).items;
+    final end = DateTime.now().add(const Duration(seconds: 20));
+    while ((await saved()).isEmpty && DateTime.now().isBefore(end)) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final night = (await saved()).single;
+    expect((night.asleepMin, night.deepMin, night.remMin, night.lightMin), (420, 80, 90, 250));
+    expect((night.restingHr, night.hrvMs, night.breathsPerMin, night.source), (52, 64.2, 14.1, 'test.strap'));
+
+    // Read again after the app is opened anew, it is the same night, and the server is not told twice.
+    await _kill(tester);
+    await _open(tester, secrets, health: strap);
+    await _until(tester, find.text('${t('nights.last')}: 7 h'));
+    await tester.pump(const Duration(seconds: 2));
+    expect((await saved()).single.updatedAt, night.updatedAt);
     await _kill(tester);
   });
 

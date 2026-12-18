@@ -14,6 +14,13 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
+    <!-- Nights measured by a strap or a watch, from Health Connect (HealthReader.kt). Asked for when
+         somebody switches them on in the settings. -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+    <uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
+
     <application
         android:label="Baseline"
         android:name="${applicationName}"
@@ -37,6 +44,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <!-- Why the app reads health data, for somebody who asks Android about it (WhyHealth.kt).
+             Without it Android refuses to ask for those permissions. -->
+        <activity
+            android:name=".WhyHealth"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:theme="@style/WhyHealth">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity>
 
@@ -72,8 +93,13 @@
             android:value="2" />
     </application>
 
-    <!-- What the app opens outside itself: the dialler for the help lines, and the browser for sources. -->
+    <!-- What the app opens outside itself: the dialler for the help lines, and the browser for sources.
+         And the apps that use Health Connect, to say by name which one a night comes from. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
             <data android:scheme="tel" />

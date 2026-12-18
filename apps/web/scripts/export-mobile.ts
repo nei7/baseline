@@ -16,6 +16,7 @@ import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSe
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
+import { NIGHT_METRICS, nightText, usualText } from '../app/utils/nights'
 import { formatDecimal, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
 import { polishPlural } from '../app/utils/plural'
@@ -38,7 +39,10 @@ const content = {
     frankenfield2005: shared.FRANKENFIELD_2005,
     foodData: shared.FOOD_DATA_SOURCE,
     openFoodFacts: shared.OPEN_FOOD_FACTS_SOURCE,
-    reference: shared.REFERENCE_SOURCE
+    reference: shared.REFERENCE_SOURCE,
+    miller2022: shared.MILLER_2022,
+    chinoy2021: shared.CHINOY_2021,
+    nunan2010: shared.NUNAN_2010
   },
   nutrientUnits: shared.NUTRIENT_UNITS
 }
@@ -309,12 +313,31 @@ for (const schedule of [{ type: 'daily' }, { type: 'weekdays', days: [1, 3, 7] }
 
 cases.exercises = [{ args: [], result: exercises }]
 
+// Nights of a strap. Asked last, so that the questions above stay as they are.
+for (const asleepMin of [0, 2, 3, 416, 417, 431, 450, 1440, ...times(10, () => int(120, 700))]) ask('sleepHoursOf', (minutes: number) => shared.sleepHoursOf({ asleepMin: minutes }), asleepMin)
+for (const count of [0, 8, 9, 10, 11, 12, 20, 28, 40]) {
+  // Newest first, with holes, and with a few nights from after the day that is asked about. Of the longest, some are of another app.
+  const nights = times(count, index => ({
+    date: shared.addDays(TODAY, 2 - index),
+    source: count > 20 && chance(0.3) ? 'another' : 'edge',
+    value: orNull(count > 12 ? 0.2 : 0, () => decimal(40, 90, 1))
+  }))
+  ask('usualRange', shared.usualRange, nights, { date: TODAY, source: 'edge' })
+}
+for (const metric of NIGHT_METRICS) {
+  for (const [low, high] of [[400.4, 485], [60, 60], [57.6, 71.2], [51.8, 52.3], [13.84, 14.5], [89.5, 119.6]] as const) {
+    ask('nightText', nightText, metric, low)
+    ask('usualText', usualText, metric, { low, high })
+  }
+}
+
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
   result: {
     PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
-    TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW
+    TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
+    NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS
   }
 }]
 

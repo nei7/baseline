@@ -17,6 +17,7 @@ import java.util.TimeZone
 class MainActivity : FlutterActivity() {
     /** Whoever waits for the person to answer whether the camera may be used. */
     private var cameraAnswer: MethodChannel.Result? = null
+    private var health: HealthReader? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -32,6 +33,9 @@ class MainActivity : FlutterActivity() {
             }
         }
         NowDart.app = now
+        val reader = HealthReader(this)
+        health = reader
+        MethodChannel(messenger, HealthReader.CHANNEL).setMethodCallHandler(reader::answer)
         // Dart knows the offset of the phone's time zone, and not its name ("Europe/Warsaw").
         MethodChannel(messenger, "baseline/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -53,6 +57,8 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         NowDart.app = null
+        health?.close()
+        health = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -79,6 +85,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == HealthReader.REQUEST) health?.answered()
         if (requestCode != CAMERA_REQUEST) return
         cameraAnswer?.success(cameraAllowed())
         cameraAnswer = null

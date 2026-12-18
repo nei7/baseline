@@ -14,6 +14,7 @@ import '../features/kitchen/recipe_pages.dart';
 import '../features/kitchen/shopping_page.dart';
 import '../features/mind/journal_pages.dart';
 import '../features/mind/mind_page.dart';
+import '../features/nights/sleep_page.dart';
 import '../features/nutrition/nutrients_page.dart';
 import '../features/nutrition/nutrition_page.dart';
 import '../features/nutrition/targets_page.dart';
@@ -126,6 +127,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/mind',
             pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: MindPage())),
           ),
+          GoRoute(path: '/mind/sleep', builder: (_, _) => const SleepPage()),
           GoRoute(
             path: '/mind/journal/new',
             onExit: (context, _) => mayLeave(context),

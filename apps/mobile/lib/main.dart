@@ -10,6 +10,7 @@ import 'api/api_client.dart';
 import 'app/alarms.dart';
 import 'app/app.dart';
 import 'app/camera.dart';
+import 'app/health.dart';
 import 'app/providers.dart';
 import 'app/session.dart';
 import 'domain/content.dart';
@@ -22,7 +23,16 @@ const _server = String.fromEnvironment('BASELINE_URL');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(await baseline(http.Client(), KeystoreSecrets(), LocalDb('baseline-device.db'), alarms: PhoneAlarms(), camera: const PhoneCamera()));
+  runApp(
+    await baseline(
+      http.Client(),
+      KeystoreSecrets(),
+      LocalDb('baseline-device.db'),
+      alarms: PhoneAlarms(),
+      camera: const PhoneCamera(),
+      health: const PhoneHealth(),
+    ),
+  );
 }
 
 /// Runs without a screen, when something was ticked off in the notification "now" and the app is
@@ -68,8 +78,9 @@ Future<Widget> baseline(
   String server = _server,
   Alarms alarms = const NoAlarms(),
   BarcodeCamera camera = const NoCamera(),
+  HealthStore health = const NoHealth(),
 }) async => ProviderScope(
-  overrides: await prepared(client, secrets, deviceDb, server: server, alarms: alarms, camera: camera),
+  overrides: await prepared(client, secrets, deviceDb, server: server, alarms: alarms, camera: camera, health: health),
   child: const BaselineApp(),
 );
 
@@ -81,6 +92,7 @@ Future<List<Override>> prepared(
   String server = _server,
   Alarms alarms = const NoAlarms(),
   BarcodeCamera camera = const NoCamera(),
+  HealthStore health = const NoHealth(),
 }) async {
   zones.initializeTimeZones();
   await initializeDateFormatting('pl');
@@ -95,5 +107,6 @@ Future<List<Override>> prepared(
     deviceProvider.overrideWith((_) => device),
     alarmsProvider.overrideWithValue(alarms),
     cameraProvider.overrideWithValue(camera),
+    healthProvider.overrideWithValue(health),
   ];
 }

@@ -55,6 +55,24 @@
     "done": "Zrobione",
     "locked": "Odblokuj telefon, żeby zobaczyć, co teraz."
   },
+  "health": {
+    "card": "Noce z opaski",
+    "lead": "Sen, tętno spoczynkowe, HRV i oddechy zmierzone przez opaskę lub zegarek. Ich aplikacje zapisują pomiary w Health Connect, czyli w jednym miejscu w Androidzie, a Baseline je stamtąd czyta.",
+    "here": "Czytaj na tym telefonie",
+    "privacy": "Baseline niczego tam nie zapisuje. Noce wysyła tylko na Twój serwer.",
+    "howTo": "Najpierw włącz zapisywanie do Health Connect w aplikacji opaski. W aplikacji Edge, która czyta opaski WHOOP bez abonamentu, jest to w Settings, Data, Health Connect.",
+    "unavailable": "Ten telefon tego nie potrafi. Potrzebny jest Android 14 lub nowszy.",
+    "none": "Nie ma tam jeszcze żadnej nocy z ostatnich {n} dni.",
+    "found": "{app}: {n} noc z ostatnich {days} dni | {app}: {n} noce z ostatnich {days} dni | {app}: {n} nocy z ostatnich {days} dni",
+    "source": "Z której aplikacji",
+    "denied": "Android nie pozwala czytać snu",
+    "deniedBody": "Możesz to zmienić w Health Connect, w uprawnieniach aplikacji Baseline.",
+    "settings": "Otwórz",
+    "unreadable": "Nie udało się odczytać nocy z tego telefonu"
+  },
+  "nights": {
+    "emptyBody": "Baseline czyta noce z aplikacji Twojej opaski. Włącz to w ustawieniach, w części „Noce z opaski”."
+  },
   "unsaved": {
     "title": "Wyjść bez zapisywania?",
     "body": "To, co tu jest wpisane, zniknie.",

@@ -5,13 +5,16 @@ import 'package:baseline/api/api_client.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/app.dart';
 import 'package:baseline/app/camera.dart';
+import 'package:baseline/app/health.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
 import 'package:baseline/domain/content.dart';
+import 'package:baseline/domain/nights.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -105,9 +108,44 @@ class FakeCamera implements BarcodeCamera {
   }
 }
 
+/// Health Connect with the nights the test puts in it.
+class FakeHealth implements HealthStore {
+  bool exists = true;
+
+  /// What the person answers when asked, and what Android lets the app do now.
+  bool agrees = true;
+  bool allows = false;
+  bool fails = false;
+  int asked = 0;
+  HealthRecords records = const HealthRecords();
+
+  /// Between which moments it was read, each time.
+  final List<(DateTime, DateTime)> reads = [];
+  int settingsOpened = 0;
+
+  @override
+  Future<bool> available() async => exists;
+  @override
+  Future<bool> allowed() async => allows;
+  @override
+  Future<bool> ask() async {
+    asked++;
+    return allows = agrees;
+  }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+  @override
+  Future<HealthRecords> read(DateTime from, DateTime to) async {
+    reads.add((from, to));
+    if (fails) throw PlatformException(code: 'unreadable');
+    return records;
+  }
+}
+
 /// A phone on which Ala is logged in, with nothing kept on it.
 class Phone {
-  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.container);
+  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.health, this.container);
 
   static Future<Phone> start(Map<String, Object?> answers) async {
     await LocalDb.deleteFor(ala.user.id);
@@ -121,17 +159,19 @@ class Phone {
     await session.signIn('https://baseline.example.com', 'ala@example.test', 'secret');
     final alarms = SpyAlarms();
     final camera = FakeCamera();
+    final health = FakeHealth();
     final settings = LocalDb.inMemory();
-    return Phone._(server, secrets, settings, alarms, camera, _containerFor(session, DeviceSettings(settings), alarms, camera));
+    return Phone._(server, secrets, settings, alarms, camera, health, _containerFor(session, DeviceSettings(settings), alarms, camera, health));
   }
 
-  static ProviderContainer _containerFor(Session session, DeviceSettings device, Alarms alarms, BarcodeCamera camera) => ProviderContainer(
+  static ProviderContainer _containerFor(Session session, DeviceSettings device, Alarms alarms, BarcodeCamera camera, HealthStore health) => ProviderContainer(
     overrides: [
       sessionProvider.overrideWith((_) => session),
       contentProvider.overrideWithValue(content),
       deviceProvider.overrideWith((_) => device),
       alarmsProvider.overrideWithValue(alarms),
       cameraProvider.overrideWithValue(camera),
+      healthProvider.overrideWithValue(health),
     ],
   );
 
@@ -140,6 +180,7 @@ class Phone {
   final LocalDb _settings;
   final SpyAlarms alarms;
   final FakeCamera camera;
+  final FakeHealth health;
   ProviderContainer container;
 
   /// Closes the app as Android does it, and opens it again: what was only in memory is gone.
@@ -149,7 +190,7 @@ class Phone {
     await session.restore();
     final device = DeviceSettings(_settings);
     await device.load();
-    container = _containerFor(session, device, alarms, camera);
+    container = _containerFor(session, device, alarms, camera, health);
   }
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());

@@ -7,10 +7,12 @@ import '../../api/schema.g.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../domain/nights.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/line_chart.dart';
+import '../nights/nights_store.dart';
 import '../today/sync_notice.dart';
 import 'mind_store.dart';
 
@@ -26,7 +28,7 @@ class MindPage extends ConsumerStatefulWidget {
 
 class _MindPageState extends ConsumerState<MindPage> with Reloading {
   @override
-  Future<void> load() => ref.read(mindProvider).load();
+  Future<void> load() => (ref.read(mindProvider).load(), ref.read(nightsProvider).load()).wait;
 
   /// The first words of an entry, for the list.
   String _preview(JournalEntry entry) => [entry.title ?? '', entry.body, ...entry.answers.values].firstWhere((text) => text.isNotEmpty, orElse: () => '');
@@ -35,6 +37,7 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
   Widget build(BuildContext context) {
     final store = ref.watch(mindProvider);
     final content = ref.watch(contentProvider);
+    final lastNight = ref.watch(nightsProvider).nights.lastOrNull;
     return PageBody(
       title: t('mind.title'),
       description: t('mind.lead'),
@@ -105,6 +108,21 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
               ),
             Text(t(store.checkins.length >= 2 ? 'mind.mood.note' : 'mind.mood.empty'), style: context.smallMuted),
           ]),
+        ),
+        AppCard(
+          child: Heading(
+            t('nights.title'),
+            hint: lastNight == null
+                ? t('nights.about')
+                : '${capitalised(weekdayDayMonthShort(lastNight.date))}: ${nightText(NightMetric.asleep, lastNight.asleepMin.toDouble())}',
+            trailing: Btn(
+              t('nights.open'),
+              semanticLabel: t('nights.openLabel'),
+              look: Look.outline,
+              tone: Tone.neutral,
+              onPressed: () => context.push('/mind/sleep'),
+            ),
+          ),
         ),
       ],
     );

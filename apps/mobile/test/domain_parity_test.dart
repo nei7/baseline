@@ -15,6 +15,7 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
+import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/nutrition.dart';
 import 'package:baseline/domain/planner.dart';
 import 'package:baseline/domain/progress.dart';
@@ -37,6 +38,8 @@ PerformedSet performed(Json json) => PerformedSet(
   completed: json['completed'] as bool,
 );
 DoneSession session(Json json) => DoneSession(workoutId: json['workoutId'] as String, date: json['date'] as String, sets: list(json['sets'], performed));
+UsualRange usual(Object? value) => (low: number((value! as Json)['low'])!, high: number((value as Json)['high'])!);
+Json least((double, double) range) => {'min': range.$1, 'max': range.$2};
 Json suggestion(Suggestion value) => {'weightKg': value.weightKg, 'reps': value.reps, 'reason': value.reason.wire};
 List<String> itemIds(List<PlannerItem> items) => [for (final item in items) item.id];
 String Function() countedIds() {
@@ -255,6 +258,18 @@ void main() {
         {'id': key, ...value.toJson()},
     ],
     'dayStep': (a) => dayStep(a[0] as int),
+    'sleepHoursOf': (a) => sleepHoursOf(a[0] as int),
+    'usualRange': (a) {
+      final night = a[1] as Json;
+      final range = usualRange(
+        list(a[0], (json) => (date: json['date'] as String, source: json['source'] as String, value: number(json['value']))),
+        date: night['date'] as String,
+        source: night['source'] as String,
+      );
+      return range == null ? null : {'low': range.low, 'high': range.high};
+    },
+    'nightText': (a) => nightText(NightMetric.values.byName(a[0] as String), number(a[1])!),
+    'usualText': (a) => usualText(NightMetric.values.byName(a[0] as String), usual(a[1])),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,
@@ -271,6 +286,10 @@ void main() {
       'AISLES': [for (final aisle in Aisle.values) aisle.name],
       'DEFAULT_REST_SEC': defaultRestSec,
       'DEFAULT_ALLOW': defaultAllow.toJson(),
+      'NIGHT_RANGES': {'restingHr': least(restingHrRange), 'hrvMs': least(hrvRange), 'breathsPerMin': least(breathsRange)},
+      'MAX_NIGHT_MINUTES': maxNightMinutes,
+      'USUAL_WINDOW_DAYS': usualWindowDays,
+      'USUAL_MIN_NIGHTS': usualMinNights,
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

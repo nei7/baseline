@@ -12,6 +12,7 @@ import '../../offline/local_db.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/overlays.dart';
+import '../nights/nights_card.dart';
 import '../reminders/now_card.dart';
 import '../reminders/reminders_card.dart';
 import 'account_card.dart';
@@ -92,6 +93,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
         const NowCard(),
         const RemindersCard(),
+        const NightsCard(),
         const InvitesCard(),
         AppCard(
           child: Gaps(12, [
@@ -132,6 +134,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 Future<void> leaveNothing(String? userId, DeviceSettings device) async {
   await device.setReminders(on: false);
   await device.setNow(on: false);
+  await device.setHealth(on: false);
   // The stores of the person go away with them; a moment for the last of them to let go of the database.
   await Future<void>.delayed(const Duration(milliseconds: 50));
   if (userId != null) await LocalDb.deleteFor(userId);

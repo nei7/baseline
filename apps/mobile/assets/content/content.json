@@ -1285,6 +1285,18 @@
     "reference": {
       "citation": "EFSA (European Food Safety Authority) (2017). Dietary reference values for nutrients: Summary report. EFSA supporting publication 2017:e15121.",
       "url": "https://doi.org/10.2903/sp.efsa.2017.e15121"
+    },
+    "miller2022": {
+      "citation": "Miller D.J., Sargent C., Roach G.D. (2022). A Validation of Six Wearable Devices for Estimating Sleep, Heart Rate and Heart Rate Variability in Healthy Adults. Sensors 22(16):6317.",
+      "url": "https://doi.org/10.3390/s22166317"
+    },
+    "chinoy2021": {
+      "citation": "Chinoy E.D., Cuellar J.A., Huwa K.E., Jameson J.T., Watson C.H., Bessman S.C., Hirsch D.A., Cooper A.D., Drummond S.P.A., Markwald R.R. (2021). Performance of seven consumer sleep-tracking devices compared with polysomnography. Sleep 44(5):zsaa291.",
+      "url": "https://doi.org/10.1093/sleep/zsaa291"
+    },
+    "nunan2010": {
+      "citation": "Nunan D., Sandercock G.R.H., Brodie D.A. (2010). A quantitative systematic review of normal values for short-term heart rate variability in healthy adults. Pacing and Clinical Electrophysiology 33(11):1407–1417.",
+      "url": "https://doi.org/10.1111/j.1540-8159.2010.02841.x"
     }
   },
   "nutrientUnits": {

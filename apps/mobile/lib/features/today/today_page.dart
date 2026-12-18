@@ -8,10 +8,13 @@ import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/habits.dart';
+import '../../domain/nights.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../habits/habit_row.dart';
+import '../nights/nights_store.dart';
+import '../nights/sleep_page.dart';
 import '../nutrition/macro_meters.dart';
 import '../plan/plan_today_card.dart';
 import '../progress/level_card.dart';
@@ -29,13 +32,14 @@ class TodayPage extends ConsumerStatefulWidget {
 
 class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
   @override
-  Future<void> load() => ref.read(todayProvider).load();
+  Future<void> load() => (ref.read(todayProvider).load(), ref.read(nightsProvider).load()).wait;
 
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(todayProvider);
     final session = ref.watch(sessionProvider);
     final day = store.day;
+    final night = day == null ? null : ref.watch(nightsProvider).nightOf(day.date);
     final hard = day?.mode == DayMode.hard;
     final hour = DateTime.now().hour;
     final greeting = hour < 5
@@ -78,8 +82,9 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
         if (hard) Notice(t('today.hardTitle'), body: t('today.hardBody'), icon: LucideIcons.feather, tone: Tone.primary),
         const SyncNotice(),
         if (day != null) ...[
-          CheckinCard(checkin: day.checkin, onSave: store.saveCheckin),
+          CheckinCard(checkin: day.checkin, measuredSleep: night == null ? null : sleepHoursOf(night.asleepMin), onSave: store.saveCheckin),
           _HabitsCard(day, hard: hard),
+          NightTodayCard(day.date),
           PlanTodayCard(hard: hard),
           const TrainingTodayCard(),
           const NutritionTodayCard(),
