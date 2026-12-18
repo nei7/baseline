@@ -290,6 +290,7 @@ void main() {
       'MAX_NIGHT_MINUTES': maxNightMinutes,
       'USUAL_WINDOW_DAYS': usualWindowDays,
       'USUAL_MIN_NIGHTS': usualMinNights,
+      'COUNTED_HERE': countedHerePrefix,
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

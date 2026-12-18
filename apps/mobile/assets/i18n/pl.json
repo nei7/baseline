@@ -1307,11 +1307,12 @@
     "weeks": "Ostatnie tygodnie",
     "chartEmpty": "Wykres pojawi się po dwóch nocach.",
     "emptyTitle": "Nie ma tu jeszcze żadnej nocy",
-    "emptyBody": "Baseline na Androidzie czyta noce z aplikacji Twojej opaski. Włącz to w telefonie: Ustawienia, „Noce z opaski”. Wszystko inne podłączysz kluczem, tutaj w Ustawieniach.",
+    "emptyBody": "Baseline na Androidzie sam czyta opaskę WHOOP 5.0 przez Bluetooth, a noce z innych opasek z ich aplikacji. Włącz to w telefonie, w Ustawieniach. Wszystko inne podłączysz kluczem, tutaj w Ustawieniach.",
     "evidence": {
       "title": "Na ile ufać tym liczbom",
       "sleep": "W badaniach zdrowych dorosłych takie urządzenia dobrze wykrywały sen, a gorzej to, że ktoś leży i nie śpi.",
       "stages": "Fazy snu są najmniej pewne. W jednym badaniu sześć urządzeń zgadzało się z pomiarem w laboratorium przez 50–65% czasu. Zespół, który je zrobił, dostaje wsparcie od firmy WHOOP; firma nie brała w nim udziału.",
+      "own": "Noce z opaski, z którą telefon łączy się sam przez Bluetooth, liczy Baseline. Sen to dla niego czas, gdy nadgarstek długo się nie obraca. U 22 zdrowych osób tak wyliczona długość nocy różniła się od pomiaru w laboratorium średnio o 38 minut, w jedną lub drugą stronę. Na opasce WHOOP nikt tego nie sprawdził, a leżenie bez ruchu liczy się jak sen. Faz snu Baseline nie zgaduje.",
       "hrv": "HRV mocno różni się między zdrowymi ludźmi. Dlatego porównuj je ze swoimi nocami, a nie z cudzymi.",
       "limits": "Te badania sprawdzały konkretne, starsze urządzenia. Twoja opaska i jej aplikacja mogą mierzyć inaczej. Traktuj liczby jako przybliżenie, a nie wynik badania lekarskiego."
     }
@@ -1319,7 +1320,7 @@
   "trackers": {
     "title": "Opaski i zegarki",
     "lead": "Skąd biorą się Twoje noce.",
-    "empty": "Jeszcze nic tu nie wysyła nocy. Baseline na Androidzie sam czyta je z aplikacji opaski: włącz to w telefonie, w Ustawieniach, „Noce z opaski”. Wszystko inne podłączysz kluczem.",
+    "empty": "Jeszcze nic tu nie wysyła nocy. Baseline na Androidzie sam czyta opaskę WHOOP 5.0 przez Bluetooth, a noce z innych opasek z ich aplikacji: włącz to w telefonie, w Ustawieniach. Wszystko inne podłączysz kluczem.",
     "nights": "{n} noc | {n} noce | {n} nocy",
     "synced": "ostatnio {when}",
     "never": "jeszcze nic nie przyszło",
@@ -1354,7 +1355,7 @@
       "open": "Usuń: {name}",
       "title": "Usunąć „{name}”?",
       "lead": "Znikną też wszystkie noce z tego urządzenia, a jego klucz przestanie działać.",
-      "leadPhone": "Znikną też wszystkie noce z tej aplikacji. Jeśli telefon nadal je czyta, wyśle je ponownie. Wtedy usuń je w telefonie: Ustawienia, „Noce z opaski”.",
+      "leadPhone": "Znikną też wszystkie noce z tego urządzenia. Jeśli telefon nadal je czyta, wyśle je ponownie. Wtedy usuń je w telefonie, w Ustawieniach.",
       "submit": "Usuń",
       "done": "Usunięto"
     }

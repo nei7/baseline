@@ -3394,7 +3394,7 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
           },
           "name": {
             "type": "string",
@@ -3520,7 +3520,7 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
           },
           "name": {
             "type": "string",
@@ -3588,7 +3588,7 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
           }
         },
         "required": [
@@ -3601,7 +3601,7 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
           }
         },
         "required": [
@@ -10391,10 +10391,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-              "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
             },
             "required": true,
-            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else",
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else",
             "name": "id",
             "in": "path"
           }
@@ -10552,10 +10552,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-              "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
             },
             "required": true,
-            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else",
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else",
             "name": "id",
             "in": "path"
           }

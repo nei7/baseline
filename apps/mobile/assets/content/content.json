@@ -1297,6 +1297,14 @@
     "nunan2010": {
       "citation": "Nunan D., Sandercock G.R.H., Brodie D.A. (2010). A quantitative systematic review of normal values for short-term heart rate variability in healthy adults. Pacing and Clinical Electrophysiology 33(11):1407–1417.",
       "url": "https://doi.org/10.1111/j.1540-8159.2010.02841.x"
+    },
+    "vanHees2018": {
+      "citation": "van Hees V.T., Sabia S., Jones S.E., Wood A.R., Anderson K.N., Kivimäki M., Frayling T.M., Pack A.I., Bucan M., Trenell M.I., Mazzotti D.R., Gehrman P.R., Singh-Manoux B.A., Weedon M.N. (2018). Estimating sleep parameters using an accelerometer without sleep diary. Scientific Reports 8:12975.",
+      "url": "https://doi.org/10.1038/s41598-018-31266-z"
+    },
+    "vanHees2015": {
+      "citation": "van Hees V.T., Sabia S., Anderson K.N., Denton S.J., Oliver J., Catt M., Abell J.G., Kivimäki M., Trenell M.I., Singh-Manoux A. (2015). A Novel, Open Access Method to Assess Sleep Duration Using a Wrist-Worn Accelerometer. PLoS ONE 10(11):e0142533.",
+      "url": "https://doi.org/10.1371/journal.pone.0142533"
     }
   },
   "nutrientUnits": {

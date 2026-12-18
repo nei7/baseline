@@ -9,13 +9,13 @@ import { InstantSchema, LocalDateSchema, orNull } from './common'
 // ---- what measures them -----------------------------------------------------------------------
 
 /**
- * A tracker is whatever measures nights: the app of a strap, which the phone reads, or a program
- * that sends them by itself with a key.
+ * A tracker is whatever measures nights: a strap the phone reads over Bluetooth, the app of another
+ * one, which leaves them on the phone, or a program that sends them by itself with a key.
  */
 export const TrackerIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/, 'Expected letters, digits, dots, dashes and underscores')
-  .describe('Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else')
+  .describe('Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else')
 
 const trackerName = z.string().trim().min(1).max(120).describe('What the person calls it')
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHINOY_2021, MILLER_2022, NUNAN_2010, USUAL_MIN_NIGHTS, sleepHoursOf } from '@baseline/shared'
+import { CHINOY_2021, MILLER_2022, NUNAN_2010, USUAL_MIN_NIGHTS, VAN_HEES_2015, VAN_HEES_2018, countedHere, sleepHoursOf } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
 /**
@@ -56,7 +56,10 @@ const clock = (moment: string) => d(new Date(moment), { hour: '2-digit', minute:
 // ---- the last weeks -----------------------------------------------------------------------------
 
 const metric = ref<NightMetric>('asleep')
-const tabs = computed(() => NIGHT_METRICS.map(value => ({ label: t(`nights.short.${value}`), value })))
+/** Without what nothing here measures. */
+const tabs = computed(() =>
+  NIGHT_METRICS.filter(value => store.nights.some(item => nightValue(item, value) !== null)).map(value => ({ label: t(`nights.short.${value}`), value }))
+)
 const points = computed(() =>
   store.nights.flatMap((item) => {
     const value = metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value)
@@ -65,7 +68,9 @@ const points = computed(() =>
 )
 const series = computed<ChartSeries[]>(() => [{ key: metric.value, label: t(`nights.metrics.${metric.value}`), color: areaColor('mind'), mark: 'line', points: points.value }])
 
-const sources = [MILLER_2022, CHINOY_2021, NUNAN_2010]
+/** Whether some of the nights were worked out by the Android app, from a strap it reads by itself. */
+const own = computed(() => store.nights.some(item => countedHere(item.tracker)))
+const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.value ? [VAN_HEES_2018, VAN_HEES_2015] : [])])
 </script>
 
 <template>
@@ -234,6 +239,9 @@ const sources = [MILLER_2022, CHINOY_2021, NUNAN_2010]
           <div class="mt-3 grid gap-2">
             <p>{{ t('nights.evidence.sleep') }}</p>
             <p>{{ t('nights.evidence.stages') }}</p>
+            <p v-if="own">
+              {{ t('nights.evidence.own') }}
+            </p>
             <p>{{ t('nights.evidence.hrv') }}</p>
             <p>{{ t('nights.evidence.limits') }}</p>
             <ul class="grid gap-1">

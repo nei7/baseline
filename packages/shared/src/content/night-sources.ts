@@ -25,6 +25,24 @@ export const CHINOY_2021: Source = {
   url: 'https://doi.org/10.1093/sleep/zsaa291'
 }
 
+/**
+ * How the Android app works out a night of the strap it reads by itself: from how long the wrist
+ * keeps its angle (apps/mobile/lib/domain/strap_sleep.dart). Against polysomnography in 22 healthy
+ * good sleepers the length of the night was off by 37.7 minutes on average, either way, and by 2
+ * minutes (95% CI −24 to 27) when the errors were let to cancel out. The study used research
+ * devices; nobody has tried the method on this strap.
+ */
+export const VAN_HEES_2018: Source = {
+  citation: 'van Hees V.T., Sabia S., Jones S.E., Wood A.R., Anderson K.N., Kivimäki M., Frayling T.M., Pack A.I., Bucan M., Trenell M.I., Mazzotti D.R., Gehrman P.R., Singh-Manoux B.A., Weedon M.N. (2018). Estimating sleep parameters using an accelerometer without sleep diary. Scientific Reports 8:12975.',
+  url: 'https://doi.org/10.1038/s41598-018-31266-z'
+}
+
+/** The rule for being asleep within it: the angle of the arm does not change by more than 5° for 5 minutes or longer. */
+export const VAN_HEES_2015: Source = {
+  citation: 'van Hees V.T., Sabia S., Anderson K.N., Denton S.J., Oliver J., Catt M., Abell J.G., Kivimäki M., Trenell M.I., Singh-Manoux A. (2015). A Novel, Open Access Method to Assess Sleep Duration Using a Wrist-Worn Accelerometer. PLoS ONE 10(11):e0142533.',
+  url: 'https://doi.org/10.1371/journal.pone.0142533'
+}
+
 /** 44 studies, 21,438 healthy people: heart rate variability differs a lot from person to person. */
 export const NUNAN_2010: Source = {
   citation: 'Nunan D., Sandercock G.R.H., Brodie D.A. (2010). A quantitative systematic review of normal values for short-term heart rate variability in healthy adults. Pacing and Clinical Electrophysiology 33(11):1407–1417.',

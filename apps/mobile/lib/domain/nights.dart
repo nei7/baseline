@@ -21,6 +21,11 @@ const maxNightMinutes = 24 * 60;
 const usualWindowDays = 28;
 const usualMinNights = 10;
 
+/// The nights of a strap this app reads by itself, over Bluetooth, are worked out here too. The ids
+/// of such trackers begin with this, so that a screen can say whose work the numbers are.
+const countedHerePrefix = 'baseline.strap.';
+bool countedHere(String tracker) => tracker.startsWith(countedHerePrefix);
+
 /// Sleep in hours with one decimal place, the way it is shown and typed in the check-in.
 double sleepHoursOf(int asleepMin) => jsRound(asleepMin / 6) / 10;
 

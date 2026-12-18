@@ -19,6 +19,13 @@ export const USUAL_WINDOW_DAYS = 28
 export const USUAL_MIN_NIGHTS = 10
 
 /**
+ * The nights of a strap the Android app reads by itself, over Bluetooth, are worked out by the app
+ * too. The ids of such trackers begin with this, so that a screen can say whose work the numbers are.
+ */
+export const COUNTED_HERE = 'baseline.strap.'
+export const countedHere = (tracker: string): boolean => tracker.startsWith(COUNTED_HERE)
+
+/**
  * Sleep in hours with one decimal place, the way it is shown and typed in the check-in. Habits
  * kept by sleep go by the same number, so "7 h" on the screen is never too little for "at least 7".
  */

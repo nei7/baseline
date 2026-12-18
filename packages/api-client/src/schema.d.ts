@@ -1784,7 +1784,7 @@ export interface components {
             nights: components["schemas"]["NightInput"][];
         };
         TrackerInput: {
-            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
             id: string;
             /** @description What the person calls it */
             name: string;
@@ -1833,7 +1833,7 @@ export interface components {
             items: components["schemas"]["Tracker"][];
         };
         Tracker: {
-            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
             id: string;
             /** @description What the person calls it */
             name: string;
@@ -1853,11 +1853,11 @@ export interface components {
             key: string;
         };
         TrackerChoice: {
-            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
             id: string;
         };
         TrackerRemoved: {
-            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
             id: string;
         };
         JournalEntryList: {
@@ -5012,7 +5012,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
                 id: string;
             };
             cookie?: never;
@@ -5131,7 +5131,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
                 id: string;
             };
             cookie?: never;
