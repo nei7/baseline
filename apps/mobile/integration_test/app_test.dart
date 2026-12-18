@@ -1,5 +1,6 @@
 // The scenarios on an emulator, against a real API (apps/api/scripts/e2e-server.ts): a throwaway
 // database, one account and a stand-in for Claude. Run them with `pnpm mobile:e2e`.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:baseline/api/api_client.dart';
@@ -30,17 +31,31 @@ const _password = 'correct horse battery staple';
 /// Every connection the app opens goes through here: it is written down, and refused while the
 /// phone is "offline", as it would be with no signal.
 class _Network extends HttpOverrides {
-  bool online = true;
   final Set<String> reached = {};
+  final List<Socket> _sockets = [];
+
+  bool get online => _online;
+  bool _online = true;
+
+  /// Losing the signal breaks the open connections too. An answer that still came through would
+  /// tell the app that the signal is back, and a change could leave the phone after all.
+  set online(bool value) {
+    _online = value;
+    if (value) return;
+    for (final socket in _sockets) {
+      socket.destroy();
+    }
+    _sockets.clear();
+  }
 
   @override
   HttpClient createHttpClient(SecurityContext? context) => super.createHttpClient(context)
-    // A connection kept open would outlive the signal: each request opens its own.
-    ..idleTimeout = const Duration(milliseconds: 1)
-    ..connectionFactory = (uri, proxyHost, proxyPort) {
+    ..connectionFactory = (uri, proxyHost, proxyPort) async {
       reached.add('${uri.host}:${uri.port}');
-      if (!online) return Future.error(const SocketException('No connection (the test is offline)'));
-      return uri.scheme == 'https' ? SecureSocket.startConnect(uri.host, uri.port) : Socket.startConnect(uri.host, uri.port);
+      if (!online) throw const SocketException('No connection (the test is offline)');
+      final connecting = await (uri.scheme == 'https' ? SecureSocket.startConnect(uri.host, uri.port) : Socket.startConnect(uri.host, uri.port));
+      unawaited(connecting.socket.then((socket) => online ? _sockets.add(socket) : socket.destroy(), onError: (_) {}));
+      return connecting;
     };
 
   /// For the test's own look at the server, which has a signal whatever the phone has.
