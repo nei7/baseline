@@ -27,6 +27,11 @@ class OutboxQueue extends Store {
   int pending = 0;
   int dead = 0;
 
+  /// Whether the changes have been waiting long enough to tell the person. With a connection each one
+  /// is sent in a moment, and a notice that comes and goes makes the whole screen jump.
+  bool held = false;
+  Timer? _patience;
+
   Future<void> _start() async {
     _show(await _outbox.counts());
     if (pending > 0) await flush();
@@ -42,9 +47,20 @@ class OutboxQueue extends Store {
   }
 
   void _show(Waiting counts) {
+    if (isGone) return;
     if (counts.pending == pending && counts.dead == dead) return;
     pending = counts.pending;
     dead = counts.dead;
+    if (pending == 0) {
+      _patience?.cancel();
+      _patience = null;
+      held = false;
+    } else {
+      _patience ??= Timer(const Duration(seconds: 1), () {
+        held = true;
+        changed();
+      });
+    }
     changed();
   }
 
@@ -77,6 +93,7 @@ class OutboxQueue extends Store {
   @override
   void dispose() {
     _timer.cancel();
+    _patience?.cancel();
     super.dispose();
   }
 }
