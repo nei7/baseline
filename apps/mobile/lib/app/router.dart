@@ -34,6 +34,7 @@ import '../widgets/basics.dart';
 import 'providers.dart';
 import 'session.dart';
 import 'shell.dart';
+import 'transitions.dart';
 import 'unsaved.dart';
 
 final _root = GlobalKey<NavigatorState>();
@@ -71,7 +72,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/',
-            pageBuilder: (_, _) => const NoTransitionPage(child: TodayPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: TodayPage())),
           ),
           GoRoute(path: '/habits', builder: (_, _) => const HabitsPage()),
           GoRoute(path: '/habits/library', builder: (_, _) => const HabitLibraryPage()),
@@ -82,12 +83,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/habits/:id', builder: (_, state) => HabitPage(state.pathParameters['id']!)),
           GoRoute(
             path: '/plan',
-            pageBuilder: (_, _) => const NoTransitionPage(child: PlanPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: PlanPage())),
           ),
           GoRoute(path: '/plan/calendar', builder: (_, _) => const CalendarPage()),
           GoRoute(
             path: '/training',
-            pageBuilder: (_, _) => const NoTransitionPage(child: TrainingPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: TrainingPage())),
           ),
           GoRoute(path: '/training/workout/:id', builder: (_, state) => WorkoutPage(state.pathParameters['id']!)),
           GoRoute(path: '/training/programs', builder: (_, _) => const ProgramsPage()),
@@ -102,7 +103,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/training/body', builder: (_, _) => const BodyPage()),
           GoRoute(
             path: '/nutrition',
-            pageBuilder: (_, _) => const NoTransitionPage(child: NutritionPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: NutritionPage())),
           ),
           GoRoute(path: '/nutrition/targets', builder: (_, _) => const TargetsPage()),
           GoRoute(path: '/nutrition/nutrients', builder: (_, _) => const NutrientsPage()),
@@ -129,7 +130,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/mind',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MindPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: MindPage())),
           ),
           GoRoute(
             path: '/mind/journal/new',

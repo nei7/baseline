@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/schema.g.dart';
+import 'transitions.dart';
 
 /// The colours of the app: the zinc greys and the one teal of the web app (assets/css/main.css),
 /// by what they are for.
@@ -165,6 +166,7 @@ ThemeData appTheme(Brightness brightness) {
     // Material spaces its letters out; the web app does not.
     typography: Typography.material2021(colorScheme: scheme).copyWith(englishLike: Typography.englishLike2021.apply(letterSpacingFactor: 0)),
     scaffoldBackgroundColor: c.background,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: ScreenTransitions()}),
     extensions: [c],
     splashFactory: InkSparkle.splashFactory,
     dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
