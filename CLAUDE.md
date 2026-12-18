@@ -46,6 +46,7 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Osiągnięcia i mapa roku nie mają tabel: liczy je z księgi `domain/milestones.ts`. Nagradzamy pojawianie się, nigdy wynik, wagę ani nieprzerwaną serię. Nieudane wyzwanie nic nie kosztuje i nic o nim nie mówimy.
 - Treść powiadomień (`content/reminders.ts`) widać na zablokowanym ekranie: żadnych danych użytkownika i żadnego „opuszczono”. Adres urządzenia musi należeć do znanej usługi push (`isPushService`), inaczej serwer dałoby się skłonić do wywołania dowolnego adresu.
 - Wyjątek od `user_id not null`: wspólne katalogi (`exercises`, `foods`, `recipes`). Wiersz bez `user_id` jest katalogowy, czyta go każdy, a zapisuje wyłącznie ładowanie pliku z `apps/api/data` przy starcie serwera (`src/training/catalog.ts`, `src/nutrition/catalog.ts`, `src/nutrition/recipe-catalog.ts`). Id katalogowe wynika z klucza źródła, więc ponowne ładowanie go nie zmienia.
+- Kod kreskowy zapisujemy w postaci z `barcodeOf` (8 albo 13 cyfr, z poprawną cyfrą kontrolną). Open Food Facts pyta wyłącznie serwer (`src/nutrition/open-food-facts.ts`) i wysyła tylko kod. Odpowiedzi nie zapisujemy sami: produkt powstaje, gdy osoba sprawdzi wartości i je zapisze. W testach zawsze atrapa (`test/setup/open-food-facts.ts`).
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
 - Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
 - Godzina w planie to `HH:MM` dnia użytkownika, nigdy chwila: 7:30 zostaje 7:30 po zmianie czasu.
@@ -88,6 +89,7 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Reguły z `packages/shared/src/domain` mają drugą wersję w `lib/domain`. Zmiana reguły to zmiana po obu stronach i nowe przypadki w eksporcie: test porównuje wyniki Dartu z wynikami TypeScriptu.
 - Zapisy idą przez kolejkę (`PersonalStore.queue`, port `outbox-core.ts`) z tymi samymi kluczami zmian co w `apps/web/app/stores`. Dane trzymane na telefonie to decyzja (`keep`), jak w service workerze. Dziennik i rozmowy z asystentem tam nie trafiają.
 - Aplikacja rozmawia wyłącznie z serwerem, który wpisała osoba: bez Firebase, analityki i obcych adresów. Scenariusz `mobile:e2e` to sprawdza.
+- Aparat czyta kody przez ZXing w `ScannerView.kt`, a w Darcie przez `BarcodeCamera` (`lib/app/camera.dart`). Nie zamieniaj go na ML Kit ani wtyczkę, która z niego korzysta: to usługi Google. Aparat na emulatorze pokazuje wirtualny pokój, więc testy używają `FakeCamera` albo wpisanych cyfr.
 - Nie zmieniaj `applicationId` (`io.github.nei7.baseline`): dla telefonu inny identyfikator to inna aplikacja, bez danych tej. Klucza podpisu nie ma w repozytorium (`android/key.properties`, opis w README).
 - Ekran, który dotyka bazy w teście widgetu, startuje w `tester.runAsync`. Wspólne pomocniki są w `test/support/app.dart`.
 
