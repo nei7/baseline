@@ -91,6 +91,19 @@ class LocalDb implements OutboxStore {
     }
   }
 
+  /// The copy under the last of the keys that begin with [prefix]: for days, the latest one.
+  Future<T?> readLast<T>(String prefix, T Function(Object? json) make) async {
+    final rows = await (await _db).query(
+      'cache',
+      columns: ['key'],
+      where: 'substr(key, 1, ?) = ?',
+      whereArgs: [prefix.length, prefix],
+      orderBy: 'key desc',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : read(rows.single['key']! as String, make);
+  }
+
   Future<void> write(String key, Object? value) async {
     await (await _db).insert('cache', {
       'key': key,
