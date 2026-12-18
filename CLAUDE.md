@@ -54,6 +54,7 @@ Monorepo pnpm:
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
 - Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
 - Godzina w planie to `HH:MM` dnia użytkownika, nigdy chwila: 7:30 zostaje 7:30 po zmianie czasu.
+- Noc (`nights`) jest jedna na dzień przebudzenia, a nowy zapis ją zastępuje. Sama nie daje XP i nie dostaje oceny. Porównujemy ją tylko z nocami tej samej osoby z tej samej aplikacji (`usualRange`). Do nawyku snu liczą się najpierw godziny z check-inu, dopiero potem z opaski.
 - Tabele `questionnaire_responses` i `safety_plans` są nieużywane, ale celowo zostają w schemacie: mogą mieć dane, które obejmuje eksport konta. Usunięcie ich ze schematu skasuje te dane przy następnej migracji.
 - Wiersz, który serwer tworzy sam (kolejna runda zadania powtarzalnego), dostaje id wynikające z danych (`derivedId` w `src/db/catalog-id.ts`), żeby powtórzone żądanie nie zrobiło drugiego. Klient takich wierszy nie tworzy: pojawiają się po synchronizacji.
 
@@ -95,6 +96,7 @@ Monorepo pnpm:
 - „Zrobione” przy zamkniętej aplikacji uruchamia `tickedOff` z `lib/main.dart` bez ekranu, najwyżej na 9 sekund. Odhaczenie jest najpierw zapisane, a znika dopiero, gdy zmiana jest w kolejce (`takeTicks`). Nie zmieniaj tej kolejności. Istniejącemu kanałowi powiadomień Android nie pozwala zmienić ważności ani dźwięku.
 - Aplikacja rozmawia wyłącznie z serwerem, który wpisała osoba: bez Firebase, analityki i obcych adresów. Scenariusz `mobile:e2e` to sprawdza.
 - Aparat czyta kody przez ZXing w `ScannerView.kt`, a w Darcie przez `BarcodeCamera` (`lib/app/camera.dart`). Nie zamieniaj go na ML Kit ani wtyczkę, która z niego korzysta: to usługi Google. Aparat na emulatorze pokazuje wirtualny pokój, więc testy używają `FakeCamera` albo wpisanych cyfr.
+- Noce z opaski czyta `HealthReader.kt` przez Health Connect wbudowany w Androida (od wersji 14), bez biblioteki i bez usług Google, i oddaje je Dartowi bez zmian. Co jest nocą i z którego dnia, rozstrzyga wyłącznie `lib/domain/nights.dart`. Odczyt jest domyślnie wyłączony, a nocy nie trzymamy w bazie telefonu (`keep`): są w Health Connect i na serwerze. `WhyHealth.kt` mówi Androidowi, po co te dane: działa bez Fluttera, a słowa bierze z `pl.mobile.json`.
 - Nie zmieniaj `applicationId` (`io.github.nei7.baseline`): dla telefonu inny identyfikator to inna aplikacja, bez danych tej. Klucza podpisu nie ma w repozytorium (`android/key.properties`, opis w README).
 - Ekran, który dotyka bazy w teście widgetu, startuje w `tester.runAsync`. Wspólne pomocniki są w `test/support/app.dart`.
 

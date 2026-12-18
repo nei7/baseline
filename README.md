@@ -35,12 +35,14 @@ Gotowe:
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
+- **Noce z opaski (aplikacja na Androida):** sen z fazami, tętno spoczynkowe, HRV i oddechy z opaski lub zegarka, czytane z Health Connect na telefonie i widoczne także w przeglądarce. Opaska WHOOP bez abonamentu działa przez [Edge](https://github.com/OpenStrap/edge), aplikację o otwartym kodzie. Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
+
 Na później:
 
 - **Jedzenie:** skaner kodów w przeglądarce, zapisane zestawy posiłków, ocena jakości diety.
 - **Postępy:** zdjęcia sylwetki.
 - **Plan:** podzadania, widok tygodnia z przeciąganiem bloków, nawyki w kalendarzu.
-- **Asystent:** podsumowania tworzone o stałej porze, wpis posiłku ze zdjęcia.
+- **Asystent:** podsumowania tworzone o stałej porze, wpis posiłku ze zdjęcia, wgląd w noce z opaski.
 
 ## Budowa
 
@@ -177,9 +179,34 @@ Ograniczenia:
 - Po „Wymuś zatrzymanie” milczy do otwarcia aplikacji, a oszczędzanie baterii u niektórych producentów może je opóźniać.
 - Wersja aplikacji sprzed pola „Przypomnij o” skasuje godzinę nawyku przy jego edycji, więc po wdrożeniu serwera trzeba zaktualizować telefon.
 
+### Noce z opaski
+
+Aplikacja opaski zapisuje noce w Health Connect, czyli w magazynie danych o zdrowiu wbudowanym w Androida. Baseline je tam czyta i wysyła na Twój serwer. Potrzebny jest Android 14 lub nowszy.
+
+Opaska WHOOP bez abonamentu (4.0, 5.0 i MG):
+
+1. Zainstaluj [Edge](https://github.com/OpenStrap/edge) i połącz z nim opaskę. Najpierw przeczytaj niżej o jej oprogramowaniu.
+2. W Edge otwórz Settings → Data → Health Connect i włącz zapisywanie.
+3. W Baseline otwórz Ustawienia → „Noce z opaski” i włącz „Czytaj na tym telefonie”. Android zapyta o zgodę na odczyt snu, tętna spoczynkowego, HRV i oddechów.
+
+Inna opaska albo zegarek zadziała tak samo, jeśli jego aplikacja zapisuje sen w Health Connect. Gdy robi to kilka aplikacji, źródło wybiera się w tym samym miejscu.
+
+**Oprogramowanie WHOOP 5.0 i MG.** Według projektu Edge (stan z 18 grudnia 2026) wersje 50.43.1.0 i 50.43.2.0 nie oddają innym aplikacjom zapisanej historii, a bez niej nie ma nocy. Na 50.43.1.0 dane wróciły dopiero po tym, jak oficjalna aplikacja WHOOP wgrała do opaski żeton podpisany przez WHOOP. Oficjalna aplikacja sama aktualizuje opaskę, więc na starszej wersji lepiej jej nie uruchamiać. Wersję pokazuje Edge. Szczegóły i aktualny stan: [opis w Edge](https://github.com/OpenStrap/edge#whoop-firmware-compatibility), [zgłoszenie 673](https://github.com/OpenStrap/edge/issues/673).
+
+Co warto wiedzieć:
+
+- Telefon czyta ostatnie 30 dni, gdy aplikacja jest otwarta. Starsze noce zostają na serwerze.
+- Noc należy do dnia, w którym się obudzisz. Sen krótszy niż 3 godziny to drzemka i się nie liczy.
+- Gdy aplikacja opaski poprawi albo usunie noc, to samo stanie się na serwerze. Wyłączenie odczytu albo cofnięcie zgody w Androidzie niczego tam nie kasuje.
+- „Zwykle” porównuje tylko noce z tej samej aplikacji, bo każde urządzenie mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
+- Godziny wpisane w check-inie są ważniejsze niż te z opaski.
+- Edge nie zapisuje w Health Connect regeneracji, obciążenia ani drzemek, więc Baseline ich nie pokaże.
+
+Odczyt sprawdzono na emulatorze z Androidem 16 i prawdziwym Health Connect, z nocami zapisanymi przez aplikację testową w takim układzie, w jakim zapisuje je Edge. Z prawdziwą opaską jeszcze nie.
+
 ### Co zostaje na telefonie
 
-Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają na urządzeniu, poza niewysłanymi wpisami. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
+Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik, rozmowy z asystentem i noce z opaski nie zostają w aplikacji, poza niewysłanymi zmianami. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
 
 Aplikację sprawdzono na emulatorze z Androidem 16, z lokalnym serwerem i atrapą modelu. Na prawdziwym telefonie, z wdrożonym serwerem po HTTPS i z prawdziwym modelem jeszcze jej nie uruchamiano.
 
