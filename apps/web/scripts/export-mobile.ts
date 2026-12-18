@@ -316,13 +316,13 @@ cases.exercises = [{ args: [], result: exercises }]
 // Nights of a strap. Asked last, so that the questions above stay as they are.
 for (const asleepMin of [0, 2, 3, 416, 417, 431, 450, 1440, ...times(10, () => int(120, 700))]) ask('sleepHoursOf', (minutes: number) => shared.sleepHoursOf({ asleepMin: minutes }), asleepMin)
 for (const count of [0, 8, 9, 10, 11, 12, 20, 28, 40]) {
-  // Newest first, with holes, and with a few nights from after the day that is asked about. Of the longest, some are of another app.
+  // Newest first, with holes, and with a few nights from after the day that is asked about. Of the longest, some are of another tracker.
   const nights = times(count, index => ({
     date: shared.addDays(TODAY, 2 - index),
-    source: count > 20 && chance(0.3) ? 'another' : 'edge',
+    tracker: count > 20 && chance(0.3) ? 'another' : 'edge',
     value: orNull(count > 12 ? 0.2 : 0, () => decimal(40, 90, 1))
   }))
-  ask('usualRange', shared.usualRange, nights, { date: TODAY, source: 'edge' })
+  ask('usualRange', shared.usualRange, nights, { date: TODAY, tracker: 'edge' })
 }
 for (const metric of NIGHT_METRICS) {
   for (const [low, high] of [[400.4, 485], [60, 60], [57.6, 71.2], [51.8, 52.3], [13.84, 14.5], [89.5, 119.6]] as const) {

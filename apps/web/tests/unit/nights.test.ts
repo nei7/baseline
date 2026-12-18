@@ -4,6 +4,7 @@ import { NIGHT_METRICS, nightText, nightValue, usualOf, usualText } from '../../
 
 const night: Night = {
   date: '2026-12-18',
+  tracker: 'wtf.openstrap.openstrap_edge',
   startedAt: '2026-12-17T21:40:00.000Z',
   endedAt: '2026-12-18T05:10:00.000Z',
   asleepMin: 431,
@@ -13,7 +14,6 @@ const night: Night = {
   restingHr: 52.4,
   hrvMs: 64.2,
   breathsPerMin: 14.06,
-  source: 'wtf.openstrap.openstrap_edge',
   updatedAt: '2026-12-18T06:00:00.000Z'
 }
 
@@ -27,8 +27,8 @@ describe('a night in words', () => {
     expect(nightValue({ ...night, hrvMs: null }, 'hrv')).toBeNull()
   })
 
-  it('compares a night with those the same app measured before it', () => {
-    const before = Array.from({ length: 12 }, (_, index): Night => ({ ...night, date: `2026-12-${String(17 - index).padStart(2, '0')}`, ...(index < 10 ? { hrvMs: 60 } : { hrvMs: 90, source: 'another' }) }))
+  it('compares a night with those the same tracker measured before it', () => {
+    const before = Array.from({ length: 12 }, (_, index): Night => ({ ...night, date: `2026-12-${String(17 - index).padStart(2, '0')}`, ...(index < 10 ? { hrvMs: 60 } : { hrvMs: 90, tracker: 'another' }) }))
     expect(usualOf([night, ...before], night, 'hrv')).toEqual({ low: 60, high: 60 })
     expect(usualOf([night, ...before.slice(1)], night, 'hrv')).toBeNull()
   })

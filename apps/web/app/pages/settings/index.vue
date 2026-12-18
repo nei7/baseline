@@ -128,6 +128,8 @@ const version = useRuntimeConfig().public.version
 
       <RemindersCard />
 
+      <TrackersCard />
+
       <InvitesCard />
 
       <UCard v-if="$pwa?.showInstallPrompt && !$pwa?.isPWAInstalled">

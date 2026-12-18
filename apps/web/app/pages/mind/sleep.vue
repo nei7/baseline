@@ -10,6 +10,7 @@ import type { ChartSeries } from '~/components/LineChart.vue'
 const { t, d } = useI18n()
 const session = useSessionStore()
 const store = useNightsStore()
+const momentText = useMomentText()
 
 useHead({ title: () => `${t('nights.title')} · ${t('app.name')}` })
 
@@ -104,6 +105,13 @@ const sources = [MILLER_2022, CHINOY_2021, NUNAN_2010]
       <p class="mt-1 text-sm text-muted">
         {{ t('nights.emptyBody') }}
       </p>
+      <UButton
+        to="/settings"
+        :label="t('nav.settings')"
+        color="neutral"
+        variant="outline"
+        class="mt-4"
+      />
     </UCard>
 
     <div
@@ -123,7 +131,7 @@ const sources = [MILLER_2022, CHINOY_2021, NUNAN_2010]
               {{ dayLabel(night.date) }}
             </h2>
             <p class="mt-0.5 text-sm text-muted tabular-nums">
-              {{ clock(night.startedAt) }} – {{ clock(night.endedAt) }}
+              {{ [`${clock(night.startedAt)} – ${clock(night.endedAt)}`, store.trackerOf(night)?.name].filter(Boolean).join(' · ') }}
             </p>
           </div>
           <div class="flex shrink-0 gap-1">
@@ -244,6 +252,13 @@ const sources = [MILLER_2022, CHINOY_2021, NUNAN_2010]
           </div>
         </details>
       </UCard>
+
+      <p
+        v-if="store.syncedAt"
+        class="text-center text-sm text-dimmed"
+      >
+        {{ t('nights.synced', { when: momentText(store.syncedAt) }) }}
+      </p>
     </div>
   </div>
 </template>

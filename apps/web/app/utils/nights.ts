@@ -13,9 +13,9 @@ export function nightValue(night: Night, metric: NightMetric): number | null {
   return metric === 'restingHr' ? night.restingHr : night.breathsPerMin
 }
 
-/** What was usual for the person before a night, by one of its numbers. */
+/** What was usual for the person before a night, by one of its numbers and the same tracker. */
 export const usualOf = (nights: readonly Night[], night: Night, metric: NightMetric): UsualRange | null =>
-  usualRange(nights.map(item => ({ date: item.date, source: item.source, value: nightValue(item, metric) })), night)
+  usualRange(nights.map(item => ({ date: item.date, tracker: item.tracker, value: nightValue(item, metric) })), night)
 
 export const nightDigits = (metric: NightMetric): number => (metric === 'breaths' ? 1 : 0)
 export const nightUnit = (metric: NightMetric): string => (metric === 'asleep' ? 'h' : metric === 'hrv' ? 'ms' : '/min')
