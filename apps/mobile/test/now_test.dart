@@ -1,0 +1,161 @@
+import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/habits.dart';
+import 'package:baseline/domain/now.dart';
+import 'package:baseline/domain/reminders.dart';
+import 'package:baseline/features/reminders/now_text.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/app.dart';
+import 'support/day.dart';
+
+/// A Friday.
+const _today = '2026-12-18';
+final _warsaw = zoneNamed('Europe/Warsaw');
+DateTime _at(String time, [LocalDate date = _today]) => momentOf(date, time, _warsaw);
+String _clock(DateTime moment) => clockIn(_warsaw, moment);
+
+/// What can be read in the notification at an hour, as one line per state: title | lines [button].
+String _seen(KnownDays known, String time, {LocalDate date = _today, int dayStartHour = 3, String? workoutTime, DateTime? now}) {
+  final states = nowStates(known, now: now ?? _at('03:00'), timeZone: 'Europe/Warsaw', dayStartHour: dayStartHour, workoutTime: workoutTime);
+  final frame = nowFrame(states.lastWhere((state) => !state.at.isAfter(_at(time, date))), _clock);
+  if (frame.title == null) return '';
+  return [frame.title, ...frame.lines, if (frame.tick != null) '[${frame.tick}]'].join(' | ');
+}
+
+void main() {
+  setUpAll(prepare);
+
+  test('through a day: what started last is on, what is ticked off by itself is not, and the list stays', () {
+    final known = KnownDays(
+      items: [
+        task('invoice', date: _today, time: '09:00'),
+        event('meeting', date: _today, time: '10:00', durationMin: 45),
+        task('call', date: _today, priority: Priority.high),
+        task('done', date: _today, time: '08:00', done: _today),
+        task('late', date: '2026-12-17'),
+      ],
+      today: day(_today, [habit('stretch', time: '18:30'), habit('vitamin')]),
+    );
+    expect(_seen(known, '04:00'), 'Do odhaczenia dziś: 4 | Potem, 09:00: invoice | • invoice | • stretch | • call | • vitamin');
+    expect(_seen(known, '09:00'), 'Teraz: invoice | Potem, 10:00: meeting | Do odhaczenia dziś: 4 | • stretch | • call | • vitamin | [task:invoice:$_today]');
+    expect(_seen(known, '10:44'), 'Teraz: meeting | Potem, 18:30: stretch | Do odhaczenia dziś: 4 | • invoice | • stretch | • call | • vitamin');
+    // The meeting is over by itself; the invoice still waits.
+    expect(_seen(known, '10:45'), startsWith('Teraz: invoice | Potem, 18:30: stretch'));
+    expect(_seen(known, '18:30'), 'Teraz: stretch | Do odhaczenia dziś: 4 | • invoice | • call | • vitamin | [habit:stretch:$_today]');
+  });
+
+  test('an event with no length lasts an hour, one without an hour is not shown, and an empty day says nothing', () {
+    final known = KnownDays(
+      items: [
+        event('party', date: _today, time: '19:00'),
+        event('birthday', date: _today),
+      ],
+    );
+    expect(_seen(known, '12:00'), 'Potem, 19:00: party');
+    expect(_seen(known, '19:59'), 'Teraz: party');
+    expect(_seen(known, '20:00'), '');
+    expect(nowStates(const KnownDays(), now: _at('12:00'), timeZone: 'Europe/Warsaw', dayStartHour: 3), hasLength(1));
+  });
+
+  test('begins with the state of this moment, and ends with nothing after a week', () {
+    final states = nowStates(
+      KnownDays(today: day(_today, [habit('vitamin', time: '08:00')])),
+      now: _at('12:00'),
+      timeZone: 'Europe/Warsaw',
+      dayStartHour: 3,
+    );
+    expect(states.first.at, _at('08:00'));
+    expect(states[1].at, _at('03:00', '2026-12-19'));
+    expect(states.last.at, _at('03:00', '2026-12-25'));
+    expect([states.last.current, states.last.next, ...states.last.open], [null, null]);
+  });
+
+  test('a hard day asks for little: events, easy tasks and the minimal version of habits', () {
+    final known = KnownDays(
+      items: [
+        task('report', date: _today, time: '09:00'),
+        task('water the plants', date: _today, energy: EnergyLevel.low),
+        event('doctor', date: _today, time: '12:00'),
+      ],
+      program: program([5, 6]),
+      today: day(_today, [habit('stretch', time: '08:00', minimalLabel: 'Trzy skłony')], mode: DayMode.hard),
+    );
+    expect(
+      _seen(known, '11:00'),
+      'Teraz: stretch | Minimum: Trzy skłony | Potem, 12:00: doctor | Do odhaczenia dziś: 2 | • water the plants | [habit:stretch:$_today]',
+    );
+    // The next day is an ordinary one again.
+    expect(_seen(known, '08:00', date: '2026-12-19'), 'Teraz: stretch | Do odhaczenia dziś: 2 | • Trening: Dzień A | [habit:stretch:2026-12-19]');
+  });
+
+  test('habits leave the list when they are kept, skipped or past the limit, and come back the next day', () {
+    final known = KnownDays(
+      today: day(_today, [
+        habit('kept', log: HabitLogStatus.minimal),
+        habit('skipped', log: HabitLogStatus.skipped),
+        habit('over', log: HabitLogStatus.missed),
+        habit('partly', log: HabitLogStatus.partial),
+        habit('weekend', schedule: const HabitScheduleWeekdays(days: [6, 7]), due: false),
+      ]),
+    );
+    expect(_seen(known, '12:00'), 'Do odhaczenia dziś: 1 | • partly');
+    expect(_seen(known, '12:00', date: '2026-12-19'), 'Do odhaczenia dziś: 5 | • kept | • skipped | • over | • partly | • weekend');
+  });
+
+  test('a habit for some days of the week rests once the week has enough, until Monday', () {
+    final known = KnownDays(today: day(_today, [habit('run', schedule: const HabitScheduleTimesPerWeek(times: 2), keptThisWeek: 2)]));
+    expect(_seen(known, '12:00'), '');
+    expect(_seen(known, '12:00', date: '2026-12-20'), '');
+    expect(_seen(known, '12:00', date: '2026-12-21'), 'Do odhaczenia dziś: 1 | • run');
+  });
+
+  test('a planned workout stands at the hour of its reminder, unless a habit stands for it or it is done', () {
+    final known = KnownDays(program: program([5]));
+    expect(_seen(known, '12:00'), 'Do odhaczenia dziś: 1 | • Trening: Dzień A');
+    expect(_seen(known, '17:00', workoutTime: '16:00'), 'Teraz: Trening: Dzień A | Do odhaczenia dziś: 1');
+    expect(_seen(KnownDays(program: program([5]), trained: const {_today}), '12:00'), '');
+    final withHabit = KnownDays(
+      program: program([5]),
+      today: day(_today, [habit('gym', auto: const HabitAutoWorkout())]),
+    );
+    expect(_seen(withHabit, '12:00'), 'Do odhaczenia dziś: 1 | • gym');
+  });
+
+  test('an hour after midnight belongs to the day that is still going on', () {
+    final known = KnownDays(
+      items: [task('sleep', date: _today, time: '00:30')],
+    );
+    expect(_seen(known, '23:00'), 'Do odhaczenia dziś: 1 | Potem, 00:30: sleep | • sleep');
+    expect(_seen(known, '00:30', date: '2026-12-19'), 'Teraz: sleep | Do odhaczenia dziś: 1 | [task:sleep:$_today]');
+    expect(_seen(known, '03:00', date: '2026-12-19'), '');
+  });
+
+  test('an hour stays the same when the clocks change', () {
+    final states = nowStates(
+      KnownDays(today: day('2026-10-24', [habit('vitamin', time: '08:00')])),
+      now: _at('03:00', '2026-10-24'),
+      timeZone: 'Europe/Warsaw',
+      dayStartHour: 3,
+    );
+    expect(
+      [
+        for (final state in states)
+          if (state.current != null) state.at,
+      ].take(2),
+      [DateTime.utc(2026, 10, 24, 6), DateTime.utc(2026, 10, 25, 7)],
+    );
+  });
+
+  test('a day nobody asked about yet has the habits of the last one, with nothing done', () {
+    final last = day(_today, [
+      habit('kept', log: HabitLogStatus.done, keptThisWeek: 3),
+      habit('monday', schedule: const HabitScheduleWeekdays(days: [1]), due: false),
+    ], mode: DayMode.hard);
+    final saturday = dayAfter(last, '2026-12-19');
+    expect((saturday.date, saturday.mode), ('2026-12-19', DayMode.normal));
+    expect([for (final item in saturday.habits) (item.due, item.log, item.stats.keptThisWeek)], [(true, null, 3), (false, null, 0)]);
+    final monday = dayAfter(last, '2026-12-21');
+    expect([for (final item in monday.habits) (item.due, item.stats.keptThisWeek)], [(true, 0), (true, 0)]);
+  });
+}

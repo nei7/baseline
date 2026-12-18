@@ -44,6 +44,16 @@ tz.Location zoneNamed(String name) {
 LocalDate localDateAt(DateTime instant, String timeZone, [int dayStartHour = 0]) =>
     dateOf(tz.TZDateTime.from(instant.toUtc().subtract(Duration(hours: dayStartHour)), zoneNamed(timeZone)));
 
+/// The moment [time] (`HH:MM`) comes on a calendar day in [zone].
+DateTime momentOf(LocalDate date, String time, tz.Location zone) =>
+    tz.TZDateTime(zone, toUtc(date).year, toUtc(date).month, toUtc(date).day, int.parse(time.substring(0, 2)), int.parse(time.substring(3, 5))).toUtc();
+
+/// The hour and minute a clock in [zone] shows at [moment], `HH:MM`.
+String clockIn(tz.Location zone, DateTime moment) {
+  final there = tz.TZDateTime.from(moment, zone);
+  return '${_two(there.hour)}:${_two(there.minute)}';
+}
+
 int daysInMonth(int year, int month) => DateTime.utc(year, month + 1, 0).day;
 
 /// Whole years between a date of birth and a day.

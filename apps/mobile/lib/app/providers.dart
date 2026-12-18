@@ -43,9 +43,13 @@ class DeviceSettings extends Store {
   /// Whether this phone shows reminders.
   bool reminders = false;
 
+  /// Whether it shows the notification "now".
+  bool now = false;
+
   Future<void> load() async {
     theme = await _db.read('theme', (json) => ThemeMode.values.byName(json! as String)) ?? theme;
     reminders = await _db.read('reminders', (json) => json! as bool) ?? reminders;
+    now = await _db.read('now', (json) => json! as bool) ?? now;
   }
 
   Future<void> setTheme(ThemeMode mode) async {
@@ -58,5 +62,11 @@ class DeviceSettings extends Store {
     reminders = on;
     changed();
     await _db.write('reminders', on);
+  }
+
+  Future<void> setNow({required bool on}) async {
+    now = on;
+    changed();
+    await _db.write('now', on);
   }
 }

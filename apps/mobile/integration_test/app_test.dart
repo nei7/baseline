@@ -4,13 +4,18 @@ import 'dart:io';
 
 import 'package:baseline/api/api_client.dart';
 import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/session.dart';
 import 'package:baseline/domain/content.dart';
+import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/ids.dart';
+import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -83,8 +88,8 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens the app as a person does: what is kept on the phone is [secrets] and the databases.
-Future<void> _open(WidgetTester tester, _MemorySecrets secrets) async {
-  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server));
+Future<void> _open(WidgetTester tester, _MemorySecrets secrets, {Alarms alarms = const NoAlarms()}) async {
+  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server, alarms: alarms));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -99,6 +104,22 @@ Future<Session> _ala() async {
   final session = Session(Api(IOClient(_network.direct())), _MemorySecrets());
   await session.signIn(_server, _email, _password);
   return session;
+}
+
+/// The title and the first line of the notification "now" in Android at this moment, null when there is none.
+Future<String?> _nowNotice() async {
+  final shown = await FlutterLocalNotificationsPlugin().getActiveNotifications();
+  final notice = shown.where((notice) => notice.channelId == 'now').firstOrNull;
+  return notice == null ? null : '${notice.title}\n${notice.body}';
+}
+
+Future<void> _untilNotice(WidgetTester tester, Object expected, {Duration within = const Duration(seconds: 20)}) async {
+  final says = wrapMatcher(expected);
+  final end = DateTime.now().add(within);
+  while (!says.matches(await _nowNotice(), {}) && DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+  expect(await _nowNotice(), says);
 }
 
 void main() {
@@ -207,6 +228,45 @@ void main() {
     final ala = await _ala();
     final again = await ala.api.lookUpBarcode(barcode: '5902057001748');
     expect((again.outcome, again.food?.name, again.food?.lastGrams), (BarcodeOutcome.own, 'Kefir', 420));
+    await _kill(tester);
+  });
+
+  testWidgets('the notification "now" says what comes next, changes on time and goes when it is switched off', (tester) async {
+    _network.online = true;
+    final ala = await _ala();
+    // The next full minute that leaves time to get there.
+    final soon = DateTime.now().add(const Duration(seconds: 100));
+    final hour = clockIn(zoneNamed('Europe/Warsaw'), soon);
+    Future<void> plan(String title, String? time) => ala.api.putPlannerItem(
+      id: newId(),
+      body: newPlanInput(PlannerKind.task, ala.today(DateTime.now()), title).copyWith(time: time),
+    );
+    await plan('Kupić chleb', null);
+    await plan('Telefon do Ani', hour);
+
+    // The script lets the app show notifications, as a person would in the question Android asks.
+    final alarms = PhoneAlarms();
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets, alarms: alarms);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _until(tester, find.text('Kupić chleb'));
+    expect(await alarms.allowed(), isTrue, reason: 'scripts/mobile.sh gives the permission');
+    expect(await _nowNotice(), isNull, reason: 'it is off until asked for');
+
+    await _tap(tester, find.byTooltip(t('nav.settings')));
+    final row = find.text(t('now.here'));
+    await tester.scrollUntilVisible(row, 400, scrollable: find.byType(Scrollable).hitTestable().first);
+    await _tap(tester, row);
+    await _untilNotice(tester, '${t('now.open', {'n': 2})}\n${t('now.next', {'time': hour, 'name': 'Telefon do Ani'})}');
+    await _untilNotice(tester, startsWith(t('now.current', {'name': 'Telefon do Ani'})), within: const Duration(seconds: 130));
+
+    await _tap(tester, row);
+    await _untilNotice(tester, isNull);
     await _kill(tester);
   });
 

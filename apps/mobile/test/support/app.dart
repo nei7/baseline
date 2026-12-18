@@ -66,6 +66,16 @@ class SpyAlarms extends NoAlarms {
 
   @override
   Future<Set<int>> planned() async => {...reminders.keys};
+
+  /// What the notification "now" was given, and what was ticked off in it.
+  List<NowFrame> now = const [];
+  final List<String> ticked = [];
+  @override
+  Future<void> keepNow(List<NowFrame> frames) async => now = frames;
+  @override
+  Future<List<String>> ticks() async => [...ticked];
+  @override
+  Future<void> tookIn(String tick) async => ticked.remove(tick);
 }
 
 /// A camera in front of which the test holds the codes. Like the real one, it reads only while it is on the screen.
@@ -97,7 +107,7 @@ class FakeCamera implements BarcodeCamera {
 
 /// A phone on which Ala is logged in, with nothing kept on it.
 class Phone {
-  Phone._(this.server, this._secrets, this.alarms, this.camera, this.container);
+  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.container);
 
   static Future<Phone> start(Map<String, Object?> answers) async {
     await LocalDb.deleteFor(ala.user.id);
@@ -111,14 +121,15 @@ class Phone {
     await session.signIn('https://baseline.example.com', 'ala@example.test', 'secret');
     final alarms = SpyAlarms();
     final camera = FakeCamera();
-    return Phone._(server, secrets, alarms, camera, _containerFor(session, alarms, camera));
+    final settings = LocalDb.inMemory();
+    return Phone._(server, secrets, settings, alarms, camera, _containerFor(session, DeviceSettings(settings), alarms, camera));
   }
 
-  static ProviderContainer _containerFor(Session session, Alarms alarms, BarcodeCamera camera) => ProviderContainer(
+  static ProviderContainer _containerFor(Session session, DeviceSettings device, Alarms alarms, BarcodeCamera camera) => ProviderContainer(
     overrides: [
       sessionProvider.overrideWith((_) => session),
       contentProvider.overrideWithValue(content),
-      deviceProvider.overrideWith((_) => DeviceSettings(LocalDb.inMemory())),
+      deviceProvider.overrideWith((_) => device),
       alarmsProvider.overrideWithValue(alarms),
       cameraProvider.overrideWithValue(camera),
     ],
@@ -126,6 +137,7 @@ class Phone {
 
   final FakeServer server;
   final MemorySecrets _secrets;
+  final LocalDb _settings;
   final SpyAlarms alarms;
   final FakeCamera camera;
   ProviderContainer container;
@@ -135,7 +147,9 @@ class Phone {
     container.dispose();
     final session = Session(Api(server.client), _secrets);
     await session.restore();
-    container = _containerFor(session, alarms, camera);
+    final device = DeviceSettings(_settings);
+    await device.load();
+    container = _containerFor(session, device, alarms, camera);
   }
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());

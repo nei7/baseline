@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -9,11 +11,16 @@ import '../i18n/texts.dart';
 /// Something that rings at a moment.
 typedef Ring = ({int id, DateTime at, String title, String? body, String path});
 
+/// What the notification "now" says from a moment on. Without a [title] it is not there. [tick]
+/// names what its button ticks off; without it there is no button.
+typedef NowFrame = ({DateTime at, String? title, List<String> lines, String? tick, String path});
+
 /// Notifications of this phone. They are planned here and shown by Android itself, also when the
 /// app is closed; nothing about them leaves the phone.
 abstract interface class Alarms {
-  /// [onOpen] gets the screen a tapped notification leads to.
-  Future<void> start(void Function(String path) onOpen);
+  /// [onOpen] gets the screen a tapped notification leads to, [onTicked] is called when something
+  /// was ticked off in the notification "now": see [ticks].
+  Future<void> start(void Function(String path) onOpen, {required Future<void> Function() onTicked});
 
   /// Whether Android lets the app show notifications.
   Future<bool> allowed();
@@ -34,17 +41,33 @@ abstract interface class Alarms {
 
   /// The ids of what is planned and has not been shown yet.
   Future<Set<int>> planned();
+
+  /// The quiet notification that says what is on now: what it says from which moment, for days
+  /// ahead. Android changes it on time by itself. An empty list takes all of it off the phone.
+  Future<void> keepNow(List<NowFrame> frames);
+
+  /// What was ticked off in it and not taken in yet. It waits on the phone until [tookIn].
+  Future<List<String>> ticks();
+  Future<void> tookIn(String tick);
 }
 
 /// Notification.FLAG_INSISTENT of Android.
 const _insistent = 4;
 
 class PhoneAlarms implements Alarms {
+  static const _now = MethodChannel('baseline/now');
+
   final _plugin = FlutterLocalNotificationsPlugin();
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
   @override
-  Future<void> start(void Function(String path) onOpen) async {
+  Future<void> start(void Function(String path) onOpen, {required Future<void> Function() onTicked}) async {
+    _now.setMethodCallHandler((call) async {
+      if (call.method == 'open') onOpen(call.arguments as String);
+      if (call.method == 'ticked') await onTicked();
+    });
+    if (await _now.invokeMethod<String>('opened') case final path?) onOpen(path);
+
     void open(NotificationResponse? response) {
       final path = response?.payload;
       if (path != null && path.startsWith('/')) onOpen(path);
@@ -113,13 +136,43 @@ class PhoneAlarms implements Alarms {
 
   @override
   Future<Set<int>> planned() async => {for (final request in await _plugin.pendingNotificationRequests()) request.id};
+
+  /// For the app without a screen (tickedOff in main.dart): all there is to do is [onTicked].
+  Future<void> startWithoutScreen(Future<void> Function() onTicked) {
+    _now.setMethodCallHandler((call) async {
+      if (call.method == 'ticked') await onTicked();
+    });
+    return _now.invokeMethod<void>('ready');
+  }
+
+  @override
+  Future<void> keepNow(List<NowFrame> frames) => _now.invokeMethod<void>(
+    'keep',
+    frames.isEmpty
+        ? null
+        : jsonEncode({
+            'channel': t('now.title'),
+            'done': t('now.done'),
+            'locked': t('now.locked'),
+            'frames': [
+              for (final frame in frames)
+                {'at': frame.at.millisecondsSinceEpoch, 'title': frame.title, 'lines': frame.lines, 'tick': frame.tick, 'path': frame.path},
+            ],
+          }),
+  );
+
+  @override
+  Future<List<String>> ticks() async => await _now.invokeListMethod<String>('ticks') ?? const [];
+
+  @override
+  Future<void> tookIn(String tick) => _now.invokeMethod<void>('tookIn', tick);
 }
 
 /// Replaced in main.dart; on its own it does nothing, which is what tests want.
 class NoAlarms implements Alarms {
   const NoAlarms();
   @override
-  Future<void> start(void Function(String path) onOpen) async {}
+  Future<void> start(void Function(String path) onOpen, {required Future<void> Function() onTicked}) async {}
   @override
   Future<bool> allowed() async => false;
   @override
@@ -134,6 +187,12 @@ class NoAlarms implements Alarms {
   Future<void> cancel(int id) async {}
   @override
   Future<Set<int>> planned() async => const {};
+  @override
+  Future<void> keepNow(List<NowFrame> frames) async {}
+  @override
+  Future<List<String>> ticks() async => const [];
+  @override
+  Future<void> tookIn(String tick) async {}
 }
 
 final alarmsProvider = Provider<Alarms>((ref) => const NoAlarms());

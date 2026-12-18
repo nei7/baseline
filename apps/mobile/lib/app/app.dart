@@ -29,7 +29,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     // Opening the app, coming back to it and hearing from the server again are the moments worth
     // trying to send what waits.
     _lifecycle = AppLifecycleListener(onResume: _comeBack, onHide: _leaveScreen);
-    unawaited(ref.read(alarmsProvider).start(openPath));
+    unawaited(ref.read(alarmsProvider).start(openPath, onTicked: _takeTicks));
     ref.read(apiProvider).onBackOnline = () {
       unawaited(_askWhoIsIn());
       unawaited(ref.read(outboxProvider).retryNow());
@@ -38,12 +38,22 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     ref.listenManual(userIdProvider, (before, now) {
       if (now != null) unawaited(Future(_refreshReminders));
       if (now != null) unawaited(Future(() => mounted ? ref.read(assistantProvider).loadState() : null));
-      if (before != null && now == null) unawaited(cancelReminders(ref.read(alarmsProvider)));
+      if (before != null && now == null) {
+        unawaited(cancelReminders(ref.read(alarmsProvider)));
+        unawaited(ref.read(alarmsProvider).keepNow(const []));
+      }
     }, fireImmediately: true);
   }
 
+  /// Nothing to do for a person who is not logged in: what was ticked off goes with the notification.
+  Future<void> _takeTicks() async {
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).takeTicks();
+  }
+
   Future<void> _refreshReminders() async {
-    if (!mounted || ref.read(userIdProvider) == null || !ref.read(deviceProvider).reminders) return;
+    if (!mounted || ref.read(userIdProvider) == null) return;
+    final device = ref.read(deviceProvider);
+    if (!device.reminders && !device.now) return;
     await ref.read(reminderKeeperProvider).refresh();
   }
 

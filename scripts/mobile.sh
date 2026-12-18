@@ -114,7 +114,14 @@ case "${1:-}" in
     cd "$root"
     E2E_API_ONLY=1 E2E_PORT=$api_port pnpm --filter @baseline/api exec tsx scripts/e2e-server.ts &
     server=$!
-    trap 'kill $server 2>/dev/null || true' EXIT
+    # The scenarios install the app anew. The notification "now" needs a permission that a person gives
+    # in a window of Android, which a scenario cannot reach.
+    while :; do
+      adb -s "$serial" shell pm grant io.github.nei7.baseline android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+      sleep 2
+    done &
+    granting=$!
+    trap 'kill $server $granting 2>/dev/null || true' EXIT
     for _ in $(seq 60); do
       if curl -sf "http://127.0.0.1:$api_port/api/health" >/dev/null; then break; fi
       sleep 1

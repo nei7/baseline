@@ -22,6 +22,16 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         flutterEngine.platformViewsController.registry.registerViewFactory("baseline/scanner", ScannerViewFactory(this, messenger))
+        val now = MethodChannel(messenger, NowNotice.CHANNEL)
+        now.setMethodCallHandler { call, result ->
+            if (call.method == "opened") {
+                result.success(pathIn(intent))
+                intent?.removeExtra("path")
+            } else {
+                NowNotice.answer(applicationContext, call, result)
+            }
+        }
+        NowDart.app = now
         // Dart knows the offset of the phone's time zone, and not its name ("Europe/Warsaw").
         MethodChannel(messenger, "baseline/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -39,6 +49,20 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        NowDart.app = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** The screen a tap on the notification "now" leads to. Opened again from the recent apps, the old tap does not count. */
+    private fun pathIn(intent: Intent?): String? =
+        intent?.takeIf { it.action == NowNotice.OPEN && it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }?.getStringExtra("path")
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pathIn(intent)?.let { NowDart.app?.invokeMethod("open", it) }
     }
 
     private fun hasCamera() = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)

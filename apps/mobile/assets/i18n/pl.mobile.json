@@ -41,6 +41,20 @@
     "deniedBody": "Możesz to zmienić w ustawieniach telefonu, w powiadomieniach aplikacji Baseline.",
     "onPhone": "Planuje je sam telefon. Zmiany z przeglądarki uwzględni, gdy otworzysz tu aplikację, a po tygodniu bez otwierania przypomnienia milkną."
   },
+  "now": {
+    "title": "Teraz",
+    "card": "Powiadomienie „Teraz”",
+    "lead": "Ciche powiadomienie, które przez cały dzień pokazuje, co jest teraz, co potem i co zostało do odhaczenia.",
+    "here": "Pokazuj na tym telefonie",
+    "names": "Widać w nim nazwy Twoich zadań i nawyków. Na zablokowanym ekranie Android je ukrywa, jeśli masz to włączone w ustawieniach telefonu.",
+    "onPhone": "Zmiany z przeglądarki uwzględni, gdy otworzysz tu aplikację.",
+    "current": "Teraz: {name}",
+    "next": "Potem, {time}: {name}",
+    "open": "Do odhaczenia dziś: {n}",
+    "workout": "Trening: {name}",
+    "done": "Zrobione",
+    "locked": "Odblokuj telefon, żeby zobaczyć, co teraz."
+  },
   "unsaved": {
     "title": "Wyjść bez zapisywania?",
     "body": "To, co tu jest wpisane, zniknie.",
