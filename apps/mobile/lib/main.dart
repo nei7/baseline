@@ -7,6 +7,7 @@ import 'package:timezone/data/latest_all.dart' as zones;
 import 'api/api_client.dart';
 import 'app/alarms.dart';
 import 'app/app.dart';
+import 'app/camera.dart';
 import 'app/providers.dart';
 import 'app/session.dart';
 import 'domain/content.dart';
@@ -18,12 +19,19 @@ const _server = String.fromEnvironment('BASELINE_URL');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(await baseline(http.Client(), KeystoreSecrets(), LocalDb('baseline-device.db'), alarms: PhoneAlarms()));
+  runApp(await baseline(http.Client(), KeystoreSecrets(), LocalDb('baseline-device.db'), alarms: PhoneAlarms(), camera: const PhoneCamera()));
 }
 
 /// The app, ready to show its first screen. What it reaches for outside itself is passed in, which
 /// is what makes it testable.
-Future<Widget> baseline(http.Client client, SecretStore secrets, LocalDb deviceDb, {String server = _server, Alarms alarms = const NoAlarms()}) async {
+Future<Widget> baseline(
+  http.Client client,
+  SecretStore secrets,
+  LocalDb deviceDb, {
+  String server = _server,
+  Alarms alarms = const NoAlarms(),
+  BarcodeCamera camera = const NoCamera(),
+}) async {
   zones.initializeTimeZones();
   await initializeDateFormatting('pl');
   texts = await Texts.load();
@@ -37,6 +45,7 @@ Future<Widget> baseline(http.Client client, SecretStore secrets, LocalDb deviceD
       contentProvider.overrideWithValue(content),
       deviceProvider.overrideWith((_) => device),
       alarmsProvider.overrideWithValue(alarms),
+      cameraProvider.overrideWithValue(camera),
     ],
     child: const BaselineApp(),
   );

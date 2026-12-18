@@ -172,6 +172,44 @@ void main() {
     await _kill(tester);
   });
 
+  testWidgets('a product is found by its barcode, saved, and found again without asking anybody', (tester) async {
+    _network.online = true;
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+
+    // The camera is a plugin of its own; here the digits are typed, as they can be on any phone.
+    Future<void> scan() async {
+      await _tap(tester, find.text(t('nutrition.addTo.lunch')));
+      await _tap(tester, find.text(t('scan.open')));
+      await _until(tester, find.text(t('scan.denied')));
+      await _still(tester);
+      await tester.enterText(find.byType(TextField).last, '5902057001748');
+      await _tap(tester, find.text(t('scan.find')));
+    }
+
+    await _tap(tester, find.text(t('nav.nutrition')));
+    await scan();
+    await _until(tester, find.text(t('scan.checkLead')));
+    expect(find.widgetWithText(TextField, 'Kefir'), findsOneWidget);
+    await _tap(tester, find.text(t('nutrition.custom.save')));
+    await _tap(tester, find.text(t('nutrition.add.confirm')));
+    await _until(tester, find.text('Kefir'));
+
+    await scan();
+    await _until(tester, find.text(t('nutrition.add.amountTitle')));
+    expect(find.text(t('scan.checkLead')), findsNothing);
+    final ala = await _ala();
+    final again = await ala.api.lookUpBarcode(barcode: '5902057001748');
+    expect((again.outcome, again.food?.name, again.food?.lastGrams), (BarcodeOutcome.own, 'Kefir', 420));
+    await _kill(tester);
+  });
+
   tearDownAll(() {
     final server = Uri.parse(_server);
     expect(_network.reached, everyElement('${server.host}:${server.port}'), reason: 'the app talks to its own server and nobody else');

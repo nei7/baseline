@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/domain/assistant.dart';
+import 'package:baseline/domain/barcode.dart';
 import 'package:baseline/domain/body.dart';
 import 'package:baseline/domain/chart.dart';
 import 'package:baseline/domain/content.dart';
@@ -188,6 +189,7 @@ void main() {
           null => null,
           final rate => {'perWeek': rate.perWeek, 'days': rate.days},
         },
+    'barcodeOf': (a) => barcodeOf(a[0] as String),
     'portionOf': (a) => portionOf(Macros.fromJson(a[0] as Json), number(a[1])!).toJson(),
     'sumMacros': (a) => sumMacros(list(a[0], Macros.fromJson)).toJson(),
     'dishPer100': (a) {

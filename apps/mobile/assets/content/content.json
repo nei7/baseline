@@ -1395,6 +1395,10 @@
       "citation": "U.S. Department of Agriculture, Agricultural Research Service. FoodData Central (Foundation Foods, SR Legacy). Domena publiczna, CC0 1.0.",
       "url": "https://fdc.nal.usda.gov/"
     },
+    "openFoodFacts": {
+      "citation": "Open Food Facts, otwarta baza produktów tworzona przez wolontariuszy. Licencja Open Database License (ODbL).",
+      "url": "https://world.openfoodfacts.org/"
+    },
     "reference": {
       "citation": "EFSA (European Food Safety Authority) (2017). Dietary reference values for nutrients: Summary report. EFSA supporting publication 2017:e15121.",
       "url": "https://doi.org/10.2903/sp.efsa.2017.e15121"

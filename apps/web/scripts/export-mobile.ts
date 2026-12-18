@@ -39,6 +39,7 @@ const content = {
     mifflin1990: shared.MIFFLIN_1990,
     frankenfield2005: shared.FRANKENFIELD_2005,
     foodData: shared.FOOD_DATA_SOURCE,
+    openFoodFacts: shared.OPEN_FOOD_FACTS_SOURCE,
     reference: shared.REFERENCE_SOURCE
   },
   nutrientUnits: shared.NUTRIENT_UNITS
@@ -281,6 +282,7 @@ times(12, () => {
 })
 
 // Food
+for (const text of ['5902057001748', ' 5 902057-001748 ', '5902057001749', '96385074', '036000291452', '0036000291452', '00036000291452', '10036000291459', '00000000', '', '1234567', '59020570017481', 'https://example.com', ...times(30, () => times(pick([8, 12, 13]), () => int(0, 9)).join(''))]) ask('barcodeOf', shared.barcodeOf, text)
 const macros = () => ({ kcal: decimal(0, 900, 1), proteinG: decimal(0, 40, 2), fatG: decimal(0, 60, 2), carbsG: decimal(0, 90, 2), fiberG: orNull(0.3, () => decimal(0, 20, 2)), sugarsG: orNull(0.3, () => decimal(0, 50, 2)), satFatG: orNull(0.3, () => decimal(0, 20, 2)), saltG: orNull(0.3, () => decimal(0, 3, 3)) })
 times(40, () => {
   ask('portionOf', shared.portionOf, macros(), pick([0, 10, 33.3, 100, 150, decimal(1, 900, 1)]))

@@ -421,6 +421,19 @@ enum FoodCategory implements Wire {
   static FoodCategory of(Object? value) => _enumOf(values, value, 'FoodCategory');
 }
 
+enum BarcodeOutcome implements Wire {
+  own('own'),
+  found('found'),
+  unknown('unknown'),
+  unavailable('unavailable'),
+  disabled('disabled');
+
+  const BarcodeOutcome(this.wire);
+  @override
+  final String wire;
+  static BarcodeOutcome of(Object? value) => _enumOf(values, value, 'BarcodeOutcome');
+}
+
 enum MealSlot implements Wire {
   breakfast('breakfast'),
   lunch('lunch'),
@@ -1810,8 +1823,8 @@ final class FoodList {
 }
 
 final class Food implements MacroValues {
-  const Food({required this.id, required this.source, required this.name, required this.namePl, required this.brand, required this.category, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.nutrients, required this.servingLabel, required this.servingG, required this.custom, required this.archived, required this.lastGrams});
-  factory Food.fromJson(Json json) => Food(id: json['id'] as String, source: FoodSource.of(json['source']), name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, brand: json['brand'] == null ? null : json['brand'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), nutrients: {for (final entry in (json['nutrients'] as Json).entries) entry.key: (entry.value as num).toDouble()}, servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble(), custom: json['custom'] as bool, archived: json['archived'] as bool, lastGrams: json['lastGrams'] == null ? null : (json['lastGrams'] as num).toDouble());
+  const Food({required this.id, required this.source, required this.name, required this.namePl, required this.brand, required this.category, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.nutrients, required this.servingLabel, required this.servingG, required this.barcode, required this.custom, required this.archived, required this.lastGrams});
+  factory Food.fromJson(Json json) => Food(id: json['id'] as String, source: FoodSource.of(json['source']), name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, brand: json['brand'] == null ? null : json['brand'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), nutrients: {for (final entry in (json['nutrients'] as Json).entries) entry.key: (entry.value as num).toDouble()}, servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble(), barcode: json['barcode'] == null ? null : json['barcode'] as String, custom: json['custom'] as bool, archived: json['archived'] as bool, lastGrams: json['lastGrams'] == null ? null : (json['lastGrams'] as num).toDouble());
   final String id;
   final FoodSource source;
   final String name;
@@ -1837,16 +1850,46 @@ final class Food implements MacroValues {
   final Map<String, double> nutrients;
   final String? servingLabel;
   final double? servingG;
+  final String? barcode;
   final bool custom;
   final bool archived;
   final double? lastGrams;
-  Json toJson() => {'id': id, 'source': source.wire, 'name': name, 'namePl': namePl, 'brand': brand, 'category': category == null ? null : category!.wire, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'nutrients': {for (final entry in nutrients.entries) entry.key: _number(entry.value)}, 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!), 'custom': custom, 'archived': archived, 'lastGrams': lastGrams == null ? null : _number(lastGrams!)};
-  Food copyWith({String? id, FoodSource? source, String? name, Object? namePl = _keep, Object? brand = _keep, Object? category = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Map<String, double>? nutrients, Object? servingLabel = _keep, Object? servingG = _keep, bool? custom, bool? archived, Object? lastGrams = _keep}) => Food(id: id ?? this.id, source: source ?? this.source, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, brand: identical(brand, _keep) ? this.brand : brand as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), nutrients: nutrients ?? this.nutrients, servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble(), custom: custom ?? this.custom, archived: archived ?? this.archived, lastGrams: identical(lastGrams, _keep) ? this.lastGrams : (lastGrams as num?)?.toDouble());
+  Json toJson() => {'id': id, 'source': source.wire, 'name': name, 'namePl': namePl, 'brand': brand, 'category': category == null ? null : category!.wire, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'nutrients': {for (final entry in nutrients.entries) entry.key: _number(entry.value)}, 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!), 'barcode': barcode, 'custom': custom, 'archived': archived, 'lastGrams': lastGrams == null ? null : _number(lastGrams!)};
+  Food copyWith({String? id, FoodSource? source, String? name, Object? namePl = _keep, Object? brand = _keep, Object? category = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Map<String, double>? nutrients, Object? servingLabel = _keep, Object? servingG = _keep, Object? barcode = _keep, bool? custom, bool? archived, Object? lastGrams = _keep}) => Food(id: id ?? this.id, source: source ?? this.source, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, brand: identical(brand, _keep) ? this.brand : brand as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), nutrients: nutrients ?? this.nutrients, servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble(), barcode: identical(barcode, _keep) ? this.barcode : barcode as String?, custom: custom ?? this.custom, archived: archived ?? this.archived, lastGrams: identical(lastGrams, _keep) ? this.lastGrams : (lastGrams as num?)?.toDouble());
+}
+
+final class BarcodeLookup {
+  const BarcodeLookup({required this.barcode, required this.outcome, required this.food, required this.product});
+  factory BarcodeLookup.fromJson(Json json) => BarcodeLookup(barcode: json['barcode'] as String, outcome: BarcodeOutcome.of(json['outcome']), food: json['food'] == null ? null : Food.fromJson(json['food'] as Json), product: json['product'] == null ? null : BarcodeProduct.fromJson(json['product'] as Json));
+  final String barcode;
+  final BarcodeOutcome outcome;
+  final Food? food;
+  final BarcodeProduct? product;
+  Json toJson() => {'barcode': barcode, 'outcome': outcome.wire, 'food': food == null ? null : food!.toJson(), 'product': product == null ? null : product!.toJson()};
+  BarcodeLookup copyWith({String? barcode, BarcodeOutcome? outcome, Object? food = _keep, Object? product = _keep}) => BarcodeLookup(barcode: barcode ?? this.barcode, outcome: outcome ?? this.outcome, food: identical(food, _keep) ? this.food : food as Food?, product: identical(product, _keep) ? this.product : product as BarcodeProduct?);
+}
+
+final class BarcodeProduct {
+  const BarcodeProduct({required this.name, required this.brand, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.servingG});
+  factory BarcodeProduct.fromJson(Json json) => BarcodeProduct(name: json['name'] == null ? null : json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, kcal: json['kcal'] == null ? null : (json['kcal'] as num).toDouble(), proteinG: json['proteinG'] == null ? null : (json['proteinG'] as num).toDouble(), fatG: json['fatG'] == null ? null : (json['fatG'] as num).toDouble(), carbsG: json['carbsG'] == null ? null : (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble());
+  final String? name;
+  final String? brand;
+  final double? kcal;
+  final double? proteinG;
+  final double? fatG;
+  final double? carbsG;
+  final double? fiberG;
+  final double? sugarsG;
+  final double? satFatG;
+  final double? saltG;
+  final double? servingG;
+  Json toJson() => {'name': name, 'brand': brand, 'kcal': kcal == null ? null : _number(kcal!), 'proteinG': proteinG == null ? null : _number(proteinG!), 'fatG': fatG == null ? null : _number(fatG!), 'carbsG': carbsG == null ? null : _number(carbsG!), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'servingG': servingG == null ? null : _number(servingG!)};
+  BarcodeProduct copyWith({Object? name = _keep, Object? brand = _keep, Object? kcal = _keep, Object? proteinG = _keep, Object? fatG = _keep, Object? carbsG = _keep, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Object? servingG = _keep}) => BarcodeProduct(name: identical(name, _keep) ? this.name : name as String?, brand: identical(brand, _keep) ? this.brand : brand as String?, kcal: identical(kcal, _keep) ? this.kcal : (kcal as num?)?.toDouble(), proteinG: identical(proteinG, _keep) ? this.proteinG : (proteinG as num?)?.toDouble(), fatG: identical(fatG, _keep) ? this.fatG : (fatG as num?)?.toDouble(), carbsG: identical(carbsG, _keep) ? this.carbsG : (carbsG as num?)?.toDouble(), fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble());
 }
 
 final class FoodInput implements MacroValues {
-  const FoodInput({required this.name, required this.brand, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.servingLabel, required this.servingG});
-  factory FoodInput.fromJson(Json json) => FoodInput(name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble());
+  const FoodInput({required this.name, required this.brand, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.servingLabel, required this.servingG, this.barcode});
+  factory FoodInput.fromJson(Json json) => FoodInput(name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble(), barcode: json['barcode'] == null ? null : json['barcode'] as String);
   final String name;
   final String? brand;
   @override
@@ -1867,8 +1910,9 @@ final class FoodInput implements MacroValues {
   final double? saltG;
   final String? servingLabel;
   final double? servingG;
-  Json toJson() => {'name': name, 'brand': brand, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!)};
-  FoodInput copyWith({String? name, Object? brand = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Object? servingLabel = _keep, Object? servingG = _keep}) => FoodInput(name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble());
+  final String? barcode;
+  Json toJson() => {'name': name, 'brand': brand, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!), if (barcode != null) 'barcode': barcode};
+  FoodInput copyWith({String? name, Object? brand = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Object? servingLabel = _keep, Object? servingG = _keep, Object? barcode = _keep}) => FoodInput(name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble(), barcode: identical(barcode, _keep) ? this.barcode : barcode as String?);
 }
 
 final class NutritionDay {
@@ -2721,6 +2765,7 @@ abstract final class ApiPath {
   static String getSafetyPlan() => '/api/v1/safety-plan';
   static String putSafetyPlan({required String date}) => _withQuery('/api/v1/safety-plan', {'date': date});
   static String searchFoods({String? q}) => _withQuery('/api/v1/foods', {if (q != null) 'q': q});
+  static String lookUpBarcode({required String barcode}) => '/api/v1/foods/barcode/${_segment(barcode)}';
   static String getFood({required String id}) => '/api/v1/foods/${_segment(id)}';
   static String putFood({required String id}) => '/api/v1/foods/${_segment(id)}';
   static String deleteFood({required String id}) => '/api/v1/foods/${_segment(id)}';
@@ -2870,6 +2915,8 @@ abstract class ApiCalls {
   Future<SafetyPlanSaved> putSafetyPlan({required String date, required SafetyPlanInput body}) async => SafetyPlanSaved.fromJson(await send('PUT', ApiPath.putSafetyPlan(date: date), body.toJson()) as Json);
   /// Foods matching what was typed; with nothing typed, the foods logged most recently.
   Future<FoodList> searchFoods({String? q}) async => FoodList.fromJson(await send('GET', ApiPath.searchFoods(q: q)) as Json);
+  /// The product behind a barcode: the person's own, or what Open Food Facts says about it.
+  Future<BarcodeLookup> lookUpBarcode({required String barcode}) async => BarcodeLookup.fromJson(await send('GET', ApiPath.lookUpBarcode(barcode: barcode)) as Json);
   /// One food with everything known about 100 g of it.
   Future<Food> getFood({required String id}) async => Food.fromJson(await send('GET', ApiPath.getFood(id: id)) as Json);
   /// Create one of the person's own products or change it; the id is chosen by the client.

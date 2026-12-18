@@ -59,6 +59,8 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Reads barcodes from the camera, on the phone and without Google's services (ScannerView.kt).
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }
 
 flutter {

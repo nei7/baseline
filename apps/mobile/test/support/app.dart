@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:baseline/api/api_client.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/app.dart';
+import 'package:baseline/app/camera.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
@@ -67,9 +68,36 @@ class SpyAlarms extends NoAlarms {
   Future<Set<int>> planned() async => {...reminders.keys};
 }
 
+/// A camera in front of which the test holds the codes. Like the real one, it reads only while it is on the screen.
+class FakeCamera implements BarcodeCamera {
+  bool allows = true;
+  bool light = false;
+  int settingsOpened = 0;
+  ValueChanged<String>? _onCode;
+  VoidCallback? _onFailed;
+
+  bool get isOn => find.byKey(const Key('camera')).evaluate().isNotEmpty;
+  void see(String code) => _onCode!(code);
+  void fail() => _onFailed!();
+
+  @override
+  Future<bool> allowed() async => allows;
+  @override
+  Future<bool> ask() async => allows;
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+  @override
+  Widget view({required ValueChanged<String> onCode, required VoidCallback onFailed, required bool light}) {
+    _onCode = onCode;
+    _onFailed = onFailed;
+    this.light = light;
+    return const SizedBox.expand(key: Key('camera'));
+  }
+}
+
 /// A phone on which Ala is logged in, with nothing kept on it.
 class Phone {
-  Phone._(this.server, this._secrets, this.alarms, this.container);
+  Phone._(this.server, this._secrets, this.alarms, this.camera, this.container);
 
   static Future<Phone> start(Map<String, Object?> answers) async {
     await LocalDb.deleteFor(ala.user.id);
@@ -82,21 +110,24 @@ class Phone {
     final session = Session(Api(server.client), secrets);
     await session.signIn('https://baseline.example.com', 'ala@example.test', 'secret');
     final alarms = SpyAlarms();
-    return Phone._(server, secrets, alarms, _containerFor(session, alarms));
+    final camera = FakeCamera();
+    return Phone._(server, secrets, alarms, camera, _containerFor(session, alarms, camera));
   }
 
-  static ProviderContainer _containerFor(Session session, Alarms alarms) => ProviderContainer(
+  static ProviderContainer _containerFor(Session session, Alarms alarms, BarcodeCamera camera) => ProviderContainer(
     overrides: [
       sessionProvider.overrideWith((_) => session),
       contentProvider.overrideWithValue(content),
       deviceProvider.overrideWith((_) => DeviceSettings(LocalDb.inMemory())),
       alarmsProvider.overrideWithValue(alarms),
+      cameraProvider.overrideWithValue(camera),
     ],
   );
 
   final FakeServer server;
   final MemorySecrets _secrets;
   final SpyAlarms alarms;
+  final FakeCamera camera;
   ProviderContainer container;
 
   /// Closes the app as Android does it, and opens it again: what was only in memory is gone.
@@ -104,7 +135,7 @@ class Phone {
     container.dispose();
     final session = Session(Api(server.client), _secrets);
     await session.restore();
-    container = _containerFor(session, alarms);
+    container = _containerFor(session, alarms, camera);
   }
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());

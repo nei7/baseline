@@ -49,5 +49,36 @@
   "alarms": {
     "timers": "Minutniki",
     "reminders": "Przypomnienia"
+  },
+  "scan": {
+    "open": "Zeskanuj kod kreskowy",
+    "title": "Skanowanie kodu",
+    "lead": "Skieruj aparat na kod kreskowy na opakowaniu.",
+    "again": "Skanuj ponownie",
+    "light": "Doświetl",
+    "lightOff": "Wyłącz światło",
+    "looking": "Szukam produktu",
+    "type": "Albo wpisz cyfry spod kodu",
+    "find": "Szukaj",
+    "invalid": "To nie jest poprawny kod. Przepisz wszystkie cyfry spod kresek.",
+    "denied": "Aplikacja nie ma dostępu do aparatu",
+    "deniedBody": "Możesz go włączyć w ustawieniach telefonu albo wpisać cyfry spod kodu.",
+    "settings": "Ustawienia telefonu",
+    "failed": "Aparat się nie uruchomił",
+    "failedBody": "Może używa go teraz inna aplikacja. Spróbuj ponownie albo wpisz cyfry spod kodu.",
+    "offline": "Bez połączenia skaner zna tylko ostatnio jedzone produkty",
+    "fromLabel": "Przepisz z etykiety",
+    "outcomes": {
+      "unknown": "Tego produktu nie ma w Open Food Facts",
+      "unknownBody": "Przepisz wartości z etykiety. Następnym razem skaner od razu znajdzie ten produkt.",
+      "unavailable": "Open Food Facts teraz nie odpowiada",
+      "unavailableBody": "Spróbuj za chwilę albo przepisz wartości z etykiety.",
+      "disabled": "Ten serwer nie szuka produktów w Open Food Facts",
+      "disabledBody": "Może to włączyć osoba, która prowadzi serwer. Przepisz wartości z etykiety, a następnym razem skaner znajdzie ten produkt."
+    },
+    "check": "Sprawdź produkt",
+    "checkLead": "Te wartości wpisują wolontariusze i bywają w nich błędy. Porównaj je z etykietą i popraw, jeśli trzeba.",
+    "serving": "porcja",
+    "kept": "Kod kreskowy: {barcode}. Następnym razem skaner od razu znajdzie ten produkt."
   }
 }

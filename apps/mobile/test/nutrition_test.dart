@@ -35,6 +35,7 @@ const _rice = Food(
   nutrients: {},
   servingLabel: null,
   servingG: null,
+  barcode: null,
   custom: false,
   archived: false,
   lastGrams: 180,

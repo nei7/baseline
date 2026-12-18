@@ -218,6 +218,19 @@ class NutritionStore extends PersonalStore {
     await _settle(entry.date, [sent]);
   }
 
+  /// The product behind a barcode. Without a connection: the one eaten lately, when it has this code.
+  Future<BarcodeLookup> byBarcode(String barcode) async {
+    try {
+      return await api.lookUpBarcode(barcode: barcode);
+    } on ApiProblem catch (problem) {
+      if (!problem.isNetwork) rethrow;
+      if (recent.isEmpty) recent = (await kept(_recentKey, FoodList.fromJson))?.items ?? const [];
+      final known = recent.where((food) => food.barcode == barcode).firstOrNull;
+      if (known == null) rethrow;
+      return BarcodeLookup(barcode: barcode, outcome: BarcodeOutcome.own, food: known, product: null);
+    }
+  }
+
   // The person's own products and the targets are set rarely and need a connection.
 
   Future<Food> saveFood(String id, FoodInput input) => api.putFood(id: id, body: input);
