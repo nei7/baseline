@@ -32,10 +32,6 @@ export const ACTIVITY_RULES = {
   weight_logged: { area: 'strength', xp: 5, dailyCap: 1 },
   /** A journal entry, of any kind and any length. One a day earns points; writing more is its own reward. */
   journal_entry: { area: 'mind', xp: 10, dailyCap: 1 },
-  /** A questionnaire filled in. The points are for answering, never for the score. */
-  questionnaire_done: { area: 'mind', xp: 10, dailyCap: 2 },
-  /** The safety plan written down for the first time. */
-  safety_plan_written: { area: 'mind', xp: 20, dailyCap: 1 },
   /** A day with something in the meal diary. For writing it down, whatever was eaten and however much. */
   food_logged: { area: 'nutrition', xp: 10, dailyCap: 1 },
   /** A task ticked off, big or small. The cap keeps splitting a chore into ten from being a way to farm points. */

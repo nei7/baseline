@@ -55,29 +55,16 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
         />
       </nav>
 
-      <div class="grid gap-1 border-t border-default p-3">
-        <UButton
-          to="/help"
-          :label="t('nav.help')"
-          icon="i-lucide-life-buoy"
-          color="neutral"
-          variant="ghost"
-          class="justify-start"
-        />
-        <p
-          v-if="session.me"
-          class="truncate px-2.5 py-1 text-sm text-muted"
-        >
-          {{ session.me.profile?.displayName ?? session.me.user.name }}
-        </p>
-      </div>
+      <p
+        v-if="session.me"
+        class="truncate border-t border-default px-5.5 py-4 text-sm text-muted"
+      >
+        {{ session.me.profile?.displayName ?? session.me.user.name }}
+      </p>
     </aside>
 
     <div class="min-w-0 flex-1">
-      <!--
-        On a phone the tabs are taken by what is done every day. Help in a crisis sits up here,
-        named in words and on every screen; the settings are next to it.
-      -->
+      <!-- On a phone the tabs are taken by what is done every day. The assistant and the settings sit up here. -->
       <header class="flex h-12 items-center justify-between px-4 lg:hidden">
         <NuxtLink
           to="/"
@@ -94,14 +81,6 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
             color="neutral"
             variant="ghost"
             :aria-label="t('nav.assistant')"
-          />
-          <UButton
-            to="/help"
-            :label="t('nav.helpShort')"
-            icon="i-lucide-life-buoy"
-            color="neutral"
-            variant="ghost"
-            size="sm"
           />
           <UButton
             to="/settings"

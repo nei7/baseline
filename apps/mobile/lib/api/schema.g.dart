@@ -358,29 +358,6 @@ enum MeasurementMetric implements Wire {
   static MeasurementMetric of(Object? value) => _enumOf(values, value, 'MeasurementMetric');
 }
 
-enum QuestionnaireId implements Wire {
-  phq9('phq9'),
-  gad7('gad7');
-
-  const QuestionnaireId(this.wire);
-  @override
-  final String wire;
-  static QuestionnaireId of(Object? value) => _enumOf(values, value, 'QuestionnaireId');
-}
-
-enum Severity implements Wire {
-  minimal('minimal'),
-  mild('mild'),
-  moderate('moderate'),
-  moderatelySevere('moderately_severe'),
-  severe('severe');
-
-  const Severity(this.wire);
-  @override
-  final String wire;
-  static Severity of(Object? value) => _enumOf(values, value, 'Severity');
-}
-
 enum FoodSource implements Wire {
   usdaFoundation('usda_foundation'),
   usdaSr('usda_sr'),
@@ -1708,114 +1685,6 @@ final class JournalEntryInput {
   JournalEntryInput copyWith({String? date, JournalKind? kind, Object? title = _keep, String? body, Map<String, String>? answers}) => JournalEntryInput(date: date ?? this.date, kind: kind ?? this.kind, title: identical(title, _keep) ? this.title : title as String?, body: body ?? this.body, answers: answers ?? this.answers);
 }
 
-final class QuestionnaireResponseList {
-  const QuestionnaireResponseList({required this.items});
-  factory QuestionnaireResponseList.fromJson(Json json) => QuestionnaireResponseList(items: [for (final item in json['items'] as List) QuestionnaireResponse.fromJson(item as Json)]);
-  final List<QuestionnaireResponse> items;
-  Json toJson() => {'items': [for (final item in items) item.toJson()]};
-  QuestionnaireResponseList copyWith({List<QuestionnaireResponse>? items}) => QuestionnaireResponseList(items: items ?? this.items);
-}
-
-final class QuestionnaireResponse {
-  const QuestionnaireResponse({required this.questionnaire, required this.date, required this.answers, required this.difficulty, required this.score, required this.severity, required this.followUp, required this.selfHarm, required this.updatedAt});
-  factory QuestionnaireResponse.fromJson(Json json) => QuestionnaireResponse(questionnaire: QuestionnaireId.of(json['questionnaire']), date: json['date'] as String, answers: [for (final item in json['answers'] as List) (item as num).toInt()], difficulty: json['difficulty'] == null ? null : (json['difficulty'] as num).toInt(), score: (json['score'] as num).toInt(), severity: Severity.of(json['severity']), followUp: json['followUp'] as bool, selfHarm: json['selfHarm'] as bool, updatedAt: json['updatedAt'] as String);
-  final QuestionnaireId questionnaire;
-  final String date;
-  final List<int> answers;
-  final int? difficulty;
-  final int score;
-  final Severity severity;
-  final bool followUp;
-  final bool selfHarm;
-  final String updatedAt;
-  Json toJson() => {'questionnaire': questionnaire.wire, 'date': date, 'answers': answers, 'difficulty': difficulty, 'score': score, 'severity': severity.wire, 'followUp': followUp, 'selfHarm': selfHarm, 'updatedAt': updatedAt};
-  QuestionnaireResponse copyWith({QuestionnaireId? questionnaire, String? date, List<int>? answers, Object? difficulty = _keep, int? score, Severity? severity, bool? followUp, bool? selfHarm, String? updatedAt}) => QuestionnaireResponse(questionnaire: questionnaire ?? this.questionnaire, date: date ?? this.date, answers: answers ?? this.answers, difficulty: identical(difficulty, _keep) ? this.difficulty : difficulty as int?, score: score ?? this.score, severity: severity ?? this.severity, followUp: followUp ?? this.followUp, selfHarm: selfHarm ?? this.selfHarm, updatedAt: updatedAt ?? this.updatedAt);
-}
-
-final class QuestionnaireResponseSaved {
-  const QuestionnaireResponseSaved({required this.response, required this.xpGained, required this.progress});
-  factory QuestionnaireResponseSaved.fromJson(Json json) => QuestionnaireResponseSaved(response: QuestionnaireResponse.fromJson(json['response'] as Json), xpGained: (json['xpGained'] as num).toInt(), progress: Progress.fromJson(json['progress'] as Json));
-  final QuestionnaireResponse response;
-  final int xpGained;
-  final Progress progress;
-  Json toJson() => {'response': response.toJson(), 'xpGained': xpGained, 'progress': progress.toJson()};
-  QuestionnaireResponseSaved copyWith({QuestionnaireResponse? response, int? xpGained, Progress? progress}) => QuestionnaireResponseSaved(response: response ?? this.response, xpGained: xpGained ?? this.xpGained, progress: progress ?? this.progress);
-}
-
-final class QuestionnaireResponseInput {
-  const QuestionnaireResponseInput({required this.answers, required this.difficulty});
-  factory QuestionnaireResponseInput.fromJson(Json json) => QuestionnaireResponseInput(answers: [for (final item in json['answers'] as List) (item as num).toInt()], difficulty: json['difficulty'] == null ? null : (json['difficulty'] as num).toInt());
-  final List<int> answers;
-  final int? difficulty;
-  Json toJson() => {'answers': answers, 'difficulty': difficulty};
-  QuestionnaireResponseInput copyWith({List<int>? answers, Object? difficulty = _keep}) => QuestionnaireResponseInput(answers: answers ?? this.answers, difficulty: identical(difficulty, _keep) ? this.difficulty : difficulty as int?);
-}
-
-final class QuestionnaireResponseRemoved {
-  const QuestionnaireResponseRemoved({required this.questionnaire, required this.date});
-  factory QuestionnaireResponseRemoved.fromJson(Json json) => QuestionnaireResponseRemoved(questionnaire: QuestionnaireId.of(json['questionnaire']), date: json['date'] as String);
-  final QuestionnaireId questionnaire;
-  final String date;
-  Json toJson() => {'questionnaire': questionnaire.wire, 'date': date};
-  QuestionnaireResponseRemoved copyWith({QuestionnaireId? questionnaire, String? date}) => QuestionnaireResponseRemoved(questionnaire: questionnaire ?? this.questionnaire, date: date ?? this.date);
-}
-
-final class SafetyPlanState {
-  const SafetyPlanState({required this.plan});
-  factory SafetyPlanState.fromJson(Json json) => SafetyPlanState(plan: json['plan'] == null ? null : SafetyPlan.fromJson(json['plan'] as Json));
-  final SafetyPlan? plan;
-  Json toJson() => {'plan': plan == null ? null : plan!.toJson()};
-  SafetyPlanState copyWith({Object? plan = _keep}) => SafetyPlanState(plan: identical(plan, _keep) ? this.plan : plan as SafetyPlan?);
-}
-
-final class SafetyPlan {
-  const SafetyPlan({required this.warningSigns, required this.coping, required this.distractions, required this.supporters, required this.professionals, required this.safePlace, required this.reasons, required this.updatedAt});
-  factory SafetyPlan.fromJson(Json json) => SafetyPlan(warningSigns: [for (final item in json['warningSigns'] as List) item as String], coping: [for (final item in json['coping'] as List) item as String], distractions: [for (final item in json['distractions'] as List) item as String], supporters: [for (final item in json['supporters'] as List) SafetyPlanContact.fromJson(item as Json)], professionals: [for (final item in json['professionals'] as List) SafetyPlanContact.fromJson(item as Json)], safePlace: [for (final item in json['safePlace'] as List) item as String], reasons: [for (final item in json['reasons'] as List) item as String], updatedAt: json['updatedAt'] as String);
-  final List<String> warningSigns;
-  final List<String> coping;
-  final List<String> distractions;
-  final List<SafetyPlanContact> supporters;
-  final List<SafetyPlanContact> professionals;
-  final List<String> safePlace;
-  final List<String> reasons;
-  final String updatedAt;
-  Json toJson() => {'warningSigns': warningSigns, 'coping': coping, 'distractions': distractions, 'supporters': [for (final item in supporters) item.toJson()], 'professionals': [for (final item in professionals) item.toJson()], 'safePlace': safePlace, 'reasons': reasons, 'updatedAt': updatedAt};
-  SafetyPlan copyWith({List<String>? warningSigns, List<String>? coping, List<String>? distractions, List<SafetyPlanContact>? supporters, List<SafetyPlanContact>? professionals, List<String>? safePlace, List<String>? reasons, String? updatedAt}) => SafetyPlan(warningSigns: warningSigns ?? this.warningSigns, coping: coping ?? this.coping, distractions: distractions ?? this.distractions, supporters: supporters ?? this.supporters, professionals: professionals ?? this.professionals, safePlace: safePlace ?? this.safePlace, reasons: reasons ?? this.reasons, updatedAt: updatedAt ?? this.updatedAt);
-}
-
-final class SafetyPlanContact {
-  const SafetyPlanContact({required this.name, required this.phone});
-  factory SafetyPlanContact.fromJson(Json json) => SafetyPlanContact(name: json['name'] as String, phone: json['phone'] == null ? null : json['phone'] as String);
-  final String name;
-  final String? phone;
-  Json toJson() => {'name': name, 'phone': phone};
-  SafetyPlanContact copyWith({String? name, Object? phone = _keep}) => SafetyPlanContact(name: name ?? this.name, phone: identical(phone, _keep) ? this.phone : phone as String?);
-}
-
-final class SafetyPlanSaved {
-  const SafetyPlanSaved({required this.plan, required this.xpGained, required this.progress});
-  factory SafetyPlanSaved.fromJson(Json json) => SafetyPlanSaved(plan: SafetyPlan.fromJson(json['plan'] as Json), xpGained: (json['xpGained'] as num).toInt(), progress: Progress.fromJson(json['progress'] as Json));
-  final SafetyPlan plan;
-  final int xpGained;
-  final Progress progress;
-  Json toJson() => {'plan': plan.toJson(), 'xpGained': xpGained, 'progress': progress.toJson()};
-  SafetyPlanSaved copyWith({SafetyPlan? plan, int? xpGained, Progress? progress}) => SafetyPlanSaved(plan: plan ?? this.plan, xpGained: xpGained ?? this.xpGained, progress: progress ?? this.progress);
-}
-
-final class SafetyPlanInput {
-  const SafetyPlanInput({required this.warningSigns, required this.coping, required this.distractions, required this.supporters, required this.professionals, required this.safePlace, required this.reasons});
-  factory SafetyPlanInput.fromJson(Json json) => SafetyPlanInput(warningSigns: [for (final item in json['warningSigns'] as List) item as String], coping: [for (final item in json['coping'] as List) item as String], distractions: [for (final item in json['distractions'] as List) item as String], supporters: [for (final item in json['supporters'] as List) SafetyPlanContact.fromJson(item as Json)], professionals: [for (final item in json['professionals'] as List) SafetyPlanContact.fromJson(item as Json)], safePlace: [for (final item in json['safePlace'] as List) item as String], reasons: [for (final item in json['reasons'] as List) item as String]);
-  final List<String> warningSigns;
-  final List<String> coping;
-  final List<String> distractions;
-  final List<SafetyPlanContact> supporters;
-  final List<SafetyPlanContact> professionals;
-  final List<String> safePlace;
-  final List<String> reasons;
-  Json toJson() => {'warningSigns': warningSigns, 'coping': coping, 'distractions': distractions, 'supporters': [for (final item in supporters) item.toJson()], 'professionals': [for (final item in professionals) item.toJson()], 'safePlace': safePlace, 'reasons': reasons};
-  SafetyPlanInput copyWith({List<String>? warningSigns, List<String>? coping, List<String>? distractions, List<SafetyPlanContact>? supporters, List<SafetyPlanContact>? professionals, List<String>? safePlace, List<String>? reasons}) => SafetyPlanInput(warningSigns: warningSigns ?? this.warningSigns, coping: coping ?? this.coping, distractions: distractions ?? this.distractions, supporters: supporters ?? this.supporters, professionals: professionals ?? this.professionals, safePlace: safePlace ?? this.safePlace, reasons: reasons ?? this.reasons);
-}
-
 final class FoodList {
   const FoodList({required this.items});
   factory FoodList.fromJson(Json json) => FoodList(items: [for (final item in json['items'] as List) Food.fromJson(item as Json)]);
@@ -2353,12 +2222,11 @@ final class PlannerItemInput {
 }
 
 final class PlannerLayers {
-  const PlannerLayers({required this.workouts, required this.questionnaires});
-  factory PlannerLayers.fromJson(Json json) => PlannerLayers(workouts: [for (final item in json['workouts'] as List) PlannedWorkout.fromJson(item as Json)], questionnaires: [for (final item in json['questionnaires'] as List) PlannedQuestionnaire.fromJson(item as Json)]);
+  const PlannerLayers({required this.workouts});
+  factory PlannerLayers.fromJson(Json json) => PlannerLayers(workouts: [for (final item in json['workouts'] as List) PlannedWorkout.fromJson(item as Json)]);
   final List<PlannedWorkout> workouts;
-  final List<PlannedQuestionnaire> questionnaires;
-  Json toJson() => {'workouts': [for (final item in workouts) item.toJson()], 'questionnaires': [for (final item in questionnaires) item.toJson()]};
-  PlannerLayers copyWith({List<PlannedWorkout>? workouts, List<PlannedQuestionnaire>? questionnaires}) => PlannerLayers(workouts: workouts ?? this.workouts, questionnaires: questionnaires ?? this.questionnaires);
+  Json toJson() => {'workouts': [for (final item in workouts) item.toJson()]};
+  PlannerLayers copyWith({List<PlannedWorkout>? workouts}) => PlannerLayers(workouts: workouts ?? this.workouts);
 }
 
 final class PlannedWorkout {
@@ -2370,15 +2238,6 @@ final class PlannedWorkout {
   final String? workoutId;
   Json toJson() => {'date': date, 'name': name, 'done': done, 'workoutId': workoutId};
   PlannedWorkout copyWith({String? date, String? name, bool? done, Object? workoutId = _keep}) => PlannedWorkout(date: date ?? this.date, name: name ?? this.name, done: done ?? this.done, workoutId: identical(workoutId, _keep) ? this.workoutId : workoutId as String?);
-}
-
-final class PlannedQuestionnaire {
-  const PlannedQuestionnaire({required this.date, required this.questionnaire});
-  factory PlannedQuestionnaire.fromJson(Json json) => PlannedQuestionnaire(date: json['date'] as String, questionnaire: QuestionnaireId.of(json['questionnaire']));
-  final String date;
-  final QuestionnaireId questionnaire;
-  Json toJson() => {'date': date, 'questionnaire': questionnaire.wire};
-  PlannedQuestionnaire copyWith({String? date, QuestionnaireId? questionnaire}) => PlannedQuestionnaire(date: date ?? this.date, questionnaire: questionnaire ?? this.questionnaire);
 }
 
 final class AssistantState {
@@ -2761,11 +2620,6 @@ abstract final class ApiPath {
   static String getJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
   static String putJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
   static String deleteJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
-  static String listQuestionnaireResponses({required QuestionnaireId questionnaire}) => '/api/v1/questionnaires/${questionnaire.wire}/responses';
-  static String putQuestionnaireResponse({required QuestionnaireId questionnaire, required String date}) => '/api/v1/questionnaires/${questionnaire.wire}/responses/${_segment(date)}';
-  static String deleteQuestionnaireResponse({required QuestionnaireId questionnaire, required String date}) => '/api/v1/questionnaires/${questionnaire.wire}/responses/${_segment(date)}';
-  static String getSafetyPlan() => '/api/v1/safety-plan';
-  static String putSafetyPlan({required String date}) => _withQuery('/api/v1/safety-plan', {'date': date});
   static String searchFoods({String? q}) => _withQuery('/api/v1/foods', {if (q != null) 'q': q});
   static String lookUpBarcode({required String barcode}) => '/api/v1/foods/barcode/${_segment(barcode)}';
   static String getFood({required String id}) => '/api/v1/foods/${_segment(id)}';
@@ -2905,16 +2759,6 @@ abstract class ApiCalls {
   Future<JournalEntrySaved> putJournalEntry({required String id, required JournalEntryInput body}) async => JournalEntrySaved.fromJson(await send('PUT', ApiPath.putJournalEntry(id: id), body.toJson()) as Json);
   /// Remove a journal entry; answers the same whether or not there was one.
   Future<Removed> deleteJournalEntry({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deleteJournalEntry(id: id)) as Json);
-  /// Every time the person filled in a questionnaire, oldest first, each with its score.
-  Future<QuestionnaireResponseList> listQuestionnaireResponses({required QuestionnaireId questionnaire}) async => QuestionnaireResponseList.fromJson(await send('GET', ApiPath.listQuestionnaireResponses(questionnaire: questionnaire)) as Json);
-  /// Save the answers of a day; sending them again replaces them.
-  Future<QuestionnaireResponseSaved> putQuestionnaireResponse({required QuestionnaireId questionnaire, required String date, required QuestionnaireResponseInput body}) async => QuestionnaireResponseSaved.fromJson(await send('PUT', ApiPath.putQuestionnaireResponse(questionnaire: questionnaire, date: date), body.toJson()) as Json);
-  /// Remove the answers of a day; answers the same whether or not there were any.
-  Future<QuestionnaireResponseRemoved> deleteQuestionnaireResponse({required QuestionnaireId questionnaire, required String date}) async => QuestionnaireResponseRemoved.fromJson(await send('DELETE', ApiPath.deleteQuestionnaireResponse(questionnaire: questionnaire, date: date)) as Json);
-  /// The person's safety plan, or null when they have not written one.
-  Future<SafetyPlanState> getSafetyPlan() async => SafetyPlanState.fromJson(await send('GET', ApiPath.getSafetyPlan()) as Json);
-  /// Write the safety plan, or replace it whole.
-  Future<SafetyPlanSaved> putSafetyPlan({required String date, required SafetyPlanInput body}) async => SafetyPlanSaved.fromJson(await send('PUT', ApiPath.putSafetyPlan(date: date), body.toJson()) as Json);
   /// Foods matching what was typed; with nothing typed, the foods logged most recently.
   Future<FoodList> searchFoods({String? q}) async => FoodList.fromJson(await send('GET', ApiPath.searchFoods(q: q)) as Json);
   /// The product behind a barcode: the person's own, or what Open Food Facts says about it.
@@ -2959,7 +2803,7 @@ abstract class ApiCalls {
   Future<PlannerItemSaved> putPlannerItem({required String id, required PlannerItemInput body}) async => PlannerItemSaved.fromJson(await send('PUT', ApiPath.putPlannerItem(id: id), body.toJson()) as Json);
   /// Remove a task or an event.
   Future<Removed> deletePlannerItem({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deletePlannerItem(id: id)) as Json);
-  /// What training and the questionnaires put on the days between two days.
+  /// What training puts on the days between two days.
   Future<PlannerLayers> getPlannerLayers({required String from, required String to, required String date}) async => PlannerLayers.fromJson(await send('GET', ApiPath.getPlannerLayers(from: from, to: to, date: date)) as Json);
   /// Whether the assistant is there, what it may read, and what it cost this month.
   Future<AssistantState> getAssistant() async => AssistantState.fromJson(await send('GET', ApiPath.getAssistant()) as Json);

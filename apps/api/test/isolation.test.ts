@@ -210,36 +210,26 @@ describe('exercises, plans, workouts and measurements', () => {
   })
 })
 
-describe('the journal, questionnaire answers and the safety plan', () => {
+describe('the journal', () => {
   const DAY = '2026-06-10'
-  const emptyPlan = { warningSigns: [], coping: [], distractions: [], supporters: [], professionals: [], safePlace: [], reasons: [] }
 
-  it('are invisible and untouchable for anybody else', async () => {
+  it('is invisible and untouchable for anybody else', async () => {
     const a = await createPerson('A')
     const b = await createPerson('B')
     const entryId = newId()
     const entry = { date: DAY, kind: 'free', title: null, body: 'tylko dla mnie', answers: {} }
     expect((await as(a).put(`/api/v1/journal/${entryId}`, entry)).status).toBe(200)
-    expect((await as(a).put(`/api/v1/questionnaires/phq9/responses/${DAY}`, { answers: [1, 1, 1, 1, 1, 1, 1, 1, 1], difficulty: 1 })).status).toBe(200)
-    expect((await as(a).put(`/api/v1/safety-plan?date=${DAY}`, { ...emptyPlan, reasons: ['prywatny powód'] })).status).toBe(200)
 
     // B sees none of it.
     expect(await (await as(b).get(`/api/v1/journal?from=${DAY}&to=${DAY}`)).json()).toEqual({ items: [] })
     expect((await as(b).get(`/api/v1/journal/${entryId}`)).status).toBe(404)
-    expect(await (await as(b).get('/api/v1/questionnaires/phq9/responses')).json()).toEqual({ items: [] })
-    expect(await (await as(b).get('/api/v1/safety-plan')).json()).toEqual({ plan: null })
 
-    // B cannot change it or take over its id; what B writes is B's own.
+    // B cannot change it or take over its id; removing it does nothing.
     expect((await as(b).put(`/api/v1/journal/${entryId}`, { ...entry, body: 'przejęte' })).status).toBe(404)
     expect((await as(b).delete(`/api/v1/journal/${entryId}`)).status).toBe(200)
-    expect((await as(b).delete(`/api/v1/questionnaires/phq9/responses/${DAY}`)).status).toBe(200)
-    expect((await as(b).put(`/api/v1/safety-plan?date=${DAY}`, { ...emptyPlan, reasons: ['powód B'] })).status).toBe(200)
 
     expect(await (await as(a).get(`/api/v1/journal/${entryId}`)).json()).toMatchObject({ body: 'tylko dla mnie' })
-    expect(await (await as(a).get('/api/v1/questionnaires/phq9/responses')).json()).toMatchObject({ items: [{ date: DAY, score: 9 }] })
-    expect(await (await as(a).get('/api/v1/safety-plan')).json()).toMatchObject({ plan: { reasons: ['prywatny powód'] } })
-    // 10 for the entry, 10 for the questionnaire, 20 for the plan.
-    expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { mind: { xp: 40 } } })
+    expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { mind: { xp: 10 } } })
   })
 })
 
@@ -318,11 +308,13 @@ describe('tasks, events and what the calendar shows', () => {
     const inboxId = newId()
     expect((await as(a).put(`/api/v1/planner/items/${taskId}`, task)).status).toBe(200)
     expect((await as(a).put(`/api/v1/planner/items/${inboxId}`, { ...task, date: null })).status).toBe(200)
-    expect((await as(a).put(`/api/v1/questionnaires/gad7/responses/${DAY}`, { answers: [1, 1, 1, 1, 1, 1, 1], difficulty: 0 })).status).toBe(200)
+    const workoutId = newId()
+    const workout = { rev: 1, date: DAY, name: 'Trening A', startedAt: `${DAY}T17:00:00Z`, finishedAt: `${DAY}T18:00:00Z`, programId: null, programDayId: null, bodyweightKg: null, note: null, exercises: [] }
+    expect((await as(a).put(`/api/v1/workouts/${workoutId}`, workout)).status).toBe(200)
 
     // B sees none of it: not on the day, not among the open tasks, not on the calendar.
     expect(await (await as(b).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()).toEqual({ items: [] })
-    expect(await (await as(b).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toEqual({ workouts: [], questionnaires: [] })
+    expect(await (await as(b).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toEqual({ workouts: [] })
 
     // B cannot change it, tick it off or take over its id; removing it does nothing.
     expect((await as(b).put(`/api/v1/planner/items/${taskId}`, { ...task, title: 'przejęte' })).status).toBe(404)
@@ -332,7 +324,7 @@ describe('tasks, events and what the calendar shows', () => {
 
     const mine = (await (await as(a).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()) as { items: { id: string, title: string, doneDate: string | null }[] }
     expect(mine.items.map((item) => [item.id, item.title, item.doneDate]).sort()).toEqual([[taskId, 'tylko moje', null], [inboxId, 'tylko moje', null]].sort())
-    expect(await (await as(a).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toMatchObject({ questionnaires: [{ date: '2026-06-24', questionnaire: 'gad7' }] })
+    expect(await (await as(a).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toEqual({ workouts: [{ date: DAY, name: 'Trening A', done: true, workoutId }] })
     expect(await (await as(b).get('/api/v1/progress')).json()).toMatchObject({ areas: { organisation: { xp: 0 } } })
   })
 })

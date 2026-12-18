@@ -8,8 +8,9 @@ import '../../app/theme.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 
-/// The help lines and the emergency number. Built from data that ships with the app, so it is
-/// there without a connection, on the help screen and wherever else it may be needed.
+/// The help lines and the emergency number, shown in a conversation with the assistant when
+/// somebody writes of suicide or of hurting themselves. Built from data that ships with the app,
+/// so it is there without a connection.
 class CrisisLines extends ConsumerWidget {
   const CrisisLines({super.key});
 

@@ -11,13 +11,12 @@ import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/line_chart.dart';
-import '../../widgets/more.dart';
 import '../today/sync_notice.dart';
 import 'mind_store.dart';
 
 const _entriesShown = 12;
 
-/// The journal, how the last weeks felt, the questionnaires and the safety plan in one place.
+/// The journal, and how the last weeks felt.
 class MindPage extends ConsumerStatefulWidget {
   const MindPage({super.key});
 
@@ -107,52 +106,7 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
             Text(t(store.checkins.length >= 2 ? 'mind.mood.note' : 'mind.mood.empty'), style: context.smallMuted),
           ]),
         ),
-        AppCard(
-          child: Gaps(12, [
-            Heading(t('questionnaires.title'), hint: t('questionnaires.lead')),
-            Rows([for (final questionnaire in content.questionnaires.values) _questionnaire(store, questionnaire.id, questionnaire.maxScore)], gap: 8),
-          ]),
-        ),
-        AppCard(
-          child: Gaps(12, [
-            Heading(t('safetyPlan.title'), hint: t(store.plan == null ? 'safetyPlan.missing' : 'safetyPlan.ready')),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Btn(
-                t(store.plan == null ? 'safetyPlan.write' : 'safetyPlan.open'),
-                look: Look.outline,
-                tone: Tone.neutral,
-                onPressed: () => context.push('/mind/safety-plan'),
-              ),
-            ),
-          ]),
-        ),
-        const HelpButton(),
       ],
     );
   }
-
-  Widget _questionnaire(MindStore store, QuestionnaireId id, int maxScore) {
-    final last = store.responses[id]!.lastOrNull;
-    final due = ref.read(contentProvider).questionnaire(id).isDue(last?.date, store.currentDate);
-    return LinkRow(
-      title: t('questionnaires.names.${id.wire}'),
-      subtitle: last == null
-          ? t('questionnaires.never')
-          : t('questionnaires.last', {'date': weekdayDayMonthShort(last.date), 'score': last.score, 'max': maxScore}),
-      trailing: due && store.loaded ? Pill(t('questionnaires.due'), tone: Tone.primary) : null,
-      onTap: () => context.push('/mind/questionnaires/${id.wire}'),
-    );
-  }
-}
-
-/// The way to the help lines, named in words, at the end of screens that may be opened in a hard moment.
-class HelpButton extends StatelessWidget {
-  const HelpButton({super.key});
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: Btn(t('nav.help'), icon: LucideIcons.lifeBuoy, look: Look.outline, tone: Tone.neutral, onPressed: () => context.push('/help')),
-  );
 }

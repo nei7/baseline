@@ -2,7 +2,7 @@
  * Everything the mobile app (apps/mobile) takes from here instead of writing it down again:
  *
  *   assets/i18n/pl.json            the texts of this app, word for word
- *   assets/content/content.json    questionnaires, crisis lines, the habit library and the rest
+ *   assets/content/content.json    crisis lines, the habit library, plans and the rest
  *   test/fixtures/domain.json      what the rules written in TypeScript answer to many questions.
  *                                  The same rules are written in Dart, and have to answer the same.
  *
@@ -27,11 +27,9 @@ const MOBILE = resolve(import.meta.dirname, '../../mobile')
 
 const content = {
   crisis: shared.CRISIS_RESOURCES_PL,
-  questionnaires: { answers: shared.FREQUENCY_ANSWERS_PL, items: shared.QUESTIONNAIRE_IDS.map(id => shared.QUESTIONNAIRES[id]) },
   habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
   programs: shared.PROGRAM_TEMPLATES,
   journal: shared.JOURNAL_TEMPLATES,
-  safetyPlan: { order: shared.SAFETY_PLAN_ORDER, source: shared.SAFETY_PLAN_SOURCE },
   reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
   sources: {
     bell2023: shared.BELL_2023,
@@ -306,7 +304,6 @@ times(15, () => {
 
 // The rest
 for (const xp of [0, 1, 15, 16, 40, 41, 70, 71, 500]) ask('dayStep', shared.dayStep, xp)
-for (const questionnaire of shared.QUESTIONNAIRE_IDS) for (const last of [null, '2026-12-17', '2026-12-04', '2026-12-03', '2026-12-02']) ask('isDue', (which: typeof questionnaire, lastDate: string | null, today: string) => shared.isDue(shared.QUESTIONNAIRES[which], lastDate, today), questionnaire, last, TODAY)
 
 for (const schedule of [{ type: 'daily' }, { type: 'weekdays', days: [1, 3, 7] }, { type: 'timesPerWeek', times: 2 }] as const) for (let ahead = 0; ahead < 7; ahead++) ask('isDueOn', shared.isDueOn, { ...schedule } as Habit['schedule'], shared.addDays(TODAY, ahead))
 

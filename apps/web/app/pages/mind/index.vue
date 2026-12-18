@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { JOURNAL_TEMPLATES, type JournalEntry, QUESTIONNAIRES, QUESTIONNAIRE_IDS, findJournalTemplate, isDue } from '@baseline/shared'
+import { JOURNAL_TEMPLATES, type JournalEntry, findJournalTemplate } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
-/** The journal, how the last weeks felt, the questionnaires and the safety plan in one place. */
+/** The journal, and how the last weeks felt. */
 const { t, d } = useI18n()
 const toast = useToast()
 const store = useMindStore()
-const today = useTodayStore()
 const outbox = useOutbox()
 
 useHead({ title: () => `${t('mind.title')} · ${t('app.name')}` })
@@ -36,13 +35,6 @@ function preview(entry: JournalEntry): string {
   const text = entry.title || entry.body || Object.values(entry.answers)[0] || ''
   return text.length > 90 ? `${text.slice(0, 90).trimEnd()}…` : text
 }
-
-const questionnaires = computed(() =>
-  QUESTIONNAIRE_IDS.map((id) => {
-    const last = store.responses[id].at(-1) ?? null
-    return { id, last, due: isDue(QUESTIONNAIRES[id], last?.date ?? null, today.currentDate()) }
-  })
-)
 </script>
 
 <template>
@@ -136,73 +128,6 @@ const questionnaires = computed(() =>
           {{ store.checkins.length >= 2 ? t('mind.mood.note') : t('mind.mood.empty') }}
         </p>
       </UCard>
-
-      <UCard>
-        <h2 class="font-medium text-highlighted">
-          {{ t('questionnaires.title') }}
-        </h2>
-        <p class="mt-1 text-sm text-muted">
-          {{ t('questionnaires.lead') }}
-        </p>
-        <ul class="mt-2 divide-y divide-default">
-          <li
-            v-for="item in questionnaires"
-            :key="item.id"
-          >
-            <NuxtLink
-              :to="`/mind/questionnaires/${item.id}`"
-              class="flex items-center gap-3 py-3"
-            >
-              <span class="min-w-0 flex-1">
-                <span class="block font-medium text-highlighted">{{ t(`questionnaires.names.${item.id}`) }}</span>
-                <span class="block text-sm text-muted">
-                  <template v-if="item.last">{{ t('questionnaires.last', { date: shortDate(item.last.date), score: item.last.score, max: QUESTIONNAIRES[item.id].maxScore }) }}</template>
-                  <template v-else>{{ t('questionnaires.never') }}</template>
-                </span>
-              </span>
-              <UBadge
-                v-if="item.due"
-                :label="t('questionnaires.due')"
-                color="primary"
-                variant="subtle"
-              />
-              <UIcon
-                name="i-lucide-chevron-right"
-                class="size-5 shrink-0 text-dimmed"
-              />
-            </NuxtLink>
-          </li>
-        </ul>
-      </UCard>
-
-      <UCard>
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="min-w-0">
-            <h2 class="font-medium text-highlighted">
-              {{ t('safetyPlan.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-muted">
-              {{ store.plan ? t('safetyPlan.ready') : t('safetyPlan.missing') }}
-            </p>
-          </div>
-          <UButton
-            to="/mind/safety-plan"
-            :label="store.plan ? t('safetyPlan.open') : t('safetyPlan.write')"
-            color="neutral"
-            variant="outline"
-            class="shrink-0 self-start"
-          />
-        </div>
-      </UCard>
-
-      <UButton
-        to="/help"
-        :label="t('nav.help')"
-        icon="i-lucide-life-buoy"
-        color="neutral"
-        variant="outline"
-        class="justify-self-start"
-      />
     </div>
   </div>
 </template>

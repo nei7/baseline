@@ -35,28 +35,8 @@ import { deleteHabitLogRoute, deleteHabitRoute, getHabitHistoryRoute, listHabits
 import { deleteHabitHandler, deleteHabitLogHandler, getHabitHistoryHandler, listHabitsHandler, putHabitHandler, putHabitLogHandler } from './habits/handlers'
 import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
-import {
-  deleteJournalEntryRoute,
-  deleteQuestionnaireResponseRoute,
-  getJournalEntryRoute,
-  getSafetyPlanRoute,
-  listJournalRoute,
-  listQuestionnaireResponsesRoute,
-  putJournalEntryRoute,
-  putQuestionnaireResponseRoute,
-  putSafetyPlanRoute
-} from './mind/contract'
-import {
-  deleteJournalEntryHandler,
-  deleteQuestionnaireResponseHandler,
-  getJournalEntryHandler,
-  getSafetyPlanHandler,
-  listJournalHandler,
-  listQuestionnaireResponsesHandler,
-  putJournalEntryHandler,
-  putQuestionnaireResponseHandler,
-  putSafetyPlanHandler
-} from './mind/handlers'
+import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJournalEntryRoute } from './mind/contract'
+import { deleteJournalEntryHandler, getJournalEntryHandler, listJournalHandler, putJournalEntryHandler } from './mind/handlers'
 import {
   deleteDiaryEntryRoute,
   deleteFoodRoute,
@@ -205,12 +185,6 @@ export const endpoints: Endpoint[] = [
   endpoint(getJournalEntryRoute, getJournalEntryHandler),
   endpoint(putJournalEntryRoute, putJournalEntryHandler),
   endpoint(deleteJournalEntryRoute, deleteJournalEntryHandler),
-  endpoint(listQuestionnaireResponsesRoute, listQuestionnaireResponsesHandler),
-  endpoint(putQuestionnaireResponseRoute, putQuestionnaireResponseHandler),
-  endpoint(deleteQuestionnaireResponseRoute, deleteQuestionnaireResponseHandler),
-  endpoint(getSafetyPlanRoute, getSafetyPlanHandler),
-  endpoint(putSafetyPlanRoute, putSafetyPlanHandler),
-
   endpoint(searchFoodsRoute, searchFoodsHandler),
   endpoint(lookUpBarcodeRoute, lookUpBarcodeHandler),
   endpoint(getFoodRoute, getFoodHandler),

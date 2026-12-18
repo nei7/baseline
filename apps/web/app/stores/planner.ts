@@ -8,7 +8,7 @@ const layersKey = (from: LocalDate, to: LocalDate) => `planner:layers:${from}:${
 const BACK_DAYS = 14
 const AHEAD_DAYS = 84
 
-const NO_LAYERS: PlannerLayers = { workouts: [], questionnaires: [] }
+const NO_LAYERS: PlannerLayers = { workouts: [] }
 
 /**
  * The plan: tasks and events.
@@ -28,7 +28,7 @@ export const usePlannerStore = defineStore('planner', () => {
   const items = ref<PlannerItem[]>([])
   /** Items of a month of the calendar that lies outside those days. */
   const far = ref<PlannerItem[]>([])
-  /** What training and the questionnaires put on the days the calendar shows. */
+  /** What training puts on the days the calendar shows. */
   const layers = ref<PlannerLayers>(NO_LAYERS)
   const loaded = ref(false)
   const errorKey = ref<string | null>(null)

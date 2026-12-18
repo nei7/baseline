@@ -21,7 +21,7 @@ import 'plan_page.dart';
 import 'planner_store.dart';
 
 /// A month of the plan. The grid shows which days have something; the day chosen is listed under
-/// it with everything on it: tasks and events, and what training and the questionnaires put there.
+/// it with everything on it: tasks and events, and what training puts there.
 class CalendarPage extends ConsumerStatefulWidget {
   const CalendarPage({super.key});
 
@@ -71,7 +71,6 @@ class _CalendarPageState extends ConsumerState<CalendarPage> with Reloading {
     final weeks = monthGrid(_month);
     final plan = planBetween(store.known, weeks.first.first, weeks.last.last);
     final workouts = store.layers.workouts.where((workout) => workout.date == _selected).toList();
-    final questionnaires = store.layers.questionnaires.where((due) => due.date == _selected).toList();
     final items = plan[_selected] ?? const [];
     Widget mark(IconData icon) => SizedBox.square(dimension: 44, child: Icon(icon, size: 20, color: context.colors.muted));
     return PageBody(
@@ -95,35 +94,24 @@ class _CalendarPageState extends ConsumerState<CalendarPage> with Reloading {
             selected: _selected,
             today: now,
             onSelect: _show,
-            marksOf: (date) => (
-              plan: plan[date]?.length ?? 0,
-              workout: store.layers.workouts.any((workout) => workout.date == date),
-              questionnaire: store.layers.questionnaires.any((due) => due.date == date),
-            ),
+            marksOf: (date) => (plan: plan[date]?.length ?? 0, workout: store.layers.workouts.any((workout) => workout.date == date)),
           ),
         ),
         AppCard(
           child: Gaps(12, [
             Heading(capitalised(weekdayDayMonth(_selected))),
-            if (items.isEmpty && workouts.isEmpty && questionnaires.isEmpty)
+            if (items.isEmpty && workouts.isEmpty)
               Text(t('plan.empty.day'), style: context.smallMuted)
             else
               Rows([
                 for (final occurrence in items) PlanItemRow(occurrence.item, key: ValueKey(occurrence.item.id)),
-                // What other parts of the app put on the day. Each is changed where it lives.
+                // What training puts on the day. It is changed where it lives.
                 for (final workout in workouts)
                   LinkRow(
                     leading: mark(workout.done ? LucideIcons.check : LucideIcons.dumbbell),
                     title: workout.name,
                     subtitle: t(workout.done ? 'plan.calendar.workoutDone' : 'plan.calendar.workoutPlanned'),
                     onTap: () => workout.workoutId == null ? context.go('/training') : context.push('/training/workout/${workout.workoutId}'),
-                  ),
-                for (final due in questionnaires)
-                  LinkRow(
-                    leading: mark(LucideIcons.clipboardList),
-                    title: t('questionnaires.names.${due.questionnaire.wire}'),
-                    subtitle: t('plan.calendar.questionnaireDue'),
-                    onTap: () => context.push('/mind/questionnaires/${due.questionnaire.wire}'),
                   ),
               ], gap: 8),
             QuickTask(date: _selected, placeholder: t('plan.quick.day')),

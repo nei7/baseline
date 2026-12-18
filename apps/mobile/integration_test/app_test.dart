@@ -6,7 +6,6 @@ import 'package:baseline/api/api_client.dart';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/session.dart';
-import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/features/plan/planner_store.dart';
@@ -55,7 +54,6 @@ class _MemorySecrets implements SecretStore {
 }
 
 final _network = _Network();
-late Content _content;
 
 /// Draws frames until [finder] shows up. A real phone and a real server take real time.
 Future<void> _until(WidgetTester tester, Finder finder, {Duration within = const Duration(seconds: 20)}) async {
@@ -138,19 +136,7 @@ void main() {
       );
     }
     await LocalDb.deleteFor(ala.userId!);
-    _content = await Content.load();
     _network.reached.clear();
-  });
-
-  testWidgets('help is there without an account and without a connection', (tester) async {
-    _network.online = false;
-    await _open(tester, _MemorySecrets());
-    await _tap(tester, find.text(t('nav.help')));
-    final first = _content.crisis.lines.first;
-    await _until(tester, find.text(t('help.call', {'number': first.phoneLabel})));
-    expect(find.text(t('help.call', {'number': _content.crisis.emergencyNumber})), findsOneWidget);
-    expect(_network.reached, isEmpty, reason: 'nothing on this screen comes from the network');
-    await _kill(tester);
   });
 
   testWidgets('a workout started with no signal reaches the server, even after the app is killed', (tester) async {

@@ -16,15 +16,5 @@ const { t } = useI18n()
     <main class="mt-8 w-full max-w-md">
       <slot />
     </main>
-
-    <footer class="mt-auto pt-10 pb-safe">
-      <UButton
-        to="/help"
-        :label="t('nav.help')"
-        icon="i-lucide-life-buoy"
-        color="neutral"
-        variant="link"
-      />
-    </footer>
   </div>
 </template>

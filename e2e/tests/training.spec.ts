@@ -1,7 +1,7 @@
 /**
  * Training: a plan from a ready-made one, a workout logged set by set, the next one suggested
- * from the last and finished without a connection, a record, and body weight. Runs after
- * habits.spec.ts, as the account first-day.spec.ts set up.
+ * from the last and finished without a connection, a record, both workouts in the calendar of the
+ * plan, and body weight. Runs after plan.spec.ts, as the account first-day.spec.ts set up.
  */
 import { type Page, expect, test } from './fixtures'
 
@@ -157,6 +157,18 @@ test('the next workout builds on the last one, works without a connection and na
   // The first screen knows about today's training too.
   await page.getByRole('link', { name: 'Dziś', exact: true }).click()
   await expect(page.getByText('Zrobione dziś: Trening A')).toBeVisible()
+})
+
+test('the calendar of the plan shows the workouts of the day', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/plan/calendar')
+
+  // Today is chosen to begin with. The mark under its number is said in words as well.
+  await expect(page.locator('[aria-current="date"]')).toHaveAccessibleName(/[:,] trening$/)
+  const workouts = page.getByRole('link', { name: /Trening A.*Trening zrobiony/ })
+  await expect(workouts).toHaveCount(2)
+  await expect(workouts.first()).toHaveAttribute('href', /^\/training\/workout\/[0-9a-f-]{36}$/)
+  await page.screenshot({ path: 'test-results/screens/plan-calendar-training.png', fullPage: true })
 })
 
 test('an exercise shows its bests and sessions, and the catalogue is searched without Polish letters', async ({ page }) => {

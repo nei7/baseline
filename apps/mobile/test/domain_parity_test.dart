@@ -46,7 +46,6 @@ String Function() countedIds() {
 
 void main() {
   final cases = jsonDecode(File('test/fixtures/domain.json').readAsStringSync()) as Json;
-  final content = Content.fromJson(jsonDecode(File('assets/content/content.json').readAsStringSync()) as Json);
   Object? answerOf(String name) => ((cases[name] as List).single as Json)['result'];
   final exercises = list(answerOf('exercises'), Exercise.fromJson);
   final byId = {for (final item in exercises) item.id: item};
@@ -256,7 +255,6 @@ void main() {
         {'id': key, ...value.toJson()},
     ],
     'dayStep': (a) => dayStep(a[0] as int),
-    'isDue': (a) => content.questionnaire(QuestionnaireId.of(a[0])).isDue(a[1] as String?, a[2] as String),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,

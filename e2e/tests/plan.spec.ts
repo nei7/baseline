@@ -1,6 +1,6 @@
 /**
  * The plan: a task typed in one line and ticked off on the first screen, an event with an hour,
- * a repeating task and its next round, the calendar with what else falls on its days, the inbox
+ * a repeating task and its next round, the calendar and a task added from it, the inbox
  * and tasks of earlier days, an activity rated before and after, a change made without a
  * connection, and a hard day that leaves only the light tasks. Runs after nutrition.spec.ts, as
  * the account first-day.spec.ts set up.
@@ -141,7 +141,7 @@ test('an event has its hour, and a repeating task gets its next round when it is
   await page.screenshot({ path: 'test-results/screens/plan-upcoming.png', fullPage: true })
 })
 
-test('the calendar shows what each day holds, with what the questionnaires put there', async ({ page }) => {
+test('the calendar shows what each day holds and takes a task for the day that is chosen', async ({ page }) => {
   await openPlan(page)
   await page.getByRole('link', { name: 'Kalendarz' }).click()
   await expect(page).toHaveURL(/\/plan\/calendar$/)
@@ -160,17 +160,14 @@ test('the calendar shows what each day holds, with what the questionnaires put t
   await expect(nextWeek).toHaveAccessibleName(`${dayLabel(NEXT_WEEK)}: 1 rzecz w planie`)
   await expect(tick(section(page, dayLabel(NEXT_WEEK)), 'Podlać kwiaty')).toBeVisible()
 
-  // Two weeks after they were answered, the questionnaires come round again; the calendar says so and leads there.
+  // Two weeks from now there is nothing yet. A task added from the calendar lands on the day that is chosen.
   const later = await showDay(page, IN_TWO_WEEKS)
-  await expect(later).toHaveAccessibleName(`${dayLabel(IN_TWO_WEEKS)}: kwestionariusz`)
+  await expect(later).toHaveAccessibleName(dayLabel(IN_TWO_WEEKS))
   const laterDay = section(page, dayLabel(IN_TWO_WEEKS))
-  await expect(laterDay.getByRole('link', { name: /PHQ-9 · objawy depresji.*Pora wypełnić ponownie/ })).toHaveAttribute('href', '/mind/questionnaires/phq9')
-  await expect(laterDay.getByRole('link', { name: /GAD-7 · objawy lęku/ })).toBeVisible()
-
-  // A task added from the calendar lands on the day that is chosen.
-  await addQuick(page, 'Wypełnić kwestionariusze na spokojnie')
-  await expect(tick(laterDay, 'Wypełnić kwestionariusze na spokojnie')).toBeVisible()
-  await expect(later).toHaveAccessibleName(`${dayLabel(IN_TWO_WEEKS)}: 1 rzecz w planie, kwestionariusz`)
+  await expect(laterDay.getByText('Na ten dzień nic nie ma w planie.')).toBeVisible()
+  await addQuick(page, 'Wybrać zdjęcia do albumu')
+  await expect(tick(laterDay, 'Wybrać zdjęcia do albumu')).toBeVisible()
+  await expect(later).toHaveAccessibleName(`${dayLabel(IN_TWO_WEEKS)}: 1 rzecz w planie`)
   await page.screenshot({ path: 'test-results/screens/plan-calendar.png', fullPage: true })
 
   // "Today" leads back, also from another month.

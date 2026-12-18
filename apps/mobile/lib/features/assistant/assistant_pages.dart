@@ -233,13 +233,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
           : _Footer(
               child: Gaps(8, [
                 Composer(placeholder: t('assistant.composer.next'), disabled: writing != null, onSend: _send),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('${t('assistant.notAPerson')} ', style: context.tiny),
-                    Btn(t('assistant.helpLink'), look: Look.link, tone: Tone.neutral, small: true, onPressed: () => context.push('/help')),
-                  ],
-                ),
+                Text(t('assistant.notAPerson'), style: context.tiny),
               ]),
             ),
       children: [

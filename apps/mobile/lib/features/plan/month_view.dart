@@ -7,12 +7,12 @@ import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 
-/// What a day of the grid has: how many things of the plan, and whether training or a questionnaire falls on it.
-typedef DayMarks = ({int plan, bool workout, bool questionnaire});
+/// What a day of the grid has: how many things of the plan, and whether training falls on it.
+typedef DayMarks = ({int plan, bool workout});
 
-/// A month as a grid of days, Monday first. Each day is a button; under its number are up to three
-/// marks, always in the same places: the plan on the left, training in the middle, a questionnaire
-/// on the right. Place and colour say the same thing, and the legend names them.
+/// A month as a grid of days, Monday first. Each day is a button; under its number are up to two
+/// marks, always in the same places: the plan on the left, training on the right. Place and colour
+/// say the same thing, and the legend names them.
 class MonthView extends StatelessWidget {
   const MonthView({super.key, required this.month, required this.selected, required this.today, required this.marksOf, required this.onSelect});
 
@@ -25,18 +25,14 @@ class MonthView extends StatelessWidget {
 
   /// The day in words, with what is on it: the marks are too small to be the only way to know.
   String _labelOf(LocalDate date, DayMarks marks) {
-    final on = [
-      if (marks.plan > 0) t('plan.calendar.inPlan', {}, marks.plan),
-      if (marks.workout) t('plan.calendar.legend.workout'),
-      if (marks.questionnaire) t('plan.calendar.legend.questionnaire'),
-    ];
+    final on = [if (marks.plan > 0) t('plan.calendar.inPlan', {}, marks.plan), if (marks.workout) t('plan.calendar.legend.workout')];
     return [weekdayDayMonth(date), if (on.isNotEmpty) on.join(', ')].join(': ');
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final legend = {'plan': c.organisation, 'workout': c.strength, 'questionnaire': c.mind};
+    final legend = {'plan': c.organisation, 'workout': c.strength};
 
     Widget day(LocalDate date) {
       final marks = marksOf(date);
@@ -81,7 +77,6 @@ class MonthView extends StatelessWidget {
                         children: [
                           Dot(marks.plan > 0 ? c.organisation : Colors.transparent, size: 6),
                           Dot(marks.workout ? c.strength : Colors.transparent, size: 6),
-                          Dot(marks.questionnaire ? c.mind : Colors.transparent, size: 6),
                         ],
                       ),
                     ],

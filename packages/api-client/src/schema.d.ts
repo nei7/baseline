@@ -628,59 +628,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/questionnaires/{questionnaire}/responses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Every time the person filled in a questionnaire, oldest first, each with its score */
-        get: operations["listQuestionnaireResponses"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questionnaires/{questionnaire}/responses/{date}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Save the answers of a day; sending them again replaces them */
-        put: operations["putQuestionnaireResponse"];
-        post?: never;
-        /** Remove the answers of a day; answers the same whether or not there were any */
-        delete: operations["deleteQuestionnaireResponse"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/safety-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The person's safety plan, or null when they have not written one */
-        get: operations["getSafetyPlan"];
-        /** Write the safety plan, or replace it whole */
-        put: operations["putSafetyPlan"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/foods": {
         parameters: {
             query?: never;
@@ -950,7 +897,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What training and the questionnaires put on the days between two days */
+        /** What training puts on the days between two days */
         get: operations["getPlannerLayers"];
         put?: never;
         post?: never;
@@ -1722,75 +1669,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        QuestionnaireResponseList: {
-            items: components["schemas"]["QuestionnaireResponse"][];
-        };
-        QuestionnaireResponse: {
-            /** @enum {string} */
-            questionnaire: "phq9" | "gad7";
-            date: string;
-            answers: number[];
-            difficulty: number | null;
-            score: number;
-            /** @enum {string} */
-            severity: "minimal" | "mild" | "moderate" | "moderately_severe" | "severe";
-            followUp: boolean;
-            selfHarm: boolean;
-            updatedAt: string;
-        };
-        QuestionnaireResponseSaved: {
-            response: components["schemas"]["QuestionnaireResponse"];
-            xpGained: number;
-            progress: components["schemas"]["Progress"];
-        };
-        QuestionnaireResponseInput: {
-            answers: number[];
-            difficulty: number | null;
-        };
-        QuestionnaireResponseRemoved: {
-            /** @enum {string} */
-            questionnaire: "phq9" | "gad7";
-            date: string;
-        };
-        SafetyPlanState: {
-            plan: components["schemas"]["SafetyPlan"] | null;
-        };
-        SafetyPlan: {
-            warningSigns: string[];
-            coping: string[];
-            distractions: string[];
-            supporters: {
-                name: string;
-                phone: string | null;
-            }[];
-            professionals: {
-                name: string;
-                phone: string | null;
-            }[];
-            safePlace: string[];
-            reasons: string[];
-            updatedAt: string;
-        };
-        SafetyPlanSaved: {
-            plan: components["schemas"]["SafetyPlan"];
-            xpGained: number;
-            progress: components["schemas"]["Progress"];
-        };
-        SafetyPlanInput: {
-            warningSigns: string[];
-            coping: string[];
-            distractions: string[];
-            supporters: {
-                name: string;
-                phone: string | null;
-            }[];
-            professionals: {
-                name: string;
-                phone: string | null;
-            }[];
-            safePlace: string[];
-            reasons: string[];
-        };
         FoodList: {
             items: components["schemas"]["Food"][];
         };
@@ -2132,11 +2010,6 @@ export interface components {
                 name: string;
                 done: boolean;
                 workoutId: string | null;
-            }[];
-            questionnaires: {
-                date: string;
-                /** @enum {string} */
-                questionnaire: "phq9" | "gad7";
             }[];
         };
         AssistantState: {
@@ -4932,259 +4805,6 @@ export interface operations {
             };
         };
     };
-    listQuestionnaireResponses: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                questionnaire: "phq9" | "gad7";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Answers with the score and the severity band worked out from them */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionnaireResponseList"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    putQuestionnaireResponse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                questionnaire: "phq9" | "gad7";
-                date: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuestionnaireResponseInput"];
-            };
-        };
-        responses: {
-            /** @description The answers with their score, and the new level */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionnaireResponseSaved"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    deleteQuestionnaireResponse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                questionnaire: "phq9" | "gad7";
-                date: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The answers are gone */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionnaireResponseRemoved"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getSafetyPlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The plan */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafetyPlanState"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    putSafetyPlan: {
-        parameters: {
-            query: {
-                date: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SafetyPlanInput"];
-            };
-        };
-        responses: {
-            /** @description The plan as saved, and the new level */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafetyPlanSaved"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     searchFoods: {
         parameters: {
             query?: {
@@ -6394,7 +6014,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Workouts done and planned, and questionnaires that come round again */
+            /** @description Workouts done and planned */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -16,7 +16,7 @@ const _backDays = 14;
 const _aheadDays = 84;
 
 const _itemsKey = 'planner:items';
-const _noLayers = PlannerLayers(workouts: [], questionnaires: []);
+const _noLayers = PlannerLayers(workouts: []);
 
 extension PlanInput on PlannerItem {
   /// What is sent to the server for an item: the item without what the server works out itself.
@@ -66,7 +66,7 @@ class PlannerStore extends PersonalStore {
   /// Items of a month of the calendar that lies outside those days.
   List<PlannerItem> _far = const [];
 
-  /// What training and the questionnaires put on the days the calendar shows.
+  /// What training puts on the days the calendar shows.
   PlannerLayers layers = _noLayers;
   bool loaded = false;
   String? errorKey;

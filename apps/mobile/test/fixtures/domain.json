@@ -1809,18 +1809,6 @@
     {"args":[71],"result":4},
     {"args":[500],"result":4}
   ],
-  "isDue": [
-    {"args":["phq9",null,"2026-12-17"],"result":true},
-    {"args":["phq9","2026-12-17","2026-12-17"],"result":false},
-    {"args":["phq9","2026-12-04","2026-12-17"],"result":false},
-    {"args":["phq9","2026-12-03","2026-12-17"],"result":true},
-    {"args":["phq9","2026-12-02","2026-12-17"],"result":true},
-    {"args":["gad7",null,"2026-12-17"],"result":true},
-    {"args":["gad7","2026-12-17","2026-12-17"],"result":false},
-    {"args":["gad7","2026-12-04","2026-12-17"],"result":false},
-    {"args":["gad7","2026-12-03","2026-12-17"],"result":true},
-    {"args":["gad7","2026-12-02","2026-12-17"],"result":true}
-  ],
   "isDueOn": [
     {"args":[{"type":"daily"},"2026-12-17"],"result":true},
     {"args":[{"type":"daily"},"2026-12-18"],"result":true},

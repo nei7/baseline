@@ -31,7 +31,7 @@ import {
 } from '@baseline/shared'
 import { z } from 'zod'
 import { listHabits } from '../habits/service'
-import { listJournal, listResponses } from '../mind/service'
+import { listJournal } from '../mind/service'
 import { getNutrientReport } from '../nutrition/nutrients'
 import { getDay, getFood, searchFoods } from '../nutrition/service'
 import { getPlannerLayers, listPlanner } from '../planner/service'
@@ -216,18 +216,6 @@ const getHabitsTool = tool({
     )
 })
 
-const getMoodTool = tool({
-  name: 'get_questionnaires',
-  description: 'The PHQ-9 and GAD-7 results the person filled in, newest first, with the score and the words the app uses for its severity. They describe the last two weeks and are not a diagnosis.',
-  schema: z.object({}),
-  needs: 'mood',
-  run: async ({ userId }) => {
-    const [phq9, gad7] = await Promise.all([listResponses(userId, 'phq9'), listResponses(userId, 'gad7')])
-    const brief = (responses: typeof phq9) => responses.slice(-6).reverse().map(({ date, score, severity }) => ({ date, score, severity }))
-    return say({ phq9: brief(phq9), gad7: brief(gad7) })
-  }
-})
-
 const getJournalTool = tool({
   name: 'get_journal',
   description: `Journal entries between two days, at most ${MAX_JOURNAL_DAYS} of them. Read them only when the question is about the journal or cannot be answered without it, and do not quote long passages back.`,
@@ -283,8 +271,7 @@ const showCrisisTool = tool({
     content: JSON.stringify({
       shown: true,
       danger: CRISIS_RESOURCES_PL.emergencyNumber,
-      lines: CRISIS_RESOURCES_PL.lines.map(({ phoneLabel, alwaysOn, url }) => ({ phone: phoneLabel, freeAndAroundTheClock: alwaysOn, url })),
-      safetyPlan: 'The person may have a safety plan of their own in the app, under Głowa and on the help page.'
+      lines: CRISIS_RESOURCES_PL.lines.map(({ phoneLabel, alwaysOn, url }) => ({ phone: phoneLabel, freeAndAroundTheClock: alwaysOn, url }))
     }),
     crisis: true
   })
@@ -410,7 +397,6 @@ const TOOLS: readonly Tool[] = [
   getTrainingTool,
   getPlanTool,
   getHabitsTool,
-  getMoodTool,
   getJournalTool,
   getNutrientsTool,
   searchFoodsTool,
@@ -446,7 +432,7 @@ const NOT_SHARED: Record<AssistantData, string> = {
   habits: 'their habits',
   training: 'their training',
   nutrition: 'what they eat',
-  mood: 'their mood and questionnaires',
+  mood: 'their mood',
   journal: 'their journal'
 }
 

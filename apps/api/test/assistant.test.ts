@@ -217,7 +217,7 @@ describe('what it may read', () => {
     await as(person).put(`/api/v1/journal/${newId()}`, { date: DAY, kind: 'free', title: null, body: 'nikomu tego nie mówię', answers: {} })
     await as(person).put(`/api/v1/checkins/${DAY}`, { mood: 1, energy: 1, stress: 5, sleepHours: 4, sleepQuality: 1, tags: [], note: 'ciężka noc' })
     script = [
-      { content: [call('a', 'get_journal', { from: DAY, to: DAY }), call('b', 'get_questionnaires'), call('c', 'get_day', { date: DAY }), call('d', 'get_period', { from: '2026-06-04', to: DAY }), call('e', 'search_foods', { name: 'ryż' })] },
+      { content: [call('a', 'get_journal', { from: DAY, to: DAY }), call('b', 'get_day', { date: DAY }), call('c', 'get_period', { from: '2026-06-04', to: DAY }), call('d', 'search_foods', { name: 'ryż' })] },
       { content: [text('Nie widzę dziennika.')] }
     ]
     await askAs(person, newId(), 'Co u mnie?')
@@ -226,10 +226,9 @@ describe('what it may read', () => {
     expect(sent).not.toContain('ciężka noc')
     const results = blocks(requests[1], -1)
     expect(results[0]!.content).toBe('The person has not shared their journal with the assistant.')
-    expect(results[1]!.content).toContain('has not shared their mood')
-    expect(JSON.parse(String(results[2]!.content))).toMatchObject({ notShared: ['nutrition', 'mood'] })
-    expect(JSON.parse(String(results[3]!.content))).toMatchObject({ facts: { mood: null, journal: null, nutrition: null } })
-    expect(results[4]!.content).toContain('has not shared what they eat')
+    expect(JSON.parse(String(results[1]!.content))).toMatchObject({ notShared: ['nutrition', 'mood'] })
+    expect(JSON.parse(String(results[2]!.content))).toMatchObject({ facts: { mood: null, journal: null, nutrition: null } })
+    expect(results[3]!.content).toContain('has not shared what they eat')
   })
 
   it('reads what is allowed', async () => {
@@ -449,4 +448,3 @@ describe('what is sent', () => {
     expect(sendable([thinking('a'), text('b')] as never)).toHaveLength(2)
   })
 })
-

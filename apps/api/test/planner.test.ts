@@ -286,7 +286,6 @@ describe('what else is on the days', () => {
   const layers = async (who: Person, from: string, to: string, today: string) =>
     (await (await as(who).get(`/api/v1/planner/layers?from=${from}&to=${to}&date=${today}`)).json()) as {
       workouts: { date: string, name: string, done: boolean, workoutId: string | null }[]
-      questionnaires: { date: string, questionnaire: string }[]
     }
 
   it('shows workouts done and, from today on, the days the active plan has a workout for', async () => {
@@ -327,17 +326,7 @@ describe('what else is on the days', () => {
     const person = await createPerson()
     const program = { name: 'Plan', note: null, active: true, templateKey: null, days: [{ id: newId(), name: 'A', weekdays: [], exercises: [programExercise()] }] }
     expect((await as(person).put(`/api/v1/programs/${newId()}`, program)).status).toBe(200)
-    expect(await layers(person, MONDAY, FRIDAY, MONDAY)).toEqual({ workouts: [], questionnaires: [] })
+    expect(await layers(person, MONDAY, FRIDAY, MONDAY)).toEqual({ workouts: [] })
   })
 
-  it('puts a questionnaire on the day it comes round again, and on today once that day has passed', async () => {
-    const person = await createPerson()
-    expect((await as(person).put(`/api/v1/questionnaires/phq9/responses/${MONDAY}`, { answers: [1, 1, 1, 1, 1, 1, 1, 1, 0], difficulty: 1 })).status).toBe(200)
-
-    // Answered on 8 June: worth answering again two weeks later.
-    expect((await layers(person, '2026-06-15', '2026-06-30', '2026-06-15')).questionnaires).toEqual([{ date: '2026-06-22', questionnaire: 'phq9' }])
-    expect((await layers(person, '2026-06-08', '2026-06-21', '2026-06-15')).questionnaires).toEqual([])
-    // Seen in July, it waits on the day the person is looking from. The one never answered is not pushed.
-    expect((await layers(person, '2026-07-01', '2026-07-10', '2026-07-03')).questionnaires).toEqual([{ date: '2026-07-03', questionnaire: 'phq9' }])
-  })
 })

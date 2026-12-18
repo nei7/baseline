@@ -15,7 +15,7 @@ export const activityEvents = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** A key of ACTIVITY_RULES in @baseline/shared. */
+    /** A key of ACTIVITY_RULES in @baseline/shared, or one it used to have: points once earned stay. */
     type: text().notNull(),
     /** What the event is about, for example a workout id or `habitId:2026-12-16`. */
     subject: text().notNull(),
