@@ -54,7 +54,8 @@ Monorepo pnpm:
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
 - Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
 - Godzina w planie to `HH:MM` dnia użytkownika, nigdy chwila: 7:30 zostaje 7:30 po zmianie czasu.
-- Noc (`nights`) jest jedna na dzień przebudzenia, a nowy zapis ją zastępuje. Sama nie daje XP i nie dostaje oceny. Porównujemy ją tylko z nocami tej samej osoby z tej samej aplikacji (`usualRange`). Do nawyku snu liczą się najpierw godziny z check-inu, dopiero potem z opaski.
+- Noc (`nights`) jest jedna na dzień przebudzenia i urządzenie (`trackers`: aplikacja, którą czyta telefon, albo program z kluczem), a nowy zapis ją zastępuje. Gdy ten sam dzień zmierzyło kilka urządzeń, o tym, która noc się liczy, rozstrzyga wyłącznie `src/nights/counted.ts`. Sama nie daje XP i nie dostaje oceny. Porównujemy ją tylko z nocami tej samej osoby z tego samego urządzenia (`usualRange`). Do nawyku snu liczą się najpierw godziny z check-inu, dopiero potem z opaski.
+- Klucz urządzenia otwiera tylko `PUT /api/v1/nights` (`requireSender`), a w bazie jest wyłącznie jego skrót. Kolejna trasa dla kluczy to decyzja: pilnuje tego lista w `apps/api/test/contract.test.ts`. Opisy pól w `schemas/nights.ts` są dokumentacją dla autorów programów, a przykład w README ma działać po wklejeniu.
 - Tabele `questionnaire_responses` i `safety_plans` są nieużywane, ale celowo zostają w schemacie: mogą mieć dane, które obejmuje eksport konta. Usunięcie ich ze schematu skasuje te dane przy następnej migracji.
 - Wiersz, który serwer tworzy sam (kolejna runda zadania powtarzalnego), dostaje id wynikające z danych (`derivedId` w `src/db/catalog-id.ts`), żeby powtórzone żądanie nie zrobiło drugiego. Klient takich wierszy nie tworzy: pojawiają się po synchronizacji.
 
@@ -74,7 +75,7 @@ Monorepo pnpm:
 - Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
 
 - Strony mają ścisłą politykę bezpieczeństwa (`src/http/web-headers.ts`): skrypty tylko z builda, żadnych obcych adresów. Nowe źródło (np. mapa, obcy obrazek) to decyzja, a nie poprawka. Fixture E2E wykrywa naruszenia na każdym ekranie.
-- Tabela z `user_id` sama trafia do eksportu danych i znika z kontem. Tabelę z sekretami dopisz do `LEFT_OUT` w `src/account/data.ts`.
+- Tabela z `user_id` sama trafia do eksportu danych i znika z kontem. Tabelę z sekretami dopisz do `LEFT_OUT` w `src/account/data.ts`, a pojedynczą kolumnę ze skrótem klucza pomija się w `exportAccount`.
 
 ## Asystent AI
 
@@ -93,10 +94,13 @@ Monorepo pnpm:
 - Reguły z `packages/shared/src/domain` mają drugą wersję w `lib/domain`. Zmiana reguły to zmiana po obu stronach i nowe przypadki w eksporcie: test porównuje wyniki Dartu z wynikami TypeScriptu.
 - Zapisy idą przez kolejkę (`PersonalStore.queue`, port `outbox-core.ts`) z tymi samymi kluczami zmian co w `apps/web/app/stores`. Dane trzymane na telefonie to decyzja (`keep`), jak w service workerze. Dziennik i rozmowy z asystentem tam nie trafiają.
 - Powiadomienie „Teraz”: co i kiedy pokazać, liczy wyłącznie Dart (`lib/domain/now.dart`) i oddaje Androidowi gotowy rozkład na tydzień. Kotlin (`NowNotice.kt`, `NowReceiver.kt`) tylko go rysuje i zmienia o czasie, bez własnych reguł i tekstów.
-- „Zrobione” przy zamkniętej aplikacji uruchamia `tickedOff` z `lib/main.dart` bez ekranu, najwyżej na 9 sekund. Odhaczenie jest najpierw zapisane, a znika dopiero, gdy zmiana jest w kolejce (`takeTicks`). Nie zmieniaj tej kolejności. Istniejącemu kanałowi powiadomień Android nie pozwala zmienić ważności ani dźwięku.
+- Dart bez ekranu uruchamia wyłącznie `QuietDart.kt`, a gdy aplikacja jest otwarta, pyta ją. Funkcje startowe są w `lib/main.dart`: `tickedOff` i `nightsWhileClosed`.
+- „Zrobione” przy zamkniętej aplikacji uruchamia `tickedOff`, najwyżej na 9 sekund. Odhaczenie jest najpierw zapisane, a znika dopiero, gdy zmiana jest w kolejce (`takeTicks`). Nie zmieniaj tej kolejności. Istniejącemu kanałowi powiadomień Android nie pozwala zmienić ważności ani dźwięku.
 - Aplikacja rozmawia wyłącznie z serwerem, który wpisała osoba: bez Firebase, analityki i obcych adresów. Scenariusz `mobile:e2e` to sprawdza.
 - Aparat czyta kody przez ZXing w `ScannerView.kt`, a w Darcie przez `BarcodeCamera` (`lib/app/camera.dart`). Nie zamieniaj go na ML Kit ani wtyczkę, która z niego korzysta: to usługi Google. Aparat na emulatorze pokazuje wirtualny pokój, więc testy używają `FakeCamera` albo wpisanych cyfr.
-- Noce z opaski czyta `HealthReader.kt` przez Health Connect wbudowany w Androida (od wersji 14), bez biblioteki i bez usług Google, i oddaje je Dartowi bez zmian. Co jest nocą i z którego dnia, rozstrzyga wyłącznie `lib/domain/nights.dart`. Odczyt jest domyślnie wyłączony, a nocy nie trzymamy w bazie telefonu (`keep`): są w Health Connect i na serwerze. `WhyHealth.kt` mówi Androidowi, po co te dane: działa bez Fluttera, a słowa bierze z `pl.mobile.json`.
+- Noce z opaski czyta `HealthReader.kt` przez Health Connect wbudowany w Androida (od wersji 14), bez biblioteki i bez usług Google, i oddaje je Dartowi bez zmian. Co jest nocą i z którego dnia, rozstrzyga wyłącznie `lib/domain/nights.dart`. Odczyt jest domyślnie wyłączony.
+- Nocy nie trzymamy w bazie telefonu: nie idą przez `keep` ani przez kolejkę, tylko prosto na serwer (`lib/features/nights/night_sync.dart`), wszystkie z ostatnich 30 dni za każdym razem. Co się zmieniło, wie serwer. `NightsJob.kt` prosi o to mniej więcej co godzinę, tylko gdy odczyt jest włączony, a Android pozwala czytać w tle. Wylogowanie i koniec sesji go odwołują.
+- `WhyHealth.kt` mówi Androidowi, po co te dane: działa bez Fluttera, a słowa bierze z `pl.mobile.json`.
 - Nie zmieniaj `applicationId` (`io.github.nei7.baseline`): dla telefonu inny identyfikator to inna aplikacja, bez danych tej. Klucza podpisu nie ma w repozytorium (`android/key.properties`, opis w README).
 - Ekran, który dotyka bazy w teście widgetu, startuje w `tester.runAsync`. Wspólne pomocniki są w `test/support/app.dart`.
 
