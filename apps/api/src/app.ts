@@ -180,6 +180,7 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'checkins', description: 'The daily check-in: mood, energy, stress, sleep' },
       { name: 'training', description: 'Strength training: exercises, plans, workouts and what is read back from them' },
       { name: 'body', description: 'Body weight and circumferences' },
+      { name: 'nights', description: 'Nights measured by a strap or a watch: sleep, resting heart rate, its variability and breathing' },
       { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
       { name: 'shopping', description: 'The shopping list' },

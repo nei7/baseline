@@ -592,6 +592,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The nights that ended between two days, in order of day */
+        get: operations["listNights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nights/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record the night that ended on a day; sending it again replaces it */
+        put: operations["putNight"];
+        post?: never;
+        /** Take back the night of a day; answers the same whether or not there was one */
+        delete: operations["deleteNight"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journal": {
         parameters: {
             query?: never;
@@ -1636,6 +1671,43 @@ export interface components {
         MeasurementRemoved: {
             /** @enum {string} */
             metric: "weight" | "waist" | "hips" | "chest" | "thigh" | "arm";
+            date: string;
+        };
+        NightList: {
+            items: components["schemas"]["Night"][];
+        };
+        Night: {
+            date: string;
+            startedAt: string;
+            endedAt: string;
+            asleepMin: number;
+            deepMin: number | null;
+            remMin: number | null;
+            lightMin: number | null;
+            restingHr: number | null;
+            hrvMs: number | null;
+            breathsPerMin: number | null;
+            source: string;
+            updatedAt: string;
+        };
+        NightSaved: {
+            night: components["schemas"]["Night"];
+            xpGained: number;
+            progress: components["schemas"]["Progress"];
+        };
+        NightInput: {
+            startedAt: string;
+            endedAt: string;
+            asleepMin: number;
+            deepMin: number | null;
+            remMin: number | null;
+            lightMin: number | null;
+            restingHr: number | null;
+            hrvMs: number | null;
+            breathsPerMin: number | null;
+            source: string;
+        };
+        NightRemoved: {
             date: string;
         };
         JournalEntryList: {
@@ -4546,6 +4618,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeasurementRemoved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listNights: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most one night a day, by the day the person woke up on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NightList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putNight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NightInput"];
+            };
+        };
+        responses: {
+            /** @description The night as saved, and the new level */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NightSaved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteNight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The night is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NightRemoved"];
                 };
             };
             /** @description Not logged in */

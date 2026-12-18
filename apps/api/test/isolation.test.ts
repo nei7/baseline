@@ -210,6 +210,42 @@ describe('exercises, plans, workouts and measurements', () => {
   })
 })
 
+describe('nights measured by a strap', () => {
+  const DAY = '2026-06-10'
+  const night = (asleepMin: number) => ({
+    startedAt: '2026-06-09T21:30:00Z',
+    endedAt: '2026-06-10T05:30:00Z',
+    asleepMin,
+    deepMin: null,
+    remMin: null,
+    lightMin: null,
+    restingHr: 52,
+    hrvMs: 64,
+    breathsPerMin: null,
+    source: 'wtf.openstrap.openstrap_edge'
+  })
+  const sleepOf = async (who: Parameters<typeof as>[0]) => ((await (await as(who).get(`/api/v1/nights?from=${DAY}&to=${DAY}`)).json()) as { items: { asleepMin: number }[] }).items.map((item) => item.asleepMin)
+
+  it('belong to the one who slept, and keep only their habits', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const habit = { name: 'Siedem godzin snu', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, auto: { type: 'sleep', hours: 7 }, effectiveFrom: DAY }
+    expect((await as(b).put(`/api/v1/habits/${newId()}`, habit)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/nights/${DAY}`, night(450))).status).toBe(200)
+
+    // B sees no night, and A's sleep does not keep B's habit.
+    expect(await sleepOf(b)).toEqual([])
+    expect(await (await as(b).get(`/api/v1/today?date=${DAY}`)).json()).toMatchObject({ habits: [{ log: null }], progress: { overall: { xp: 0 } } })
+
+    // The same day of B is another row, and removing it leaves A's alone.
+    await as(b).put(`/api/v1/nights/${DAY}`, night(400))
+    expect([await sleepOf(a), await sleepOf(b)]).toEqual([[450], [400]])
+    expect((await as(b).delete(`/api/v1/nights/${DAY}`)).status).toBe(200)
+    expect([await sleepOf(a), await sleepOf(b)]).toEqual([[450], []])
+    expect((await as(null).get(`/api/v1/nights?from=${DAY}&to=${DAY}`)).status).toBe(401)
+  })
+})
+
 describe('the journal', () => {
   const DAY = '2026-06-10'
 

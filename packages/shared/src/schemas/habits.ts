@@ -41,7 +41,8 @@ export type HabitSchedule = z.infer<typeof HabitScheduleSchema>
 /**
  * A habit that something recorded elsewhere in the app keeps, so nothing is ticked twice.
  * workout  a workout finished that day, with at least one set done
- * sleep    the check-in of the day reports at least `hours` of sleep
+ * sleep    the check-in of the day reports at least `hours` of sleep, or, when it says nothing of
+ *          sleep, the night a strap measured was that long
  * journal  a journal entry was written that day: of the given kind, or of any kind
  * What the person logs by hand for a day always has the last word.
  */

@@ -21,13 +21,14 @@ import {
   keptByFacts,
   newId,
   resolveLog,
+  sleepHoursOf,
   statsWindowStart,
   versionOn
 } from '@baseline/shared'
 import type { z } from '@hono/zod-openapi'
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
-import { checkins, habitLogs, habitSchedules, habits, journalEntries, workoutSets, workouts } from '../db/schema'
+import { checkins, habitLogs, habitSchedules, habits, journalEntries, nights, workoutSets, workouts } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
 
@@ -153,6 +154,12 @@ async function loadDayFacts(tx: Tx, userId: string, from: LocalDate, to: LocalDa
     )
     .groupBy(workouts.localDate)
   for (const row of trained) on(row.date).workouts = row.count
+  // What a strap measured comes first and what the person wrote themselves replaces it.
+  const measured = await tx
+    .select({ date: nights.localDate, asleepMin: nights.asleepMin })
+    .from(nights)
+    .where(and(eq(nights.userId, userId), gte(nights.localDate, from), lte(nights.localDate, to)))
+  for (const row of measured) on(row.date).sleepHours = sleepHoursOf(row)
   const slept = await tx
     .select({ date: checkins.localDate, hours: checkins.sleepHours })
     .from(checkins)
@@ -210,8 +217,8 @@ async function loadLogs(tx: Tx, userId: string, loaded: LoadedHabit[], today: Lo
 
 /**
  * Brings the points of habits kept by themselves in line with what is recorded for a day. Whatever
- * changes those records calls this: a workout finished, reopened or removed, a check-in saved.
- * Resolves to the points newly earned.
+ * changes those records calls this: a workout finished, reopened or removed, a check-in saved, a
+ * night measured or taken back. Resolves to the points newly earned.
  */
 export async function settleAutoHabits(userId: string, date: LocalDate, tx: Tx): Promise<number> {
   const automatic = await loadHabits(tx, userId, and(isNotNull(habits.auto), isNull(habits.archivedAt), lte(habits.startDate, date)))
