@@ -97,6 +97,12 @@ test('the check-in takes one tap, and the details are optional', async ({ page }
   await page.getByRole('button', { name: 'Szczegóły' }).click()
   await expect(page.getByRole('radio', { name: 'Energia: 2' })).toBeChecked()
   await expect(page.getByLabel('Sen ostatniej nocy')).toHaveValue('6,5')
+
+  // Later in the day another face changes the mood and leaves the details as they were.
+  await page.reload()
+  const changed = confirmed(page, 'PUT', '/api/v1/checkins/', '"mood":3')
+  await page.getByRole('radio', { name: 'Tak sobie' }).click()
+  expect((await changed).request().postDataJSON()).toMatchObject({ mood: 3, energy: 2, sleepHours: 6.5 })
 })
 
 test('on a hard day one tap records the smallest version', async ({ page }) => {

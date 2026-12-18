@@ -31,24 +31,20 @@ function fill() {
   form.note = props.checkin?.note ?? ''
 }
 
-function withDetails(mood: number): CheckinInput {
-  const hours = parseDecimal(form.sleepHours)
-  return {
-    mood,
-    energy: form.energy,
-    stress: form.stress,
-    sleepHours: hours !== null && hours >= 0 && hours <= 24 ? hours : null,
-    sleepQuality: form.sleepQuality,
-    tags: props.checkin?.tags ?? [],
-    note: form.note.trim() || null
-  }
-}
-
+/** A face is the mood and nothing more: what stands in the form below waits for its own button. */
 function pickMood(mood: number) {
-  if (!props.checkin) fill()
-  emit('save', withDetails(mood))
+  const known = props.checkin
+  emit('save', {
+    mood,
+    energy: known?.energy ?? null,
+    stress: known?.stress ?? null,
+    sleepHours: known?.sleepHours ?? null,
+    sleepQuality: known?.sleepQuality ?? null,
+    tags: known?.tags ?? [],
+    note: known?.note ?? null
+  })
   // The first tap of the day offers the details once; nobody has to fill them in.
-  if (!props.checkin) editing.value = true
+  if (!known) openDetails()
 }
 
 function openDetails() {
@@ -58,7 +54,16 @@ function openDetails() {
 
 function saveDetails() {
   if (!props.checkin) return
-  emit('save', withDetails(props.checkin.mood))
+  const hours = parseDecimal(form.sleepHours)
+  emit('save', {
+    mood: props.checkin.mood,
+    energy: form.energy,
+    stress: form.stress,
+    sleepHours: hours !== null && hours >= 0 && hours <= 24 ? hours : null,
+    sleepQuality: form.sleepQuality,
+    tags: props.checkin.tags,
+    note: form.note.trim() || null
+  })
   editing.value = false
 }
 
