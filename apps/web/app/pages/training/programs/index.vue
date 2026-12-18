@@ -46,10 +46,11 @@ const programs = computed(() => store.pack?.programs ?? [])
           <li
             v-for="program in programs"
             :key="program.id"
+            class="group/row"
           >
             <NuxtLink
               :to="`/training/programs/${program.id}`"
-              class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+              class="flex items-center gap-3 py-3 group-first/row:pt-0 group-last/row:pb-0"
             >
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-highlighted">{{ program.name }}</span>

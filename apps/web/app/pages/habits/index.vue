@@ -60,10 +60,11 @@ const archived = computed(() => habits.value?.filter(habit => habit.archivedAt) 
           <li
             v-for="habit in active"
             :key="habit.id"
+            class="group/row"
           >
             <NuxtLink
               :to="`/habits/${habit.id}`"
-              class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+              class="flex items-center gap-3 py-3 group-first/row:pt-0 group-last/row:pb-0"
             >
               <span
                 class="size-2 shrink-0 rounded-full"
@@ -92,10 +93,11 @@ const archived = computed(() => habits.value?.filter(habit => habit.archivedAt) 
           <li
             v-for="habit in archived"
             :key="habit.id"
+            class="group/row"
           >
             <NuxtLink
               :to="`/habits/${habit.id}`"
-              class="flex items-center justify-between gap-3 py-3 text-muted first:pt-0 last:pb-0"
+              class="flex items-center justify-between gap-3 py-3 text-muted group-first/row:pt-0 group-last/row:pb-0"
             >
               <span class="truncate">{{ habit.name }}</span>
               <UIcon

@@ -92,10 +92,11 @@ const months = computed(() => {
           <li
             v-for="item in group.items"
             :key="item.id"
+            class="group/row"
           >
             <NuxtLink
               :to="`/training/workout/${item.id}`"
-              class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+              class="flex items-center gap-3 py-3 group-first/row:pt-0 group-last/row:pb-0"
             >
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-highlighted">{{ item.name }}</span>

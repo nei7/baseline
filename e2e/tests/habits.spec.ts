@@ -154,6 +154,14 @@ test('a change made without a connection waits on the device and is sent when th
 test('a habit can be archived, restored and removed', async ({ page }) => {
   await logIn(page)
   await page.getByRole('link', { name: 'Nawyki' }).click()
+  // Two habits: the line between them has room on both sides, not only at the edges of the card.
+  const rows = page.getByRole('link', { name: /Codziennie/ })
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toHaveCSS('padding-top', '0px')
+  await expect(rows.first()).toHaveCSS('padding-bottom', '12px')
+  await expect(rows.last()).toHaveCSS('padding-top', '12px')
+  await expect(rows.last()).toHaveCSS('padding-bottom', '0px')
+  await page.screenshot({ path: 'test-results/screens/habits.png', fullPage: true })
   await page.getByRole('link', { name: /Rozciąganie/ }).click()
 
   await page.getByRole('button', { name: 'Archiwizuj' }).click()
