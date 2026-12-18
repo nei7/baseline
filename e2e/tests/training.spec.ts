@@ -3,7 +3,7 @@
  * from the last and finished without a connection, a record, both workouts in the calendar of the
  * plan, and body weight. Runs after plan.spec.ts, as the account first-day.spec.ts set up.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 const SQUAT = 'Przysiad ze sztangą na plecach'
@@ -232,8 +232,10 @@ test('body weight is kept per day and shown with its trend', async ({ page }) =>
   await page.reload()
   await expect(entry('83,2')).toBeVisible()
   // The newest one is first in the list.
+  const removed = confirmed(page, 'DELETE', '/api/v1/measurements/')
   await page.getByRole('button', { name: /Usuń pomiar: .*/ }).first().click()
   await expect(entry('82,1')).toHaveCount(0)
+  await removed
   await page.reload()
   await expect(entry('82,9')).toBeVisible()
   await expect(entry('82,1')).toHaveCount(0)

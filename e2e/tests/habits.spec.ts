@@ -2,7 +2,7 @@
  * A day with habits: adding one from the library, keeping it, the check-in, a hard day, and
  * changes made without a connection. Runs after first-day.spec.ts, as the account it set up.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -53,8 +53,10 @@ test('an amount grows with taps, and reaching the minimum already keeps the day'
 
   await more.click()
   await more.click()
+  const kept = confirmed(page, 'PUT', '/logs/', '"value":20')
   await more.click()
   await expect(page.getByText('20 / 20 min')).toBeVisible()
+  await kept
 
   // The day earned its points once; the server has it after a reload.
   await page.reload()

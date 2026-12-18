@@ -5,7 +5,7 @@
  * connection, and a hard day that leaves only the light tasks. Runs after nutrition.spec.ts, as
  * the account first-day.spec.ts set up.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -81,8 +81,10 @@ test('a task typed in one line lands on today, and ticking it off on the first s
   // Taken back and done again: the task is open, then done, and it is still one task.
   await untick(page, 'Zadzwonić do dentysty').click()
   await expect(page.getByText('1 do zrobienia')).toBeVisible()
+  const done = confirmed(page, 'PUT', '/api/v1/planner/items/', `"doneDate":"${TODAY}"`)
   await tick(page, 'Zadzwonić do dentysty').click()
   await expect(untick(page, 'Zadzwonić do dentysty')).toBeVisible()
+  await done
   await page.reload()
   await expect(untick(page, 'Zadzwonić do dentysty')).toBeVisible()
 })
@@ -208,9 +210,11 @@ test('a task without a day waits in the inbox, and tasks of earlier days are mov
   await page.getByRole('link', { name: 'Dziś', exact: true }).click()
   await page.getByRole('link', { name: '1 z wcześniejszych dni' }).click()
   await expect(page).toHaveURL(/\/plan$/)
+  const moved = confirmed(page, 'PUT', '/api/v1/planner/items/', 'Oddać książki')
   await page.getByRole('button', { name: 'Przenieś wszystkie na dziś' }).click()
   await expect(earlier).toHaveCount(0)
   await expect(tick(section(page, 'Dziś'), 'Oddać książki')).toBeVisible()
+  await moved
   await page.reload()
   await expect(tick(section(page, 'Dziś'), 'Oddać książki')).toBeVisible()
   await expect(earlier).toHaveCount(0)
@@ -240,10 +244,12 @@ test('an activity is rated before and after, and the plan keeps both', async ({ 
   await expect(dialog.getByRole('heading', { name: 'Jak było?' })).toBeVisible()
   await expect(dialog.getByLabel('Przyjemność', { exact: true })).toHaveValue('3')
   await dialog.getByLabel('Przyjemność', { exact: true }).fill('7')
+  const rated = confirmed(page, 'PUT', '/api/v1/planner/items/', '"gotPleasure":7')
   await dialog.getByRole('button', { name: 'Zapisz' }).click()
   await expect(dialog).toHaveCount(0)
 
   await expect(row(today, 'Spacer nad rzeką')).toContainText('przyjemność: spodziewana 3, była 7')
+  await rated
   await page.reload()
   await expect(row(section(page, 'Dziś'), 'Spacer nad rzeką')).toContainText('przyjemność: spodziewana 3, była 7')
   await expect(untick(section(page, 'Dziś'), 'Spacer nad rzeką')).toBeVisible()
