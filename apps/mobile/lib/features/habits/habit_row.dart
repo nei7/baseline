@@ -40,9 +40,7 @@ class HabitRow extends StatelessWidget {
       // There is no tap to take back: the workout or the check-in keeps it. The menu can still mark a day off.
       if (automatic) return;
       if (kept || skipped) return onClear();
-      // A limit is kept by confirming the count so far; the others by reaching the target.
-      if (habit.kind == HabitKind.limit) return onLog(HabitLogInput(status: null, value: value));
-      onLog(HabitLogInput(status: hard ? HabitLogAction.minimal : HabitLogAction.done, value: null));
+      onLog(tickOf(item, hard: hard));
     }
 
     void add(double amount) {

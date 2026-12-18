@@ -58,6 +58,7 @@ class _HabitFormState extends State<HabitForm> {
     HabitScheduleTimesPerWeek(:final times) => times,
     _ => 3,
   };
+  late String? _time = _source?.time;
   late String _cue = _source?.cue ?? '';
   late String _minimalLabel = _source?.minimalLabel ?? _template?.minimalLabel ?? '';
   // Kept by what is recorded elsewhere in the app, so it is not ticked twice.
@@ -97,6 +98,7 @@ class _HabitFormState extends State<HabitForm> {
       _Schedule.weekdays => HabitScheduleWeekdays(days: _days.toList()..sort()),
       _Schedule.timesPerWeek => HabitScheduleTimesPerWeek(times: _times),
     },
+    time: _time,
     cue: _orNull(_cue),
     minimalLabel: _orNull(_minimalLabel),
     templateId: _source?.templateId ?? _template?.id,
@@ -213,6 +215,12 @@ class _HabitFormState extends State<HabitForm> {
           onChanged: (times) => setState(() => _times = times),
         ),
       ),
+    Field(
+      t('habits.form.time'),
+      hint: t('common.optional'),
+      help: t('habits.form.timeHelp'),
+      child: TimeBox(value: _time, clearable: true, label: t('habits.form.time'), onChanged: (time) => setState(() => _time = time)),
+    ),
     if (!_counted)
       Field(
         t('habits.form.auto'),

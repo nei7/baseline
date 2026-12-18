@@ -1335,6 +1335,7 @@ export interface components {
                 /** @enum {string|null} */
                 kind: "free" | "morning" | "evening" | "three_good_things" | "thought_record" | "weekly_review" | "woop" | null;
             } | null;
+            time: string | null;
             startDate: string;
             position: number;
             archivedAt: string | null;
@@ -1437,6 +1438,8 @@ export interface components {
                 /** @enum {string|null} */
                 kind: "free" | "morning" | "evening" | "three_good_things" | "thought_record" | "weekly_review" | "woop" | null;
             } | null;
+            /** @default null */
+            time: string | null;
             /** @default false */
             archived: boolean;
             position?: number;

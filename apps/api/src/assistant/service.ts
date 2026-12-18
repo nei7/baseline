@@ -429,7 +429,7 @@ export async function decideAction(userId: string, id: string, accept: boolean, 
     const part = (index: number) => derivedId(`assistant-part:${id}:${index}`)
     const { proposal } = action
     if (proposal.kind === 'plan') for (const [index, item] of proposal.items.entries()) await savePlannerItem(userId, part(index), item, now)
-    else if (proposal.kind === 'habit') await saveHabit(userId, part(0), { ...proposal.habit, templateId: null, auto: null, archived: false, effectiveFrom: today }, now)
+    else if (proposal.kind === 'habit') await saveHabit(userId, part(0), { ...proposal.habit, templateId: null, auto: null, time: null, archived: false, effectiveFrom: today }, now)
     else {
       for (const [index, food] of proposal.foods.entries()) {
         const { date, meal } = proposal

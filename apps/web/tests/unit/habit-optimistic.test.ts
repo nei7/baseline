@@ -19,6 +19,8 @@ function item(overrides: Partial<TodayHabit['habit']> = {}, stats: Partial<Today
       minimalLabel: null,
       schedule: { type: 'daily' },
       templateId: null,
+      auto: null,
+      time: null,
       startDate: '2026-12-01',
       position: 0,
       archivedAt: null,

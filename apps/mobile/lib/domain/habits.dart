@@ -5,9 +5,37 @@ library;
 import 'dart:math';
 
 import '../api/schema.g.dart';
+import 'dates.dart';
 
 /// A log that counts: the target was met, or the minimal version was done.
 bool isKept(HabitLogStatus? status) => status == HabitLogStatus.done || status == HabitLogStatus.minimal;
+
+/// Whether the schedule expects the habit on this day. A times-per-week habit may be done on any day.
+bool isDueOn(HabitSchedule schedule, LocalDate date) => switch (schedule) {
+  HabitScheduleWeekdays(:final days) => days.contains(isoWeekday(date)),
+  _ => true,
+};
+
+/// What one tap on an open habit records. A limit is kept by confirming the count so far; the
+/// others by reaching the target, or the minimal version on a [hard] day.
+HabitLogInput tickOf(TodayHabit item, {required bool hard}) => item.habit.kind == HabitKind.limit
+    ? HabitLogInput(status: null, value: item.log?.value ?? 0)
+    : HabitLogInput(status: hard ? HabitLogAction.minimal : HabitLogAction.done, value: null);
+
+/// A day the server has not been asked about yet, worked out from the [last] one this phone
+/// knows: the same habits, and nothing done. Without a connection this is what gets ticked off.
+Today dayAfter(Today last, LocalDate date) {
+  final sameWeek = startOfIsoWeek(last.date) == startOfIsoWeek(date);
+  return last.copyWith(
+    date: date,
+    mode: DayMode.normal,
+    checkin: null,
+    habits: [
+      for (final item in last.habits)
+        item.copyWith(due: isDueOn(item.habit.schedule, date), log: null, stats: sameWeek ? item.stats : item.stats.copyWith(keptThisWeek: 0)),
+    ],
+  );
+}
 
 typedef ResolvedLog = ({HabitLogStatus status, double? value});
 

@@ -247,6 +247,8 @@
       "daysRequired": "Wybierz co najmniej jeden dzień.",
       "times": "Ile razy w tygodniu",
       "timesOption": "{n} raz w tygodniu | {n} razy w tygodniu | {n} razy w tygodniu",
+      "time": "Przypomnij o",
+      "timeHelp": "O tej godzinie nawyk pojawi się w powiadomieniu „Teraz” w aplikacji na Androida. Bez godziny jest tam tylko na liście do odhaczenia.",
       "plan": "Plan",
       "planHint": "Nawyk przyjmuje się łatwiej, gdy wiadomo, po czym i gdzie się dzieje, i gdy ma wersję na słabszy dzień.",
       "cue": "Po czym i gdzie",

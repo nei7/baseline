@@ -1,5 +1,8 @@
 import { addDays, newId } from '@baseline/shared'
+import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { db } from '../src/db/client'
+import { habitSchedules } from '../src/db/schema'
 import { type Person, as, createPerson } from './helpers'
 
 // Any day that is surely in the past; nothing here depends on the clock.
@@ -76,6 +79,26 @@ describe('saving a habit', () => {
     await as(who).put(`/api/v1/habits/${first}`, { ...waterHabit, name: 'Pierwszy', position: 5 })
     const list = (await (await as(who).get('/api/v1/habits')).json()) as { items: { name: string }[] }
     expect(list.items.map((item) => item.name)).toEqual(['Trzeci', 'Drugi', 'Pierwszy'])
+  })
+
+  it('keeps the hour to be reminded at, and forgets it when it is taken away', async () => {
+    const who = await createPerson()
+    const id = newId()
+    const save = async (input: object) => as(who).put(`/api/v1/habits/${id}`, input)
+    // A client that does not know the hour yet leaves it out.
+    expect(await (await save(stretchHabit)).json()).toMatchObject({ time: null })
+    expect(await (await save({ ...stretchHabit, time: '18:30' })).json()).toMatchObject({ time: '18:30' })
+    expect((await today(who, DAY)).habits[0]?.habit).toMatchObject({ time: '18:30' })
+    expect(await (await save({ ...stretchHabit, time: null })).json()).toMatchObject({ time: null })
+    expect((await save({ ...stretchHabit, time: '24:00' })).status).toBe(422)
+  })
+
+  it('does not grade earlier days anew when only the hour changes', async () => {
+    const who = await createPerson()
+    const id = newId()
+    await as(who).put(`/api/v1/habits/${id}`, stretchHabit)
+    await as(who).put(`/api/v1/habits/${id}`, { ...stretchHabit, time: '07:00', effectiveFrom: NEXT_DAY })
+    expect(await db.select().from(habitSchedules).where(eq(habitSchedules.habitId, id))).toHaveLength(1)
   })
 
   it('rejects numbers that make no sense for the kind', async () => {

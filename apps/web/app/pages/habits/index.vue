@@ -71,7 +71,7 @@ const archived = computed(() => habits.value?.filter(habit => habit.archivedAt) 
               />
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-highlighted">{{ habit.name }}</span>
-                <span class="block truncate text-sm text-muted">{{ scheduleLabel(habit.schedule, t) }}<template v-if="habit.cue"> · {{ habit.cue }}</template></span>
+                <span class="block truncate text-sm text-muted">{{ [scheduleLabel(habit.schedule, t), habit.time, habit.cue].filter(Boolean).join(' · ') }}</span>
               </span>
               <UIcon
                 name="i-lucide-chevron-right"

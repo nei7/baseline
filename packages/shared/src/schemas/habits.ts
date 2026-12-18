@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { JOURNAL_KINDS } from '../content/journal-templates'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
+import { TimeOfDaySchema } from './planner'
 import { ProgressSchema } from './progress'
 
 /**
@@ -78,6 +79,8 @@ export const HabitSchema = z
     ...habitFields,
     /** What keeps the habit by itself; null for a habit that is only ticked by hand. */
     auto: orNull(HabitAutoSchema),
+    /** The hour to be reminded at; null for a habit that only waits on the list of the day. */
+    time: TimeOfDaySchema.nullable(),
     startDate: LocalDateSchema,
     position: z.number().int(),
     archivedAt: InstantSchema.nullable(),
@@ -109,6 +112,7 @@ export const HabitInputSchema = z
     ...habitFields,
     /** Only a yes/no habit can be kept by itself. */
     auto: orNull(HabitAutoSchema).default(null),
+    time: TimeOfDaySchema.nullable().default(null),
     archived: z.boolean().default(false),
     position: z.number().int().min(0).max(10_000).optional(),
     /**

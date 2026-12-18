@@ -103,6 +103,7 @@ void main() {
       target: number((a[0] as Json)['target']),
       minimalTarget: number((a[0] as Json)['minimalTarget']),
     )?.name,
+    'isDueOn': (a) => isDueOn(HabitSchedule.fromJson(a[0] as Json), a[1] as String),
     'stepFor': (a) => stepFor(HabitKind.of(a[0]), number(a[1])),
     'inboxTasks': (a) => itemIds(inboxTasks(list(a[0], PlannerItem.fromJson))),
     'earlierTasks': (a) => itemIds(earlierTasks(list(a[0], PlannerItem.fromJson), a[1] as String)),

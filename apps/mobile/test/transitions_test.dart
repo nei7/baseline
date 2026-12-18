@@ -31,6 +31,7 @@ const _habit = TodayHabit(
     cue: null,
     templateId: null,
     auto: null,
+    time: null,
     startDate: '2026-12-01',
     position: 0,
     archivedAt: null,

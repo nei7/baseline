@@ -104,6 +104,7 @@ test('on a hard day one tap records the smallest version', async ({ page }) => {
   await page.getByRole('link', { name: 'Własny nawyk' }).click()
   await page.getByLabel('Nazwa').fill('Rozciąganie')
   await page.getByLabel('Wersja minimum').fill('Trzy skłony')
+  await page.getByLabel('Przypomnij o').fill('18:30')
   await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
   await expect(page).toHaveURL(/\/$/)
 
@@ -162,6 +163,8 @@ test('a habit can be archived, restored and removed', async ({ page }) => {
   await page.getByRole('link', { name: 'Rozciąganie' }).click()
   await page.getByRole('button', { name: 'Przywróć' }).click()
   await expect(page.getByText('Ten nawyk jest w archiwum')).toBeHidden()
+  // The hour to be reminded at came back with it.
+  await expect(page.getByText('Codziennie · 18:30')).toBeVisible()
 
   await page.getByRole('button', { name: 'Usuń' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Usuń' }).click()

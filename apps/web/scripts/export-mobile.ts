@@ -145,7 +145,7 @@ function todayHabit(): TodayHabit {
   const target = kind === 'boolean' ? null : pick([2, 5, 8, 30, 150, 8000])
   const minimalTarget = kind === 'quantity' || kind === 'duration' ? orNull(0.4, () => target! / 2) : null
   const habitId = id()
-  const habit: Habit = { id: habitId, name: 'Woda', kind, area: pick(shared.AREAS), unit: kind === 'boolean' ? null : 'l', target, minimalTarget, cue: null, minimalLabel: null, schedule: schedule(), templateId: null, auto: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' }
+  const habit: Habit = { id: habitId, name: 'Woda', kind, area: pick(shared.AREAS), unit: kind === 'boolean' ? null : 'l', target, minimalTarget, cue: null, minimalLabel: null, schedule: schedule(), templateId: null, auto: null, time: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' }
   const expected = int(0, 30)
   const kept = int(0, expected)
   const status = pick(['done', 'minimal', 'partial', 'missed', 'skipped'] as const)
@@ -307,6 +307,8 @@ times(15, () => {
 // The rest
 for (const xp of [0, 1, 15, 16, 40, 41, 70, 71, 500]) ask('dayStep', shared.dayStep, xp)
 for (const questionnaire of shared.QUESTIONNAIRE_IDS) for (const last of [null, '2026-12-17', '2026-12-04', '2026-12-03', '2026-12-02']) ask('isDue', (which: typeof questionnaire, lastDate: string | null, today: string) => shared.isDue(shared.QUESTIONNAIRES[which], lastDate, today), questionnaire, last, TODAY)
+
+for (const schedule of [{ type: 'daily' }, { type: 'weekdays', days: [1, 3, 7] }, { type: 'timesPerWeek', times: 2 }] as const) for (let ahead = 0; ahead < 7; ahead++) ask('isDueOn', shared.isDueOn, { ...schedule } as Habit['schedule'], shared.addDays(TODAY, ahead))
 
 cases.exercises = [{ args: [], result: exercises }]
 

@@ -78,6 +78,7 @@ function toHabit({ row, versions }: LoadedHabit): Habit {
     schedule: current.schedule,
     templateId: row.templateId,
     auto: row.auto,
+    time: row.time,
     startDate: row.startDate,
     position: row.position,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
@@ -286,7 +287,8 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
       cue: input.cue,
       minimalLabel: input.minimalLabel,
       templateId: input.templateId,
-      auto: input.kind === 'boolean' ? input.auto : null
+      auto: input.kind === 'boolean' ? input.auto : null,
+      time: input.time
     }
 
     if (existing) {
