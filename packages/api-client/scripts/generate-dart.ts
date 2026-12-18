@@ -111,7 +111,8 @@ const OBJECT_NAMES: Record<string, string> = {
   'PeriodFacts.weight': 'WeightFacts',
   'PeriodFacts.nutrition': 'NutritionFacts',
   'PeriodFacts.mood': 'MoodFacts',
-  'PeriodFacts.journal': 'JournalFacts'
+  'PeriodFacts.journal': 'JournalFacts',
+  'NightsInput.complete': 'DaySpan'
 }
 
 /** Unions written in place. */

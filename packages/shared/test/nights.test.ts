@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { type NightInput, NightInputSchema, USUAL_MIN_NIGHTS, USUAL_WINDOW_DAYS, addDays, keptByFacts, sleepHoursOf, usualRange } from '../src'
+import { type NightInput, NightInputSchema, type NightsInput, NightsInputSchema, TrackerInputSchema, USUAL_MIN_NIGHTS, USUAL_WINDOW_DAYS, addDays, keptByFacts, sleepHoursOf, usualRange } from '../src'
 
 const TODAY = '2026-12-18'
-const LAST = { date: TODAY, source: 'edge' }
+const LAST = { date: TODAY, tracker: 'edge' }
 
 describe('sleepHoursOf', () => {
   it('gives hours with one decimal place', () => {
@@ -19,7 +19,7 @@ describe('sleepHoursOf', () => {
 
 describe('usualRange', () => {
   /** One night for each value, the last of them yesterday. */
-  const nights = (values: (number | null)[], source = 'edge') => values.map((value, index) => ({ date: addDays(TODAY, index - values.length), source, value }))
+  const nights = (values: (number | null)[], tracker = 'edge') => values.map((value, index) => ({ date: addDays(TODAY, index - values.length), tracker, value }))
 
   it('says nothing about few nights', () => {
     expect(usualRange([], LAST)).toBeNull()
@@ -48,7 +48,7 @@ describe('usualRange', () => {
     expect(usualRange(changed, LAST)).toEqual({ low: 50, high: 50 })
     // Just after the change there is nothing to compare with yet.
     expect(usualRange(changed.slice(0, -1), LAST)).toBeNull()
-    expect(usualRange(changed, { ...LAST, source: 'another' })).toEqual({ low: 90, high: 90 })
+    expect(usualRange(changed, { ...LAST, tracker: 'another' })).toEqual({ low: 90, high: 90 })
   })
 
   it('looks back four weeks and no further', () => {
@@ -66,24 +66,34 @@ describe('usualRange', () => {
   })
 })
 
+const night: NightInput = {
+  date: TODAY,
+  startedAt: '2026-12-17T22:10:00.000Z',
+  endedAt: '2026-12-18T05:40:00.000Z',
+  asleepMin: 420,
+  deepMin: 80,
+  remMin: 95,
+  lightMin: 245,
+  restingHr: 52,
+  hrvMs: 64.2,
+  breathsPerMin: 14.1
+}
+
 describe('NightInput', () => {
-  const night: NightInput = {
-    startedAt: '2026-12-17T22:10:00.000Z',
-    endedAt: '2026-12-18T05:40:00.000Z',
-    asleepMin: 420,
-    deepMin: 80,
-    remMin: 95,
-    lightMin: 245,
-    restingHr: 52,
-    hrvMs: 64.2,
-    breathsPerMin: 14.1,
-    source: 'wtf.openstrap.openstrap_edge'
-  }
   const problems = (change: Partial<NightInput>) => NightInputSchema.safeParse({ ...night, ...change }).error?.issues.map((issue) => issue.path.join('.')) ?? []
 
   it('accepts a night with everything, and one with the times alone', () => {
     expect(problems({})).toEqual([])
-    expect(problems({ deepMin: null, remMin: null, lightMin: null, restingHr: null, hrvMs: null, breathsPerMin: null })).toEqual([])
+    const { date, startedAt, endedAt, asleepMin } = night
+    expect(NightInputSchema.parse({ date, startedAt, endedAt, asleepMin })).toEqual({
+      ...night,
+      deepMin: null,
+      remMin: null,
+      lightMin: null,
+      restingHr: null,
+      hrvMs: null,
+      breathsPerMin: null
+    })
   })
 
   it('needs an end after the start, at most a day later', () => {
@@ -102,5 +112,44 @@ describe('NightInput', () => {
     expect(problems({ restingHr: 0 })).toEqual(['restingHr'])
     expect(problems({ hrvMs: 900 })).toEqual(['hrvMs'])
     expect(problems({ breathsPerMin: 90 })).toEqual(['breathsPerMin'])
+  })
+
+  it('belongs to the day it ended on, by any clock on Earth', () => {
+    expect(problems({ date: addDays(TODAY, -1) })).toEqual([])
+    expect(problems({ date: addDays(TODAY, 1) })).toEqual([])
+    expect(problems({ date: addDays(TODAY, -2) })).toEqual(['date'])
+    expect(problems({ date: addDays(TODAY, 2) })).toEqual(['date'])
+    // Noon on Kiritimati, where it is already the 19th, and half past one in the morning of a day that begins at three.
+    expect(problems({ startedAt: '2026-12-19T04:00:00+14:00', endedAt: '2026-12-19T12:00:00+14:00', date: '2026-12-19' })).toEqual([])
+    expect(problems({ startedAt: '2026-12-17T19:00:00-11:00', endedAt: '2026-12-18T01:30:00-11:00', asleepMin: 300, date: '2026-12-17' })).toEqual([])
+  })
+})
+
+describe('NightsInput', () => {
+  const problems = (input: Partial<NightsInput>) => NightsInputSchema.safeParse({ nights: [night], ...input }).error?.issues.map((issue) => issue.path.join('.')) ?? []
+  const on = (date: string): NightInput => ({ ...night, date })
+
+  it('needs nothing but the nights', () => {
+    expect(NightsInputSchema.parse({ nights: [night] })).toEqual({ tracker: null, complete: null, nights: [night] })
+    expect(problems({ nights: [] })).toEqual([])
+  })
+
+  it('has one night a day', () => {
+    expect(problems({ nights: [on(TODAY), on(addDays(TODAY, -1))] })).toEqual([])
+    expect(problems({ nights: [on(TODAY), on(addDays(TODAY, -1)), on(TODAY)] })).toEqual(['nights.2.date'])
+  })
+
+  it('is complete only for days it can be complete for', () => {
+    expect(problems({ complete: { from: TODAY, to: TODAY } })).toEqual([])
+    expect(problems({ complete: { from: addDays(TODAY, 1), to: TODAY }, nights: [] })).toEqual(['complete.to'])
+    expect(problems({ complete: { from: addDays(TODAY, -9), to: addDays(TODAY, -1) } })).toEqual(['nights.0.date'])
+  })
+})
+
+describe('TrackerInput', () => {
+  it('is named by a package or a UUID, and never by what would change an address', () => {
+    const accepted = (id: string) => TrackerInputSchema.safeParse({ id, name: 'Opaska' }).success
+    expect(['wtf.openstrap.openstrap_edge', '0193c1d2-0000-7000-8000-000000000000', 'com.example.Watch2'].filter(accepted)).toHaveLength(3)
+    expect(['', ' ', '..', '.a', 'a/b', 'a?b', 'a b', 'ą', 'a'.repeat(201)].filter(accepted)).toEqual([])
   })
 })

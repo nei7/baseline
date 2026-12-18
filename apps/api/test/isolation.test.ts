@@ -6,7 +6,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
-import { as, createInviteAs, createPerson, signUpWithInvite, uniqueEmail, validProfile } from './helpers'
+import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
 
 describe('profiles and progress', () => {
@@ -210,39 +210,48 @@ describe('exercises, plans, workouts and measurements', () => {
   })
 })
 
-describe('nights measured by a strap', () => {
+describe('nights and the trackers they come from', () => {
   const DAY = '2026-06-10'
-  const night = (asleepMin: number) => ({
-    startedAt: '2026-06-09T21:30:00Z',
-    endedAt: '2026-06-10T05:30:00Z',
-    asleepMin,
-    deepMin: null,
-    remMin: null,
-    lightMin: null,
-    restingHr: 52,
-    hrvMs: 64,
-    breathsPerMin: null,
-    source: 'wtf.openstrap.openstrap_edge'
-  })
-  const sleepOf = async (who: Parameters<typeof as>[0]) => ((await (await as(who).get(`/api/v1/nights?from=${DAY}&to=${DAY}`)).json()) as { items: { asleepMin: number }[] }).items.map((item) => item.asleepMin)
+  const sleepOf = async (who: Person) => (await nightsOf(who, DAY)).map((night) => night.asleepMin)
 
   it('belong to the one who slept, and keep only their habits', async () => {
     const a = await createPerson('A')
     const b = await createPerson('B')
     const habit = { name: 'Siedem godzin snu', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, auto: { type: 'sleep', hours: 7 }, effectiveFrom: DAY }
     expect((await as(b).put(`/api/v1/habits/${newId()}`, habit)).status).toBe(200)
-    expect((await as(a).put(`/api/v1/nights/${DAY}`, night(450))).status).toBe(200)
+    expect((await sendNights(a, [nightOn(DAY, { asleepMin: 450 })])).status).toBe(200)
 
     // B sees no night, and A's sleep does not keep B's habit.
     expect(await sleepOf(b)).toEqual([])
     expect(await (await as(b).get(`/api/v1/today?date=${DAY}`)).json()).toMatchObject({ habits: [{ log: null }], progress: { overall: { xp: 0 } } })
 
-    // The same day of B is another row, and removing it leaves A's alone.
-    await as(b).put(`/api/v1/nights/${DAY}`, night(400))
+    // Both wear the same strap: B's nights are rows of their own, and removing them leaves A's alone.
+    await sendNights(b, [nightOn(DAY, { asleepMin: 400 })])
     expect([await sleepOf(a), await sleepOf(b)]).toEqual([[450], [400]])
-    expect((await as(b).delete(`/api/v1/nights/${DAY}`)).status).toBe(200)
+    await sendNights(b, [], { complete: { from: DAY, to: DAY } })
     expect([await sleepOf(a), await sleepOf(b)]).toEqual([[450], []])
+    await as(b).delete(`/api/v1/trackers/${EDGE.id}`)
+    expect([await sleepOf(a), (await trackersOf(a)).length, await trackersOf(b)]).toEqual([[450], 1, []])
     expect((await as(null).get(`/api/v1/nights?from=${DAY}&to=${DAY}`)).status).toBe(401)
+  })
+
+  it('cannot be sent, chosen or given a key by somebody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const id = newId()
+    const { key } = (await (await as(a).post('/api/v1/trackers', { id, name: 'Skrypt' })).json()) as { key: string }
+    expect((await as(b).post(`/api/v1/trackers/${id}/key`)).status).toBe(404)
+    expect((await as(b).put('/api/v1/trackers/main', { id })).status).toBe(404)
+    expect((await as(b).delete(`/api/v1/trackers/${id}`)).status).toBe(200)
+
+    // The key of A still works, for A, also when the session of B comes with it.
+    const sent = await as(b).put('/api/v1/nights', { nights: [nightOn(DAY)] }, { Authorization: `Bearer ${key}` })
+    expect(sent.status).toBe(200)
+    expect([await sleepOf(a), await sleepOf(b)]).toEqual([[431], []])
+
+    // The same id is free for B, and is another tracker.
+    expect((await as(b).post('/api/v1/trackers', { id, name: 'Moja' })).status).toBe(200)
+    expect([(await trackersOf(a))[0]!.name, (await trackersOf(b))[0]!.name]).toEqual(['Skrypt', 'Moja'])
   })
 })
 

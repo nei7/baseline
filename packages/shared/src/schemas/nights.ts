@@ -1,45 +1,130 @@
-/** Nights measured by a strap or a watch: one for each day the person woke up on. */
+/**
+ * Nights measured by straps and watches, and the trackers they come from. What is described here in
+ * words is the documentation of the API for whoever writes a program that sends nights.
+ */
 import { z } from 'zod'
 import { MAX_NIGHT_MINUTES, NIGHT_RANGES } from '../domain/nights'
-import { InstantSchema, LocalDateSchema } from './common'
-import { ProgressSchema } from './progress'
+import { InstantSchema, LocalDateSchema, orNull } from './common'
+
+// ---- what measures them -----------------------------------------------------------------------
+
+/**
+ * A tracker is whatever measures nights: the app of a strap, which the phone reads, or a program
+ * that sends them by itself with a key.
+ */
+export const TrackerIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/, 'Expected letters, digits, dots, dashes and underscores')
+  .describe('Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else')
+
+const trackerName = z.string().trim().min(1).max(120).describe('What the person calls it')
+
+export const TrackerInputSchema = z.object({ id: TrackerIdSchema, name: trackerName }).meta({ id: 'TrackerInput' })
+export type TrackerInput = z.infer<typeof TrackerInputSchema>
+
+export const TrackerSchema = z
+  .object({
+    id: TrackerIdSchema,
+    name: trackerName,
+    hasKey: z.boolean().describe('Whether it has a key to send nights with'),
+    nights: z.number().int().describe('How many nights it has here'),
+    lastNight: LocalDateSchema.nullable(),
+    syncedAt: InstantSchema.nullable().describe('When it was last heard of, also with nothing new. null: never'),
+    main: z.boolean().describe('Its night counts on a day measured by several trackers. Always one of them')
+  })
+  .meta({ id: 'Tracker' })
+export type Tracker = z.infer<typeof TrackerSchema>
+
+export const TrackerListSchema = z.object({ items: z.array(TrackerSchema) }).meta({ id: 'TrackerList' })
+
+/** The answer to adding a tracker: the only time its key can be read. */
+export const TrackerKeySchema = z
+  .object({ tracker: TrackerSchema, key: z.string().describe('Sent as `Authorization: Bearer <key>`. Shown only now') })
+  .meta({ id: 'TrackerKey' })
+export type TrackerKey = z.infer<typeof TrackerKeySchema>
+
+// ---- nights -----------------------------------------------------------------------------------
+
+/** The most nights in one request: those of a year. */
+export const MAX_NIGHTS_AT_ONCE = 366
 
 const minutes = z.number().int().min(0).max(MAX_NIGHT_MINUTES)
-const within = (range: { min: number; max: number }) => z.number().min(range.min).max(range.max).nullable()
+const within = (range: { min: number, max: number }) => z.number().min(range.min).max(range.max)
 
-const nightFields = {
-  startedAt: InstantSchema,
-  endedAt: InstantSchema,
-  /** Time asleep, without the breaks: less than the time between the two moments above. */
-  asleepMin: minutes,
-  /** Stages are an estimate from pulse and movement. null when the device does not tell them apart. */
-  deepMin: minutes.nullable(),
-  remMin: minutes.nullable(),
-  lightMin: minutes.nullable(),
-  /** Beats a minute. */
-  restingHr: within(NIGHT_RANGES.restingHr),
-  /** Heart rate variability in sleep as RMSSD, in milliseconds. */
-  hrvMs: within(NIGHT_RANGES.hrvMs),
-  breathsPerMin: within(NIGHT_RANGES.breathsPerMin),
-  /** The app the night comes from, as the phone names it: `wtf.openstrap.openstrap_edge`. */
-  source: z.string().trim().min(1).max(200)
+const moments = {
+  startedAt: InstantSchema.describe('When the person fell asleep'),
+  endedAt: InstantSchema.describe('When they woke up'),
+  asleepMin: minutes.describe('Minutes asleep, without the breaks')
 }
 
+/** null for what the tracker does not measure. Stages are an estimate from pulse and movement. */
+const details = {
+  deepMin: minutes.nullable().describe('Minutes of deep sleep'),
+  remMin: minutes.nullable().describe('Minutes of REM sleep'),
+  lightMin: minutes.nullable().describe('Minutes of light sleep'),
+  restingHr: within(NIGHT_RANGES.restingHr).nullable().describe('Resting heart rate, beats a minute'),
+  hrvMs: within(NIGHT_RANGES.hrvMs).nullable().describe('Heart rate variability in sleep, RMSSD in milliseconds'),
+  breathsPerMin: within(NIGHT_RANGES.breathsPerMin).nullable().describe('Breaths a minute')
+}
+
+const DAY_MS = 86_400_000
+
 export const NightInputSchema = z
-  .object(nightFields)
+  .object({
+    date: LocalDateSchema.describe('The day the person woke up on, by their own clock'),
+    ...moments,
+    deepMin: details.deepMin.default(null),
+    remMin: details.remMin.default(null),
+    lightMin: details.lightMin.default(null),
+    restingHr: details.restingHr.default(null),
+    hrvMs: details.hrvMs.default(null),
+    breathsPerMin: details.breathsPerMin.default(null)
+  })
   .superRefine((night, context) => {
-    const length = (Date.parse(night.endedAt) - Date.parse(night.startedAt)) / 60_000
-    if (!(length > 0)) context.addIssue({ code: 'custom', path: ['endedAt'], message: 'A night ends after it starts' })
-    else if (length > MAX_NIGHT_MINUTES) context.addIssue({ code: 'custom', path: ['endedAt'], message: 'A night is at most a day long' })
-    else if (night.asleepMin > Math.ceil(length)) context.addIssue({ code: 'custom', path: ['asleepMin'], message: 'More sleep than the night is long' })
+    const fail = (path: keyof typeof night, message: string) => context.addIssue({ code: 'custom', path: [path], message })
+    const end = Date.parse(night.endedAt)
+    const length = (end - Date.parse(night.startedAt)) / 60_000
+    if (!(length > 0)) fail('endedAt', 'A night ends after it starts')
+    else if (length > MAX_NIGHT_MINUTES) fail('endedAt', 'A night is at most a day long')
+    else if (night.asleepMin > Math.ceil(length)) fail('asleepMin', 'More sleep than the night is long')
+    // Clocks around the world are up to a day apart from UTC, and the day of a person may begin at three in the morning.
+    else if (Math.abs(Date.parse(new Date(end).toISOString().slice(0, 10)) - Date.parse(night.date)) > DAY_MS) fail('date', 'Not the day the night ended on')
   })
   .meta({ id: 'NightInput' })
-export type NightInput = z.infer<typeof NightInputSchema>
+export type NightInput = z.output<typeof NightInputSchema>
 
-export const NightSchema = z.object({ date: LocalDateSchema, ...nightFields, updatedAt: InstantSchema }).meta({ id: 'Night' })
+export const NightsInputSchema = z
+  .object({
+    tracker: orNull(TrackerInputSchema).default(null).describe('Which tracker measured them. Left out with a key, because a key belongs to one tracker'),
+    complete: z
+      .object({ from: LocalDateSchema, to: LocalDateSchema })
+      .nullable()
+      .default(null)
+      .describe('Days for which the list is complete: a night of this tracker from these days that is not on it is removed. Left out, nothing is'),
+    nights: z.array(NightInputSchema).max(MAX_NIGHTS_AT_ONCE)
+  })
+  .superRefine(({ complete, nights }, context) => {
+    const fail = (path: (string | number)[], message: string) => context.addIssue({ code: 'custom', path, message })
+    if (complete && complete.from > complete.to) fail(['complete', 'to'], 'Earlier than `from`')
+    const days = new Set<string>()
+    nights.forEach(({ date }, index) => {
+      if (days.has(date)) fail(['nights', index, 'date'], 'A second night on one day')
+      if (complete && (date < complete.from || date > complete.to)) fail(['nights', index, 'date'], 'Not one of the days the list is complete for')
+      days.add(date)
+    })
+  })
+  .meta({ id: 'NightsInput' })
+export type NightsInput = z.output<typeof NightsInputSchema>
+
+/** What became of the nights that were sent. Sent again, the same ones change nothing. */
+export const NightsSavedSchema = z
+  .object({ saved: z.number().int().describe('Nights that were new or different'), removed: z.number().int().describe('Nights that were taken away') })
+  .meta({ id: 'NightsSaved' })
+export type NightsSaved = z.infer<typeof NightsSavedSchema>
+
+export const NightSchema = z
+  .object({ date: LocalDateSchema, tracker: TrackerIdSchema.describe('Which tracker measured it'), ...moments, ...details, updatedAt: InstantSchema })
+  .meta({ id: 'Night' })
 export type Night = z.infer<typeof NightSchema>
 
 export const NightListSchema = z.object({ items: z.array(NightSchema) }).meta({ id: 'NightList' })
-
-/** A night can keep a habit of sleeping long enough, and that is what the points are for. */
-export const NightSavedSchema = z.object({ night: NightSchema, xpGained: z.number().int(), progress: ProgressSchema }).meta({ id: 'NightSaved' })

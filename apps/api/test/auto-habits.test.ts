@@ -6,7 +6,7 @@
 import { addDays, newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { exerciseCatalog } from '../src/training/catalog'
-import { type Person, as, createPerson } from './helpers'
+import { type Person, as, createPerson, nightOn, sendNights } from './helpers'
 
 const SQUAT = exerciseCatalog().exercises.find((exercise) => exercise.key === 'Barbell_Squat')!.id
 
@@ -54,19 +54,6 @@ const workoutOn = (date: string, extra: Record<string, unknown> = {}) => ({
 })
 
 /** A night of eight hours in bed, with so many minutes of sleep in it. */
-const night = (date: string, asleepMin: number) => ({
-  startedAt: `${addDays(date, -1)}T21:30:00Z`,
-  endedAt: `${date}T05:30:00Z`,
-  asleepMin,
-  deepMin: null,
-  remMin: null,
-  lightMin: null,
-  restingHr: null,
-  hrvMs: null,
-  breathsPerMin: null,
-  source: 'wtf.openstrap.openstrap_edge'
-})
-
 const checkin = (sleepHours: number | null) => ({ mood: 3, energy: null, stress: null, sleepHours, sleepQuality: null, tags: [], note: null })
 
 type Item = { habit: { id: string, auto: unknown }, log: { status: string, auto: boolean } | null, stats: { kept: number } }
@@ -175,28 +162,47 @@ describe('a habit kept by sleep', () => {
     const habitId = newId()
     await as(person).put(`/api/v1/habits/${habitId}`, habitOf({ name: 'Siedem godzin snu', area: 'mind', auto: { type: 'sleep', hours: 7 } }))
 
+    const measured = (date: string, asleepMin: number) => sendNights(person, [nightOn(date, { asleepMin })])
+
     // 6 h 57 min is 7 h the way it is shown; the night itself earns nothing.
-    const measured = await as(person).put(`/api/v1/nights/${DAY}`, night(DAY, 417))
-    expect(await measured.json()).toMatchObject({ xpGained: 10, progress: { overall: { xp: 10 } } })
+    await measured(DAY, 417)
     expect(await itemOf(person, habitId)).toMatchObject({ item: { log: { status: 'done', auto: true }, stats: { kept: 1 } }, xp: 10 })
-    expect(await (await as(person).put(`/api/v1/nights/${DAY}`, night(DAY, 417))).json()).toMatchObject({ xpGained: 0 })
+    await measured(DAY, 417)
+    expect((await itemOf(person, habitId)).xp).toBe(10)
 
     // A check-in without the hours changes nothing; with them it knows better than the strap.
     await as(person).put(`/api/v1/checkins/${DAY}`, checkin(null))
     expect(await itemOf(person, habitId)).toMatchObject({ item: { log: { status: 'done', auto: true } }, xp: 15 })
     await as(person).put(`/api/v1/checkins/${DAY}`, checkin(6))
     expect(await itemOf(person, habitId)).toMatchObject({ item: { log: null }, xp: 5 })
-    await as(person).put(`/api/v1/nights/${DAY}`, night(DAY, 470))
+    await measured(DAY, 470)
     expect(await itemOf(person, habitId)).toMatchObject({ item: { log: null }, xp: 5 })
 
     // The night was worked out again as a shorter one, and then taken back altogether.
-    await as(person).put(`/api/v1/nights/${DAY_BEFORE}`, night(DAY_BEFORE, 450))
+    await measured(DAY_BEFORE, 450)
     expect((await itemOf(person, habitId, DAY_BEFORE)).xp).toBe(15)
-    await as(person).put(`/api/v1/nights/${DAY_BEFORE}`, night(DAY_BEFORE, 400))
-    expect((await itemOf(person, habitId, DAY_BEFORE))).toMatchObject({ item: { log: null }, xp: 5 })
-    await as(person).put(`/api/v1/nights/${DAY_BEFORE}`, night(DAY_BEFORE, 450))
-    await as(person).delete(`/api/v1/nights/${DAY_BEFORE}`)
-    expect((await itemOf(person, habitId, DAY_BEFORE))).toMatchObject({ item: { log: null }, xp: 5 })
+    await measured(DAY_BEFORE, 400)
+    expect(await itemOf(person, habitId, DAY_BEFORE)).toMatchObject({ item: { log: null }, xp: 5 })
+    await measured(DAY_BEFORE, 450)
+    await sendNights(person, [], { complete: { from: DAY_BEFORE, to: DAY_BEFORE } })
+    expect(await itemOf(person, habitId, DAY_BEFORE)).toMatchObject({ item: { log: null }, xp: 5 })
+  })
+
+  it('goes by the tracker that counts, whichever that is now', async () => {
+    const person = await createPerson()
+    const habitId = newId()
+    await as(person).put(`/api/v1/habits/${habitId}`, habitOf({ name: 'Siedem godzin snu', area: 'mind', auto: { type: 'sleep', hours: 7 } }))
+    const watch = { id: 'com.example.watch', name: 'Zegarek' }
+    await sendNights(person, [nightOn(DAY, { asleepMin: 450 })])
+    await sendNights(person, [nightOn(DAY, { asleepMin: 300 })], { tracker: watch })
+    const kept = { item: { log: { status: 'done', auto: true } }, xp: 10 }
+    expect(await itemOf(person, habitId)).toMatchObject(kept)
+
+    await as(person).put('/api/v1/trackers/main', { id: watch.id })
+    expect(await itemOf(person, habitId)).toMatchObject({ item: { log: null }, xp: 0 })
+    // With the watch goes its night, and the strap counts again.
+    await as(person).delete(`/api/v1/trackers/${watch.id}`)
+    expect(await itemOf(person, habitId)).toMatchObject(kept)
   })
 })
 

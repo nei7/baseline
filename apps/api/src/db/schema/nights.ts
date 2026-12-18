@@ -1,6 +1,28 @@
-/** Nights measured by a strap or a watch, as the phone of the person read them. */
-import { date, doublePrecision, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+/** Nights measured by straps and watches, and the trackers they come from. */
+import { date, doublePrecision, foreignKey, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { users } from './auth'
+
+/** What measures the nights of a person: an app their phone reads, or a program with a key of its own. */
+export const trackers = pgTable(
+  'trackers',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The package of the app on the phone, or a UUID. */
+    id: text().notNull(),
+    name: text().notNull(),
+    /** SHA-256 of the key it sends nights with. null: it has none. */
+    keyHash: text().unique(),
+    /** When it was last heard of, also with nothing new. */
+    syncedAt: timestamp({ withTimezone: true }),
+    /** When the person last said that this is the one that counts. */
+    chosenAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.id] })]
+)
 
 export const nights = pgTable(
   'nights',
@@ -8,8 +30,9 @@ export const nights = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** The person's own day they woke up on. One night a day. */
+    /** The person's own day they woke up on. One night a day from each tracker. */
     localDate: date({ mode: 'string' }).notNull(),
+    trackerId: text().notNull(),
     startedAt: timestamp({ withTimezone: true }).notNull(),
     endedAt: timestamp({ withTimezone: true }).notNull(),
     /** Minutes asleep, without the breaks. */
@@ -23,10 +46,11 @@ export const nights = pgTable(
     /** RMSSD in milliseconds. */
     hrvMs: doublePrecision(),
     breathsPerMin: doublePrecision(),
-    /** The app that measured the night, by the name of its package. */
-    source: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
   },
-  (table) => [primaryKey({ columns: [table.userId, table.localDate] })]
+  (table) => [
+    primaryKey({ columns: [table.userId, table.localDate, table.trackerId] }),
+    foreignKey({ columns: [table.userId, table.trackerId], foreignColumns: [trackers.userId, trackers.id] }).onDelete('cascade')
+  ]
 )

@@ -37,8 +37,8 @@ import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
 import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJournalEntryRoute } from './mind/contract'
 import { deleteJournalEntryHandler, getJournalEntryHandler, listJournalHandler, putJournalEntryHandler } from './mind/handlers'
-import { deleteNightRoute, listNightsRoute, putNightRoute } from './nights/contract'
-import { deleteNightHandler, listNightsHandler, putNightHandler } from './nights/handlers'
+import { addTrackerRoute, chooseTrackerRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
+import { addTrackerHandler, chooseTrackerHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
 import {
   deleteDiaryEntryRoute,
   deleteFoodRoute,
@@ -126,7 +126,7 @@ const endpoint = (route: RouteConfig, handler: RouteHandler<any, AppEnv>): Endpo
 
 export const endpointId = (entry: Endpoint): string => entry.route.operationId ?? `${entry.route.method.toUpperCase()} ${entry.route.path}`
 
-/** Whether the route lets a request in only with a session (its contract says so with `security`). */
+/** Whether the route lets a request in only with a session, or with the key of a tracker (its contract says so with `security`). */
 export const needsSession = (entry: Endpoint): boolean => (entry.route.security ?? []).length > 0
 
 export const endpoints: Endpoint[] = [
@@ -184,8 +184,12 @@ export const endpoints: Endpoint[] = [
   endpoint(deleteMeasurementRoute, deleteMeasurementHandler),
 
   endpoint(listNightsRoute, listNightsHandler),
-  endpoint(putNightRoute, putNightHandler),
-  endpoint(deleteNightRoute, deleteNightHandler),
+  endpoint(syncNightsRoute, syncNightsHandler),
+  endpoint(listTrackersRoute, listTrackersHandler),
+  endpoint(addTrackerRoute, addTrackerHandler),
+  endpoint(renewTrackerKeyRoute, renewTrackerKeyHandler),
+  endpoint(chooseTrackerRoute, chooseTrackerHandler),
+  endpoint(removeTrackerRoute, removeTrackerHandler),
 
   endpoint(listJournalRoute, listJournalHandler),
   endpoint(getJournalEntryRoute, getJournalEntryHandler),

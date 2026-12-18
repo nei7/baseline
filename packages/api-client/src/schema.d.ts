@@ -599,9 +599,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The nights that ended between two days, in order of day */
+        /**
+         * The nights that ended between two days, in order of day
+         * @description Of a day measured by several trackers the night of the main one counts, and where it has none, that of the next.
+         */
         get: operations["listNights"];
-        put?: never;
+        /**
+         * Send the nights a tracker measured
+         * @description The one route a tracker needs. With the key of a tracker the nights are its own; with a session `tracker` says whose they are.
+         *
+         *     A night that is known already is replaced, and the same nights sent again change nothing, so it is fine to send the last weeks every time.
+         *     A heart rate, its variability or breaths left out do not erase those sent before.
+         */
+        put: operations["syncNights"];
         post?: never;
         delete?: never;
         options?: never;
@@ -609,7 +619,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/nights/{date}": {
+    "/api/v1/trackers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What measures the nights of the person, the main tracker first */
+        get: operations["listTrackers"];
+        put?: never;
+        /** Add a tracker that sends its nights by itself; the key is in this answer only */
+        post: operations["addTracker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers/{id}/key": {
         parameters: {
             query?: never;
             header?: never;
@@ -617,11 +645,44 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Record the night that ended on a day; sending it again replaces it */
-        put: operations["putNight"];
+        put?: never;
+        /** Give a tracker a new key; the one before it stops working, and the nights stay */
+        post: operations["renewTrackerKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say which tracker counts on a day measured by several */
+        put: operations["chooseTracker"];
         post?: never;
-        /** Take back the night of a day; answers the same whether or not there was one */
-        delete: operations["deleteNight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a tracker with its nights and its key; answers the same whether or not there was one */
+        delete: operations["removeTracker"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1678,37 +1739,126 @@ export interface components {
         };
         Night: {
             date: string;
+            /** @description Which tracker measured it */
+            tracker: string;
+            /** @description When the person fell asleep */
             startedAt: string;
+            /** @description When they woke up */
             endedAt: string;
+            /** @description Minutes asleep, without the breaks */
             asleepMin: number;
+            /** @description Minutes of deep sleep */
             deepMin: number | null;
+            /** @description Minutes of REM sleep */
             remMin: number | null;
+            /** @description Minutes of light sleep */
             lightMin: number | null;
+            /** @description Resting heart rate, beats a minute */
             restingHr: number | null;
+            /** @description Heart rate variability in sleep, RMSSD in milliseconds */
             hrvMs: number | null;
+            /** @description Breaths a minute */
             breathsPerMin: number | null;
-            source: string;
             updatedAt: string;
         };
-        NightSaved: {
-            night: components["schemas"]["Night"];
-            xpGained: number;
-            progress: components["schemas"]["Progress"];
+        NightsSaved: {
+            /** @description Nights that were new or different */
+            saved: number;
+            /** @description Nights that were taken away */
+            removed: number;
+        };
+        NightsInput: {
+            /**
+             * @description Which tracker measured them. Left out with a key, because a key belongs to one tracker
+             * @default null
+             */
+            tracker: components["schemas"]["TrackerInput"] | null;
+            /**
+             * @description Days for which the list is complete: a night of this tracker from these days that is not on it is removed. Left out, nothing is
+             * @default null
+             */
+            complete: {
+                from: string;
+                to: string;
+            } | null;
+            nights: components["schemas"]["NightInput"][];
+        };
+        TrackerInput: {
+            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            id: string;
+            /** @description What the person calls it */
+            name: string;
         };
         NightInput: {
-            startedAt: string;
-            endedAt: string;
-            asleepMin: number;
-            deepMin: number | null;
-            remMin: number | null;
-            lightMin: number | null;
-            restingHr: number | null;
-            hrvMs: number | null;
-            breathsPerMin: number | null;
-            source: string;
-        };
-        NightRemoved: {
+            /** @description The day the person woke up on, by their own clock */
             date: string;
+            /** @description When the person fell asleep */
+            startedAt: string;
+            /** @description When they woke up */
+            endedAt: string;
+            /** @description Minutes asleep, without the breaks */
+            asleepMin: number;
+            /**
+             * @description Minutes of deep sleep
+             * @default null
+             */
+            deepMin: number | null;
+            /**
+             * @description Minutes of REM sleep
+             * @default null
+             */
+            remMin: number | null;
+            /**
+             * @description Minutes of light sleep
+             * @default null
+             */
+            lightMin: number | null;
+            /**
+             * @description Resting heart rate, beats a minute
+             * @default null
+             */
+            restingHr: number | null;
+            /**
+             * @description Heart rate variability in sleep, RMSSD in milliseconds
+             * @default null
+             */
+            hrvMs: number | null;
+            /**
+             * @description Breaths a minute
+             * @default null
+             */
+            breathsPerMin: number | null;
+        };
+        TrackerList: {
+            items: components["schemas"]["Tracker"][];
+        };
+        Tracker: {
+            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            id: string;
+            /** @description What the person calls it */
+            name: string;
+            /** @description Whether it has a key to send nights with */
+            hasKey: boolean;
+            /** @description How many nights it has here */
+            nights: number;
+            lastNight: string | null;
+            /** @description When it was last heard of, also with nothing new. null: never */
+            syncedAt: string | null;
+            /** @description Its night counts on a day measured by several trackers. Always one of them */
+            main: boolean;
+        };
+        TrackerKey: {
+            tracker: components["schemas"]["Tracker"];
+            /** @description Sent as `Authorization: Bearer <key>`. Shown only now */
+            key: string;
+        };
+        TrackerChoice: {
+            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            id: string;
+        };
+        TrackerRemoved: {
+            /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            id: string;
         };
         JournalEntryList: {
             items: components["schemas"]["JournalEntry"][];
@@ -4699,28 +4849,73 @@ export interface operations {
             };
         };
     };
-    putNight: {
+    syncNights: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                date: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NightInput"];
+                "application/json": components["schemas"]["NightsInput"];
             };
         };
         responses: {
-            /** @description The night as saved, and the new level */
+            /** @description How many nights changed */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NightSaved"];
+                    "application/json": components["schemas"]["NightsSaved"];
+                };
+            };
+            /** @description Not logged in, or the key does not work */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTrackers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trackers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerList"];
                 };
             };
             /** @description Not logged in */
@@ -4752,24 +4947,204 @@ export interface operations {
             };
         };
     };
-    deleteNight: {
+    addTracker: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                date: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerInput"];
+            };
+        };
         responses: {
-            /** @description The night is gone */
+            /** @description The tracker and its key */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NightRemoved"];
+                    "application/json": components["schemas"]["TrackerKey"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A tracker with this id exists already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    renewTrackerKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tracker and its new key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerKey"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such tracker */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    chooseTracker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerChoice"];
+            };
+        };
+        responses: {
+            /** @description The trackers in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such tracker */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeTracker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tracker is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerRemoved"];
                 };
             };
             /** @description Not logged in */

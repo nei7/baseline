@@ -28,8 +28,9 @@ import {
 import type { z } from '@hono/zod-openapi'
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
-import { checkins, habitLogs, habitSchedules, habits, journalEntries, nights, workoutSets, workouts } from '../db/schema'
+import { checkins, habitLogs, habitSchedules, habits, journalEntries, workoutSets, workouts } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { countedNights } from '../nights/counted'
 import { recordActivity, revokeActivity } from '../progress/service'
 
 type HabitRow = typeof habits.$inferSelect
@@ -155,11 +156,7 @@ async function loadDayFacts(tx: Tx, userId: string, from: LocalDate, to: LocalDa
     .groupBy(workouts.localDate)
   for (const row of trained) on(row.date).workouts = row.count
   // What a strap measured comes first and what the person wrote themselves replaces it.
-  const measured = await tx
-    .select({ date: nights.localDate, asleepMin: nights.asleepMin })
-    .from(nights)
-    .where(and(eq(nights.userId, userId), gte(nights.localDate, from), lte(nights.localDate, to)))
-  for (const row of measured) on(row.date).sleepHours = sleepHoursOf(row)
+  for (const night of await countedNights(tx, userId, from, to)) on(night.localDate).sleepHours = sleepHoursOf(night)
   const slept = await tx
     .select({ date: checkins.localDate, hours: checkins.sleepHours })
     .from(checkins)
@@ -267,9 +264,9 @@ function todayItem(habit: LoadedHabit, logs: Map<LocalDate, LogRow>, date: Local
 }
 
 /** No day later than tomorrow by UTC exists yet anywhere on Earth. */
-export function assertNotInFuture(date: LocalDate, now: Date = new Date()): void {
+export function assertNotInFuture(date: LocalDate, now: Date = new Date(), path = 'date'): void {
   const latest = addDays(now.toISOString().slice(0, 10), 1)
-  if (date > latest) throw new ApiError(422, 'validation_error', 'This day has not started yet.', [{ path: 'date', message: 'A day in the future' }])
+  if (date > latest) throw new ApiError(422, 'validation_error', 'This day has not started yet.', [{ path, message: 'A day in the future' }])
 }
 
 export async function listHabits(userId: string): Promise<Habit[]> {

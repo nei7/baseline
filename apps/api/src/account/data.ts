@@ -21,8 +21,8 @@ export async function exportAccount(user: { id: string, name: string, email: str
   const tables: AccountExport['tables'] = {}
   for (const table of personalTables()) {
     const rows = await db.select().from(table).where(eq(table.userId, user.id))
-    // Through JSON, so that a moment is written the way the API writes it.
-    tables[getTableName(table)] = rows.map((row) => JSON.parse(JSON.stringify({ ...row, userId: undefined })) as Record<string, unknown>)
+    // Through JSON, so that a moment is written the way the API writes it. What is left of a key or of a link tells the person nothing.
+    tables[getTableName(table)] = rows.map((row) => JSON.parse(JSON.stringify({ ...row, userId: undefined, keyHash: undefined, tokenHash: undefined })) as Record<string, unknown>)
   }
   return { app: 'Baseline', version: config.version, exportedAt: now.toISOString(), account: { name: user.name, email: user.email }, tables }
 }

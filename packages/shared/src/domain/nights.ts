@@ -40,22 +40,22 @@ function quantile(sorted: readonly number[], share: number): number {
   return low + (high - low) * (position - below)
 }
 
-/** One number of a night: the day it belongs to, and the app that measured it. */
+/** One number of a night: the day it belongs to, and the tracker that measured it. */
 export interface NightValue {
   date: LocalDate
-  source: string
+  tracker: string
   value: number | null
 }
 
 /**
  * Between which values most nights lay (eight in ten) in the four weeks before a night. The night
- * itself is not among them: it is what the range is compared with. Nor are nights of another app:
+ * itself is not among them: it is what the range is compared with. Nor are nights of another tracker:
  * every device measures in its own way, and the difference would pass for a change in the person.
  * null when there are too few nights to call anything usual.
  */
-export function usualRange(nights: readonly NightValue[], { date, source }: { date: LocalDate; source: string }): UsualRange | null {
+export function usualRange(nights: readonly NightValue[], { date, tracker }: { date: LocalDate; tracker: string }): UsualRange | null {
   const from = addDays(date, -USUAL_WINDOW_DAYS)
-  const values = nights.flatMap((night) => (night.source === source && night.date >= from && night.date < date && night.value !== null ? [night.value] : []))
+  const values = nights.flatMap((night) => (night.tracker === tracker && night.date >= from && night.date < date && night.value !== null ? [night.value] : []))
   if (values.length < USUAL_MIN_NIGHTS) return null
   values.sort((a, b) => a - b)
   return { low: quantile(values, 0.1), high: quantile(values, 0.9) }

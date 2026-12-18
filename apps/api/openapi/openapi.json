@@ -50,7 +50,7 @@
     },
     {
       "name": "nights",
-      "description": "Nights measured by a strap or a watch: sleep, resting heart rate, its variability and breathing"
+      "description": "Nights measured by straps and watches (sleep, resting heart rate, its variability, breathing), and the trackers that send them"
     },
     {
       "name": "mind",
@@ -85,6 +85,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The same session for an app without cookies: the value of the Set-Auth-Token header of the login"
+      },
+      "trackerKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The key of one tracker (`baseline_…`), made in the settings of the app. It sends the nights of that tracker and opens nothing else."
       }
     },
     "schemas": {
@@ -3222,18 +3227,26 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
+          "tracker": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "Which tracker measured it"
+          },
           "startedAt": {
             "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When the person fell asleep"
           },
           "endedAt": {
             "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When they woke up"
           },
           "asleepMin": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "description": "Minutes asleep, without the breaks"
           },
           "deepMin": {
             "type": [
@@ -3241,7 +3254,8 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "description": "Minutes of deep sleep"
           },
           "remMin": {
             "type": [
@@ -3249,7 +3263,8 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "description": "Minutes of REM sleep"
           },
           "lightMin": {
             "type": [
@@ -3257,7 +3272,8 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "description": "Minutes of light sleep"
           },
           "restingHr": {
             "type": [
@@ -3265,7 +3281,8 @@
               "null"
             ],
             "minimum": 20,
-            "maximum": 200
+            "maximum": 200,
+            "description": "Resting heart rate, beats a minute"
           },
           "hrvMs": {
             "type": [
@@ -3273,7 +3290,8 @@
               "null"
             ],
             "minimum": 1,
-            "maximum": 400
+            "maximum": 400,
+            "description": "Heart rate variability in sleep, RMSSD in milliseconds"
           },
           "breathsPerMin": {
             "type": [
@@ -3281,12 +3299,8 @@
               "null"
             ],
             "minimum": 4,
-            "maximum": 60
-          },
-          "source": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "maximum": 60,
+            "description": "Breaths a minute"
           },
           "updatedAt": {
             "type": "string",
@@ -3295,6 +3309,7 @@
         },
         "required": [
           "date",
+          "tracker",
           "startedAt",
           "endedAt",
           "asleepMin",
@@ -3304,44 +3319,118 @@
           "restingHr",
           "hrvMs",
           "breathsPerMin",
-          "source",
           "updatedAt"
         ]
       },
-      "NightSaved": {
+      "NightsSaved": {
         "type": "object",
         "properties": {
-          "night": {
-            "$ref": "#/components/schemas/Night"
+          "saved": {
+            "type": "integer",
+            "description": "Nights that were new or different"
           },
-          "xpGained": {
-            "type": "integer"
-          },
-          "progress": {
-            "$ref": "#/components/schemas/Progress"
+          "removed": {
+            "type": "integer",
+            "description": "Nights that were taken away"
           }
         },
         "required": [
-          "night",
-          "xpGained",
-          "progress"
+          "saved",
+          "removed"
+        ]
+      },
+      "NightsInput": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackerInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Which tracker measured them. Left out with a key, because a key belongs to one tracker"
+          },
+          "complete": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "default": null,
+            "required": [
+              "from",
+              "to"
+            ],
+            "description": "Days for which the list is complete: a night of this tracker from these days that is not on it is removed. Left out, nothing is"
+          },
+          "nights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NightInput"
+            },
+            "maxItems": 366
+          }
+        },
+        "required": [
+          "nights"
+        ]
+      },
+      "TrackerInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What the person calls it"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "NightInput": {
         "type": "object",
         "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day the person woke up on, by their own clock"
+          },
           "startedAt": {
             "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When the person fell asleep"
           },
           "endedAt": {
             "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When they woke up"
           },
           "asleepMin": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "description": "Minutes asleep, without the breaks"
           },
           "deepMin": {
             "type": [
@@ -3349,7 +3438,9 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "default": null,
+            "description": "Minutes of deep sleep"
           },
           "remMin": {
             "type": [
@@ -3357,7 +3448,9 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "default": null,
+            "description": "Minutes of REM sleep"
           },
           "lightMin": {
             "type": [
@@ -3365,7 +3458,9 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 1440
+            "maximum": 1440,
+            "default": null,
+            "description": "Minutes of light sleep"
           },
           "restingHr": {
             "type": [
@@ -3373,7 +3468,9 @@
               "null"
             ],
             "minimum": 20,
-            "maximum": 200
+            "maximum": 200,
+            "default": null,
+            "description": "Resting heart rate, beats a minute"
           },
           "hrvMs": {
             "type": [
@@ -3381,7 +3478,9 @@
               "null"
             ],
             "minimum": 1,
-            "maximum": 400
+            "maximum": 400,
+            "default": null,
+            "description": "Heart rate variability in sleep, RMSSD in milliseconds"
           },
           "breathsPerMin": {
             "type": [
@@ -3389,37 +3488,124 @@
               "null"
             ],
             "minimum": 4,
-            "maximum": 60
-          },
-          "source": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "maximum": 60,
+            "default": null,
+            "description": "Breaths a minute"
           }
         },
         "required": [
+          "date",
           "startedAt",
           "endedAt",
-          "asleepMin",
-          "deepMin",
-          "remMin",
-          "lightMin",
-          "restingHr",
-          "hrvMs",
-          "breathsPerMin",
-          "source"
+          "asleepMin"
         ]
       },
-      "NightRemoved": {
+      "TrackerList": {
         "type": "object",
         "properties": {
-          "date": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tracker"
+            }
           }
         },
         "required": [
-          "date"
+          "items"
+        ]
+      },
+      "Tracker": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What the person calls it"
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether it has a key to send nights with"
+          },
+          "nights": {
+            "type": "integer",
+            "description": "How many nights it has here"
+          },
+          "lastNight": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When it was last heard of, also with nothing new. null: never"
+          },
+          "main": {
+            "type": "boolean",
+            "description": "Its night counts on a day measured by several trackers. Always one of them"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hasKey",
+          "nights",
+          "lastNight",
+          "syncedAt",
+          "main"
+        ]
+      },
+      "TrackerKey": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/Tracker"
+          },
+          "key": {
+            "type": "string",
+            "description": "Sent as `Authorization: Bearer <key>`. Shown only now"
+          }
+        },
+        "required": [
+          "tracker",
+          "key"
+        ]
+      },
+      "TrackerChoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "TrackerRemoved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "JournalEntryList": {
@@ -9913,6 +10099,7 @@
         ],
         "operationId": "listNights",
         "summary": "The nights that ended between two days, in order of day",
+        "description": "Of a day measured by several trackers the night of the main one counts, and where it has none, that of the next.",
         "parameters": [
           {
             "schema": {
@@ -9975,10 +10162,81 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "nights"
+        ],
+        "security": [
+          {
+            "trackerKey": []
+          },
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "syncNights",
+        "summary": "Send the nights a tracker measured",
+        "description": "The one route a tracker needs. With the key of a tracker the nights are its own; with a session `tracker` says whose they are.\n\nA night that is known already is replaced, and the same nights sent again change nothing, so it is fine to send the last weeks every time.\nA heart rate, its variability or breaths left out do not erase those sent before.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NightsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many nights changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightsSaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the key does not work",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
-    "/api/v1/nights/{date}": {
-      "put": {
+    "/api/v1/trackers": {
+      "get": {
         "tags": [
           "nights"
         ],
@@ -9990,36 +10248,15 @@
             "bearer": []
           }
         ],
-        "operationId": "putNight",
-        "summary": "Record the night that ended on a day; sending it again replaces it",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-            },
-            "required": true,
-            "name": "date",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NightInput"
-              }
-            }
-          }
-        },
+        "operationId": "listTrackers",
+        "summary": "What measures the nights of the person, the main tracker first",
         "responses": {
           "200": {
-            "description": "The night as saved, and the new level",
+            "description": "The trackers",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NightSaved"
+                  "$ref": "#/components/schemas/TrackerList"
                 }
               }
             }
@@ -10056,6 +10293,246 @@
           }
         }
       },
+      "post": {
+        "tags": [
+          "nights"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "addTracker",
+        "summary": "Add a tracker that sends its nights by itself; the key is in this answer only",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tracker and its key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A tracker with this id exists already",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trackers/{id}/key": {
+      "post": {
+        "tags": [
+          "nights"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "renewTrackerKey",
+        "summary": "Give a tracker a new key; the one before it stops working, and the nights stay",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+              "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
+            },
+            "required": true,
+            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tracker and its new key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such tracker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trackers/main": {
+      "put": {
+        "tags": [
+          "nights"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "chooseTracker",
+        "summary": "Say which tracker counts on a day measured by several",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackerChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trackers in their new order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such tracker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trackers/{id}": {
       "delete": {
         "tags": [
           "nights"
@@ -10068,26 +10545,28 @@
             "bearer": []
           }
         ],
-        "operationId": "deleteNight",
-        "summary": "Take back the night of a day; answers the same whether or not there was one",
+        "operationId": "removeTracker",
+        "summary": "Remove a tracker with its nights and its key; answers the same whether or not there was one",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+              "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else"
             },
             "required": true,
-            "name": "date",
+            "description": "Given by the client: the package of an app the phone reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else",
+            "name": "id",
             "in": "path"
           }
         ],
         "responses": {
           "200": {
-            "description": "The night is gone",
+            "description": "The tracker is gone",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NightRemoved"
+                  "$ref": "#/components/schemas/TrackerRemoved"
                 }
               }
             }
