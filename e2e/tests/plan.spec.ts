@@ -231,9 +231,9 @@ test('an activity is rated before and after, and the plan keeps both', async ({ 
 
   // Where the idea comes from is said with its sources, and with what the research does not cover.
   await dialog.getByText('Skąd ten pomysł').click()
-  await expect(dialog.getByText(/Te badania dotyczą terapii prowadzonej przez przeszkoloną osobę\./)).toBeVisible()
+  await expect(dialog.getByText(/O osobach w dobrej formie mówią tylko cztery porównania/)).toBeVisible()
   await expect(dialog.getByText('Oceny są tylko Twoją notatką. Aplikacja niczego z nich nie wylicza i niczego nie ocenia.')).toBeVisible()
-  await expect(dialog.getByRole('link', { name: /Ekers D\. i in\. \(2014\)/ })).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/24936656/')
+  await expect(dialog.getByRole('link', { name: /Mazzucchelli T\.G\., Kane R\.T\., Rees C\.S\. \(2010\)/ })).toHaveAttribute('href', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2882847/')
   await page.screenshot({ path: 'test-results/screens/plan-activity.png', fullPage: true })
   await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click()
   await expect(dialog).toHaveCount(0)

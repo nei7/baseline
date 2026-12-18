@@ -23,9 +23,9 @@ test('a habit from the library shows what the research says and lands on today',
   await expect(page).toHaveURL(/\/habits\/library$/)
 
   // Every entry says how strong the evidence is and names its source.
-  const walk = page.getByRole('listitem').filter({ hasText: 'Chodzenie i bieganie' })
+  const walk = page.getByRole('listitem').filter({ hasText: 'regularne chodzenie' })
   await expect(walk.getByText('Dowody: mocne')).toBeVisible()
-  await expect(walk.getByRole('link', { name: /Noetel M\. i in\. \(2024\)/ })).toHaveAttribute('href', 'https://doi.org/10.1136/bmj-2023-075847')
+  await expect(walk.getByRole('link', { name: /Oja P\. i in\. \(2018\)/ })).toHaveAttribute('href', 'https://doi.org/10.1136/bjsports-2017-098558')
   await page.screenshot({ path: 'test-results/screens/library.png', fullPage: true })
 
   await walk.getByRole('link', { name: 'Dodaj' }).click()
