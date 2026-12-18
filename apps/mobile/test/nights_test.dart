@@ -2,7 +2,6 @@
 /// server is told, with the app open and closed, and what is shown of them.
 library;
 
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:baseline/api/problem.dart';
@@ -23,13 +22,12 @@ import 'package:baseline/widgets/basics.dart';
 import 'package:baseline/widgets/inputs.dart';
 import 'package:baseline/widgets/line_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'support/app.dart';
 import 'support/fake_server.dart';
+import 'support/night_server.dart';
 
 const _edge = 'wtf.openstrap.openstrap_edge';
 const _watch = 'com.example.watch';
@@ -324,13 +322,13 @@ void main() {
 
   group('the nights of this phone', () {
     late Phone phone;
-    late _Server server;
+    late NightServer server;
     late LocalDate today;
 
     NightsStore store() => phone.container.read(nightsProvider);
 
     Future<void> start() async {
-      server = _Server();
+      server = NightServer();
       phone = await Phone.start(server.answers);
       today = phone.container.read(sessionProvider).today();
       phone.health.records = HealthRecords(
@@ -563,11 +561,11 @@ void main() {
 
   group('while the app is closed', () {
     late Phone phone;
-    late _Server server;
+    late NightServer server;
     late LocalDate today;
 
     setUp(() async {
-      server = _Server();
+      server = NightServer();
       phone = await Phone.start(server.answers);
       today = phone.container.read(sessionProvider).today();
       phone.health.records = HealthRecords(sleep: [_nightOn(addDays(today, -1))], apps: const {_edge: 'Edge'});
@@ -590,7 +588,7 @@ void main() {
       await phone.whileClosed();
       phone.server.online = true;
       phone.health.fails = true;
-      await expectLater(phone.whileClosed(), throwsA(isA<PlatformException>()));
+      await phone.whileClosed();
       expect(phone.server.log, isEmpty);
       expect(phone.health.hourly, isTrue);
       phone.health.fails = false;
@@ -619,7 +617,7 @@ void main() {
 
   group('on the screen', () {
     testWidgets('last night stands on the first screen and fills in the check-in', (tester) async {
-      final server = _Server();
+      final server = NightServer();
       final checkins = server.checkins;
       final phone = await openAt(tester, '/mind', server.answers);
       final today = phone.container.read(sessionProvider).today();
@@ -650,7 +648,7 @@ void main() {
     });
 
     testWidgets('one night at a time, next to the usual, and the weeks as a chart', (tester) async {
-      final server = _Server();
+      final server = NightServer();
       final phone = await openAt(tester, '/mind', server.answers);
       final today = phone.container.read(sessionProvider).today();
       server.nights[_edge] = {
@@ -660,7 +658,7 @@ void main() {
       await settle(tester);
       expect(find.text(capitalised(weekdayDayMonth(today))), findsOneWidget);
       expect(find.text('23:00 – 07:00 · $_edge'), findsOneWidget);
-      expect(find.text(t('nights.synced', {'when': momentText(_Server._at, 'Europe/Warsaw')})), findsOneWidget);
+      expect(find.text(t('nights.synced', {'when': momentText(NightServer.at, 'Europe/Warsaw')})), findsOneWidget);
       for (final text in ['7 h 11 min', '64 ms', '52/min', '14,1/min', 'Zwykle 7\u00A0h', 'Zwykle 64\u00A0ms', '1 h 20 min', t('nights.usualNote')]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
@@ -683,7 +681,7 @@ void main() {
     });
 
     testWidgets('a person without nights learns where they come from', (tester) async {
-      final phone = await openAt(tester, '/mind/sleep', _Server().answers);
+      final phone = await openAt(tester, '/mind/sleep', NightServer().answers);
       expect(find.text(t('nights.emptyTitle')), findsOneWidget);
       await tap(tester, find.widgetWithText(Btn, t('nav.settings')));
       expect(find.byType(NightsCard), findsOneWidget);
@@ -691,7 +689,7 @@ void main() {
     });
 
     testWidgets('the settings switch reading on, and take a no for an answer', (tester) async {
-      final server = _Server();
+      final server = NightServer();
       final phone = await openAt(tester, '/settings', server.answers);
       final today = phone.container.read(sessionProvider).today();
       final card = find.byType(NightsCard);
@@ -726,7 +724,7 @@ void main() {
       await tap(tester, btn('health.closed.allow'));
       expect(inCard(find.text(t('health.closed.on'))), findsOneWidget);
       expect(inCard(find.text(t('health.howTo'))), findsNothing);
-      expect(inCard(find.text('2 noce · ostatnio ${momentText(_Server._at, 'Europe/Warsaw')}')), findsOneWidget);
+      expect(inCard(find.text('2 noce · ostatnio ${momentText(NightServer.at, 'Europe/Warsaw')}')), findsOneWidget);
       expect(server.nights[_edge], hasLength(2));
 
       phone.health.fails = true;
@@ -735,7 +733,7 @@ void main() {
       phone.health.fails = false;
       phone.server.online = false;
       await tap(tester, btn('common.retry'));
-      expect(inCard(find.text(t('health.unsent'))), findsOneWidget);
+      expect(inCard(find.text(t('trackers.unsent'))), findsOneWidget);
       phone.server.online = true;
       await tap(tester, btn('common.retry'));
       expect(inCard(find.byType(Notice)), findsNothing);
@@ -746,7 +744,7 @@ void main() {
     });
 
     testWidgets('of several trackers one is the main one, and any can go', (tester) async {
-      final server = _Server();
+      final server = NightServer();
       final phone = await openAt(tester, '/mind', server.answers);
       final today = phone.container.read(sessionProvider).today();
       phone.health
@@ -795,7 +793,7 @@ void main() {
     });
 
     testWidgets('what Android asks for every hour reaches the app that is open', (tester) async {
-      final server = _Server();
+      final server = NightServer();
       final phone = await openAt(tester, '/', server.answers);
       final today = phone.container.read(sessionProvider).today();
       phone.health
@@ -817,7 +815,7 @@ void main() {
     });
 
     testWidgets('an older Android is told plainly that it cannot', (tester) async {
-      final phone = await openAt(tester, '/mind', _Server().answers);
+      final phone = await openAt(tester, '/mind', NightServer().answers);
       phone.health.exists = false;
       phone.container.read(routerProvider).go('/settings');
       await settle(tester);
@@ -857,108 +855,5 @@ Json _stored(LocalDate date, {required int asleepMin, double? hrvMs = 64.2}) {
     'breathsPerMin': 14.06,
     'tracker': _edge,
     'updatedAt': '2026-12-18T08:00:00.000Z',
-  };
-}
-
-/// A server that keeps the nights and the check-ins it is sent.
-class _Server {
-  /// By tracker, the main one first, and then by day.
-  final Map<String, Map<LocalDate, Json>> nights = {};
-  final Map<String, String> _names = {};
-
-  /// What the phone sent, each time.
-  final List<NightsInput> got = [];
-  final List<Json> checkins = [];
-
-  /// A tracker whose nights it does not take.
-  String? refuses;
-
-  static const _at = '2026-12-18T08:00:00.000Z';
-
-  Object _take(http.Request request) {
-    final input = NightsInput.fromJson(jsonDecode(request.body) as Json);
-    got.add(input);
-    final NightsInput(:tracker, :complete) = input;
-    if (tracker!.id == refuses) return FakeServer.problem(422, 'validation_error');
-    _names[tracker.id] = tracker.name;
-    final kept = nights.putIfAbsent(tracker.id, () => {});
-    final days = {for (final night in input.nights) night.date};
-    final gone = [
-      for (final date in kept.keys)
-        if (complete != null && date >= complete.from && date <= complete.to && !days.contains(date)) date,
-    ];
-    gone.forEach(kept.remove);
-    var saved = 0;
-    for (final night in input.nights) {
-      final next = _known(night, tracker: tracker.id).toJson();
-      if (jsonEncode(kept[night.date]) != jsonEncode(next)) saved++;
-      kept[night.date] = next;
-    }
-    return {'saved': saved, 'removed': gone.length};
-  }
-
-  Json get _trackers => {
-    'items': [
-      for (final (index, MapEntry(key: id, value: kept)) in nights.entries.indexed)
-        Tracker(
-          id: id,
-          name: _names[id] ?? id,
-          hasKey: !id.contains('.'),
-          nights: kept.length,
-          lastNight: kept.keys.lastOrNull,
-          syncedAt: _at,
-          main: index == 0,
-        ).toJson(),
-    ],
-  };
-
-  Map<String, Object?> get answers => {
-    'GET /api/v1/nights': (http.Request _) {
-      final counted = <LocalDate, Json>{};
-      for (final kept in nights.values) {
-        for (final MapEntry(key: date, value: night) in kept.entries) {
-          counted.putIfAbsent(date, () => night);
-        }
-      }
-      return {
-        'items': [for (final date in counted.keys.toList()..sort()) counted[date]],
-      };
-    },
-    'PUT /api/v1/nights': _take,
-    'GET /api/v1/trackers': (http.Request _) => _trackers,
-    'PUT /api/v1/trackers/main': (http.Request request) {
-      final id = (jsonDecode(request.body) as Json)['id']! as String;
-      final rest = {...nights}..remove(id);
-      final main = nights[id]!;
-      nights
-        ..clear()
-        ..[id] = main
-        ..addAll(rest);
-      return _trackers;
-    },
-    'DELETE /api/v1/trackers/*': (http.Request request) {
-      nights.remove(request.url.pathSegments.last);
-      return {'id': request.url.pathSegments.last};
-    },
-    'GET /api/v1/today': (http.Request request) {
-      const start = LevelProgress(level: 1, xp: 0, intoLevel: 0, levelSpan: 100, fraction: 0);
-      final date = request.url.queryParameters['date']!;
-      return Today(
-        date: date,
-        mode: DayMode.normal,
-        checkin: checkins.isEmpty ? null : Checkin.fromJson({...checkins.last, 'date': date, 'updatedAt': _at}),
-        habits: const [],
-        progress: const Progress(
-          overall: start,
-          areas: AreaLevels(strength: start, nutrition: start, mind: start, organisation: start),
-        ),
-      ).toJson();
-    },
-    'PUT /api/v1/checkins/*': (http.Request request) {
-      checkins.add(jsonDecode(request.body) as Json);
-      return <String, Object?>{};
-    },
-    'GET /api/v1/journal': {'items': <Object>[]},
-    'GET /api/v1/checkins': {'items': <Object>[]},
   };
 }

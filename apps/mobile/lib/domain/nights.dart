@@ -34,7 +34,8 @@ typedef UsualRange = ({double low, double high});
 /// One number of a night: the day it belongs to, and the tracker that measured it.
 typedef NightValue = ({LocalDate date, String tracker, double? value});
 
-double _quantile(List<double> sorted, double share) {
+/// The value below which a [share] of them lies, between two neighbours where needed.
+double quantile(List<double> sorted, double share) {
   final position = (sorted.length - 1) * share;
   final below = position.floor();
   final low = sorted[below];
@@ -51,7 +52,7 @@ UsualRange? usualRange(Iterable<NightValue> nights, {required LocalDate date, re
     for (final night in nights)
       if (night.tracker == tracker && night.date >= from && night.date < date) ?night.value,
   ]..sort();
-  return values.length < usualMinNights ? null : (low: _quantile(values, 0.1), high: _quantile(values, 0.9));
+  return values.length < usualMinNights ? null : (low: quantile(values, 0.1), high: quantile(values, 0.9));
 }
 
 /// What is shown of a night, in this order.

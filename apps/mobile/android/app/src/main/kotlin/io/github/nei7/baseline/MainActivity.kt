@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
     /** Whoever waits for the person to answer whether the camera may be used. */
     private var cameraAnswer: MethodChannel.Result? = null
     private var health: HealthReader? = null
+    private var strap: StrapLink? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -36,6 +37,8 @@ class MainActivity : FlutterActivity() {
         val reader = HealthReader(this)
         health = reader
         QuietDart.nights.app = MethodChannel(messenger, HealthReader.CHANNEL).apply { setMethodCallHandler(reader::answer) }
+        val strapChannel = MethodChannel(messenger, StrapLink.CHANNEL)
+        strap = StrapLink(this, strapChannel).also { strapChannel.setMethodCallHandler(it::answer) }
         // Dart knows the offset of the phone's time zone, and not its name ("Europe/Warsaw").
         MethodChannel(messenger, "baseline/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -60,6 +63,8 @@ class MainActivity : FlutterActivity() {
         QuietDart.nights.app = null
         health?.close()
         health = null
+        strap?.close()
+        strap = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -87,9 +92,15 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == HealthReader.REQUEST) health?.answered()
+        strap?.answered(requestCode)
         if (requestCode != CAMERA_REQUEST) return
         cameraAnswer?.success(cameraAllowed())
         cameraAnswer = null
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        strap?.answered(requestCode)
     }
 
     // The phone's own vibration rather than Flutter's haptics: those are too faint for a phone lying on a bench.

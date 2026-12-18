@@ -54,6 +54,10 @@ class HealthReader(private val context: Context) {
                 NightsJob.keep(context, call.arguments as Boolean)
                 result.success(null)
             }
+            "syncOn" -> {
+                NightsJob.goOn(context)
+                result.success(null)
+            }
             "openSettings" -> {
                 openSettings()
                 result.success(null)

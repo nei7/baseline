@@ -32,6 +32,10 @@ abstract interface class HealthStore {
   /// restarted, or no longer.
   Future<void> syncHourly({required bool on});
 
+  /// Has Android let the app finish a round that is under way when the person leaves it. Otherwise
+  /// an app nobody looks at is put to sleep within seconds.
+  Future<void> syncOn();
+
   /// Opens the place in Android where they can change their mind.
   Future<void> openSettings();
 
@@ -69,6 +73,8 @@ class PhoneHealth implements HealthStore {
   Future<bool> askWhileClosed() => _yes('askWhileClosed');
   @override
   Future<void> syncHourly({required bool on}) => _channel.invokeMethod<void>('syncHourly', on);
+  @override
+  Future<void> syncOn() => _channel.invokeMethod<void>('syncOn');
   @override
   Future<void> openSettings() => _channel.invokeMethod<void>('openSettings');
 
@@ -124,6 +130,8 @@ class NoHealth implements HealthStore {
   Future<bool> askWhileClosed() async => false;
   @override
   Future<void> syncHourly({required bool on}) async {}
+  @override
+  Future<void> syncOn() async {}
   @override
   Future<void> openSettings() async {}
   @override

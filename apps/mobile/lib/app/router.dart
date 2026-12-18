@@ -15,6 +15,7 @@ import '../features/kitchen/shopping_page.dart';
 import '../features/mind/journal_pages.dart';
 import '../features/mind/mind_page.dart';
 import '../features/nights/sleep_page.dart';
+import '../features/nights/strap_page.dart';
 import '../features/nutrition/nutrients_page.dart';
 import '../features/nutrition/nutrition_page.dart';
 import '../features/nutrition/targets_page.dart';
@@ -139,6 +140,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/assistant/:id', builder: (_, state) => ConversationPage(state.pathParameters['id']!)),
           GoRoute(path: '/progress', builder: (_, _) => const ProgressPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+          GoRoute(path: '/settings/strap', builder: (_, _) => const StrapPage()),
         ],
       ),
     ],

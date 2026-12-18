@@ -16,8 +16,9 @@ import '../../widgets/overlays.dart';
 import 'night_sync.dart';
 import 'nights_store.dart';
 
-/// Where the nights of the person come from. Reading those on this phone is off until asked for:
-/// these are data about health, and they leave the phone for the server of the person.
+/// The nights other apps left on this phone, and all that measures the nights of the person, wherever
+/// it is. Reading them here is off until asked for: these are data about health, and they leave the
+/// phone for the server of the person. The strap the phone reads itself has its own card (StrapCard).
 class NightsCard extends ConsumerStatefulWidget {
   const NightsCard({super.key});
 
@@ -59,7 +60,9 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
       body: t(
         tracker.hasKey
             ? 'trackers.remove.lead'
-            : store.readsHere(tracker)
+            : store.isOfStrap(tracker)
+            ? 'strap.removeHere'
+            : store.isOfApp(tracker)
             ? 'health.removeHere'
             : 'trackers.remove.leadPhone',
       ),
@@ -75,33 +78,45 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(nightsProvider);
-    return AppCard(
-      child: Gaps(12, [
-        Heading(t('health.card'), hint: t('health.lead')),
-        if (store.available == false)
-          Text(t('health.unavailable'), style: context.smallMuted)
-        else ...[
-          SwitchRow(
-            t('health.here'),
-            value: store.here,
-            onChanged: _busy || store.available == null ? null : (on) => _do((store) => _switch(store, on: on)),
-          ),
-          if (store.here) ..._reading(store),
-          if (store.measured.isEmpty && !store.unreadable) Text(t('health.howTo'), style: context.smallMuted),
-          Text(t('health.privacy'), style: context.smallMuted),
-        ],
-        if (store.trackers.isNotEmpty) ...[
-          const Divider(),
-          Text(t('trackers.title'), style: context.strong),
-          for (final tracker in store.trackers) _tracker(store, tracker),
-          if (store.trackers.length > 1) Text(t('trackers.several'), style: context.smallMuted),
-        ],
-      ]),
-    );
+    return Gaps(16, [_apps(store), if (store.trackers.isNotEmpty || store.unsentKey != null) _trackers(store)]);
   }
 
+  Widget _apps(NightsStore store) => AppCard(
+    child: Gaps(12, [
+      Heading(t('health.card'), hint: t('health.lead')),
+      if (store.available == false)
+        Text(t('health.unavailable'), style: context.smallMuted)
+      else ...[
+        SwitchRow(
+          t('health.here'),
+          value: store.here,
+          onChanged: _busy || store.available == null ? null : (on) => _do((store) => _switch(store, on: on)),
+        ),
+        if (store.here) ..._reading(store),
+        if (store.ofApps.isEmpty && !store.unreadable) Text(t('health.howTo'), style: context.smallMuted),
+        Text(t('health.privacy'), style: context.smallMuted),
+      ],
+    ]),
+  );
+
+  Widget _trackers(NightsStore store) => AppCard(
+    child: Gaps(12, [
+      Heading(t('trackers.title'), hint: t('trackers.lead')),
+      for (final tracker in store.trackers) _tracker(store, tracker),
+      if (store.trackers.length > 1) Text(t('trackers.several'), style: context.smallMuted),
+      if (store.unsentKey case final why?)
+        Notice(
+          t('trackers.unsent'),
+          body: t(why),
+          icon: LucideIcons.cloudOff,
+          tone: Tone.warning,
+          actions: [Btn(t('common.retry'), onPressed: load, look: Look.outline, tone: Tone.neutral, small: true)],
+        ),
+    ]),
+  );
+
   List<Widget> _reading(NightsStore store) => [
-    if (store.unreadable) Unreadable(onRetry: load) else if (store.measured.isEmpty) Text(t('health.none', {'n': daysRead}), style: context.small),
+    if (store.unreadable) Unreadable(onRetry: load) else if (store.ofApps.isEmpty) Text(t('health.none', {'n': daysRead}), style: context.small),
     switch (store.whileClosed) {
       true => Text(t('health.closed.on'), style: context.smallMuted),
       null => Text(t('health.closed.never'), style: context.smallMuted),
@@ -123,14 +138,6 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
         ],
       ),
     },
-    if (store.unsentKey case final why?)
-      Notice(
-        t('health.unsent'),
-        body: t(why),
-        icon: LucideIcons.cloudOff,
-        tone: Tone.warning,
-        actions: [Btn(t('common.retry'), onPressed: load, look: Look.outline, tone: Tone.neutral, small: true)],
-      ),
   ];
 
   Widget _tracker(NightsStore store, Tracker tracker) {

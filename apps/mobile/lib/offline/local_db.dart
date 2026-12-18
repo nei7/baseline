@@ -1,13 +1,15 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:sqflite/sqflite.dart';
 
 import '../api/schema.g.dart';
 import 'outbox_core.dart';
 
-/// What the app keeps on this phone: the outbox, and answers kept on purpose so that a screen can
-/// open without a connection. One database per person, named after their id, so that logging out
-/// and in as somebody else never shows the first person's data.
+/// What the app keeps on this phone: the outbox, answers kept on purpose so that a screen can open
+/// without a connection, and the last days of a strap, second by second. One database per person,
+/// named after their id, so that logging out and in as somebody else never shows the first person's
+/// data.
 class LocalDb implements OutboxStore {
   LocalDb(this.name);
 
@@ -21,7 +23,7 @@ class LocalDb implements OutboxStore {
   Future<Database>? _opening;
   Future<Database> get _db => _opening ??= openDatabase(
     name,
-    version: 1,
+    version: 2,
     singleInstance: false,
     onCreate: (db, _) async {
       await db.execute(
@@ -29,8 +31,18 @@ class LocalDb implements OutboxStore {
         'attempts integer not null, next_attempt_at integer not null, state text not null, last_error text)',
       );
       await db.execute('create table cache (key text primary key, value text not null, saved_at integer not null)');
+      await _addStrap(db);
+    },
+    onUpgrade: (db, before, _) async {
+      if (before < 2) await _addStrap(db);
     },
   );
+
+  static Future<void> _addStrap(Database db) async {
+    await db.execute('create table strap_seconds (first integer not null, last integer not null, packed blob not null)');
+    // Both ends are in it, so finding a stretch of time does not go through the seconds themselves.
+    await db.execute('create index strap_seconds_span on strap_seconds (last, first)');
+  }
 
   Future<void> close() async {
     final opening = _opening;
@@ -115,6 +127,32 @@ class LocalDb implements OutboxStore {
   Future<void> forget(String key) async {
     await (await _db).delete('cache', where: 'key = ?', whereArgs: [key]);
   }
+
+  // ---- the last days of a strap ----
+
+  /// Seconds from [first] to [last], packed together (see strap_sleep.dart). When this is done they
+  /// are on the disk for good.
+  Future<void> keepSeconds(int first, int last, Uint8List packed) async {
+    await (await _db).insert('strap_seconds', {'first': first, 'last': last, 'packed': packed});
+  }
+
+  /// All that has seconds between two moments in it, and possibly others next to them.
+  Future<List<Uint8List>> seconds(int from, int to) async => [
+    for (final row in await (await _db).query('strap_seconds', columns: ['packed'], where: 'last >= ? and first < ?', whereArgs: [from, to], orderBy: 'rowid'))
+      row['packed']! as Uint8List,
+  ];
+
+  /// The first and the last second there is.
+  Future<(int, int)?> secondsSpan() async {
+    final row = (await (await _db).rawQuery('select min(first) as first, max(last) as last from strap_seconds')).single;
+    return row['first'] == null ? null : (row['first']! as int, row['last']! as int);
+  }
+
+  Future<void> forgetSeconds({int? before}) async {
+    await (await _db).delete('strap_seconds', where: before == null ? null : 'last < ?', whereArgs: before == null ? null : [before]);
+  }
+
+  // ---- what is over ----
 
   /// Days that are over are not kept for ever: removes the copies under [prefix] apart from [keep].
   Future<void> forgetOthers(String prefix, Iterable<String> keep) async {

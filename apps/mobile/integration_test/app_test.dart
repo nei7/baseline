@@ -92,6 +92,8 @@ class _Strap implements HealthStore {
   @override
   Future<void> syncHourly({required bool on}) async {}
   @override
+  Future<void> syncOn() async {}
+  @override
   Future<void> openSettings() async {}
   @override
   Future<HealthRecords> read(DateTime from, DateTime to) async => records;

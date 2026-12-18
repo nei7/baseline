@@ -19,6 +19,8 @@ import '../../widgets/line_chart.dart';
 import '../../widgets/more.dart';
 import 'nights_card.dart';
 import 'nights_store.dart';
+import 'strap_card.dart';
+import 'strap_store.dart';
 
 /// Nights measured by a strap or a watch: one night at a time, next to what is usual for the same
 /// person, and the last weeks as a chart. No score and no verdict: the devices are not that exact,
@@ -38,15 +40,23 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   @override
   Future<void> load() => ref.read(nightsProvider).load();
 
+  /// Pulled down by the person, who wants what is new in the strap too.
+  Future<void> _refresh() async {
+    await ref.read(strapProvider).visit(asked: true);
+    await load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(nightsProvider);
+    final strap = ref.watch(strapProvider);
     final nights = store.nights;
     return PageBody(
       title: t('nights.title'),
       description: t('nights.lead'),
-      onRefresh: load,
+      onRefresh: _refresh,
       children: [
+        if (strap.strap != null && strap.hasNews) const StrapNews(),
         if (store.unreadable) Unreadable(onRetry: load),
         if (!store.loaded)
           Waiting(errorKey: store.errorKey, onRetry: load)
@@ -54,13 +64,19 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
           Empty(
             t('nights.emptyTitle'),
             icon: LucideIcons.moon,
-            body: t(store.here ? 'health.howTo' : 'nights.emptyBody'),
+            body: t(
+              strap.strap != null
+                  ? 'strap.first'
+                  : store.here
+                  ? 'health.howTo'
+                  : 'nights.emptyBody',
+            ),
             action: Btn(t('nav.settings'), look: Look.outline, tone: Tone.neutral, onPressed: () => context.push('/settings')),
           )
         else ...[
           _night(store),
           _weeks(nights),
-          _evidence(),
+          _evidence(own: nights.any((night) => countedHere(night.tracker))),
           if (store.syncedAt case final at?)
             Text(t('nights.synced', {'when': momentText(at, ref.watch(sessionProvider).timeZone)}), style: context.smallMuted, textAlign: TextAlign.center),
         ],
@@ -138,7 +154,11 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
         Segments<NightMetric>(
           label: t('nights.weeks'),
           value: _metric,
-          options: {for (final metric in NightMetric.values) metric: t('nights.short.${metric.name}')},
+          // Without what nothing here measures.
+          options: {
+            for (final metric in NightMetric.values)
+              if (nights.any((night) => nightValue(night, metric) != null)) metric: t('nights.short.${metric.name}'),
+          },
           onChanged: (metric) => setState(() => _metric = metric),
         ),
         if (points.length >= 2)
@@ -154,14 +174,23 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     );
   }
 
-  Widget _evidence() {
+  /// [own]: some of the nights were worked out here, from the seconds of the strap.
+  Widget _evidence({required bool own}) {
     final content = ref.watch(contentProvider);
     return AppCard(
       child: Fold(
         t('nights.evidence.title'),
         child: Gaps(8, [
-          for (final part in ['sleep', 'stages', 'hrv', 'limits']) Text(t('nights.evidence.$part'), style: context.smallMuted),
-          Sources([content.source('miller2022'), content.source('chinoy2021'), content.source('nunan2010')]),
+          for (final part in ['sleep', 'stages', if (own) 'own', 'hrv', 'limits']) Text(t('nights.evidence.$part'), style: context.smallMuted),
+          Sources([
+            for (final key in [
+              'miller2022',
+              'chinoy2021',
+              'nunan2010',
+              if (own) ...['vanHees2018', 'vanHees2015'],
+            ])
+              content.source(key),
+          ]),
         ]),
       ),
     );
@@ -199,7 +228,11 @@ class NightTodayCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(nightsProvider);
     final night = store.nightOf(date);
-    if (night == null) return const SizedBox.shrink();
+    if (night == null) {
+      // In the morning the night is still on its way for a while.
+      final coming = ref.watch(strapProvider.select((strap) => strap.visiting && strap.strap != null));
+      return coming ? AppCard(child: Busy(t('strap.today'))) : const SizedBox.shrink();
+    }
     final usual = usualOf(store.nights, night, NightMetric.asleep);
     final rest = [
       if (night.restingHr case final value?) '${t('nights.metrics.restingHr')} ${nightText(NightMetric.restingHr, value)}',

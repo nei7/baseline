@@ -13,6 +13,7 @@ import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/overlays.dart';
 import '../nights/nights_card.dart';
+import '../nights/strap_card.dart';
 import '../reminders/now_card.dart';
 import '../reminders/reminders_card.dart';
 import 'account_card.dart';
@@ -93,6 +94,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
         const NowCard(),
         const RemindersCard(),
+        const StrapCard(),
         const NightsCard(),
         const InvitesCard(),
         AppCard(

@@ -1,9 +1,11 @@
-/// Nights on their way from Health Connect to the server. The open app takes them there when somebody
-/// looks at it (NightsStore), and Android has it done about every hour when nobody does. They never
-/// wait in the outbox: that would be a copy of them on the phone, and they can be read again.
+/// Nights on their way to the server: those other apps left in Health Connect, and those of the strap
+/// this phone reads itself. The open app takes them there when somebody looks at it (NightsStore),
+/// and Android has it done about every hour when nobody does. They never wait in the outbox: all of
+/// the last weeks are sent each time, and the server knows which are news.
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../../api/api_client.dart';
@@ -13,9 +15,13 @@ import '../../app/alarms.dart';
 import '../../app/health.dart';
 import '../../app/providers.dart';
 import '../../app/session.dart';
+import '../../app/strap.dart';
 import '../../domain/dates.dart';
 import '../../domain/nights.dart';
 import '../../offline/local_db.dart';
+import 'strap_diary.dart';
+import 'strap_talk.dart';
+import 'strap_visit.dart';
 
 /// How far back the phone is read. Android shows an app nothing from more than 30 days before it
 /// was first allowed to look.
@@ -48,15 +54,58 @@ Future<SentNights> sendNights(Api api, List<NightsInput> nights) async {
   return (changed: changed, problem: problem);
 }
 
-/// The hourly round of a closed app. All there is of the app then is who is logged in and the
-/// choices of this phone.
-Future<void> syncWhileClosed(http.Client client, SecretStore secrets, LocalDb deviceDb, HealthStore health, Alarms alarms) async {
+/// How long the strap is visited while nobody looks: Android gives a job ten minutes, and then stops
+/// it wherever it is. What is left waits in the strap for the next hour.
+const _longestVisit = Duration(minutes: 7);
+
+/// The hourly round of a closed app. All there is of the app then is who is logged in, the choices
+/// of this phone, and what it keeps of the strap.
+Future<void> syncWhileClosed(
+  http.Client client,
+  SecretStore secrets,
+  LocalDb deviceDb,
+  HealthStore health,
+  StrapRadio radio,
+  Alarms alarms, {
+  StrapPace pace = const StrapPace(),
+}) async {
   final (session, device) = (Session(Api(client), secrets), DeviceSettings(deviceDb));
   await (session.restore(), device.load()).wait;
-  final may = session.userId != null && device.health && await health.allowed() && (await health.allowedWhileClosed() ?? false);
-  if (may) await sendNights(session.api, await readNights(health, session, device));
+  final person = session.userId;
+  final reads = person != null && device.health && await health.allowed() && (await health.allowedWhileClosed() ?? false);
+  if (reads) {
+    try {
+      await sendNights(session.api, await readNights(health, session, device));
+    } on PlatformException catch (error) {
+      // The next hour may be better, and the strap has nothing to do with it.
+      debugPrint('Nights could not be read: $error');
+    }
+  }
+  final visits = session.userId != null && await _visitWhileClosed(session, radio, pace);
   // The session may have ended meanwhile: nothing of the person stays in sight.
   if (session.userId == null) await alarms.keepNow(const []);
   // The last thing done, because Android stops whatever runs for something it is told to forget.
-  if (!may || session.userId == null) await health.syncHourly(on: false);
+  if (!(reads || visits) || session.userId == null) await health.syncHourly(on: false);
+}
+
+/// Fetches what is new in the strap, and sends its nights. False when the person has none.
+Future<bool> _visitWhileClosed(Session session, StrapRadio radio, StrapPace pace) async {
+  final db = LocalDb(LocalDb.nameFor(session.userId!));
+  try {
+    final diary = StrapDiary(db, zoneNamed(session.timeZone));
+    if (await diary.strap() == null) return false;
+    final time = Stopwatch()..start();
+    try {
+      await visitStrap(radio, diary, until: () => time.elapsed > _longestVisit, pace: pace);
+    } on StrapProblem catch (problem) {
+      // Out of reach, most often: the nights that are here may still be news to the server.
+      debugPrint('The visit to the strap ended: $problem');
+    }
+    final strap = await diary.strap();
+    if (strap == null) return false;
+    if (await diary.nightsOf(strap) case final nights?) await sendNights(session.api, [nights]);
+    return true;
+  } finally {
+    await db.close();
+  }
 }

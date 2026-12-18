@@ -9,9 +9,11 @@ import 'package:baseline/app/health.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
+import 'package:baseline/app/strap.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/nights.dart';
 import 'package:baseline/features/nights/night_sync.dart';
+import 'package:baseline/features/nights/strap_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +26,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
 
 import 'fake_server.dart';
+import 'fake_strap.dart';
 
 late Content content;
 
@@ -156,6 +159,11 @@ class FakeHealth implements HealthStore {
   @override
   Future<void> syncHourly({required bool on}) async => hourly = on;
 
+  /// How many times the app asked to go on although the person left it.
+  int wentOn = 0;
+  @override
+  Future<void> syncOn() async => wentOn++;
+
   @override
   Future<void> openSettings() async => settingsOpened++;
   @override
@@ -168,7 +176,7 @@ class FakeHealth implements HealthStore {
 
 /// A phone on which Ala is logged in, with nothing kept on it.
 class Phone {
-  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.health, this.container);
+  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.health, this.strap, this.container);
 
   static Future<Phone> start(Map<String, Object?> answers) async {
     await LocalDb.deleteFor(ala.user.id);
@@ -183,20 +191,24 @@ class Phone {
     final alarms = SpyAlarms();
     final camera = FakeCamera();
     final health = FakeHealth();
+    final strap = FakeStrap();
     final settings = LocalDb.inMemory();
-    return Phone._(server, secrets, settings, alarms, camera, health, _containerFor(session, DeviceSettings(settings), alarms, camera, health));
+    return Phone._(server, secrets, settings, alarms, camera, health, strap, _containerFor(session, DeviceSettings(settings), alarms, camera, health, strap));
   }
 
-  static ProviderContainer _containerFor(Session session, DeviceSettings device, Alarms alarms, BarcodeCamera camera, HealthStore health) => ProviderContainer(
-    overrides: [
-      sessionProvider.overrideWith((_) => session),
-      contentProvider.overrideWithValue(content),
-      deviceProvider.overrideWith((_) => device),
-      alarmsProvider.overrideWithValue(alarms),
-      cameraProvider.overrideWithValue(camera),
-      healthProvider.overrideWithValue(health),
-    ],
-  );
+  static ProviderContainer _containerFor(Session session, DeviceSettings device, Alarms alarms, BarcodeCamera camera, HealthStore health, StrapRadio strap) =>
+      ProviderContainer(
+        overrides: [
+          sessionProvider.overrideWith((_) => session),
+          contentProvider.overrideWithValue(content),
+          deviceProvider.overrideWith((_) => device),
+          alarmsProvider.overrideWithValue(alarms),
+          cameraProvider.overrideWithValue(camera),
+          healthProvider.overrideWithValue(health),
+          strapRadioProvider.overrideWithValue(strap),
+          strapPaceProvider.overrideWithValue(quick),
+        ],
+      );
 
   final FakeServer server;
   final MemorySecrets _secrets;
@@ -204,6 +216,7 @@ class Phone {
   final SpyAlarms alarms;
   final FakeCamera camera;
   final FakeHealth health;
+  final FakeStrap strap;
   ProviderContainer container;
 
   /// Closes the app as Android does it, and opens it again: what was only in memory is gone.
@@ -213,11 +226,11 @@ class Phone {
     await session.restore();
     final device = DeviceSettings(_settings);
     await device.load();
-    container = _containerFor(session, device, alarms, camera, health);
+    container = _containerFor(session, device, alarms, camera, health, strap);
   }
 
   /// What Android starts about every hour while the app is closed.
-  Future<void> whileClosed() => syncWhileClosed(server.client, _secrets, _settings, health, alarms);
+  Future<void> whileClosed() => syncWhileClosed(server.client, _secrets, _settings, health, strap, alarms, pace: quick);
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());
 }

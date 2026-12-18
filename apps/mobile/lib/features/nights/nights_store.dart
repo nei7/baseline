@@ -11,16 +11,18 @@ import '../../domain/dates.dart';
 import '../../domain/nights.dart';
 import '../today/today_store.dart';
 import 'night_sync.dart';
+import 'strap_diary.dart';
+import 'strap_store.dart';
 
 final nightsProvider = personalStore(NightsStore.new);
 
 /// How far back the nights on the screen go, the same as in the browser.
 const _daysShown = 60;
 
-/// Nights measured by straps and watches. Their apps leave them in Health Connect on this phone.
-/// Here they are read and passed on to the server, and what the server has is shown, also when it
-/// came from elsewhere. No copy is kept: without a connection there are the nights in Health
-/// Connect itself.
+/// Nights measured by straps and watches: by the strap this phone reads itself (StrapStore), and by
+/// those whose apps leave them in Health Connect. Here they are passed on to the server, and what the
+/// server has is shown, also when it came from elsewhere. Of those from Health Connect no copy is
+/// kept: without a connection there they are.
 class NightsStore extends PersonalStore {
   NightsStore(super.ref) : _ref = ref, _health = ref.read(healthProvider), _device = ref.read(deviceProvider);
 
@@ -48,8 +50,10 @@ class NightsStore extends PersonalStore {
   /// Whether Android failed to hand over what it has.
   bool unreadable = false;
 
-  /// What the apps on this phone measured in the last [daysRead] days.
-  List<NightsInput> measured = const [];
+  /// The nights of the last [daysRead] days that are on this phone: of its strap, and of other apps.
+  NightsInput? ofStrap;
+  List<NightsInput> ofApps = const [];
+  List<NightsInput> get measured => [?ofStrap, ...ofApps];
 
   /// Why the server did not get it, when it did not.
   String? unsentKey;
@@ -64,14 +68,17 @@ class NightsStore extends PersonalStore {
   /// When the server last heard of any of them.
   String? get syncedAt => ([...trackers.map((tracker) => tracker.syncedAt).nonNulls]..sort()).lastOrNull;
 
-  /// Whether its nights are read on this phone, or sent by something else.
-  bool readsHere(Tracker tracker) => measured.any((nights) => nights.tracker?.id == tracker.id);
+  /// Whether it is the strap this phone reads itself.
+  bool isOfStrap(Tracker tracker) => ofStrap?.tracker?.id == tracker.id;
+
+  /// Whether it is an app whose nights are read on this phone.
+  bool isOfApp(Tracker tracker) => ofApps.any((nights) => nights.tracker?.id == tracker.id);
 
   /// Two screens may ask at once; they wait for the same answer.
   Future<void> load() => _loading ??= _load().whenComplete(() => _loading = null);
 
   /// After something changed here: a load that began before may not have seen it.
-  Future<void> _loadAnew() async {
+  Future<void> loadAnew() async {
     await _loading;
     await load();
   }
@@ -108,7 +115,7 @@ class NightsStore extends PersonalStore {
     nights = known;
     trackers = all;
     loaded = true;
-    if (here) await _device.setTrackers([for (final tracker in all) tracker.id]);
+    if (here || ofStrap != null) await _device.setTrackers([for (final tracker in all) tracker.id]);
   }
 
   /// Habits kept by sleeping long enough are ticked off by the server, so the day is asked for again.
@@ -121,13 +128,17 @@ class NightsStore extends PersonalStore {
     final allowed = _device.health && await _health.allowed();
     final closed = allowed ? await _health.allowedWhileClosed() : null;
     final found = allowed ? await _read() : const <NightsInput>[];
+    final diary = StrapDiary(db, zoneNamed(session.timeZone));
+    final strap = await fromPhone(diary.strap);
+    final strapNights = strap == null ? null : await fromPhone(() => diary.nightsOf(strap));
     if (isGone) return;
     available = can;
     here = allowed;
     whileClosed = closed;
     unreadable = found == null;
-    measured = found ?? const [];
-    await _health.syncHourly(on: closed ?? false);
+    ofApps = found ?? const [];
+    ofStrap = strapNights;
+    await _health.syncHourly(on: strap != null || (closed ?? false));
   }
 
   /// null when Android did not manage to hand it over.
@@ -144,35 +155,36 @@ class NightsStore extends PersonalStore {
   Future<bool> switchOn() async {
     if (!await _health.ask()) return false;
     await _device.setHealth(on: true);
-    await _loadAnew();
+    await loadAnew();
     return true;
   }
 
   /// The nights the server has stay there, like everything the person wrote down.
   Future<void> switchOff() async {
     await _device.setHealth(on: false);
-    await _loadAnew();
+    await loadAnew();
   }
 
   /// False when Android does not let the app read while it is closed, now or since before.
   Future<bool> alsoWhileClosed() async {
     final allowed = await _health.askWhileClosed();
-    await _loadAnew();
+    await loadAnew();
     return allowed;
   }
 
   /// Its night counts on a day measured by several.
   Future<void> choose(Tracker tracker) async {
     await api.chooseTracker(body: TrackerChoice(id: tracker.id));
-    await _loadAnew();
+    await loadAnew();
     await _askForDay();
   }
 
-  /// Takes away a tracker with its nights. An app this phone reads is left out from then on,
-  /// because otherwise its nights would be back within the hour.
+  /// Takes away a tracker with its nights. One this phone reads is read no more, because otherwise
+  /// its nights would be back within the hour: the strap is let go, and an app is left out.
   Future<void> remove(Tracker tracker) async {
+    if (isOfStrap(tracker)) await _ref.read(strapProvider).leave();
     final before = _device.healthLeftOut;
-    if (readsHere(tracker)) await _device.setHealthLeftOut({...before, tracker.id});
+    if (isOfApp(tracker)) await _device.setHealthLeftOut({...before, tracker.id});
     // It may be sending them right now.
     await _loading;
     try {
@@ -181,7 +193,7 @@ class NightsStore extends PersonalStore {
       await _device.setHealthLeftOut(before);
       rethrow;
     }
-    await _loadAnew();
+    await loadAnew();
     await _askForDay();
   }
 
