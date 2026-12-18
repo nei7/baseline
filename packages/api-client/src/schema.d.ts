@@ -698,6 +698,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/barcode/{barcode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The product behind a barcode: the person's own, or what Open Food Facts says about it */
+        get: operations["lookUpBarcode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/foods/{id}": {
         parameters: {
             query?: never;
@@ -1796,9 +1813,30 @@ export interface components {
             };
             servingLabel: string | null;
             servingG: number | null;
+            barcode: string | null;
             custom: boolean;
             archived: boolean;
             lastGrams: number | null;
+        };
+        BarcodeLookup: {
+            barcode: string;
+            /** @enum {string} */
+            outcome: "own" | "found" | "unknown" | "unavailable" | "disabled";
+            food: components["schemas"]["Food"] | null;
+            product: components["schemas"]["BarcodeProduct"] | null;
+        };
+        BarcodeProduct: {
+            name: string | null;
+            brand: string | null;
+            kcal: number | null;
+            proteinG: number | null;
+            fatG: number | null;
+            carbsG: number | null;
+            fiberG: number | null;
+            sugarsG: number | null;
+            satFatG: number | null;
+            saltG: number | null;
+            servingG: number | null;
         };
         FoodInput: {
             name: string;
@@ -1813,6 +1851,7 @@ export interface components {
             saltG: number | null;
             servingLabel: string | null;
             servingG: number | null;
+            barcode?: string | null;
         };
         NutritionDay: {
             date: string;
@@ -5161,6 +5200,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoodList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    lookUpBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is known; nothing is saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeLookup"];
                 };
             };
             /** @description Not logged in */

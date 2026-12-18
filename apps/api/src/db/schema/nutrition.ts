@@ -45,6 +45,8 @@ export const foods = pgTable(
     nutrients: jsonb().$type<Record<string, number>>().notNull().default({}),
     servingLabel: text(),
     servingG: doublePrecision(),
+    /** Of a person's own product: 8 or 13 digits. Two products may share one, the newer is offered. */
+    barcode: text(),
     /**
      * What the search looks at: the names and the brand, lower case and without diacritics, kept
      * by the database itself so it can never disagree with the names.
@@ -56,7 +58,7 @@ export const foods = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },
-  (table) => [unique('foods_source_source_id_unique').on(table.source, table.sourceId), index().on(table.userId)]
+  (table) => [unique('foods_source_source_id_unique').on(table.source, table.sourceId), index().on(table.userId), index().on(table.userId, table.barcode)]
 )
 
 /**

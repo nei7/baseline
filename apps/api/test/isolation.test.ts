@@ -252,7 +252,7 @@ describe('own products, the meal diary and targets', () => {
     const b = await createPerson('B')
     const foodId = newId()
     const entryId = newId()
-    expect((await as(a).put(`/api/v1/foods/${foodId}`, product)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/foods/${foodId}`, { ...product, barcode: '5902057001748' })).status).toBe(200)
     expect((await as(a).put(`/api/v1/diary/${entryId}`, { kind: 'food', date: DAY, meal: 'lunch', foodId, grams: 200 })).status).toBe(200)
     expect((await as(a).put('/api/v1/nutrition/targets', { kcal: 2000, proteinG: 120, fatG: 60, carbsG: 245, fiberG: 28, method: null, effectiveFrom: DAY })).status).toBe(200)
 
@@ -261,6 +261,7 @@ describe('own products, the meal diary and targets', () => {
     expect(found.items.some((item) => item.id === foodId || item.custom)).toBe(false)
     expect(await (await as(b).get('/api/v1/foods')).json()).toEqual({ items: [] })
     expect((await as(b).get(`/api/v1/foods/${foodId}`)).status).toBe(404)
+    expect(await (await as(b).get('/api/v1/foods/barcode/5902057001748')).json()).toMatchObject({ outcome: 'disabled', food: null })
     expect(await (await as(b).get(`/api/v1/nutrition/days/${DAY}`)).json()).toMatchObject({ entries: [], totals: { kcal: 0 }, targets: null })
     expect(await (await as(b).get(`/api/v1/nutrition/targets?date=${DAY}`)).json()).toEqual({ targets: null })
 

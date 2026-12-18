@@ -72,6 +72,7 @@ import {
   putDiaryEntryRoute,
   putFoodRoute,
   putNutritionTargetsRoute,
+  lookUpBarcodeRoute,
   searchFoodsRoute
 } from './nutrition/contract'
 import {
@@ -89,6 +90,7 @@ import {
   putDiaryEntryHandler,
   putFoodHandler,
   putNutritionTargetsHandler,
+  lookUpBarcodeHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
@@ -210,6 +212,7 @@ export const endpoints: Endpoint[] = [
   endpoint(putSafetyPlanRoute, putSafetyPlanHandler),
 
   endpoint(searchFoodsRoute, searchFoodsHandler),
+  endpoint(lookUpBarcodeRoute, lookUpBarcodeHandler),
   endpoint(getFoodRoute, getFoodHandler),
   endpoint(putFoodRoute, putFoodHandler),
   endpoint(deleteFoodRoute, deleteFoodHandler),

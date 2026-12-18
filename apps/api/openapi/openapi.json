@@ -3871,6 +3871,12 @@
               "null"
             ]
           },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "custom": {
             "type": "boolean"
           },
@@ -3902,9 +3908,138 @@
           "nutrients",
           "servingLabel",
           "servingG",
+          "barcode",
           "custom",
           "archived",
           "lastGrams"
+        ]
+      },
+      "BarcodeLookup": {
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "own",
+              "found",
+              "unknown",
+              "unavailable",
+              "disabled"
+            ]
+          },
+          "food": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Food"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BarcodeProduct"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "barcode",
+          "outcome",
+          "food",
+          "product"
+        ]
+      },
+      "BarcodeProduct": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proteinG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fatG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbsG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiberG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugarsG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "satFatG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "saltG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "servingG": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "brand",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "fiberG",
+          "sugarsG",
+          "satFatG",
+          "saltG",
+          "servingG"
         ]
       },
       "FoodInput": {
@@ -3990,6 +4125,13 @@
             ],
             "minimum": 1,
             "maximum": 5000
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(\\d{8}|\\d{13})$"
           }
         },
         "required": [
@@ -10686,6 +10828,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FoodList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/foods/barcode/{barcode}": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "lookUpBarcode",
+        "summary": "The product behind a barcode: the person's own, or what Open Food Facts says about it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{8,14}$"
+            },
+            "required": true,
+            "name": "barcode",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is known; nothing is saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarcodeLookup"
                 }
               }
             }

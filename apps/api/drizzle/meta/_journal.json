@@ -85,6 +85,13 @@
       "when": 1797516923788,
       "tag": "0011_recipe_steps_and_shopping",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797599739676,
+      "tag": "0012_food_barcode",
+      "breakpoints": true
     }
   ]
 }

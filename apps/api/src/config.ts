@@ -42,6 +42,11 @@ export const config = {
     /** The most one person's use may cost in a calendar month, in US dollars. */
     monthlyBudgetUsd: Math.max(0, Number(env.AI_MONTHLY_BUDGET_USD || 10) || 0)
   },
+  /**
+   * Barcodes are looked up in Open Food Facts, which asks every app to say who runs it. Without an
+   * address to write to nothing is asked, and a scan finds only the person's own products.
+   */
+  openFoodFacts: { contact: env.OPENFOODFACTS_CONTACT?.trim() || null },
   /** Notifications. Without both keys (`pnpm push:keys`) the app offers none. */
   push: {
     publicKey: env.PUSH_PUBLIC_KEY || null,

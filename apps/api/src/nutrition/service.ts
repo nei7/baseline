@@ -51,6 +51,7 @@ export function toFood(row: FoodRow, lastGrams: number | null = null): Food {
     nutrients: row.nutrients,
     servingLabel: row.servingLabel,
     servingG: row.servingG,
+    barcode: row.barcode,
     custom: row.userId !== null,
     archived: row.deletedAt !== null,
     lastGrams
@@ -121,6 +122,18 @@ export async function getFood(userId: string, id: string): Promise<Food> {
   return toFood(row.food, row.lastGrams)
 }
 
+/** The person's own product with this barcode, the one saved last when there are more. */
+export async function getFoodByBarcode(userId: string, barcode: string): Promise<Food | null> {
+  const [row] = await db
+    .select({ food: foods, lastGrams: foodUsage.lastGrams })
+    .from(foods)
+    .leftJoin(foodUsage, usageOf(userId))
+    .where(and(eq(foods.userId, userId), eq(foods.barcode, barcode), isNull(foods.deletedAt)))
+    .orderBy(desc(foods.updatedAt), desc(foods.id))
+    .limit(1)
+  return row ? toFood(row.food, row.lastGrams) : null
+}
+
 /** Creates one of the person's own products or changes it. Saving a removed one brings it back. */
 export async function saveFood(userId: string, id: string, input: FoodInput): Promise<Food> {
   return db.transaction(async (tx) => {
@@ -142,6 +155,8 @@ export async function saveFood(userId: string, id: string, input: FoodInput): Pr
       saltG: input.saltG,
       servingLabel: input.servingLabel,
       servingG: input.servingG,
+      // Left out: an update leaves the column alone, and a new row has none.
+      barcode: input.barcode,
       deletedAt: null
     }
     const [row] = existing

@@ -76,6 +76,7 @@ const ENUM_NAMES: Record<string, string> = {
   'usda_foundation|usda_sr|custom|recipe': 'FoodSource',
   'vegetables|fruits|dairy_eggs|poultry|beef|pork|lamb_game|sausages|fish|legumes|nuts_seeds|grains|baked|fats_oils|sweets|snacks|beverages|soups_sauces|spices|meals': 'FoodCategory',
   'breakfast|lunch|dinner|snack': 'MealSlot',
+  'own|found|unknown|unavailable|disabled': 'BarcodeOutcome',
   'food|quick': 'DiaryEntryKind',
   'sedentary|light|moderate|high|very_high': 'ActivityLevel',
   'lose|maintain|gain': 'WeightAim',
