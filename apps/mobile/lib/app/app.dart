@@ -5,9 +5,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/assistant/assistant_store.dart';
+import '../features/nights/nights_store.dart';
 import '../features/reminders/reminder_keeper.dart';
 import '../widgets/overlays.dart';
 import 'alarms.dart';
+import 'health.dart';
 import 'providers.dart';
 import 'reloading.dart';
 import 'router.dart';
@@ -30,6 +32,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     // trying to send what waits.
     _lifecycle = AppLifecycleListener(onResume: _comeBack, onHide: _leaveScreen);
     unawaited(ref.read(alarmsProvider).start(openPath, onTicked: _takeTicks));
+    ref.read(healthProvider).start(_syncNights);
     ref.read(apiProvider).onBackOnline = () {
       unawaited(_askWhoIsIn());
       unawaited(ref.read(outboxProvider).retryNow());
@@ -41,6 +44,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
       if (before != null && now == null) {
         unawaited(cancelReminders(ref.read(alarmsProvider)));
         unawaited(ref.read(alarmsProvider).keepNow(const []));
+        unawaited(ref.read(healthProvider).syncHourly(on: false));
       }
     }, fireImmediately: true);
   }
@@ -48,6 +52,11 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
   /// Nothing to do for a person who is not logged in: what was ticked off goes with the notification.
   Future<void> _takeTicks() async {
     if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).takeTicks();
+  }
+
+  /// The app may lie behind others for days without being closed.
+  Future<void> _syncNights() async {
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(nightsProvider).load();
   }
 
   Future<void> _refreshReminders() async {

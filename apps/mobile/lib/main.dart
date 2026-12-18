@@ -14,6 +14,7 @@ import 'app/health.dart';
 import 'app/providers.dart';
 import 'app/session.dart';
 import 'domain/content.dart';
+import 'features/nights/night_sync.dart';
 import 'features/reminders/reminder_keeper.dart';
 import 'i18n/texts.dart';
 import 'offline/local_db.dart';
@@ -65,6 +66,25 @@ Future<void> tickedOff() async {
         starting = null;
         running?.dispose();
       }
+    }
+  });
+}
+
+/// Runs without a screen, about every hour, when nights are read on this phone and the app is closed
+/// (NightsJob.kt): what straps and watches left since goes to the server.
+@pragma('vm:entry-point')
+Future<void> nightsWhileClosed() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  zones.initializeTimeZones();
+  const health = PhoneHealth();
+  await health.startWithoutScreen(() async {
+    final (client, device) = (http.Client(), LocalDb('baseline-device.db'));
+    try {
+      await syncWhileClosed(client, KeystoreSecrets(), device, health, PhoneAlarms());
+    } finally {
+      client.close();
+      await device.close();
     }
   });
 }

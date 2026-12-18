@@ -1,6 +1,7 @@
 package io.github.nei7.baseline
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.health.connect.HealthConnectException
@@ -16,7 +17,10 @@ import android.health.connect.datatypes.RespiratoryRateRecord
 import android.health.connect.datatypes.RestingHeartRateRecord
 import android.health.connect.datatypes.SleepSessionRecord
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.OutcomeReceiver
+import android.os.ext.SdkExtensions
 import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -30,16 +34,26 @@ import java.util.concurrent.TimeUnit
  * a night is worked out there (lib/domain/nights.dart). Only the Health Connect that is a part of
  * Android is used, from version 14 on, so it takes neither a library nor anything of Google's.
  */
-class HealthReader(private val activity: Activity) {
-    /** Whoever waits for the person to answer whether the nights may be read. */
-    private var answer: MethodChannel.Result? = null
+class HealthReader(private val context: Context) {
+    /** Without a screen there is nobody to ask. */
+    private val activity = context as? Activity
+
+    /** Whoever waits for the person to answer a question of Android, and the permission it is about. */
+    private var waiting: Pair<String, MethodChannel.Result>? = null
     private val reading = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
 
     fun answer(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "available" -> result.success(available())
             "allowed" -> result.success(allowed(HealthPermissions.READ_SLEEP))
-            "ask" -> ask(result)
+            "ask" -> ask(if (knowsBackground()) PERMISSIONS + IN_BACKGROUND else PERMISSIONS, HealthPermissions.READ_SLEEP, result)
+            "allowedWhileClosed" -> result.success(if (knowsBackground()) allowed(IN_BACKGROUND) else null)
+            "askWhileClosed" -> ask(if (knowsBackground()) arrayOf(IN_BACKGROUND) else emptyArray(), IN_BACKGROUND, result)
+            "syncHourly" -> {
+                NightsJob.keep(context, call.arguments as Boolean)
+                result.success(null)
+            }
             "openSettings" -> {
                 openSettings()
                 result.success(null)
@@ -52,26 +66,31 @@ class HealthReader(private val activity: Activity) {
     fun close() = reading.shutdown()
 
     private fun available() =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && activity.getSystemService(HealthConnectManager::class.java) != null
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && context.getSystemService(HealthConnectManager::class.java) != null
 
-    private fun allowed(permission: String) = available() && activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    /** Reading while the app is closed is a part of Android 15, and came to 14 with an update. */
+    private fun knowsBackground() = available() &&
+        (Build.VERSION.SDK_INT > Build.VERSION_CODES.UPSIDE_DOWN_CAKE || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) >= BACKGROUND_SINCE)
 
-    private fun ask(result: MethodChannel.Result) {
-        if (!available() || PERMISSIONS.all(::allowed)) return result.success(allowed(HealthPermissions.READ_SLEEP))
+    private fun allowed(permission: String) = available() && context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    /** Asks for [permissions] and answers whether the [needed] one is there. */
+    private fun ask(permissions: Array<String>, needed: String, result: MethodChannel.Result) {
+        if (activity == null || !available() || permissions.all(::allowed)) return result.success(allowed(needed))
         // Asked twice: the earlier one stops waiting, the answer goes to the later.
-        answer?.success(false)
-        answer = result
-        activity.requestPermissions(PERMISSIONS, REQUEST)
+        waiting?.second?.success(false)
+        waiting = needed to result
+        activity.requestPermissions(permissions, REQUEST)
     }
 
     fun answered() {
-        answer?.success(allowed(HealthPermissions.READ_SLEEP))
-        answer = null
+        waiting?.let { (needed, result) -> result.success(allowed(needed)) }
+        waiting = null
     }
 
     /** What this app may read. Since Android 15 only the system opens that screen, so there it is the first one of Health Connect. */
     private fun openSettings() {
-        if (!available()) return
+        if (activity == null || !available()) return
         val mine = Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS).putExtra(Intent.EXTRA_PACKAGE_NAME, activity.packageName)
         try {
             activity.startActivity(mine)
@@ -86,7 +105,7 @@ class HealthReader(private val activity: Activity) {
         }
         reading.execute {
             val found = runCatching { everything(from, to) }
-            activity.runOnUiThread {
+            main.post {
                 found.fold(result::success) { result.error("unreadable", it.message, null) }
             }
         }
@@ -117,7 +136,7 @@ class HealthReader(private val activity: Activity) {
 
     /** The name of an app that has been uninstalled is gone with it; its package is all that is left. */
     private fun nameOf(app: String): String = try {
-        activity.packageManager.run { getApplicationLabel(getApplicationInfo(app, 0)).toString() }
+        context.packageManager.run { getApplicationLabel(getApplicationInfo(app, 0)).toString() }
     } catch (_: PackageManager.NameNotFoundException) {
         app
     }
@@ -137,7 +156,7 @@ class HealthReader(private val activity: Activity) {
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun <T : Record> all(kind: Class<T>, permission: String, span: TimeInstantRangeFilter): List<T> {
         if (!allowed(permission)) return emptyList()
-        val manager = activity.getSystemService(HealthConnectManager::class.java)
+        val manager = context.getSystemService(HealthConnectManager::class.java)
         val found = mutableListOf<T>()
         var page = FIRST_PAGE
         do {
@@ -167,6 +186,9 @@ class HealthReader(private val activity: Activity) {
         private const val PAGE_SIZE = 1000
         private const val TIMEOUT_SECONDS = 30L
 
+        /** The version of the extensions of Android 14 that knows [IN_BACKGROUND]. */
+        private const val BACKGROUND_SINCE = 13
+
         /** Health Connect says the same after the last page: there is no page to ask for. */
         private const val FIRST_PAGE = -1L
         private val PERMISSIONS = arrayOf(
@@ -175,5 +197,6 @@ class HealthReader(private val activity: Activity) {
             HealthPermissions.READ_HEART_RATE_VARIABILITY,
             HealthPermissions.READ_RESPIRATORY_RATE,
         )
+        private const val IN_BACKGROUND = HealthPermissions.READ_HEALTH_DATA_IN_BACKGROUND
     }
 }

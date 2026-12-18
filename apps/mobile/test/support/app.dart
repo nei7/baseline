@@ -11,6 +11,7 @@ import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/nights.dart';
+import 'package:baseline/features/nights/night_sync.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:flutter/material.dart';
@@ -117,6 +118,14 @@ class FakeHealth implements HealthStore {
   bool allows = false;
   bool fails = false;
   int asked = 0;
+
+  /// The same about reading while the app is closed; null on an Android that cannot do it.
+  bool agreesWhileClosed = true;
+  bool? allowsWhileClosed = false;
+
+  /// Whether Android sees to it every hour, and what it calls in the open app then.
+  bool hourly = false;
+  late Future<void> Function() onHour;
   HealthRecords records = const HealthRecords();
 
   /// Between which moments it was read, each time.
@@ -124,14 +133,28 @@ class FakeHealth implements HealthStore {
   int settingsOpened = 0;
 
   @override
+  void start(Future<void> Function() onHour) => this.onHour = onHour;
+  @override
   Future<bool> available() async => exists;
   @override
   Future<bool> allowed() async => allows;
   @override
   Future<bool> ask() async {
     asked++;
+    if (agrees) await askWhileClosed();
     return allows = agrees;
   }
+
+  @override
+  Future<bool?> allowedWhileClosed() async => allowsWhileClosed;
+  @override
+  Future<bool> askWhileClosed() async {
+    if (allowsWhileClosed != null) allowsWhileClosed = agreesWhileClosed;
+    return allowsWhileClosed ?? false;
+  }
+
+  @override
+  Future<void> syncHourly({required bool on}) async => hourly = on;
 
   @override
   Future<void> openSettings() async => settingsOpened++;
@@ -192,6 +215,9 @@ class Phone {
     await device.load();
     container = _containerFor(session, device, alarms, camera, health);
   }
+
+  /// What Android starts about every hour while the app is closed.
+  Future<void> whileClosed() => syncWhileClosed(server.client, _secrets, _settings, health, alarms);
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());
 }

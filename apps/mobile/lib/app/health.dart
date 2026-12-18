@@ -7,6 +7,10 @@ import '../domain/nights.dart';
 /// write down nights. Baseline only reads from it, and only when the person switched that on here
 /// and allowed it in Android.
 abstract interface class HealthStore {
+  /// [onHour] is called about every hour once [syncHourly] is on, while the app is open, on the
+  /// screen or behind it. For a closed app see nightsWhileClosed in main.dart.
+  void start(Future<void> Function() onHour);
+
   /// Whether the phone has it as a part of Android: from version 14 on.
   Future<bool> available();
 
@@ -16,6 +20,17 @@ abstract interface class HealthStore {
 
   /// Asks the person, through Android. False when they said no, now or before.
   Future<bool> ask();
+
+  /// Whether Android also lets the app read while it is closed: the person decides about that
+  /// separately. null when this Android cannot do it.
+  Future<bool?> allowedWhileClosed();
+
+  /// Asks for that alone.
+  Future<bool> askWhileClosed();
+
+  /// Has Android see to it about every hour that new nights are passed on, also after the phone was
+  /// restarted, or no longer.
+  Future<void> syncHourly({required bool on});
 
   /// Opens the place in Android where they can change their mind.
   Future<void> openSettings();
@@ -29,6 +44,17 @@ class PhoneHealth implements HealthStore {
   const PhoneHealth();
   static const _channel = MethodChannel('baseline/health');
 
+  @override
+  void start(Future<void> Function() onHour) => _channel.setMethodCallHandler((call) async {
+    if (call.method == 'sync') await onHour();
+  });
+
+  /// For the app without a screen (nightsWhileClosed in main.dart): all there is to do is [onHour].
+  Future<void> startWithoutScreen(Future<void> Function() onHour) {
+    start(onHour);
+    return _channel.invokeMethod<void>('ready');
+  }
+
   Future<bool> _yes(String question) async => await _channel.invokeMethod<bool>(question) ?? false;
 
   @override
@@ -37,6 +63,12 @@ class PhoneHealth implements HealthStore {
   Future<bool> allowed() => _yes('allowed');
   @override
   Future<bool> ask() => _yes('ask');
+  @override
+  Future<bool?> allowedWhileClosed() => _channel.invokeMethod<bool>('allowedWhileClosed');
+  @override
+  Future<bool> askWhileClosed() => _yes('askWhileClosed');
+  @override
+  Future<void> syncHourly({required bool on}) => _channel.invokeMethod<void>('syncHourly', on);
   @override
   Future<void> openSettings() => _channel.invokeMethod<void>('openSettings');
 
@@ -79,11 +111,19 @@ class PhoneHealth implements HealthStore {
 class NoHealth implements HealthStore {
   const NoHealth();
   @override
+  void start(Future<void> Function() onHour) {}
+  @override
   Future<bool> available() async => false;
   @override
   Future<bool> allowed() async => false;
   @override
   Future<bool> ask() async => false;
+  @override
+  Future<bool?> allowedWhileClosed() async => null;
+  @override
+  Future<bool> askWhileClosed() async => false;
+  @override
+  Future<void> syncHourly({required bool on}) async {}
   @override
   Future<void> openSettings() async {}
   @override

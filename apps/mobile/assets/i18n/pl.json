@@ -1276,6 +1276,7 @@
   "nights": {
     "title": "Sen",
     "lead": "Noce zmierzone przez opaskę lub zegarek. Porównujemy je tylko z Twoimi innymi nocami.",
+    "synced": "Ostatnia synchronizacja {when}",
     "about": "Nosisz opaskę lub zegarek? Zobacz tu swój sen, tętno spoczynkowe i HRV.",
     "open": "Zobacz",
     "openLabel": "Zobacz sen",
@@ -1306,7 +1307,7 @@
     "weeks": "Ostatnie tygodnie",
     "chartEmpty": "Wykres pojawi się po dwóch nocach.",
     "emptyTitle": "Nie ma tu jeszcze żadnej nocy",
-    "emptyBody": "Noce czyta Baseline na Androidzie, z aplikacji Twojej opaski. Włącz to w telefonie: Ustawienia, „Noce z opaski”.",
+    "emptyBody": "Baseline na Androidzie czyta noce z aplikacji Twojej opaski. Włącz to w telefonie: Ustawienia, „Noce z opaski”. Wszystko inne podłączysz kluczem, tutaj w Ustawieniach.",
     "evidence": {
       "title": "Na ile ufać tym liczbom",
       "sleep": "W badaniach zdrowych dorosłych takie urządzenia dobrze wykrywały sen, a gorzej to, że ktoś leży i nie śpi.",
@@ -1314,6 +1315,54 @@
       "hrv": "HRV mocno różni się między zdrowymi ludźmi. Dlatego porównuj je ze swoimi nocami, a nie z cudzymi.",
       "limits": "Te badania sprawdzały konkretne, starsze urządzenia. Twoja opaska i jej aplikacja mogą mierzyć inaczej. Traktuj liczby jako przybliżenie, a nie wynik badania lekarskiego."
     }
+  },
+  "trackers": {
+    "title": "Opaski i zegarki",
+    "lead": "Skąd biorą się Twoje noce.",
+    "empty": "Jeszcze nic tu nie wysyła nocy. Baseline na Androidzie sam czyta je z aplikacji opaski: włącz to w telefonie, w Ustawieniach, „Noce z opaski”. Wszystko inne podłączysz kluczem.",
+    "nights": "{n} noc | {n} noce | {n} nocy",
+    "synced": "ostatnio {when}",
+    "never": "jeszcze nic nie przyszło",
+    "main": "Główne",
+    "choose": "Ustaw jako główne",
+    "chooseLabel": "Ustaw jako główne: {name}",
+    "several": "Gdy tę samą noc zmierzy kilka urządzeń, liczy się ta z głównego. Pozostałe uzupełniają noce, których ono nie ma.",
+    "add": {
+      "open": "Podłącz",
+      "title": "Podłącz inną opaskę",
+      "lead": "Dla urządzenia, którego telefon nie czyta. Program, który zna jego noce, dostanie klucz i będzie je tu wysyłać.",
+      "name": "Nazwa",
+      "placeholder": "Np. zegarek",
+      "submit": "Utwórz klucz"
+    },
+    "key": {
+      "title": "Klucz: {name}",
+      "lead": "Skopiuj go teraz, bo pokazujemy go tylko raz. Pozwala wysyłać noce i nic więcej.",
+      "key": "Klucz",
+      "address": "Adres",
+      "how": "Program wysyła noce na ten adres metodą PUT, z kluczem w nagłówku „Authorization: Bearer”.",
+      "example": "Przykład treści",
+      "copy": "Skopiuj klucz"
+    },
+    "renew": {
+      "open": "Nowy klucz: {name}",
+      "title": "Nowy klucz: {name}",
+      "lead": "Dotychczasowy od razu przestanie działać. Noce zostaną.",
+      "submit": "Utwórz nowy klucz"
+    },
+    "remove": {
+      "open": "Usuń: {name}",
+      "title": "Usunąć „{name}”?",
+      "lead": "Znikną też wszystkie noce z tego urządzenia, a jego klucz przestanie działać.",
+      "leadPhone": "Znikną też wszystkie noce z tej aplikacji. Jeśli telefon nadal je czyta, wyśle je ponownie. Wtedy usuń je w telefonie: Ustawienia, „Noce z opaski”.",
+      "submit": "Usuń",
+      "done": "Usunięto"
+    }
+  },
+  "moment": {
+    "today": "dziś o {time}",
+    "yesterday": "wczoraj o {time}",
+    "day": "{day} o {time}"
   },
   "journal": {
     "title": "Dziennik",

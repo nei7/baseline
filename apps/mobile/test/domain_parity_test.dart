@@ -262,9 +262,9 @@ void main() {
     'usualRange': (a) {
       final night = a[1] as Json;
       final range = usualRange(
-        list(a[0], (json) => (date: json['date'] as String, source: json['source'] as String, value: number(json['value']))),
+        list(a[0], (json) => (date: json['date'] as String, tracker: json['tracker'] as String, value: number(json['value']))),
         date: night['date'] as String,
-        source: night['source'] as String,
+        tracker: night['tracker'] as String,
       );
       return range == null ? null : {'low': range.low, 'high': range.high};
     },

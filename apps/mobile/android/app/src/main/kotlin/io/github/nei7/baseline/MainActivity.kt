@@ -32,10 +32,10 @@ class MainActivity : FlutterActivity() {
                 NowNotice.answer(applicationContext, call, result)
             }
         }
-        NowDart.app = now
+        QuietDart.ticks.app = now
         val reader = HealthReader(this)
         health = reader
-        MethodChannel(messenger, HealthReader.CHANNEL).setMethodCallHandler(reader::answer)
+        QuietDart.nights.app = MethodChannel(messenger, HealthReader.CHANNEL).apply { setMethodCallHandler(reader::answer) }
         // Dart knows the offset of the phone's time zone, and not its name ("Europe/Warsaw").
         MethodChannel(messenger, "baseline/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -56,7 +56,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        NowDart.app = null
+        QuietDart.ticks.app = null
+        QuietDart.nights.app = null
         health?.close()
         health = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -68,7 +69,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        pathIn(intent)?.let { NowDart.app?.invokeMethod("open", it) }
+        pathIn(intent)?.let { QuietDart.ticks.app?.invokeMethod("open", it) }
     }
 
     private fun hasCamera() = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)

@@ -1,15 +1,17 @@
-/// Nights a strap left in Health Connect: which records make a night, what the server is told, and
-/// what is shown of them.
+/// Nights that straps and watches left in Health Connect: which records make a night, what the
+/// server is told, with the app open and closed, and what is shown of them.
 library;
 
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:baseline/api/problem.dart';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/nights.dart';
+import 'package:baseline/features/nights/night_sync.dart';
 import 'package:baseline/features/nights/nights_card.dart';
 import 'package:baseline/features/nights/nights_store.dart';
 import 'package:baseline/features/settings/settings_page.dart';
@@ -21,11 +23,13 @@ import 'package:baseline/widgets/basics.dart';
 import 'package:baseline/widgets/inputs.dart';
 import 'package:baseline/widgets/line_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'support/app.dart';
+import 'support/fake_server.dart';
 
 const _edge = 'wtf.openstrap.openstrap_edge';
 const _watch = 'com.example.watch';
@@ -52,7 +56,8 @@ Map<LocalDate, NightInput> _nights(
   List<Sample> breaths = const [],
 }) => nightsFrom(HealthRecords(sleep: sleep, restingHr: restingHr, hrv: hrv, breaths: breaths), _edge);
 
-Night _known(LocalDate date, NightInput night) => Night.fromJson({...night.toJson(), 'date': date, 'updatedAt': '2026-12-18T08:00:00.000Z'});
+/// The night as the server gives it back.
+Night _known(NightInput night, {String tracker = _edge}) => Night.fromJson({...night.toJson(), 'tracker': tracker, 'updatedAt': '2026-12-18T08:00:00.000Z'});
 
 void main() {
   setUpAll(prepare);
@@ -81,6 +86,7 @@ void main() {
       // 22:10 to 5:40 is 7 h 30 min. The last quarter of an hour has no stage: it counts as nothing.
       expect(nights.map((date, night) => MapEntry(date, night.toJson())), {
         '2026-12-18': {
+          'date': '2026-12-18',
           'startedAt': '2026-12-17T22:10:00.000Z',
           'endedAt': '2026-12-18T05:40:00.000Z',
           'asleepMin': 420,
@@ -90,7 +96,6 @@ void main() {
           'restingHr': 52,
           'hrvMs': 64.2,
           'breathsPerMin': 14.1,
-          'source': _edge,
         },
       });
     });
@@ -173,18 +178,6 @@ void main() {
       expect(night.restingHr, 51);
     });
 
-    test('the app with the most nights comes first', () {
-      final records = HealthRecords(
-        sleep: [
-          _sleep('17 22:00', '18 05:00', source: _watch),
-          for (final day in ['15', '16', '17']) _sleep('$day 00:00', '$day 06:00'),
-          _sleep('17 13:00', '17 13:30', source: 'com.example.naps'),
-          _sleep('17 22:00', '18 05:00', source: ''),
-        ],
-      );
-      expect(nightSources(records), [_edge, _watch]);
-    });
-
     test('whatever the records are, the server can take the nights', () {
       final random = Random(18);
       DateTime moment(int minutes) => _at('01 00:00').add(Duration(seconds: minutes * 60 + random.nextInt(60)));
@@ -221,6 +214,7 @@ void main() {
         for (final night in nights.values) {
           final seconds = DateTime.parse(night.endedAt).difference(DateTime.parse(night.startedAt)).inSeconds;
           expect(seconds, inInclusiveRange(1, maxNightMinutes * 60));
+          expect(diffDays(dateOf(DateTime.parse(night.endedAt)), night.date), inInclusiveRange(-1, 1));
           expect(night.asleepMin, inInclusiveRange(1, (seconds / 60).ceil()));
           for (final part in [night.deepMin, night.remMin, night.lightMin]) {
             expect(part ?? 0, inInclusiveRange(0, night.asleepMin + 1));
@@ -234,73 +228,110 @@ void main() {
   });
 
   group('what the server is told', () {
-    final measured = _nights([
-      for (final day in ['15', '16', '18']) _sleep('$day 00:00', '$day 06:00'),
-    ]);
-    List<Night> known() => [for (final MapEntry(:key, :value) in measured.entries) _known(key, value)];
-
-    test('nothing when it knows the same', () {
-      // No nights on the phone may mean that the strap is gone, and is no reason to take any back.
-      for (final changes in [nightChanges(known(), measured), nightChanges(known(), const {})]) {
-        expect(changes.save, isEmpty);
-        expect(changes.remove, isEmpty);
-      }
-    });
-
-    test('the nights that are new or different', () {
-      final before = known()..removeLast();
-      before[0] = before[0].copyWith(remMin: 70);
-      expect(nightChanges(before, measured).save.keys, ['2026-12-15', '2026-12-18']);
-      // Another app may have measured the same night.
-      expect(nightChanges([for (final night in known()) night.copyWith(source: _watch)], measured).save.keys, measured.keys);
-    });
-
-    test('a number Android no longer lets the app read stays as the server knows it', () {
-      final before = [for (final night in known()) night.copyWith(restingHr: 52, hrvMs: 64, breathsPerMin: 14.2)];
-      expect(nightChanges(before, measured).save, isEmpty);
-      // Also when the rest of the night is written anew.
-      before[0] = before[0].copyWith(asleepMin: 300);
-      final MapEntry(key: date, value: night) = nightChanges(before, measured).save.entries.single;
-      expect((date, night.asleepMin, night.restingHr, night.hrvMs, night.breathsPerMin), ('2026-12-15', 360, 52, 64, 14.2));
-      // Those of another app were measured in another way.
-      final other = nightChanges([for (final night in before) night.copyWith(source: _watch)], measured).save.values;
-      expect(other.map((night) => night.restingHr), everyElement(isNull));
-    });
-
-    test('a night the app took back goes, and those from before it are not touched', () {
-      final gone = [
-        for (final (date, source) in [('2026-12-14', _edge), ('2026-12-17', _edge), ('2026-12-19', _watch)])
-          _known(date, measured['2026-12-15']!).copyWith(source: source),
-      ];
-      final changes = nightChanges([...known(), ...gone], measured);
-      expect(changes.save, isEmpty);
-      expect(changes.remove, ['2026-12-17']);
-      expect(withChanges([...known(), ...gone], changes, '').map((night) => night.date), [
-        '2026-12-14',
-        '2026-12-15',
-        '2026-12-16',
-        '2026-12-18',
-        '2026-12-19',
+    test('every app by itself, with the days between which it has no other nights', () {
+      final sent = nightsToSend(
+        HealthRecords(
+          sleep: [
+            for (final day in ['15', '16', '18']) _sleep('$day 00:00', '$day 06:00'),
+            _sleep('16 23:00', '17 05:00', source: _watch),
+            _sleep('17 13:00', '17 13:30', source: 'com.example.naps'),
+            _sleep('17 22:00', '18 05:00', source: ''),
+          ],
+          apps: const {_edge: ' OpenStrap Edge ', 'com.example.naps': 'Drzemki'},
+        ),
+      );
+      expect(sent.map((nights) => nights.toJson()..remove('nights')), [
+        {
+          'tracker': {'id': _edge, 'name': 'OpenStrap Edge'},
+          'complete': {'from': '2026-12-15', 'to': '2026-12-18'},
+        },
+        // Its app is gone from the phone, and its name with it.
+        {
+          'tracker': {'id': _watch, 'name': _watch},
+          'complete': {'from': '2026-12-17', 'to': '2026-12-17'},
+        },
       ]);
+      expect(sent.first.nights.map((night) => night.date), ['2026-12-15', '2026-12-16', '2026-12-18']);
+      expect(nightsToSend(const HealthRecords()), isEmpty);
     });
 
-    test('what changed is shown in its place', () {
-      final shown = withChanges(known()..removeAt(1), nightChanges(known()..removeAt(1), measured), '2026-12-18T09:00:00.000Z');
-      expect(shown.map((night) => (night.date, night.asleepMin)), [('2026-12-15', 360), ('2026-12-16', 360), ('2026-12-18', 360)]);
+    test('a strap that measured the heart comes before a phone that guessed more nights', () {
+      final records = HealthRecords(
+        sleep: [
+          for (final day in ['14', '15', '16', '17', '18']) _sleep('$day 00:00', '$day 06:00', source: 'android.phone'),
+          for (final day in ['17', '18']) _sleep('$day 00:00', '$day 06:00', stages: [(SleepStage.light, 300), (SleepStage.deep, 60)]),
+        ],
+        restingHr: [_sample('17 03:00', 52), _sample('18 03:00', 53)],
+      );
+      expect(nightsToSend(records).map((nights) => nights.tracker!.id), [_edge, 'android.phone']);
+    });
+
+    test('nothing of an app the person removed', () {
+      final records = HealthRecords(
+        sleep: [
+          _sleep('17 22:00', '18 05:00'),
+          _sleep('17 22:00', '18 05:00', source: _watch),
+        ],
+      );
+      expect(nightsToSend(records, leftOut: {_edge}).map((nights) => nights.tracker!.id), [_watch]);
+    });
+
+    test('a name no longer than the server takes', () {
+      String name(Map<String, String> apps) => nightsToSend(HealthRecords(sleep: [_sleep('17 22:00', '18 05:00')], apps: apps)).single.tracker!.name;
+      expect(name({_edge: 'E' * 300}), 'E' * 120);
+      expect(name({_edge: '  '}), _edge);
+    });
+  });
+
+  group('the nights shown without the server', () {
+    final night = _nights([_sleep('17 22:00', '18 05:00')]).values.single;
+    NightsInput of(String tracker, List<NightInput> nights) => NightsInput(
+      tracker: TrackerInput(id: tracker, name: tracker),
+      nights: nights,
+    );
+    Iterable<(LocalDate, String, int)> shown(List<Night> nights) => nights.map((night) => (night.date, night.tracker, night.asleepMin));
+
+    test('are those it said last, with what was measured since', () {
+      final known = [_known(night.copyWith(date: '2026-12-16')), _known(night.copyWith(asleepMin: 180))];
+      expect(
+        shown(
+          withMeasured(
+            known,
+            [
+              of(_edge, [night.copyWith(date: '2026-12-17'), night]),
+            ],
+            const [_edge],
+          ),
+        ),
+        [('2026-12-16', _edge, 420), ('2026-12-17', _edge, 420), ('2026-12-18', _edge, 420)],
+      );
+    });
+
+    test('are those of the main tracker, and of the others where it has none', () {
+      final measured = [
+        of(_edge, [night.copyWith(date: '2026-12-17'), night]),
+        of(_watch, [night.copyWith(asleepMin: 400)]),
+      ];
+      expect(shown(withMeasured(const [], measured, const [_watch, _edge])), [('2026-12-17', _edge, 420), ('2026-12-18', _watch, 400)]);
+      // Nothing was ever heard from the server: the first is the one that measured the most.
+      expect(shown(withMeasured(const [], measured, const [])), [('2026-12-17', _edge, 420), ('2026-12-18', _edge, 420)]);
+      // A tracker that is not read on this phone may be the main one.
+      final elsewhere = [_known(night.copyWith(asleepMin: 390), tracker: 'ring')];
+      expect(shown(withMeasured(elsewhere, measured, const ['ring', _edge, _watch])), [('2026-12-17', _edge, 420), ('2026-12-18', 'ring', 390)]);
+      expect(shown(withMeasured(elsewhere, measured, const [_watch, 'ring', _edge])), [('2026-12-17', _edge, 420), ('2026-12-18', _watch, 400)]);
     });
   });
 
   group('the nights of this phone', () {
     late Phone phone;
+    late _Server server;
     late LocalDate today;
 
-    /// What the server has, by day.
-    final kept = <String, Object?>{};
     NightsStore store() => phone.container.read(nightsProvider);
-    Iterable<String> sent() => phone.server.log.where((line) => !line.startsWith('GET ') && line.contains('/nights'));
 
     Future<void> start() async {
-      phone = await Phone.start(_serverWith(kept..clear()));
+      server = _Server();
+      phone = await Phone.start(server.answers);
       today = phone.container.read(sessionProvider).today();
       phone.health.records = HealthRecords(
         sleep: [
@@ -312,36 +343,38 @@ void main() {
 
     test('are not read until the person says so, whatever Android allows', () async {
       await start();
-      phone.health.allows = true;
+      phone.health
+        ..allows = true
+        ..allowsWhileClosed = true;
       await store().load();
-      expect((store().here, store().loaded), (false, true));
+      expect((store().here, store().loaded, phone.health.hourly), (false, true, false));
       expect(store().nights, isEmpty);
       expect(phone.health.reads, isEmpty);
+      await phone.whileClosed();
+      expect(phone.health.reads, isEmpty);
+      expect(server.got, isEmpty);
       phone.container.dispose();
     });
 
-    test('are read once allowed, sent once, and leave no copy on the phone', () async {
+    test('are read once allowed, passed on, and leave no copy on the phone', () async {
       await start();
       expect(await store().switchOn(), isTrue);
-      expect(sent(), [
-        for (final ago in [2, 1, 0]) 'PUT /api/v1/nights/${addDays(today, -ago)}',
-      ]);
+      expect(server.nights[_edge]!.keys, [addDays(today, -2), addDays(today, -1), today]);
+      expect(server.got.single.complete!.toJson(), {'from': addDays(today, -2), 'to': today});
       expect(store().nights.map((night) => night.date), [addDays(today, -2), addDays(today, -1), today]);
-      expect((store().here, store().source, store().found), (true, _edge, 3));
-      expect(store().sources, {_edge: 'Edge'});
+      expect(store().nightOf(today)!.asleepMin, 420);
+      expect((store().here, store().whileClosed, phone.health.hourly), (true, true, true));
+      expect(store().trackerOf(store().nights.last)!.name, 'Edge');
       final (from, to) = phone.health.reads.single;
       expect(clockIn(zoneNamed('Europe/Warsaw'), from), '12:00');
       expect(to.difference(from).inHours, inInclusiveRange(daysRead * 24 - 13, daysRead * 24 + 13));
-
-      await store().load();
-      expect(sent(), hasLength(3));
-      expect(store().nightOf(today)!.asleepMin, 420);
+      expect(phone.container.read(outboxProvider).pending, 0);
       expect(await phone.container.read(localDbProvider).all(), isEmpty);
 
       // After the app is closed and opened it goes on by itself.
       await phone.restart();
       await store().load();
-      expect((store().here, store().found, sent().length), (true, 3, 3));
+      expect((store().here, store().nights.length, server.got.length), (true, 3, 2));
       phone.container.dispose();
     });
 
@@ -351,6 +384,7 @@ void main() {
       expect(await store().switchOn(), isFalse);
       expect(phone.container.read(deviceProvider).health, isFalse);
       expect(phone.health.reads, isEmpty);
+      expect(phone.health.hourly, isFalse);
 
       phone.health.agrees = true;
       await store().switchOn();
@@ -358,18 +392,35 @@ void main() {
       // Taken back in the settings of Android.
       phone.health.allows = false;
       await store().load();
-      expect((store().here, phone.health.reads.length, store().nights.length), (false, 1, 3));
+      expect((store().here, phone.health.reads.length, store().nights.length, phone.health.hourly), (false, 1, 3, false));
+      phone.container.dispose();
+    });
+
+    test('are asked for every hour only when Android lets the closed app read them', () async {
+      await start();
+      phone.health.agreesWhileClosed = false;
+      expect(await store().switchOn(), isTrue);
+      expect((store().here, store().whileClosed, phone.health.hourly), (true, false, false));
+      expect(await store().alsoWhileClosed(), isFalse);
+      phone.health.agreesWhileClosed = true;
+      expect(await store().alsoWhileClosed(), isTrue);
+      expect((store().whileClosed, phone.health.hourly), (true, true));
+
+      await store().switchOff();
+      expect((store().here, store().whileClosed, phone.health.hourly), (false, null, false));
+      // An Android that cannot do it at all.
+      phone.health.allowsWhileClosed = null;
+      await store().switchOn();
+      expect((store().here, store().whileClosed, phone.health.hourly), (true, null, false));
       phone.container.dispose();
     });
 
     test('changed by the app they come from, they change on the server too', () async {
       await start();
       await store().switchOn();
-      phone.server.requests.clear();
       phone.health.records = HealthRecords(sleep: [_nightOn(addDays(today, -2)), _nightOn(today, deep: 100)], apps: const {_edge: 'Edge'});
       await store().load();
-      expect(sent(), ['PUT /api/v1/nights/$today', 'DELETE /api/v1/nights/${addDays(today, -1)}']);
-      expect(kept.keys, unorderedEquals([addDays(today, -2), today]));
+      expect(server.nights[_edge]!.keys, unorderedEquals([addDays(today, -2), today]));
       expect(store().nights.map((night) => night.deepMin), [80, 100]);
       phone.container.dispose();
     });
@@ -377,19 +428,17 @@ void main() {
     test('are there without a connection, and go to the server when it is back', () async {
       await start();
       await store().switchOn();
-      phone.server
-        ..requests.clear()
-        ..online = false;
+      phone.server.online = false;
       phone.health.records = HealthRecords(sleep: [_nightOn(addDays(today, -1)), _nightOn(today, deep: 100)]);
       await phone.restart();
       await store().load();
       expect(store().nights.map((night) => night.date), [addDays(today, -1), today]);
-      expect((store().errorKey, phone.container.read(outboxProvider).pending), (null, 0));
+      expect((store().errorKey, store().unsentKey, phone.container.read(outboxProvider).pending), (null, 'errors.network', 0));
 
       phone.server.online = true;
       await store().load();
-      expect(sent(), ['PUT /api/v1/nights/$today']);
-      expect(store().nights, hasLength(3));
+      expect(server.nights[_edge]![today]!['deepMin'], 100);
+      expect((store().nights.length, store().unsentKey), (3, null));
       phone.container.dispose();
     });
 
@@ -406,7 +455,9 @@ void main() {
       await store().switchOn();
       phone.health.fails = true;
       await store().load();
-      expect((store().unreadable, store().nights.length, sent().length), (true, 3, 3));
+      expect((store().unreadable, store().nights.length, server.got.length), (true, 3, 1));
+      // Android goes on asking: the next time it may work.
+      expect(phone.health.hourly, isTrue);
       phone.health.fails = false;
       await store().load();
       expect(store().unreadable, isFalse);
@@ -425,57 +476,156 @@ void main() {
       phone.container.dispose();
     });
 
-    test('come from the app the person chose', () async {
-      await start();
-      phone.health.records = HealthRecords(
-        sleep: [
-          ...phone.health.records.sleep,
-          _nightOn(addDays(today, -1), source: _watch),
-          _nightOn(today, source: _watch, deep: 60),
-        ],
-        apps: const {_edge: 'Edge', _watch: 'Zegarek'},
-      );
-      await store().switchOn();
-      expect(store().source, _edge);
-      expect(store().sources.values, ['Edge', 'Zegarek']);
-      await store().choose(_watch);
-      expect((store().source, store().found, store().nightOf(today)!.source), (_watch, 2, _watch));
-      // The one night only the strap has stays.
-      expect(store().nights.map((night) => night.source), [_edge, _watch, _watch]);
+    group('of several apps', () {
+      setUp(() async {
+        await start();
+        phone.health.records = HealthRecords(
+          sleep: [
+            ...phone.health.records.sleep,
+            _nightOn(addDays(today, -1), source: _watch),
+            _nightOn(today, source: _watch, deep: 60),
+          ],
+          apps: const {_edge: 'Edge', _watch: 'Zegarek'},
+        );
+        await store().switchOn();
+      });
+      tearDown(() => phone.container.dispose());
 
-      // A choice outlives a week without that watch.
-      phone.health.records = HealthRecords(sleep: [_nightOn(today)], apps: const {_edge: 'Edge'});
-      phone.server.requests.clear();
-      await phone.restart();
-      await store().load();
-      expect((store().source, store().found), (_watch, 0));
-      expect(sent(), isEmpty);
-      expect(store().sources, {_watch: _watch, _edge: 'Edge'});
+      test('all go to the server, and the person says which counts', () async {
+        expect(store().trackers.map((tracker) => (tracker.name, tracker.main, tracker.nights)), [('Edge', true, 3), ('Zegarek', false, 2)]);
+        expect(store().nights.map((night) => night.tracker), [_edge, _edge, _edge]);
+        await store().choose(store().trackers.last);
+        expect(store().trackers.map((tracker) => tracker.name), ['Zegarek', 'Edge']);
+        expect(store().nights.map((night) => night.tracker), [_edge, _watch, _watch]);
 
-      await store().switchOff();
-      expect((store().here, phone.container.read(deviceProvider).healthSource), (false, null));
-      phone.container.dispose();
+        // Opened without a connection, it still knows which one that is.
+        phone.server.online = false;
+        await phone.restart();
+        await store().load();
+        expect(store().nights.map((night) => night.tracker), [_edge, _watch, _watch]);
+      });
+
+      test('a refused one does not keep back the others', () async {
+        server.refuses = _edge;
+        phone.health.records = HealthRecords(
+          sleep: [
+            _nightOn(today, deep: 70),
+            _nightOn(today, source: _watch, deep: 50),
+          ],
+        );
+        await store().load();
+        expect(server.nights[_watch]![today]!['deepMin'], 50);
+        expect(server.nights[_edge]![today]!['deepMin'], 80);
+        expect((store().unsentKey, store().errorKey), ('errors.validation_error', null));
+      });
+
+      test('one that was removed is not read again, until reading is switched on anew', () async {
+        await store().remove(store().trackers.last);
+        expect(server.nights.keys, [_edge]);
+        await store().load();
+        await phone.whileClosed();
+        await phone.restart();
+        await store().load();
+        expect(server.nights.keys, [_edge]);
+        expect(store().trackers, hasLength(1));
+
+        await store().switchOff();
+        await store().switchOn();
+        expect(server.nights.keys, [_edge, _watch]);
+      });
+
+      test('one that could not be removed is still read', () async {
+        phone.server.online = false;
+        await expectLater(store().remove(store().trackers.last), throwsA(ApiProblem.network));
+        expect(phone.container.read(deviceProvider).healthLeftOut, isEmpty);
+      });
+
+      test('one that comes from elsewhere is not left out here', () async {
+        server.nights['ring'] = {};
+        await store().load();
+        await store().remove(store().trackers.last);
+        expect(server.nights.keys, [_edge, _watch]);
+        expect(phone.container.read(deviceProvider).healthLeftOut, isEmpty);
+      });
     });
 
     test('stop being read for whoever logs in next', () async {
       await start();
       await store().switchOn();
       final device = phone.container.read(deviceProvider);
+      expect(device.trackers, [_edge]);
       await leaveNothing(null, device);
-      expect((device.health, device.healthSource), (false, null));
+      expect(device.health, isFalse);
+      expect([...device.trackers, ...device.healthLeftOut], isEmpty);
       phone.container.dispose();
+    });
+  });
+
+  group('while the app is closed', () {
+    late Phone phone;
+    late _Server server;
+    late LocalDate today;
+
+    setUp(() async {
+      server = _Server();
+      phone = await Phone.start(server.answers);
+      today = phone.container.read(sessionProvider).today();
+      phone.health.records = HealthRecords(sleep: [_nightOn(addDays(today, -1))], apps: const {_edge: 'Edge'});
+      await phone.container.read(nightsProvider).switchOn();
+      phone.server.requests.clear();
+      phone.health.records = HealthRecords(sleep: [_nightOn(addDays(today, -1)), _nightOn(today)], apps: const {_edge: 'Edge'});
+    });
+    tearDown(() => phone.container.dispose());
+
+    test('a new night reaches the server, and nothing else is asked for', () async {
+      await phone.whileClosed();
+      expect(phone.server.log, ['PUT /api/v1/nights']);
+      expect(phone.server.requests.single.headers['authorization'], 'Bearer one');
+      expect(server.nights[_edge]!.keys, [addDays(today, -1), today]);
+      expect(phone.health.hourly, isTrue);
+    });
+
+    test('a phone without a connection, or one that fails to read, has another go the next hour', () async {
+      phone.server.online = false;
+      await phone.whileClosed();
+      phone.server.online = true;
+      phone.health.fails = true;
+      await expectLater(phone.whileClosed(), throwsA(isA<PlatformException>()));
+      expect(phone.server.log, isEmpty);
+      expect(phone.health.hourly, isTrue);
+      phone.health.fails = false;
+      await phone.whileClosed();
+      expect(server.nights[_edge], hasLength(2));
+    });
+
+    test('what Android no longer allows ends it', () async {
+      phone.health.allowsWhileClosed = false;
+      await phone.whileClosed();
+      expect(phone.server.log, isEmpty);
+      expect(phone.health.hourly, isFalse);
+    });
+
+    test('a session that has ended ends it, and leaves nothing of the person in sight', () async {
+      phone.alarms.now = [(at: DateTime.now(), title: 'Trening', lines: const [], tick: null, path: '/')];
+      phone.server.answers['PUT /api/v1/nights'] = FakeServer.problem(401, 'unauthorized');
+      await phone.whileClosed();
+      expect(phone.health.hourly, isFalse);
+      expect(phone.alarms.now, isEmpty);
+      phone.server.requests.clear();
+      await phone.whileClosed();
+      expect(phone.server.log, isEmpty);
     });
   });
 
   group('on the screen', () {
     testWidgets('last night stands on the first screen and fills in the check-in', (tester) async {
-      final kept = <String, Object?>{};
-      final checkins = <Json>[];
-      final phone = await openAt(tester, '/mind', _serverWith(kept, checkins: checkins));
+      final server = _Server();
+      final checkins = server.checkins;
+      final phone = await openAt(tester, '/mind', server.answers);
       final today = phone.container.read(sessionProvider).today();
-      for (var ago = 0; ago <= 12; ago++) {
-        kept[addDays(today, -ago)] = _stored(addDays(today, -ago), asleepMin: ago == 0 ? 431 : 400 + ago * 5);
-      }
+      server.nights[_edge] = {
+        for (var ago = 12; ago >= 0; ago--) addDays(today, -ago): _stored(addDays(today, -ago), asleepMin: ago == 0 ? 431 : 400 + ago * 5),
+      };
       phone.container.read(routerProvider).go('/');
       await settle(tester);
       expect(find.text('${t('nights.last')}: 7 h 11 min'), findsOneWidget);
@@ -500,16 +650,17 @@ void main() {
     });
 
     testWidgets('one night at a time, next to the usual, and the weeks as a chart', (tester) async {
-      final kept = <String, Object?>{};
-      final phone = await openAt(tester, '/mind', _serverWith(kept));
+      final server = _Server();
+      final phone = await openAt(tester, '/mind', server.answers);
       final today = phone.container.read(sessionProvider).today();
-      for (var ago = 0; ago <= 12; ago++) {
-        kept[addDays(today, -ago)] = _stored(addDays(today, -ago), asleepMin: ago == 0 ? 431 : 420, hrvMs: ago == 1 ? null : 64.2);
-      }
+      server.nights[_edge] = {
+        for (var ago = 12; ago >= 0; ago--) addDays(today, -ago): _stored(addDays(today, -ago), asleepMin: ago == 0 ? 431 : 420, hrvMs: ago == 1 ? null : 64.2),
+      };
       phone.container.read(routerProvider).go('/mind/sleep');
       await settle(tester);
       expect(find.text(capitalised(weekdayDayMonth(today))), findsOneWidget);
-      expect(find.text('23:00 – 07:00'), findsOneWidget);
+      expect(find.text('23:00 – 07:00 · $_edge'), findsOneWidget);
+      expect(find.text(t('nights.synced', {'when': momentText(_Server._at, 'Europe/Warsaw')})), findsOneWidget);
       for (final text in ['7 h 11 min', '64 ms', '52/min', '14,1/min', 'Zwykle 7\u00A0h', 'Zwykle 64\u00A0ms', '1 h 20 min', t('nights.usualNote')]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
@@ -532,19 +683,21 @@ void main() {
     });
 
     testWidgets('a person without nights learns where they come from', (tester) async {
-      final phone = await openAt(tester, '/mind/sleep', _serverWith({}));
+      final phone = await openAt(tester, '/mind/sleep', _Server().answers);
       expect(find.text(t('nights.emptyTitle')), findsOneWidget);
       await tap(tester, find.widgetWithText(Btn, t('nav.settings')));
       expect(find.byType(NightsCard), findsOneWidget);
       await close(tester, phone);
     });
 
-    testWidgets('the settings switch reading on, say what was found, and take a no for an answer', (tester) async {
-      final kept = <String, Object?>{};
-      final phone = await openAt(tester, '/settings', _serverWith(kept));
+    testWidgets('the settings switch reading on, and take a no for an answer', (tester) async {
+      final server = _Server();
+      final phone = await openAt(tester, '/settings', server.answers);
       final today = phone.container.read(sessionProvider).today();
       final card = find.byType(NightsCard);
       Finder inCard(Finder what) => find.descendant(of: card, matching: what);
+      Finder btn(String key) => inCard(find.widgetWithText(Btn, t(key)));
+      bool on() => tester.widget<Switch>(inCard(find.byType(Switch))).value;
       expect(inCard(find.text(t('health.howTo'))), findsOneWidget);
       // Even a tall phone does not hold all the settings.
       await tester.ensureVisible(card);
@@ -552,45 +705,119 @@ void main() {
 
       phone.health.agrees = false;
       await tap(tester, inCard(find.byType(Switch)));
-      expect(tester.widget<Switch>(inCard(find.byType(Switch))).value, isFalse);
-      expect(phone.health.asked, 1);
+      expect((on(), phone.health.asked), (false, 1));
       expect(find.text(t('health.denied')), findsOneWidget);
       await tap(tester, find.text(t('health.settings')));
       expect(phone.health.settingsOpened, 1);
 
+      // Yes to the nights, and no to reading them while the app is closed.
       phone.health
         ..agrees = true
-        ..records = HealthRecords(sleep: [_nightOn(today), _nightOn(addDays(today, -1))], apps: const {_edge: 'Edge'});
+        ..agreesWhileClosed = false;
       await tap(tester, inCard(find.byType(Switch)));
-      expect(tester.widget<Switch>(inCard(find.byType(Switch))).value, isTrue);
-      expect(inCard(find.text('Edge: 2 noce z ostatnich 30 dni')), findsOneWidget);
+      expect(on(), isTrue);
+      expect(inCard(find.text(t('health.none', {'n': 30}))), findsOneWidget);
+      expect(inCard(find.text(t('health.closed.off'))), findsOneWidget);
+      await tap(tester, btn('health.closed.allow'));
+      expect(find.text(t('health.closed.denied')), findsOneWidget);
+      phone.health
+        ..agreesWhileClosed = true
+        ..records = HealthRecords(sleep: [_nightOn(today), _nightOn(addDays(today, -1))], apps: const {_edge: 'Edge'});
+      await tap(tester, btn('health.closed.allow'));
+      expect(inCard(find.text(t('health.closed.on'))), findsOneWidget);
       expect(inCard(find.text(t('health.howTo'))), findsNothing);
-      expect(inCard(find.byType(Choice<String>)), findsNothing);
-      expect(kept, hasLength(2));
-
-      phone.health.records = HealthRecords(
-        sleep: [
-          ...phone.health.records.sleep,
-          _nightOn(today, source: _watch, deep: 60),
-        ],
-        apps: const {_edge: 'Edge', _watch: 'Zegarek'},
-      );
-      await begin(tester, phone.container.read(nightsProvider).load);
-      tester.widget<Choice<String>>(inCard(find.byType(Choice<String>))).onChanged(_watch);
-      await settle(tester);
-      expect(inCard(find.text('Zegarek: 1 noc z ostatnich 30 dni')), findsOneWidget);
+      expect(inCard(find.text('2 noce · ostatnio ${momentText(_Server._at, 'Europe/Warsaw')}')), findsOneWidget);
+      expect(server.nights[_edge], hasLength(2));
 
       phone.health.fails = true;
       await begin(tester, phone.container.read(nightsProvider).load);
       expect(inCard(find.byType(Unreadable)), findsOneWidget);
+      phone.health.fails = false;
+      phone.server.online = false;
+      await tap(tester, btn('common.retry'));
+      expect(inCard(find.text(t('health.unsent'))), findsOneWidget);
+      phone.server.online = true;
+      await tap(tester, btn('common.retry'));
+      expect(inCard(find.byType(Notice)), findsNothing);
 
       await tap(tester, inCard(find.byType(Switch)));
-      expect(tester.widget<Switch>(inCard(find.byType(Switch))).value, isFalse);
+      expect((on(), phone.health.hourly), (false, false));
+      await close(tester, phone);
+    });
+
+    testWidgets('of several trackers one is the main one, and any can go', (tester) async {
+      final server = _Server();
+      final phone = await openAt(tester, '/mind', server.answers);
+      final today = phone.container.read(sessionProvider).today();
+      phone.health
+        ..allows = true
+        ..records = HealthRecords(
+          sleep: [_nightOn(today, source: _watch)],
+          apps: const {_watch: 'Zegarek'},
+        );
+      server.nights[_edge] = {today: _stored(today, asleepMin: 431)};
+      await tester.runAsync(() => phone.container.read(deviceProvider).setHealth(on: true));
+      phone.container.read(routerProvider).go('/settings');
+      await settle(tester);
+      final card = find.byType(NightsCard);
+      Finder inCard(Finder what) => find.descendant(of: card, matching: what);
+      await tester.ensureVisible(card);
+      await settle(tester);
+      // The order on the screen is that of the server.
+      double top(String name) => tester.getTopLeft(inCard(find.text(name))).dy;
+      expect(top(_edge), lessThan(top('Zegarek')));
+      expect(inCard(find.text(t('trackers.main'))), findsOneWidget);
+      expect(inCard(find.text(t('trackers.several'))), findsOneWidget);
+
+      await tap(tester, inCard(find.text(t('trackers.choose'))));
+      expect(top('Zegarek'), lessThan(top(_edge)));
+      expect(phone.container.read(nightsProvider).nightOf(today)!.tracker, _watch);
+
+      // Read on this phone, it has to be left out here as well.
+      await tap(tester, find.byTooltip(t('trackers.remove.open', {'name': 'Zegarek'})));
+      expect(find.text(t('health.removeHere')), findsOneWidget);
+      await tap(tester, find.text(t('common.cancel')));
+      expect(server.nights, hasLength(2));
+      await tap(tester, find.byTooltip(t('trackers.remove.open', {'name': 'Zegarek'})));
+      await tap(tester, find.text(t('trackers.remove.submit')));
+      expect(server.nights.keys, [_edge]);
+      expect(inCard(find.text('Zegarek')), findsNothing);
+      expect(phone.container.read(deviceProvider).healthLeftOut, {_watch});
+      expect(phone.container.read(nightsProvider).nightOf(today)!.asleepMin, 431);
+
+      // Sent by something else.
+      await tap(tester, find.byTooltip(t('trackers.remove.open', {'name': _edge})));
+      expect(find.text(t('trackers.remove.leadPhone')), findsOneWidget);
+      await tap(tester, find.text(t('trackers.remove.submit')));
+      expect(server.nights, isEmpty);
+      expect(inCard(find.text(t('trackers.title'))), findsNothing);
+      await close(tester, phone);
+    });
+
+    testWidgets('what Android asks for every hour reaches the app that is open', (tester) async {
+      final server = _Server();
+      final phone = await openAt(tester, '/', server.answers);
+      final today = phone.container.read(sessionProvider).today();
+      phone.health
+        ..allows = true
+        ..records = HealthRecords(sleep: [_nightOn(today)], apps: const {_edge: 'Edge'});
+      await tester.runAsync(() => phone.container.read(deviceProvider).setHealth(on: true));
+      expect(find.textContaining(t('nights.last')), findsNothing);
+      await begin(tester, phone.health.onHour);
+      expect(find.text('${t('nights.last')}: 7 h'), findsOneWidget);
+
+      // Logged out, nothing is read, and Android no longer asks.
+      phone.health.hourly = true;
+      await begin(tester, phone.container.read(sessionProvider).forget);
+      expect(phone.health.hourly, isFalse);
+      final reads = phone.health.reads.length;
+      await begin(tester, phone.health.onHour);
+      expect(phone.health.reads, hasLength(reads));
       await close(tester, phone);
     });
 
     testWidgets('an older Android is told plainly that it cannot', (tester) async {
-      final phone = await openAt(tester, '/mind', _serverWith({}));
+      final phone = await openAt(tester, '/mind', _Server().answers);
       phone.health.exists = false;
       phone.container.read(routerProvider).go('/settings');
       await settle(tester);
@@ -628,38 +855,107 @@ Json _stored(LocalDate date, {required int asleepMin, double? hrvMs = 64.2}) {
     'restingHr': 52.4,
     'hrvMs': hrvMs,
     'breathsPerMin': 14.06,
-    'source': _edge,
+    'tracker': _edge,
     'updatedAt': '2026-12-18T08:00:00.000Z',
   };
 }
 
 /// A server that keeps the nights and the check-ins it is sent.
-Map<String, Object?> _serverWith(Map<String, Object?> kept, {List<Json>? checkins}) {
-  final saved = checkins ?? [];
-  String dateIn(http.Request request) => request.url.pathSegments.last;
-  const start = LevelProgress(level: 1, xp: 0, intoLevel: 0, levelSpan: 100, fraction: 0);
-  return {
-    'GET /api/v1/nights': (http.Request _) => {
-      'items': [for (final date in kept.keys.toList()..sort()) kept[date]],
+class _Server {
+  /// By tracker, the main one first, and then by day.
+  final Map<String, Map<LocalDate, Json>> nights = {};
+  final Map<String, String> _names = {};
+
+  /// What the phone sent, each time.
+  final List<NightsInput> got = [];
+  final List<Json> checkins = [];
+
+  /// A tracker whose nights it does not take.
+  String? refuses;
+
+  static const _at = '2026-12-18T08:00:00.000Z';
+
+  Object _take(http.Request request) {
+    final input = NightsInput.fromJson(jsonDecode(request.body) as Json);
+    got.add(input);
+    final NightsInput(:tracker, :complete) = input;
+    if (tracker!.id == refuses) return FakeServer.problem(422, 'validation_error');
+    _names[tracker.id] = tracker.name;
+    final kept = nights.putIfAbsent(tracker.id, () => {});
+    final days = {for (final night in input.nights) night.date};
+    final gone = [
+      for (final date in kept.keys)
+        if (complete != null && date >= complete.from && date <= complete.to && !days.contains(date)) date,
+    ];
+    gone.forEach(kept.remove);
+    var saved = 0;
+    for (final night in input.nights) {
+      final next = _known(night, tracker: tracker.id).toJson();
+      if (jsonEncode(kept[night.date]) != jsonEncode(next)) saved++;
+      kept[night.date] = next;
+    }
+    return {'saved': saved, 'removed': gone.length};
+  }
+
+  Json get _trackers => {
+    'items': [
+      for (final (index, MapEntry(key: id, value: kept)) in nights.entries.indexed)
+        Tracker(
+          id: id,
+          name: _names[id] ?? id,
+          hasKey: !id.contains('.'),
+          nights: kept.length,
+          lastNight: kept.keys.lastOrNull,
+          syncedAt: _at,
+          main: index == 0,
+        ).toJson(),
+    ],
+  };
+
+  Map<String, Object?> get answers => {
+    'GET /api/v1/nights': (http.Request _) {
+      final counted = <LocalDate, Json>{};
+      for (final kept in nights.values) {
+        for (final MapEntry(key: date, value: night) in kept.entries) {
+          counted.putIfAbsent(date, () => night);
+        }
+      }
+      return {
+        'items': [for (final date in counted.keys.toList()..sort()) counted[date]],
+      };
     },
-    'PUT /api/v1/nights/*': (http.Request request) =>
-        kept[dateIn(request)] = {...jsonDecode(request.body) as Json, 'date': dateIn(request), 'updatedAt': '2026-12-18T08:00:00.000Z'},
-    'DELETE /api/v1/nights/*': (http.Request request) {
-      kept.remove(dateIn(request));
-      return {'date': dateIn(request)};
+    'PUT /api/v1/nights': _take,
+    'GET /api/v1/trackers': (http.Request _) => _trackers,
+    'PUT /api/v1/trackers/main': (http.Request request) {
+      final id = (jsonDecode(request.body) as Json)['id']! as String;
+      final rest = {...nights}..remove(id);
+      final main = nights[id]!;
+      nights
+        ..clear()
+        ..[id] = main
+        ..addAll(rest);
+      return _trackers;
     },
-    'GET /api/v1/today': (http.Request request) => Today(
-      date: request.url.queryParameters['date']!,
-      mode: DayMode.normal,
-      checkin: saved.isEmpty ? null : Checkin.fromJson({...saved.last, 'date': request.url.queryParameters['date'], 'updatedAt': '2026-12-18T08:00:00.000Z'}),
-      habits: const [],
-      progress: const Progress(
-        overall: start,
-        areas: AreaLevels(strength: start, nutrition: start, mind: start, organisation: start),
-      ),
-    ).toJson(),
+    'DELETE /api/v1/trackers/*': (http.Request request) {
+      nights.remove(request.url.pathSegments.last);
+      return {'id': request.url.pathSegments.last};
+    },
+    'GET /api/v1/today': (http.Request request) {
+      const start = LevelProgress(level: 1, xp: 0, intoLevel: 0, levelSpan: 100, fraction: 0);
+      final date = request.url.queryParameters['date']!;
+      return Today(
+        date: date,
+        mode: DayMode.normal,
+        checkin: checkins.isEmpty ? null : Checkin.fromJson({...checkins.last, 'date': date, 'updatedAt': _at}),
+        habits: const [],
+        progress: const Progress(
+          overall: start,
+          areas: AreaLevels(strength: start, nutrition: start, mind: start, organisation: start),
+        ),
+      ).toJson();
+    },
     'PUT /api/v1/checkins/*': (http.Request request) {
-      saved.add(jsonDecode(request.body) as Json);
+      checkins.add(jsonDecode(request.body) as Json);
       return <String, Object?>{};
     },
     'GET /api/v1/journal': {'items': <Object>[]},

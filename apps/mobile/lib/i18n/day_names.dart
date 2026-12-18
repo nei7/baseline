@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../domain/dates.dart';
+import 'texts.dart';
 
 /// `17 grudnia`
 String dayMonth(LocalDate date) => DateFormat.MMMMd('pl').format(toUtc(date));
@@ -31,3 +32,12 @@ String capitalised(String text) => text.isEmpty ? text : text[0].toUpperCase() +
 
 /// `17:05` in the time zone of the person.
 String clockTime(String instant, String timeZone) => DateFormat.Hm('pl').format(tz.TZDateTime.from(DateTime.parse(instant), zoneNamed(timeZone)));
+
+/// `dziś o 07:15`, `wczoraj o 22:40`, `16 grudnia o 07:15`, in the time zone of the person.
+String momentText(String instant, String timeZone, [DateTime? now]) {
+  final (day, today) = (localDateAt(DateTime.parse(instant), timeZone), localDateAt(now ?? DateTime.now(), timeZone));
+  final time = clockTime(instant, timeZone);
+  if (day == today) return t('moment.today', {'time': time});
+  if (day == addDays(today, -1)) return t('moment.yesterday', {'time': time});
+  return t('moment.day', {'day': dayMonth(day), 'time': time});
+}

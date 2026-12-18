@@ -63,11 +63,19 @@ class _Strap implements HealthStore {
   bool _allowed = false;
 
   @override
+  void start(Future<void> Function() onHour) {}
+  @override
   Future<bool> available() async => true;
   @override
   Future<bool> allowed() async => _allowed;
   @override
   Future<bool> ask() async => _allowed = true;
+  @override
+  Future<bool?> allowedWhileClosed() async => _allowed;
+  @override
+  Future<bool> askWhileClosed() async => _allowed;
+  @override
+  Future<void> syncHourly({required bool on}) async {}
   @override
   Future<void> openSettings() async {}
   @override
@@ -279,19 +287,15 @@ void main() {
     final row = find.text(t('health.here'));
     await tester.scrollUntilVisible(row, 400, scrollable: find.byType(Scrollable).hitTestable().first);
     await _tap(tester, row);
-    await _until(tester, find.text(t('health.found', {'app': 'Edge', 'days': 30}, 1)));
-
-    // The screen knows the night before the server does.
+    // The card lists what the server knows, so the night is there already.
+    await _until(tester, find.textContaining(t('trackers.nights', const {}, 1)));
+    expect(find.text('Edge'), findsOneWidget);
     Future<List<Night>> saved() async => (await ala.api.listNights(from: today, to: today)).items;
-    final end = DateTime.now().add(const Duration(seconds: 20));
-    while ((await saved()).isEmpty && DateTime.now().isBefore(end)) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
     final night = (await saved()).single;
     expect((night.asleepMin, night.deepMin, night.remMin, night.lightMin), (420, 80, 90, 250));
-    expect((night.restingHr, night.hrvMs, night.breathsPerMin, night.source), (52, 64.2, 14.1, 'test.strap'));
+    expect((night.restingHr, night.hrvMs, night.breathsPerMin, night.tracker), (52, 64.2, 14.1, 'test.strap'));
 
-    // Read again after the app is opened anew, it is the same night, and the server is not told twice.
+    // Sent again after the app is opened anew, it is the same night and nothing changes.
     await _kill(tester);
     await _open(tester, secrets, health: strap);
     await _until(tester, find.text('${t('nights.last')}: 7 h'));

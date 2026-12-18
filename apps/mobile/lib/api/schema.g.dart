@@ -1649,9 +1649,10 @@ final class NightList {
 }
 
 final class Night {
-  const Night({required this.date, required this.startedAt, required this.endedAt, required this.asleepMin, required this.deepMin, required this.remMin, required this.lightMin, required this.restingHr, required this.hrvMs, required this.breathsPerMin, required this.source, required this.updatedAt});
-  factory Night.fromJson(Json json) => Night(date: json['date'] as String, startedAt: json['startedAt'] as String, endedAt: json['endedAt'] as String, asleepMin: (json['asleepMin'] as num).toInt(), deepMin: json['deepMin'] == null ? null : (json['deepMin'] as num).toInt(), remMin: json['remMin'] == null ? null : (json['remMin'] as num).toInt(), lightMin: json['lightMin'] == null ? null : (json['lightMin'] as num).toInt(), restingHr: json['restingHr'] == null ? null : (json['restingHr'] as num).toDouble(), hrvMs: json['hrvMs'] == null ? null : (json['hrvMs'] as num).toDouble(), breathsPerMin: json['breathsPerMin'] == null ? null : (json['breathsPerMin'] as num).toDouble(), source: json['source'] as String, updatedAt: json['updatedAt'] as String);
+  const Night({required this.date, required this.tracker, required this.startedAt, required this.endedAt, required this.asleepMin, required this.deepMin, required this.remMin, required this.lightMin, required this.restingHr, required this.hrvMs, required this.breathsPerMin, required this.updatedAt});
+  factory Night.fromJson(Json json) => Night(date: json['date'] as String, tracker: json['tracker'] as String, startedAt: json['startedAt'] as String, endedAt: json['endedAt'] as String, asleepMin: (json['asleepMin'] as num).toInt(), deepMin: json['deepMin'] == null ? null : (json['deepMin'] as num).toInt(), remMin: json['remMin'] == null ? null : (json['remMin'] as num).toInt(), lightMin: json['lightMin'] == null ? null : (json['lightMin'] as num).toInt(), restingHr: json['restingHr'] == null ? null : (json['restingHr'] as num).toDouble(), hrvMs: json['hrvMs'] == null ? null : (json['hrvMs'] as num).toDouble(), breathsPerMin: json['breathsPerMin'] == null ? null : (json['breathsPerMin'] as num).toDouble(), updatedAt: json['updatedAt'] as String);
   final String date;
+  final String tracker;
   final String startedAt;
   final String endedAt;
   final int asleepMin;
@@ -1661,25 +1662,52 @@ final class Night {
   final double? restingHr;
   final double? hrvMs;
   final double? breathsPerMin;
-  final String source;
   final String updatedAt;
-  Json toJson() => {'date': date, 'startedAt': startedAt, 'endedAt': endedAt, 'asleepMin': asleepMin, 'deepMin': deepMin, 'remMin': remMin, 'lightMin': lightMin, 'restingHr': restingHr == null ? null : _number(restingHr!), 'hrvMs': hrvMs == null ? null : _number(hrvMs!), 'breathsPerMin': breathsPerMin == null ? null : _number(breathsPerMin!), 'source': source, 'updatedAt': updatedAt};
-  Night copyWith({String? date, String? startedAt, String? endedAt, int? asleepMin, Object? deepMin = _keep, Object? remMin = _keep, Object? lightMin = _keep, Object? restingHr = _keep, Object? hrvMs = _keep, Object? breathsPerMin = _keep, String? source, String? updatedAt}) => Night(date: date ?? this.date, startedAt: startedAt ?? this.startedAt, endedAt: endedAt ?? this.endedAt, asleepMin: asleepMin ?? this.asleepMin, deepMin: identical(deepMin, _keep) ? this.deepMin : deepMin as int?, remMin: identical(remMin, _keep) ? this.remMin : remMin as int?, lightMin: identical(lightMin, _keep) ? this.lightMin : lightMin as int?, restingHr: identical(restingHr, _keep) ? this.restingHr : (restingHr as num?)?.toDouble(), hrvMs: identical(hrvMs, _keep) ? this.hrvMs : (hrvMs as num?)?.toDouble(), breathsPerMin: identical(breathsPerMin, _keep) ? this.breathsPerMin : (breathsPerMin as num?)?.toDouble(), source: source ?? this.source, updatedAt: updatedAt ?? this.updatedAt);
+  Json toJson() => {'date': date, 'tracker': tracker, 'startedAt': startedAt, 'endedAt': endedAt, 'asleepMin': asleepMin, 'deepMin': deepMin, 'remMin': remMin, 'lightMin': lightMin, 'restingHr': restingHr == null ? null : _number(restingHr!), 'hrvMs': hrvMs == null ? null : _number(hrvMs!), 'breathsPerMin': breathsPerMin == null ? null : _number(breathsPerMin!), 'updatedAt': updatedAt};
+  Night copyWith({String? date, String? tracker, String? startedAt, String? endedAt, int? asleepMin, Object? deepMin = _keep, Object? remMin = _keep, Object? lightMin = _keep, Object? restingHr = _keep, Object? hrvMs = _keep, Object? breathsPerMin = _keep, String? updatedAt}) => Night(date: date ?? this.date, tracker: tracker ?? this.tracker, startedAt: startedAt ?? this.startedAt, endedAt: endedAt ?? this.endedAt, asleepMin: asleepMin ?? this.asleepMin, deepMin: identical(deepMin, _keep) ? this.deepMin : deepMin as int?, remMin: identical(remMin, _keep) ? this.remMin : remMin as int?, lightMin: identical(lightMin, _keep) ? this.lightMin : lightMin as int?, restingHr: identical(restingHr, _keep) ? this.restingHr : (restingHr as num?)?.toDouble(), hrvMs: identical(hrvMs, _keep) ? this.hrvMs : (hrvMs as num?)?.toDouble(), breathsPerMin: identical(breathsPerMin, _keep) ? this.breathsPerMin : (breathsPerMin as num?)?.toDouble(), updatedAt: updatedAt ?? this.updatedAt);
 }
 
-final class NightSaved {
-  const NightSaved({required this.night, required this.xpGained, required this.progress});
-  factory NightSaved.fromJson(Json json) => NightSaved(night: Night.fromJson(json['night'] as Json), xpGained: (json['xpGained'] as num).toInt(), progress: Progress.fromJson(json['progress'] as Json));
-  final Night night;
-  final int xpGained;
-  final Progress progress;
-  Json toJson() => {'night': night.toJson(), 'xpGained': xpGained, 'progress': progress.toJson()};
-  NightSaved copyWith({Night? night, int? xpGained, Progress? progress}) => NightSaved(night: night ?? this.night, xpGained: xpGained ?? this.xpGained, progress: progress ?? this.progress);
+final class NightsSaved {
+  const NightsSaved({required this.saved, required this.removed});
+  factory NightsSaved.fromJson(Json json) => NightsSaved(saved: (json['saved'] as num).toInt(), removed: (json['removed'] as num).toInt());
+  final int saved;
+  final int removed;
+  Json toJson() => {'saved': saved, 'removed': removed};
+  NightsSaved copyWith({int? saved, int? removed}) => NightsSaved(saved: saved ?? this.saved, removed: removed ?? this.removed);
+}
+
+final class NightsInput {
+  const NightsInput({this.tracker, this.complete, required this.nights});
+  factory NightsInput.fromJson(Json json) => NightsInput(tracker: json['tracker'] == null ? null : TrackerInput.fromJson(json['tracker'] as Json), complete: json['complete'] == null ? null : DaySpan.fromJson(json['complete'] as Json), nights: [for (final item in json['nights'] as List) NightInput.fromJson(item as Json)]);
+  final TrackerInput? tracker;
+  final DaySpan? complete;
+  final List<NightInput> nights;
+  Json toJson() => {if (tracker != null) 'tracker': tracker == null ? null : tracker!.toJson(), if (complete != null) 'complete': complete == null ? null : complete!.toJson(), 'nights': [for (final item in nights) item.toJson()]};
+  NightsInput copyWith({Object? tracker = _keep, Object? complete = _keep, List<NightInput>? nights}) => NightsInput(tracker: identical(tracker, _keep) ? this.tracker : tracker as TrackerInput?, complete: identical(complete, _keep) ? this.complete : complete as DaySpan?, nights: nights ?? this.nights);
+}
+
+final class DaySpan {
+  const DaySpan({required this.from, required this.to});
+  factory DaySpan.fromJson(Json json) => DaySpan(from: json['from'] as String, to: json['to'] as String);
+  final String from;
+  final String to;
+  Json toJson() => {'from': from, 'to': to};
+  DaySpan copyWith({String? from, String? to}) => DaySpan(from: from ?? this.from, to: to ?? this.to);
+}
+
+final class TrackerInput {
+  const TrackerInput({required this.id, required this.name});
+  factory TrackerInput.fromJson(Json json) => TrackerInput(id: json['id'] as String, name: json['name'] as String);
+  final String id;
+  final String name;
+  Json toJson() => {'id': id, 'name': name};
+  TrackerInput copyWith({String? id, String? name}) => TrackerInput(id: id ?? this.id, name: name ?? this.name);
 }
 
 final class NightInput {
-  const NightInput({required this.startedAt, required this.endedAt, required this.asleepMin, required this.deepMin, required this.remMin, required this.lightMin, required this.restingHr, required this.hrvMs, required this.breathsPerMin, required this.source});
-  factory NightInput.fromJson(Json json) => NightInput(startedAt: json['startedAt'] as String, endedAt: json['endedAt'] as String, asleepMin: (json['asleepMin'] as num).toInt(), deepMin: json['deepMin'] == null ? null : (json['deepMin'] as num).toInt(), remMin: json['remMin'] == null ? null : (json['remMin'] as num).toInt(), lightMin: json['lightMin'] == null ? null : (json['lightMin'] as num).toInt(), restingHr: json['restingHr'] == null ? null : (json['restingHr'] as num).toDouble(), hrvMs: json['hrvMs'] == null ? null : (json['hrvMs'] as num).toDouble(), breathsPerMin: json['breathsPerMin'] == null ? null : (json['breathsPerMin'] as num).toDouble(), source: json['source'] as String);
+  const NightInput({required this.date, required this.startedAt, required this.endedAt, required this.asleepMin, this.deepMin, this.remMin, this.lightMin, this.restingHr, this.hrvMs, this.breathsPerMin});
+  factory NightInput.fromJson(Json json) => NightInput(date: json['date'] as String, startedAt: json['startedAt'] as String, endedAt: json['endedAt'] as String, asleepMin: (json['asleepMin'] as num).toInt(), deepMin: json['deepMin'] == null ? null : (json['deepMin'] as num).toInt(), remMin: json['remMin'] == null ? null : (json['remMin'] as num).toInt(), lightMin: json['lightMin'] == null ? null : (json['lightMin'] as num).toInt(), restingHr: json['restingHr'] == null ? null : (json['restingHr'] as num).toDouble(), hrvMs: json['hrvMs'] == null ? null : (json['hrvMs'] as num).toDouble(), breathsPerMin: json['breathsPerMin'] == null ? null : (json['breathsPerMin'] as num).toDouble());
+  final String date;
   final String startedAt;
   final String endedAt;
   final int asleepMin;
@@ -1689,17 +1717,55 @@ final class NightInput {
   final double? restingHr;
   final double? hrvMs;
   final double? breathsPerMin;
-  final String source;
-  Json toJson() => {'startedAt': startedAt, 'endedAt': endedAt, 'asleepMin': asleepMin, 'deepMin': deepMin, 'remMin': remMin, 'lightMin': lightMin, 'restingHr': restingHr == null ? null : _number(restingHr!), 'hrvMs': hrvMs == null ? null : _number(hrvMs!), 'breathsPerMin': breathsPerMin == null ? null : _number(breathsPerMin!), 'source': source};
-  NightInput copyWith({String? startedAt, String? endedAt, int? asleepMin, Object? deepMin = _keep, Object? remMin = _keep, Object? lightMin = _keep, Object? restingHr = _keep, Object? hrvMs = _keep, Object? breathsPerMin = _keep, String? source}) => NightInput(startedAt: startedAt ?? this.startedAt, endedAt: endedAt ?? this.endedAt, asleepMin: asleepMin ?? this.asleepMin, deepMin: identical(deepMin, _keep) ? this.deepMin : deepMin as int?, remMin: identical(remMin, _keep) ? this.remMin : remMin as int?, lightMin: identical(lightMin, _keep) ? this.lightMin : lightMin as int?, restingHr: identical(restingHr, _keep) ? this.restingHr : (restingHr as num?)?.toDouble(), hrvMs: identical(hrvMs, _keep) ? this.hrvMs : (hrvMs as num?)?.toDouble(), breathsPerMin: identical(breathsPerMin, _keep) ? this.breathsPerMin : (breathsPerMin as num?)?.toDouble(), source: source ?? this.source);
+  Json toJson() => {'date': date, 'startedAt': startedAt, 'endedAt': endedAt, 'asleepMin': asleepMin, if (deepMin != null) 'deepMin': deepMin, if (remMin != null) 'remMin': remMin, if (lightMin != null) 'lightMin': lightMin, if (restingHr != null) 'restingHr': restingHr == null ? null : _number(restingHr!), if (hrvMs != null) 'hrvMs': hrvMs == null ? null : _number(hrvMs!), if (breathsPerMin != null) 'breathsPerMin': breathsPerMin == null ? null : _number(breathsPerMin!)};
+  NightInput copyWith({String? date, String? startedAt, String? endedAt, int? asleepMin, Object? deepMin = _keep, Object? remMin = _keep, Object? lightMin = _keep, Object? restingHr = _keep, Object? hrvMs = _keep, Object? breathsPerMin = _keep}) => NightInput(date: date ?? this.date, startedAt: startedAt ?? this.startedAt, endedAt: endedAt ?? this.endedAt, asleepMin: asleepMin ?? this.asleepMin, deepMin: identical(deepMin, _keep) ? this.deepMin : deepMin as int?, remMin: identical(remMin, _keep) ? this.remMin : remMin as int?, lightMin: identical(lightMin, _keep) ? this.lightMin : lightMin as int?, restingHr: identical(restingHr, _keep) ? this.restingHr : (restingHr as num?)?.toDouble(), hrvMs: identical(hrvMs, _keep) ? this.hrvMs : (hrvMs as num?)?.toDouble(), breathsPerMin: identical(breathsPerMin, _keep) ? this.breathsPerMin : (breathsPerMin as num?)?.toDouble());
 }
 
-final class NightRemoved {
-  const NightRemoved({required this.date});
-  factory NightRemoved.fromJson(Json json) => NightRemoved(date: json['date'] as String);
-  final String date;
-  Json toJson() => {'date': date};
-  NightRemoved copyWith({String? date}) => NightRemoved(date: date ?? this.date);
+final class TrackerList {
+  const TrackerList({required this.items});
+  factory TrackerList.fromJson(Json json) => TrackerList(items: [for (final item in json['items'] as List) Tracker.fromJson(item as Json)]);
+  final List<Tracker> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  TrackerList copyWith({List<Tracker>? items}) => TrackerList(items: items ?? this.items);
+}
+
+final class Tracker {
+  const Tracker({required this.id, required this.name, required this.hasKey, required this.nights, required this.lastNight, required this.syncedAt, required this.main});
+  factory Tracker.fromJson(Json json) => Tracker(id: json['id'] as String, name: json['name'] as String, hasKey: json['hasKey'] as bool, nights: (json['nights'] as num).toInt(), lastNight: json['lastNight'] == null ? null : json['lastNight'] as String, syncedAt: json['syncedAt'] == null ? null : json['syncedAt'] as String, main: json['main'] as bool);
+  final String id;
+  final String name;
+  final bool hasKey;
+  final int nights;
+  final String? lastNight;
+  final String? syncedAt;
+  final bool main;
+  Json toJson() => {'id': id, 'name': name, 'hasKey': hasKey, 'nights': nights, 'lastNight': lastNight, 'syncedAt': syncedAt, 'main': main};
+  Tracker copyWith({String? id, String? name, bool? hasKey, int? nights, Object? lastNight = _keep, Object? syncedAt = _keep, bool? main}) => Tracker(id: id ?? this.id, name: name ?? this.name, hasKey: hasKey ?? this.hasKey, nights: nights ?? this.nights, lastNight: identical(lastNight, _keep) ? this.lastNight : lastNight as String?, syncedAt: identical(syncedAt, _keep) ? this.syncedAt : syncedAt as String?, main: main ?? this.main);
+}
+
+final class TrackerKey {
+  const TrackerKey({required this.tracker, required this.key});
+  factory TrackerKey.fromJson(Json json) => TrackerKey(tracker: Tracker.fromJson(json['tracker'] as Json), key: json['key'] as String);
+  final Tracker tracker;
+  final String key;
+  Json toJson() => {'tracker': tracker.toJson(), 'key': key};
+  TrackerKey copyWith({Tracker? tracker, String? key}) => TrackerKey(tracker: tracker ?? this.tracker, key: key ?? this.key);
+}
+
+final class TrackerChoice {
+  const TrackerChoice({required this.id});
+  factory TrackerChoice.fromJson(Json json) => TrackerChoice(id: json['id'] as String);
+  final String id;
+  Json toJson() => {'id': id};
+  TrackerChoice copyWith({String? id}) => TrackerChoice(id: id ?? this.id);
+}
+
+final class TrackerRemoved {
+  const TrackerRemoved({required this.id});
+  factory TrackerRemoved.fromJson(Json json) => TrackerRemoved(id: json['id'] as String);
+  final String id;
+  Json toJson() => {'id': id};
+  TrackerRemoved copyWith({String? id}) => TrackerRemoved(id: id ?? this.id);
 }
 
 final class JournalEntryList {
@@ -2679,8 +2745,12 @@ abstract final class ApiPath {
   static String putMeasurement({required MeasurementMetric metric, required String date}) => '/api/v1/measurements/${metric.wire}/${_segment(date)}';
   static String deleteMeasurement({required MeasurementMetric metric, required String date}) => '/api/v1/measurements/${metric.wire}/${_segment(date)}';
   static String listNights({required String from, required String to}) => _withQuery('/api/v1/nights', {'from': from, 'to': to});
-  static String putNight({required String date}) => '/api/v1/nights/${_segment(date)}';
-  static String deleteNight({required String date}) => '/api/v1/nights/${_segment(date)}';
+  static String syncNights() => '/api/v1/nights';
+  static String listTrackers() => '/api/v1/trackers';
+  static String addTracker() => '/api/v1/trackers';
+  static String renewTrackerKey({required String id}) => '/api/v1/trackers/${_segment(id)}/key';
+  static String chooseTracker() => '/api/v1/trackers/main';
+  static String removeTracker({required String id}) => '/api/v1/trackers/${_segment(id)}';
   static String listJournal({required String from, required String to}) => _withQuery('/api/v1/journal', {'from': from, 'to': to});
   static String getJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
   static String putJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
@@ -2818,10 +2888,18 @@ abstract class ApiCalls {
   Future<MeasurementRemoved> deleteMeasurement({required MeasurementMetric metric, required String date}) async => MeasurementRemoved.fromJson(await send('DELETE', ApiPath.deleteMeasurement(metric: metric, date: date)) as Json);
   /// The nights that ended between two days, in order of day.
   Future<NightList> listNights({required String from, required String to}) async => NightList.fromJson(await send('GET', ApiPath.listNights(from: from, to: to)) as Json);
-  /// Record the night that ended on a day; sending it again replaces it.
-  Future<NightSaved> putNight({required String date, required NightInput body}) async => NightSaved.fromJson(await send('PUT', ApiPath.putNight(date: date), body.toJson()) as Json);
-  /// Take back the night of a day; answers the same whether or not there was one.
-  Future<NightRemoved> deleteNight({required String date}) async => NightRemoved.fromJson(await send('DELETE', ApiPath.deleteNight(date: date)) as Json);
+  /// Send the nights a tracker measured.
+  Future<NightsSaved> syncNights({required NightsInput body}) async => NightsSaved.fromJson(await send('PUT', ApiPath.syncNights(), body.toJson()) as Json);
+  /// What measures the nights of the person, the main tracker first.
+  Future<TrackerList> listTrackers() async => TrackerList.fromJson(await send('GET', ApiPath.listTrackers()) as Json);
+  /// Add a tracker that sends its nights by itself; the key is in this answer only.
+  Future<TrackerKey> addTracker({required TrackerInput body}) async => TrackerKey.fromJson(await send('POST', ApiPath.addTracker(), body.toJson()) as Json);
+  /// Give a tracker a new key; the one before it stops working, and the nights stay.
+  Future<TrackerKey> renewTrackerKey({required String id}) async => TrackerKey.fromJson(await send('POST', ApiPath.renewTrackerKey(id: id)) as Json);
+  /// Say which tracker counts on a day measured by several.
+  Future<TrackerList> chooseTracker({required TrackerChoice body}) async => TrackerList.fromJson(await send('PUT', ApiPath.chooseTracker(), body.toJson()) as Json);
+  /// Remove a tracker with its nights and its key; answers the same whether or not there was one.
+  Future<TrackerRemoved> removeTracker({required String id}) async => TrackerRemoved.fromJson(await send('DELETE', ApiPath.removeTracker(id: id)) as Json);
   /// Journal entries between two days, newest first.
   Future<JournalEntryList> listJournal({required String from, required String to}) async => JournalEntryList.fromJson(await send('GET', ApiPath.listJournal(from: from, to: to)) as Json);
   /// One journal entry.

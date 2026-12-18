@@ -1,7 +1,7 @@
-/// Nights measured by a strap or a watch. The first half is the same as
+/// Nights measured by straps and watches. The first half is the same as
 /// packages/shared/src/domain/nights.ts and apps/web/app/utils/nights.ts. The second half is only
-/// here, because only the phone reads what a strap left: which records make a night, which day the
-/// night belongs to, and what the server does not know yet.
+/// here, because only the phone reads what their apps left on it: which records make a night, which
+/// day the night belongs to, and what the server is told of them.
 library;
 
 import '../api/schema.g.dart';
@@ -26,8 +26,8 @@ double sleepHoursOf(int asleepMin) => jsRound(asleepMin / 6) / 10;
 
 typedef UsualRange = ({double low, double high});
 
-/// One number of a night: the day it belongs to, and the app that measured it.
-typedef NightValue = ({LocalDate date, String source, double? value});
+/// One number of a night: the day it belongs to, and the tracker that measured it.
+typedef NightValue = ({LocalDate date, String tracker, double? value});
 
 double _quantile(List<double> sorted, double share) {
   final position = (sorted.length - 1) * share;
@@ -38,13 +38,13 @@ double _quantile(List<double> sorted, double share) {
 }
 
 /// Between which values most nights lay (eight in ten) in the four weeks before [date], of those
-/// [source] measured: every device measures in its own way, and the difference would pass for a
+/// [tracker] measured: every device measures in its own way, and the difference would pass for a
 /// change in the person. null when there are too few nights to call anything usual.
-UsualRange? usualRange(Iterable<NightValue> nights, {required LocalDate date, required String source}) {
+UsualRange? usualRange(Iterable<NightValue> nights, {required LocalDate date, required String tracker}) {
   final from = addDays(date, -usualWindowDays);
   final values = [
     for (final night in nights)
-      if (night.source == source && night.date >= from && night.date < date) ?night.value,
+      if (night.tracker == tracker && night.date >= from && night.date < date) ?night.value,
   ]..sort();
   return values.length < usualMinNights ? null : (low: _quantile(values, 0.1), high: _quantile(values, 0.9));
 }
@@ -61,8 +61,11 @@ double? nightValue(Night night, NightMetric metric) => switch (metric) {
 };
 
 /// What was usual for the person before a night, by one of its numbers.
-UsualRange? usualOf(Iterable<Night> nights, Night night, NightMetric metric) =>
-    usualRange([for (final item in nights) (date: item.date, source: item.source, value: nightValue(item, metric))], date: night.date, source: night.source);
+UsualRange? usualOf(Iterable<Night> nights, Night night, NightMetric metric) => usualRange(
+  [for (final item in nights) (date: item.date, tracker: item.tracker, value: nightValue(item, metric))],
+  date: night.date,
+  tracker: night.tracker,
+);
 
 int nightDigits(NightMetric metric) => metric == NightMetric.breaths ? 1 : 0;
 String nightUnit(NightMetric metric) => switch (metric) {
@@ -86,7 +89,7 @@ String usualText(NightMetric metric, UsualRange range) {
 
 String _unbroken(String text) => text.replaceAll(' ', '\u00A0');
 
-// ---- what a strap left on the phone -------------------------------------------------------------
+// ---- what straps and watches left on the phone ---------------------------------------------------
 
 /// In the order of the numbers Health Connect gives them (SleepSessionRecord.StageType).
 enum SleepStage { unknown, awake, sleeping, outOfBed, light, deep, rem, awakeInBed }
@@ -194,6 +197,7 @@ NightInput _nightOf(List<SleepSession> sleep, LocalDate date, HealthRecords reco
   Iterable<Sample> during(List<Sample> samples) => samples.where((sample) => sample.source == source && !sample.at.isBefore(start) && !sample.at.isAfter(end));
   final resting = during(records.restingHr);
   return NightInput(
+    date: date,
     startedAt: start.toUtc().toIso8601String(),
     endedAt: end.toUtc().toIso8601String(),
     asleepMin: _minutes(asleep),
@@ -207,7 +211,6 @@ NightInput _nightOf(List<SleepSession> sleep, LocalDate date, HealthRecords reco
     ),
     hrvMs: _mean(during(records.hrv), hrvRange),
     breathsPerMin: _mean(during(records.breaths), breathsRange),
-    source: source,
   );
 }
 
@@ -222,79 +225,68 @@ double? _mean(Iterable<Sample> samples, (double, double) range) {
   return values.isEmpty ? null : jsRound(values.reduce((a, b) => a + b) / values.length * 10) / 10;
 }
 
-/// The apps that left nights here, the one with the most of them first.
-List<String> nightSources(HealthRecords records) {
-  final counts = {
-    for (final source in {for (final session in records.sleep) session.source})
+/// How much a night says: a strap that also measured the heart knows more of it than a phone that
+/// guessed from lying still.
+int _detail(NightInput night) => 1 + [night.deepMin, night.restingHr, night.hrvMs, night.breathsPerMin].nonNulls.length;
+
+/// The longest id and name the server takes.
+const _longestId = 200;
+const _longestName = 120;
+
+/// What the server is told: the nights of every app that left some here, except those [leftOut].
+/// The app that measured the most comes first, because until the person says otherwise the server
+/// takes the first one it hears of for the main one.
+List<NightsInput> nightsToSend(HealthRecords records, {Set<String> leftOut = const {}}) {
+  final apps = <String, List<NightInput>>{
+    for (final app in {for (final session in records.sleep) session.source})
       // Without the name of its app a night could not be told apart from another's.
-      if (source.isNotEmpty) source: nightsFrom(records, source).length,
-  };
-  final apps = counts.keys.where((source) => counts[source]! > 0);
-  return sortedBy(apps, (a, b) => counts[a] == counts[b] ? a.compareTo(b) : counts[b]!.compareTo(counts[a]!));
+      if (app.isNotEmpty && app.length <= _longestId && !leftOut.contains(app)) app: nightsFrom(records, app).values.toList(),
+  }..removeWhere((_, nights) => nights.isEmpty);
+  int detail(String app) => apps[app]!.fold(0, (sum, night) => sum + _detail(night));
+  return [
+    for (final app in sortedBy(apps.keys, (a, b) => detail(a) == detail(b) ? a.compareTo(b) : detail(b).compareTo(detail(a))))
+      NightsInput(
+        tracker: TrackerInput(id: app, name: _nameOf(records.apps[app], app)),
+        // A phone sees only the last weeks, and an old one no longer gets any nights: what the server
+        // has from before the first of these and from after the last is none of its business.
+        complete: DaySpan(from: apps[app]!.first.date, to: apps[app]!.last.date),
+        nights: apps[app]!,
+      ),
+  ];
 }
 
-/// What the server has to be told, so that it knows the same nights as this phone.
-typedef NightChanges = ({Map<LocalDate, NightInput> save, List<LocalDate> remove});
-
-/// [known] are the nights of the server, [measured] those found on the phone, all of one app. A
-/// phone sees only the last weeks, so an older night is never taken back; one between the nights it
-/// sees is, when the same app no longer has it.
-NightChanges nightChanges(List<Night> known, Map<LocalDate, NightInput> measured) {
-  if (measured.isEmpty) return (save: const {}, remove: const []);
-  final byDate = {for (final night in known) night.date: night};
-  final (oldest, source) = (measured.keys.reduce((a, b) => a < b ? a : b), measured.values.first.source);
-  return (
-    save: {
-      for (final MapEntry(key: date, value: night) in measured.entries)
-        if (_complete(night, byDate[date]) case final whole when !_same(byDate[date], whole)) date: whole,
-    },
-    remove: [
-      for (final night in known)
-        if (night.source == source && night.date > oldest && !measured.containsKey(night.date)) night.date,
-    ],
-  );
+/// What the app is called, or its package when it is gone from the phone and nobody knows.
+String _nameOf(String? label, String app) {
+  final name = label == null || label.trim().isEmpty ? app : label.trim();
+  return name.length <= _longestName ? name : name.substring(0, _longestName);
 }
 
-/// A number this phone does not have was not wrong because of that: Android may have been told to
-/// hide it since. What the server knows of the same night from the same app stays.
-NightInput _complete(NightInput night, Night? known) => known == null || known.source != night.source
-    ? night
-    : night.copyWith(
-        restingHr: night.restingHr ?? known.restingHr,
-        hrvMs: night.hrvMs ?? known.hrvMs,
-        breathsPerMin: night.breathsPerMin ?? known.breathsPerMin,
+/// The nights to show while the server cannot be asked: [known] is what it said last, [measured]
+/// what is on this phone. As on the server, of a day measured by several trackers the night of the
+/// first in [order] counts; trackers it has not heard of come last.
+List<Night> withMeasured(List<Night> known, List<NightsInput> measured, List<String> order) {
+  int place(String tracker) => order.contains(tracker) ? order.indexOf(tracker) : order.length;
+  final shown = {for (final night in known) night.date: night};
+  for (final NightsInput(:tracker, :nights) in measured) {
+    final id = tracker!.id;
+    for (final night in nights) {
+      final before = shown[night.date]?.tracker;
+      if (before != null && before != id && place(before) <= place(id)) continue;
+      shown[night.date] = Night(
+        date: night.date,
+        tracker: id,
+        startedAt: night.startedAt,
+        endedAt: night.endedAt,
+        asleepMin: night.asleepMin,
+        deepMin: night.deepMin,
+        remMin: night.remMin,
+        lightMin: night.lightMin,
+        restingHr: night.restingHr,
+        hrvMs: night.hrvMs,
+        breathsPerMin: night.breathsPerMin,
+        updatedAt: night.endedAt,
       );
-
-bool _same(Night? known, NightInput night) =>
-    known != null &&
-    DateTime.parse(known.startedAt).isAtSameMomentAs(DateTime.parse(night.startedAt)) &&
-    DateTime.parse(known.endedAt).isAtSameMomentAs(DateTime.parse(night.endedAt)) &&
-    known.asleepMin == night.asleepMin &&
-    known.deepMin == night.deepMin &&
-    known.remMin == night.remMin &&
-    known.lightMin == night.lightMin &&
-    known.restingHr == night.restingHr &&
-    known.hrvMs == night.hrvMs &&
-    known.breathsPerMin == night.breathsPerMin &&
-    known.source == night.source;
-
-/// The nights of the server with the changes already in them, in order of day.
-List<Night> withChanges(List<Night> known, NightChanges changes, String updatedAt) => sortedBy([
-  for (final night in known)
-    if (!changes.save.containsKey(night.date) && !changes.remove.contains(night.date)) night,
-  for (final MapEntry(key: date, value: night) in changes.save.entries)
-    Night(
-      date: date,
-      startedAt: night.startedAt,
-      endedAt: night.endedAt,
-      asleepMin: night.asleepMin,
-      deepMin: night.deepMin,
-      remMin: night.remMin,
-      lightMin: night.lightMin,
-      restingHr: night.restingHr,
-      hrvMs: night.hrvMs,
-      breathsPerMin: night.breathsPerMin,
-      source: night.source,
-      updatedAt: updatedAt,
-    ),
-], (a, b) => a.date.compareTo(b.date));
+    }
+  }
+  return sortedBy(shown.values, (a, b) => a.date.compareTo(b.date));
+}

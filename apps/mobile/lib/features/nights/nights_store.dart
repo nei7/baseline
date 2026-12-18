@@ -10,20 +10,17 @@ import '../../app/providers.dart';
 import '../../domain/dates.dart';
 import '../../domain/nights.dart';
 import '../today/today_store.dart';
+import 'night_sync.dart';
 
 final nightsProvider = personalStore(NightsStore.new);
 
 /// How far back the nights on the screen go, the same as in the browser.
 const _daysShown = 60;
 
-/// How far back the phone is read. Android shows an app nothing from more than 30 days before it
-/// was first allowed to look.
-const daysRead = 30;
-
-/// Nights measured by a strap or a watch. Its app leaves them in Health Connect on this phone. Here
-/// they are read, the server is told of those it does not know yet, and what the server has is
-/// shown, also when it came from another phone. No copy is kept: without a connection there are
-/// the nights in Health Connect itself.
+/// Nights measured by straps and watches. Their apps leave them in Health Connect on this phone.
+/// Here they are read and passed on to the server, and what the server has is shown, also when it
+/// came from elsewhere. No copy is kept: without a connection there are the nights in Health
+/// Connect itself.
 class NightsStore extends PersonalStore {
   NightsStore(super.ref) : _ref = ref, _health = ref.read(healthProvider), _device = ref.read(deviceProvider);
 
@@ -33,6 +30,9 @@ class NightsStore extends PersonalStore {
 
   /// Oldest first.
   List<Night> nights = const [];
+
+  /// What measures them, the main one first.
+  List<Tracker> trackers = const [];
   bool loaded = false;
   String? errorKey;
 
@@ -42,20 +42,30 @@ class NightsStore extends PersonalStore {
   /// Whether it does: the person wants it here, and Android lets the app.
   bool here = false;
 
+  /// Whether it does so while the app is closed too. null when this Android cannot do that.
+  bool? whileClosed;
+
   /// Whether Android failed to hand over what it has.
   bool unreadable = false;
 
-  /// The apps that left nights on this phone, with their names, and the one they are taken from.
-  Map<String, String> sources = const {};
-  String? source;
+  /// What the apps on this phone measured in the last [daysRead] days.
+  List<NightsInput> measured = const [];
 
-  /// How many nights that one left in the last [daysRead] days.
-  int found = 0;
+  /// Why the server did not get it, when it did not.
+  String? unsentKey;
 
   Future<void>? _loading;
 
   /// The night that ended on a day, when there is one.
   Night? nightOf(LocalDate date) => nights.where((night) => night.date == date).firstOrNull;
+
+  Tracker? trackerOf(Night night) => trackers.where((tracker) => tracker.id == night.tracker).firstOrNull;
+
+  /// When the server last heard of any of them.
+  String? get syncedAt => ([...trackers.map((tracker) => tracker.syncedAt).nonNulls]..sort()).lastOrNull;
+
+  /// Whether its nights are read on this phone, or sent by something else.
+  bool readsHere(Tracker tracker) => measured.any((nights) => nights.tracker?.id == tracker.id);
 
   /// Two screens may ask at once; they wait for the same answer.
   Future<void> load() => _loading ??= _load().whenComplete(() => _loading = null);
@@ -68,77 +78,66 @@ class NightsStore extends PersonalStore {
 
   Future<void> _load() async {
     errorKey = null;
-    final measured = await _measured();
+    await _measure();
     if (isGone) return;
-    changed();
-    try {
-      await sendFirst();
-      final today = currentDate;
-      // The person may have woken up before the hour their day begins at, or further east.
-      final known = (await api.listNights(from: addDays(today, -_daysShown), to: addDays(today, 1))).items;
-      if (isGone) return;
-      final news = nightChanges(known, measured);
-      _show(known, news);
-      await _tell(news);
-    } on Object catch (error) {
-      // What the strap left on this phone is there without the server. It is told next time.
-      if (measured.isNotEmpty) {
-        _show(nights, nightChanges(nights, measured));
-      } else if (!loaded) {
-        errorKey = problemMessageKey(error);
-        changed();
-      }
+    // What is on this phone is there without the server, and before it answers.
+    if (measured.isNotEmpty) {
+      nights = withMeasured(nights, measured, _device.trackers);
+      loaded = true;
     }
-  }
-
-  void _show(List<Night> known, NightChanges news) {
-    nights = withChanges(known, news, DateTime.now().toUtc().toIso8601String());
-    loaded = true;
     changed();
+    final sent = await sendNights(api, measured);
+    if (isGone) return;
+    unsentKey = sent.problem == null ? null : problemMessageKey(sent.problem!);
+    try {
+      if (sent.problem case ApiProblem(isNetwork: true)) throw ApiProblem.network;
+      await _ask();
+    } on Object catch (error) {
+      if (!loaded) errorKey = problemMessageKey(error);
+    }
+    changed();
+    if (sent.changed > 0) await _askForDay();
   }
 
-  /// The nights on this phone: of the app the person chose, or of the one that left the most.
-  Future<Map<LocalDate, NightInput>> _measured() async {
+  Future<void> _ask() async {
+    final today = currentDate;
+    // The person may have woken up before the hour their day begins at, or further east.
+    final known = (await api.listNights(from: addDays(today, -_daysShown), to: addDays(today, 1))).items;
+    final all = (await api.listTrackers()).items;
+    if (isGone) return;
+    nights = known;
+    trackers = all;
+    loaded = true;
+    if (here) await _device.setTrackers([for (final tracker in all) tracker.id]);
+  }
+
+  /// Habits kept by sleeping long enough are ticked off by the server, so the day is asked for again.
+  Future<void> _askForDay() async {
+    if (!isGone && _ref.exists(todayProvider)) await _ref.read(todayProvider).load();
+  }
+
+  Future<void> _measure() async {
     final can = await _health.available();
     final allowed = _device.health && await _health.allowed();
-    final read = allowed ? await _read() : const HealthRecords();
-    final records = read ?? const HealthRecords();
-    final left = nightSources(records);
-    final from = _device.healthSource ?? left.firstOrNull;
-    final measured = from == null ? const <LocalDate, NightInput>{} : nightsFrom(records, from);
+    final closed = allowed ? await _health.allowedWhileClosed() : null;
+    final found = allowed ? await _read() : const <NightsInput>[];
+    if (isGone) return;
     available = can;
     here = allowed;
-    unreadable = read == null;
-    sources = {
-      for (final app in {?from, ...left}) app: records.apps[app] ?? app,
-    };
-    source = from;
-    found = measured.length;
-    return measured;
+    whileClosed = closed;
+    unreadable = found == null;
+    measured = found ?? const [];
+    await _health.syncHourly(on: closed ?? false);
   }
 
   /// null when Android did not manage to hand it over.
-  Future<HealthRecords?> _read() async {
-    // From noon, when hardly anybody sleeps: the first night read has to be whole.
-    final from = momentOf(addDays(currentDate, -daysRead), '12:00', zoneNamed(session.timeZone));
+  Future<List<NightsInput>?> _read() async {
     try {
-      return await _health.read(from, DateTime.now());
+      return await readNights(_health, session, _device);
     } on PlatformException catch (error) {
       debugPrint('Nights could not be read: $error');
       return null;
     }
-  }
-
-  /// Habits kept by sleeping long enough are ticked off by the server, so the day is asked for again.
-  Future<void> _tell(NightChanges news) async {
-    if (news.save.isEmpty && news.remove.isEmpty) return;
-    for (final MapEntry(key: date, value: night) in news.save.entries) {
-      if (await queue('PUT', ApiPath.putNight(date: date), 'night:$date', night.toJson()) == null) return;
-    }
-    for (final date in news.remove) {
-      if (await queue('DELETE', ApiPath.deleteNight(date: date), 'night:$date') == null) return;
-    }
-    if (!isGone && _ref.exists(todayProvider)) await _ref.read(todayProvider).load();
   }
 
   /// False when Android does not let the app read sleep, now or since before.
@@ -155,9 +154,35 @@ class NightsStore extends PersonalStore {
     await _loadAnew();
   }
 
-  Future<void> choose(String app) async {
-    await _device.setHealthSource(app);
+  /// False when Android does not let the app read while it is closed, now or since before.
+  Future<bool> alsoWhileClosed() async {
+    final allowed = await _health.askWhileClosed();
     await _loadAnew();
+    return allowed;
+  }
+
+  /// Its night counts on a day measured by several.
+  Future<void> choose(Tracker tracker) async {
+    await api.chooseTracker(body: TrackerChoice(id: tracker.id));
+    await _loadAnew();
+    await _askForDay();
+  }
+
+  /// Takes away a tracker with its nights. An app this phone reads is left out from then on,
+  /// because otherwise its nights would be back within the hour.
+  Future<void> remove(Tracker tracker) async {
+    final before = _device.healthLeftOut;
+    if (readsHere(tracker)) await _device.setHealthLeftOut({...before, tracker.id});
+    // It may be sending them right now.
+    await _loading;
+    try {
+      await api.removeTracker(id: tracker.id);
+    } on Object {
+      await _device.setHealthLeftOut(before);
+      rethrow;
+    }
+    await _loadAnew();
+    await _askForDay();
   }
 
   /// Where the person can change what Android lets the app read.

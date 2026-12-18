@@ -4,16 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../api/schema.g.dart';
+import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/overlays.dart';
+import 'night_sync.dart';
 import 'nights_store.dart';
 
-/// Reading the nights a strap left on this phone. Off until asked for: these are data about health,
-/// and they leave the phone for the server of the person.
+/// Where the nights of the person come from. Reading those on this phone is off until asked for:
+/// these are data about health, and they leave the phone for the server of the person.
 class NightsCard extends ConsumerStatefulWidget {
   const NightsCard({super.key});
 
@@ -39,16 +43,33 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
     }
   }
 
+  void _denied(NightsStore store, String title) =>
+      toast(title, body: t('health.deniedBody'), icon: LucideIcons.lock, actionLabel: t('health.settings'), onAction: () => unawaited(store.openSettings()));
+
   Future<void> _switch(NightsStore store, {required bool on}) async {
     if (!on) return store.switchOff();
-    if (await store.switchOn()) return;
-    toast(
-      t('health.denied'),
-      body: t('health.deniedBody'),
-      icon: LucideIcons.lock,
-      actionLabel: t('health.settings'),
-      onAction: () => unawaited(store.openSettings()),
+    if (!await store.switchOn()) _denied(store, t('health.denied'));
+  }
+
+  Future<void> _remove(Tracker tracker) async {
+    final store = ref.read(nightsProvider);
+    final meant = await confirm(
+      context,
+      title: t('trackers.remove.title', {'name': tracker.name}),
+      body: t(
+        tracker.hasKey
+            ? 'trackers.remove.lead'
+            : store.readsHere(tracker)
+            ? 'health.removeHere'
+            : 'trackers.remove.leadPhone',
+      ),
+      yes: t('trackers.remove.submit'),
     );
+    if (!meant || !mounted) return;
+    await _do((store) async {
+      await store.remove(tracker);
+      toast(t('trackers.remove.done'), icon: LucideIcons.check);
+    });
   }
 
   @override
@@ -65,27 +86,94 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
             value: store.here,
             onChanged: _busy || store.available == null ? null : (on) => _do((store) => _switch(store, on: on)),
           ),
-          if (store.here) ..._found(store),
-          if (!store.here || store.found == 0) Text(t('health.howTo'), style: context.smallMuted),
+          if (store.here) ..._reading(store),
+          if (store.measured.isEmpty && !store.unreadable) Text(t('health.howTo'), style: context.smallMuted),
           Text(t('health.privacy'), style: context.smallMuted),
+        ],
+        if (store.trackers.isNotEmpty) ...[
+          const Divider(),
+          Text(t('trackers.title'), style: context.strong),
+          for (final tracker in store.trackers) _tracker(store, tracker),
+          if (store.trackers.length > 1) Text(t('trackers.several'), style: context.smallMuted),
         ],
       ]),
     );
   }
 
-  List<Widget> _found(NightsStore store) {
-    if (store.unreadable) return [Unreadable(onRetry: load)];
-    return [
-      if (store.source case final source? when store.sources.length > 1)
-        Field(
-          t('health.source'),
-          child: Choice<String>(value: source, options: store.sources, enabled: !_busy, onChanged: (app) => _do((store) => store.choose(app))),
-        ),
-      Text(
-        store.found == 0 ? t('health.none', {'n': daysRead}) : t('health.found', {'app': store.sources[store.source], 'days': daysRead}, store.found),
-        style: context.small,
+  List<Widget> _reading(NightsStore store) => [
+    if (store.unreadable) Unreadable(onRetry: load) else if (store.measured.isEmpty) Text(t('health.none', {'n': daysRead}), style: context.small),
+    switch (store.whileClosed) {
+      true => Text(t('health.closed.on'), style: context.smallMuted),
+      null => Text(t('health.closed.never'), style: context.smallMuted),
+      false => Notice(
+        t('health.closed.off'),
+        icon: LucideIcons.moon,
+        actions: [
+          Btn(
+            t('health.closed.allow'),
+            look: Look.outline,
+            tone: Tone.neutral,
+            small: true,
+            onPressed: _busy
+                ? null
+                : () => _do((store) async {
+                    if (!await store.alsoWhileClosed()) _denied(store, t('health.closed.denied'));
+                  }),
+          ),
+        ],
       ),
-    ];
+    },
+    if (store.unsentKey case final why?)
+      Notice(
+        t('health.unsent'),
+        body: t(why),
+        icon: LucideIcons.cloudOff,
+        tone: Tone.warning,
+        actions: [Btn(t('common.retry'), onPressed: load, look: Look.outline, tone: Tone.neutral, small: true)],
+      ),
+  ];
+
+  Widget _tracker(NightsStore store, Tracker tracker) {
+    final heard = switch (tracker.syncedAt) {
+      null => t('trackers.never'),
+      final at => t('trackers.synced', {'when': momentText(at, ref.watch(sessionProvider).timeZone)}),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(tracker.name, style: context.small),
+                      if (tracker.main && store.trackers.length > 1) Pill(t('trackers.main'), tone: Tone.primary),
+                    ],
+                  ),
+                  Text('${t('trackers.nights', const {}, tracker.nights)} · $heard', style: context.smallMuted),
+                ],
+              ),
+            ),
+            IconBtn(LucideIcons.trash2, label: t('trackers.remove.open', {'name': tracker.name}), onPressed: _busy ? null : () => _remove(tracker)),
+          ],
+        ),
+        if (!tracker.main)
+          Btn(
+            t('trackers.choose'),
+            semanticLabel: t('trackers.chooseLabel', {'name': tracker.name}),
+            look: Look.outline,
+            tone: Tone.neutral,
+            small: true,
+            onPressed: _busy ? null : () => _do((store) => store.choose(tracker)),
+          ),
+      ],
+    );
   }
 }
 

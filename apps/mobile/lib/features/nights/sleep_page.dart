@@ -58,15 +58,18 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
             action: Btn(t('nav.settings'), look: Look.outline, tone: Tone.neutral, onPressed: () => context.push('/settings')),
           )
         else ...[
-          _night(nights),
+          _night(store),
           _weeks(nights),
           _evidence(),
+          if (store.syncedAt case final at?)
+            Text(t('nights.synced', {'when': momentText(at, ref.watch(sessionProvider).timeZone)}), style: context.smallMuted, textAlign: TextAlign.center),
         ],
       ],
     );
   }
 
-  Widget _night(List<Night> nights) {
+  Widget _night(NightsStore store) {
+    final nights = store.nights;
     final at = nights.indexWhere((night) => night.date == _chosen);
     final index = at == -1 ? nights.length - 1 : at;
     final night = nights[index];
@@ -84,7 +87,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
       child: Gaps(16, [
         Heading(
           capitalised(weekdayDayMonth(night.date)),
-          hint: '${clockTime(night.startedAt, timeZone)} – ${clockTime(night.endedAt, timeZone)}',
+          hint: ['${clockTime(night.startedAt, timeZone)} – ${clockTime(night.endedAt, timeZone)}', ?store.trackerOf(night)?.name].join(' · '),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
