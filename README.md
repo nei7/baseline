@@ -31,7 +31,7 @@ Gotowe:
 
 - **Przepisy i zakupy:** przepis ze składnikami (gramy i miary: łyżki, sztuki, puszki) i krokami dodawanymi po kolei, każdy z własnym minutnikiem. Ekran gotowania prowadzi krok po kroku, przelicza porcje i nie gasi ekranu, a minutniki widać w całej aplikacji. Do tego 47 gotowych przepisów, które można zmienić po swojemu, i lista zakupów ułożona działami sklepu, działająca bez zasięgu: składniki z kilku przepisów sumują się na niej same.
 
-- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Szczegóły niżej, w „Aplikacja na Androida”.
+- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
@@ -162,6 +162,20 @@ Godziny przypomnień są wspólne z przeglądarką, ale włącza się je osobno 
 - Po tygodniu bez otwierania aplikacji przypomnienia milkną.
 
 Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza.
+
+### Powiadomienie „Teraz”
+
+Włącza się je w Ustawieniach, domyślnie jest wyłączone. Pokazuje zadanie, wydarzenie albo nawyk, którego godzina już przyszła, następną rzecz z godziną i listę tego, co zostało na dziś. Godzinę nawyku ustawia się w jego formularzu („Przypomnij o”). Trening stoi o godzinie przypomnienia o treningu. „Zrobione” działa bez otwierania aplikacji i bez zasięgu: zmiana czeka wtedy w kolejce, jak każda inna.
+
+Powiadomienie nie wydaje dźwięku. W odróżnieniu od przypomnień zawiera nazwy zadań i nawyków. Na zablokowanym ekranie Android je ukrywa, jeśli w telefonie włączono ukrywanie poufnych treści.
+
+Ograniczenia:
+
+- Zmiany z przeglądarki uwzględni po otwarciu aplikacji albo po odhaczeniu czegoś w powiadomieniu.
+- Po tygodniu bez jednego i drugiego znika.
+- Od Androida 14 da się je odsunąć palcem. Wraca przy następnej zmianie.
+- Po „Wymuś zatrzymanie” milczy do otwarcia aplikacji, a oszczędzanie baterii u niektórych producentów może je opóźniać.
+- Wersja aplikacji sprzed pola „Przypomnij o” skasuje godzinę nawyku przy jego edycji, więc po wdrożeniu serwera trzeba zaktualizować telefon.
 
 ### Co zostaje na telefonie
 
