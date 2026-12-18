@@ -76,11 +76,15 @@ Future<void> _still(WidgetTester tester) async {
   }
 }
 
+/// Taps once nothing is in the way: the keyboard of the phone comes up in its own time and moves the page.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await _until(tester, finder);
-  await _still(tester);
-  await tester.ensureVisible(finder.first);
-  await _still(tester);
+  final end = DateTime.now().add(const Duration(seconds: 10));
+  do {
+    await _still(tester);
+    await tester.ensureVisible(finder.first);
+    await _still(tester);
+  } while (finder.first.hitTestable().evaluate().isEmpty && DateTime.now().isBefore(end));
   await tester.tap(finder.first);
   await tester.pump(const Duration(milliseconds: 300));
 }
