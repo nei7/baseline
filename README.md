@@ -2,7 +2,7 @@
 
 Jedna aplikacja do codziennych nawyków, treningu siłowego, żywienia, dziennika i planu dnia, z asystentem AI. Działa w przeglądarce, instaluje się na telefonie jako PWA, a na Androidzie jest też aplikacją we Flutterze. Backend jest osobnym API w TypeScripcie z kontraktem OpenAPI, z którego korzystają oba klienty.
 
-Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Strona „Pomoc w kryzysie" jest dostępna bez logowania i bez połączenia.
+Jest dla osób, które czują się dobrze i chcą się rozwijać: budować nawyki, nabierać siły, dobrze jeść i spać, dobrze wykorzystywać dni. Podpowiedzi opierają się na badaniach zdrowych dorosłych, z podanym źródłem i uczciwą oceną siły dowodów, a asystent pomaga zobaczyć to we własnych danych. Baseline nie leczy i nie zastępuje lekarza ani terapeuty.
 
 ## Stan
 
@@ -13,11 +13,11 @@ Gotowe:
 
 - **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą) i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
 
-- **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), kwestionariusze PHQ-9 i GAD-7 w oficjalnym polskim brzmieniu z wynikiem w czasie, plan bezpieczeństwa dostępny offline i na stronie pomocy, wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
+- **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
 
 - **Jedzenie (etap 4, rdzeń):** katalog 6443 produktów ogólnych z makro- i mikroskładnikami (478 z polską nazwą; wyszukiwanie po polsku i po angielsku, także bez polskich liter i w innej odmianie słowa), własne produkty z etykiety, dziennik posiłków na wagę albo szybkim wpisem samych liczb, także bez połączenia (z ostatnio jedzonych), cele dzienne z kalkulatora, który mówi, na czym się opiera, i nie schodzi poniżej potrzeb spoczynkowych.
 
-- **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami i terminami kwestionariuszy, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
+- **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
 
 - **Asystent AI (etap 6):** rozmowa, w której model sam zagląda do danych (tylko tych, na które jest zgoda, osobno dla każdej części), proponuje zadania, wydarzenia, nawyki i wpisy posiłków jako karty do zatwierdzenia, oraz podsumowania dnia i tygodnia z liczbami policzonymi przez aplikację. Numery pomocy pojawiają się od razu po słowach o śmierci lub samookaleczeniu, bez czekania na model. Miesięczny limit kosztu na osobę.
 
@@ -179,7 +179,7 @@ Ograniczenia:
 
 ### Co zostaje na telefonie
 
-Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają na urządzeniu, poza niewysłanymi wpisami. Plan bezpieczeństwa zostaje, żeby był pod ręką bez sieci. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
+Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają na urządzeniu, poza niewysłanymi wpisami. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
 
 Aplikację sprawdzono na emulatorze z Androidem 16, z lokalnym serwerem i atrapą modelu. Na prawdziwym telefonie, z wdrożonym serwerem po HTTPS i z prawdziwym modelem jeszcze jej nie uruchamiano.
 
@@ -242,7 +242,6 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 
 | Dane | Źródło | Licencja | Jak używamy |
 |---|---|---|---|
-| Kwestionariusze PHQ-9 i GAD-7 | [phqscreeners.com](https://www.phqscreeners.com/), wersje „Polish for Poland” | domena publiczna, zgoda na powielanie nie jest wymagana | Brzmienie pytań przepisane bez zmian do `packages/shared/src/content/questionnaires.ts`; progi nasilenia z instrukcji autorów. Sprawdzone 2026-12-16. |
 | Produkty spożywcze | [USDA FoodData Central](https://fdc.nal.usda.gov/): Foundation Foods (2026-10-29) i SR Legacy (2018-04) | domena publiczna, CC0 1.0 | Wartości w 100 g w `apps/api/data/food-catalog.json`, zbudowane skryptem `catalog:foods` z plików pobranych ze strony USDA. Bez dań restauracyjnych, żywności dla niemowląt i pozycji z nazwami marek. Polskie nazwy są własne (`food-names-pl.json`). Aplikacja podaje źródło na ekranie jedzenia. |
 | Produkty z kodem kreskowym | [Open Food Facts](https://world.openfoodfacts.org/), API v3.4 | baza: ODbL 1.0, treść: DbCL 1.0 | Serwer pyta o jeden kod naraz i wysyła tylko kod oraz `OPENFOODFACTS_CONTACT`, najwyżej 14 razy na minutę. Odpowiedź trafia do formularza, a do bazy dopiero jako własny produkt osoby, która ją sprawdziła. Formularz podaje źródło i licencję. Zdjęć nie używamy. |
 | Gotowe przepisy | własne teksty, pisane do tej aplikacji | jak reszta kodu | 47 dań w `apps/api/data/recipe-catalog.json`. Wartości liczy serwer ze składników z katalogu USDA; waga gotowego dania jest szacunkiem i aplikacja to mówi. |

@@ -1,6 +1,10 @@
 # Baseline
 
-Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z asystentem AI. Monorepo pnpm:
+Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z asystentem AI.
+
+Jest głównie dla osób bez depresji, które chcą budować nawyki i rozwijać się na podstawie wiedzy naukowej i analizy AI. Nie dodawaj narzędzi klinicznych: kwestionariuszy objawów, planu bezpieczeństwa ani strony pomocy (były i zostały usunięte). Numery pomocy zostają tylko w asystencie, po słowach o śmierci lub samookaleczeniu.
+
+Monorepo pnpm:
 
 - `apps/api` — API (Hono + zod-openapi, PostgreSQL przez Drizzle, Better Auth), uruchamiane przez `tsx`.
 - `apps/web` — Nuxt 4 jako aplikacja kliencka (`ssr: false`) i PWA; rozmawia z API na własnym originie.
@@ -50,6 +54,7 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
 - Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
 - Godzina w planie to `HH:MM` dnia użytkownika, nigdy chwila: 7:30 zostaje 7:30 po zmianie czasu.
+- Tabele `questionnaire_responses` i `safety_plans` są nieużywane, ale celowo zostają w schemacie: mogą mieć dane, które obejmuje eksport konta. Usunięcie ich ze schematu skasuje te dane przy następnej migracji.
 - Wiersz, który serwer tworzy sam (kolejna runda zadania powtarzalnego), dostaje id wynikające z danych (`derivedId` w `src/db/catalog-id.ts`), żeby powtórzone żądanie nie zrobiło drugiego. Klient takich wierszy nie tworzy: pojawiają się po synchronizacji.
 
 ## Teksty w interfejsie
@@ -62,11 +67,9 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 ## Dowody i bezpieczeństwo
 
 - Każde twierdzenie „naukowe" w treści aplikacji ma źródło sprawdzone u źródła (DOI lub PMID) i uczciwą ocenę siły dowodów. Słabe dowody opisujemy jako słabe.
+- Uzasadnienia opieraj na badaniach zdrowych dorosłych. Wynik terapii albo badania pacjentów nie mówi, co nawyk daje osobie zdrowej.
 - Aplikacja wspiera, nie leczy: bez diagnoz, bez obietnic, bez skrajnych zaleceń dietetycznych.
 - Numery pomocowe są w `packages/shared/src/content/crisis-resources.ts` z datą weryfikacji. Zanim je zmienisz, sprawdź u operatora.
-- Pytań PHQ-9 i GAD-7 (`content/questionnaires.ts`) nie wolno przeredagowywać, także pod ton aplikacji: to oficjalne brzmienie, a inne słowa to inne narzędzie. Wynik liczy serwer z odpowiedzi, nie przechowujemy go.
-- Gdy w odpowiedziach pojawią się myśli o śmierci lub samookaleczeniu, ekran pokazuje numery pomocy niezależnie od wyniku i bez udziału AI. Przy wynikach kwestionariuszy nie świętujemy (żadnych „+XP”).
-- Wyniki opisujemy słowami autorów narzędzia i jako nasilenie objawów, nigdy jako diagnozę.
 - Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
 
 - Strony mają ścisłą politykę bezpieczeństwa (`src/http/web-headers.ts`): skrypty tylko z builda, żadnych obcych adresów. Nowe źródło (np. mapa, obcy obrazek) to decyzja, a nie poprawka. Fixture E2E wykrywa naruszenia na każdym ekranie.
