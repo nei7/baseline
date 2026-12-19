@@ -173,6 +173,18 @@ class FakeStrapLink implements StrapLink {
   int? _offered;
   int _own = 0;
 
+  /// Whether it was asked to tell the pulse.
+  bool tellsPulse = false;
+
+  /// The phone does one thing at a time, and refuses a second one.
+  bool _busy = false;
+  Future<void> _alone() async {
+    if (_busy) throw const StrapProblem(StrapTrouble.lost, 'another thing is still being done');
+    _busy = true;
+    await Future<void>.value();
+    _busy = false;
+  }
+
   /// How much of what it holds it has given since it was asked for the history.
   int _past = 0;
 
@@ -188,6 +200,7 @@ class FakeStrapLink implements StrapLink {
 
   @override
   Future<void> listen(StrapVoice voice) async {
+    await _alone();
     _strap.log.add('listen ${voice.name}');
     if (_strap.shy > 0) {
       _strap.shy--;
@@ -200,11 +213,14 @@ class FakeStrapLink implements StrapLink {
   Stream<(StrapVoice, Uint8List)> get heard => _air.stream;
 
   @override
-  Future<Uint8List> read(StrapFact fact) async => switch (fact) {
-    StrapFact.serial => utf8.encode(_strap.serial),
-    StrapFact.firmware => utf8.encode(_strap.firmware),
-    StrapFact.battery => Uint8List.fromList([_strap.battery]),
-  };
+  Future<Uint8List> read(StrapFact fact) async {
+    await _alone();
+    return switch (fact) {
+      StrapFact.serial => utf8.encode(_strap.serial),
+      StrapFact.firmware => utf8.encode(_strap.firmware),
+      StrapFact.battery => Uint8List.fromList([_strap.battery]),
+    };
+  }
 
   @override
   Future<void> close() async {
@@ -214,9 +230,9 @@ class FakeStrapLink implements StrapLink {
 
   bool get isOpen => !_air.isClosed;
 
-  /// Tells the pulse, when it is listened to: one byte for the flags and one for the beats.
+  /// Tells the pulse, when it is listened to and was asked for it: one byte for the flags and one for the beats.
   void beat(int pulse, {int flags = 0x16}) {
-    if (!_air.isClosed && _speaks.contains(StrapVoice.heart)) _air.add((StrapVoice.heart, Uint8List.fromList([flags, pulse, 0xe8, 0x03])));
+    if (!_air.isClosed && tellsPulse && _speaks.contains(StrapVoice.heart)) _air.add((StrapVoice.heart, Uint8List.fromList([flags, pulse, 0xe8, 0x03])));
   }
 
   void _say(StrapVoice voice, List<int> content, {int? losing}) {
@@ -233,6 +249,7 @@ class FakeStrapLink implements StrapLink {
   @override
   Future<void> send(Uint8List frame) async {
     if (_air.isClosed) throw const StrapProblem(StrapTrouble.lost);
+    await _alone();
     final [kind, _, order, ...details] = FrameReader().take(frame).single;
     if (kind != 35) throw ArgumentError('not a request: $kind');
     _strap.log.add('order $order');
@@ -243,6 +260,10 @@ class FakeStrapLink implements StrapLink {
 
   void _obey(int order, List<int> details) {
     switch (order) {
+      case 3:
+        tellsPulse = details[0] == 1;
+        _strap.log.add('pulse ${tellsPulse ? 'on' : 'off'}');
+        _answer(order);
       case 145:
         _answer(order);
       case 11:

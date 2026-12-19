@@ -378,7 +378,7 @@ void main() {
       }
     }
 
-    bool hears() => phone.strap.log.contains('listen heart');
+    bool hears() => phone.strap.log.contains('pulse on');
 
     test('the pulse is heard live, and a visit goes over the same connection', () async {
       await start();
@@ -400,7 +400,21 @@ void main() {
       await until(() => strap().pulse.value == 99);
       await strap().unfollow();
       expect((strap().pulse.value, phone.strap.link!.isOpen), (null, false));
+      expect(phone.strap.log.where((line) => line.startsWith('pulse')), ['pulse on', 'pulse off'], reason: 'it costs the strap its battery');
       expect(phone.strap.orders.toSet().difference({for (final order in StrapOrder.values) order.number}), isEmpty);
+    });
+
+    test('a strap that stops telling the pulse by itself is asked for it again', () async {
+      await start();
+      unawaited(strap().follow());
+      await until(hears);
+      phone.strap.link!.tellsPulse = false;
+      phone.strap.log.clear();
+      await until(hears);
+      phone.strap.link!.beat(88);
+      await until(() => strap().pulse.value == 88);
+      await strap().unfollow();
+      expect(phone.strap.link!.tellsPulse, isFalse);
     });
 
     test('a strap that went away is found again, until nobody looks', () async {

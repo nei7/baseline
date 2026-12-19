@@ -90,7 +90,9 @@ class StrapPulse extends ValueNotifier<int?> {
   /// Done when the connection has ended, or nobody wants to know any more.
   Future<void> _hear(StrapTalk talk, int turn) async {
     final over = _rest = Completer<void>();
+    var (told, asked) = (false, false);
     final pulses = talk.pulses.listen((now) {
+      told = true;
       if (_turn != turn) return;
       value = now;
       _fades?.cancel();
@@ -98,11 +100,29 @@ class StrapPulse extends ValueNotifier<int?> {
     }, onDone: () => over.isCompleted ? null : over.complete());
     try {
       if (_turn == turn) await talk.listenToHeart();
-      if (_turn == turn) await over.future;
+      while (_turn == turn && !over.isCompleted) {
+        // The first time, and again whenever the strap has fallen silent by itself.
+        if (!told) {
+          asked = true;
+          await talk.tellPulse(on: true);
+        }
+        told = false;
+        await over.future.timeout(pace.silence, onTimeout: () {});
+      }
     } on StrapProblem catch (problem) {
       debugPrint('The pulse cannot be heard: $problem');
     } finally {
       await pulses.cancel();
+      if (asked) await _quiet(talk);
+    }
+  }
+
+  /// Nobody needs the pulse any more, and telling it costs the strap its battery.
+  Future<void> _quiet(StrapTalk talk) async {
+    try {
+      await talk.tellPulse(on: false);
+    } on StrapProblem {
+      // Out of reach: there is nobody to tell it to.
     }
   }
 

@@ -6,6 +6,8 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/session.dart';
@@ -43,6 +45,7 @@ class _CheckState extends ConsumerState<_Check> {
   StrapTalk? _talk;
   int? _pulse;
   int _heard = 0;
+  final _kinds = <String, int>{};
   DateTime? _from;
   bool _busy = false;
 
@@ -63,7 +66,7 @@ class _CheckState extends ConsumerState<_Check> {
   Future<void> _connect() => _attempt(() async {
     final strap = await _diary.strap();
     if (strap == null) return _say('Ten telefon nie ma sparowanej opaski.');
-    final talk = _talk = await StrapTalk.open(ref.read(strapRadioProvider), strap.address, mayPair: false);
+    final talk = _talk = await StrapTalk.open(_Overheard(ref.read(strapRadioProvider), _kinds), strap.address, mayPair: false);
     talk.pulses.listen(
       (pulse) => setState(() {
         _pulse = pulse;
@@ -73,8 +76,22 @@ class _CheckState extends ConsumerState<_Check> {
     );
     await talk.greet(DateTime.now);
     await talk.listenToHeart();
-    _say('Połączono z ${strap.name}, wersja ${strap.firmware}.');
+    _say('Połączono z ${strap.name}, wersja ${strap.firmware}. Słucham minutę bez polecenia.');
+    await _listen('Bez polecenia');
+    await talk.tellPulse(on: true);
+    _say('Polecenie wysłane. Słucham minutę: poruszaj ręką albo pochodź.');
+    await _listen('Z poleceniem');
+    _say('Gotowe. Tętno zostaje włączone, możesz iść i liczyć kroki.');
   });
+
+  Future<void> _listen(String how) async {
+    final before = _heard;
+    _kinds.clear();
+    await Future<void>.delayed(const Duration(minutes: 1));
+    _say(
+      '$how: ${_heard - before} odczytów tętna. Ramki: ${_kinds.isEmpty ? 'żadne' : _kinds.entries.map((kind) => '${kind.key} × ${kind.value}').join(', ')}.',
+    );
+  }
 
   /// Fetches all there is, keeps it, and counts the steps made since [from].
   Future<void> _count(DateTime from) => _attempt(() async {
@@ -97,6 +114,15 @@ class _CheckState extends ConsumerState<_Check> {
     }
     _say('Sekund: ${seconds.length}, z licznikiem: ${counted.length}, pobrano ${all ? 'wszystko' : 'nie wszystko'}.');
     _say('Kroki: wszystkie przyrosty $every, tylko chód i bieg $gait.');
+    final pulses = [
+      for (final second in seconds.values)
+        if (second.heart > 0) second.heart,
+    ];
+    _say(
+      pulses.isEmpty
+          ? 'W pamięci opaski nie ma z tego czasu tętna.'
+          : 'Tętno w pamięci opaski: ${pulses.length} s, od ${pulses.reduce(min)} do ${pulses.reduce(max)}.',
+    );
     _say('Kończy się na ${counted.isEmpty ? '—' : DateTime.fromMillisecondsSinceEpoch(counted.last.at * 1000)}.');
   });
 
@@ -129,4 +155,60 @@ class _CheckState extends ConsumerState<_Check> {
       ),
     );
   }
+}
+
+/// Counts the kinds of frames the strap sends, also those the app has no use for: if the pulse does
+/// not come where it is expected, this says where else to look. Nothing of their content is kept.
+class _Overheard implements StrapRadio {
+  _Overheard(this._radio, this._kinds);
+  final StrapRadio _radio;
+  final Map<String, int> _kinds;
+
+  @override
+  Future<StrapLink> connect(String address) async => _OverheardLink(await _radio.connect(address), _kinds);
+  @override
+  Future<bool> available() => _radio.available();
+  @override
+  Future<bool> allowed() => _radio.allowed();
+  @override
+  Future<bool> ask() => _radio.ask();
+  @override
+  Future<bool> switchOn() => _radio.switchOn();
+  @override
+  Future<void> openSettings() => _radio.openSettings();
+  @override
+  Future<void> openPairings() => _radio.openPairings();
+  @override
+  Stream<FoundStrap> look() => _radio.look();
+}
+
+class _OverheardLink implements StrapLink {
+  _OverheardLink(this._link, this._kinds);
+  final StrapLink _link;
+  final Map<String, int> _kinds;
+  final _readers = {for (final voice in StrapVoice.values) voice: FrameReader()};
+
+  @override
+  late final Stream<(StrapVoice, Uint8List)> heard = _link.heard.map((heard) {
+    final (voice, piece) = heard;
+    if (voice != StrapVoice.heart) {
+      for (final content in _readers[voice]!.take(piece)) {
+        _kinds.update('${voice.name} ${content.first}', (times) => times + 1, ifAbsent: () => 1);
+      }
+    }
+    return heard;
+  });
+
+  @override
+  bool get paired => _link.paired;
+  @override
+  Future<void> pair() => _link.pair();
+  @override
+  Future<void> listen(StrapVoice voice) => _link.listen(voice);
+  @override
+  Future<Uint8List> read(StrapFact fact) => _link.read(fact);
+  @override
+  Future<void> send(Uint8List frame) => _link.send(frame);
+  @override
+  Future<void> close() => _link.close();
 }
