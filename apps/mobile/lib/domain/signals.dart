@@ -11,6 +11,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../api/schema.g.dart';
 import 'basics.dart';
 import 'dates.dart';
+import 'nights.dart';
 
 const hoursInDay = 24;
 
@@ -192,3 +193,57 @@ int? Function(int second) pulseOf(PulseSamples samples) {
     (final sum, final count) => jsRound(sum / count).toInt(),
   };
 }
+
+// ---- what the server made of them ----------------------------------------------------------------
+
+/// `07:05` for 425 minutes since midnight, and `24:00` for the end of the day.
+String minuteText(num minute) => '${'${minute ~/ 60}'.padLeft(2, '0')}:${'${minute.floor() % 60}'.padLeft(2, '0')}';
+
+/// The names of the trackers that gave something, each once, in the order of the list.
+List<String> namesOf(List<Tracker> trackers, Iterable<String?> ids) {
+  final there = ids.toSet();
+  return [
+    for (final tracker in trackers)
+      if (there.contains(tracker.id)) tracker.name,
+  ];
+}
+
+/// The trackers one can choose the main one from, for a signal: those that measured it, or have one
+/// joined to them that did. One that has sent nothing yet may be meant to send nights.
+List<Tracker> choicesFor(List<Tracker> trackers, Signal signal) {
+  bool knows(Tracker tracker) => tracker.measures.contains(signal) || (signal == Signal.sleep && (tracker.hasKey || tracker.measures.isEmpty));
+  return [
+    for (final tracker in trackers)
+      if (tracker.joinedTo == null &&
+          (tracker.mainFor.contains(signal) || trackers.any((other) => shownUnder(trackers, other.id) == tracker.id && knows(other))))
+        tracker,
+  ];
+}
+
+/// What each tracker counted by itself, day by day, the main one first. Those joined together have one
+/// line, and on a day several of them counted it is the first of them that counts.
+List<({String tracker, List<DayValue> points})> stepLines(List<StepDay> days, List<Tracker> trackers) {
+  final lines = <String, List<DayValue>>{};
+  for (final StepDay(:date, :sources) in days) {
+    final there = <String, int>{};
+    for (final StepSource(:tracker, :total) in sources) {
+      there.putIfAbsent(shownUnder(trackers, tracker), () => total);
+    }
+    for (final MapEntry(key: line, :value) in there.entries) {
+      (lines[line] ??= []).add((date: date, value: value.toDouble()));
+    }
+  }
+  bool isMain(String id) => trackers.any((tracker) => tracker.id == id && tracker.mainFor.contains(Signal.steps));
+  return [
+    for (final main in [true, false])
+      for (final MapEntry(key: tracker, value: points) in lines.entries)
+        if (isMain(tracker) == main) (tracker: tracker, points: points),
+  ];
+}
+
+/// When the sets of a workout were ticked off, in minutes since it began.
+List<double> setMinutes(List<WorkoutExercise> exercises, String startedAt) => [
+  for (final entry in exercises)
+    for (final set in entry.sets)
+      if (set.completedAt case final at?) DateTime.parse(at).difference(DateTime.parse(startedAt)).inMilliseconds / 60000,
+]..sort();

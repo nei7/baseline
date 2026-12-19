@@ -35,8 +35,13 @@ class NightServer {
   final List<WorkoutSummary> workouts = [];
   final List<(String, WorkoutHeartInput)> workoutHearts = [];
 
-  /// What it answers about steps.
+  /// What it answers about steps, the pulse of days, and trackers that measure those and no nights.
   List<StepDay> counted = const [];
+  final Map<LocalDate, HeartDay> pulse = {};
+  List<Tracker> others = const [];
+
+  /// Which tracker was chosen for what.
+  final List<(String, String)> chosen = [];
 
   /// A tracker whose nights it does not take.
   String? refuses;
@@ -80,6 +85,7 @@ class NightServer {
           mainFor: [if (index == 0) Signal.sleep],
           joinedTo: joined[id],
         ).toJson(),
+      for (final tracker in others) tracker.toJson(),
     ],
   };
 
@@ -99,7 +105,9 @@ class NightServer {
     'PUT /api/v1/nights': _take,
     'GET /api/v1/trackers': (http.Request _) => _trackers,
     'PUT /api/v1/trackers/main': (http.Request request) {
-      final id = (jsonDecode(request.body) as Json)['id']! as String;
+      final {'id': id as String, 'signal': signal as String} = jsonDecode(request.body) as Json;
+      chosen.add((id, signal));
+      if (signal != 'sleep') return _trackers;
       final rest = {...nights}..remove(id);
       final main = nights[id]!;
       nights
@@ -145,6 +153,12 @@ class NightServer {
     'PUT /api/v1/heart': (http.Request request) {
       hearts.add(HeartInput.fromJson(jsonDecode(request.body) as Json));
       return {'saved': hearts.last.days.length};
+    },
+    'GET /api/v1/heart/*': (http.Request request) {
+      final date = request.url.pathSegments.last;
+      const none = <int?>[];
+      return (pulse[date] ?? HeartDay(date: date, beats: none, trackers: const [], average: null, highest: null, usual: null, usualDays: 0, aroused: const []))
+          .toJson();
     },
     'GET /api/v1/workouts': (http.Request request) {
       final {'from': from, 'to': to} = request.url.queryParameters;
