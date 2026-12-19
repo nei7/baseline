@@ -17,6 +17,10 @@ dist/
 # Copies of their data people get from WHOOP, to load into the app: these are about health
 my_whoop_data*
 
+# Recordings of sleep laboratories, and networks on the way (research/sleep-stages)
+research/sleep-stages/data/
+__pycache__/
+
 # Playwright
 test-results/
 playwright-report/
