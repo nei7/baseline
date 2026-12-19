@@ -24,7 +24,11 @@ enum StrapOrder {
   history(22),
 
   /// What came of a burst: kept for good, so the strap may forget it, or not whole, so once more.
-  burst(23);
+  burst(23),
+
+  /// Tell the pulse as it is now (1), or stop (0). It changes nothing the strap keeps. Asked only
+  /// while somebody trains with the screen on: a real 5.0 says nothing on [StrapVoice.heart] without it.
+  pulse(3);
 
   const StrapOrder(this.number);
   final int number;

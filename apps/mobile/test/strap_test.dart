@@ -1,4 +1,5 @@
 // The strap read over Bluetooth: its language, the talk with it, and the nights made of its seconds.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -52,7 +53,7 @@ void main() {
 
     test('knows no order that would harm the strap', () {
       // Erase, restart, change the software, switch off: these and others do exist.
-      expect(StrapOrder.values.map((order) => order.number), unorderedEquals([145, 11, 10, 34, 22, 23]));
+      expect(StrapOrder.values.map((order) => order.number), unorderedEquals([145, 11, 10, 34, 22, 23, 3]));
     });
 
     test('frames come together from pieces of any size, also around rubbish', () {
@@ -295,7 +296,7 @@ void main() {
       expect(kept, hasLength(720));
     });
 
-    test('the pulse is heard while the history is fetched, and takes no order', () async {
+    test('the pulse is heard while the history is fetched, once it is asked for', () async {
       final talk = await open();
       final pulses = <int?>[];
       final ended = talk.pulses.listen(pulses.add).asFuture<void>();
@@ -303,6 +304,11 @@ void main() {
       await pumpEventQueue();
       expect(pulses, isEmpty, reason: 'nobody has asked to hear it yet');
       await talk.listenToHeart();
+      strap.link!.beat(70);
+      await pumpEventQueue();
+      expect(pulses, isEmpty, reason: 'a real strap is silent until it is asked to tell it');
+      await talk.tellPulse(on: true);
+      await pumpEventQueue();
       strap.link!.beat(71);
       final all = moments(strap.memory);
       final fetched = talk.fetch((seconds) async {
@@ -314,9 +320,22 @@ void main() {
       await pumpEventQueue();
       expect((pulses.first, pulses.where((pulse) => pulse == 90).length, pulses.last), (71, 15, null));
       expect(moments(kept), all);
-      expect(strap.orders.toSet(), {34, 22, 23});
+      expect(strap.orders.toSet(), {3, 34, 22, 23});
       await talk.close();
       await ended;
+    });
+
+    test('what is asked for at the same moment goes to the strap one after another', () async {
+      final talk = await open();
+      final fetched = talk.fetch((seconds) async {
+        unawaited(talk.tellPulse(on: kept.length.isEven));
+        kept.addAll(seconds);
+      }, until: _never);
+      unawaited(talk.listenToHeart());
+      await talk.tellPulse(on: true);
+      expect((await talk.facts()).serial, strap.serial);
+      expect(await fetched, isTrue);
+      expect(kept, hasLength(720));
     });
 
     test('when time runs out, the rest waits in the strap', () async {

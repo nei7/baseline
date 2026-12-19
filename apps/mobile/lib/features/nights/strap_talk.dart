@@ -82,6 +82,7 @@ class StrapTalk {
   Completer<void>? _waiting;
   bool _gone = false;
   int _orders = 0;
+  Future<void> _busy = Future.value();
 
   /// Connects to a strap and has it speak. Pairing takes the person, whom Android asks, so it
   /// happens only when they are there ([mayPair]). Throws a [StrapProblem], with nothing left open.
@@ -108,14 +109,26 @@ class StrapTalk {
   Future<void> close() => _link.close();
 
   /// The pulse as it is now, about every second, until the connection ends. null while none is found.
-  /// It takes no order: the strap only has to be listened to, also while it gives its history.
+  /// It has to be listened to ([listenToHeart]) and asked for ([tellPulse]), and may be while the
+  /// strap gives its history. A strap may stop telling it by itself, and has to be asked again then.
   Stream<int?> get pulses => _pulses.stream;
   Future<void> listenToHeart() => _listen(StrapVoice.heart);
+
+  /// Whatever the strap answers is not waited for: that would take the history out of the hands of a visit.
+  Future<void> tellPulse({required bool on}) => _order(StrapOrder.pulse, [if (on) 1 else 0]);
+
+  /// The phone does one thing at a time with a connection and refuses a second one, but a visit and
+  /// the pulse may share it. So each waits for the one before.
+  Future<T> _alone<T>(Future<T> Function() what) {
+    final mine = _busy.then((_) => what());
+    _busy = mine.then((_) {}, onError: (_) {});
+    return mine;
+  }
 
   /// A strap that has just been paired may refuse for a moment.
   Future<void> _listen(StrapVoice voice, {int tries = 3}) async {
     try {
-      await _link.listen(voice);
+      await _alone(() => _link.listen(voice));
     } on StrapProblem catch (problem) {
       if (problem.trouble != StrapTrouble.refused || tries == 1) rethrow;
       await Future<void>.delayed(_pace.again);
@@ -139,7 +152,7 @@ class StrapTalk {
     return null;
   }
 
-  Future<void> _order(StrapOrder order, [List<int> details = const []]) => _link.send(orderFrame(order, ++_orders, details));
+  Future<void> _order(StrapOrder order, [List<int> details = const []]) => _alone(() => _link.send(orderFrame(order, ++_orders, details)));
 
   /// What the strap answers; null when it does not.
   Future<StrapReply?> _ask(StrapOrder order, [List<int> details = const []]) async {
@@ -154,8 +167,12 @@ class StrapTalk {
   }
 
   Future<StrapFacts> facts() async {
-    Future<String> text(StrapFact fact) async => utf8.decode(await _link.read(fact), allowMalformed: true).replaceAll('\u0000', '').trim();
-    return (serial: await text(StrapFact.serial), firmware: await text(StrapFact.firmware), battery: (await _link.read(StrapFact.battery)).firstOrNull);
+    Future<String> text(StrapFact fact) async => utf8.decode(await _alone(() => _link.read(fact)), allowMalformed: true).replaceAll('\u0000', '').trim();
+    return (
+      serial: await text(StrapFact.serial),
+      firmware: await text(StrapFact.firmware),
+      battery: (await _alone(() => _link.read(StrapFact.battery))).firstOrNull,
+    );
   }
 
   /// Introduces the app and puts the clock of the strap right.
