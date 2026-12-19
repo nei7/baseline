@@ -130,6 +130,88 @@ void main() {
     await close(tester, phone);
   });
 
+  testWidgets('a training plan, an exercise and a recipe are shown in full before a yes', (tester) async {
+    AssistantAction action(String id, AssistantProposal proposal) =>
+        AssistantAction(id: id, proposal: proposal, status: ActionStatus.pending, createdAt: _stamp, decidedAt: null);
+    final actions = [
+      action(
+        'program',
+        const AssistantProposalProgram(
+          program: ProposedProgram(
+            name: 'Dwa dni w domu',
+            note: null,
+            days: [
+              ProposedProgramDay(
+                name: 'Dzień A',
+                weekdays: [5, 2],
+                exercises: [
+                  ProposedProgramExercise(
+                    exerciseId: 'squat',
+                    name: 'Przysiad goblet',
+                    tracking: Tracking.weightReps,
+                    supersetGroup: null,
+                    note: null,
+                    sets: 3,
+                    repMin: 8,
+                    repMax: 12,
+                    targetRir: 2,
+                    restSec: 120,
+                    progression: Progression(type: ProgressionType.double_, incrementKg: 2.5),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      action(
+        'exercise',
+        const AssistantProposalExercise(
+          exercise: ExerciseInput(
+            name: 'Przysiad z plecakiem',
+            equipment: Equipment.other,
+            tracking: Tracking.weightReps,
+            primaryMuscles: [Muscle.quadriceps],
+            secondaryMuscles: [Muscle.glutes],
+          ),
+        ),
+      ),
+      action(
+        'recipe',
+        const AssistantProposalRecipe(
+          recipe: ProposedRecipe(
+            name: 'Ryż po treningu',
+            ingredients: [ProposedIngredient(foodId: 'rice', name: 'Ryż biały, gotowany', grams: 400, measure: null)],
+            steps: [RecipeStep(text: 'Podgrzej ryż.', timerMin: 5)],
+            minutes: 10,
+            servings: 2,
+            portion: ProposedPortion(kcal: 260, proteinG: 5, fatG: 1, carbsG: 56),
+          ),
+        ),
+      ),
+    ];
+    final reply = _events([AssistantEventDone(message: _answer('Na kartach.', actions: actions))]);
+    final phone = await openAt(tester, '/assistant', _answers(reply: (http.Request _) => http.Response.bytes(utf8.encode(reply), 200)));
+    phone.server.answers['GET /api/v1/assistant/conversations/*'] = (http.Request request) => ConversationView(
+      conversation: Conversation(id: request.url.pathSegments.last, title: 'Plan', open: true, createdAt: _stamp, lastMessageAt: _stamp),
+      messages: [_answer('Na kartach.', actions: actions)],
+      running: false,
+    ).toJson();
+    await tap(tester, find.text(t('assistant.ideas.day')));
+    Future<void> sees(Finder finder) async {
+      await tester.scrollUntilVisible(finder, 150, scrollable: find.byType(Scrollable).first);
+      expect(finder, findsOneWidget);
+    }
+
+    await sees(find.text('Dzień A · wt., pt.'));
+    await sees(find.text('3 × 8–12 · przerwa 2:00 · +2,5 kg'));
+    await sees(find.text('Przysiad z plecakiem'));
+    await sees(find.text('Pomocniczo: Pośladki'));
+    await sees(find.text('10 min · 2 porcje'));
+    await sees(find.text('1. Podgrzej ryż.'));
+    await close(tester, phone);
+  });
+
   testWidgets('words of danger bring the numbers at once, whatever the model does', (tester) async {
     // The model never answers here.
     final phone = await openAt(tester, '/assistant', _answers(reply: (http.Request _) => http.Response('', 503)));

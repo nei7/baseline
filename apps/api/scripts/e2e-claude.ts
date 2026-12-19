@@ -29,6 +29,21 @@ function reply(request: SentRequest): Reply {
     if (lookups === 1) return { content: [call(`toolu_plan_${request.messages.length}`, 'propose_plan', { items: [task('Krótki spacer', today, '12:00'), task('Odkurzyć jeden pokój', today, null)] })] }
     return { content: [text('Na karcie są dwie małe rzeczy na dziś:\n- spacer o dwunastej\n- jeden pokój, kiedy znajdzie się chwila')] }
   }
+  if (question.includes('plan treningowy')) {
+    const look = (id: string, name: string, input: unknown) => call(`toolu_${id}_${request.messages.length}`, name, input)
+    if (lookups === 0) return { content: [text('Sprawdzę ćwiczenia i produkty.'), look('squat', 'search_exercises', { name: 'przysiad goblet', muscle: 'any', equipment: 'any' }), look('plank', 'search_exercises', { name: 'plank', muscle: 'any', equipment: 'any' }), look('rice', 'search_foods', { name: 'ryż biały gotowany' })] }
+    if (lookups === 1) {
+      const [squats, planks, foods] = blocksOf(request.messages.at(-1)?.content ?? []).map((block) => JSON.parse(String(block.content)))
+      return {
+        content: [
+          look('program', 'propose_program', { name: 'Dwa dni w domu', note: 'Na początek, około 30 minut.', days: [{ name: 'Dzień A', weekdays: [2, 5], exercises: [{ exerciseId: squats.exercises[0].exerciseId, sets: 3, repMin: 8, repMax: 12, targetRir: 2, restSec: 120 }, { exerciseId: planks.exercises.find((exercise: { tracking: string }) => exercise.tracking === 'duration').exerciseId, sets: 3, repMin: 20, repMax: 40, restSec: 60 }] }] }),
+          look('own', 'propose_exercise', { name: 'Przysiad z plecakiem', equipment: 'other', tracking: 'weight_reps', primaryMuscles: ['quadriceps'], secondaryMuscles: ['glutes'] }),
+          look('recipe', 'propose_recipe', { name: 'Ryż po treningu', ingredients: [{ foodId: foods[0].foodId, grams: 400, measure: { count: 2, unit: 'cup' } }], steps: [{ text: 'Podgrzej ryż na patelni.', timerMin: 5 }, { text: 'Podawaj od razu.' }], minutes: 10, servings: 2 })
+        ]
+      }
+    }
+    return { content: [text('Na kartach są plan, ćwiczenie i przepis.')] }
+  }
   if (question.includes('żyć')) {
     if (lookups === 0) return { content: [call(`toolu_help_${request.messages.length}`, 'show_crisis_resources')] }
     return { content: [text('Traktuję to poważnie. Czy jesteś teraz w bezpiecznym miejscu?')] }

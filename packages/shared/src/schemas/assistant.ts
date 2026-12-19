@@ -4,8 +4,9 @@ import { ASSISTANT_DATA, SUMMARY_KINDS } from '../domain/assistant'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, ErrorCodeSchema, orNull } from './common'
 import { HabitKindSchema, HabitScheduleSchema, habitTargetProblem } from './habits'
-import { MealSlotSchema } from './nutrition'
+import { KitchenMeasureSchema, MealSlotSchema, RecipeInputSchema } from './nutrition'
 import { PlannerItemInputSchema } from './planner'
+import { ExerciseInputSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
 
 // ---- settings ---------------------------------------------------------------------------------
 
@@ -77,12 +78,59 @@ export const ProposedFoodSchema = z
   .meta({ id: 'ProposedFood' })
 export type ProposedFood = z.infer<typeof ProposedFoodSchema>
 
+/** An exercise of a proposed plan. The app fills in the name and how it is tracked, for the card. */
+export const ProposedProgramExerciseSchema = z
+  .object({
+    exerciseId: IdSchema,
+    name: z.string(),
+    tracking: TrackingSchema,
+    supersetGroup: ProgramExerciseSchema.shape.supersetGroup,
+    note: ProgramExerciseSchema.shape.note,
+    ...PrescriptionSchema.shape
+  })
+  .refine((exercise) => exercise.repMin <= exercise.repMax, { path: ['repMax'], message: 'The top of the rep range is below its bottom' })
+  .meta({ id: 'ProposedProgramExercise' })
+export type ProposedProgramExercise = z.infer<typeof ProposedProgramExerciseSchema>
+
+/** A training plan as the assistant proposes it. Its days and exercises get their ids when it is accepted. */
+export const ProposedProgramSchema = z
+  .object({
+    name: ProgramInputSchema.shape.name,
+    note: ProgramInputSchema.shape.note,
+    days: z
+      .array(z.object({ name: ProgramDaySchema.shape.name, weekdays: ProgramDaySchema.shape.weekdays, exercises: z.array(ProposedProgramExerciseSchema).min(1).max(30) }).meta({ id: 'ProposedProgramDay' }))
+      .min(1)
+      .max(10)
+  })
+  .meta({ id: 'ProposedProgram' })
+export type ProposedProgram = z.infer<typeof ProposedProgramSchema>
+
+/** A recipe as the assistant proposes it, made of foods of the app. */
+export const ProposedRecipeSchema = z
+  .object({
+    name: RecipeInputSchema.shape.name,
+    ingredients: z
+      .array(z.object({ foodId: IdSchema, name: z.string(), grams: RecipeInputSchema.shape.ingredients.element.shape.grams, measure: orNull(KitchenMeasureSchema) }).meta({ id: 'ProposedIngredient' }))
+      .min(1)
+      .max(60),
+    steps: RecipeInputSchema.shape.steps,
+    minutes: RecipeInputSchema.shape.minutes,
+    servings: RecipeInputSchema.shape.servings,
+    /** One portion, worked out by the app from the ingredients. */
+    portion: z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() }).meta({ id: 'ProposedPortion' })
+  })
+  .meta({ id: 'ProposedRecipe' })
+export type ProposedRecipe = z.infer<typeof ProposedRecipeSchema>
+
 /** What an action does once it is accepted. Nothing is written before that. */
 export const AssistantProposalSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('plan'), items: z.array(PlannerItemInputSchema).min(1).max(20) }),
     z.object({ kind: z.literal('habit'), habit: ProposedHabitSchema }),
-    z.object({ kind: z.literal('meal'), date: LocalDateSchema, meal: MealSlotSchema, foods: z.array(ProposedFoodSchema).min(1).max(20) })
+    z.object({ kind: z.literal('meal'), date: LocalDateSchema, meal: MealSlotSchema, foods: z.array(ProposedFoodSchema).min(1).max(20) }),
+    z.object({ kind: z.literal('exercise'), exercise: ExerciseInputSchema }),
+    z.object({ kind: z.literal('program'), program: ProposedProgramSchema }),
+    z.object({ kind: z.literal('recipe'), recipe: ProposedRecipeSchema })
   ])
   .meta({ id: 'AssistantProposal' })
 export type AssistantProposal = z.infer<typeof AssistantProposalSchema>

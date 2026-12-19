@@ -6162,6 +6162,60 @@
               "meal",
               "foods"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "exercise"
+                ]
+              },
+              "exercise": {
+                "$ref": "#/components/schemas/ExerciseInput"
+              }
+            },
+            "required": [
+              "kind",
+              "exercise"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "program"
+                ]
+              },
+              "program": {
+                "$ref": "#/components/schemas/ProposedProgram"
+              }
+            },
+            "required": [
+              "kind",
+              "program"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "recipe"
+                ]
+              },
+              "recipe": {
+                "$ref": "#/components/schemas/ProposedRecipe"
+              }
+            },
+            "required": [
+              "kind",
+              "recipe"
+            ]
           }
         ]
       },
@@ -6295,6 +6349,255 @@
           "foodId",
           "name",
           "grams",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG"
+        ]
+      },
+      "ProposedProgram": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedProgramDay"
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "name",
+          "note",
+          "days"
+        ]
+      },
+      "ProposedProgramDay": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "maxItems": 7
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedProgramExercise"
+            },
+            "minItems": 1,
+            "maxItems": 30
+          }
+        },
+        "required": [
+          "name",
+          "weekdays",
+          "exercises"
+        ]
+      },
+      "ProposedProgramExercise": {
+        "type": "object",
+        "properties": {
+          "exerciseId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "weight_reps",
+              "bodyweight_reps",
+              "duration"
+            ]
+          },
+          "supersetGroup": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 20
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "repMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "repMax": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "targetRir": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 6
+          },
+          "restSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 900
+          },
+          "progression": {
+            "$ref": "#/components/schemas/Progression"
+          }
+        },
+        "required": [
+          "exerciseId",
+          "name",
+          "tracking",
+          "supersetGroup",
+          "note",
+          "sets",
+          "repMin",
+          "repMax",
+          "targetRir",
+          "restSec",
+          "progression"
+        ]
+      },
+      "ProposedRecipe": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedIngredient"
+            },
+            "minItems": 1,
+            "maxItems": 60
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeStep"
+            },
+            "maxItems": 40
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2880
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "portion": {
+            "$ref": "#/components/schemas/ProposedPortion"
+          }
+        },
+        "required": [
+          "name",
+          "ingredients",
+          "steps",
+          "minutes",
+          "servings",
+          "portion"
+        ]
+      },
+      "ProposedIngredient": {
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "grams": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 20000
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KitchenMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "foodId",
+          "name",
+          "grams",
+          "measure"
+        ]
+      },
+      "ProposedPortion": {
+        "type": "object",
+        "properties": {
+          "kcal": {
+            "type": "number"
+          },
+          "proteinG": {
+            "type": "number"
+          },
+          "fatG": {
+            "type": "number"
+          },
+          "carbsG": {
+            "type": "number"
+          }
+        },
+        "required": [
           "kcal",
           "proteinG",
           "fatG",

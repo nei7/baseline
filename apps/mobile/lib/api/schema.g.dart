@@ -650,6 +650,9 @@ sealed class AssistantProposal {
     'plan' => AssistantProposalPlan.fromJson(json),
     'habit' => AssistantProposalHabit.fromJson(json),
     'meal' => AssistantProposalMeal.fromJson(json),
+    'exercise' => AssistantProposalExercise.fromJson(json),
+    'program' => AssistantProposalProgram.fromJson(json),
+    'recipe' => AssistantProposalRecipe.fromJson(json),
     final other => throw ContractMismatch('AssistantProposal', other),
   };
   Json toJson();
@@ -2506,6 +2509,33 @@ final class AssistantProposalMeal extends AssistantProposal {
   AssistantProposalMeal copyWith({String? date, MealSlot? meal, List<ProposedFood>? foods}) => AssistantProposalMeal(date: date ?? this.date, meal: meal ?? this.meal, foods: foods ?? this.foods);
 }
 
+final class AssistantProposalExercise extends AssistantProposal {
+  const AssistantProposalExercise({required this.exercise});
+  factory AssistantProposalExercise.fromJson(Json json) => AssistantProposalExercise(exercise: ExerciseInput.fromJson(json['exercise'] as Json));
+  final ExerciseInput exercise;
+  @override
+  Json toJson() => {'kind': 'exercise', 'exercise': exercise.toJson()};
+  AssistantProposalExercise copyWith({ExerciseInput? exercise}) => AssistantProposalExercise(exercise: exercise ?? this.exercise);
+}
+
+final class AssistantProposalProgram extends AssistantProposal {
+  const AssistantProposalProgram({required this.program});
+  factory AssistantProposalProgram.fromJson(Json json) => AssistantProposalProgram(program: ProposedProgram.fromJson(json['program'] as Json));
+  final ProposedProgram program;
+  @override
+  Json toJson() => {'kind': 'program', 'program': program.toJson()};
+  AssistantProposalProgram copyWith({ProposedProgram? program}) => AssistantProposalProgram(program: program ?? this.program);
+}
+
+final class AssistantProposalRecipe extends AssistantProposal {
+  const AssistantProposalRecipe({required this.recipe});
+  factory AssistantProposalRecipe.fromJson(Json json) => AssistantProposalRecipe(recipe: ProposedRecipe.fromJson(json['recipe'] as Json));
+  final ProposedRecipe recipe;
+  @override
+  Json toJson() => {'kind': 'recipe', 'recipe': recipe.toJson()};
+  AssistantProposalRecipe copyWith({ProposedRecipe? recipe}) => AssistantProposalRecipe(recipe: recipe ?? this.recipe);
+}
+
 final class ProposedHabit {
   const ProposedHabit({required this.name, required this.kind, required this.area, required this.unit, required this.target, required this.minimalTarget, required this.cue, required this.minimalLabel, required this.schedule});
   factory ProposedHabit.fromJson(Json json) => ProposedHabit(name: json['name'] as String, kind: HabitKind.of(json['kind']), area: Area.of(json['area']), unit: json['unit'] == null ? null : json['unit'] as String, target: json['target'] == null ? null : (json['target'] as num).toDouble(), minimalTarget: json['minimalTarget'] == null ? null : (json['minimalTarget'] as num).toDouble(), cue: json['cue'] == null ? null : json['cue'] as String, minimalLabel: json['minimalLabel'] == null ? null : json['minimalLabel'] as String, schedule: HabitSchedule.fromJson(json['schedule'] as Json));
@@ -2534,6 +2564,79 @@ final class ProposedFood {
   final double carbsG;
   Json toJson() => {'foodId': foodId, 'name': name, 'grams': grams == null ? null : _number(grams!), 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG)};
   ProposedFood copyWith({Object? foodId = _keep, String? name, Object? grams = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG}) => ProposedFood(foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, name: name ?? this.name, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG);
+}
+
+final class ProposedProgram {
+  const ProposedProgram({required this.name, required this.note, required this.days});
+  factory ProposedProgram.fromJson(Json json) => ProposedProgram(name: json['name'] as String, note: json['note'] == null ? null : json['note'] as String, days: [for (final item in json['days'] as List) ProposedProgramDay.fromJson(item as Json)]);
+  final String name;
+  final String? note;
+  final List<ProposedProgramDay> days;
+  Json toJson() => {'name': name, 'note': note, 'days': [for (final item in days) item.toJson()]};
+  ProposedProgram copyWith({String? name, Object? note = _keep, List<ProposedProgramDay>? days}) => ProposedProgram(name: name ?? this.name, note: identical(note, _keep) ? this.note : note as String?, days: days ?? this.days);
+}
+
+final class ProposedProgramDay {
+  const ProposedProgramDay({required this.name, required this.weekdays, required this.exercises});
+  factory ProposedProgramDay.fromJson(Json json) => ProposedProgramDay(name: json['name'] as String, weekdays: [for (final item in json['weekdays'] as List) (item as num).toInt()], exercises: [for (final item in json['exercises'] as List) ProposedProgramExercise.fromJson(item as Json)]);
+  final String name;
+  final List<int> weekdays;
+  final List<ProposedProgramExercise> exercises;
+  Json toJson() => {'name': name, 'weekdays': weekdays, 'exercises': [for (final item in exercises) item.toJson()]};
+  ProposedProgramDay copyWith({String? name, List<int>? weekdays, List<ProposedProgramExercise>? exercises}) => ProposedProgramDay(name: name ?? this.name, weekdays: weekdays ?? this.weekdays, exercises: exercises ?? this.exercises);
+}
+
+final class ProposedProgramExercise {
+  const ProposedProgramExercise({required this.exerciseId, required this.name, required this.tracking, required this.supersetGroup, required this.note, required this.sets, required this.repMin, required this.repMax, required this.targetRir, required this.restSec, required this.progression});
+  factory ProposedProgramExercise.fromJson(Json json) => ProposedProgramExercise(exerciseId: json['exerciseId'] as String, name: json['name'] as String, tracking: Tracking.of(json['tracking']), supersetGroup: json['supersetGroup'] == null ? null : (json['supersetGroup'] as num).toInt(), note: json['note'] == null ? null : json['note'] as String, sets: (json['sets'] as num).toInt(), repMin: (json['repMin'] as num).toInt(), repMax: (json['repMax'] as num).toInt(), targetRir: json['targetRir'] == null ? null : (json['targetRir'] as num).toInt(), restSec: json['restSec'] == null ? null : (json['restSec'] as num).toInt(), progression: Progression.fromJson(json['progression'] as Json));
+  final String exerciseId;
+  final String name;
+  final Tracking tracking;
+  final int? supersetGroup;
+  final String? note;
+  final int sets;
+  final int repMin;
+  final int repMax;
+  final int? targetRir;
+  final int? restSec;
+  final Progression progression;
+  Json toJson() => {'exerciseId': exerciseId, 'name': name, 'tracking': tracking.wire, 'supersetGroup': supersetGroup, 'note': note, 'sets': sets, 'repMin': repMin, 'repMax': repMax, 'targetRir': targetRir, 'restSec': restSec, 'progression': progression.toJson()};
+  ProposedProgramExercise copyWith({String? exerciseId, String? name, Tracking? tracking, Object? supersetGroup = _keep, Object? note = _keep, int? sets, int? repMin, int? repMax, Object? targetRir = _keep, Object? restSec = _keep, Progression? progression}) => ProposedProgramExercise(exerciseId: exerciseId ?? this.exerciseId, name: name ?? this.name, tracking: tracking ?? this.tracking, supersetGroup: identical(supersetGroup, _keep) ? this.supersetGroup : supersetGroup as int?, note: identical(note, _keep) ? this.note : note as String?, sets: sets ?? this.sets, repMin: repMin ?? this.repMin, repMax: repMax ?? this.repMax, targetRir: identical(targetRir, _keep) ? this.targetRir : targetRir as int?, restSec: identical(restSec, _keep) ? this.restSec : restSec as int?, progression: progression ?? this.progression);
+}
+
+final class ProposedRecipe {
+  const ProposedRecipe({required this.name, required this.ingredients, required this.steps, required this.minutes, required this.servings, required this.portion});
+  factory ProposedRecipe.fromJson(Json json) => ProposedRecipe(name: json['name'] as String, ingredients: [for (final item in json['ingredients'] as List) ProposedIngredient.fromJson(item as Json)], steps: [for (final item in json['steps'] as List) RecipeStep.fromJson(item as Json)], minutes: json['minutes'] == null ? null : (json['minutes'] as num).toInt(), servings: (json['servings'] as num).toInt(), portion: ProposedPortion.fromJson(json['portion'] as Json));
+  final String name;
+  final List<ProposedIngredient> ingredients;
+  final List<RecipeStep> steps;
+  final int? minutes;
+  final int servings;
+  final ProposedPortion portion;
+  Json toJson() => {'name': name, 'ingredients': [for (final item in ingredients) item.toJson()], 'steps': [for (final item in steps) item.toJson()], 'minutes': minutes, 'servings': servings, 'portion': portion.toJson()};
+  ProposedRecipe copyWith({String? name, List<ProposedIngredient>? ingredients, List<RecipeStep>? steps, Object? minutes = _keep, int? servings, ProposedPortion? portion}) => ProposedRecipe(name: name ?? this.name, ingredients: ingredients ?? this.ingredients, steps: steps ?? this.steps, minutes: identical(minutes, _keep) ? this.minutes : minutes as int?, servings: servings ?? this.servings, portion: portion ?? this.portion);
+}
+
+final class ProposedIngredient {
+  const ProposedIngredient({required this.foodId, required this.name, required this.grams, required this.measure});
+  factory ProposedIngredient.fromJson(Json json) => ProposedIngredient(foodId: json['foodId'] as String, name: json['name'] as String, grams: (json['grams'] as num).toDouble(), measure: json['measure'] == null ? null : KitchenMeasure.fromJson(json['measure'] as Json));
+  final String foodId;
+  final String name;
+  final double grams;
+  final KitchenMeasure? measure;
+  Json toJson() => {'foodId': foodId, 'name': name, 'grams': _number(grams), 'measure': measure == null ? null : measure!.toJson()};
+  ProposedIngredient copyWith({String? foodId, String? name, double? grams, Object? measure = _keep}) => ProposedIngredient(foodId: foodId ?? this.foodId, name: name ?? this.name, grams: grams ?? this.grams, measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?);
+}
+
+final class ProposedPortion {
+  const ProposedPortion({required this.kcal, required this.proteinG, required this.fatG, required this.carbsG});
+  factory ProposedPortion.fromJson(Json json) => ProposedPortion(kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble());
+  final double kcal;
+  final double proteinG;
+  final double fatG;
+  final double carbsG;
+  Json toJson() => {'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG)};
+  ProposedPortion copyWith({double? kcal, double? proteinG, double? fatG, double? carbsG}) => ProposedPortion(kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG);
 }
 
 final class AssistantEventText extends AssistantEvent {

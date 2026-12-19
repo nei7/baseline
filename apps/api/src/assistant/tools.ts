@@ -14,15 +14,22 @@ import {
   AssistantProposalSchema,
   CRISIS_RESOURCES_PL,
   ENERGY_LEVELS,
+  EQUIPMENT,
+  type Exercise,
+  type Food,
   HABIT_KINDS,
   type LocalDate,
   MEAL_SLOTS,
+  MEASURE_UNITS,
+  MUSCLES,
   PLANNER_KINDS,
   PRIORITIES,
   type ProposedFood,
   REPEAT_UNITS,
+  TRACKING,
   addDays,
   diffDays,
+  dishPer100,
   findJournalTemplate,
   findStall,
   isLocalDate,
@@ -176,6 +183,7 @@ const getTrainingTool = tool({
                 const last = past?.sessions[0]
                 const sessions = past?.sessions.map(({ workoutId, date, sets }) => ({ workoutId, date, sets: sets.map((set) => ({ ...set, completed: true })) })) ?? []
                 return {
+                  exerciseId: exercise.exerciseId,
                   name: names.get(exercise.exerciseId) ?? 'unknown exercise',
                   sets: exercise.sets,
                   reps: `${exercise.repMin}-${exercise.repMax}`,
@@ -259,7 +267,7 @@ const getNutrientsTool = tool({
 
 const searchFoodsTool = tool({
   name: 'search_foods',
-  description: 'Foods of the app matching a name, in Polish or English, with values per 100 g and the amount the person ate last time. Use it before propose_meal, once per food, with a short plain name such as "ryż gotowany".',
+  description: 'Foods of the app matching a name, in Polish or English, with values per 100 g and the amount the person ate last time. Use it before propose_meal and propose_recipe, once per food, with a short plain name such as "ryż gotowany".',
   schema: z.object({ name: z.string() }),
   strict: true,
   needs: 'nutrition',
@@ -274,6 +282,34 @@ const searchFoodsTool = tool({
         lastGrams: food.lastGrams ?? undefined
       }))
     )
+})
+
+const plain = (text: string): string => text.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '')
+const nameOf = (exercise: Exercise): string => exercise.namePl ?? exercise.name
+const MAX_EXERCISES = 15
+
+const searchExercisesTool = tool({
+  name: 'search_exercises',
+  description: `Exercises of the app, at most ${MAX_EXERCISES}, the person's own and the common ones first. name is in Polish or English and may be empty, to list by muscle and equipment. tracking says what a set is counted in. Use it before propose_program and propose_exercise; you can call it several times at once, for example once per muscle.`,
+  schema: z.object({ name: z.string(), muscle: z.enum(['any', ...MUSCLES]), equipment: z.enum(['any', ...EQUIPMENT]) }),
+  strict: true,
+  needs: 'training',
+  run: async ({ userId }, { name, muscle, equipment }) => {
+    // Polish words change their endings: the beginning of each word is enough.
+    const stems = plain(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((word) => (word.length > 5 ? word.slice(0, -2) : word))
+    const rank = (exercise: Exercise) => (exercise.custom ? 0 : exercise.namePl ? 1 : 2)
+    const found = (await listExercises(userId))
+      .filter((exercise) => !exercise.archived && (muscle === 'any' || exercise.primaryMuscles.includes(muscle)) && (equipment === 'any' || exercise.equipment === equipment))
+      .filter((exercise) => {
+        const words = plain(`${exercise.namePl ?? ''} ${exercise.name}`)
+        return stems.every((stem) => words.includes(stem))
+      })
+      .sort((a, b) => rank(a) - rank(b))
+    return say({
+      exercises: found.slice(0, MAX_EXERCISES).map((exercise) => ({ exerciseId: exercise.id, name: nameOf(exercise), equipment: exercise.equipment, tracking: exercise.tracking, primaryMuscles: exercise.primaryMuscles, secondaryMuscles: exercise.secondaryMuscles, own: exercise.custom || undefined })),
+      more: Math.max(0, found.length - MAX_EXERCISES)
+    })
+  }
 })
 
 const showCrisisTool = tool({
@@ -372,6 +408,19 @@ const proposeHabitTool = tool({
     })
 })
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+/** The food the model names by id, or null when there is none: ids it makes up may not even be ids. */
+async function foodOf(userId: string, foodId: string): Promise<Food | null> {
+  if (!UUID.test(foodId)) return null
+  try {
+    return await getFood(userId, foodId)
+  } catch (error) {
+    if (error instanceof ApiError) return null
+    throw error
+  }
+}
+
 const proposeMealTool = tool({
   name: 'propose_meal',
   description: 'Proposes entries for the meal diary of one meal. Prefer foods found with search_foods, by foodId and grams: the app works out their numbers. For something that is not there give foodId null and your own estimate of the whole portion.',
@@ -399,16 +448,121 @@ const proposeMealTool = tool({
         continue
       }
       if (food.grams === null) return refuse(`${food.name}: a food from the list needs grams.`)
-      try {
-        const known = await getFood(userId, food.foodId)
-        const { kcal, proteinG, fatG, carbsG } = portionOf(known, food.grams)
-        proposed.push({ foodId: known.id, name: known.namePl ?? known.name, grams: food.grams, kcal, proteinG, fatG, carbsG })
-      } catch (error) {
-        if (error instanceof ApiError || !/^[0-9a-f-]{36}$/.test(food.foodId)) return refuse(`${food.name}: no food with this foodId. Use one from search_foods.`)
-        throw error
-      }
+      const known = await foodOf(userId, food.foodId)
+      if (!known) return refuse(`${food.name}: no food with this foodId. Use one from search_foods.`)
+      const { kcal, proteinG, fatG, carbsG } = portionOf(known, food.grams)
+      proposed.push({ foodId: known.id, name: known.namePl ?? known.name, grams: food.grams, kcal, proteinG, fatG, carbsG })
     }
     return propose({ kind: 'meal', date, meal, foods: proposed })
+  }
+})
+
+const proposeRecipeTool = tool({
+  name: 'propose_recipe',
+  description: 'Proposes one new recipe for the person\'s own recipes. Every ingredient is a food found with search_foods, by foodId, with the grams for the whole dish; the app works out the numbers of a portion. Choose the raw food for what goes in raw. When a food is missing, take the closest one and say so, or leave it out if it weighs next to nothing.',
+  schema: z.object({
+    name: z.string(),
+    ingredients: z.array(
+      z.object({
+        foodId: z.string(),
+        grams: z.number().describe('For all the servings together'),
+        measure: orLeftOut(z.object({ count: z.number(), unit: z.enum(MEASURE_UNITS) })).describe('The same amount without a scale, such as 2 clove')
+      })
+    ),
+    steps: z.array(
+      z.object({
+        text: z.string().describe('One thing to do, in a sentence or two, without a number in front'),
+        timerMin: orLeftOut(z.number()).describe('Minutes to wait, only for a step with something to wait for')
+      })
+    ),
+    minutes: orLeftOut(z.number().int()).describe('About how long the whole dish takes'),
+    servings: z.number().int().describe('1 to 50')
+  }),
+  strict: false,
+  needs: 'nutrition',
+  run: async ({ userId }, { ingredients, ...recipe }) => {
+    const known: { food: Food, grams: number, measure: (typeof ingredients)[number]['measure'] }[] = []
+    for (const { foodId, grams, measure } of ingredients) {
+      const food = await foodOf(userId, foodId)
+      if (!food) return refuse(`No food with the foodId ${foodId}. Use one from search_foods.`)
+      known.push({ food, grams, measure })
+    }
+    const weight = known.reduce((sum, { grams }) => sum + grams, 0)
+    if (weight <= 0 || recipe.servings < 1) return refuse('A recipe needs ingredients with a weight and at least one serving.')
+    const { kcal, proteinG, fatG, carbsG } = portionOf(dishPer100(known.map(({ food, grams }) => ({ per100: food, grams })), weight), weight / recipe.servings)
+    return propose({
+      kind: 'recipe',
+      recipe: { ...recipe, ingredients: known.map(({ food, grams, measure }) => ({ foodId: food.id, name: food.namePl ?? food.name, grams, measure })), portion: { kcal, proteinG, fatG, carbsG } }
+    })
+  }
+})
+
+const proposeExerciseTool = tool({
+  name: 'propose_exercise',
+  description: 'Proposes one new exercise of the person\'s own, for something search_exercises does not find, also under other names. tracking: weight_reps for an outside load, bodyweight_reps for the body with or without added weight, duration for time. Once accepted it can be used in a plan.',
+  schema: z.object({
+    name: z.string(),
+    equipment: z.enum(EQUIPMENT),
+    tracking: z.enum(TRACKING),
+    primaryMuscles: z.array(z.enum(MUSCLES)).describe('1 to 3'),
+    secondaryMuscles: z.array(z.enum(MUSCLES)).describe('Up to 8 that only assist; may be empty')
+  }),
+  strict: false,
+  needs: 'training',
+  run: async ({ userId }, exercise) => {
+    const name = plain(exercise.name.trim())
+    const same = (await listExercises(userId)).find((other) => !other.archived && (plain(other.name) === name || (other.namePl !== null && plain(other.namePl) === name)))
+    if (same) return refuse(`The app already has ${nameOf(same)}, exerciseId ${same.id}.`)
+    return propose({ kind: 'exercise', exercise: { ...exercise, secondaryMuscles: exercise.secondaryMuscles.filter((muscle) => !exercise.primaryMuscles.includes(muscle)) } })
+  }
+})
+
+const proposeProgramTool = tool({
+  name: 'propose_program',
+  description: 'Proposes one whole new training plan of 1 to 10 days. Every exercise is one found with search_exercises or get_training, by exerciseId. If the person already trains by a plan, the new one waits on the list of plans until they switch to it; otherwise it becomes the active one. Loads are not part of a plan: the app suggests them from what was lifted.',
+  schema: z.object({
+    name: z.string(),
+    note: orLeftOut(z.string()).describe('Up to 500 characters'),
+    days: z.array(
+      z.object({
+        name: z.string().describe('Such as "Góra A"'),
+        weekdays: z.array(z.number().int()).describe('1 = Monday to 7 = Sunday; empty when the days simply take turns'),
+        exercises: z.array(
+          z.object({
+            exerciseId: z.string(),
+            sets: z.number().int().describe('Working sets, 1 to 12'),
+            repMin: z.number().int().describe('Reps, or seconds when tracking is duration'),
+            repMax: z.number().int(),
+            targetRir: orLeftOut(z.number().int()).describe('Reps left before failure to aim for, 0 to 6; usually 2'),
+            restSec: orLeftOut(z.number().int()).describe('Up to 900'),
+            incrementKg: orLeftOut(z.number()).describe('Added once every set reaches repMax, usually 2.5; 0 to add no weight'),
+            supersetGroup: orLeftOut(z.number().int()).describe('The same number for exercises of a day done in turns'),
+            note: orLeftOut(z.string()).describe('Up to 200 characters')
+          })
+        )
+      })
+    )
+  }),
+  strict: false,
+  needs: 'training',
+  run: async ({ userId }, { days, ...program }) => {
+    const known = new Map((await listExercises(userId)).filter((exercise) => !exercise.archived).map((exercise) => [exercise.id, exercise]))
+    const missing = [...new Set(days.flatMap((planDay) => planDay.exercises.map(({ exerciseId }) => exerciseId)))].filter((id) => !known.has(id))
+    if (missing.length > 0) return refuse(`No exercise with the exerciseId ${missing.slice(0, 10).join(', ')}. Use ones from search_exercises.`)
+    return propose({
+      kind: 'program',
+      program: {
+        ...program,
+        days: days.map((planDay) => ({
+          ...planDay,
+          exercises: planDay.exercises.map(({ incrementKg, ...exercise }) => {
+            const found = known.get(exercise.exerciseId)!
+            const { tracking } = found
+            return { ...exercise, name: nameOf(found), tracking, progression: { type: 'double', incrementKg: incrementKg ?? (tracking === 'weight_reps' ? 2.5 : 0) } }
+          })
+        }))
+      }
+    })
   }
 })
 
@@ -421,10 +575,14 @@ const TOOLS: readonly Tool[] = [
   getJournalTool,
   getNutrientsTool,
   searchFoodsTool,
+  searchExercisesTool,
   showCrisisTool,
   proposePlanTool,
   proposeHabitTool,
-  proposeMealTool
+  proposeMealTool,
+  proposeRecipeTool,
+  proposeExerciseTool,
+  proposeProgramTool
 ]
 
 /** Parts of JSON Schema that guaranteed tool inputs do not support; the real limits are checked when the tool runs. */

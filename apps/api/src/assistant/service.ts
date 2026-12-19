@@ -34,8 +34,10 @@ import { type Tx, db } from '../db/client'
 import { assistantActions, assistantConversations, assistantMessages, assistantSettings, assistantSummaries, assistantUsage } from '../db/schema'
 import { saveHabit } from '../habits/service'
 import { ApiError } from '../http/errors'
+import { saveRecipe } from '../nutrition/recipes'
 import { saveEntry } from '../nutrition/service'
 import { savePlannerItem } from '../planner/service'
+import { listPrograms, saveExercise, saveProgram } from '../training/service'
 import { FALLBACK, claude, hasClaude } from './claude'
 import { hasFacts, readPeriod } from './facts'
 import { costOf } from './prices'
@@ -234,7 +236,17 @@ export function sendable(content: BetaContentBlock[]): BetaContentBlock[] {
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-const ACTION_WORDS: Record<AssistantAction['proposal']['kind'], string> = { plan: 'items for the plan', habit: 'a habit', meal: 'a meal' }
+/** What a proposal was, for the note to the model. */
+function wordsFor(proposal: AssistantAction['proposal']): string {
+  switch (proposal.kind) {
+    case 'plan': return 'items for the plan you proposed'
+    case 'meal': return 'a meal you proposed'
+    case 'habit': return `the habit "${proposal.habit.name}"`
+    case 'exercise': return `the exercise "${proposal.exercise.name}"`
+    case 'program': return `the training plan "${proposal.program.name}"`
+    case 'recipe': return `the recipe "${proposal.recipe.name}"`
+  }
+}
 
 /** The note from the app in front of a question: what changes from day to day, and what was decided. */
 async function noteFor(userId: string, date: LocalDate, decided: ActionRow[], now: Date): Promise<string> {
@@ -242,7 +254,7 @@ async function noteFor(userId: string, date: LocalDate, decided: ActionRow[], no
   const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: profile?.timeZone ?? 'Europe/Warsaw' }).format(now)
   const lines = [`Today is ${WEEKDAYS[isoWeekday(date) - 1]}, ${date}. It is ${time}.`]
   for (const action of decided) {
-    const what = action.proposal.kind === 'habit' ? `the habit "${action.proposal.habit.name}"` : `${ACTION_WORDS[action.proposal.kind]} you proposed`
+    const what = wordsFor(action.proposal)
     lines.push(action.status === 'accepted' ? `The person accepted ${what}; it is in the app now.` : `The person rejected ${what}.`)
   }
   return `<app>\n${lines.join('\n')}\n</app>`
@@ -414,6 +426,51 @@ function failureOf(error: unknown): ErrorCode {
 
 // ---- decisions --------------------------------------------------------------------------------
 
+/** Puts an accepted proposal into the app. `part` gives the ids: the same ones every time. */
+async function carryOut(userId: string, proposal: AssistantAction['proposal'], part: (index: number | string) => string, today: LocalDate, now: Date): Promise<void> {
+  switch (proposal.kind) {
+    case 'plan':
+      for (const [index, item] of proposal.items.entries()) await savePlannerItem(userId, part(index), item, now)
+      return
+    case 'habit':
+      await saveHabit(userId, part(0), { ...proposal.habit, templateId: null, auto: null, time: null, archived: false, effectiveFrom: today }, now)
+      return
+    case 'meal':
+      for (const [index, food] of proposal.foods.entries()) {
+        const { date, meal } = proposal
+        const { foodId, grams, name, kcal, proteinG, fatG, carbsG } = food
+        await saveEntry(userId, part(index), foodId !== null && grams !== null ? { kind: 'food', date, meal, foodId, grams } : { kind: 'quick', date, meal, name, kcal, proteinG, fatG, carbsG })
+      }
+      return
+    case 'exercise':
+      await saveExercise(userId, part(0), proposal.exercise)
+      return
+    case 'program': {
+      const id = part(0)
+      const { name, note, days } = proposal.program
+      // The plan somebody trains by is never replaced for them: the new one waits on the list.
+      const active = !(await listPrograms(userId)).some((program) => program.active && program.id !== id)
+      await saveProgram(userId, id, {
+        name,
+        note,
+        active,
+        templateKey: null,
+        days: days.map((day, dayIndex) => ({
+          id: part(`day:${dayIndex}`),
+          name: day.name,
+          weekdays: day.weekdays,
+          exercises: day.exercises.map(({ name: _name, tracking: _tracking, ...exercise }, index) => ({ id: part(`day:${dayIndex}:${index}`), ...exercise }))
+        }))
+      })
+      return
+    }
+    case 'recipe': {
+      const { name, ingredients, steps, minutes, servings } = proposal.recipe
+      await saveRecipe(userId, part(0), { name, ingredients: ingredients.map(({ foodId, grams, measure }) => ({ foodId, grams, measure })), steps, minutes, cookedG: null, servings })
+    }
+  }
+}
+
 /**
  * Accepts or rejects a proposal. Accepting carries it out through the same services as any other
  * change, with ids that follow from the proposal, so a repeated request adds nothing twice. A
@@ -425,19 +482,7 @@ export async function decideAction(userId: string, id: string, accept: boolean, 
   if (!action) throw new ApiError(404, 'not_found', 'No proposal with this id.')
   if (action.status !== 'pending') return toAction(action)
 
-  if (accept) {
-    const part = (index: number) => derivedId(`assistant-part:${id}:${index}`)
-    const { proposal } = action
-    if (proposal.kind === 'plan') for (const [index, item] of proposal.items.entries()) await savePlannerItem(userId, part(index), item, now)
-    else if (proposal.kind === 'habit') await saveHabit(userId, part(0), { ...proposal.habit, templateId: null, auto: null, time: null, archived: false, effectiveFrom: today }, now)
-    else {
-      for (const [index, food] of proposal.foods.entries()) {
-        const { date, meal } = proposal
-        const { foodId, grams, name, kcal, proteinG, fatG, carbsG } = food
-        await saveEntry(userId, part(index), foodId !== null && grams !== null ? { kind: 'food', date, meal, foodId, grams } : { kind: 'quick', date, meal, name, kcal, proteinG, fatG, carbsG })
-      }
-    }
-  }
+  if (accept) await carryOut(userId, action.proposal, (index) => derivedId(`assistant-part:${id}:${index}`), today, now)
 
   const [decided] = await db
     .update(assistantActions)
