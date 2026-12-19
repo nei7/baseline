@@ -19,11 +19,13 @@ import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../nights/strap_store.dart';
 import '../today/sync_notice.dart';
 import 'exercise_picker.dart';
 import 'rest_timer.dart';
 import 'training_store.dart';
 import 'workout_card.dart';
+import 'workout_heart.dart';
 
 /// A workout: in progress, where sets are ticked off one by one, or finished, where it can still be
 /// corrected. Every change is kept on the phone and sent when there is a connection.
@@ -192,6 +194,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final after = sent && before != null ? await _totalXp() : null;
     if (sent) unawaited(store.load());
     if (!mounted) return;
+    // The server has the workout, so the pulse of it may come: the strap is asked for its last minutes.
+    if (sent) unawaited(ref.read(strapProvider).afterWorkout());
     setState(() => _finishing = false);
     _keepAwake();
     await showDialog<void>(
@@ -243,7 +247,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   Text(capitalised(weekdayDayMonth(workout.date)), style: context.smallMuted),
                   Semantics(header: true, child: Text(workout.name, style: context.title)),
                   if (_inProgress)
-                    _Elapsed(DateTime.parse(workout.startedAt))
+                    Wrap(spacing: 12, children: [_Elapsed(DateTime.parse(workout.startedAt)), const PulseNow()])
                   else
                     Text(
                       t('training.workout.finishedLine', {'minutes': totals.minutes ?? 0, 'sets': totals.sets, 'volume': formatDecimal(totals.volumeKg, 0)}),
@@ -260,6 +264,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           ],
         ),
         const SyncNotice(),
+        if (!_inProgress) WorkoutHeartCard(workout),
         for (final entry in workout.exercises)
           WorkoutExerciseCard(
             key: ValueKey(entry.id),

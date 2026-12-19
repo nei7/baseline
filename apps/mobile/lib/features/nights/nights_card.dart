@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
+import '../../app/health.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/nights.dart';
+import '../../domain/signals.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
@@ -16,6 +18,7 @@ import '../../widgets/inputs.dart';
 import '../../widgets/overlays.dart';
 import 'night_sync.dart';
 import 'nights_store.dart';
+import 'signals_store.dart';
 
 /// The nights other apps left on this phone, and all that measures the nights of the person, wherever
 /// it is. Reading them here is off until asked for: these are data about health, and they leave the
@@ -32,7 +35,7 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
 
   /// Also when the person comes back from the settings of Android, where the answer may have changed.
   @override
-  Future<void> load() => ref.read(nightsProvider).load();
+  Future<void> load() => (ref.read(nightsProvider).load(), ref.read(signalsProvider).load()).wait;
 
   Future<void> _do(Future<void> Function(NightsStore store) what) async {
     setState(() => _busy = true);
@@ -51,6 +54,12 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
   Future<void> _switch(NightsStore store, {required bool on}) async {
     if (!on) return store.switchOff();
     if (!await store.switchOn()) _denied(store, t('health.denied'));
+  }
+
+  Future<void> _switchSignal(NightsStore store, HealthKind kind, {required bool on}) async {
+    final signals = ref.read(signalsProvider);
+    if (!on) return signals.switchOff(kind);
+    if (!await signals.switchOn(kind)) _denied(store, t('signals.denied.${kind.name}'));
   }
 
   Future<void> _remove(Tracker tracker) async {
@@ -84,30 +93,50 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
     return Gaps(16, [_apps(store), if (store.trackers.isNotEmpty || store.unsentKey != null) _trackers(store)]);
   }
 
-  Widget _apps(NightsStore store) => AppCard(
-    child: Gaps(12, [
-      Heading(t('health.card'), hint: t('health.lead')),
-      if (store.available == false)
-        Text(t('health.unavailable'), style: context.smallMuted)
-      else ...[
-        SwitchRow(
-          t('health.here'),
-          value: store.here,
-          onChanged: _busy || store.available == null ? null : (on) => _do((store) => _switch(store, on: on)),
-        ),
-        if (store.here) ..._reading(store),
-        if (store.ofApps.isEmpty && !store.unreadable) Text(t('health.howTo'), style: context.smallMuted),
-        Text(t('health.privacy'), style: context.smallMuted),
-      ],
-    ]),
-  );
+  Widget _apps(NightsStore store) {
+    final signals = ref.watch(signalsProvider);
+    final (:steps, :heart) = signals.here;
+    final waits = _busy || store.available == null;
+    return AppCard(
+      child: Gaps(12, [
+        Heading(t('health.card'), hint: t('health.lead')),
+        if (store.available == false)
+          Text(t('health.unavailable'), style: context.smallMuted)
+        else ...[
+          SwitchRow(
+            t('health.here'),
+            value: store.here,
+            onChanged: waits ? null : (on) => _do((store) => _switch(store, on: on)),
+          ),
+          SwitchRow(
+            t('signals.readSteps'),
+            value: steps,
+            onChanged: waits ? null : (on) => _do((store) => _switchSignal(store, HealthKind.steps, on: on)),
+          ),
+          SwitchRow(
+            t('signals.readHeart'),
+            value: heart,
+            onChanged: waits ? null : (on) => _do((store) => _switchSignal(store, HealthKind.heart, on: on)),
+          ),
+          if (store.unreadable || signals.unreadable)
+            Unreadable(onRetry: load)
+          else if (store.here && store.ofApps.isEmpty)
+            Text(t('health.none', {'n': daysRead}), style: context.small),
+          if (store.here || steps || heart) _whileClosed(store),
+          if (store.ofApps.isEmpty && !store.unreadable) Text(t('health.howTo'), style: context.smallMuted),
+          Text(t('health.privacy'), style: context.smallMuted),
+        ],
+      ]),
+    );
+  }
 
   Widget _trackers(NightsStore store) => AppCard(
     child: Gaps(12, [
       Heading(t('trackers.title'), hint: t('trackers.lead')),
       for (final tracker in store.trackers) _tracker(store, tracker),
-      if (store.trackers.length > 1) Text('${t('trackers.several')} ${t('trackers.joinNote')}', style: context.smallMuted),
-      if (store.unsentKey case final why?)
+      if (store.trackers.length > 1) Text(t('trackers.joinNote'), style: context.smallMuted),
+      ..._choices(store),
+      if (store.unsentKey ?? ref.watch(signalsProvider).unsentKey case final why?)
         Notice(
           t('trackers.unsent'),
           body: t(why),
@@ -118,30 +147,64 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
     ]),
   );
 
-  List<Widget> _reading(NightsStore store) => [
-    if (store.unreadable) Unreadable(onRetry: load) else if (store.ofApps.isEmpty) Text(t('health.none', {'n': daysRead}), style: context.small),
-    switch (store.whileClosed) {
-      true => Text(t('health.closed.on'), style: context.smallMuted),
-      null => Text(t('health.closed.never'), style: context.smallMuted),
-      false => Notice(
-        t('health.closed.off'),
-        icon: LucideIcons.moon,
-        actions: [
-          Btn(
-            t('health.closed.allow'),
-            look: Look.outline,
-            tone: Tone.neutral,
-            small: true,
-            onPressed: _busy
-                ? null
-                : () => _do((store) async {
-                    if (!await store.alsoWhileClosed()) _denied(store, t('health.closed.denied'));
-                  }),
+  Widget _whileClosed(NightsStore store) => switch (store.whileClosed) {
+    true => Text(t('health.closed.on'), style: context.smallMuted),
+    null => Text(t('health.closed.never'), style: context.smallMuted),
+    false => Notice(
+      t('health.closed.off'),
+      icon: LucideIcons.moon,
+      actions: [
+        Btn(
+          t('health.closed.allow'),
+          look: Look.outline,
+          tone: Tone.neutral,
+          small: true,
+          onPressed: _busy
+              ? null
+              : () => _do((store) async {
+                  if (!await store.alsoWhileClosed()) _denied(store, t('health.closed.denied'));
+                }),
+        ),
+      ],
+    ),
+  };
+
+  /// Its nights are counted; of steps and the pulse it is only said that they are there.
+  String _measured(Tracker tracker) => [
+    if (tracker.nights > 0 || tracker.measures.isEmpty) t('trackers.nights', const {}, tracker.nights),
+    for (final signal in tracker.measures)
+      if (signal != Signal.sleep) t('trackers.measures.${signal.name}'),
+  ].join(' · ');
+
+  /// Where several trackers measure the same, the person says which of them counts.
+  List<Widget> _choices(NightsStore store) {
+    final choices = [
+      for (final signal in Signal.values)
+        if (choicesFor(store.trackers, signal) case final trackers when trackers.length > 1) (signal: signal, trackers: trackers),
+    ];
+    return [
+      if (choices.isNotEmpty) ...[
+        const Divider(),
+        Heading(t('trackers.main'), hint: t('trackers.several')),
+        for (final (:signal, :trackers) in choices)
+          Field(
+            t('trackers.signals.${signal.name}'),
+            child: Choice<String>(
+              label: t('trackers.signals.${signal.name}'),
+              value: (trackers.where((tracker) => tracker.mainFor.contains(signal)).firstOrNull ?? trackers.first).id,
+              options: {for (final tracker in trackers) tracker.id: tracker.name},
+              enabled: !_busy,
+              onChanged: (id) => unawaited(
+                _do((store) async {
+                  await store.choose(trackers.firstWhere((tracker) => tracker.id == id), signal);
+                  await ref.read(signalsProvider).loadAnew();
+                }),
+              ),
+            ),
           ),
-        ],
-      ),
-    },
-  ];
+      ],
+    ];
+  }
 
   Widget _tracker(NightsStore store, Tracker tracker) {
     final heard = switch (tracker.syncedAt) {
@@ -161,15 +224,8 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(tracker.name, style: context.small),
-                      if (tracker.main && store.trackers.length > 1) Pill(t('trackers.main'), tone: Tone.primary),
-                    ],
-                  ),
-                  Text('${t('trackers.nights', const {}, tracker.nights)} · $heard', style: context.smallMuted),
+                  Text(tracker.name, style: context.small),
+                  Text('${_measured(tracker)} · $heard', style: context.smallMuted),
                 ],
               ),
             ),
@@ -181,17 +237,12 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
             await store.join(tracker, null);
             toast(t('trackers.parted'), icon: LucideIcons.check);
           })
-        else if (!tracker.main)
-          Wrap(
-            spacing: 8,
-            children: [
-              button(t('trackers.join', {'name': main.name}), t('trackers.joinLabel', {'name': tracker.name, 'to': main.name}), (store) async {
-                await store.join(tracker, main);
-                toast(t('trackers.joined'), icon: LucideIcons.check);
-              }),
-              button(t('trackers.choose'), t('trackers.chooseLabel', {'name': tracker.name}), (store) => store.choose(tracker, Signal.sleep)),
-            ],
-          ),
+        // A phone counts steps in a pocket and a strap on a wrist: one is not the other anew.
+        else if (!tracker.main && !countedByPhone(tracker.id))
+          button(t('trackers.join', {'name': main.name}), t('trackers.joinLabel', {'name': tracker.name, 'to': main.name}), (store) async {
+            await store.join(tracker, main);
+            toast(t('trackers.joined'), icon: LucideIcons.check);
+          }),
       ],
     );
     if (tracker.joinedTo == null) return row;

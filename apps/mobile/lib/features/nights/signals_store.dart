@@ -30,6 +30,9 @@ class SignalsStore extends PersonalStore {
   /// The days that have any, oldest first.
   List<StepDay> steps = const [];
 
+  /// What the person said of those days. Their stress stands next to what was measured.
+  List<Checkin> checkins = const [];
+
   /// The days whose pulse was asked for, by day.
   final Map<LocalDate, HeartDay> hearts = {};
   bool loaded = false;
@@ -47,6 +50,7 @@ class SignalsStore extends PersonalStore {
   Future<void>? _loading;
 
   StepDay? stepsOn(LocalDate date) => steps.where((day) => day.date == date).firstOrNull;
+  int? stressOn(LocalDate date) => checkins.where((checkin) => checkin.date == date).firstOrNull?.stress;
 
   /// Two screens may ask at once; they wait for the same answer.
   Future<void> load() => _loading ??= _load().whenComplete(() => _loading = null);
@@ -66,10 +70,13 @@ class SignalsStore extends PersonalStore {
       if (problem case ApiProblem(isNetwork: true)) throw ApiProblem.network;
       final today = currentDate;
       // The day of the person may begin later than midnight, and steps go by the calendar.
-      final all = (await api.listSteps(from: addDays(today, -stepDaysShown), to: addDays(today, 1))).items;
+      final (from, to) = (addDays(today, -stepDaysShown), addDays(today, 1));
+      final all = (await api.listSteps(from: from, to: to)).items;
+      final said = (await api.listCheckins(from: from, to: to)).items;
       final asked = [for (final date in hearts.keys) await api.getHeart(date: date)];
       if (isGone) return;
       steps = all;
+      checkins = said;
       for (final day in asked) {
         hearts[day.date] = day;
       }
@@ -99,12 +106,17 @@ class SignalsStore extends PersonalStore {
     return problem;
   }
 
-  /// The pulse of a day, asked for anew each time it is looked at.
-  Future<void> loadHeart(LocalDate date) async {
-    final day = await api.getHeart(date: date);
-    if (isGone) return;
-    hearts[date] = day;
-    changed();
+  /// The pulse of a day, asked for anew each time it is looked at. False when it is not there.
+  Future<bool> loadHeart(LocalDate date) async {
+    try {
+      final day = await api.getHeart(date: date);
+      if (isGone) return false;
+      hearts[date] = day;
+      changed();
+    } on Object catch (error) {
+      debugPrint('The pulse of $date could not be read: $error');
+    }
+    return hearts.containsKey(date);
   }
 
   /// False when Android does not let the app read it, now or since before.

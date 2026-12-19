@@ -826,14 +826,16 @@ void main() {
       final card = find.byType(NightsCard);
       Finder inCard(Finder what) => find.descendant(of: card, matching: what);
       Finder btn(String key) => inCard(find.widgetWithText(Btn, t(key)));
-      bool on() => tester.widget<Switch>(inCard(find.byType(Switch))).value;
+      // The first of the three, before those for steps and the pulse.
+      final sleep = inCard(find.byType(Switch)).first;
+      bool on() => tester.widget<Switch>(sleep).value;
       expect(inCard(find.text(t('health.howTo'))), findsOneWidget);
       // Even a tall phone does not hold all the settings.
       await tester.ensureVisible(card);
       await settle(tester);
 
       phone.health.agrees = false;
-      await tap(tester, inCard(find.byType(Switch)));
+      await tap(tester, sleep);
       expect((on(), phone.health.asked), (false, 1));
       expect(find.text(t('health.denied')), findsOneWidget);
       await tap(tester, find.text(t('health.settings')));
@@ -843,7 +845,7 @@ void main() {
       phone.health
         ..agrees = true
         ..agreesWhileClosed = false;
-      await tap(tester, inCard(find.byType(Switch)));
+      await tap(tester, sleep);
       expect(on(), isTrue);
       expect(inCard(find.text(t('health.none', {'n': 30}))), findsOneWidget);
       expect(inCard(find.text(t('health.closed.off'))), findsOneWidget);
@@ -869,7 +871,7 @@ void main() {
       await tap(tester, btn('common.retry'));
       expect(inCard(find.byType(Notice)), findsNothing);
 
-      await tap(tester, inCard(find.byType(Switch)));
+      await tap(tester, sleep);
       expect((on(), phone.health.hourly), (false, false));
       await close(tester, phone);
     });
@@ -893,21 +895,24 @@ void main() {
       await tester.ensureVisible(card);
       await settle(tester);
       // The order on the screen is that of the server.
-      double top(String name) => tester.getTopLeft(inCard(find.text(name))).dy;
-      expect(top(_edge), lessThan(top('Zegarek')));
+      expect(tester.getTopLeft(inCard(find.text(_edge)).first).dy, lessThan(tester.getTopLeft(inCard(find.text('Zegarek')).first).dy));
       expect(inCard(find.text(t('trackers.main'))), findsOneWidget);
       expect(inCard(find.textContaining(t('trackers.several'))), findsOneWidget);
 
       // Joined, the two are one, so there is nothing to choose between. Each can still go by itself.
       await tap(tester, inCard(find.text(t('trackers.join', {'name': _edge}))));
       expect(server.joined, {_watch: _edge});
-      expect(inCard(find.text(t('trackers.choose'))), findsNothing);
+      expect(inCard(find.byType(Choice<String>)), findsNothing);
       await tap(tester, inCard(find.text(t('trackers.part'))));
       expect(server.joined, isEmpty);
-      expect(inCard(find.text(t('trackers.choose'))), findsOneWidget);
 
-      await tap(tester, inCard(find.text(t('trackers.choose'))));
-      expect(top('Zegarek'), lessThan(top(_edge)));
+      await tap(tester, inCard(find.byType(Choice<String>)));
+      await tap(tester, find.text('Zegarek').last);
+      expect(server.chosen, [(_watch, 'sleep')]);
+      expect(
+        tester.getTopLeft(find.byTooltip(t('trackers.remove.open', {'name': 'Zegarek'}))).dy,
+        lessThan(tester.getTopLeft(find.byTooltip(t('trackers.remove.open', {'name': _edge}))).dy),
+      );
       expect(phone.container.read(nightsProvider).nightOf(today)!.tracker, _watch);
 
       // Read on this phone, it has to be left out here as well.
