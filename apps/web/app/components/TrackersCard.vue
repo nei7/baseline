@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { type Tracker, type TrackerKey, WHOOP_EXPORT } from '@baseline/shared'
+import { PHONE_STEPS, SIGNALS, type Signal, type Tracker, type TrackerKey, WHOOP_EXPORT } from '@baseline/shared'
 
 /**
- * What measures the nights of the person, and which of them counts. An app the phone reads is here
- * by itself; anything else gets a key to send its nights with.
+ * What measures the person, and which of them counts for sleep, for steps and for the pulse. An app the
+ * phone reads is here by itself; anything else gets a key to send its nights with.
  */
 const { t } = useI18n()
 const toast = useToast()
@@ -12,8 +12,13 @@ const momentText = useMomentText()
 
 onMounted(() => void store.load())
 
+/** Its nights are counted; of steps and the pulse it is only said that they are there. */
+const measured = ({ nights, measures }: Tracker) => [
+  ...(nights > 0 || measures.length === 0 ? [t('trackers.nights', { n: nights }, nights)] : []),
+  ...measures.flatMap(signal => (signal === 'sleep' ? [] : [t(`trackers.measures.${signal}`)]))
+]
 const about = (tracker: Tracker) =>
-  [t('trackers.nights', { n: tracker.nights }, tracker.nights), tracker.syncedAt ? t('trackers.synced', { when: momentText(tracker.syncedAt) }) : t('trackers.never')].join(' · ')
+  [...measured(tracker), tracker.syncedAt ? t('trackers.synced', { when: momentText(tracker.syncedAt) }) : t('trackers.never')].join(' · ')
 
 const address = `${useRequestURL().origin}/api/v1/nights`
 
@@ -93,7 +98,17 @@ async function change(action: () => Promise<void>, done?: string) {
   }
 }
 
-const choose = (tracker: Tracker) => change(() => store.chooseTracker(tracker.id, 'sleep'))
+/** Where several trackers measure the same, the person says which of them counts. */
+const choices = computed(() =>
+  SIGNALS.flatMap((signal) => {
+    const items = choicesFor(store.trackers, signal).map(({ id, name }) => ({ label: name, value: id }))
+    const chosen = store.trackers.find(({ mainFor }) => mainFor.includes(signal))?.id
+    return items.length > 1 ? [{ signal, items, chosen }] : []
+  })
+)
+const choose = (signal: Signal, id: string) => change(() => store.chooseTracker(id, signal))
+/** A phone counts steps in a pocket and a strap on a wrist: one is not the other anew. */
+const joinable = ({ id, main }: Tracker) => !main && !id.startsWith(PHONE_STEPS)
 const join = (tracker: Tracker, to: Tracker) => change(() => store.joinTracker(tracker.id, to.id), t('trackers.joined'))
 const part = (tracker: Tracker) => change(() => store.joinTracker(tracker.id, null), t('trackers.parted'))
 
@@ -152,14 +167,8 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
         >
           <div class="flex items-center gap-1">
             <div class="mr-auto min-w-0">
-              <p class="flex flex-wrap items-center gap-2 text-sm text-default">
-                <span class="truncate">{{ tracker.name }}</span>
-                <UBadge
-                  v-if="tracker.main && store.trackers.length > 1"
-                  :label="t('trackers.main')"
-                  variant="subtle"
-                  size="sm"
-                />
+              <p class="truncate text-sm text-default">
+                {{ tracker.name }}
               </p>
               <p class="mt-0.5 text-sm text-muted">
                 {{ about(tracker) }}
@@ -193,8 +202,8 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
             @click="part(tracker)"
           />
           <div
-            v-else-if="!tracker.main && main"
-            class="mt-2 flex flex-wrap gap-2"
+            v-else-if="main && joinable(tracker)"
+            class="mt-2"
           >
             <UButton
               :label="t('trackers.join', { name: main.name })"
@@ -205,15 +214,6 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
               :disabled="changing"
               @click="join(tracker, main)"
             />
-            <UButton
-              :label="t('trackers.choose')"
-              :aria-label="t('trackers.chooseLabel', { name: tracker.name })"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :disabled="changing"
-              @click="choose(tracker)"
-            />
           </div>
         </li>
       </ul>
@@ -221,8 +221,34 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
         v-if="store.trackers.length > 1"
         class="mt-3 text-sm text-muted"
       >
-        {{ [t('trackers.several'), t('trackers.joinNote')].join(' ') }}
+        {{ t('trackers.joinNote') }}
       </p>
+      <div
+        v-if="choices.length > 0"
+        class="mt-4 border-t border-default pt-4"
+      >
+        <h3 class="text-sm font-medium text-highlighted">
+          {{ t('trackers.main') }}
+        </h3>
+        <p class="mt-1 text-sm text-muted">
+          {{ t('trackers.several') }}
+        </p>
+        <div class="mt-3 grid gap-3 sm:grid-cols-3">
+          <UFormField
+            v-for="choice in choices"
+            :key="choice.signal"
+            :label="t(`trackers.signals.${choice.signal}`)"
+          >
+            <USelect
+              :model-value="choice.chosen"
+              :items="choice.items"
+              :disabled="changing"
+              class="w-full"
+              @update:model-value="id => void choose(choice.signal, String(id))"
+            />
+          </UFormField>
+        </div>
+      </div>
     </template>
 
     <WhoopImport class="mt-4 border-t border-default pt-4" />

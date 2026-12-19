@@ -14,7 +14,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import * as shared from '@baseline/shared'
-import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, TodayHabit, TrainingPack, Workout } from '@baseline/shared'
+import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, Signal, StepDay, TodayHabit, Tracker, TrainingPack, Workout } from '@baseline/shared'
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
@@ -22,6 +22,7 @@ import { NIGHT_METRICS, nightText, usualText } from '../app/utils/nights'
 import { formatDecimal, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
 import { polishPlural } from '../app/utils/plural'
+import { choicesFor, minuteText, stepLines } from '../app/utils/signals'
 import * as training from '../app/utils/training'
 
 const MOBILE = resolve(import.meta.dirname, '../../mobile')
@@ -51,7 +52,10 @@ const content = {
     chinoy2021: shared.CHINOY_2021,
     nunan2010: shared.NUNAN_2010,
     vanHees2018: shared.VAN_HEES_2018,
-    vanHees2015: shared.VAN_HEES_2015
+    vanHees2015: shared.VAN_HEES_2015,
+    siepe2025: shared.SIEPE_2025,
+    vanDeVen2025: shared.VAN_DE_VEN_2025,
+    moghaddam2026: shared.MOGHADDAM_2026
   },
   nutrientUnits: shared.NUTRIENT_UNITS
 }
@@ -350,6 +354,25 @@ for (const [days, step] of [[0, 1], [1, 1], [40, 1], [shared.WEEKS_FROM_DAYS, 1]
   ask('weeklyMeans', shared.weeklyMeans, nights.flatMap(({ date, value }) => (value === null ? [] : [{ date, value }])).reverse())
 }
 
+for (const minute of [0, 5, 425, 60, 719.5, 1440]) ask('minuteText', minuteText, minute)
+
+const choiceIds = (trackers: Tracker[], signal: Signal) => choicesFor(trackers, signal).map(({ id }) => id)
+const stepPoints = (days: StepDay[], trackers: Tracker[]) => stepLines(days, trackers).map(({ key, points }) => ({ tracker: key, points }))
+for (let round = 0; round < 20; round++) {
+  // Up to four trackers, where a later one may be joined to the first, and the main one for each signal is one that stands by itself.
+  const ids = ['strap', 'phone', 'watch', 'old'].slice(0, int(1, 4))
+  const free = ids.filter((_, index) => index === 0 || chance(0.7))
+  const main = Object.fromEntries(shared.SIGNALS.map(signal => [signal, free[int(0, free.length - 1)]]))
+  const trackers: Tracker[] = ids.map(id => ({
+    id, name: id.toUpperCase(), hasKey: chance(0.2), nights: 0, lastNight: null, syncedAt: null, main: main.sleep === id, joinedTo: free.includes(id) ? null : ids[0]!,
+    measures: shared.SIGNALS.filter(() => chance(0.5)), mainFor: shared.SIGNALS.filter(signal => main[signal] === id)
+  }))
+  for (const signal of shared.SIGNALS) ask('choicesFor', choiceIds, trackers, signal)
+  const none = Array.from({ length: shared.HOURS }, () => null)
+  const days: StepDay[] = times(5, index => ({ date: shared.addDays(TODAY, index - 5), total: 0, steps: none, trackers: none, sources: ids.filter(() => chance(0.7)).map(tracker => ({ tracker, total: int(0, 12_000) })) }))
+  ask('stepLines', stepPoints, days, trackers)
+}
+
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
@@ -357,7 +380,8 @@ cases.constants = [{
     PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
     TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
-    SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT
+    SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
+    HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS
   }
 }]
 

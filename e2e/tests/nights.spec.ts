@@ -2,7 +2,7 @@
  * Nights measured by straps and watches. The phone of the person reads and sends those of an app
  * (apps/mobile), and any other program sends them with a key; here both are done the same way, and
  * then looked at in the browser. Runs after first-day.spec.ts, as the person who was invited there:
- * nothing else of the suite belongs to her.
+ * nothing else of the suite but signals.spec.ts belongs to them.
  */
 import { readFile } from 'node:fs/promises'
 import { deflateRawSync } from 'node:zlib'
@@ -106,7 +106,7 @@ test('anything else sends its nights with a key, and the person says which track
   await expect(card.getByText('OpenStrap Edge')).toBeVisible()
   await expect(card.getByText(/^13 nocy · ostatnio dziś o \d\d:\d\d$/)).toBeVisible()
   // There is nothing to choose from yet.
-  await expect(card.getByText('Główne', { exact: true })).toBeHidden()
+  await expect(card.getByRole('combobox')).toBeHidden()
 
   await card.getByRole('button', { name: 'Podłącz' }).click()
   const dialog = page.getByRole('dialog')
@@ -132,10 +132,12 @@ test('anything else sends its nights with a key, and the person says which track
   await expect(page.getByRole('heading', { name: 'Ostatnia noc: 7 h 11 min' })).toBeVisible()
   await page.goto('/settings')
   await expect(card.getByText(/^2 noce · ostatnio dziś o/)).toBeVisible()
-  await expect(card.getByText('Główne', { exact: true })).toBeVisible()
+  const main = card.getByRole('combobox', { name: 'Sen' })
+  await expect(main).toHaveText('OpenStrap Edge')
   await page.screenshot({ path: 'test-results/screens/trackers.png', fullPage: true })
-  await card.getByRole('button', { name: 'Ustaw jako główne: Zegarek' }).click()
-  await expect(card.getByRole('button', { name: 'Ustaw jako główne: OpenStrap Edge' })).toBeVisible()
+  await main.click()
+  await page.getByRole('option', { name: 'Zegarek' }).click()
+  await expect(main).toHaveText('Zegarek')
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Ostatnia noc: 6 h 42 min' })).toBeVisible()
 
@@ -250,7 +252,7 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await page.goto('/settings')
   await card.getByRole('button', { name: 'Połącz WHOOP (z pliku) z: OpenStrap Edge' }).click()
   await expect(card.getByRole('button', { name: 'Rozłącz: WHOOP (z pliku)' })).toBeVisible()
-  await expect(card.getByRole('button', { name: /^Ustaw jako główne/ })).toBeHidden()
+  await expect(card.getByRole('combobox')).toBeHidden()
   await page.screenshot({ path: 'test-results/screens/trackers-joined.png', fullPage: true })
   await page.goto('/mind/sleep')
   await many.getByRole('tab', { name: 'Wszystkie' }).click()
