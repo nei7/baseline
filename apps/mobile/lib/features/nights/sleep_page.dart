@@ -40,6 +40,9 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   LocalDate? _chosen;
   NightMetric _metric = NightMetric.asleep;
   bool _saving = false;
+
+  /// Whether it is settled how far back the nights go: by what there is, or by the person.
+  bool _settled = false;
   late final NightsStore _store;
 
   @override
@@ -49,7 +52,24 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   }
 
   @override
-  Future<void> load() => _store.load();
+  Future<void> load() async {
+    await _store.load();
+    await _widen();
+  }
+
+  /// The last months, unless there is hardly a night in them and there are more from before: a few
+  /// alone would pass for all there is. Then as far back as it takes, until the person chooses.
+  Future<void> _widen() async {
+    // Without the server nobody knows what there is.
+    while (mounted && !_settled && _store.trackers.isNotEmpty) {
+      final next = NightPeriod.values.elementAtOrNull(_store.period.index + 1);
+      if (next == null || _store.nights.length >= usualMinNights || !_store.hasMore) {
+        _settled = true;
+      } else if (!await _store.show(next)) {
+        return;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -64,6 +84,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   }
 
   Future<void> _show(NightPeriod period) async {
+    _settled = true;
     if (!await _store.show(period)) toast(t('nights.periodFailed'), icon: LucideIcons.cloudOff);
   }
 
@@ -234,7 +255,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
         else
           Text(t('nights.chartEmpty'), style: context.smallMuted),
         // Without older nights there is nothing to choose from.
-        if (store.period != NightPeriod.months || store.trackers.any((tracker) => tracker.nights > nights.where((night) => night.tracker == tracker.id).length))
+        if (store.period != NightPeriod.months || store.hasMore)
           Segments<NightPeriod>(
             label: t('nights.period'),
             value: store.period,

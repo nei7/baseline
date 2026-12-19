@@ -80,6 +80,7 @@
     "battery": "Bateria {n}%",
     "visited": "pobrano {when}",
     "never": "jeszcze nic nie pobrano",
+    "reaches": "Zapis z opaski sięga do: {when}",
     "more": "Reszta danych czeka w opasce. Baseline pobierze ją następnym razem.",
     "first": "Pierwsza noc pojawi się, gdy opaska zapisze ją całą, od zaśnięcia do przebudzenia.",
     "byItself": "Nowe dane pobierają się same: gdy otworzysz Baseline i mniej więcej co godzinę w tle.",

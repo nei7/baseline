@@ -755,6 +755,35 @@ void main() {
       await close(tester, phone);
     });
 
+    testWidgets('a few recent nights do not pass for all there is', (tester) async {
+      final server = NightServer();
+      final phone = await openAt(tester, '/mind', server.answers);
+      final today = phone.container.read(sessionProvider).today();
+      NightsStore store() => phone.container.read(nightsProvider);
+      server.nights[_edge] = {
+        for (final ago in [43, 42]) addDays(today, -ago): _stored(addDays(today, -ago), asleepMin: 431),
+      };
+      // Two nights are all there is: there is nowhere further to look.
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      expect((store().period, store().nights.length), (NightPeriod.months, 2));
+      phone.container.read(routerProvider).go('/mind');
+      await settle(tester);
+
+      server.nights[whoopExport] = {
+        for (var ago = 300; ago >= 150; ago--) addDays(today, -ago): _stored(addDays(today, -ago), asleepMin: 420, tracker: whoopExport),
+      };
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      expect((store().period, store().nights.length), (NightPeriod.year, 153));
+
+      // What the person chooses stays, also when the nights are asked for again.
+      await tap(tester, find.descendant(of: find.byType(Segments<NightPeriod>), matching: find.text(t('nights.periods.months'))));
+      await begin(tester, store().load);
+      expect((store().period, store().nights.length), (NightPeriod.months, 2));
+      await close(tester, phone);
+    });
+
     testWidgets('all nights can be saved to a file', (tester) async {
       final files = FakeFiles();
       FilePickerPlatform.instance = files;

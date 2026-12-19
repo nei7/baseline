@@ -40,6 +40,9 @@ class StrapStore extends PersonalStore {
   /// null when none is paired.
   PairedStrap? strap;
 
+  /// The moment of the last second there is of it on this phone.
+  DateTime? reaches;
+
   /// Whether one is being looked for, and those that were found.
   bool looking = false;
   List<FoundStrap> found = const [];
@@ -64,9 +67,11 @@ class StrapStore extends PersonalStore {
   Future<void> load() async {
     final can = await _radio.available();
     final paired = await fromPhone(_diary.strap);
+    final last = await fromPhone(_diary.reaches);
     if (isGone) return;
     available = can;
     strap = paired;
+    reaches = last;
     changed();
   }
 
@@ -132,8 +137,10 @@ class StrapStore extends PersonalStore {
   /// The strap does not wait for long, so the server hears of it on the side.
   Future<void> _takeIn() async {
     final paired = await fromPhone(_diary.strap);
+    final last = await fromPhone(_diary.reaches);
     if (isGone) return;
     strap = paired;
+    reaches = last;
     if (paired != null) pairing = null;
     changed();
     unawaited(_ref.read(nightsProvider).loadAnew());
@@ -189,7 +196,7 @@ class StrapStore extends PersonalStore {
     await _visit;
     await _diary.forget();
     if (isGone) return;
-    strap = trouble = null;
+    strap = trouble = reaches = null;
     changed();
     await _ref.read(nightsProvider).loadAnew();
   }

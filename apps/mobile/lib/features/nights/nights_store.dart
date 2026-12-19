@@ -121,6 +121,9 @@ class NightsStore extends PersonalStore {
     if (sent.changed > 0) await _askForDay();
   }
 
+  /// Whether some tracker has more nights than are shown.
+  bool get hasMore => trackers.any((tracker) => tracker.nights > nights.where((night) => night.tracker == tracker.id).length);
+
   /// Goes back as far as [next]. False when it did not work, and then what was here stays.
   Future<bool> show(NightPeriod next) async {
     final before = period;
