@@ -14,6 +14,7 @@ import 'package:baseline/domain/strap_frames.dart';
 import 'package:baseline/domain/strap_sleep.dart';
 import 'package:baseline/features/nights/nights_card.dart';
 import 'package:baseline/features/nights/nights_store.dart';
+import 'package:baseline/features/nights/signals_store.dart';
 import 'package:baseline/features/nights/strap_card.dart';
 import 'package:baseline/features/nights/strap_store.dart';
 import 'package:baseline/features/settings/settings_page.dart';
@@ -69,6 +70,7 @@ void main() {
     await strap().look();
     await strap().pair(found());
     await nights().load();
+    await phone.container.read(signalsProvider).loadAnew();
   }
 
   group('the strap of this phone', () {
@@ -237,7 +239,7 @@ void main() {
   group('while the app is closed', () {
     tearDown(() => phone.container.dispose());
 
-    test('the strap is visited, and only the night goes to the server', () async {
+    test('the strap is visited, and what it measured goes to the server', () async {
       await start();
       server.nights.clear();
       phone.server.requests.clear();
@@ -248,7 +250,7 @@ void main() {
         asleep: const [],
       );
       await phone.whileClosed();
-      expect(phone.server.log, ['PUT /api/v1/nights']);
+      expect(phone.server.log, ['PUT /api/v1/nights', 'PUT /api/v1/heart', 'GET /api/v1/workouts']);
       expect(server.nights[_tracker]!.keys, [today]);
       expect((phone.strap.memory.length, phone.health.hourly), (0, true));
     });

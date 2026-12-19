@@ -12,6 +12,7 @@ import 'package:baseline/app/session.dart';
 import 'package:baseline/app/strap.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/nights.dart';
+import 'package:baseline/domain/signals.dart';
 import 'package:baseline/features/nights/night_sync.dart';
 import 'package:baseline/features/nights/strap_store.dart';
 import 'package:baseline/i18n/texts.dart';
@@ -148,6 +149,13 @@ class FakeHealth implements HealthStore {
   bool fails = false;
   int asked = 0;
 
+  /// Steps and the pulse, when Android lets the app read them.
+  final Set<HealthKind> allowsMore = {};
+  SignalRecords signalRecords = const SignalRecords();
+
+  /// From which moments steps and the pulse were read, each time.
+  final List<(DateTime?, DateTime?)> signalReads = [];
+
   /// The same about reading while the app is closed; null on an Android that cannot do it.
   bool agreesWhileClosed = true;
   bool? allowsWhileClosed = false;
@@ -166,12 +174,14 @@ class FakeHealth implements HealthStore {
   @override
   Future<bool> available() async => exists;
   @override
-  Future<bool> allowed() async => allows;
+  Future<bool> allowed([HealthKind kind = HealthKind.sleep]) async => kind == HealthKind.sleep ? allows : allowsMore.contains(kind);
   @override
-  Future<bool> ask() async {
+  Future<bool> ask([HealthKind kind = HealthKind.sleep]) async {
     asked++;
     if (agrees) await askWhileClosed();
-    return allows = agrees;
+    if (kind == HealthKind.sleep) return allows = agrees;
+    if (agrees) allowsMore.add(kind);
+    return agrees;
   }
 
   @override
@@ -197,6 +207,17 @@ class FakeHealth implements HealthStore {
     reads.add((from, to));
     if (fails) throw PlatformException(code: 'unreadable');
     return records;
+  }
+
+  @override
+  Future<SignalRecords> signals({required DateTime to, DateTime? stepsFrom, DateTime? heartFrom}) async {
+    signalReads.add((stepsFrom, heartFrom));
+    if (fails) throw PlatformException(code: 'unreadable');
+    return SignalRecords(
+      steps: stepsFrom == null ? const [] : signalRecords.steps,
+      heart: heartFrom == null ? const {} : signalRecords.heart,
+      apps: signalRecords.apps,
+    );
   }
 }
 

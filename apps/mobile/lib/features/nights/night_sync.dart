@@ -19,6 +19,7 @@ import '../../app/strap.dart';
 import '../../domain/dates.dart';
 import '../../domain/nights.dart';
 import '../../offline/local_db.dart';
+import 'signal_sync.dart';
 import 'strap_diary.dart';
 import 'strap_talk.dart';
 import 'strap_visit.dart';
@@ -72,13 +73,20 @@ Future<void> syncWhileClosed(
   final (session, device) = (Session(Api(client), secrets), DeviceSettings(deviceDb));
   await (session.restore(), device.load()).wait;
   final person = session.userId;
-  final reads = person != null && device.health && await health.allowed() && (await health.allowedWhileClosed() ?? false);
-  if (reads) {
+  final mayRead = person != null && (await health.allowedWhileClosed() ?? false);
+  final sleep = mayRead && device.health && await health.allowed();
+  final signals = mayRead ? await signalsRead(health, device) : (steps: false, heart: false);
+  final reads = sleep || signals.steps || signals.heart;
+  for (final (wanted, what) in [
+    (sleep, () async => sendNights(session.api, await readNights(health, session, device))),
+    (signals.steps || signals.heart, () => sendAppSignals(session.api, health, session, device)),
+  ]) {
+    if (!wanted) continue;
     try {
-      await sendNights(session.api, await readNights(health, session, device));
+      await what();
     } on PlatformException catch (error) {
       // The next hour may be better, and the strap has nothing to do with it.
-      debugPrint('Nights could not be read: $error');
+      debugPrint('Health Connect could not be read: $error');
     }
   }
   final visits = session.userId != null && await _visitWhileClosed(session, radio, pace);
@@ -88,7 +96,7 @@ Future<void> syncWhileClosed(
   if (!(reads || visits) || session.userId == null) await health.syncHourly(on: false);
 }
 
-/// Fetches what is new in the strap, and sends its nights. False when the person has none.
+/// Fetches what is new in the strap, and sends its nights with the steps and the pulse of its days. False when the person has none.
 Future<bool> _visitWhileClosed(Session session, StrapRadio radio, StrapPace pace) async {
   final db = LocalDb(LocalDb.nameFor(session.userId!));
   try {
@@ -104,6 +112,7 @@ Future<bool> _visitWhileClosed(Session session, StrapRadio radio, StrapPace pace
     final strap = await diary.strap();
     if (strap == null) return false;
     if (await diary.nightsOf(strap) case final nights?) await sendNights(session.api, [nights]);
+    await sendStrapSignals(session.api, diary, strap);
     return true;
   } finally {
     await db.close();

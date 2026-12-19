@@ -11,6 +11,7 @@ import '../../domain/dates.dart';
 import '../../domain/nights.dart';
 import '../today/today_store.dart';
 import 'night_sync.dart';
+import 'signal_sync.dart';
 import 'strap_diary.dart';
 import 'strap_store.dart';
 
@@ -165,7 +166,8 @@ class NightsStore extends PersonalStore {
   Future<void> _measure() async {
     final can = await _health.available();
     final allowed = _device.health && await _health.allowed();
-    final closed = allowed ? await _health.allowedWhileClosed() : null;
+    final signals = await signalsRead(_health, _device);
+    final closed = allowed || signals.steps || signals.heart ? await _health.allowedWhileClosed() : null;
     final found = allowed ? await _read() : const <NightsInput>[];
     final diary = StrapDiary(db, zoneNamed(session.timeZone));
     final strap = await fromPhone(diary.strap);
@@ -211,9 +213,11 @@ class NightsStore extends PersonalStore {
     return allowed;
   }
 
-  /// Its night counts on a day measured by several.
-  Future<void> choose(Tracker tracker) async {
-    await api.chooseTracker(body: TrackerChoice(id: tracker.id));
+  /// What it measured counts where several did.
+  Future<void> choose(Tracker tracker, Signal signal) async {
+    await api.chooseTracker(
+      body: TrackerChoice(id: tracker.id, signal: signal),
+    );
     await loadAnew();
     await _askForDay();
   }
@@ -228,18 +232,21 @@ class NightsStore extends PersonalStore {
     await _askForDay();
   }
 
-  /// Takes away a tracker with its nights. One this phone reads is read no more, because otherwise
-  /// its nights would be back within the hour: the strap is let go, and an app is left out.
+  /// Takes away a tracker with all it measured. One this phone reads is read no more, because otherwise
+  /// all of it would be back within the hour: the strap is let go, and an app is left out.
   Future<void> remove(Tracker tracker) async {
     if (isOfStrap(tracker)) await _ref.read(strapProvider).leave();
     final before = _device.healthLeftOut;
     if (isOfApp(tracker)) await _device.setHealthLeftOut({...before, tracker.id});
+    final signalsBefore = _device.signalsLeftOut;
+    if (_device.readHere.contains(tracker.id)) await _device.setSignalsLeftOut({...signalsBefore, tracker.id});
     // It may be sending them right now.
     await _loading;
     try {
       await api.removeTracker(id: tracker.id);
     } on Object {
       await _device.setHealthLeftOut(before);
+      await _device.setSignalsLeftOut(signalsBefore);
       rethrow;
     }
     await loadAnew();

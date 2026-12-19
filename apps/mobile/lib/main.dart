@@ -79,6 +79,7 @@ Future<void> nightsWhileClosed() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   zones.initializeTimeZones();
+  texts = await Texts.load();
   const health = PhoneHealth();
   final strap = PhoneStrap();
   await health.startWithoutScreen(() async {

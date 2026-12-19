@@ -189,7 +189,7 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
                 await store.join(tracker, main);
                 toast(t('trackers.joined'), icon: LucideIcons.check);
               }),
-              button(t('trackers.choose'), t('trackers.chooseLabel', {'name': tracker.name}), (store) => store.choose(tracker)),
+              button(t('trackers.choose'), t('trackers.chooseLabel', {'name': tracker.name}), (store) => store.choose(tracker, Signal.sleep)),
             ],
           ),
       ],
