@@ -146,7 +146,7 @@ export default defineNuxtConfig({
     },
     generateSW: {
       // The shell: enough to open the app without a connection.
-      globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+      globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}', 'muscles/*.webp'],
       cleanupOutdatedCaches: true,
       navigateFallback: '/',
       // Never answer an API or auth request with the app shell.

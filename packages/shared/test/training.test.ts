@@ -14,6 +14,7 @@ import {
   isHardSet,
   lastSession,
   lighterSession,
+  musclesAtWork,
   newId,
   newRecords,
   nextPlanDay,
@@ -325,6 +326,15 @@ describe('newRecords', () => {
   it('does not call an equal result a record', () => {
     const same = { weight: 100, e1rm: 110, volume: 1500, reps: 12 }
     expect(newRecords(same, same)).toEqual([])
+  })
+})
+
+describe('musclesAtWork', () => {
+  it('lists the main muscles first and names each once', () => {
+    expect(musclesAtWork({ primaryMuscles: ['glutes'], secondaryMuscles: ['glutes', 'hamstrings'] })).toEqual([
+      { muscle: 'glutes', share: 1 },
+      { muscle: 'hamstrings', share: 0.5 }
+    ])
   })
 })
 

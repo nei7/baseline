@@ -1,10 +1,18 @@
-/** The drawings the guides name are files of the app, and the app carries no others. */
+/** The drawings the guides and the map of muscles name are files of the app, and the app carries no others. */
 import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { EXERCISE_GUIDES, exerciseFilmSearch, exerciseGuide } from '@baseline/shared'
+import { EXERCISE_GUIDES, MUSCLES, MUSCLE_SIDES, exerciseFilmSearch, exerciseGuide } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 
 const guides = Object.entries(EXERCISE_GUIDES)
+
+describe('the body', () => {
+  it('has a drawing of every muscle from every side it is seen from, and no other', () => {
+    const named = [...MUSCLES.flatMap(muscle => MUSCLE_SIDES[muscle].map(side => `${muscle}-${side}.webp`)), 'body-front.webp', 'body-back.webp', 'LICENSE.txt']
+    expect(readdirSync(resolve(import.meta.dirname, '../../public/muscles')).sort()).toEqual(named.sort())
+    for (const muscle of MUSCLES) expect(MUSCLE_SIDES[muscle].length, muscle).toBeGreaterThan(0)
+  })
+})
 
 describe('guides of exercises', () => {
   it('name exactly the drawings there are', () => {
