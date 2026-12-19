@@ -60,7 +60,7 @@ const figures = computed(() => {
   return NIGHT_METRICS.flatMap((metric) => {
     const value = nightValue(shown, metric)
     if (value === null) return []
-    const usual = usualOf(store.nights, shown, metric)
+    const usual = usualOf(store.nights, shown, metric, store.trackers)
     return [{ metric, text: nightText(metric, value), usual: usual && usualText(metric, usual) }]
   })
 })
@@ -86,7 +86,7 @@ const tabs = computed(() =>
   NIGHT_METRICS.filter(value => store.nights.some(item => nightValue(item, value) !== null)).map(value => ({ label: t(`nights.short.${value}`), value }))
 )
 const chart = computed(() =>
-  nightLines(store.nights.map(item => ({ date: item.date, tracker: item.tracker, value: metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value) })))
+  nightLines(store.nights.map(item => ({ date: item.date, tracker: shownUnder(store.trackers, item.tracker), value: metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value) })))
 )
 /** The main tracker first, with a whole line; those of the others are broken. */
 const series = computed(() => {
@@ -102,7 +102,16 @@ const series = computed(() => {
       points
     }))
 })
-const notes = computed(() => [...(chart.value.weekly ? [t('nights.weekly')] : []), ...(series.value.length > 1 ? [t('nights.severalLines')] : [])])
+/** Whether one line on the chart has nights of more than one tracker. */
+const mixed = computed(() => {
+  const measured = [...new Set(store.nights.filter(item => metric.value === 'asleep' || nightValue(item, metric.value) !== null).map(item => item.tracker))]
+  return new Set(measured.map(id => shownUnder(store.trackers, id))).size < measured.length
+})
+const notes = computed(() => [
+  ...(chart.value.weekly ? [t('nights.weekly')] : []),
+  ...(series.value.length > 1 ? [t('nights.severalLines')] : []),
+  ...(mixed.value ? [t('nights.joinedLine')] : [])
+])
 
 /** Whether some of the nights were worked out by the Android app, from a strap it reads by itself. */
 const own = computed(() => store.nights.some(item => countedHere(item.tracker)))
