@@ -336,6 +336,7 @@ void main() {
       await visited(tester);
       expect(find.text('WHOOP 5.0'), findsOneWidget);
       expect(find.textContaining('Bateria 71% · pobrano dziś o'), findsOneWidget);
+      expect(find.textContaining('Zapis z opaski sięga do: '), findsOneWidget);
       expect(find.text(t('strap.byItself')), findsOneWidget);
       // There is a night already.
       expect(find.text(t('strap.first')), findsNothing);

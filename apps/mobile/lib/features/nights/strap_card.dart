@@ -85,6 +85,8 @@ class StrapAtHand extends ConsumerWidget {
             ].join(' · '),
             style: context.smallMuted,
           ),
+          if (store.reaches case final last? when !store.visiting)
+            Text(t('strap.reaches', {'when': momentText(last.toIso8601String(), ref.watch(sessionProvider).timeZone)}), style: context.smallMuted),
         ],
       ),
       if (store.hasNews) const StrapNews() else if (!strap.emptied) Text(t('strap.more'), style: context.smallMuted),
