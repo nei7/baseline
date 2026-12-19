@@ -60,6 +60,12 @@ interface Tool<S extends z.ZodType = z.ZodType> {
   name: string
   description: string
   schema: S
+  /**
+   * Whether the API guarantees the shape of the input. It compiles all the guaranteed schemas of a
+   * request into one grammar of limited size, and the nested, nullable fields of the proposals do
+   * not fit: they go without, and are checked here like everything else.
+   */
+  strict: boolean
   /** The switch that has to be on. */
   needs: AssistantData | null
   run: (context: ToolContext, input: z.output<S>) => Promise<ToolAnswer>
@@ -88,6 +94,7 @@ const getDayTool = tool({
   name: 'get_day',
   description: 'One day as the app shows it: habits and whether they were kept, tasks and events, the planned or finished workout, what was eaten against the targets, and the check-in. Use it for questions about today or another single day. Parts the person did not share are listed under notShared.',
   schema: z.object({ date: day }),
+  strict: true,
   needs: null,
   run: async ({ userId, today, allow }, { date }) => {
     if (!isLocalDate(date)) return refuse('Days are written as YYYY-MM-DD.')
@@ -129,6 +136,7 @@ const getPeriodTool = tool({
   name: 'get_period',
   description: `What the app counted between two days, at most ${MAX_DAYS} of them: habits kept, tasks done, workouts, the weight trend, average food against the targets, average mood, energy, stress and sleep, with the day-by-day values. Use it for questions about a week or a month, about how things are going, and for patterns. Days without a food entry are days nothing was written down, not days without eating.`,
   schema: z.object({ from: day, to: day }),
+  strict: true,
   needs: null,
   run: async ({ userId, allow }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_DAYS)
@@ -149,6 +157,7 @@ const getTrainingTool = tool({
   name: 'get_training',
   description: 'The active training plan with the last session of every exercise and the load the app suggests next, the latest workouts, and hard sets per muscle in the last four weeks. Use it for questions about training, progress and what to change in the plan.',
   schema: z.object({}),
+  strict: true,
   needs: 'training',
   run: async ({ userId, today }) => {
     const [pack, summary, exercises] = await Promise.all([getTrainingPack(userId, today), getTrainingSummary(userId, today, 4), listExercises(userId)])
@@ -190,6 +199,7 @@ const getPlanTool = tool({
   name: 'get_plan',
   description: `Tasks and events between two days, at most ${MAX_DAYS} of them, with the planned and finished workouts, and every task still to do: earlier ones and the ones without a day. Look here before proposing anything with an hour. An event with repeat also falls on later days by that rule.`,
   schema: z.object({ from: day, to: day }),
+  strict: true,
   needs: 'plan',
   run: async ({ userId, today, allow }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_DAYS)
@@ -207,6 +217,7 @@ const getHabitsTool = tool({
   name: 'get_habits',
   description: 'Every active habit with its schedule, target, what it is attached to in the day and its smallest version. Look here before proposing a new habit, so you do not propose one the person already has.',
   schema: z.object({}),
+  strict: true,
   needs: 'habits',
   run: async ({ userId }) =>
     say(
@@ -220,6 +231,7 @@ const getJournalTool = tool({
   name: 'get_journal',
   description: `Journal entries between two days, at most ${MAX_JOURNAL_DAYS} of them. Read them only when the question is about the journal or cannot be answered without it, and do not quote long passages back.`,
   schema: z.object({ from: day, to: day }),
+  strict: true,
   needs: 'journal',
   run: async ({ userId }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_JOURNAL_DAYS)
@@ -240,6 +252,7 @@ const getNutrientsTool = tool({
   name: 'get_nutrients',
   description: 'Average vitamins and minerals a day over the last 7 days next to reference values for adults, what most of each came from, and common foods rich in the low ones. coverage is the share of the energy from foods whose nutrients are known: when it is small, say the numbers are too low to judge by. Below the reference is not a deficiency; never call it one, and do not recommend supplements or doses.',
   schema: z.object({}),
+  strict: true,
   needs: 'nutrition',
   run: async ({ userId, today }) => say(await getNutrientReport(userId, today, 7))
 })
@@ -248,6 +261,7 @@ const searchFoodsTool = tool({
   name: 'search_foods',
   description: 'Foods of the app matching a name, in Polish or English, with values per 100 g and the amount the person ate last time. Use it before propose_meal, once per food, with a short plain name such as "ryż gotowany".',
   schema: z.object({ name: z.string() }),
+  strict: true,
   needs: 'nutrition',
   run: async ({ userId }, { name }) =>
     say(
@@ -266,6 +280,7 @@ const showCrisisTool = tool({
   name: 'show_crisis_resources',
   description: 'Shows the person the numbers to call right now, next to your answer, and tells you what they are. Call it right away whenever they speak of suicide, wanting to die, hurting themselves or danger to life.',
   schema: z.object({}),
+  strict: true,
   needs: null,
   run: async () => ({
     content: JSON.stringify({
@@ -288,6 +303,9 @@ function propose(proposal: unknown): ToolAnswer {
   return { content: PROPOSED, proposal: checked.data }
 }
 
+/** A field that may be null. Without the API's guarantee the model may leave such a field out, and means the same. */
+const orLeftOut = <S extends z.ZodType>(schema: S) => schema.nullable().default(null)
+
 const proposePlanTool = tool({
   name: 'propose_plan',
   description: 'Proposes tasks and events for the plan, up to 20 on one card. A task is something to do and can be ticked off; an event happens at its time. Give a day whenever the person means one; a task without a day goes to the inbox.',
@@ -296,23 +314,24 @@ const proposePlanTool = tool({
       z.object({
         kind: z.enum(PLANNER_KINDS),
         title: z.string().describe('Short, starting with what to do'),
-        notes: z.string().nullable(),
-        date: z.string().nullable().describe('YYYY-MM-DD; required for an event'),
-        time: z.string().nullable().describe('HH:MM, 24 hours; needs a date'),
-        durationMin: z.number().int().nullable().describe('5 to 1440'),
+        notes: orLeftOut(z.string()),
+        date: orLeftOut(z.string()).describe('YYYY-MM-DD; required for an event'),
+        time: orLeftOut(z.string()).describe('HH:MM, 24 hours; needs a date'),
+        durationMin: orLeftOut(z.number().int()).describe('5 to 1440'),
         priority: z.enum(PRIORITIES),
-        energy: z.enum(ENERGY_LEVELS).nullable().describe('How much energy the task takes; null for an event'),
-        repeat: z
-          .object({
+        energy: orLeftOut(z.enum(ENERGY_LEVELS)).describe('How much energy the task takes; null for an event'),
+        repeat: orLeftOut(
+          z.object({
             every: z.enum(REPEAT_UNITS),
             interval: z.number().int().describe('1 to 30'),
             weekdays: z.array(z.number().int()).describe('Only for week: 1 = Monday to 7 = Sunday; empty otherwise'),
-            until: z.string().nullable().describe('The last day, YYYY-MM-DD')
+            until: orLeftOut(z.string()).describe('The last day, YYYY-MM-DD')
           })
-          .nullable()
+        )
       })
     )
   }),
+  strict: false,
   needs: 'plan',
   run: async (_, { items }) =>
     propose({
@@ -335,15 +354,16 @@ const proposeHabitTool = tool({
     name: z.string(),
     kind: z.enum(HABIT_KINDS),
     area: z.enum(AREAS),
-    unit: z.string().nullable().describe('null for boolean'),
-    target: z.number().nullable().describe('null for boolean'),
-    minimalTarget: z.number().nullable().describe('Less than target; only for quantity and duration'),
-    cue: z.string().nullable(),
-    minimalLabel: z.string().nullable(),
+    unit: orLeftOut(z.string()).describe('null for boolean'),
+    target: orLeftOut(z.number()).describe('null for boolean'),
+    minimalTarget: orLeftOut(z.number()).describe('Less than target; only for quantity and duration'),
+    cue: orLeftOut(z.string()),
+    minimalLabel: orLeftOut(z.string()),
     schedule: z.enum(['daily', 'weekdays', 'timesPerWeek']),
     weekdays: z.array(z.number().int()).describe('For weekdays: 1 = Monday to 7 = Sunday; empty otherwise'),
-    timesPerWeek: z.number().int().nullable().describe('For timesPerWeek: 1 to 7; null otherwise')
+    timesPerWeek: orLeftOut(z.number().int()).describe('For timesPerWeek: 1 to 7; null otherwise')
   }),
+  strict: false,
   needs: 'habits',
   run: async (_, { schedule, weekdays, timesPerWeek, ...habit }) =>
     propose({
@@ -360,13 +380,14 @@ const proposeMealTool = tool({
     meal: z.enum(MEAL_SLOTS),
     foods: z.array(
       z.object({
-        foodId: z.string().nullable(),
+        foodId: orLeftOut(z.string()),
         name: z.string(),
-        grams: z.number().nullable().describe('Required with a foodId'),
-        estimate: z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() }).nullable().describe('Only when foodId is null')
+        grams: orLeftOut(z.number()).describe('Required with a foodId'),
+        estimate: orLeftOut(z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() })).describe('Only when foodId is null')
       })
     )
   }),
+  strict: false,
   needs: 'nutrition',
   run: async ({ userId, today }, { date, meal, foods }) => {
     if (!isLocalDate(date) || date > addDays(today, 1)) return refuse('A meal is logged on the day it was eaten, not ahead.')
@@ -420,10 +441,10 @@ function supported(schema: unknown): unknown {
 }
 
 /** The tools as the API takes them. Worked out once, in a fixed order: the bytes must not move between requests. */
-export const TOOL_DEFINITIONS: BetaTool[] = TOOLS.map(({ name, description, schema }) => ({
+export const TOOL_DEFINITIONS: BetaTool[] = TOOLS.map(({ name, description, strict, schema }) => ({
   name,
   description,
-  strict: true,
+  strict,
   input_schema: supported(z.toJSONSchema(schema)) as BetaTool['input_schema']
 }))
 

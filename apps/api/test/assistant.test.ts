@@ -7,7 +7,7 @@ import { replaceClaude } from '../src/assistant/claude'
 import { costOf } from '../src/assistant/prices'
 import { CHAT_INSTRUCTIONS } from '../src/assistant/prompt'
 import { sendable } from '../src/assistant/service'
-import { TOOL_DEFINITIONS } from '../src/assistant/tools'
+import { TOOL_DEFINITIONS, runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
 import { assistantConversations, assistantMessages, assistantUsage } from '../src/db/schema'
 import { type Person, as, createPerson } from './helpers'
@@ -427,7 +427,7 @@ describe('summaries', () => {
 })
 
 describe('what is sent', () => {
-  it('names every tool strictly, with schemas the API supports', () => {
+  it('describes every tool with a schema the API supports', () => {
     const unsupported = /"(minimum|maximum|minLength|maxLength|minItems|maxItems|pattern|oneOf|\$schema)":/
     expect(JSON.stringify(TOOL_DEFINITIONS)).not.toMatch(unsupported)
     const walk = (schema: unknown): void => {
@@ -435,10 +435,24 @@ describe('what is sent', () => {
       if ((schema as { type?: unknown }).type === 'object') expect(schema).toMatchObject({ additionalProperties: false })
       for (const value of Object.values(schema)) walk(value)
     }
-    for (const tool of TOOL_DEFINITIONS) {
-      expect(tool.strict).toBe(true)
-      walk(tool.input_schema)
-    }
+    for (const tool of TOOL_DEFINITIONS) walk(tool.input_schema)
+  })
+
+  it('asks for guaranteed inputs only where the schemas are simple enough to compile together', () => {
+    // The API turned all twelve down at once: "The compiled grammar is too large". Nullable fields cost the most.
+    const strict = TOOL_DEFINITIONS.filter((tool) => tool.strict)
+    expect(TOOL_DEFINITIONS.filter((tool) => !tool.strict).map((tool) => tool.name)).toEqual(['propose_plan', 'propose_habit', 'propose_meal'])
+    expect(JSON.stringify(strict.map((tool) => tool.input_schema))).not.toMatch(/"anyOf"|"type":\[/)
+  })
+
+  it('takes a field the model left out of a proposal as null, and a wrong one back to the model', async () => {
+    const context = { userId: newId(), today: DAY, allow: EVERYTHING }
+    const item = { kind: 'task', title: 'Spacer', priority: 'normal' }
+    const taken = await runTool(context, 'propose_plan', { items: [item] })
+    expect(taken.proposal).toMatchObject({ kind: 'plan', items: [{ title: 'Spacer', date: null, time: null, repeat: null }] })
+    const wrong = await runTool(context, 'propose_plan', { items: [{ ...item, kind: 'chore' }] })
+    expect(wrong).toMatchObject({ isError: true, content: expect.stringContaining('items.0.kind') })
+    expect(wrong.proposal).toBeUndefined()
   })
 
   it('leaves behind the reasoning and the tool calls of a model another one took over from', () => {
