@@ -51,12 +51,11 @@ const content = {
     miller2022: shared.MILLER_2022,
     chinoy2021: shared.CHINOY_2021,
     nunan2010: shared.NUNAN_2010,
-    vanHees2018: shared.VAN_HEES_2018,
-    vanHees2015: shared.VAN_HEES_2015,
     siepe2025: shared.SIEPE_2025,
     vanDeVen2025: shared.VAN_DE_VEN_2025,
     moghaddam2026: shared.MOGHADDAM_2026
   },
+  ownNightSources: shared.OWN_NIGHT_SOURCES,
   nutrientUnits: shared.NUTRIENT_UNITS
 }
 

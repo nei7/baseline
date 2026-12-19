@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHINOY_2021, MILLER_2022, NUNAN_2010, USUAL_MIN_NIGHTS, VAN_HEES_2015, VAN_HEES_2018, countedHere, diffDays, nightLines, sleepHoursOf } from '@baseline/shared'
+import { CHINOY_2021, MILLER_2022, NUNAN_2010, OWN_NIGHT_SOURCES, USUAL_MIN_NIGHTS, countedHere, diffDays, nightLines, sleepHoursOf } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
 /**
@@ -137,7 +137,7 @@ const notes = computed(() => [
 
 /** Whether some of the nights were worked out by the Android app, from a strap it reads by itself. */
 const own = computed(() => store.nights.some(item => countedHere(item.tracker)))
-const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.value ? [VAN_HEES_2018, VAN_HEES_2015] : [])])
+const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.value ? OWN_NIGHT_SOURCES : [])])
 </script>
 
 <template>

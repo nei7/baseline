@@ -26,11 +26,11 @@ export const CHINOY_2021: Source = {
 }
 
 /**
- * How the Android app works out a night of the strap it reads by itself: from how long the wrist
- * keeps its angle (apps/mobile/lib/domain/strap_sleep.dart). Against polysomnography in 22 healthy
- * good sleepers the length of the night was off by 37.7 minutes on average, either way, and by 2
- * minutes (95% CI −24 to 27) when the errors were let to cancel out. The study used research
- * devices; nobody has tried the method on this strap.
+ * How the Android app finds a night of the strap it reads by itself: from how long the wrist keeps
+ * its angle (apps/mobile/lib/domain/strap_sleep.dart). Against polysomnography in 22 healthy good
+ * sleepers the length of the night was off by 37.7 minutes on average, either way. Here it only
+ * says from when to when the night was; sleep and its stages within it come from a network of our
+ * own, see below. It steps in for that network when the pulse was lost.
  */
 export const VAN_HEES_2018: Source = {
   citation: 'van Hees V.T., Sabia S., Jones S.E., Wood A.R., Anderson K.N., Kivimäki M., Frayling T.M., Pack A.I., Bucan M., Trenell M.I., Mazzotti D.R., Gehrman P.R., Singh-Manoux B.A., Weedon M.N. (2018). Estimating sleep parameters using an accelerometer without sleep diary. Scientific Reports 8:12975.',
@@ -43,8 +43,31 @@ export const VAN_HEES_2015: Source = {
   url: 'https://doi.org/10.1371/journal.pone.0142533'
 }
 
+/**
+ * On whose nights the network that tells the stages (research/sleep-stages) was tried, after it had
+ * learnt from other people in other laboratories: healthy adults who slept with electrodes. In the
+ * first of these studies with an ECG, in the other two with a sensor on the wrist as well.
+ */
+export const GUILLOT_2020: Source = {
+  citation: 'Guillot A., Sauvet F., During E.H., Thorey V. (2020). Dreem Open Datasets: Multi-Scored Sleep Datasets to Compare Human and Automated Sleep Staging. IEEE Transactions on Neural Systems and Rehabilitation Engineering 28(9):1955–1965.',
+  url: 'https://doi.org/10.1109/TNSRE.2020.3011181'
+}
+
+export const WALCH_2019: Source = {
+  citation: 'Walch O., Huang Y., Forger D., Goldstein C. (2019). Sleep stage prediction with raw acceleration and photoplethysmography heart rate data derived from a consumer wearable device. Sleep 42(12):zsz180.',
+  url: 'https://doi.org/10.1093/sleep/zsz180'
+}
+
+export const DJANIAN_2026: Source = {
+  citation: 'Djanian S., Nielsen T.D., Nielsen S.H., Bruun A. (2026). Towards real-time sleep stage classification: a deep learning approach leveraging PPG and ECG. Physiological Measurement 47(4):045007.',
+  url: 'https://doi.org/10.1088/1361-6579/ae5458'
+}
+
 /** 44 studies, 21,438 healthy people: heart rate variability differs a lot from person to person. */
 export const NUNAN_2010: Source = {
   citation: 'Nunan D., Sandercock G.R.H., Brodie D.A. (2010). A quantitative systematic review of normal values for short-term heart rate variability in healthy adults. Pacing and Clinical Electrophysiology 33(11):1407–1417.',
   url: 'https://doi.org/10.1111/j.1540-8159.2010.02841.x'
 }
+
+/** What stands behind the nights the Android app works out by itself, in the order they are shown. */
+export const OWN_NIGHT_SOURCES: readonly Source[] = [VAN_HEES_2018, VAN_HEES_2015, GUILLOT_2020, WALCH_2019, DJANIAN_2026]
