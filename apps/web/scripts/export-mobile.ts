@@ -3,13 +3,14 @@
  *
  *   assets/i18n/pl.json            the texts of this app, word for word
  *   assets/content/content.json    crisis lines, the habit library, plans and the rest
+ *   assets/exercises/*.webp        the drawings of exercises, the same files as in public/exercises
  *   test/fixtures/domain.json      what the rules written in TypeScript answer to many questions.
  *                                  The same rules are written in Dart, and have to answer the same.
  *
  *   tsx scripts/export-mobile.ts           write the files
  *   tsx scripts/export-mobile.ts --check   fail when the committed files are out of date
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import * as shared from '@baseline/shared'
 import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, TodayHabit, TrainingPack, Workout } from '@baseline/shared'
@@ -30,6 +31,7 @@ const content = {
   crisis: shared.CRISIS_RESOURCES_PL,
   habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
   programs: shared.PROGRAM_TEMPLATES,
+  exercises: { drawings: shared.EXERCISE_DRAWINGS, guides: shared.EXERCISE_GUIDES },
   journal: shared.JOURNAL_TEMPLATES,
   reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
   sources: {
@@ -126,6 +128,7 @@ for (const value of [null, 0, 1, 1.5, 1.005, 2.345, 82.5, 1234.5, 1_000_000, -0.
 for (const value of [0, 0.5, 1, 1.5, 2, 3, 4, 5, 11, 12, 13, 14, 21, 22, 25, 101, 102, 112, 122, -1, -2]) for (const forms of [1, 2, 3, 4]) ask('polishPlural', polishPlural, value, forms)
 for (const minutes of [0, 5, 45, 60, 75, 90, 120, 1440]) ask('formatMinutes', formatMinutes, minutes)
 for (const seconds of [0, 5, 59.6, 60, 65, 600, 3599, 3600, 3725, -4]) ask('formatClock', training.formatClock, seconds)
+for (const name of ['Plank', 'Clean & Jerk', '3/4 Sit-Up', 'Child\'s Pose (łydki)!']) ask('exerciseFilmSearch', shared.exerciseFilmSearch, name)
 times(12, () => ask('timeRange', timeRange, { time: orNull(0.2, clock), durationMin: orNull(0.3, () => int(5, 900)) }))
 times(12, () => ask('endTime', shared.endTime, clock(), int(5, 1440)))
 
@@ -355,21 +358,23 @@ cases.constants = [{
 // ---- the files --------------------------------------------------------------------------------
 
 const questions = Object.entries(cases).map(([name, list]) => `  ${JSON.stringify(name)}: [\n${list.map(item => `    ${JSON.stringify(item)}`).join(',\n')}\n  ]`)
-const files: Record<string, string> = {
+const DRAWINGS = resolve(import.meta.dirname, '../public/exercises')
+const files: Record<string, string | Buffer> = {
   'assets/i18n/pl.json': readFileSync(resolve(import.meta.dirname, '../i18n/locales/pl.json'), 'utf8'),
   'assets/content/content.json': `${JSON.stringify(content, null, 2)}\n`,
-  'test/fixtures/domain.json': `{\n${questions.join(',\n')}\n}\n`
+  'test/fixtures/domain.json': `{\n${questions.join(',\n')}\n}\n`,
+  ...Object.fromEntries(readdirSync(DRAWINGS).map(name => [`assets/exercises/${name}`, readFileSync(resolve(DRAWINGS, name))]))
 }
 
 const stale: string[] = []
 for (const [name, text] of Object.entries(files)) {
   const path = resolve(MOBILE, name)
   if (process.argv.includes('--check')) {
-    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) stale.push(name)
+    if (!existsSync(path) || !readFileSync(path).equals(Buffer.from(text))) stale.push(name)
   } else {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, text)
-    console.log(`apps/mobile/${name}: ${Math.round(text.length / 1024)} kB`)
+    if (typeof text === 'string') console.log(`apps/mobile/${name}: ${Math.round(text.length / 1024)} kB`)
   }
 }
 if (stale.length > 0) {
