@@ -709,6 +709,12 @@ void main() {
       expect([for (final line in chart().series) (line.label, line.dashed)], [(_edge, false), (whoopExport, true)]);
       expect(find.text('${t('nights.weekly')} ${t('nights.severalLines')}'), findsOneWidget);
 
+      // Joined to the strap, the copy goes on in the same line, and a night still says what measured it.
+      server.joined[whoopExport] = _edge;
+      await begin(tester, phone.container.read(nightsProvider).load);
+      expect(chart().series.single.dashed, isFalse);
+      expect(find.text('${t('nights.weekly')} ${t('nights.joinedLine')}'), findsOneWidget);
+
       // To a day, by the calendar. The day without a night is in the middle of a hole, and the 100th is nearer.
       final day = addDays(today, -80);
       tester.widget<DateBox>(find.byType(DateBox)).onChanged(day);
@@ -861,7 +867,15 @@ void main() {
       double top(String name) => tester.getTopLeft(inCard(find.text(name))).dy;
       expect(top(_edge), lessThan(top('Zegarek')));
       expect(inCard(find.text(t('trackers.main'))), findsOneWidget);
-      expect(inCard(find.text(t('trackers.several'))), findsOneWidget);
+      expect(inCard(find.textContaining(t('trackers.several'))), findsOneWidget);
+
+      // Joined, the two are one, so there is nothing to choose between. Each can still go by itself.
+      await tap(tester, inCard(find.text(t('trackers.join', {'name': _edge}))));
+      expect(server.joined, {_watch: _edge});
+      expect(inCard(find.text(t('trackers.choose'))), findsNothing);
+      await tap(tester, inCard(find.text(t('trackers.part'))));
+      expect(server.joined, isEmpty);
+      expect(inCard(find.text(t('trackers.choose'))), findsOneWidget);
 
       await tap(tester, inCard(find.text(t('trackers.choose'))));
       expect(top('Zegarek'), lessThan(top(_edge)));

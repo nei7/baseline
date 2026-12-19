@@ -106,7 +106,7 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
     child: Gaps(12, [
       Heading(t('trackers.title'), hint: t('trackers.lead')),
       for (final tracker in store.trackers) _tracker(store, tracker),
-      if (store.trackers.length > 1) Text(t('trackers.several'), style: context.smallMuted),
+      if (store.trackers.length > 1) Text('${t('trackers.several')} ${t('trackers.joinNote')}', style: context.smallMuted),
       if (store.unsentKey case final why?)
         Notice(
           t('trackers.unsent'),
@@ -148,7 +148,10 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
       null => t('trackers.never'),
       final at => t('trackers.synced', {'when': momentText(at, ref.watch(sessionProvider).timeZone)}),
     };
-    return Column(
+    final main = store.trackers.first;
+    Widget button(String label, String spoken, Future<void> Function(NightsStore store) what) =>
+        Btn(label, semanticLabel: spoken, look: Look.outline, tone: Tone.neutral, small: true, onPressed: _busy ? null : () => _do(what));
+    final row = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
@@ -173,16 +176,33 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
             IconBtn(LucideIcons.trash2, label: t('trackers.remove.open', {'name': tracker.name}), onPressed: _busy ? null : () => _remove(tracker)),
           ],
         ),
-        if (!tracker.main)
-          Btn(
-            t('trackers.choose'),
-            semanticLabel: t('trackers.chooseLabel', {'name': tracker.name}),
-            look: Look.outline,
-            tone: Tone.neutral,
-            small: true,
-            onPressed: _busy ? null : () => _do((store) => store.choose(tracker)),
+        if (tracker.joinedTo != null)
+          button(t('trackers.part'), t('trackers.partLabel', {'name': tracker.name}), (store) async {
+            await store.join(tracker, null);
+            toast(t('trackers.parted'), icon: LucideIcons.check);
+          })
+        else if (!tracker.main)
+          Wrap(
+            spacing: 8,
+            children: [
+              button(t('trackers.join', {'name': main.name}), t('trackers.joinLabel', {'name': tracker.name, 'to': main.name}), (store) async {
+                await store.join(tracker, main);
+                toast(t('trackers.joined'), icon: LucideIcons.check);
+              }),
+              button(t('trackers.choose'), t('trackers.chooseLabel', {'name': tracker.name}), (store) => store.choose(tracker)),
+            ],
           ),
       ],
+    );
+    if (tracker.joinedTo == null) return row;
+    // Under the one it is joined to, which comes right before it.
+    return Container(
+      margin: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.only(left: 12),
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: context.colors.border, width: 2)),
+      ),
+      child: row,
     );
   }
 }

@@ -12,6 +12,19 @@ class NightServer {
   final Map<String, Map<LocalDate, Json>> nights = {};
   final Map<String, String> _names = {};
 
+  /// What a tracker is joined to.
+  final Map<String, String> joined = {};
+
+  /// The main tracker first, and each followed by those joined to it.
+  List<String> get _order => [
+    for (final id in nights.keys)
+      if (!joined.containsKey(id)) ...[
+        id,
+        for (final other in nights.keys)
+          if (joined[other] == id) other,
+      ],
+  ];
+
   /// What the phone sent, each time.
   final List<NightsInput> got = [];
   final List<Json> checkins = [];
@@ -45,15 +58,16 @@ class NightServer {
 
   Json get _trackers => {
     'items': [
-      for (final (index, MapEntry(key: id, value: kept)) in nights.entries.indexed)
+      for (final (index, id) in _order.indexed)
         Tracker(
           id: id,
           name: _names[id] ?? id,
           hasKey: !id.contains('.'),
-          nights: kept.length,
-          lastNight: kept.keys.lastOrNull,
+          nights: nights[id]!.length,
+          lastNight: nights[id]!.keys.lastOrNull,
           syncedAt: at,
           main: index == 0,
+          joinedTo: joined[id],
         ).toJson(),
     ],
   };
@@ -62,8 +76,8 @@ class NightServer {
     'GET /api/v1/nights': (http.Request request) {
       final {'from': from, 'to': to} = request.url.queryParameters;
       final counted = <LocalDate, Json>{};
-      for (final kept in nights.values) {
-        for (final MapEntry(key: date, value: night) in kept.entries) {
+      for (final id in _order) {
+        for (final MapEntry(key: date, value: night) in nights[id]!.entries) {
           if (date >= from && date <= to) counted.putIfAbsent(date, () => night);
         }
       }
@@ -81,6 +95,13 @@ class NightServer {
         ..clear()
         ..[id] = main
         ..addAll(rest);
+      return _trackers;
+    },
+    // Only what something is joined to has a longer path.
+    'PUT /api/v1/trackers/*': (http.Request request) {
+      final id = request.url.pathSegments[request.url.pathSegments.length - 2];
+      final to = (jsonDecode(request.body) as Json)['to'] as String?;
+      to == null ? joined.remove(id) : joined[id] = to;
       return _trackers;
     },
     'DELETE /api/v1/trackers/*': (http.Request request) {
