@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { type NightInput, NightInputSchema, type NightsInput, NightsInputSchema, TrackerInputSchema, USUAL_MIN_NIGHTS, USUAL_WINDOW_DAYS, addDays, keptByFacts, sleepHoursOf, usualRange } from '../src'
+import {
+  type NightInput,
+  NightInputSchema,
+  type NightsInput,
+  NightsInputSchema,
+  TrackerInputSchema,
+  USUAL_MIN_NIGHTS,
+  USUAL_WINDOW_DAYS,
+  WEEKS_FROM_DAYS,
+  WEEK_MIN_NIGHTS,
+  addDays,
+  keptByFacts,
+  nightLines,
+  sleepHoursOf,
+  usualRange,
+  weeklyMeans
+} from '../src'
 
 const TODAY = '2026-12-18'
 const LAST = { date: TODAY, tracker: 'edge' }
@@ -78,6 +94,58 @@ const night: NightInput = {
   hrvMs: 64.2,
   breathsPerMin: 14.1
 }
+
+describe('weeklyMeans', () => {
+  it('gives the mean of each week that has enough nights, on its Monday', () => {
+    // 14 December 2026 is a Monday.
+    const days = [
+      { date: '2026-12-16', value: 9 },
+      { date: '2026-12-14', value: 6 },
+      { date: '2026-12-20', value: 6 },
+      ...Array.from({ length: WEEK_MIN_NIGHTS - 1 }, (_, index) => ({ date: `2026-12-2${1 + index}`, value: 1 })),
+      { date: '2026-12-13', value: 8 },
+      { date: '2026-12-08', value: 8 },
+      { date: '2026-12-07', value: 8 }
+    ]
+    expect(weeklyMeans(days)).toEqual([
+      { date: '2026-12-07', value: 8 },
+      { date: '2026-12-14', value: 7 }
+    ])
+    expect(weeklyMeans([])).toEqual([])
+  })
+})
+
+describe('nightLines', () => {
+  const FIRST = '2026-06-01'
+  /** A night every `step` days, from the day `from` after the first. */
+  const every = (tracker: string, step: number, from: number, to: number, value: number | null = 60) =>
+    Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, index) => ({ date: addDays(FIRST, from + index * step), tracker, value }))
+
+  it('draws every tracker on its own', () => {
+    const { weekly, lines } = nightLines([...every('strap', 1, 0, 2), ...every('watch', 1, 3, 4, 50), ...every('strap', 1, 5, 5, 61), ...every('phone', 1, 6, 8, null)])
+    expect(weekly).toBe(false)
+    expect(lines.map(({ tracker, points }) => [tracker, points.map(({ value }) => value)])).toEqual([
+      ['strap', [60, 60, 60, 61]],
+      ['watch', [50, 50]]
+    ])
+    expect(nightLines([])).toEqual({ weekly: false, lines: [] })
+  })
+
+  it('shows weeks when there are more days than can be told apart', () => {
+    expect(nightLines(every('strap', 1, 0, WEEKS_FROM_DAYS)).weekly).toBe(false)
+    const { weekly, lines } = nightLines(every('strap', 1, 0, WEEKS_FROM_DAYS + 1))
+    expect(weekly).toBe(true)
+    // 1 June 2026 is a Monday, and the three days after the last whole week are just enough for another one.
+    expect(lines).toEqual([{ tracker: 'strap', points: every('strap', 7, 0, 119).map(({ date, value }) => ({ date, value })) }])
+  })
+
+  it('leaves out a tracker without a single whole week, unless there is nothing but such', () => {
+    const long = every('strap', 1, 0, 200)
+    expect(nightLines([...long, ...every('watch', 30, 201, 290)]).lines.map(({ tracker }) => tracker)).toEqual(['strap'])
+    const rare = every('strap', 7, 0, 210)
+    expect(nightLines(rare)).toEqual({ weekly: false, lines: [{ tracker: 'strap', points: rare.map(({ date, value }) => ({ date, value })) }] })
+  })
+})
 
 describe('NightInput', () => {
   const problems = (change: Partial<NightInput>) => NightInputSchema.safeParse({ ...night, ...change }).error?.issues.map((issue) => issue.path.join('.')) ?? []
