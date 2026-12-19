@@ -252,7 +252,16 @@ Co z tego wynika:
 
 - **Plik odczytuje przeglądarka.** Na serwer idą z niego tylko noce: godziny, sen, fazy, tętno spoczynkowe, HRV i oddechy. Regeneracja, obciążenie, treningi i dziennik zostają w pliku.
 - **Te noce to osobne urządzenie, „WHOOP (z pliku)”.** Można je usunąć w Ustawieniach, nie ruszając pozostałych. Nowszy plik zastępuje noce z tych samych dni, a ten sam wczytany drugi raz niczego nie zmienia.
-- **Nie porównuj ich z nocami, które Baseline policzył sam z opaski.** Każde z nich liczy po swojemu, dlatego na wykresie mają osobne linie.
+- **Nie porównuj ich z nocami, które Baseline policzył sam z opaski.** Każde z nich liczy po swojemu, dlatego na wykresie mają osobne linie. Jeśli mimo to wolisz je razem, [połącz urządzenia](#łączenie-urządzeń).
+
+#### Łączenie urządzeń
+
+Noce z jednej opaski mogą przyjść dwiema drogami, na przykład z pliku WHOOP i prosto z opaski. W Ustawieniach → „Opaski i zegarki” wybierz przy jednym z nich „Połącz z: …”, w przeglądarce albo na telefonie.
+
+- Połączone urządzenia mają wspólną linię na wykresie i wspólne „zwykle”.
+- Każda noc zostaje przy urządzeniu, które ją zmierzyło. Dlatego „Rozłącz” przywraca wszystko, a ponowne wczytanie pliku połączenia nie rusza.
+- Gdy ten sam dzień zmierzyło kilka połączonych, liczy się noc z tego, do którego pozostałe są dołączone.
+- Każde liczy trochę inaczej, więc skok w miejscu zmiany urządzenia nie musi oznaczać zmiany u Ciebie.
 
 #### Noce w arkuszu
 
@@ -267,7 +276,7 @@ Na stronie „Sen” wybierz „Pobierz wszystkie noce (CSV)”, w przeglądarce
 - Strona „Sen” pokazuje ostatnie 2 miesiące, rok albo wszystkie noce. Gdy ostatnio żadnej nie było, pokazuje najnowsze, jakie są. Przy dłuższym czasie punkt na wykresie to średnia z tygodnia, jeśli zmierzono w nim co najmniej 3 noce.
 - Noc należy do dnia, w którym się obudzisz.
 - Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego nocami.
-- „Zwykle” porównuje tylko noce z tego samego urządzenia, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
+- „Zwykle” porównuje tylko noce z tego samego urządzenia i z połączonych z nim, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
 - Godziny wpisane w check-inie są ważniejsze niż te z opaski.
 - Serwer i aplikację na telefonie trzeba zaktualizować razem. Wersja sprzed pobierania w tle wysyła noce pod adres, którego już nie ma.
 
