@@ -188,6 +188,13 @@ test('an exercise shows its bests and sessions, and the catalogue is searched wi
   await expect(page.getByText('Odepchnij podłogę i wróć do góry.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'CC BY-SA 4.0' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Szukaj filmu na YouTube' })).toHaveAttribute('href', /search_query=Barbell%20Squat/)
+  // Which muscles work, and which only help.
+  const muscles = page.getByRole('region', { name: 'Jakie mięśnie pracują' })
+  await expect(muscles.getByRole('listitem').filter({ hasText: 'Czworogłowe uda' })).toContainText('główna praca')
+  await expect(muscles.getByRole('listitem').filter({ hasText: 'Pośladki' })).toContainText('pomaga')
+  await muscles.getByText('Dlaczego bez procentów?').click()
+  await expect(muscles.getByRole('link', { name: /Vigotsky/ })).toBeVisible()
+  await muscles.getByText('Dlaczego bez procentów?').click()
   await expect(page.getByRole('heading', { name: 'Najlepsze wyniki' })).toBeVisible()
   // Heaviest load 62.5 kg; best estimate from 60 kg x 8.
   await expect(page.getByText('62,5 kg', { exact: true })).toBeVisible()
@@ -197,6 +204,9 @@ test('an exercise shows its bests and sessions, and the catalogue is searched wi
   // Both sessions were today: one day is a point, and a chart needs at least two.
   await expect(page.getByRole('img', { name: /Szacowany 1RM w czasie/ })).toHaveCount(0)
   await page.screenshot({ path: 'test-results/screens/exercise.png', fullPage: true })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.screenshot({ path: 'test-results/screens/exercise-dark.png', fullPage: true })
+  await page.emulateMedia({ colorScheme: null })
 
   // An exercise of one's own, for the machine no catalogue knows.
   await page.goto('/training/exercises')
@@ -226,6 +236,7 @@ test('an exercise shows its bests and sessions, and the catalogue is searched wi
   await page.getByLabel('Szukaj ćwiczenia').fill('90/90 Hamstring')
   await page.getByRole('link', { name: /90\/90 Hamstring/ }).click()
   await expect(page.getByText('Tego ćwiczenia jeszcze nie opisaliśmy.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Jakie mięśnie rozciągasz' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Szukaj filmu na YouTube' })).toBeVisible()
 })
 

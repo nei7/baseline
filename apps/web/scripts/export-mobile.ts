@@ -4,6 +4,7 @@
  *   assets/i18n/pl.json            the texts of this app, word for word
  *   assets/content/content.json    crisis lines, the habit library, plans and the rest
  *   assets/exercises/*.webp        the drawings of exercises, the same files as in public/exercises
+ *   assets/muscles/                the body and its muscles, the same files as in public/muscles
  *   test/fixtures/domain.json      what the rules written in TypeScript answer to many questions.
  *                                  The same rules are written in Dart, and have to answer the same.
  *
@@ -32,11 +33,15 @@ const content = {
   habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
   programs: shared.PROGRAM_TEMPLATES,
   exercises: { drawings: shared.EXERCISE_DRAWINGS, guides: shared.EXERCISE_GUIDES },
+  muscleSides: shared.MUSCLE_SIDES,
   journal: shared.JOURNAL_TEMPLATES,
   reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
   sources: {
     bell2023: shared.BELL_2023,
     coleman2024: shared.COLEMAN_2024,
+    vigotsky2018: shared.VIGOTSKY_2018,
+    pelland2026: shared.PELLAND_2026,
+    remmert2026: shared.REMMERT_2026,
     mifflin1990: shared.MIFFLIN_1990,
     frankenfield2005: shared.FRANKENFIELD_2005,
     foodData: shared.FOOD_DATA_SOURCE,
@@ -128,6 +133,7 @@ for (const value of [null, 0, 1, 1.5, 1.005, 2.345, 82.5, 1234.5, 1_000_000, -0.
 for (const value of [0, 0.5, 1, 1.5, 2, 3, 4, 5, 11, 12, 13, 14, 21, 22, 25, 101, 102, 112, 122, -1, -2]) for (const forms of [1, 2, 3, 4]) ask('polishPlural', polishPlural, value, forms)
 for (const minutes of [0, 5, 45, 60, 75, 90, 120, 1440]) ask('formatMinutes', formatMinutes, minutes)
 for (const seconds of [0, 5, 59.6, 60, 65, 600, 3599, 3600, 3725, -4]) ask('formatClock', training.formatClock, seconds)
+for (const [primaryMuscles, secondaryMuscles] of [[['chest'], ['shoulders', 'triceps']], [['abdominals'], []], [['quadriceps', 'glutes'], ['glutes', 'calves']], [[], ['neck']]] as [shared.Muscle[], shared.Muscle[]][]) ask('musclesAtWork', shared.musclesAtWork, exercise('x', null, { primaryMuscles, secondaryMuscles }))
 for (const name of ['Plank', 'Clean & Jerk', '3/4 Sit-Up', 'Child\'s Pose (łydki)!']) ask('exerciseFilmSearch', shared.exerciseFilmSearch, name)
 times(12, () => ask('timeRange', timeRange, { time: orNull(0.2, clock), durationMin: orNull(0.3, () => int(5, 900)) }))
 times(12, () => ask('endTime', shared.endTime, clock(), int(5, 1440)))
@@ -358,12 +364,12 @@ cases.constants = [{
 // ---- the files --------------------------------------------------------------------------------
 
 const questions = Object.entries(cases).map(([name, list]) => `  ${JSON.stringify(name)}: [\n${list.map(item => `    ${JSON.stringify(item)}`).join(',\n')}\n  ]`)
-const DRAWINGS = resolve(import.meta.dirname, '../public/exercises')
+const PUBLIC = resolve(import.meta.dirname, '../public')
 const files: Record<string, string | Buffer> = {
   'assets/i18n/pl.json': readFileSync(resolve(import.meta.dirname, '../i18n/locales/pl.json'), 'utf8'),
   'assets/content/content.json': `${JSON.stringify(content, null, 2)}\n`,
   'test/fixtures/domain.json': `{\n${questions.join(',\n')}\n}\n`,
-  ...Object.fromEntries(readdirSync(DRAWINGS).map(name => [`assets/exercises/${name}`, readFileSync(resolve(DRAWINGS, name))]))
+  ...Object.fromEntries(['exercises', 'muscles'].flatMap(folder => readdirSync(resolve(PUBLIC, folder)).map(name => [`assets/${folder}/${name}`, readFileSync(resolve(PUBLIC, folder, name))])))
 }
 
 const stale: string[] = []

@@ -361,6 +361,14 @@ export function newRecords(session: Bests, before: Bests): ExerciseRecord[] {
 /** A muscle that only assists gets this much of a set. A convention, not a measurement. */
 export const SECONDARY_MUSCLE_SHARE = 0.5
 
+/** The muscles of an exercise, the main ones first, each with how much of a set it gets. */
+export function musclesAtWork(exercise: { primaryMuscles: readonly Muscle[], secondaryMuscles: readonly Muscle[] }): { muscle: Muscle, share: number }[] {
+  return [
+    ...exercise.primaryMuscles.map((muscle) => ({ muscle, share: 1 })),
+    ...exercise.secondaryMuscles.filter((muscle) => !exercise.primaryMuscles.includes(muscle)).map((muscle) => ({ muscle, share: SECONDARY_MUSCLE_SHARE }))
+  ]
+}
+
 export interface MuscleWork {
   date: LocalDate
   primaryMuscles: readonly Muscle[]
@@ -376,10 +384,7 @@ export function weeklyMuscleSets(work: readonly MuscleWork[]): Map<LocalDate, Pa
     if (item.hardSets <= 0) continue
     const monday = startOfIsoWeek(item.date)
     const week = weeks.get(monday) ?? {}
-    for (const muscle of item.primaryMuscles) week[muscle] = (week[muscle] ?? 0) + item.hardSets
-    for (const muscle of item.secondaryMuscles) {
-      if (!item.primaryMuscles.includes(muscle)) week[muscle] = (week[muscle] ?? 0) + item.hardSets * SECONDARY_MUSCLE_SHARE
-    }
+    for (const { muscle, share } of musclesAtWork(item)) week[muscle] = (week[muscle] ?? 0) + item.hardSets * share
     weeks.set(monday, week)
   }
   return weeks
