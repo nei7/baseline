@@ -36,6 +36,7 @@ Gotowe:
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
 - **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen i jego fazy, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
+- **Tętno i kroki:** tętno na żywo podczas treningu z opaską WHOOP 5.0 i jego wykres po treningu, tętno i kroki z całego dnia z opaski, zegarka albo samego telefonu. Gdy mierzy kilka urządzeń, główne wybiera się osobno dla snu, kroków i tętna, a pozostałe wypełniają luki. Niczego nie sumujemy. Zamiast wyniku stresu jest „pobudzenie ciała” na tle tego, co u tej osoby zwykłe, a obok stres z check-inu. Więcej: niżej, w „Tętno i kroki”.
 
 Na później:
 
@@ -219,19 +220,19 @@ Co z tego wynika:
 - **Noc to sen z fazami, tętno spoczynkowe i HRV.** Oddechów nie ma, tak samo regeneracji, obciążenia i drzemek.
 - **Sen i fazy są oszacowaniem.** Początek i koniec nocy Baseline poznaje po tym, że nadgarstek długo się nie obraca: tak szukają jej van Hees i inni ([2018](https://doi.org/10.1038/s41598-018-31266-z)). Co działo się w środku, szacuje z tętna i ruchu mała sieć neuronowa, wytrenowana dla tej aplikacji na nocach z otwartych badań. Działa na samym telefonie. U 69 zdrowych osób, których nie znała, zgadzała się z pomiarem snu przez 76–83% czasu, zależnie od badania. Ludzie, którzy zawodowo opisują takie pomiary, zgadzają się ze sobą w około 88%. Najmniej pewny jest sen głęboki. Jak powstała i na ile się myli: [research/sleep-stages](research/sleep-stages/README.md). Na tej opasce nikt tego nie sprawdził.
 - **Bez tętna nie ma faz.** Gdy było znane przez mniej niż 60% nocy, zostaje sama długość snu: czas, w którym nadgarstek długo się nie obraca ([van Hees i inni 2015](https://doi.org/10.1371/journal.pone.0142533)). Leżenie bez ruchu liczy się wtedy jak sen.
-- **Zapis sekunda po sekundzie nie opuszcza telefonu.** Leży w bazie tej osoby około dwóch dni, czyli tyle, ile może jeszcze zmienić noc. Na serwer idzie sama noc.
-- **Opaska dostaje tylko sześć poleceń:** powitanie, odczyt i ustawienie zegara, pytanie, ile danych czeka, prośbę o nie i potwierdzenie odbioru. Poza zegarem Baseline nie zmienia w niej żadnych ustawień ani oprogramowania.
+- **Zapis sekunda po sekundzie nie opuszcza telefonu.** Leży w bazie tej osoby około dwóch dni, czyli tyle, ile może jeszcze zmienić noc. Na serwer idą noce, kroki z każdej godziny, tętno co 5 minut, a z treningów co 5 sekund.
+- **Opaska dostaje tylko siedem poleceń:** powitanie, odczyt i ustawienie zegara, pytanie, ile danych czeka, prośbę o nie, potwierdzenie odbioru oraz włączenie i wyłączenie tętna na żywo, używane tylko podczas treningu. Poza zegarem Baseline nie zmienia w niej żadnych ustawień ani oprogramowania.
 
 **Oprogramowanie 50.43.** Nowe wersje mogą nie oddawać historii innym aplikacjom, a bez niej nie ma nocy. Tak opisują to użytkownicy wersji 50.43.1.0 i 50.43.2.0 (stan z 18 grudnia 2026). Na 50.43.1.0 dane wróciły, gdy oficjalna aplikacja wgrała do opaski żeton podpisany przez WHOOP, ważny około 45 dni. Co dzieje się potem i bez abonamentu, nie jest potwierdzone. Takiego żetonu nie zrobi nikt poza WHOOP, więc NOOP i Edge mają to samo ograniczenie. Oficjalna aplikacja sama aktualizuje opaskę, dlatego na starszej wersji lepiej jej nie uruchamiać. Gdy opaska nie oddaje danych, Baseline mówi to wprost i podaje jej wersję. Szczegóły: [opis w Edge](https://github.com/OpenStrap/edge#whoop-firmware-compatibility), [zgłoszenie w NOOP](https://github.com/ryanbr/noop/issues/2890).
 
 WHOOP nie opisuje, jak rozmawiać z opaską. Ustaliły to osoby, które czytają własne: projekty [NOOP](https://github.com/ryanbr/noop), [goose](https://github.com/b-nnett/goose), [my-whoop](https://github.com/johnmiddleton12/my-whoop) i [OpenStrap](https://github.com/OpenStrap/protocol). Baseline korzysta z ich ustaleń i ma własny kod. Nie jest związany z firmą WHOOP.
 
-Połączenie sprawdzono na emulatorze z Androidem 16 i z wirtualną opaską, która mówi protokołem spisanym z tych projektów: parowanie, pobranie 20 godzin zapisu, pobieranie przy zamkniętej aplikacji, wyjście z niej w trakcie, gubione dane, opaska poza zasięgiem i opaska, która nie oddaje historii. Z prawdziwą opaską jeszcze nie.
+Połączenie sprawdzono na emulatorze z Androidem 16 i z wirtualną opaską, która mówi protokołem spisanym z tych projektów: parowanie, pobranie 20 godzin zapisu, pobieranie przy zamkniętej aplikacji, wyjście z niej w trakcie, gubione dane, opaska poza zasięgiem i opaska, która nie oddaje historii. Prawdziwa WHOOP 5.0 z oprogramowaniem 50.40.1.0 łączy się i oddaje zapis razem z licznikiem kroków. Dokładności nocy i kroków na niej nie sprawdzono.
 
 #### Inne opaski i zegarki
 
 1. W aplikacji opaski włącz zapisywanie snu w Health Connect.
-2. W Baseline otwórz Ustawienia → „Noce z innych opasek” i włącz „Czytaj na tym telefonie”. Android zapyta najpierw o sen, tętno spoczynkowe, HRV i oddechy, a potem osobno o czytanie ich w tle. Na obie rzeczy trzeba się zgodzić, żeby noce pobierały się same.
+2. W Baseline otwórz Ustawienia → „Inne opaski, zegarki i telefon” i włącz „Czytaj sen”. Android zapyta najpierw o sen, tętno spoczynkowe, HRV i oddechy, a potem osobno o czytanie ich w tle. Na obie rzeczy trzeba się zgodzić, żeby noce pobierały się same.
 
 Według swoich opisów (stan z 18 grudnia 2026) potrafią to:
 
@@ -273,15 +274,40 @@ Na stronie „Sen” wybierz „Pobierz wszystkie noce (CSV)”, w przeglądarce
 #### Co warto wiedzieć
 
 - Dokładną porę pobierania w tle wybiera Android. Przy oszczędzaniu baterii albo gdy rzadko otwierasz Baseline, przerwy bywają dłuższe niż godzina. „Wymuś zatrzymanie” w ustawieniach Androida wyłącza pobieranie w tle do następnego otwarcia.
-- Gdy sen mierzy kilka urządzeń, każde ma swoje noce, a liczy się noc z głównego. Pozostałe uzupełniają te dni, których ono nie ma. Główne wybiera się w Ustawieniach, na telefonie i w przeglądarce. Bez wyboru jest nim pierwsze, które wysłało noce.
+- Gdy sen mierzy kilka urządzeń, każde ma swoje noce, a liczy się noc z głównego. Pozostałe uzupełniają te dni, których ono nie ma. Główne dla snu wybiera się w Ustawieniach, na telefonie i w przeglądarce. Bez wyboru jest nim pierwsze, które wysłało noce.
 - Z Health Connect telefon czyta ostatnie 30 dni. Starsze noce zostają na serwerze.
 - Sen krótszy niż 3 godziny to drzemka. Pomija ją i telefon, i wczytywanie pliku.
 - Strona „Sen” pokazuje ostatnie 2 miesiące, rok albo wszystkie noce. Otwiera się na 2 miesiącach, a gdy jest w nich mniej niż 10 nocy, na dłuższym okresie. Gdy ostatnio żadnej nie było, pokazuje najnowsze, jakie są. Przy dłuższym czasie punkt na wykresie to średnia z tygodnia, jeśli zmierzono w nim co najmniej 3 noce.
 - Noc należy do dnia, w którym się obudzisz.
-- Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego nocami.
+- Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego danymi.
 - „Zwykle” porównuje tylko noce z tego samego urządzenia i z połączonych z nim, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
 - Godziny wpisane w check-inie są ważniejsze niż te z opaski.
 - Serwer i aplikację na telefonie trzeba zaktualizować razem. Wersja sprzed pobierania w tle wysyła noce pod adres, którego już nie ma.
+
+### Tętno i kroki
+
+Strona „Tętno i kroki” pokazuje dzień z tętnem i krokami, a zakończony trening ma swój wykres tętna. Dane wysyła aplikacja na Androida:
+
+| Skąd | Co | Jak włączyć |
+|---|---|---|
+| WHOOP 5.0 i MG | kroki, tętno całego dnia, HRV w bezruchu, tętno na żywo w treningu | razem z nocami, po połączeniu opaski |
+| Inne opaski i zegarki, przez Health Connect | kroki i tętno | Ustawienia → „Inne opaski, zegarki i telefon” → „Czytaj kroki” i „Czytaj tętno” |
+| Sam telefon z Androidem 14 lub nowszym | kroki | „Czytaj kroki”. Android liczy je sam, a Baseline tylko czyta |
+
+Gdy mierzy kilka urządzeń:
+
+- Główne wybiera się osobno dla snu, kroków i tętna: Ustawienia → „Opaski i zegarki” → „Które urządzenie się liczy”. Bez wyboru jest nim pierwsze, które coś wysłało.
+- Każda godzina kroków i każde 5 minut tętna pochodzi z jednego urządzenia. Gdy główne nic wtedy nie zmierzyło, liczy się następne. Niczego nie sumujemy, nie uśredniamy i nie przeliczamy.
+- Godzina kroków z opaski liczy się, gdy była na ręce co najmniej pół godziny. Poza tym liczy się telefon albo zegarek. Gdy o żadnym nie wiadomo, że było noszone, liczy się to, które naliczyło najwięcej.
+
+Co warto wiedzieć:
+
+- **Kroki z WHOOP są szacunkiem.** Czytamy licznik z pamięci opaski, a co znaczy to pole, ustalili autorzy projektów wymienionych wyżej. Badania jego dokładności nie znaleźliśmy i na prawdziwej opasce nikt go jeszcze nie porównał z policzonymi krokami.
+- **Tętno na żywo** widać na ekranie trwającego treningu, gdy jest otwarty. Tego, czy prawdziwa opaska podaje je w ruchu, jeszcze nie sprawdzono. Wykres po treningu powstaje z pamięci opaski, więc wyjście z aplikacji niczego nie gubi. Gdy opaski nie ma w pobliżu, wykres pojawi się po następnym połączeniu.
+- **Pobudzenie ciała** to chwile bez ruchu, w których tętno było wyższe, a HRV niższe niż zwykle u tej samej osoby. Nie jest to wynik stresu: to samo robi radość, kawa, upał i infekcja. Obok jest stres wpisany w check-inie. Pokazuje się po 10 dniach danych z 4 tygodni i tylko z opaski WHOOP, bo Health Connect nie mówi, kiedy ciało było w bezruchu.
+- Kroki z Health Connect telefon czyta z 30 dni, a tętno za pierwszym razem z 30, potem z ostatnich 3.
+- Opaska zaczyna dawać kroki i tętno dnia od wersji aplikacji, która je czyta. Wcześniejszych nie da się odzyskać.
+- Najpierw zaktualizuj serwer, potem aplikację. Starszy serwer nie zna tych danych.
 
 ### API nocy
 
@@ -332,7 +358,7 @@ Pełny kontrakt serwer wystawia pod `/api/openapi.json`, a w wersji do czytania 
 
 ### Co zostaje na telefonie
 
-Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają w aplikacji, poza niewysłanymi zmianami. Z opaski WHOOP zostaje zapis z około dwóch dni i noce z ostatnich 30, bo opaska drugi raz ich nie odda. Noce z Health Connect nie zostają w aplikacji nigdy: telefon od razu je wysyła, a bez zasięgu czyta ponownie następnym razem. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
+Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają w aplikacji, poza niewysłanymi zmianami. Z opaski WHOOP zostaje zapis z około dwóch dni, noce z ostatnich 30 oraz kroki i tętno z ostatnich 14, bo opaska drugi raz ich nie odda. To, co pochodzi z Health Connect, nie zostaje w aplikacji nigdy: telefon od razu to wysyła, a bez zasięgu czyta ponownie następnym razem. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
 
 Aplikację sprawdzono na emulatorze z Androidem 16, z lokalnym serwerem i atrapą modelu. Na prawdziwym telefonie, z wdrożonym serwerem po HTTPS i z prawdziwym modelem jeszcze jej nie uruchamiano.
 
