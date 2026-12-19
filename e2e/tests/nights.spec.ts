@@ -208,7 +208,7 @@ function copyFromWhoop(): Buffer {
 }
 
 test('nights come in from a copy WHOOP made, and go out as a table', async ({ page }) => {
-  await logIn(page)
+  const today = await logIn(page)
   await page.goto('/settings')
   const card = page.getByRole('region', { name: 'Opaski i zegarki' })
   const part = page.getByRole('region', { name: 'Noce z kopii danych WHOOP' })
@@ -285,6 +285,16 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await expect(night.getByRole('heading', { name: 'sobota, 5 lipca 2025' })).toBeVisible()
   await expect(many.getByRole('tab', { name: '2 miesiące' })).toHaveAttribute('aria-selected', 'true')
   await page.screenshot({ path: 'test-results/screens/sleep-copy.png', fullPage: true })
+
+  // A strap put on again has two nights, which alone would pass for all there is. So the page opens on more.
+  await sendNights(page, [1, 0].map(ago => nightOf(before(today, ago), { asleepMin: 420 })))
+  await page.reload()
+  await expect(many.getByRole('tab', { name: 'Wszystkie' })).toHaveAttribute('aria-selected', 'true')
+  await expect(many.getByText('Każdy punkt to średnia z jednego tygodnia.')).toBeVisible()
+  // What the person chooses stays.
+  await many.getByRole('tab', { name: '2 miesiące' }).click()
+  await expect(many.getByText('Każdy punkt to średnia z jednego tygodnia.')).toBeHidden()
+  await expect(many.getByRole('tab', { name: '2 miesiące' })).toHaveAttribute('aria-selected', 'true')
 
   await page.goto('/settings')
   await card.getByRole('button', { name: 'Usuń: WHOOP (z pliku)' }).click()

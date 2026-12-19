@@ -18,10 +18,32 @@ useHead({ title: () => `${t('nights.title')} · ${t('app.name')}` })
 
 const period = ref<NightPeriod>('months')
 
-onMounted(() => void store.load(period.value))
+onMounted(() => void openWide())
 useEventListener(document, 'visibilitychange', () => {
   if (document.visibilityState === 'visible') void store.load(period.value)
 })
+
+/** Whether some tracker has more nights than are shown. */
+const more = computed(() => store.trackers.some(({ id, nights }) => nights > store.nights.filter(item => item.tracker === id).length))
+
+/**
+ * The last months, unless there is hardly a night in them and there are more from before: a few alone
+ * would pass for all there is. Then as far back as it takes, until the person chooses for themselves.
+ */
+async function openWide() {
+  if (!await store.load(period.value)) return
+  for (const next of ['year', 'all'] as const) {
+    const before = period.value
+    if (store.nights.length >= USUAL_MIN_NIGHTS || !more.value) return
+    period.value = next
+    const loaded = await store.load(next)
+    if (period.value !== next) return
+    if (!loaded) {
+      period.value = before
+      return
+    }
+  }
+}
 
 async function choosePeriod(next: NightPeriod) {
   const before = period.value
@@ -77,8 +99,8 @@ const clock = (moment: string) => d(new Date(moment), { hour: '2-digit', minute:
 // ---- many nights --------------------------------------------------------------------------------
 
 const periods = (Object.keys(NIGHT_PERIODS) as NightPeriod[]).map(value => ({ label: t(`nights.periods.${value}`), value }))
-/** Whether some tracker has more nights than are shown. Without any there is nothing to choose from. */
-const longer = computed(() => period.value !== 'months' || store.trackers.some(({ id, nights }) => nights > store.nights.filter(item => item.tracker === id).length))
+/** Without older nights there is nothing to choose from. */
+const longer = computed(() => period.value !== 'months' || more.value)
 
 const metric = ref<NightMetric>('asleep')
 /** Without what nothing here measures. */
