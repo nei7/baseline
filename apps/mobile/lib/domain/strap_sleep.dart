@@ -105,7 +105,7 @@ const _piece = 300;
 /// there was none, or when the strap did not see the whole of it.
 NightInput? strapNight(Iterable<Uint8List> packed, {required LocalDate day, required tz.Location zone}) {
   final (from, to) = strapWindow(day, zone);
-  final record = _Record(from, to - from, packed);
+  final record = StrapRecord(from, to - from, packed);
   final night = _nightIn(record, notBefore: _seconds(momentOf(day, '00:00', zone)));
   if (night == null) return null;
   final (:start, :end, :asleep) = night;
@@ -115,7 +115,7 @@ NightInput? strapNight(Iterable<Uint8List> packed, {required LocalDate day, requ
   final hearts = <double>[];
   final variations = <Sample>[];
   for (var at = start * _step; at + _piece <= end * _step; at += _piece) {
-    if (record.meanHeart(at, asleep) case final heart?) hearts.add(heart);
+    if (record.meanHeart(at, asleep: asleep) case final heart?) hearts.add(heart);
     if (rmssd(record.beats(at, asleep)) case final variation?) variations.add(sample(from + at + _piece ~/ 2, variation));
   }
   final records = HealthRecords(
@@ -168,13 +168,15 @@ double? rmssd(List<(int, int)> beats) {
   return covered < _piece * 1000 / 2 ? null : sqrt(sum / count);
 }
 
-/// What the strap wrote down between two moments, by the second.
-class _Record {
-  _Record(this.from, this.length, Iterable<Uint8List> packed)
+/// What the strap wrote down between two moments, by the second. Every second is counted from [from].
+class StrapRecord {
+  StrapRecord(this.from, this.length, Iterable<Uint8List> packed)
     : _written = Uint8List(length),
       _heart = Uint8List(length),
       _beats = Uint16List(length * 4),
-      _down = Int16List(length * 3) {
+      _down = Int16List(length * 3),
+      _counter = Uint16List(length),
+      _counted = Uint8List(length) {
     for (final piece in packed) {
       final fields = ByteData.sublistView(piece);
       for (var start = 0; start + secondBytes <= piece.length; start += secondBytes) {
@@ -188,6 +190,8 @@ class _Record {
         for (var axis = 0; axis < 3; axis++) {
           _down[at * 3 + axis] = fields.getInt16(start + 14 + 2 * axis);
         }
+        _counter[at] = fields.getUint16(start + 20);
+        _counted[at] = fields.getUint8(start + 22) == _noCounter ? 0 : 1;
       }
     }
   }
@@ -198,6 +202,16 @@ class _Record {
   final Uint8List _heart;
   final Uint16List _beats;
   final Int16List _down;
+  final Uint16List _counter;
+  final Uint8List _counted;
+
+  bool has(int second) => _written[second] == 1;
+
+  /// 0 when none was found.
+  int heartAt(int second) => _heart[second];
+
+  /// Where the counter of steps stood. null when it was not written down.
+  int? counterAt(int second) => _counted[second] == 1 ? _counter[second] : null;
 
   int get steps => length ~/ _step;
 
@@ -227,21 +241,36 @@ class _Record {
     return x * x + y * y + z * z < 0.25 ? null : atan2(z, sqrt(x * x + y * y)) * 180 / pi;
   }
 
-  /// The pulse in the piece that begins at [second], over the time [asleep]. null when it was found in less than half of it.
-  double? meanHeart(int second, List<bool> asleep) {
+  /// In what share of the five minutes that begin at [second] the arm stayed where it was.
+  double resting(int second) {
+    final first = second ~/ _step;
+    var count = 0;
+    double? last;
+    for (var step = first; step < first + _piece ~/ _step; step++) {
+      final now = tilt(step);
+      if (now != null && last != null && (now - last).abs() <= _turn) count++;
+      last = now;
+    }
+    // The first step has none before it to be compared with.
+    return count / (_piece ~/ _step - 1);
+  }
+
+  /// The mean pulse in the [length] seconds from [second], only over the time [asleep] when that is
+  /// given. null when it was found in fewer than [atLeast] of them.
+  double? meanHeart(int second, {List<bool>? asleep, int length = _piece, int atLeast = _piece ~/ 2}) {
     var (sum, count) = (0, 0);
-    for (var at = second; at < second + _piece; at++) {
-      if (_heart[at] == 0 || !asleep[at ~/ _step]) continue;
+    for (var at = second; at < second + length; at++) {
+      if (_heart[at] == 0 || asleep?[at ~/ _step] == false) continue;
       sum += _heart[at];
       count++;
     }
-    return count * 2 < _piece ? null : sum / count;
+    return count < atLeast ? null : sum / count;
   }
 
-  /// The beats in the piece that begins at [second], over the time [asleep].
-  List<(int, int)> beats(int second, List<bool> asleep) => [
+  /// The beats in the five minutes that begin at [second], only over the time [asleep] when that is given.
+  List<(int, int)> beats(int second, [List<bool>? asleep]) => [
     for (var at = second; at < second + _piece; at++)
-      if (asleep[at ~/ _step])
+      if (asleep?[at ~/ _step] ?? true)
         for (var place = at * 4; place < at * 4 + 4; place++)
           if (_beats[place] > 0) (at, _beats[place]),
   ];
@@ -249,7 +278,7 @@ class _Record {
 
 /// The longest night in a record that ended in it, not before a moment: from step to step, and in
 /// which steps the person was asleep.
-({int start, int end, List<bool> asleep})? _nightIn(_Record record, {required int notBefore}) {
+({int start, int end, List<bool> asleep})? _nightIn(StrapRecord record, {required int notBefore}) {
   final steps = record.steps;
   final written = Int32List(steps + 1);
   final beating = Int32List(steps + 1);

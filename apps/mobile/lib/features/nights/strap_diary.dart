@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -7,6 +8,8 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../api/schema.g.dart';
 import '../../domain/dates.dart';
 import '../../domain/nights.dart';
+import '../../domain/signals.dart';
+import '../../domain/strap_day.dart';
 import '../../domain/strap_frames.dart';
 import '../../domain/strap_sleep.dart';
 import '../../offline/local_db.dart';
@@ -56,6 +59,9 @@ class PairedStrap {
 /// of days that begin before [since] can no longer be worked out anew.
 typedef _Nights = ({LocalDate from, LocalDate to, int since, List<NightInput> nights});
 
+/// A day worked out of the seconds, and whether the server has it as it is.
+typedef KeptDay = ({StrapDay day, bool sent});
+
 /// What the phone keeps of a strap. The strap forgets what it gave away, so the phone is the only
 /// place where the last seconds are, until the nights made of them are on the server. Seconds stay
 /// for as long as a night may still change because of them, nights as long as those of other apps are read.
@@ -69,6 +75,12 @@ class StrapDiary {
   static const _nightsKey = 'strap-nights';
   static const _daysKept = 30;
 
+  /// Days with their steps and their pulse, one by one. Every five seconds of the pulse are kept with
+  /// them for two weeks: a workout may be written down, or reach the server, long after it was.
+  static const _dayKey = 'strap-day-';
+  static const _workoutsKey = 'strap-workouts';
+  static const _wholeDaysKept = 14;
+
   /// A second dated outside of this is a slip of the clock in the strap, and belongs to no day.
   static const _longestAgo = Duration(days: 60);
   static const _ahead = Duration(days: 1);
@@ -81,6 +93,8 @@ class StrapDiary {
   Future<void> forget() async {
     await _db.forget(_strapKey);
     await _db.forget(_nightsKey);
+    await _db.forget(_workoutsKey);
+    await _db.forgetOthers(_dayKey, const []);
     await _db.forgetSeconds();
   }
 
@@ -121,6 +135,7 @@ class StrapDiary {
       return day;
     }
 
+    await _workOutDays(first, last, known?.since);
     final nights = {for (final night in known?.nights ?? const <NightInput>[]) night.date: night};
     for (var day = known == null ? first : wholeSince(known.since); day <= last; day = addDays(day, 1)) {
       final (from, to) = strapWindow(day, _zone);
@@ -143,6 +158,43 @@ class StrapDiary {
     });
     await _db.forgetSeconds(before: since);
   }
+
+  /// The same for the steps and the pulse of each day. One that began before [since] has lost a part
+  /// of its seconds, and is there already from when it had them all.
+  Future<void> _workOutDays(LocalDate first, LocalDate last, int? since) async {
+    for (var date = first; date <= last; date = addDays(date, 1)) {
+      final (from, to) = dayBounds(date, _zone);
+      if (since != null && from < since) continue;
+      final day = await _dayApart(await _seconds(from, to), date, _zone);
+      if (day == null || _alike((await _day(date))?.day, day)) continue;
+      await _keepDay(day, sent: false);
+    }
+    final oldest = '$_dayKey${addDays(last, -_wholeDaysKept)}';
+    await _db.forgetOthers(_dayKey, (await _db.keys(_dayKey)).where((key) => key >= oldest));
+  }
+
+  static Future<StrapDay?> _dayApart(List<Uint8List> packed, LocalDate day, tz.Location zone) => Isolate.run(() => strapDay(packed, day: day, zone: zone));
+
+  static bool _alike(StrapDay? a, StrapDay b) => a != null && jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+
+  Future<KeptDay?> _day(LocalDate date) => _db.read('$_dayKey$date', (json) {
+    final kept = json! as Json;
+    return (day: StrapDay.fromJson(kept), sent: kept['sent']! as bool);
+  });
+
+  Future<void> _keepDay(StrapDay day, {required bool sent}) => _db.write('$_dayKey${day.date}', {...day.toJson(), 'sent': sent});
+
+  /// The days worked out so far, oldest first.
+  Future<List<KeptDay>> days() async => [for (final key in await _db.keys(_dayKey)) ?await _day(key.substring(_dayKey.length))];
+
+  /// The server has [day]. A visit may have added to it meanwhile, and then it has to be sent again.
+  Future<void> daySent(StrapDay day) async {
+    if (_alike((await _day(day.date))?.day, day)) await _keepDay(day, sent: true);
+  }
+
+  /// Which workouts the server has the pulse of, each with what was sent of it.
+  Future<Map<String, String>> workoutsSent() async => await _db.read(_workoutsKey, (json) => (json! as Json).cast<String, String>()) ?? const {};
+  Future<void> setWorkoutsSent(Map<String, String> sent) => _db.write(_workoutsKey, sent);
 
   Future<List<Uint8List>> _seconds(int from, int to) async => [for (final (:packed, :size) in await _db.seconds(from, to)) secondsOf(packed, size)];
 
