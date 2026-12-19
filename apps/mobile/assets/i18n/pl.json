@@ -510,6 +510,19 @@
       "film": "Szukaj filmu na YouTube",
       "drawings": "Rysunki (zmienione):"
     },
+    "muscleMap": {
+      "title": "Jakie mięśnie pracują",
+      "stretchTitle": "Jakie mięśnie rozciągasz",
+      "front": "Przód",
+      "back": "Tył",
+      "main": "główna praca",
+      "helps": "pomaga",
+      "also": "także",
+      "note": "Za każdą serię partia główna dostaje całą serię, a pomocnicza pół. Tak samo liczymy serie w tygodniu.",
+      "evidence": "Dlaczego bez procentów?",
+      "evidenceSignal": "Pracę mięśni mierzy się elektrodami na skórze (EMG). Przegląd takich badań ostrzega, że wnioski z porównywania sygnałów różnych mięśni często nie mają podstaw. Procenty wyglądałyby więc dokładniej, niż wiadomo naprawdę.",
+      "evidenceHalf": "Pół serii to umowa. W analizie 67 badań taki sposób liczenia wypadł najlepiej z trzech sprawdzanych, ale samej połówki nikt nie zmierzył."
+    },
     "programs": {
       "title": "Plany treningowe",
       "lead": "Jeden plan jest aktywny: z niego podpowiadamy następny trening.",
