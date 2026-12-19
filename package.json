@@ -25,6 +25,7 @@
     "mobile:pair": "scripts/mobile.sh pair",
     "mobile:phone": "scripts/mobile.sh phone",
     "mobile:build": "scripts/mobile.sh build",
+    "mobile:strap-check": "scripts/mobile.sh strap-check",
     "mobile:release": "scripts/mobile.sh release",
     "mobile:e2e": "scripts/mobile.sh e2e",
     "db:up": "scripts/dev-db.sh up",
