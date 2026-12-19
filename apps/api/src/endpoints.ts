@@ -37,8 +37,8 @@ import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
 import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJournalEntryRoute } from './mind/contract'
 import { deleteJournalEntryHandler, getJournalEntryHandler, listJournalHandler, putJournalEntryHandler } from './mind/handlers'
-import { addTrackerRoute, chooseTrackerRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
-import { addTrackerHandler, chooseTrackerHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
+import { addTrackerRoute, chooseTrackerRoute, exportNightsRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
+import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
 import {
   deleteDiaryEntryRoute,
   deleteFoodRoute,
@@ -184,6 +184,7 @@ export const endpoints: Endpoint[] = [
   endpoint(deleteMeasurementRoute, deleteMeasurementHandler),
 
   endpoint(listNightsRoute, listNightsHandler),
+  endpoint(exportNightsRoute, exportNightsHandler),
   endpoint(syncNightsRoute, syncNightsHandler),
   endpoint(listTrackersRoute, listTrackersHandler),
   endpoint(addTrackerRoute, addTrackerHandler),

@@ -619,6 +619,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nights/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every night as a table for a spreadsheet, as a file
+         * @description Semicolons between the cells and a comma in a number, the way a spreadsheet set to Polish reads it. Of a day measured by several trackers the nights of all of them are there.
+         */
+        get: operations["exportNights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trackers": {
         parameters: {
             query?: never;
@@ -1784,7 +1804,7 @@ export interface components {
             nights: components["schemas"]["NightInput"][];
         };
         TrackerInput: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
             /** @description What the person calls it */
             name: string;
@@ -1833,7 +1853,7 @@ export interface components {
             items: components["schemas"]["Tracker"][];
         };
         Tracker: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
             /** @description What the person calls it */
             name: string;
@@ -1853,11 +1873,11 @@ export interface components {
             key: string;
         };
         TrackerChoice: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
         };
         TrackerRemoved: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
         };
         JournalEntryList: {
@@ -4900,6 +4920,53 @@ export interface operations {
             };
         };
     };
+    exportNights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listTrackers: {
         parameters: {
             query?: never;
@@ -5012,7 +5079,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
                 id: string;
             };
             cookie?: never;
@@ -5131,7 +5198,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), a UUID for anything else */
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
                 id: string;
             };
             cookie?: never;

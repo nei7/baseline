@@ -6,6 +6,7 @@ import {
   TrackerRemovedSchema,
   type addTrackerRoute,
   type chooseTrackerRoute,
+  type exportNightsRoute,
   type listNightsRoute,
   type listTrackersRoute,
   type removeTrackerRoute,
@@ -13,12 +14,20 @@ import {
   type syncNightsRoute
 } from './contract'
 import { listNights, syncNights } from './service'
+import { nightsTable } from './spreadsheet'
 import { addTracker, chooseTracker, listTrackers, removeTracker, renewKey } from './trackers'
 
 export const listNightsHandler: RouteHandler<typeof listNightsRoute, AppEnv> = async (c) => {
   const { from, to } = c.req.valid('query')
   return ok(c, NightListSchema, { items: await listNights(c.get('user').id, from, to) })
 }
+
+export const exportNightsHandler: RouteHandler<typeof exportNightsRoute, AppEnv> = async (c) =>
+  c.body(await nightsTable(c.get('user').id), 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="baseline-noce-${new Date().toISOString().slice(0, 10)}.csv"`,
+    'Cache-Control': 'no-store'
+  })
 
 export const syncNightsHandler: RouteHandler<typeof syncNightsRoute, AppEnv> = async (c) => ok(c, NightsSavedSchema, await syncNights(c.get('sender'), c.req.valid('json')))
 

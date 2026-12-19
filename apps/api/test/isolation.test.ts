@@ -233,6 +233,10 @@ describe('nights and the trackers they come from', () => {
     await as(b).delete(`/api/v1/trackers/${EDGE.id}`)
     expect([await sleepOf(a), (await trackersOf(a)).length, await trackersOf(b)]).toEqual([[450], 1, []])
     expect((await as(null).get(`/api/v1/nights?from=${DAY}&to=${DAY}`)).status).toBe(401)
+
+    const fileOf = async (who: Person) => (await (await as(who).get('/api/v1/nights/export')).text()).split('\r\n').length - 2
+    expect([await fileOf(a), await fileOf(b)]).toEqual([1, 0])
+    expect((await as(null).get('/api/v1/nights/export')).status).toBe(401)
   })
 
   it('cannot be sent, chosen or given a key by somebody else', async () => {

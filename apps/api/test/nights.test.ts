@@ -1,8 +1,8 @@
 /** Nights measured by straps and watches: what a tracker sends, what is kept of it, and which night counts. */
-import { type NightInput, type NightsSaved, type TrackerKey, addDays, newId } from '@baseline/shared'
+import { ACTIVITY_RULES, MAX_NIGHTS_AT_ONCE, type NightInput, type NightsSaved, type TrackerKey, addDays, newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { endpointId, endpoints, needsSession } from '../src/endpoints'
-import { EDGE, type Person, app, as, createPerson, nightOn, nightsOf, sendNights, trackersOf } from './helpers'
+import { EDGE, type Person, app, as, createPerson, nightOn, nightsOf, sendNights, trackersOf, validProfile } from './helpers'
 
 // Days that are surely in the past; nothing here depends on the clock.
 const DAY = '2026-06-10'
@@ -109,6 +109,42 @@ describe('nights', () => {
     expect(tables.nights).toMatchObject([{ localDate: DAY, trackerId: EDGE.id, hrvMs: 64.2 }])
     expect(tables.trackers!.map((tracker) => tracker.name)).toEqual([EDGE.name, 'Skrypt'])
     expect(tables.trackers!.some((tracker) => 'keyHash' in tracker)).toBe(false)
+  })
+
+  it('can be saved as a table for a spreadsheet, those of every tracker', async () => {
+    const person = await createPerson()
+    const { date, startedAt, endedAt, asleepMin } = nightOn(day(-1))
+    await sendNights(person, [nightOn(DAY), { date, startedAt, endedAt, asleepMin }])
+    await sendNights(person, [nightOn(DAY, { ...bare, asleepMin: 402 })], { tracker: { ...WATCH, name: 'Zegarek; stary' } })
+
+    const response = await as(person).get('/api/v1/nights/export')
+    expect([response.status, response.headers.get('content-type'), response.headers.get('cache-control')]).toEqual([200, 'text/csv; charset=utf-8', 'no-store'])
+    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="baseline-noce-\d{4}-\d\d-\d\d\.csv"$/)
+    // `text()` would take the mark at the beginning away.
+    const [head, ...rows] = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer()).split('\r\n')
+    expect(head).toBe('\uFEFFDzień;Urządzenie;Zaśnięcie;Pobudka;Sen (min);Sen głęboki (min);Sen REM (min);Sen lekki (min);Tętno spoczynkowe (/min);HRV (ms);Oddechy (/min)')
+    expect(rows).toEqual([
+      '2026-06-09;OpenStrap Edge;2026-06-08 23:30;2026-06-09 07:30;431;;;;;;',
+      '2026-06-10;OpenStrap Edge;2026-06-09 23:30;2026-06-10 07:30;431;82;97;252;52;64,2;14,1',
+      '2026-06-10;"Zegarek; stary";2026-06-09 23:30;2026-06-10 07:30;402;;;;;;',
+      ''
+    ])
+
+    // The clock is that of the person, wherever the server stands.
+    await as(person).put('/api/v1/me/profile', { ...validProfile, timeZone: 'America/New_York' })
+    expect(await (await as(person).get('/api/v1/nights/export')).text()).toContain('2026-06-10;OpenStrap Edge;2026-06-09 17:30;2026-06-10 01:30;')
+  })
+
+  it('of a whole year come in at once', async () => {
+    const person = await createPerson()
+    const habit = { name: 'Siedem godzin snu', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, auto: { type: 'sleep', hours: 7 }, effectiveFrom: day(-1) }
+    expect((await as(person).put(`/api/v1/habits/${newId()}`, habit)).status).toBe(200)
+    const year = Array.from({ length: MAX_NIGHTS_AT_ONCE }, (_, index) => nightOn(day(-index)))
+    expect(await saved(sendNights(person, year, { complete: { from: day(1 - MAX_NIGHTS_AT_ONCE), to: DAY } }))).toEqual({ saved: MAX_NIGHTS_AT_ONCE, removed: 0 })
+    expect(await nightsOf(person, day(-400), DAY)).toHaveLength(MAX_NIGHTS_AT_ONCE)
+    // Nights from before the habit earn nothing: the two days since it began do.
+    const { progress } = (await (await as(person).get(`/api/v1/today?date=${DAY}`)).json()) as { progress: { overall: { xp: number } } }
+    expect(progress.overall.xp).toBe(2 * ACTIVITY_RULES.habit_kept.xp)
   })
 })
 

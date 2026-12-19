@@ -2746,6 +2746,7 @@ abstract final class ApiPath {
   static String deleteMeasurement({required MeasurementMetric metric, required String date}) => '/api/v1/measurements/${metric.wire}/${_segment(date)}';
   static String listNights({required String from, required String to}) => _withQuery('/api/v1/nights', {'from': from, 'to': to});
   static String syncNights() => '/api/v1/nights';
+  static String exportNights() => '/api/v1/nights/export';
   static String listTrackers() => '/api/v1/trackers';
   static String addTracker() => '/api/v1/trackers';
   static String renewTrackerKey({required String id}) => '/api/v1/trackers/${_segment(id)}/key';

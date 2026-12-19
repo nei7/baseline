@@ -19,6 +19,16 @@ export const listNightsRoute = createRoute({
   responses: { 200: json(NightListSchema, 'At most one night a day, by the day the person woke up on'), ...sessionProblems }
 })
 
+export const exportNightsRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/nights/export',
+  operationId: 'exportNights',
+  summary: 'Every night as a table for a spreadsheet, as a file',
+  description: 'Semicolons between the cells and a comma in a number, the way a spreadsheet set to Polish reads it. Of a day measured by several trackers the nights of all of them are there.',
+  responses: { 200: { description: 'The table', content: { 'text/csv': { schema: z.string() } } }, ...sessionProblems }
+})
+
 export const syncNightsRoute = createRoute({
   tags: ['nights'],
   security: [{ trackerKey: [] }, ...sessionSecurity],
