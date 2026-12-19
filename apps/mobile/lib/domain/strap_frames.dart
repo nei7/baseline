@@ -149,6 +149,24 @@ class FrameReader {
   }
 }
 
+/// The pulse in a piece of [StrapVoice.heart]: flags, and the beats a minute in one byte or two. The
+/// times between beats may follow, and are in the history as well. null when there is none, or when
+/// the strap says that it does not touch the skin.
+int? pulseIn(Uint8List piece) {
+  if (piece.isEmpty) return null;
+  final wide = piece[0] & 1 == 1;
+  if (piece.length < (wide ? 3 : 2)) return null;
+  final offSkin = (piece[0] >> 1) & 3 == 2;
+  final pulse = wide ? piece[1] | piece[2] << 8 : piece[1];
+  return offSkin || pulse < _pulse.$1 || pulse > _pulse.$2 ? null : pulse;
+}
+
+/// What a wrist can have, in beats a minute.
+const _pulse = (25, 230);
+
+/// What the strap takes a movement for. It says [unknown] also before it has made up its mind.
+enum Gait { unknown, walk, run }
+
 /// Something the strap said.
 sealed class StrapMessage {
   const StrapMessage();
@@ -235,7 +253,7 @@ class UnknownRecord extends StrapMessage {
 
 /// One second on the wrist, or off it.
 class StrapSecond extends StrapMessage {
-  const StrapSecond({required this.at, required this.heart, this.beats = const [], required this.down});
+  const StrapSecond({required this.at, required this.heart, this.beats = const [], required this.down, this.steps, this.gait = Gait.unknown});
 
   factory StrapSecond._read(Uint8List content, ByteData fields) {
     // More than there is room for, or a pulse nobody has: it did not measure any.
@@ -246,11 +264,12 @@ class StrapSecond extends StrapMessage {
       heart: heart < _pulse.$1 || heart > _pulse.$2 ? 0 : heart,
       beats: [for (var index = 0; index < beats; index++) fields.getUint16(16 + 2 * index, Endian.little)],
       down: (fields.getFloat32(37, Endian.little), fields.getFloat32(41, Endian.little), fields.getFloat32(45, Endian.little)),
+      steps: content.length < 56 ? null : fields.getUint16(49, Endian.little),
+      gait: content.length < 56 ? Gait.unknown : Gait.values.elementAtOrNull(content[55]) ?? Gait.unknown,
     );
   }
 
   static const _mostBeats = 4;
-  static const _pulse = (25, 230);
 
   /// Seconds since 1970.
   final int at;
@@ -263,4 +282,9 @@ class StrapSecond extends StrapMessage {
 
   /// Which way is down, in the axes of the strap, in units of gravity.
   final (double, double, double) down;
+
+  /// Where the counter of steps stood. It only ever grows, and begins anew after 65535. null when the
+  /// record has none.
+  final int? steps;
+  final Gait gait;
 }

@@ -13,6 +13,7 @@ import 'package:baseline/features/nights/strap_talk.dart';
 import 'package:baseline/features/nights/strap_visit.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
 
 import 'support/app.dart';
@@ -106,6 +107,34 @@ void main() {
       }
       frame.setUint8(23, 5);
       expect(read().beats, isEmpty);
+
+      expect((read().steps, read().gait), (0, Gait.unknown));
+      for (final (kind, gait) in [(1, Gait.walk), (2, Gait.run), (0, Gait.unknown), (7, Gait.unknown), (255, Gait.unknown)]) {
+        frame
+          ..setUint16(57, 65534, Endian.little)
+          ..setUint8(63, kind);
+        expect((read().steps, read().gait), (65534, gait));
+      }
+      // A shorter record ends before the steps, and is as good without them.
+      final short = StrapMessage.read(Uint8List.sublistView(frame, 8, 8 + 49))! as StrapSecond;
+      expect((short.at, short.steps, short.gait), (1765000000, null, Gait.unknown));
+    });
+
+    test('the pulse of this moment is read the way every strap for the heart tells it', () {
+      int? read(List<int> bytes) => pulseIn(Uint8List.fromList(bytes));
+      expect(read([0x00, 72]), 72);
+      // With the times between beats after it, and with two bytes for the pulse.
+      expect((read([0x16, 141, 0xa8, 0x01]), read([0x01, 0x8d, 0x00])), (141, 141));
+      // Not on the skin, though it still tells a number.
+      expect(read([0x04, 72]), isNull);
+      expect([
+        read([]),
+        read([0x00]),
+        read([0x01, 72]),
+        read([0x00, 0]),
+        read([0x00, 240]),
+        read([0x01, 0x48, 0x01]),
+      ], everyElement(isNull));
     });
 
     test('other records are no loss, and unknown ones are told apart', () {
@@ -264,6 +293,30 @@ void main() {
       expect(kept, hasLength(720));
     });
 
+    test('the pulse is heard while the history is fetched, and takes no order', () async {
+      final talk = await open();
+      final pulses = <int?>[];
+      final ended = talk.pulses.listen(pulses.add).asFuture<void>();
+      strap.link!.beat(70);
+      await pumpEventQueue();
+      expect(pulses, isEmpty, reason: 'nobody has asked to hear it yet');
+      await talk.listenToHeart();
+      strap.link!.beat(71);
+      final all = moments(strap.memory);
+      final fetched = talk.fetch((seconds) async {
+        strap.link!.beat(90);
+        kept.addAll(seconds);
+      }, until: _never);
+      expect(await fetched, isTrue);
+      strap.link!.beat(72, flags: 0x04);
+      await pumpEventQueue();
+      expect((pulses.first, pulses.where((pulse) => pulse == 90).length, pulses.last), (71, 15, null));
+      expect(moments(kept), all);
+      expect(strap.orders.toSet(), {34, 22, 23});
+      await talk.close();
+      await ended;
+    });
+
     test('when time runs out, the rest waits in the strap', () async {
       final talk = await open();
       expect(await fetch(talk, until: () => kept.length >= 200), isFalse);
@@ -324,11 +377,25 @@ void main() {
       const second = StrapSecond(at: 1765000000, heart: 57, beats: [1020, 998], down: (-0.5, 0.25, 1));
       final fields = ByteData.sublistView(packSeconds([second, second]));
       expect(fields.lengthInBytes, 2 * secondBytes);
-      expect((fields.getUint32(20), fields.getUint8(24), fields.getUint8(25)), (1765000000, 57, 2));
-      expect([for (var place = 26; place < 40; place += 2) fields.getInt16(place)], [1020, 998, 0, 0, -8192, 4096, 16384]);
+      expect((fields.getUint32(23), fields.getUint8(27), fields.getUint8(28)), (1765000000, 57, 2));
+      expect([for (var place = 29; place < 43; place += 2) fields.getInt16(place)], [1020, 998, 0, 0, -8192, 4096, 16384]);
+      expect((fields.getUint16(43), fields.getUint8(45)), (0, 255), reason: 'it had no counter');
+      final walking = ByteData.sublistView(packSeconds([const StrapSecond(at: 1, heart: 60, down: (0, 0, 1), steps: 65535, gait: Gait.run)]));
+      expect((walking.getUint16(20), walking.getUint8(22)), (65535, 2));
       // Four at most, whatever came, and no number that does not fit.
       const odd = StrapSecond(at: 1, heart: 60, beats: [1, 2, 3, 4, 5], down: (double.nan, 9, -9));
       expect(packSeconds([odd]), hasLength(secondBytes));
+    });
+
+    test('is read from seconds kept before the steps were', () {
+      const seconds = [
+        StrapSecond(at: 1765000000, heart: 57, beats: [1020], down: (-0.5, 0.25, 1)),
+        StrapSecond(at: 1765000001, heart: 58, down: (0, 0, 1)),
+      ];
+      final packed = packSeconds(seconds);
+      final old = Uint8List.fromList([...packed.sublist(0, 20), ...packed.sublist(secondBytes, secondBytes + 20)]);
+      expect(secondsOf(old, 20), packed);
+      expect(secondsOf(packed, secondBytes), same(packed));
     });
 
     test('begins and ends with lying still, and the turns in it are no sleep', () {
@@ -523,6 +590,27 @@ void main() {
       await diary.workOut();
       await expectTold([], from: 0, to: 0);
     }, skip: DateTime.now().isBefore(at(0, '00:10')) ? 'the day has only just begun' : false);
+
+    test('seconds kept by an earlier version are still there', () async {
+      final path = '${await databaseFactory.getDatabasesPath()}/earlier.db';
+      final packed = packSeconds([const StrapSecond(at: 1765000000, heart: 57, down: (0, 0, 1))]);
+      final earlier = await databaseFactory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: (db, _) async {
+            await db.execute('create table strap_seconds (first integer not null, last integer not null, packed blob not null)');
+            await db.insert('strap_seconds', {'first': 1765000000, 'last': 1765000000, 'packed': packed.sublist(0, 20)});
+          },
+        ),
+      );
+      await earlier.close();
+      final now = LocalDb(path);
+      addTearDown(now.close);
+      await now.keepSeconds(1765000000, 1765000000, packed, size: secondBytes);
+      final found = await now.seconds(1765000000, 1765000001);
+      expect([for (final (:packed, :size) in found) secondsOf(packed, size)], [packed, packed]);
+    });
 
     test('seconds dated by a clock gone wrong belong to no day', () async {
       await keep([

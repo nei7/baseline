@@ -18,15 +18,19 @@ import 'nights.dart';
 import 'strap_frames.dart';
 
 /// What a second takes when it is kept.
-const secondBytes = 20;
+const secondBytes = 23;
+
+/// What it took before the steps were kept too.
+const _bytesWithoutSteps = 20;
+const _noCounter = 255;
 const _gravity = 16384;
 
 /// Seconds the way they are kept on the phone: the moment, the pulse, up to four times between
-/// beats and the three axes.
+/// beats, the three axes, and where the counter of steps stood with what the movement was taken for.
 Uint8List packSeconds(Iterable<StrapSecond> seconds) {
   final all = seconds.toList();
   final packed = ByteData(all.length * secondBytes);
-  for (final (index, StrapSecond(:at, :heart, :beats, :down)) in all.indexed) {
+  for (final (index, StrapSecond(:at, :heart, :beats, :down, :steps, :gait)) in all.indexed) {
     final start = index * secondBytes;
     packed
       ..setUint32(start, at)
@@ -38,8 +42,25 @@ Uint8List packSeconds(Iterable<StrapSecond> seconds) {
     for (final (place, axis) in [down.$1, down.$2, down.$3].indexed) {
       packed.setInt16(start + 14 + 2 * place, axis.isFinite ? (axis * _gravity).round().clamp(-32768, 32767) : 0);
     }
+    packed
+      ..setUint16(start + 20, steps ?? 0)
+      ..setUint8(start + 22, steps == null ? _noCounter : gait.index);
   }
   return packed.buffer.asUint8List();
+}
+
+/// Seconds kept with [size] bytes each, perhaps by an earlier version of the app, in the form of today.
+Uint8List secondsOf(Uint8List packed, int size) {
+  if (size == secondBytes) return packed;
+  if (size != _bytesWithoutSteps) throw ArgumentError('seconds of $size bytes');
+  final count = packed.length ~/ size;
+  final wide = Uint8List(count * secondBytes);
+  for (var index = 0; index < count; index++) {
+    wide
+      ..setRange(index * secondBytes, index * secondBytes + size, packed, index * size)
+      ..[(index + 1) * secondBytes - 1] = _noCounter;
+  }
+  return wide;
 }
 
 /// Five seconds: the step in which the arm is looked at.

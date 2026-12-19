@@ -62,11 +62,13 @@ class StrapTalk {
         final (voice, piece) = heard;
         // What happens on the strap right now (a tap, the charger) is no part of the history.
         if (voice == StrapVoice.events) return;
+        if (voice == StrapVoice.heart) return _pulses.add(pulseIn(piece));
         _readers[voice]!.take(piece).map(StrapMessage.read).nonNulls.forEach(_said.add);
         if (_said.isNotEmpty) _news();
       },
       onDone: () {
         _gone = true;
+        unawaited(_pulses.close());
         _news();
       },
     );
@@ -75,6 +77,7 @@ class StrapTalk {
   final StrapLink _link;
   final StrapPace _pace;
   final _readers = {StrapVoice.replies: FrameReader(), StrapVoice.data: FrameReader()};
+  final _pulses = StreamController<int?>.broadcast();
   final _said = Queue<StrapMessage>();
   Completer<void>? _waiting;
   bool _gone = false;
@@ -91,7 +94,7 @@ class StrapTalk {
       }
       await Future<void>.delayed(pace.settle);
       final talk = StrapTalk._(link, pace);
-      for (final voice in StrapVoice.values) {
+      for (final voice in const [StrapVoice.replies, StrapVoice.data, StrapVoice.events]) {
         await talk._listen(voice);
       }
       await Future<void>.delayed(pace.settle);
@@ -103,6 +106,11 @@ class StrapTalk {
   }
 
   Future<void> close() => _link.close();
+
+  /// The pulse as it is now, about every second, until the connection ends. null while none is found.
+  /// It takes no order: the strap only has to be listened to, also while it gives its history.
+  Stream<int?> get pulses => _pulses.stream;
+  Future<void> listenToHeart() => _listen(StrapVoice.heart);
 
   /// A strap that has just been paired may refuse for a moment.
   Future<void> _listen(StrapVoice voice, {int tries = 3}) async {

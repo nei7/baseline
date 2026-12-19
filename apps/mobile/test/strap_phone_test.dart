@@ -497,7 +497,7 @@ void main() {
     final now = LocalDb(name);
     expect(await now.read('today', (json) => json), 'kept');
     expect(await now.secondsSpan(), isNull);
-    await now.keepSeconds(1, 2, Uint8List(secondBytes));
+    await now.keepSeconds(1, 2, Uint8List(secondBytes), size: secondBytes);
     expect(await now.secondsSpan(), (1, 2));
     await now.close();
   });
