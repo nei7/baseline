@@ -246,6 +246,20 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await expect(night.getByText('22:48 – 07:12 · WHOOP (z pliku)')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/sleep-all.png', fullPage: true })
 
+  // Joined, the two have one line, and every night still says what measured it.
+  await page.goto('/settings')
+  await card.getByRole('button', { name: 'Połącz WHOOP (z pliku) z: OpenStrap Edge' }).click()
+  await expect(card.getByRole('button', { name: 'Rozłącz: WHOOP (z pliku)' })).toBeVisible()
+  await expect(card.getByRole('button', { name: /^Ustaw jako główne/ })).toBeHidden()
+  await page.screenshot({ path: 'test-results/screens/trackers-joined.png', fullPage: true })
+  await page.goto('/mind/sleep')
+  await many.getByRole('tab', { name: 'Wszystkie' }).click()
+  await expect(many.getByText(/Połączone urządzenia mają wspólną linię/)).toBeVisible()
+  await expect(many.getByText('WHOOP (z pliku)')).toBeHidden()
+  await page.screenshot({ path: 'test-results/screens/sleep-joined.png', fullPage: true })
+  await night.getByLabel('Przejdź do dnia').fill('2024-07-18')
+  await expect(night.getByText('22:48 – 07:12 · WHOOP (z pliku)')).toBeVisible()
+
   const saved = page.waitForEvent('download')
   await many.getByRole('link', { name: 'Pobierz wszystkie noce (CSV)' }).click()
   const download = await saved
@@ -260,6 +274,7 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await dialog.getByRole('button', { name: 'Wczytaj noce' }).click()
   await expect(dialog).toBeHidden()
   await expect(card.getByText(/^400 nocy ·/)).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Rozłącz: WHOOP (z pliku)' })).toBeVisible()
 
   // Without the strap nothing is recent, so the last nights there are stand in.
   const removal = page.getByRole('dialog', { name: /^Usunąć/ })

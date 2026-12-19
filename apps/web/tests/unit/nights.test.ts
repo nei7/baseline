@@ -1,4 +1,4 @@
-import { MAX_NIGHTS_AT_ONCE, type Night, type NightInput, NightsInputSchema, addDays } from '@baseline/shared'
+import { MAX_NIGHTS_AT_ONCE, type Night, type NightInput, NightsInputSchema, type Tracker, addDays } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { NIGHT_METRICS, inPieces, nightText, nightValue, usualOf, usualText, yearSaid } from '../../app/utils/nights'
 
@@ -29,8 +29,14 @@ describe('a night in words', () => {
 
   it('compares a night with those the same tracker measured before it', () => {
     const before = Array.from({ length: 12 }, (_, index): Night => ({ ...night, date: `2026-12-${String(17 - index).padStart(2, '0')}`, ...(index < 10 ? { hrvMs: 60 } : { hrvMs: 90, tracker: 'another' }) }))
-    expect(usualOf([night, ...before], night, 'hrv')).toEqual({ low: 60, high: 60 })
-    expect(usualOf([night, ...before.slice(1)], night, 'hrv')).toBeNull()
+    const strap: Tracker = { id: night.tracker, name: 'Opaska', hasKey: false, nights: 11, lastNight: night.date, syncedAt: null, main: true, joinedTo: null }
+    const another: Tracker = { ...strap, id: 'another', main: false }
+    expect(usualOf([night, ...before], night, 'hrv', [strap, another])).toEqual({ low: 60, high: 60 })
+    expect(usualOf([night, ...before.slice(1)], night, 'hrv', [strap, another])).toBeNull()
+    // Joined together they are one, whichever of them measured the night.
+    const joined = [strap, { ...another, joinedTo: strap.id }]
+    expect(usualOf([night, ...before.slice(1)], night, 'hrv', joined)).toEqual({ low: 60, high: 90 })
+    expect(usualOf([night, ...before.slice(1)], { ...night, tracker: 'another' }, 'hrv', joined)).toEqual({ low: 60, high: 90 })
   })
 
   it('names a range once when both ends read the same', () => {

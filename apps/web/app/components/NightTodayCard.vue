@@ -9,7 +9,7 @@ const { t } = useI18n()
 const store = useNightsStore()
 
 const night = computed(() => store.nightOf(props.date))
-const usual = computed(() => night.value && usualOf(store.nights, night.value, 'asleep'))
+const usual = computed(() => night.value && usualOf(store.nights, night.value, 'asleep', store.trackers))
 const rest = computed(() => {
   const { restingHr = null, hrvMs = null } = night.value ?? {}
   return [

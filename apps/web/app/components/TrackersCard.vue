@@ -76,18 +76,26 @@ const remove = (tracker: Tracker) =>
     toast.add({ title: t('trackers.remove.done'), icon: 'i-lucide-check' })
   })
 
-const choosing = ref(false)
+/** The first in the list, where each tracker is followed by those joined to it. */
+const main = computed(() => store.trackers[0])
 
-async function choose(tracker: Tracker) {
-  choosing.value = true
+const changing = ref(false)
+
+async function change(action: () => Promise<void>, done?: string) {
+  changing.value = true
   try {
-    await store.chooseTracker(tracker.id)
+    await action()
+    if (done) toast.add({ title: done, icon: 'i-lucide-check' })
   } catch (error) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
   } finally {
-    choosing.value = false
+    changing.value = false
   }
 }
+
+const choose = (tracker: Tracker) => change(() => store.chooseTracker(tracker.id))
+const join = (tracker: Tracker, to: Tracker) => change(() => store.joinTracker(tracker.id, to.id), t('trackers.joined'))
+const part = (tracker: Tracker) => change(() => store.joinTracker(tracker.id, null), t('trackers.parted'))
 
 const { copy, copied } = useClipboard({ legacy: true })
 const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).select()
@@ -136,11 +144,11 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
       {{ t('trackers.empty') }}
     </p>
     <template v-else>
-      <ul class="mt-4 divide-y divide-default">
+      <ul class="mt-4">
         <li
           v-for="tracker in store.trackers"
           :key="tracker.id"
-          class="py-3 first:pt-0 last:pb-0"
+          :class="tracker.joinedTo === null ? 'py-3 first:pt-0 last:pb-0' : 'ml-1 border-l-2 border-default pb-3 pl-3 last:pb-0'"
         >
           <div class="flex items-center gap-1">
             <div class="mr-auto min-w-0">
@@ -174,23 +182,46 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
             />
           </div>
           <UButton
-            v-if="!tracker.main"
-            :label="t('trackers.choose')"
-            :aria-label="t('trackers.chooseLabel', { name: tracker.name })"
+            v-if="tracker.joinedTo !== null"
+            :label="t('trackers.part')"
+            :aria-label="t('trackers.partLabel', { name: tracker.name })"
             color="neutral"
             variant="outline"
             size="sm"
             class="mt-2"
-            :disabled="choosing"
-            @click="choose(tracker)"
+            :disabled="changing"
+            @click="part(tracker)"
           />
+          <div
+            v-else-if="!tracker.main && main"
+            class="mt-2 flex flex-wrap gap-2"
+          >
+            <UButton
+              :label="t('trackers.join', { name: main.name })"
+              :aria-label="t('trackers.joinLabel', { name: tracker.name, to: main.name })"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :disabled="changing"
+              @click="join(tracker, main)"
+            />
+            <UButton
+              :label="t('trackers.choose')"
+              :aria-label="t('trackers.chooseLabel', { name: tracker.name })"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :disabled="changing"
+              @click="choose(tracker)"
+            />
+          </div>
         </li>
       </ul>
       <p
         v-if="store.trackers.length > 1"
         class="mt-3 text-sm text-muted"
       >
-        {{ t('trackers.several') }}
+        {{ [t('trackers.several'), t('trackers.joinNote')].join(' ') }}
       </p>
     </template>
 

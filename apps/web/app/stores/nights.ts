@@ -72,6 +72,12 @@ export const useNightsStore = defineStore('nights', () => {
     await load()
   }
 
+  /** Shows a tracker as one with another, or takes it apart when `to` is null. */
+  async function joinTracker(id: string, to: string | null): Promise<void> {
+    trackers.value = (await unwrap(api.PUT('/api/v1/trackers/{id}/joined', { params: { path: { id } }, body: { to } }))).items
+    await load()
+  }
+
   /** Takes in the nights of a file, oldest first. The same ones again change nothing, so what stopped half way can be done once more. */
   async function addNights(tracker: TrackerInput, measured: readonly NightInput[]): Promise<void> {
     for (const piece of inPieces(measured)) await unwrap(api.PUT('/api/v1/nights', { body: { tracker, ...piece } }))
@@ -90,5 +96,5 @@ export const useNightsStore = defineStore('nights', () => {
     errorKey.value = null
   }
 
-  return { nights, trackers, loaded, errorKey, syncedAt, load, nightOf, trackerOf, addTracker, renewKey, chooseTracker, addNights, removeTracker, reset }
+  return { nights, trackers, loaded, errorKey, syncedAt, load, nightOf, trackerOf, addTracker, renewKey, chooseTracker, joinTracker, addNights, removeTracker, reset }
 })
