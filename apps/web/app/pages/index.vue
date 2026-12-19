@@ -6,6 +6,7 @@ const toast = useToast()
 const session = useSessionStore()
 const store = useTodayStore()
 const nights = useNightsStore()
+const signals = useSignalsStore()
 const outbox = useOutbox()
 
 useHead({ title: () => `${t('today.title')} · ${t('app.name')}` })
@@ -36,6 +37,7 @@ onMounted(() => {
   outbox.listen()
   void store.load()
   void nights.load()
+  void signals.load()
 })
 
 // Coming back to the app after a while, or after midnight: show the day as it is now.
@@ -43,6 +45,7 @@ useEventListener(document, 'visibilitychange', () => {
   if (document.visibilityState !== 'visible') return
   void store.load()
   void nights.load()
+  void signals.load()
 })
 
 /** What a strap measured last night, to fill in the check-in with. */
@@ -211,6 +214,8 @@ watch(
       </UCard>
 
       <NightTodayCard :date="day.date" />
+
+      <StepsTodayCard :date="day.date" />
 
       <PlanTodayCard :hard="hard" />
 

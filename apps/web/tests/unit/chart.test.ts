@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linePath, linearScale, nearestIndex, niceAxis, niceStep } from '../../app/utils/chart'
+import { barPath, brokenPath, linePath, linearScale, nearestIndex, niceAxis, niceStep } from '../../app/utils/chart'
 
 describe('linearScale', () => {
   it('maps a domain onto a range, upside down too', () => {
@@ -53,6 +53,21 @@ describe('linePath', () => {
   it('draws through the points in order', () => {
     expect(linePath([{ x: 0, y: 10 }, { x: 5.26, y: 3.14159 }, { x: 10, y: 0 }])).toBe('M0,10L5.3,3.1L10,0')
     expect(linePath([])).toBe('')
+  })
+})
+
+describe('brokenPath', () => {
+  it('breaks where nothing was measured, and keeps a point that stands alone', () => {
+    const at = (x: number) => ({ x, y: 1 })
+    expect(brokenPath([null, at(1), at(2), null, at(4), null, null, at(7), at(8)])).toBe('M1,1L2,1M4,1L4,1M7,1L8,1')
+    expect(brokenPath([null, null])).toBe('')
+  })
+})
+
+describe('barPath', () => {
+  it('stands on the axis, and a bar lower than its corners has smaller ones', () => {
+    expect(barPath(10, 20, 8, 100)).toBe('M10,100V23Q10,20 13,20H15Q18,20 18,23V100Z')
+    expect(barPath(10, 99, 8, 100)).toBe('M10,100V100Q10,99 11,99H17Q18,99 18,100V100Z')
   })
 })
 

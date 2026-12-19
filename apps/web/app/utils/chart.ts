@@ -65,3 +65,23 @@ export function nearestIndex(xs: readonly number[], x: number): number {
   })
   return best
 }
+
+/** A path through the points that breaks where there is none. A point with nothing on either side is a dot, with round line ends. */
+export function brokenPath(points: readonly (Point | null)[]): string {
+  let path = ''
+  let start = 0
+  for (let index = 0; index <= points.length; index++) {
+    if (points[index]) continue
+    const piece = points.slice(start, index) as Point[]
+    if (piece.length > 0) path += linePath(piece.length === 1 ? [piece[0]!, piece[0]!] : piece)
+    start = index + 1
+  }
+  return path
+}
+
+/** A bar that stands on `bottom`, with its upper corners rounded. */
+export function barPath(left: number, top: number, width: number, bottom: number): string {
+  const radius = Math.max(0, Math.min(3, width / 2, bottom - top))
+  const right = left + width
+  return `M${round(left)},${round(bottom)}V${round(top + radius)}Q${round(left)},${round(top)} ${round(left + radius)},${round(top)}H${round(right - radius)}Q${round(right)},${round(top)} ${round(right)},${round(top + radius)}V${round(bottom)}Z`
+}
