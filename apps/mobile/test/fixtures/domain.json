@@ -559,6 +559,12 @@
     {"args":[3725],"result":"1:02:05"},
     {"args":[-4],"result":"0:00"}
   ],
+  "exerciseFilmSearch": [
+    {"args":["Plank"],"result":"https://www.youtube.com/results?search_query=Plank%20exercise%20technique"},
+    {"args":["Clean & Jerk"],"result":"https://www.youtube.com/results?search_query=Clean%20%26%20Jerk%20exercise%20technique"},
+    {"args":["3/4 Sit-Up"],"result":"https://www.youtube.com/results?search_query=3%2F4%20Sit-Up%20exercise%20technique"},
+    {"args":["Child's Pose (łydki)!"],"result":"https://www.youtube.com/results?search_query=Child's%20Pose%20(%C5%82ydki)!%20exercise%20technique"}
+  ],
   "timeRange": [
     {"args":[{"time":"17:29","durationMin":null}],"result":"17:29"},
     {"args":[{"time":"09:09","durationMin":579}],"result":"09:09–18:48"},

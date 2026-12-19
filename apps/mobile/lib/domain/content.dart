@@ -123,6 +123,23 @@ class ProgramTemplate {
   final List<TemplateDay> days;
 }
 
+/// How an exercise is done: the drawings of where it starts and ends, and a few steps.
+class ExerciseGuide {
+  ExerciseGuide.fromJson(Json json)
+    : pictures = [for (final name in json['pictures'] as List) 'assets/exercises/$name.webp'],
+      steps = ((json['steps'] as Json)['pl'] as List).cast<String>();
+
+  /// Assets: the start and the end, one for a hold, or none.
+  final List<String> pictures;
+  final List<String> steps;
+}
+
+/// Somebody who drew the exercises, or the licence of the drawings.
+typedef Credit = ({String name, String url});
+
+/// Where to look for a film: a search, opened by the person in the browser.
+String exerciseFilmSearch(String name) => 'https://www.youtube.com/results?search_query=${Uri.encodeComponent('$name exercise technique')}';
+
 /// Reps left before failure the templates aim for.
 const templateTargetRir = 2;
 
@@ -162,6 +179,14 @@ class Content {
       formationSources = _list((json['habits'] as Json)['formationSources'], Source.fromJson),
       habitLibrary = _list((json['habits'] as Json)['library'], HabitTemplate.fromJson),
       programs = _list(json['programs'], ProgramTemplate.fromJson),
+      exerciseGuides = ((json['exercises'] as Json)['guides'] as Json).map((key, value) => MapEntry(key, ExerciseGuide.fromJson(value as Json))),
+      exerciseDrawings = [
+        for (final credit in [
+          ...((json['exercises'] as Json)['drawings'] as Json)['authors'] as List,
+          ((json['exercises'] as Json)['drawings'] as Json)['license'],
+        ])
+          (name: (credit as Json)['name'] as String, url: credit['url'] as String),
+      ],
       journal = {for (final item in _list(json['journal'], JournalTemplate.fromJson)) item.kind: item},
       reminders = (json['reminders'] as Json).map((key, value) => MapEntry(key, ReminderText.fromJson(value as Json))),
       sources = (json['sources'] as Json).map((key, value) => MapEntry(key, Source.fromJson(value as Json))),
@@ -175,6 +200,12 @@ class Content {
   final List<Source> formationSources;
   final List<HabitTemplate> habitLibrary;
   final List<ProgramTemplate> programs;
+
+  /// By the key of the exercise in the catalogue (`sourceKey`).
+  final Map<String, ExerciseGuide> exerciseGuides;
+
+  /// Who drew the exercises, and at the end the licence.
+  final List<Credit> exerciseDrawings;
   final Map<JournalKind, JournalTemplate> journal;
   final Map<String, ReminderText> reminders;
   final Map<String, Source> sources;

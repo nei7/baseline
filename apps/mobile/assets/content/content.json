@@ -979,6 +979,1929 @@
       ]
     }
   ],
+  "exercises": {
+    "drawings": {
+      "authors": [
+        {
+          "name": "Everkinetic",
+          "url": "https://github.com/everkinetic/data"
+        },
+        {
+          "name": "Bryl Lim (Workout Guide)",
+          "url": "https://github.com/bryllim/workout-guide"
+        }
+      ],
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.pl"
+      }
+    },
+    "guides": {
+      "Barbell_Bench_Press_-_Medium_Grip": {
+        "pictures": [
+          "bench-press-1",
+          "bench-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce, stopy oprzyj płasko o podłogę. Chwyć sztangę trochę szerzej niż barki i ściągnij łopatki.",
+            "Zdejmij sztangę ze stojaka i utrzymaj ją nad barkami na wyprostowanych rękach.",
+            "Opuść ją powoli do środka klatki. Łokcie prowadź skośnie, nie prosto w bok.",
+            "Wypchnij sztangę z powrotem nad barki. Pośladki zostają na ławce."
+          ]
+        }
+      },
+      "Barbell_Incline_Bench_Press_-_Medium_Grip": {
+        "pictures": [
+          "incline-bench-press-1",
+          "incline-bench-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw oparcie ławki pod kątem około 30–45°. Połóż się, oprzyj stopy i ściągnij łopatki.",
+            "Chwyć sztangę trochę szerzej niż barki i utrzymaj ją nad nimi na wyprostowanych rękach.",
+            "Opuść ją powoli do górnej części klatki, a potem wypchnij w górę."
+          ]
+        }
+      },
+      "Decline_Barbell_Bench_Press": {
+        "pictures": [
+          "decline-bench-press-1",
+          "decline-bench-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Zablokuj nogi pod wałkami i połóż się na ławce głową w dół.",
+            "Chwyć sztangę trochę szerzej niż barki i utrzymaj ją nad klatką na wyprostowanych rękach.",
+            "Opuść ją powoli do dolnej części klatki, a potem wypchnij w górę.",
+            "Poproś kogoś o asekurację: z tej pozycji trudno odłożyć sztangę, gdy zabraknie sił."
+          ]
+        }
+      },
+      "Wide-Grip_Barbell_Bench_Press": {
+        "pictures": [
+          "wide-bench-press-1",
+          "wide-bench-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce i chwyć sztangę wyraźnie szerzej niż barki. Ściągnij łopatki, stopy oprzyj o podłogę.",
+            "Opuść sztangę powoli do środka klatki.",
+            "Wypchnij ją nad barki. Jeśli czujesz dyskomfort w barkach, zwęź chwyt."
+          ]
+        }
+      },
+      "Close-Grip_Barbell_Bench_Press": {
+        "pictures": [
+          "close-bench-press-1",
+          "close-bench-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce i chwyć sztangę mniej więcej na szerokość barków. Nadgarstki trzymaj prosto.",
+            "Opuść sztangę powoli do dolnej części klatki. Łokcie prowadź blisko tułowia.",
+            "Wypchnij ją w górę, aż ręce się wyprostują."
+          ]
+        }
+      },
+      "Dumbbell_Bench_Press": {
+        "pictures": [
+          "dumbbell-bench-press-1",
+          "dumbbell-bench-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź z hantlami na udach, a potem połóż się na ławce i przenieś je nad klatkę.",
+            "Opuść hantle powoli po bokach klatki, aż poczujesz rozciąganie. Przedramiona trzymaj pionowo.",
+            "Wypchnij je nad barki, bez uderzania jedną o drugą."
+          ]
+        }
+      },
+      "Incline_Dumbbell_Press": {
+        "pictures": [
+          "incline-dumbbell-press-1",
+          "incline-dumbbell-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw oparcie pod kątem około 30–45°. Połóż się i przenieś hantle nad barki.",
+            "Opuść je powoli po bokach górnej części klatki. Przedramiona trzymaj pionowo.",
+            "Wypchnij hantle w górę. Plecy i pośladki zostają na ławce."
+          ]
+        }
+      },
+      "Decline_Dumbbell_Bench_Press": {
+        "pictures": [
+          "decline-dumbbell-press-1",
+          "decline-dumbbell-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Zablokuj nogi pod wałkami i połóż się głową w dół, z hantlami przy klatce.",
+            "Wypchnij hantle nad klatkę, aż ręce się wyprostują.",
+            "Opuść je powoli po bokach dolnej części klatki i powtórz."
+          ]
+        }
+      },
+      "Machine_Bench_Press": {
+        "pictures": [
+          "machine-chest-press-1",
+          "machine-chest-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw siedzisko tak, by uchwyty były na wysokości środka klatki. Oprzyj plecy i ściągnij łopatki.",
+            "Wypchnij uchwyty przed siebie, aż ręce się wyprostują.",
+            "Wróć powoli, nie odkładając ciężaru do końca."
+          ]
+        }
+      },
+      "Smith_Machine_Bench_Press": {
+        "pictures": [
+          "smith-bench-press-1",
+          "smith-bench-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw ławkę tak, by sztanga schodziła na środek klatki. Połóż się i ściągnij łopatki.",
+            "Obróć sztangę, by zwolnić haki, i utrzymaj ją na wyprostowanych rękach.",
+            "Opuść ją powoli do klatki i wypchnij w górę. Na koniec zaczep haki z powrotem."
+          ]
+        }
+      },
+      "Dumbbell_Flyes": {
+        "pictures": [
+          "dumbbell-fly-1",
+          "dumbbell-fly-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce i unieś hantle nad klatkę, dłońmi do siebie. Łokcie lekko ugnij.",
+            "Opuść ręce szerokim łukiem na boki, aż poczujesz rozciąganie w klatce. Kąt w łokciach się nie zmienia.",
+            "Wróć tym samym łukiem, jakby obejmując beczkę."
+          ]
+        }
+      },
+      "Incline_Dumbbell_Flyes": {
+        "pictures": [
+          "incline-dumbbell-fly-1",
+          "incline-dumbbell-fly-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw oparcie pod kątem około 30°. Połóż się i unieś hantle nad klatkę, dłońmi do siebie.",
+            "Z lekko ugiętymi łokciami opuść ręce łukiem na boki, aż poczujesz rozciąganie.",
+            "Wróć tym samym łukiem nad klatkę."
+          ]
+        }
+      },
+      "Butterfly": {
+        "pictures": [
+          "pec-deck-1",
+          "pec-deck-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw siedzisko tak, by ramiona były mniej więcej równolegle do podłogi. Oprzyj plecy.",
+            "Zbliż uchwyty przed sobą, pracując klatką, i zatrzymaj na moment.",
+            "Wróć powoli, aż poczujesz rozciąganie. Barki zostają na oparciu."
+          ]
+        }
+      },
+      "Cable_Crossover": {
+        "pictures": [
+          "cable-crossover-1",
+          "cable-crossover-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw bloczki powyżej głowy i chwyć uchwyty. Zrób krok w przód i lekko pochyl tułów.",
+            "Z lekko ugiętymi łokciami poprowadź dłonie łukiem w dół i przed siebie, aż się spotkają.",
+            "Wróć powoli, aż poczujesz rozciąganie w klatce. Tułów się nie rusza."
+          ]
+        }
+      },
+      "Low_Cable_Crossover": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Ustaw bloczki na samym dole i chwyć uchwyty dłońmi skierowanymi w przód. Zrób krok przed siebie.",
+            "Z lekko ugiętymi łokciami poprowadź dłonie łukiem w górę, aż spotkają się na wysokości klatki.",
+            "Opuść je powoli tą samą drogą."
+          ]
+        }
+      },
+      "Pushups": {
+        "pictures": [
+          "push-up-1",
+          "push-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj dłonie trochę szerzej niż barki. Ciało tworzy prostą linię od głowy do pięt.",
+            "Napnij brzuch i pośladki, a potem opuść klatkę tuż nad podłogę. Łokcie prowadź skośnie do tyłu.",
+            "Odepchnij się, aż ręce się wyprostują. Biodra nie opadają."
+          ]
+        }
+      },
+      "Push-Up_Wide": {
+        "pictures": [
+          "wide-push-up-1",
+          "wide-push-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj dłonie wyraźnie szerzej niż barki. Ciało tworzy prostą linię.",
+            "Opuść klatkę tuż nad podłogę, z napiętym brzuchem.",
+            "Odepchnij się, aż ręce się wyprostują."
+          ]
+        }
+      },
+      "Push-Ups_-_Close_Triceps_Position": {
+        "pictures": [
+          "close-push-up-1",
+          "close-push-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj dłonie blisko siebie, pod klatką. Ciało tworzy prostą linię.",
+            "Opuść klatkę w stronę dłoni. Łokcie prowadź blisko tułowia.",
+            "Odepchnij się, aż ręce się wyprostują. Gdy jest za ciężko, oprzyj kolana o podłogę."
+          ]
+        }
+      },
+      "Push-Ups_With_Feet_Elevated": {
+        "pictures": [
+          "feet-elevated-push-up-1",
+          "feet-elevated-push-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj palce stóp o ławkę, a dłonie o podłogę, trochę szerzej niż barki.",
+            "Z napiętym brzuchem opuść klatkę tuż nad podłogę. Biodra nie opadają.",
+            "Odepchnij się, aż ręce się wyprostują. Im wyżej stopy, tym trudniej."
+          ]
+        }
+      },
+      "Incline_Push-Up": {
+        "pictures": [
+          "incline-push-up-1",
+          "incline-push-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj dłonie o stabilną ławkę lub skrzynię, trochę szerzej niż barki. Cofnij stopy, aż ciało będzie proste.",
+            "Opuść klatkę do krawędzi podwyższenia.",
+            "Odepchnij się, aż ręce się wyprostują. Im wyższe podwyższenie, tym łatwiej."
+          ]
+        }
+      },
+      "Dips_-_Chest_Version": {
+        "pictures": [
+          "dip-1",
+          "dip-2"
+        ],
+        "steps": {
+          "pl": [
+            "Wejdź do podporu na poręczach, z wyprostowanymi rękami.",
+            "Pochyl tułów w przód i opuść się powoli, łokcie kierując lekko na boki.",
+            "Zatrzymaj się, gdy poczujesz rozciąganie w klatce, i wypchnij się w górę."
+          ]
+        }
+      },
+      "Dips_-_Triceps_Version": {
+        "pictures": [
+          "dip-1",
+          "dip-2"
+        ],
+        "steps": {
+          "pl": [
+            "Wejdź do podporu na poręczach, z wyprostowanymi rękami.",
+            "Trzymaj tułów pionowo i opuść się powoli, z łokciami blisko ciała.",
+            "Gdy ramiona będą mniej więcej równolegle do podłogi, wypchnij się w górę."
+          ]
+        }
+      },
+      "Bench_Dips": {
+        "pictures": [
+          "bench-dip-1",
+          "bench-dip-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj dłonie za sobą o krawędź ławki, a stopy wysuń przed siebie. Plecy trzymaj blisko ławki.",
+            "Opuść biodra, uginając łokcie do tyłu, najwyżej do kąta prostego.",
+            "Wypchnij się w górę. Łatwiej jest z ugiętymi kolanami i stopami na podłodze."
+          ]
+        }
+      },
+      "Dip_Machine": {
+        "pictures": [
+          "machine-dip-1",
+          "machine-dip-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, zapnij pas, jeśli jest, i chwyć uchwyty. Łokcie trzymaj przy tułowiu.",
+            "Wypchnij uchwyty w dół, aż ręce prawie się wyprostują.",
+            "Wróć powoli do kąta prostego w łokciach. Plecy zostają na oparciu."
+          ]
+        }
+      },
+      "Pullups": {
+        "pictures": [
+          "pull-up-1",
+          "pull-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Chwyć drążek nachwytem, trochę szerzej niż barki, i zawiśnij na wyprostowanych rękach.",
+            "Ściągnij łopatki w dół i podciągnij się, kierując łokcie ku żebrom, aż broda znajdzie się nad drążkiem.",
+            "Opuść się powoli do pełnego zwisu, bez bujania."
+          ]
+        }
+      },
+      "Chin-Up": {
+        "pictures": [
+          "chin-up-1",
+          "chin-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Chwyć drążek podchwytem, na szerokość barków, i zawiśnij na wyprostowanych rękach.",
+            "Podciągnij się, aż broda znajdzie się nad drążkiem. Łokcie prowadź przed sobą, blisko ciała.",
+            "Opuść się powoli do pełnego zwisu."
+          ]
+        }
+      },
+      "Weighted_Pull_Ups": {
+        "pictures": [
+          "weighted-pull-up-1",
+          "weighted-pull-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Zawieś obciążenie na pasie i chwyć drążek nachwytem, trochę szerzej niż barki.",
+            "Z pełnego zwisu podciągnij się, aż broda znajdzie się nad drążkiem.",
+            "Opuść się powoli i poczekaj, aż ciężar przestanie się kołysać."
+          ]
+        }
+      },
+      "Band_Assisted_Pull-Up": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Przełóż gumę przez drążek i zaciągnij ją w pętlę. Włóż w nią kolano albo stopę.",
+            "Chwyć drążek nachwytem i podciągnij się, aż broda znajdzie się nad nim.",
+            "Opuść się powoli do wyprostowanych rąk. Im cieńsza guma, tym mniejsza pomoc."
+          ]
+        }
+      },
+      "Wide-Grip_Lat_Pulldown": {
+        "pictures": [
+          "wide-pulldown-1",
+          "wide-pulldown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, dosuń wałki do ud i chwyć drążek nachwytem, szerzej niż barki.",
+            "Ściągnij drążek do górnej części klatki, prowadząc łokcie w dół. Tułów odchyl tylko lekko.",
+            "Oddaj ciężar powoli, aż ręce się wyprostują."
+          ]
+        }
+      },
+      "Close-Grip_Front_Lat_Pulldown": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Usiądź, dosuń wałki do ud i chwyć drążek nachwytem, węziej niż barki.",
+            "Ściągnij drążek do górnej części klatki. Łokcie prowadź blisko tułowia.",
+            "Oddaj ciężar powoli, aż ręce się wyprostują."
+          ]
+        }
+      },
+      "Underhand_Cable_Pulldowns": {
+        "pictures": [
+          "underhand-pulldown-1",
+          "underhand-pulldown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, dosuń wałki do ud i chwyć drążek podchwytem, na szerokość barków.",
+            "Ściągnij drążek do górnej części klatki. Łokcie prowadź w dół, blisko tułowia.",
+            "Oddaj ciężar powoli, aż ręce się wyprostują."
+          ]
+        }
+      },
+      "V-Bar_Pulldown": {
+        "pictures": [
+          "v-bar-pulldown-1",
+          "v-bar-pulldown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Załóż uchwyt V, usiądź i dosuń wałki do ud. Chwyć uchwyt dłońmi do siebie.",
+            "Ściągnij go do górnej części klatki, lekko ją wypychając.",
+            "Oddaj ciężar powoli, aż ręce się wyprostują."
+          ]
+        }
+      },
+      "Straight-Arm_Pulldown": {
+        "pictures": [
+          "straight-arm-pulldown-1",
+          "straight-arm-pulldown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań przodem do wyciągu górnego i chwyć drążek nachwytem. Pochyl się lekko, łokcie prawie wyprostuj.",
+            "Ściągnij drążek łukiem do ud, nie zginając łokci.",
+            "Wróć powoli do wysokości barków. Tułów się nie rusza."
+          ]
+        }
+      },
+      "Bent_Over_Barbell_Row": {
+        "pictures": [
+          "barbell-row-1",
+          "barbell-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Chwyć sztangę nachwytem, ugnij lekko kolana i pochyl tułów z prostymi plecami.",
+            "Przyciągnij sztangę do brzucha, prowadząc łokcie do tyłu, i ściągnij łopatki.",
+            "Opuść ją powoli do wyprostowanych rąk. Tułów zostaje w miejscu."
+          ]
+        }
+      },
+      "Reverse_Grip_Bent-Over_Rows": {
+        "pictures": [
+          "reverse-barbell-row-1",
+          "reverse-barbell-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Chwyć sztangę podchwytem, ugnij lekko kolana i pochyl tułów z prostymi plecami.",
+            "Przyciągnij sztangę do dolnej części brzucha. Łokcie prowadź blisko ciała.",
+            "Opuść ją powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "One-Arm_Dumbbell_Row": {
+        "pictures": [
+          "one-arm-dumbbell-row-1",
+          "one-arm-dumbbell-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj jedno kolano i dłoń o ławkę. Plecy trzymaj prosto, a hantlę w opuszczonej ręce.",
+            "Przyciągnij hantlę do biodra, prowadząc łokieć do tyłu. Nie skręcaj tułowia.",
+            "Opuść ją powoli do wyprostowanej ręki. Po serii zmień stronę."
+          ]
+        }
+      },
+      "Bent_Over_Two-Dumbbell_Row": {
+        "pictures": [
+          "dumbbell-row-1",
+          "dumbbell-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Weź hantle, ugnij lekko kolana i pochyl tułów z prostymi plecami.",
+            "Przyciągnij hantle do bioder i ściągnij łopatki.",
+            "Opuść je powoli do wyprostowanych rąk. Tułów zostaje w miejscu."
+          ]
+        }
+      },
+      "Dumbbell_Incline_Row": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Ustaw oparcie pod kątem około 30–45° i połóż się na nim przodem. Hantle zwisają, dłonie skierowane do siebie.",
+            "Przyciągnij hantle do bioder i ściągnij łopatki. Klatka zostaje na oparciu.",
+            "Opuść je powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Seated_Cable_Rows": {
+        "pictures": [
+          "seated-cable-row-1",
+          "seated-cable-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, oprzyj stopy i lekko ugnij kolana. Chwyć uchwyt i wyprostuj plecy.",
+            "Przyciągnij uchwyt do brzucha, ściągając łopatki. Nie odchylaj się do tyłu.",
+            "Oddaj ciężar powoli, aż ręce się wyprostują."
+          ]
+        }
+      },
+      "T-Bar_Row_with_Handle": {
+        "pictures": [
+          "t-bar-row-1",
+          "t-bar-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań okrakiem nad sztangą, ugnij lekko kolana i pochyl tułów z prostymi plecami. Chwyć uchwyt.",
+            "Przyciągnij uchwyt do brzucha, prowadząc łokcie do tyłu.",
+            "Opuść ciężar powoli do wyprostowanych rąk. Plecy nie zaokrąglają się."
+          ]
+        }
+      },
+      "Lying_T-Bar_Row": {
+        "pictures": [
+          "supported-t-bar-row-1",
+          "supported-t-bar-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw wysokość tak, by górna część klatki leżała na oparciu. Chwyć uchwyty na wyprostowanych rękach.",
+            "Przyciągnij uchwyty do tułowia i ściągnij łopatki. Klatka zostaje na oparciu.",
+            "Opuść ciężar powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Inverted_Row": {
+        "pictures": [
+          "inverted-row-1",
+          "inverted-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw drążek na wysokości bioder i zawiśnij pod nim, z piętami na podłodze i prostym ciałem.",
+            "Podciągnij klatkę do drążka, ściągając łopatki.",
+            "Opuść się powoli do wyprostowanych rąk. Im wyżej drążek, tym łatwiej."
+          ]
+        }
+      },
+      "Face_Pull": {
+        "pictures": [
+          "face-pull-1",
+          "face-pull-2"
+        ],
+        "steps": {
+          "pl": [
+            "Załóż linę na wyciąg na wysokości twarzy lub trochę wyżej. Chwyć końce i zrób krok do tyłu.",
+            "Przyciągnij linę do twarzy, rozchylając dłonie na boki. Łokcie trzymaj wysoko.",
+            "Wróć powoli do wyprostowanych rąk. Tułów się nie odchyla."
+          ]
+        }
+      },
+      "Barbell_Shrug": {
+        "pictures": [
+          "barbell-shrug-1",
+          "barbell-shrug-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto ze sztangą przed udami, na wyprostowanych rękach.",
+            "Unieś barki prosto w górę, jak przy wzruszeniu ramion, i zatrzymaj na moment.",
+            "Opuść je powoli. Nie krąż barkami i nie zginaj łokci."
+          ]
+        }
+      },
+      "Dumbbell_Shrug": {
+        "pictures": [
+          "dumbbell-shrug-1",
+          "dumbbell-shrug-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach, na wyprostowanych rękach.",
+            "Unieś barki prosto w górę i zatrzymaj na moment.",
+            "Opuść je powoli. Nie krąż barkami i nie zginaj łokci."
+          ]
+        }
+      },
+      "Upright_Barbell_Row": {
+        "pictures": [
+          "upright-row-1",
+          "upright-row-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto, chwyć sztangę nachwytem mniej więcej na szerokość barków i oprzyj ją o uda.",
+            "Unieś sztangę blisko ciała, prowadząc łokcie w górę i na boki, najwyżej do wysokości barków.",
+            "Opuść ją powoli. Jeśli czujesz dyskomfort w barkach, chwyć szerzej albo unoś niżej."
+          ]
+        }
+      },
+      "Hyperextensions_Back_Extensions": {
+        "pictures": [
+          "back-extension-1",
+          "back-extension-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw poduszkę tuż poniżej bioder i zablokuj stopy. Ręce skrzyżuj na klatce.",
+            "Pochyl tułów z prostymi plecami, zginając się w biodrach.",
+            "Unieś się, aż ciało utworzy prostą linię. Nie odchylaj się dalej do tyłu."
+          ]
+        }
+      },
+      "Good_Morning": {
+        "pictures": [
+          "good-morning-1",
+          "good-morning-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj sztangę na górnej części pleców, jak do przysiadu. Stań na szerokość bioder i lekko ugnij kolana.",
+            "Cofnij biodra i pochyl tułów z prostymi plecami, aż poczujesz rozciąganie z tyłu ud.",
+            "Wróć, wypychając biodra w przód. Zacznij od małego ciężaru."
+          ]
+        }
+      },
+      "Barbell_Deadlift": {
+        "pictures": [
+          "deadlift-1",
+          "deadlift-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań na szerokość bioder, ze sztangą nad środkiem stóp. Ugnij kolana, pochyl się i chwyć ją tuż za nogami.",
+            "Wyprostuj plecy, napnij brzuch i odepchnij podłogę nogami. Sztanga idzie blisko goleni i ud.",
+            "Wyprostuj się, dociskając biodra w przód. Nie odchylaj się do tyłu.",
+            "Opuść sztangę, najpierw cofając biodra, a gdy minie kolana, uginając nogi."
+          ]
+        }
+      },
+      "Sumo_Deadlift": {
+        "pictures": [
+          "sumo-deadlift-1",
+          "sumo-deadlift-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań szeroko, z palcami stóp na zewnątrz. Chwyć sztangę między nogami, na szerokość barków.",
+            "Opuść biodra, wyprostuj plecy i rozepchnij kolana w stronę palców stóp.",
+            "Odepchnij podłogę nogami i wyprostuj się. Opuść sztangę tą samą drogą."
+          ]
+        }
+      },
+      "Romanian_Deadlift": {
+        "pictures": [
+          "romanian-deadlift-1",
+          "romanian-deadlift-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto ze sztangą przed udami. Kolana lekko ugnij i zostaw je w tym kącie.",
+            "Cofnij biodra i opuść sztangę blisko nóg, aż poczujesz rozciąganie z tyłu ud. Plecy zostają proste.",
+            "Wróć, wypychając biodra w przód. Sztanga nie musi dotknąć podłogi."
+          ]
+        }
+      },
+      "Stiff-Legged_Barbell_Deadlift": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań na szerokość bioder ze sztangą przed udami. Nogi trzymaj prawie wyprostowane.",
+            "Pochyl się z prostymi plecami i opuść sztangę blisko nóg, aż poczujesz rozciąganie z tyłu ud.",
+            "Wróć do pozycji stojącej, prostując biodra."
+          ]
+        }
+      },
+      "Stiff-Legged_Dumbbell_Deadlift": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań na szerokość bioder z hantlami przed udami. Nogi trzymaj prawie wyprostowane.",
+            "Pochyl się z prostymi plecami i opuść hantle blisko nóg, aż poczujesz rozciąganie z tyłu ud.",
+            "Wróć do pozycji stojącej, prostując biodra."
+          ]
+        }
+      },
+      "Trap_Bar_Deadlift": {
+        "pictures": [
+          "trap-bar-deadlift-1",
+          "trap-bar-deadlift-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań w środku sztangi, na szerokość bioder. Ugnij nogi i chwyć uchwyty po bokach.",
+            "Wyprostuj plecy, napnij brzuch i odepchnij podłogę nogami.",
+            "Wyprostuj się do końca, a potem opuść ciężar, cofając biodra i uginając kolana."
+          ]
+        }
+      },
+      "Rack_Pulls": {
+        "pictures": [
+          "rack-pull-1",
+          "rack-pull-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw sztangę na podpórkach w okolicy kolan. Stań blisko i chwyć ją tuż za nogami.",
+            "Wyprostuj plecy, napnij brzuch i podnieś sztangę, wypychając biodra w przód.",
+            "Odłóż ją powoli na podpórki, cofając biodra."
+          ]
+        }
+      },
+      "Deficit_Deadlift": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań na stabilnym podwyższeniu o wysokości kilku centymetrów, ze sztangą nad środkiem stóp.",
+            "Ugnij nogi, chwyć sztangę i wyprostuj plecy. Potem odepchnij się nogami i wyprostuj.",
+            "Opuść sztangę tą samą drogą. Jeśli na dole plecy się zaokrąglają, zmniejsz podwyższenie."
+          ]
+        }
+      },
+      "Standing_Military_Press": {
+        "pictures": [
+          "overhead-press-1",
+          "overhead-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań na szerokość bioder, ze sztangą na górnej części klatki. Chwyć ją trochę szerzej niż barki.",
+            "Napnij brzuch i pośladki, a potem wypchnij sztangę nad głowę. Głowę lekko cofnij, by ją przepuścić.",
+            "Opuść ją powoli na klatkę. Nie odchylaj pleców."
+          ]
+        }
+      },
+      "Seated_Barbell_Military_Press": {
+        "pictures": [
+          "seated-barbell-press-1",
+          "seated-barbell-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, oprzyj stopy i trzymaj sztangę na wysokości górnej części klatki, trochę szerzej niż barki.",
+            "Wypchnij ją nad głowę, aż ręce się wyprostują.",
+            "Opuść ją powoli. Nie wyginaj dolnej części pleców."
+          ]
+        }
+      },
+      "Push_Press": {
+        "pictures": [
+          "push-press-1",
+          "push-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań na szerokość bioder, ze sztangą na barkach przed szyją.",
+            "Ugnij lekko kolana i od razu mocno je wyprostuj.",
+            "Wykorzystaj ten rozpęd i wypchnij sztangę nad głowę. Opuść ją na barki, amortyzując nogami."
+          ]
+        }
+      },
+      "Dumbbell_Shoulder_Press": {
+        "pictures": [
+          "seated-dumbbell-press-1",
+          "seated-dumbbell-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź z oparciem za plecami. Unieś hantle na wysokość barków, dłońmi w przód.",
+            "Wypchnij je nad głowę, aż ręce się wyprostują.",
+            "Opuść powoli do wysokości barków. Nie wyginaj dolnej części pleców."
+          ]
+        }
+      },
+      "Seated_Dumbbell_Press": {
+        "pictures": [
+          "seated-dumbbell-press-1",
+          "seated-dumbbell-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź prosto, oprzyj stopy i unieś hantle na wysokość barków.",
+            "Wypchnij je nad głowę, aż ręce się wyprostują.",
+            "Opuść powoli do wysokości barków. Brzuch zostaje napięty."
+          ]
+        }
+      },
+      "Standing_Dumbbell_Press": {
+        "pictures": [
+          "standing-dumbbell-press-1",
+          "standing-dumbbell-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań na szerokość bioder i unieś hantle na wysokość barków.",
+            "Napnij brzuch i pośladki, a potem wypchnij hantle nad głowę.",
+            "Opuść je powoli. Nie odchylaj pleców i nie pomagaj sobie nogami."
+          ]
+        }
+      },
+      "Arnold_Dumbbell_Press": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Usiądź z oparciem i trzymaj hantle przed barkami, dłońmi do siebie.",
+            "Wypychaj je w górę, jednocześnie obracając dłonie, aż nad głową będą skierowane w przód.",
+            "Opuść hantle, obracając dłonie z powrotem do siebie."
+          ]
+        }
+      },
+      "Machine_Shoulder_Military_Press": {
+        "pictures": [
+          "machine-shoulder-press-1",
+          "machine-shoulder-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw siedzisko tak, by uchwyty były na wysokości barków. Oprzyj plecy.",
+            "Wypchnij uchwyty w górę, aż ręce się wyprostują.",
+            "Wróć powoli, nie odkładając ciężaru do końca."
+          ]
+        }
+      },
+      "Smith_Machine_Overhead_Shoulder_Press": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Ustaw ławkę z oparciem tak, by sztanga schodziła tuż przed twarzą. Chwyć ją trochę szerzej niż barki.",
+            "Zwolnij haki i wypchnij sztangę nad głowę.",
+            "Opuść ją powoli do wysokości brody lub barków. Na koniec zaczep haki."
+          ]
+        }
+      },
+      "Side_Lateral_Raise": {
+        "pictures": [
+          "lateral-raise-1",
+          "lateral-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach. Łokcie lekko ugnij.",
+            "Unieś ręce na boki do wysokości barków. Ruch prowadzą łokcie, nie dłonie.",
+            "Opuść powoli. Jeśli musisz się bujać, weź mniejszy ciężar."
+          ]
+        }
+      },
+      "Seated_Side_Lateral_Raise": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Usiądź prosto na końcu ławki, z hantlami po bokach. Łokcie lekko ugnij.",
+            "Unieś ręce na boki do wysokości barków.",
+            "Opuść powoli. Tułów się nie rusza."
+          ]
+        }
+      },
+      "Standing_Low-Pulley_Deltoid_Raise": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań bokiem do wyciągu dolnego i chwyć uchwyt dalszą ręką, przed sobą. Drugą możesz się przytrzymać.",
+            "Z lekko ugiętym łokciem unieś rękę w bok do wysokości barku.",
+            "Opuść ją powoli przed ciało. Po serii zmień stronę."
+          ]
+        }
+      },
+      "Front_Dumbbell_Raise": {
+        "pictures": [
+          "front-raise-1",
+          "front-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami przed udami.",
+            "Unieś jedną rękę przed siebie do wysokości barku, z lekko ugiętym łokciem.",
+            "Opuść ją powoli i zmień rękę. Nie odchylaj się do tyłu."
+          ]
+        }
+      },
+      "Front_Plate_Raise": {
+        "pictures": [
+          "plate-raise-1",
+          "plate-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto i trzymaj talerz oburącz przed udami, za boki.",
+            "Unieś go przed siebie do wysokości barków, z lekko ugiętymi łokciami.",
+            "Opuść powoli. Nie odchylaj się do tyłu."
+          ]
+        }
+      },
+      "Reverse_Flyes": {
+        "pictures": [
+          "prone-reverse-fly-1",
+          "prone-reverse-fly-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się przodem na ławce, z hantlami w opuszczonych rękach. Dłonie skierowane do siebie, łokcie lekko ugięte.",
+            "Unieś ręce szerokim łukiem na boki, aż znajdą się na wysokości tułowia.",
+            "Opuść je powoli tą samą drogą."
+          ]
+        }
+      },
+      "Reverse_Machine_Flyes": {
+        "pictures": [
+          "reverse-pec-deck-1",
+          "reverse-pec-deck-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź przodem do oparcia i ustaw uchwyty na wysokości barków. Chwyć je przed sobą.",
+            "Z lekko ugiętymi łokciami odwiedź ręce na boki i do tyłu.",
+            "Wróć powoli. Klatka zostaje na oparciu."
+          ]
+        }
+      },
+      "Seated_Bent-Over_Rear_Delt_Raise": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Usiądź na końcu ławki i pochyl tułów z prostymi plecami. Hantle trzymaj pod udami, dłońmi do siebie.",
+            "Z lekko ugiętymi łokciami unieś ręce na boki do wysokości barków.",
+            "Opuść je powoli. Tułów zostaje pochylony."
+          ]
+        }
+      },
+      "Cable_Rear_Delt_Fly": {
+        "pictures": [
+          "cable-reverse-fly-1",
+          "cable-reverse-fly-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw bloczki powyżej głowy. Chwyć lewą linkę prawą dłonią, a prawą lewą, tak by się krzyżowały.",
+            "Odwiedź ręce na boki i do tyłu, prawie wyprostowane.",
+            "Wróć powoli do skrzyżowania przed sobą."
+          ]
+        }
+      },
+      "Handstand_Push-Ups": {
+        "pictures": [
+          "handstand-push-up-1",
+          "handstand-push-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj dłonie na podłodze na szerokość barków i wejdź do stania na rękach, z nogami przy ścianie.",
+            "Z napiętym brzuchem opuść się powoli, aż głowa prawie dotknie podłogi.",
+            "Wypchnij się w górę. Na początek ktoś może asekurować, a pod głowę połóż matę."
+          ]
+        }
+      },
+      "Barbell_Curl": {
+        "pictures": [
+          "barbell-curl-1",
+          "barbell-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto i chwyć sztangę podchwytem, na szerokość barków.",
+            "Zegnij łokcie i unieś sztangę do barków. Łokcie zostają przy tułowiu.",
+            "Opuść ją powoli do wyprostowanych rąk. Nie bujaj tułowiem."
+          ]
+        }
+      },
+      "EZ-Bar_Curl": {
+        "pictures": [
+          "ez-bar-curl-1",
+          "ez-bar-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto i chwyć sztangę łamaną podchwytem w miejscach zagięcia.",
+            "Zegnij łokcie i unieś sztangę do barków. Łokcie zostają przy tułowiu.",
+            "Opuść ją powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Reverse_Barbell_Curl": {
+        "pictures": [
+          "reverse-curl-1",
+          "reverse-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto i chwyć sztangę nachwytem, na szerokość barków.",
+            "Zegnij łokcie i unieś sztangę. Nadgarstki trzymaj prosto, łokcie przy tułowiu.",
+            "Opuść ją powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Dumbbell_Bicep_Curl": {
+        "pictures": [
+          "dumbbell-curl-1",
+          "dumbbell-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach, dłońmi w przód.",
+            "Zegnij łokcie i unieś obie hantle do barków. Łokcie zostają przy tułowiu.",
+            "Opuść je powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Dumbbell_Alternate_Bicep_Curl": {
+        "pictures": [
+          "alternate-dumbbell-curl-1",
+          "alternate-dumbbell-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach.",
+            "Unieś jedną hantlę do barku, obracając dłoń w górę. Łokieć zostaje przy tułowiu.",
+            "Opuść ją powoli i powtórz drugą ręką."
+          ]
+        }
+      },
+      "Hammer_Curls": {
+        "pictures": [
+          "hammer-curl-1",
+          "hammer-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach, dłońmi do siebie.",
+            "Zegnij łokcie i unieś hantle do barków, nie obracając dłoni.",
+            "Opuść je powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Incline_Dumbbell_Curl": {
+        "pictures": [
+          "incline-curl-1",
+          "incline-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw oparcie pod kątem około 45–60° i usiądź, opierając plecy. Ręce zwisają swobodnie.",
+            "Zegnij łokcie i unieś hantle do barków. Ramiona zostają pionowo.",
+            "Opuść je powoli, aż poczujesz rozciąganie."
+          ]
+        }
+      },
+      "Concentration_Curls": {
+        "pictures": [
+          "concentration-curl-1",
+          "concentration-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, rozstaw nogi i oprzyj tył ramienia o wewnętrzną stronę uda.",
+            "Zegnij łokieć i unieś hantlę w stronę barku.",
+            "Opuść ją powoli do wyprostowanej ręki. Po serii zmień stronę."
+          ]
+        }
+      },
+      "Preacher_Curl": {
+        "pictures": [
+          "preacher-curl-1",
+          "preacher-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź przy modlitewniku i oprzyj o niego całe ramiona. Chwyć sztangę podchwytem.",
+            "Zegnij łokcie i unieś sztangę, nie odrywając ramion od oparcia.",
+            "Opuść ją powoli, aż ręce prawie się wyprostują."
+          ]
+        }
+      },
+      "Machine_Preacher_Curls": {
+        "pictures": [
+          "machine-preacher-curl-1",
+          "machine-preacher-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw siedzisko tak, by ramiona leżały płasko na oparciu. Chwyć uchwyty podchwytem.",
+            "Zegnij łokcie i przyciągnij uchwyty w stronę barków.",
+            "Wróć powoli, aż ręce prawie się wyprostują."
+          ]
+        }
+      },
+      "Machine_Bicep_Curl": {
+        "pictures": [
+          "machine-curl-1",
+          "machine-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw siedzisko tak, by łokcie były w osi obrotu maszyny. Chwyć uchwyty.",
+            "Zegnij łokcie i przyciągnij uchwyty w stronę barków.",
+            "Wróć powoli, nie odkładając ciężaru do końca."
+          ]
+        }
+      },
+      "Standing_Biceps_Cable_Curl": {
+        "pictures": [
+          "cable-curl-1",
+          "cable-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań przodem do wyciągu dolnego i chwyć drążek podchwytem.",
+            "Zegnij łokcie i unieś drążek do barków. Łokcie zostają przy tułowiu.",
+            "Opuść go powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Cable_Hammer_Curls_-_Rope_Attachment": {
+        "pictures": [
+          "rope-hammer-curl-1",
+          "rope-hammer-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Załóż linę na wyciąg dolny i chwyć jej końce, dłońmi do siebie.",
+            "Zegnij łokcie i unieś linę do barków. Łokcie zostają przy tułowiu.",
+            "Opuść ją powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Spider_Curl": {
+        "pictures": [
+          "spider-curl-1",
+          "spider-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj się przodem o pochyłą ławkę lub modlitewnik, tak by ręce zwisały pionowo. Chwyć sztangę podchwytem.",
+            "Zegnij łokcie i unieś sztangę. Ramiona zostają w miejscu.",
+            "Opuść ją powoli do wyprostowanych rąk."
+          ]
+        }
+      },
+      "Zottman_Curl": {
+        "pictures": [
+          "zottman-curl-1",
+          "zottman-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach, dłońmi w przód.",
+            "Unieś hantle do barków, a na górze obróć dłonie w dół.",
+            "Opuść je powoli nachwytem, a na dole obróć dłonie z powrotem."
+          ]
+        }
+      },
+      "Triceps_Pushdown": {
+        "pictures": [
+          "pushdown-1",
+          "pushdown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań przodem do wyciągu górnego i chwyć drążek nachwytem. Łokcie przyciśnij do tułowia.",
+            "Wyprostuj ręce, spychając drążek w dół.",
+            "Wróć powoli, aż przedramiona będą trochę powyżej poziomu. Łokcie się nie ruszają."
+          ]
+        }
+      },
+      "Triceps_Pushdown_-_Rope_Attachment": {
+        "pictures": [
+          "rope-pushdown-1",
+          "rope-pushdown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Załóż linę na wyciąg górny i chwyć jej końce. Łokcie przyciśnij do tułowia.",
+            "Wyprostuj ręce w dół, a na końcu lekko rozchyl końce liny.",
+            "Wróć powoli. Łokcie się nie ruszają."
+          ]
+        }
+      },
+      "Triceps_Pushdown_-_V-Bar_Attachment": {
+        "pictures": [
+          "v-bar-pushdown-1",
+          "v-bar-pushdown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Załóż uchwyt V na wyciąg górny i chwyć go nachwytem. Łokcie przyciśnij do tułowia.",
+            "Wyprostuj ręce, spychając uchwyt w dół.",
+            "Wróć powoli. Łokcie się nie ruszają."
+          ]
+        }
+      },
+      "Reverse_Grip_Triceps_Pushdown": {
+        "pictures": [
+          "reverse-pushdown-1",
+          "reverse-pushdown-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań przodem do wyciągu górnego i chwyć drążek podchwytem. Łokcie przyciśnij do tułowia.",
+            "Wyprostuj ręce w dół. Nadgarstki trzymaj prosto.",
+            "Wróć powoli. Wystarczy mniejszy ciężar niż w nachwycie."
+          ]
+        }
+      },
+      "Cable_Rope_Overhead_Triceps_Extension": {
+        "pictures": [
+          "overhead-cable-extension-1",
+          "overhead-cable-extension-2"
+        ],
+        "steps": {
+          "pl": [
+            "Załóż linę na wyciąg, stań tyłem do niego i unieś dłonie za głowę. Łokcie skieruj w górę.",
+            "Wyprostuj ręce nad głowę.",
+            "Wróć powoli, aż poczujesz rozciąganie z tyłu ramion. Łokcie zostają w miejscu."
+          ]
+        }
+      },
+      "EZ-Bar_Skullcrusher": {
+        "pictures": [
+          "skull-crusher-1",
+          "skull-crusher-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce i unieś sztangę łamaną nad klatkę, na wyprostowanych rękach.",
+            "Zegnij tylko łokcie i opuść sztangę powoli w stronę czoła lub tuż za głowę.",
+            "Wyprostuj ręce. Ramiona zostają w miejscu, łokcie nie uciekają na boki."
+          ]
+        }
+      },
+      "Lying_Triceps_Press": {
+        "pictures": [
+          "lying-triceps-press-1",
+          "lying-triceps-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce i unieś sztangę nad klatkę, chwytem węższym niż barki.",
+            "Zegnij tylko łokcie i opuść sztangę powoli w stronę czoła.",
+            "Wyprostuj ręce. Ramiona zostają w miejscu."
+          ]
+        }
+      },
+      "Standing_Dumbbell_Triceps_Extension": {
+        "pictures": [
+          "standing-triceps-extension-1",
+          "standing-triceps-extension-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto i unieś jedną hantlę oburącz nad głowę. Opuść ją za głowę, łokcie skieruj w górę.",
+            "Wyprostuj ręce nad głowę.",
+            "Opuść hantlę powoli za głowę. Łokcie zostają blisko siebie, a brzuch napięty."
+          ]
+        }
+      },
+      "Lying_Dumbbell_Tricep_Extension": {
+        "pictures": [
+          "lying-dumbbell-extension-1",
+          "lying-dumbbell-extension-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce i unieś hantle nad klatkę, dłońmi do siebie.",
+            "Zegnij tylko łokcie i opuść hantle powoli po bokach głowy.",
+            "Wyprostuj ręce. Ramiona zostają w miejscu."
+          ]
+        }
+      },
+      "Tricep_Dumbbell_Kickback": {
+        "pictures": [
+          "kickback-1",
+          "kickback-2"
+        ],
+        "steps": {
+          "pl": [
+            "Pochyl tułów z prostymi plecami, opierając dłoń o ławkę. Ramię z hantlą trzymaj przy tułowiu.",
+            "Wyprostuj łokieć, odsuwając hantlę do tyłu.",
+            "Wróć powoli do kąta prostego. Ramię się nie rusza. Po serii zmień stronę."
+          ]
+        }
+      },
+      "Machine_Triceps_Extension": {
+        "pictures": [
+          "machine-triceps-extension-1",
+          "machine-triceps-extension-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw siedzisko tak, by ramiona leżały na oparciu, a łokcie były w osi obrotu maszyny.",
+            "Wyprostuj ręce, wypychając uchwyty.",
+            "Wróć powoli, nie odkładając ciężaru do końca."
+          ]
+        }
+      },
+      "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Uklęknij przy ławce i oprzyj na niej przedramiona, dłońmi w górę. Nadgarstki wystają za krawędź.",
+            "Opuść sztangę, odginając nadgarstki w dół, a potem unieś ją tylko ruchem dłoni.",
+            "Przedramiona zostają na ławce. Weź mały ciężar."
+          ]
+        }
+      },
+      "Palms-Down_Wrist_Curl_Over_A_Bench": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Uklęknij przy ławce i oprzyj na niej przedramiona, dłońmi w dół. Nadgarstki wystają za krawędź.",
+            "Opuść sztangę, zginając nadgarstki, a potem unieś grzbiety dłoni w górę.",
+            "Przedramiona zostają na ławce. Weź mały ciężar."
+          ]
+        }
+      },
+      "Barbell_Squat": {
+        "pictures": [
+          "squat-1",
+          "squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj sztangę na górnej części pleców. Stań na szerokość barków, palce stóp lekko na zewnątrz.",
+            "Napnij brzuch i zejdź w dół, uginając kolana i biodra. Kolana prowadź w stronę palców stóp.",
+            "Zejdź mniej więcej do poziomu ud, o ile plecy zostają proste, a całe stopy na podłodze.",
+            "Odepchnij podłogę i wróć do góry."
+          ]
+        }
+      },
+      "Barbell_Full_Squat": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Oprzyj sztangę na górnej części pleców. Stań na szerokość barków, palce stóp lekko na zewnątrz.",
+            "Napnij brzuch i zejdź powoli poniżej poziomu ud, tak głęboko, jak pozwala proste ułożenie pleców.",
+            "Odepchnij podłogę całymi stopami i wróć do góry. Kolana prowadź w stronę palców stóp."
+          ]
+        }
+      },
+      "Front_Barbell_Squat": {
+        "pictures": [
+          "front-squat-1",
+          "front-squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj sztangę z przodu, na barkach. Łokcie unieś wysoko, by się nie zsunęła.",
+            "Z napiętym brzuchem zejdź w dół, trzymając tułów możliwie pionowo.",
+            "Odepchnij podłogę i wróć do góry. Łokcie nie opadają."
+          ]
+        }
+      },
+      "Box_Squat": {
+        "pictures": [
+          "box-squat-1",
+          "box-squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw za sobą skrzynię lub ławkę. Oprzyj sztangę na plecach i stań na szerokość barków lub szerzej.",
+            "Cofnij biodra i usiądź powoli, bez opadania. Brzuch zostaje napięty.",
+            "Bez bujania odepchnij podłogę i wstań."
+          ]
+        }
+      },
+      "Goblet_Squat": {
+        "pictures": [
+          "goblet-squat-1",
+          "goblet-squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Trzymaj hantlę lub kettlebell oburącz przy klatce. Stań na szerokość barków lub trochę szerzej.",
+            "Zejdź w dół między kolana, z wyprostowanymi plecami. Pięty zostają na podłodze.",
+            "Odepchnij podłogę i wróć do góry."
+          ]
+        }
+      },
+      "Dumbbell_Squat": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań na szerokość barków z hantlami po bokach.",
+            "Z napiętym brzuchem zejdź mniej więcej do poziomu ud. Kolana prowadź w stronę palców stóp.",
+            "Odepchnij podłogę całymi stopami i wróć do góry."
+          ]
+        }
+      },
+      "Bodyweight_Squat": {
+        "pictures": [
+          "bodyweight-squat-1",
+          "bodyweight-squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań na szerokość barków, palce stóp lekko na zewnątrz. Ręce wyciągnij przed siebie.",
+            "Cofnij biodra i zejdź mniej więcej do poziomu ud. Pięty zostają na podłodze.",
+            "Odepchnij podłogę i wróć do góry."
+          ]
+        }
+      },
+      "Hack_Squat": {
+        "pictures": [
+          "hack-squat-1",
+          "hack-squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj plecy i barki o poduszki, a stopy na platformie, na szerokość barków. Zwolnij blokadę.",
+            "Opuść się powoli, uginając kolana. Plecy i pośladki zostają na oparciu.",
+            "Wypchnij się w górę całymi stopami. Na koniec zaciągnij blokadę."
+          ]
+        }
+      },
+      "Smith_Machine_Squat": {
+        "pictures": [
+          "smith-squat-1",
+          "smith-squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj sztangę na górnej części pleców, stopy wysuń lekko w przód. Obróć sztangę, by zwolnić haki.",
+            "Zejdź powoli mniej więcej do poziomu ud, z prostymi plecami.",
+            "Odepchnij podłogę i wróć do góry. Na koniec zaczep haki."
+          ]
+        }
+      },
+      "Leg_Press": {
+        "pictures": [
+          "leg-press-1",
+          "leg-press-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj plecy i biodra, a stopy ustaw na platformie na szerokość barków. Zwolnij blokadę.",
+            "Opuść platformę powoli, uginając kolana. Zatrzymaj się, zanim biodra oderwą się od oparcia.",
+            "Wypchnij ją całymi stopami. Na górze nie blokuj kolan gwałtownie."
+          ]
+        }
+      },
+      "Leg_Extensions": {
+        "pictures": [
+          "leg-extension-1",
+          "leg-extension-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw oparcie tak, by kolana były w osi obrotu maszyny, a wałek tuż nad stopami.",
+            "Wyprostuj nogi i zatrzymaj na moment.",
+            "Opuść powoli, nie odkładając ciężaru do końca."
+          ]
+        }
+      },
+      "Lying_Leg_Curls": {
+        "pictures": [
+          "lying-leg-curl-1",
+          "lying-leg-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się przodem, tak by kolana były tuż za krawędzią ławki, a wałek nad piętami.",
+            "Zegnij kolana i przyciągnij wałek w stronę pośladków. Biodra zostają na ławce.",
+            "Opuść powoli do prawie wyprostowanych nóg."
+          ]
+        }
+      },
+      "Seated_Leg_Curl": {
+        "pictures": [
+          "seated-leg-curl-1",
+          "seated-leg-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Ustaw oparcie tak, by kolana były w osi obrotu maszyny. Dociśnij poduszkę do ud.",
+            "Zegnij kolana, ściągając wałek pod siedzisko.",
+            "Wróć powoli do prawie wyprostowanych nóg."
+          ]
+        }
+      },
+      "Standing_Leg_Curl": {
+        "pictures": [
+          "standing-leg-curl-1",
+          "standing-leg-curl-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań przodem do maszyny, oprzyj udo o poduszkę, a wałek ustaw nad piętą.",
+            "Zegnij kolano i przyciągnij piętę w stronę pośladka.",
+            "Opuść powoli. Po serii zmień nogę."
+          ]
+        }
+      },
+      "Barbell_Lunge": {
+        "pictures": [
+          "barbell-lunge-1",
+          "barbell-lunge-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto ze sztangą na górnej części pleców, stopy na szerokość bioder.",
+            "Zrób długi krok w przód i opuść się, aż tylne kolano znajdzie się tuż nad podłogą.",
+            "Odepchnij się przednią nogą i wróć. Potem druga noga."
+          ]
+        }
+      },
+      "Barbell_Walking_Lunge": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań prosto ze sztangą na górnej części pleców. Przygotuj sobie miejsce na kilka kroków.",
+            "Zrób długi krok w przód i opuść się, aż tylne kolano znajdzie się tuż nad podłogą.",
+            "Odepchnij się i od razu przejdź do kroku drugą nogą. Tułów trzymaj prosto."
+          ]
+        }
+      },
+      "Dumbbell_Lunges": {
+        "pictures": [
+          "dumbbell-lunge-1",
+          "dumbbell-lunge-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach, stopy na szerokość bioder.",
+            "Zrób długi krok w przód i opuść się, aż tylne kolano znajdzie się tuż nad podłogą.",
+            "Odepchnij się przednią nogą i wróć. Potem druga noga."
+          ]
+        }
+      },
+      "Dumbbell_Rear_Lunge": {
+        "pictures": [
+          "dumbbell-lunge-1",
+          "dumbbell-lunge-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto z hantlami po bokach, stopy na szerokość bioder.",
+            "Zrób długi krok do tyłu i opuść się, aż tylne kolano znajdzie się tuż nad podłogą.",
+            "Odepchnij się przednią nogą i wróć. Potem druga noga."
+          ]
+        }
+      },
+      "Bodyweight_Walking_Lunge": {
+        "pictures": [
+          "bodyweight-lunge-1",
+          "bodyweight-lunge-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań prosto, stopy na szerokość bioder.",
+            "Zrób długi krok w przód i opuść się, aż tylne kolano znajdzie się tuż nad podłogą.",
+            "Odepchnij się i od razu przejdź do kroku drugą nogą."
+          ]
+        }
+      },
+      "Split_Squat_with_Dumbbells": {
+        "pictures": [
+          "bulgarian-split-squat-1",
+          "bulgarian-split-squat-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań w wykroku z hantlami po bokach. Tylną stopę oprzyj na ławce za sobą.",
+            "Opuść się pionowo, aż tylne kolano znajdzie się tuż nad podłogą.",
+            "Odepchnij się przednią nogą i wróć do góry. Po serii zmień nogę."
+          ]
+        }
+      },
+      "Dumbbell_Step_Ups": {
+        "pictures": [
+          "step-up-1",
+          "step-up-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań przed stabilnym podwyższeniem z hantlami po bokach. Postaw na nim całą stopę.",
+            "Przenieś ciężar na tę nogę i wejdź na górę, jak najmniej odbijając się drugą.",
+            "Zejdź powoli. Zmień nogę po powtórzeniu albo po serii."
+          ]
+        }
+      },
+      "Barbell_Hip_Thrust": {
+        "pictures": [
+          "hip-thrust-1",
+          "hip-thrust-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj łopatki o krawędź ławki, a sztangę z podkładką ułóż na biodrach. Stopy ustaw płasko.",
+            "Wypchnij biodra w górę, aż tułów i uda utworzą prostą linię. Golenie stoją wtedy pionowo.",
+            "Napnij pośladki i opuść biodra powoli. Nie wyginaj dolnej części pleców."
+          ]
+        }
+      },
+      "Barbell_Glute_Bridge": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Połóż się na plecach, ugnij kolana i ułóż sztangę z podkładką na biodrach.",
+            "Odepchnij się piętami i unieś biodra, aż tułów i uda utworzą prostą linię.",
+            "Napnij pośladki na moment i opuść biodra powoli."
+          ]
+        }
+      },
+      "Pull_Through": {
+        "pictures": [
+          "pull-through-1",
+          "pull-through-2"
+        ],
+        "steps": {
+          "pl": [
+            "Stań tyłem do wyciągu dolnego, w lekkim rozkroku, i chwyć linę między nogami.",
+            "Z prostymi plecami cofnij biodra, pozwalając linie przejść między nogami.",
+            "Wyprostuj się, wypychając biodra w przód. Ręce tylko trzymają linę."
+          ]
+        }
+      },
+      "Glute_Ham_Raise": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Zablokuj stopy, a kolana oprzyj tuż za poduszką. Zacznij z tułowiem opuszczonym w przód.",
+            "Wyprostuj ciało, a potem zegnij kolana i unieś tułów do pionu.",
+            "Opuść się powoli. To trudne ćwiczenie: na początku możesz pomóc sobie rękami."
+          ]
+        }
+      },
+      "Standing_Calf_Raises": {
+        "pictures": [
+          "standing-calf-raise-1",
+          "standing-calf-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj barki o poduszki maszyny, a przednią część stóp o podest. Pięty wystają za krawędź.",
+            "Wespnij się na palce najwyżej, jak możesz, i zatrzymaj na moment.",
+            "Opuść pięty powoli, aż poczujesz rozciąganie w łydkach."
+          ]
+        }
+      },
+      "Seated_Calf_Raise": {
+        "pictures": [
+          "seated-calf-raise-1",
+          "seated-calf-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, oprzyj przednią część stóp o podest, a poduszkę ustaw na udach tuż za kolanami.",
+            "Unieś pięty najwyżej, jak możesz, i zatrzymaj na moment.",
+            "Opuść je powoli, aż poczujesz rozciąganie w łydkach."
+          ]
+        }
+      },
+      "Standing_Dumbbell_Calf_Raise": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań przednią częścią stóp na stabilnym podeście, z hantlami po bokach. Pięty wystają za krawędź.",
+            "Wespnij się na palce najwyżej, jak możesz, i zatrzymaj na moment.",
+            "Opuść pięty powoli, aż poczujesz rozciąganie w łydkach."
+          ]
+        }
+      },
+      "Calf_Press_On_The_Leg_Press_Machine": {
+        "pictures": [
+          "leg-press-calf-raise-1",
+          "leg-press-calf-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj przednią część stóp o dolną krawędź platformy. Nogi prawie wyprostuj, blokadę zostaw włączoną, jeśli się da.",
+            "Wypchnij platformę samymi stopami i zatrzymaj na moment.",
+            "Wróć powoli, aż poczujesz rozciąganie w łydkach. Kolana się nie ruszają."
+          ]
+        }
+      },
+      "Thigh_Abductor": {
+        "pictures": [
+          "hip-abduction-1",
+          "hip-abduction-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, oprzyj plecy i ułóż nogi tak, by poduszki były po zewnętrznej stronie ud.",
+            "Rozsuń nogi na boki i zatrzymaj na moment.",
+            "Wróć powoli, nie odkładając ciężaru do końca."
+          ]
+        }
+      },
+      "Thigh_Adductor": {
+        "pictures": [
+          "hip-adduction-1",
+          "hip-adduction-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, oprzyj plecy i ułóż nogi tak, by poduszki były po wewnętrznej stronie ud.",
+            "Zsuń nogi do siebie i zatrzymaj na moment.",
+            "Wróć powoli do wygodnego rozstawu, bez szarpania."
+          ]
+        }
+      },
+      "Plank": {
+        "pictures": [
+          "plank-1"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj przedramiona na podłodze, łokcie pod barkami. Nogi wyprostuj i oprzyj na palcach stóp.",
+            "Napnij brzuch i pośladki, aż ciało utworzy prostą linię od głowy do pięt.",
+            "Oddychaj spokojnie i trzymaj pozycję. Skończ, gdy biodra zaczynają opadać. Łatwiej jest z kolanami na podłodze."
+          ]
+        }
+      },
+      "Side_Bridge": {
+        "pictures": [
+          "side-plank-1"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na boku i oprzyj na przedramieniu, z łokciem pod barkiem. Nogi ułóż jedna na drugiej.",
+            "Unieś biodra, aż ciało utworzy prostą linię.",
+            "Oddychaj spokojnie i trzymaj pozycję, a potem zmień stronę. Łatwiej jest z ugiętymi kolanami na podłodze."
+          ]
+        }
+      },
+      "Crunches": {
+        "pictures": [
+          "crunch-1",
+          "crunch-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na plecach, z ugiętymi kolanami i stopami na podłodze lub ławce. Dłonie trzymaj lekko przy głowie.",
+            "Unieś barki nad podłogę, zbliżając żebra do bioder. Dolna część pleców zostaje na podłodze.",
+            "Opuść się powoli. Nie ciągnij głowy rękami."
+          ]
+        }
+      },
+      "Sit-Up": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Połóż się na plecach, ugnij kolana i zablokuj stopy. Dłonie trzymaj przy głowie albo skrzyżuj na klatce.",
+            "Unieś cały tułów w stronę ud.",
+            "Opuść się powoli. Nie ciągnij głowy rękami."
+          ]
+        }
+      },
+      "Decline_Crunch": {
+        "pictures": [
+          "decline-crunch-1",
+          "decline-crunch-2"
+        ],
+        "steps": {
+          "pl": [
+            "Zablokuj nogi na ławce skośnej i połóż się głową w dół. Dłonie trzymaj lekko przy głowie.",
+            "Unieś tułów, zwijając się w stronę ud.",
+            "Opuść się powoli, z napiętym brzuchem."
+          ]
+        }
+      },
+      "Reverse_Crunch": {
+        "pictures": [
+          "reverse-crunch-1",
+          "reverse-crunch-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na plecach, z rękami wzdłuż ciała i ugiętymi kolanami.",
+            "Przyciągnij kolana do klatki i unieś biodra nad podłogę.",
+            "Opuść je powoli. Nie rozpędzaj nóg."
+          ]
+        }
+      },
+      "Cable_Crunch": {
+        "pictures": [
+          "cable-crunch-1",
+          "cable-crunch-2"
+        ],
+        "steps": {
+          "pl": [
+            "Uklęknij przodem do wyciągu górnego i trzymaj linę przy głowie.",
+            "Zwiń tułów, zbliżając łokcie do ud. Biodra zostają w miejscu.",
+            "Wróć powoli. Pracuje brzuch, ręce tylko trzymają linę."
+          ]
+        }
+      },
+      "Hanging_Leg_Raise": {
+        "pictures": [
+          "hanging-leg-raise-1",
+          "hanging-leg-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Zawiśnij na drążku na wyprostowanych rękach.",
+            "Unieś nogi przed siebie, mniej więcej do poziomu. Łatwiej jest z ugiętymi kolanami.",
+            "Opuść je powoli, bez bujania."
+          ]
+        }
+      },
+      "Flat_Bench_Lying_Leg_Raise": {
+        "pictures": [
+          "lying-leg-raise-1",
+          "lying-leg-raise-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na ławce, z nogami za jej krawędzią, i przytrzymaj się jej po bokach.",
+            "Unieś prawie wyprostowane nogi do pionu.",
+            "Opuść je powoli. Zatrzymaj się, zanim dolna część pleców oderwie się od ławki."
+          ]
+        }
+      },
+      "Knee_Hip_Raise_On_Parallel_Bars": {
+        "pictures": [
+          "captains-chair-1",
+          "captains-chair-2"
+        ],
+        "steps": {
+          "pl": [
+            "Oprzyj przedramiona na poduszkach, a plecy o oparcie. Nogi zwisają.",
+            "Unieś kolana w stronę klatki, lekko podwijając biodra.",
+            "Opuść nogi powoli, bez bujania."
+          ]
+        }
+      },
+      "Russian_Twist": {
+        "pictures": [
+          "russian-twist-1",
+          "russian-twist-2"
+        ],
+        "steps": {
+          "pl": [
+            "Usiądź, ugnij kolana i odchyl tułów z prostymi plecami. Złącz dłonie albo weź ciężar.",
+            "Obróć tułów w jedną stronę, razem z barkami.",
+            "Wróć do środka i obróć się w drugą. Plecy nie zaokrąglają się."
+          ]
+        }
+      },
+      "Ab_Roller": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Uklęknij i oprzyj kółko na podłodze pod barkami. Napnij brzuch i pośladki.",
+            "Wysuń kółko powoli przed siebie, tak daleko, jak utrzymasz proste plecy.",
+            "Wróć, pracując brzuchem. Na początek wystarczy krótki ruch."
+          ]
+        }
+      },
+      "Dead_Bug": {
+        "pictures": [
+          "dead-bug-1",
+          "dead-bug-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na plecach, ręce skieruj w górę, a biodra i kolana ugnij do kąta prostego.",
+            "Dociśnij dolną część pleców do podłogi i opuść jednocześnie prawą rękę za głowę i lewą nogę.",
+            "Wróć i powtórz na drugą stronę. Jeśli plecy się odrywają, skróć ruch."
+          ]
+        }
+      },
+      "Air_Bike": {
+        "pictures": [
+          "bicycle-crunch-1",
+          "bicycle-crunch-2"
+        ],
+        "steps": {
+          "pl": [
+            "Połóż się na plecach, dłonie trzymaj lekko przy głowie. Unieś barki i ugięte nogi.",
+            "Zbliż prawy łokieć do lewego kolana, a prawą nogę wyprostuj.",
+            "Płynnie zmień stronę. Nie ciągnij głowy rękami."
+          ]
+        }
+      },
+      "Power_Clean": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań nad sztangą jak do martwego ciągu, z prostymi plecami.",
+            "Podnieś ją płynnie do połowy ud, a potem gwałtownie wyprostuj biodra, kolana i kostki.",
+            "Wejdź pod sztangę i przyjmij ją na barki, z wysokimi łokciami i lekko ugiętymi nogami.",
+            "To ćwiczenie techniczne. Zacznij od pustej sztangi, najlepiej pod okiem trenera."
+          ]
+        }
+      },
+      "Clean_and_Jerk": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Zarzuć sztangę z podłogi na barki: wyprostuj biodra i nogi, a potem wejdź pod nią z wysokimi łokciami.",
+            "Wstań i ustaw się stabilnie.",
+            "Ugnij lekko kolana, wybij sztangę nogami nad głowę i przyjmij ją na wyprostowane ręce.",
+            "To ćwiczenie techniczne. Zacznij od pustej sztangi, najlepiej pod okiem trenera."
+          ]
+        }
+      },
+      "Snatch": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań nad sztangą i chwyć ją szeroko, z prostymi plecami.",
+            "Podnieś ją płynnie do bioder, a potem gwałtownie wyprostuj biodra, kolana i kostki.",
+            "Wejdź pod sztangę i przyjmij ją nad głową na wyprostowanych rękach. Wstań.",
+            "To ćwiczenie techniczne. Zacznij od pustej sztangi, najlepiej pod okiem trenera."
+          ]
+        }
+      },
+      "One-Arm_Kettlebell_Swings": {
+        "pictures": [],
+        "steps": {
+          "pl": [
+            "Stań trochę szerzej niż biodra, z kettlebell przed sobą. Cofnij biodra i chwyć go jedną ręką.",
+            "Zamachnij nim między nogami, a potem mocno wypchnij biodra w przód, aż doleci do wysokości klatki.",
+            "Pozwól mu opaść i znów cofnij biodra. Ciężar napędzają biodra, nie ręka. Po serii zmień stronę."
+          ]
+        }
+      }
+    }
+  },
   "journal": [
     {
       "kind": "free",

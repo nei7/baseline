@@ -84,6 +84,7 @@ void main() {
     'polishPlural': (a) => polishPlural(a[0] as num, a[1] as int),
     'formatMinutes': (a) => formatMinutes(a[0] as int),
     'formatClock': (a) => formatClock(a[0] as num),
+    'exerciseFilmSearch': (a) => exerciseFilmSearch(a[0] as String),
     'timeRange': (a) => timeRange((a[0] as Json)['time'] as String?, (a[0] as Json)['durationMin'] as int?),
     'endTime': (a) => endTime(a[0] as String, a[1] as int),
     'niceAxis': (a) {
