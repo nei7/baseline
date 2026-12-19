@@ -140,7 +140,7 @@
     "lead": "Aplikacje opasek i zegarków zapisują sen, tętno spoczynkowe, HRV i oddechy w Health Connect, czyli w jednym miejscu w Androidzie. Baseline może je stamtąd czytać.",
     "here": "Czytaj na tym telefonie",
     "privacy": "Baseline niczego tam nie zapisuje. Noce wysyła tylko na Twój serwer, także w tle, jeśli na to pozwolisz.",
-    "howTo": "Najpierw włącz zapisywanie do Health Connect w aplikacji opaski lub zegarka. Urządzenie, którego aplikacja tego nie potrafi, podłączysz w przeglądarce: Ustawienia, „Opaski i zegarki”.",
+    "howTo": "Najpierw włącz zapisywanie do Health Connect w aplikacji opaski lub zegarka. Urządzenie, którego aplikacja tego nie potrafi, podłączysz w przeglądarce: Ustawienia, „Opaski i zegarki”. Tam też wczytasz noce z kopii danych WHOOP.",
     "unavailable": "Ten telefon tego nie potrafi. Potrzebny jest Android 14 lub nowszy.",
     "none": "Nie ma tam jeszcze żadnej nocy z ostatnich {n} dni.",
     "closed": {
@@ -157,7 +157,9 @@
     "unreadable": "Nie udało się odczytać nocy z tego telefonu"
   },
   "nights": {
-    "emptyBody": "Połącz opaskę WHOOP 5.0 albo włącz czytanie nocy z innych opasek. Jedno i drugie jest w ustawieniach."
+    "emptyBody": "Połącz opaskę WHOOP 5.0 albo włącz czytanie nocy z innych opasek. Jedno i drugie jest w ustawieniach.",
+    "period": "Z jakiego czasu",
+    "downloaded": "Noce zapisane"
   },
   "trackers": {
     "unsent": "Nie wszystkie noce dotarły na serwer",

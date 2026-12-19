@@ -16,8 +16,16 @@ import 'strap_store.dart';
 
 final nightsProvider = personalStore(NightsStore.new);
 
-/// How far back the nights on the screen go, the same as in the browser.
-const _daysShown = 60;
+/// How many days back the nights on the screen go, the same as in the browser. Two months make a
+/// chart, and have the usual range of every night in their second half.
+enum NightPeriod {
+  months(60),
+  year(365),
+  all(36500);
+
+  const NightPeriod(this.days);
+  final int days;
+}
 
 /// Nights measured by straps and watches: by the strap this phone reads itself (StrapStore), and by
 /// those whose apps leave them in Health Connect. Here they are passed on to the server, and what the
@@ -35,6 +43,9 @@ class NightsStore extends PersonalStore {
 
   /// What measures them, the main one first.
   List<Tracker> trackers = const [];
+
+  /// How far back [nights] go. Only the page about sleep asks for more than the last months, and only while it is open.
+  NightPeriod period = NightPeriod.months;
   bool loaded = false;
   String? errorKey;
 
@@ -63,7 +74,11 @@ class NightsStore extends PersonalStore {
   /// The night that ended on a day, when there is one.
   Night? nightOf(LocalDate date) => nights.where((night) => night.date == date).firstOrNull;
 
-  Tracker? trackerOf(Night night) => trackers.where((tracker) => tracker.id == night.tracker).firstOrNull;
+  /// What a tracker is called: by the server, or by this phone while the server cannot be asked.
+  String nameOf(String tracker) =>
+      trackers.where((known) => known.id == tracker).firstOrNull?.name ??
+      measured.map((nights) => nights.tracker!).where((here) => here.id == tracker).firstOrNull?.name ??
+      tracker;
 
   /// When the server last heard of any of them.
   String? get syncedAt => ([...trackers.map((tracker) => tracker.syncedAt).nonNulls]..sort()).lastOrNull;
@@ -106,12 +121,33 @@ class NightsStore extends PersonalStore {
     if (sent.changed > 0) await _askForDay();
   }
 
+  /// Goes back as far as [next]. False when it did not work, and then what was here stays.
+  Future<bool> show(NightPeriod next) async {
+    final before = period;
+    period = next;
+    changed();
+    try {
+      await _ask();
+      return true;
+    } on Object {
+      if (period == next) period = before;
+      return false;
+    } finally {
+      changed();
+    }
+  }
+
   Future<void> _ask() async {
-    final today = currentDate;
+    final asked = period;
     // The person may have woken up before the hour their day begins at, or further east.
-    final known = (await api.listNights(from: addDays(today, -_daysShown), to: addDays(today, 1))).items;
+    Future<List<Night>> until(LocalDate day) async => (await api.listNights(from: addDays(day, -asked.days), to: addDays(day, 1))).items;
+    final lately = await until(currentDate);
     final all = (await api.listTrackers()).items;
-    if (isGone) return;
+    // Nothing lately, though there were nights before: a strap put away, or a copy from another app. Then the last there were are shown.
+    final last = (all.map((tracker) => tracker.lastNight).nonNulls.toList()..sort()).lastOrNull;
+    final known = lately.isEmpty && last != null ? await until(last) : lately;
+    // Another period was chosen meanwhile, and asks for itself.
+    if (isGone || asked != period) return;
     nights = known;
     trackers = all;
     loaded = true;

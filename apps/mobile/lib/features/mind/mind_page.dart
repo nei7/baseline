@@ -37,6 +37,7 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
   Widget build(BuildContext context) {
     final store = ref.watch(mindProvider);
     final content = ref.watch(contentProvider);
+    final today = ref.watch(sessionProvider).today();
     final lastNight = ref.watch(nightsProvider).nights.lastOrNull;
     return PageBody(
       title: t('mind.title'),
@@ -75,7 +76,10 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${capitalised(weekdayDayMonthShort(entry.date))} · ${content.journal[entry.kind]?.name ?? ''}', style: context.smallMuted),
+                              Text(
+                                '${capitalised(weekdayDayMonthShort(entry.date, today: today))} · ${content.journal[entry.kind]?.name ?? ''}',
+                                style: context.smallMuted,
+                              ),
                               Text(_preview(entry), style: context.body, maxLines: 1, overflow: TextOverflow.ellipsis),
                             ],
                           ),
@@ -114,7 +118,7 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
             t('nights.title'),
             hint: lastNight == null
                 ? t('nights.about')
-                : '${capitalised(weekdayDayMonthShort(lastNight.date))}: ${nightText(NightMetric.asleep, lastNight.asleepMin.toDouble())}',
+                : '${capitalised(weekdayDayMonthShort(lastNight.date, today: today))}: ${nightText(NightMetric.asleep, lastNight.asleepMin.toDouble())}',
             trailing: Btn(
               t('nights.open'),
               semanticLabel: t('nights.openLabel'),

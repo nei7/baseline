@@ -59,11 +59,12 @@ class NightServer {
   };
 
   Map<String, Object?> get answers => {
-    'GET /api/v1/nights': (http.Request _) {
+    'GET /api/v1/nights': (http.Request request) {
+      final {'from': from, 'to': to} = request.url.queryParameters;
       final counted = <LocalDate, Json>{};
       for (final kept in nights.values) {
         for (final MapEntry(key: date, value: night) in kept.entries) {
-          counted.putIfAbsent(date, () => night);
+          if (date >= from && date <= to) counted.putIfAbsent(date, () => night);
         }
       }
       return {

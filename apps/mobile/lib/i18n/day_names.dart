@@ -16,14 +16,21 @@ String dayMonthShort(LocalDate date) => DateFormat.MMMd('pl').format(toUtc(date)
 /// `17 grudnia 2026`
 String dayMonthYear(LocalDate date) => DateFormat.yMMMMd('pl').format(toUtc(date));
 
-/// `czwartek, 17 grudnia`
-String weekdayDayMonth(LocalDate date) => DateFormat.MMMMEEEEd('pl').format(toUtc(date));
+/// `czwartek, 17 grudnia`, and with [today] given also the year of a day from another one.
+String weekdayDayMonth(LocalDate date, {LocalDate? today}) =>
+    (_sameYear(date, today) ? DateFormat.MMMMEEEEd('pl') : DateFormat.yMMMMEEEEd('pl')).format(toUtc(date));
 
-/// `czw., 17 gru`
-String weekdayDayMonthShort(LocalDate date) => DateFormat.MMMEd('pl').format(toUtc(date));
+/// `czw., 17 gru`, and with [today] given also the year of a day from another one.
+String weekdayDayMonthShort(LocalDate date, {LocalDate? today}) =>
+    (_sameYear(date, today) ? DateFormat.MMMEd('pl') : DateFormat.yMMMEd('pl')).format(toUtc(date));
+
+bool _sameYear(LocalDate date, LocalDate? today) => today == null || date.substring(0, 4) == today.substring(0, 4);
 
 /// `czw., 17 grudnia 2026`
 String weekdayDayMonthYear(LocalDate date) => DateFormat('EEE, d MMMM y', 'pl').format(toUtc(date));
+
+/// `gru 2026`
+String monthYearShort(LocalDate date) => DateFormat.yMMM('pl').format(toUtc(date));
 
 /// `grudzień 2026`
 String monthYear(LocalDate date) => DateFormat('LLLL y', 'pl').format(toUtc(date));

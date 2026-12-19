@@ -8,6 +8,7 @@ import '../../api/schema.g.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../domain/nights.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
@@ -64,6 +65,8 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
             ? 'strap.removeHere'
             : store.isOfApp(tracker)
             ? 'health.removeHere'
+            : tracker.id == whoopExport
+            ? 'trackers.remove.leadFile'
             : 'trackers.remove.leadPhone',
       ),
       yes: t('trackers.remove.submit'),

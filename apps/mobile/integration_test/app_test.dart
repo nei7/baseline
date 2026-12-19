@@ -1,6 +1,7 @@
 // The scenarios on an emulator, against a real API (apps/api/scripts/e2e-server.ts): a throwaway
 // database, one account and a stand-in for Claude. Run them with `pnpm mobile:e2e`.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:baseline/api/api_client.dart';
@@ -311,6 +312,10 @@ void main() {
     final night = (await saved()).single;
     expect((night.asleepMin, night.deepMin, night.remMin, night.lightMin), (420, 80, 90, 250));
     expect((night.restingHr, night.hrvMs, night.breathsPerMin, night.tracker), (52, 64.2, 14.1, 'test.strap'));
+    // The same night in the table the phone saves to a file.
+    final line = utf8.decode(await ala.api.download(ApiPath.exportNights())).split('\r\n')[1];
+    expect(line, startsWith('$today;Edge;${addDays(today, -1)} 22:40;'));
+    expect(line, endsWith(';420;80;90;250;52;64,2;14,1'));
 
     // Sent again after the app is opened anew, it is the same night and nothing changes.
     await _kill(tester);

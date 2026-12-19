@@ -2,6 +2,7 @@
 /// server is told, with the app open and closed, and what is shown of them.
 library;
 
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:baseline/api/problem.dart';
@@ -21,8 +22,10 @@ import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/widgets/basics.dart';
 import 'package:baseline/widgets/inputs.dart';
 import 'package:baseline/widgets/line_chart.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'support/app.dart';
@@ -362,7 +365,7 @@ void main() {
       expect(store().nights.map((night) => night.date), [addDays(today, -2), addDays(today, -1), today]);
       expect(store().nightOf(today)!.asleepMin, 420);
       expect((store().here, store().whileClosed, phone.health.hourly), (true, true, true));
-      expect(store().trackerOf(store().nights.last)!.name, 'Edge');
+      expect(store().nameOf(store().nights.last.tracker), 'Edge');
       final (from, to) = phone.health.reads.single;
       expect(clockIn(zoneNamed('Europe/Warsaw'), from), '12:00');
       expect(to.difference(from).inHours, inInclusiveRange(daysRead * 24 - 13, daysRead * 24 + 13));
@@ -680,6 +683,99 @@ void main() {
       await close(tester, phone);
     });
 
+    testWidgets('older nights come when asked for, by week and with a line for each tracker', (tester) async {
+      final server = NightServer();
+      final phone = await openAt(tester, '/mind', server.answers);
+      final today = phone.container.read(sessionProvider).today();
+      Map<LocalDate, Json> nightsAgo(int from, int to, {String tracker = _edge}) => {
+        for (var ago = from; ago >= to; ago--) addDays(today, -ago): _stored(addDays(today, -ago), asleepMin: 400 + ago % 7 * 5, tracker: tracker),
+      };
+      server.nights[_edge] = nightsAgo(30, 0);
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      LineChart chart() => tester.widget<LineChart>(find.byType(LineChart));
+      final periods = find.byType(Segments<NightPeriod>);
+      Finder period(String name) => find.descendant(of: periods, matching: find.text(t('nights.periods.$name')));
+      expect(periods, findsNothing);
+
+      // A copy from WHOOP, read in the browser meanwhile.
+      server.nights[whoopExport] = nightsAgo(500, 100, tracker: whoopExport);
+      await begin(tester, phone.container.read(nightsProvider).load);
+      expect((chart().series.single.points.length, chart().weekly), (31, false));
+      expect(find.byType(DateBox), findsNothing);
+
+      await tap(tester, period('all'));
+      expect(chart().weekly, isTrue);
+      expect([for (final line in chart().series) (line.label, line.dashed)], [(_edge, false), (whoopExport, true)]);
+      expect(find.text('${t('nights.weekly')} ${t('nights.severalLines')}'), findsOneWidget);
+
+      // To a day, by the calendar. The day without a night is in the middle of a hole, and the 100th is nearer.
+      final day = addDays(today, -80);
+      tester.widget<DateBox>(find.byType(DateBox)).onChanged(day);
+      await settle(tester);
+      expect(find.text(capitalised(weekdayDayMonth(addDays(today, -100), today: today))), findsOneWidget);
+      expect(find.text('23:00 – 07:00 · $whoopExport'), findsOneWidget);
+
+      // Without a connection what is here stays, and the choice goes back to it.
+      phone.server.online = false;
+      await tap(tester, period('year'));
+      expect(find.text(t('nights.periodFailed')), findsOneWidget);
+      expect(tester.widget<Segments<NightPeriod>>(periods).value, NightPeriod.all);
+      phone.server.online = true;
+
+      // The other screens need only the last weeks.
+      phone.container.read(routerProvider).go('/mind');
+      await settle(tester);
+      await begin(tester, phone.container.read(nightsProvider).load);
+      expect(phone.container.read(nightsProvider).nights, hasLength(31));
+      await close(tester, phone);
+    });
+
+    testWidgets('when nothing is recent the last nights there were are shown, with their year', (tester) async {
+      final server = NightServer();
+      final phone = await openAt(tester, '/mind', server.answers);
+      final today = phone.container.read(sessionProvider).today();
+      final last = addDays(today, -400);
+      server.nights[whoopExport] = {
+        for (var ago = 90; ago >= 0; ago--) addDays(last, -ago): _stored(addDays(last, -ago), asleepMin: 431, tracker: whoopExport),
+      };
+      await begin(tester, phone.container.read(nightsProvider).load);
+      expect(find.text('${capitalised(weekdayDayMonthShort(last, today: today))}: 7 h 11 min'), findsOneWidget);
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      expect(find.text(capitalised(weekdayDayMonth(last, today: today))), findsOneWidget);
+      expect(weekdayDayMonth(last, today: today), endsWith(' ${last.substring(0, 4)}'));
+      expect(phone.container.read(nightsProvider).nights, hasLength(61));
+      await close(tester, phone);
+    });
+
+    testWidgets('all nights can be saved to a file', (tester) async {
+      final files = FakeFiles();
+      FilePickerPlatform.instance = files;
+      final server = NightServer();
+      final phone = await openAt(tester, '/mind', {
+        ...server.answers,
+        'GET /api/v1/nights/export': (_) => http.Response.bytes(utf8.encode('\uFEFFDzień;Sen\r\n'), 200),
+      });
+      final today = phone.container.read(sessionProvider).today();
+      server.nights[_edge] = {today: _stored(today, asleepMin: 431)};
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      files.agrees = false;
+      await tap(tester, find.widgetWithText(Btn, t('nights.download')));
+      expect(files.saved, isEmpty);
+      expect(find.text(t('nights.downloaded')), findsNothing);
+      files.agrees = true;
+      await tap(tester, find.widgetWithText(Btn, t('nights.download')));
+      expect(files.saved.map((name, bytes) => MapEntry(name, utf8.decode(bytes))), {'baseline-noce-$today.csv': 'Dzień;Sen\r\n'});
+      expect(find.text(t('nights.downloaded')), findsOneWidget);
+
+      phone.server.online = false;
+      await tap(tester, find.widgetWithText(Btn, t('nights.download')));
+      expect(files.saved, hasLength(1));
+      await close(tester, phone);
+    });
+
     testWidgets('a person without nights learns where they come from', (tester) async {
       final phone = await openAt(tester, '/mind/sleep', NightServer().answers);
       expect(find.text(t('nights.emptyTitle')), findsOneWidget);
@@ -789,6 +885,12 @@ void main() {
       await tap(tester, find.text(t('trackers.remove.submit')));
       expect(server.nights, isEmpty);
       expect(inCard(find.text(t('trackers.title'))), findsNothing);
+
+      // Read from a file, in the browser.
+      server.nights[whoopExport] = {today: _stored(today, asleepMin: 431, tracker: whoopExport)};
+      await begin(tester, phone.container.read(nightsProvider).load);
+      await tap(tester, find.byTooltip(t('trackers.remove.open', {'name': whoopExport})));
+      expect(find.text(t('trackers.remove.leadFile')), findsOneWidget);
       await close(tester, phone);
     });
 
@@ -840,7 +942,7 @@ SleepSession _nightOn(LocalDate date, {String source = _edge, int deep = 80}) {
   );
 }
 
-Json _stored(LocalDate date, {required int asleepMin, double? hrvMs = 64.2}) {
+Json _stored(LocalDate date, {required int asleepMin, double? hrvMs = 64.2, String tracker = _edge}) {
   final zone = zoneNamed('Europe/Warsaw');
   return {
     'date': date,
@@ -853,7 +955,7 @@ Json _stored(LocalDate date, {required int asleepMin, double? hrvMs = 64.2}) {
     'restingHr': 52.4,
     'hrvMs': hrvMs,
     'breathsPerMin': 14.06,
-    'tracker': _edge,
+    'tracker': tracker,
     'updatedAt': '2026-12-18T08:00:00.000Z',
   };
 }

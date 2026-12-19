@@ -16,6 +16,7 @@ import 'package:baseline/features/nights/night_sync.dart';
 import 'package:baseline/features/nights/strap_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/offline/local_db.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -109,6 +110,31 @@ class FakeCamera implements BarcodeCamera {
     _onFailed = onFailed;
     this.light = light;
     return const SizedBox.expand(key: Key('camera'));
+  }
+}
+
+/// Where the person puts a file: the test says whether they do, and sees what was in it.
+class FakeFiles extends FilePickerPlatform {
+  bool agrees = true;
+  final Map<String, Uint8List> saved = {};
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    if (!agrees) return null;
+    saved[fileName] = bytes;
+    return Uri.parse('content://files/$fileName');
   }
 }
 
