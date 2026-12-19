@@ -430,7 +430,9 @@ void main() {
       expect(find.text(t('nights.stagesTitle')), findsOneWidget);
       await tap(tester, find.text(t('nights.evidence.title')));
       expect(find.text(t('nights.evidence.own')), findsOneWidget);
-      expect(find.text(content.source('vanHees2018').citation), findsOneWidget);
+      for (final source in content.ownNightSources) {
+        expect(find.text(source.citation), findsOneWidget);
+      }
 
       phone.strap.near = false;
       await begin(tester, () => strap().visit(asked: true));

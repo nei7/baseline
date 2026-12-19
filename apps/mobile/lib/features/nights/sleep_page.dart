@@ -277,13 +277,8 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
         child: Gaps(8, [
           for (final part in ['sleep', 'stages', if (own) 'own', 'hrv', 'limits']) Text(t('nights.evidence.$part'), style: context.smallMuted),
           Sources([
-            for (final key in [
-              'miller2022',
-              'chinoy2021',
-              'nunan2010',
-              if (own) ...['vanHees2018', 'vanHees2015'],
-            ])
-              content.source(key),
+            for (final key in ['miller2022', 'chinoy2021', 'nunan2010']) content.source(key),
+            if (own) ...content.ownNightSources,
           ]),
         ]),
       ),
