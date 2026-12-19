@@ -59,7 +59,15 @@ export function usePush() {
     return (await unwrap(api.POST('/api/v1/reminders/test'))).sent
   }
 
-  return { reminders, here, load, save, switchOn, switchOff, test }
+  async function saveMail(on: boolean) {
+    reminders.value = await unwrap(api.PUT('/api/v1/reminders/mail', { body: { on } }))
+  }
+
+  async function testMail(): Promise<number> {
+    return (await unwrap(api.POST('/api/v1/reminders/mail/test'))).sent
+  }
+
+  return { reminders, here, load, save, switchOn, switchOff, test, saveMail, testMail }
 }
 
 /** Takes this browser off the list, also when the person logs out: the next one to use it is somebody else. */

@@ -1545,7 +1545,15 @@
     "denied": "Przeglądarka nie pozwala na powiadomienia",
     "deniedBody": "Możesz to zmienić w ustawieniach przeglądarki albo telefonu.",
     "unsupported": "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie działają po dodaniu aplikacji do ekranu głównego.",
-    "failed": "Powiadomienie nie poszło. Spróbuj ponownie za chwilę."
+    "failed": "Powiadomienie nie poszło. Spróbuj ponownie za chwilę.",
+    "mail": {
+      "name": "Na maila",
+      "what": "O tych samych godzinach, na adres {address}.",
+      "test": "Wyślij próbny mail",
+      "sent": "Mail wysłany",
+      "sentBody": "Jeśli go nie widać, zajrzyj do spamu.",
+      "failed": "Mail nie poszedł. Spróbuj ponownie za chwilę."
+    }
   },
   "account": {
     "title": "Twoje dane",

@@ -101,10 +101,17 @@ test('reminders are off until asked for, and this browser joins with one tap', a
   await expect(card.getByText('To urządzenie dostaje powiadomienia.')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/reminders.png', fullPage: true })
 
+  // The same reminders by e-mail. The server of the tests hands the letter to nobody.
+  await expect(card.getByText(OWNER.email)).toBeVisible()
+  await card.getByRole('switch', { name: 'Na maila' }).click()
+  await card.getByRole('button', { name: 'Wyślij próbny mail' }).click()
+  await expect(page.getByText('Mail wysłany', { exact: true })).toBeVisible()
+
   await card.getByRole('button', { name: 'Wyłącz tutaj' }).click()
   await expect(card.getByText('To urządzenie nie dostaje jeszcze powiadomień.')).toBeVisible()
   await page.reload()
   await expect(card.getByLabel('Godzina: Check-in')).toHaveValue('21:15')
+  await expect(card.getByRole('switch', { name: 'Na maila' })).toBeChecked()
 })
 
 test('the service worker knows how to show a notification', async ({ page }) => {
