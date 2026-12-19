@@ -329,6 +329,24 @@ Bez kluczy przypomnienia są wyłączone. `pnpm push:keys` drukuje parę kluczy 
 
 ## Wdrożenie
 
+### Zwykły serwer
+
+Bez Coolify wystarczy serwer z Dockerem (z wtyczką compose), otwartymi portami 80 i 443 oraz domena, która na niego wskazuje:
+
+```sh
+scripts/deploy.sh root@203.0.113.10 baseline.example.com
+```
+
+Skrypt wysyła ostatni commit bieżącej gałęzi, buduje obrazy na serwerze i uruchamia `compose.yaml` razem z `compose.server.yaml`, czyli z Caddy, które samo załatwia i odnawia certyfikat HTTPS. To samo polecenie wdraża następne wersje. Przed zmianą robi wtedy kopię bazy, a gdy budowanie się nie uda, dalej działa stara wersja. Zmian bez commita ani pliku `.env` nie wysyła.
+
+Na serwerze wszystko jest w `/opt/baseline`. Sekrety powstają przy pierwszym wdrożeniu w `/opt/baseline/.env`. Nie usuwaj tego pliku, dopóki potrzebujesz danych: baza zna tylko to hasło. Klucze asystenta i powiadomień dopisz tam ręcznie, a potem w `/opt/baseline/app` uruchom `docker compose up -d`. W tym samym katalogu działają polecenia z „Kopii zapasowych”, a pierwsze konto tworzy:
+
+```sh
+docker compose exec app node_modules/.bin/tsx scripts/create-user.ts
+```
+
+### Coolify
+
 `compose.yaml` jest przygotowany jako zasób „Docker Compose" w Coolify: usługa `app` (API i aplikacja na porcie 8787), `postgres` oraz `backup`. Wymagane zmienne: `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`. Hasło bazy zrób poleceniem `openssl rand -hex 24`: staje się częścią adresu, a znaki `/` i `+` by go zepsuły. Serwer sam stosuje migracje przy starcie. Pierwsze konto tworzy się w kontenerze `app`:
 
 ```sh
