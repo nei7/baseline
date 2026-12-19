@@ -35,7 +35,7 @@ Gotowe:
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
-- **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
+- **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen i jego fazy, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
 
 Na później:
 
@@ -53,6 +53,7 @@ Na później:
 | `packages/shared` | Schematy Zod, logika domenowa i treści statyczne wspólne dla API i klientów. |
 | `packages/api-client` | Typy wygenerowane z `apps/api/openapi/openapi.json` i klient `openapi-fetch`. Ten sam dokument daje typy w Darcie dla aplikacji mobilnej. |
 | `apps/mobile` | Aplikacja na Androida we Flutterze. Bez `package.json`: `pnpm check` nie wymaga Fluttera. |
+| `research/sleep-stages` | Skrypty w Pythonie, którymi wytrenowano sieć liczącą fazy snu na telefonie, razem z opisem, na ile się myli. Aplikacja ich nie potrzebuje. |
 | `e2e` | Testy Playwright na zbudowanej aplikacji. |
 
 Przeglądarka rozmawia z jednym adresem. W pracy lokalnej serwer Nuxt przekazuje `/api` do API; na produkcji API samo serwuje zbudowaną aplikację.
@@ -215,8 +216,9 @@ Dalej nic nie trzeba robić. Baseline odwiedza opaskę po otwarciu aplikacji, ni
 Co z tego wynika:
 
 - **Dane dostaje albo Baseline, albo aplikacja WHOOP.** Opaska oddaje każdy zapis raz i potem go zapomina. Tego, co pobierze Baseline, nie będzie w aplikacji WHOOP, a nocy, które ona pobrała wcześniej, nie będzie tutaj. Nieodebrane dane opaska trzyma około 14 dni ([według NOOP](https://github.com/ryanbr/noop#what-to-expect-when-you-start)).
-- **Noc to sen, tętno spoczynkowe i HRV.** Faz snu i oddechów nie ma, bo z tych danych nie umiemy ich uczciwie policzyć. Nie ma też regeneracji, obciążenia ani drzemek.
-- **Długość snu jest oszacowaniem.** Sen to czas, gdy nadgarstek długo się nie obraca: tak liczą go van Hees i inni ([2018](https://doi.org/10.1038/s41598-018-31266-z), [2015](https://doi.org/10.1371/journal.pone.0142533)). U 22 zdrowych osób wynik różnił się od pomiaru w laboratorium średnio o 38 minut, w jedną lub drugą stronę. Na tej opasce nikt tego nie sprawdził, a leżenie bez ruchu liczy się jak sen.
+- **Noc to sen z fazami, tętno spoczynkowe i HRV.** Oddechów nie ma, tak samo regeneracji, obciążenia i drzemek.
+- **Sen i fazy są oszacowaniem.** Początek i koniec nocy Baseline poznaje po tym, że nadgarstek długo się nie obraca: tak szukają jej van Hees i inni ([2018](https://doi.org/10.1038/s41598-018-31266-z)). Co działo się w środku, szacuje z tętna i ruchu mała sieć neuronowa, wytrenowana dla tej aplikacji na nocach z otwartych badań. Działa na samym telefonie. U 69 zdrowych osób, których nie znała, zgadzała się z pomiarem snu przez 76–83% czasu, zależnie od badania. Ludzie, którzy zawodowo opisują takie pomiary, zgadzają się ze sobą w około 88%. Najmniej pewny jest sen głęboki. Jak powstała i na ile się myli: [research/sleep-stages](research/sleep-stages/README.md). Na tej opasce nikt tego nie sprawdził.
+- **Bez tętna nie ma faz.** Gdy było znane przez mniej niż 60% nocy, zostaje sama długość snu: czas, w którym nadgarstek długo się nie obraca ([van Hees i inni 2015](https://doi.org/10.1371/journal.pone.0142533)). Leżenie bez ruchu liczy się wtedy jak sen.
 - **Zapis sekunda po sekundzie nie opuszcza telefonu.** Leży w bazie tej osoby około dwóch dni, czyli tyle, ile może jeszcze zmienić noc. Na serwer idzie sama noc.
 - **Opaska dostaje tylko sześć poleceń:** powitanie, odczyt i ustawienie zegara, pytanie, ile danych czeka, prośbę o nie i potwierdzenie odbioru. Poza zegarem Baseline nie zmienia w niej żadnych ustawień ani oprogramowania.
 

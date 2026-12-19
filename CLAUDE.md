@@ -12,6 +12,7 @@ Monorepo pnpm:
 - `packages/api-client` — typy generowane z `apps/api/openapi/openapi.json` i klient `openapi-fetch`.
 - `e2e` — testy Playwright na zbudowanej aplikacji serwowanej przez API.
 - `apps/mobile` — aplikacja na Androida we Flutterze (Riverpod, go_router, sqflite), bez `package.json`. Zasady niżej, w „Aplikacja mobilna”.
+- `research/sleep-stages` — skrypty w Pythonie, którymi powstała sieć licząca fazy snu na telefonie. Nie są częścią aplikacji ani `pnpm check`. Zasady niżej, w „Aplikacja mobilna”.
 
 ## Środowisko
 
@@ -113,7 +114,9 @@ Monorepo pnpm:
 - Opaska zapomina to, co jej potwierdzimy. Potwierdzenie idzie dopiero, gdy sekundy są na dysku (`LocalDb.keepSeconds`), a rekordu w nieznanym układzie nie potwierdzamy wcale. Nie zmieniaj tej kolejności.
 - Poleceń dla opaski jest sześć (`StrapOrder`) i pilnuje ich test. Inne potrafią skasować jej pamięć albo zmienić oprogramowanie: nie dodawaj ich.
 - Protokół znamy z cudzych projektów (lista w `strap_frames.dart`). Ich licencje nie pozwalają na kopiowanie: bierzemy z nich fakty, nigdy kod ani teksty.
-- Z opaski zostają w bazie osoby sekundy z około dwóch dni (`strap_seconds`) i noce z 30 (`strap-nights`), bo drugi raz jej nie odda. Na serwer idą tylko noce, pod `baseline.strap.<numer seryjny>`. Progi snu są z prac van Heesa (DOI w kodzie): zmiana progu wymaga źródła. Faz snu nie zgadujemy.
+- Z opaski zostają w bazie osoby sekundy z około dwóch dni (`strap_seconds`) i noce z 30 (`strap-nights`), bo drugi raz jej nie odda. Na serwer idą tylko noce, pod `baseline.strap.<numer seryjny>`. Progi snu są z prac van Heesa (DOI w kodzie): zmiana progu wymaga źródła.
+- Fazy snu nocy z opaski liczy na telefonie mała sieć (`lib/domain/sleep_stages.dart`), wytrenowana skryptami z `research/sleep-stages`. To, co dostaje, liczą dwa pliki: `strapform.py` i `sleep_stages.dart`. Zmiana po jednej stronie to zmiana po obu i nowy trening. Wagi (`assets/sleep/stages.bin`) i przypadki do testu (`test/fixtures/stages.json`) zapisuje razem `export.py`: nie zmieniaj ich ręcznie.
+- Zbiory DOD-H, AAUWSS i sleep-accel służą tylko do sprawdzenia, na ile sieć się myli. Nie ucz na nich i nie wybieraj według nich ustawień. Po nowym treningu popraw liczby w `research/sleep-stages/README.md`, w README i w `nights.evidence.own`. Nagrań z laboratoriów nie commituj.
 - Noce z innych opasek czyta `HealthReader.kt` przez Health Connect wbudowany w Androida (od wersji 14), bez biblioteki i bez usług Google, i oddaje je Dartowi bez zmian. Co jest nocą i z którego dnia, rozstrzyga wyłącznie `lib/domain/nights.dart`. Odczyt jest domyślnie wyłączony, a tych nocy nie trzymamy w bazie telefonu.
 - Noce nie idą przez kolejkę, tylko prosto na serwer (`lib/features/nights/night_sync.dart`), wszystkie z ostatnich 30 dni za każdym razem. Co się zmieniło, wie serwer. `NightsJob.kt` prosi o to mniej więcej co godzinę, gdy jest sparowana opaska albo włączony odczyt w tle. Drugie, jednorazowe zadanie pozwala dokończyć wizytę u opaski, gdy osoba wyjdzie z aplikacji: inaczej Android zamraża ją po kilku sekundach. Wylogowanie i koniec sesji odwołują zadanie co godzinę.
 - `WhyHealth.kt` mówi Androidowi, po co te dane: działa bez Fluttera, a słowa bierze z `pl.mobile.json`.
