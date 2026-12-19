@@ -35,7 +35,7 @@ import {
 } from '@baseline/shared'
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
-import { exercises, measurements, programs, workoutExercises, workoutSets, workouts } from '../db/schema'
+import { exercises, measurements, programs, workoutExercises, workoutHearts, workoutSets, workouts } from '../db/schema'
 import { assertNotInFuture, settleAutoHabits } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
@@ -481,6 +481,7 @@ export async function removeWorkout(userId: string, id: string, now: Date = new 
       .returning({ id: workouts.id, localDate: workouts.localDate })
     const [gone] = removed
     if (!gone) return
+    await tx.delete(workoutHearts).where(and(eq(workoutHearts.userId, userId), eq(workoutHearts.workoutId, id)))
     await revokeActivity(userId, 'workout_completed', id, tx)
     await settleAutoHabits(userId, gone.localDate, tx)
   })

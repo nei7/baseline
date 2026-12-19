@@ -358,6 +358,17 @@ enum MeasurementMetric implements Wire {
   static MeasurementMetric of(Object? value) => _enumOf(values, value, 'MeasurementMetric');
 }
 
+enum Signal implements Wire {
+  sleep('sleep'),
+  steps('steps'),
+  heart('heart');
+
+  const Signal(this.wire);
+  @override
+  final String wire;
+  static Signal of(Object? value) => _enumOf(values, value, 'Signal');
+}
+
 enum FoodSource implements Wire {
   usdaFoundation('usda_foundation'),
   usdaSr('usda_sr'),
@@ -1751,8 +1762,8 @@ final class TrackerList {
 }
 
 final class Tracker {
-  const Tracker({required this.id, required this.name, required this.hasKey, required this.nights, required this.lastNight, required this.syncedAt, required this.main, required this.joinedTo});
-  factory Tracker.fromJson(Json json) => Tracker(id: json['id'] as String, name: json['name'] as String, hasKey: json['hasKey'] as bool, nights: (json['nights'] as num).toInt(), lastNight: json['lastNight'] == null ? null : json['lastNight'] as String, syncedAt: json['syncedAt'] == null ? null : json['syncedAt'] as String, main: json['main'] as bool, joinedTo: json['joinedTo'] == null ? null : json['joinedTo'] as String);
+  const Tracker({required this.id, required this.name, required this.hasKey, required this.nights, required this.lastNight, required this.syncedAt, required this.main, required this.measures, required this.mainFor, required this.joinedTo});
+  factory Tracker.fromJson(Json json) => Tracker(id: json['id'] as String, name: json['name'] as String, hasKey: json['hasKey'] as bool, nights: (json['nights'] as num).toInt(), lastNight: json['lastNight'] == null ? null : json['lastNight'] as String, syncedAt: json['syncedAt'] == null ? null : json['syncedAt'] as String, main: json['main'] as bool, measures: [for (final item in json['measures'] as List) Signal.of(item)], mainFor: [for (final item in json['mainFor'] as List) Signal.of(item)], joinedTo: json['joinedTo'] == null ? null : json['joinedTo'] as String);
   final String id;
   final String name;
   final bool hasKey;
@@ -1760,9 +1771,11 @@ final class Tracker {
   final String? lastNight;
   final String? syncedAt;
   final bool main;
+  final List<Signal> measures;
+  final List<Signal> mainFor;
   final String? joinedTo;
-  Json toJson() => {'id': id, 'name': name, 'hasKey': hasKey, 'nights': nights, 'lastNight': lastNight, 'syncedAt': syncedAt, 'main': main, 'joinedTo': joinedTo};
-  Tracker copyWith({String? id, String? name, bool? hasKey, int? nights, Object? lastNight = _keep, Object? syncedAt = _keep, bool? main, Object? joinedTo = _keep}) => Tracker(id: id ?? this.id, name: name ?? this.name, hasKey: hasKey ?? this.hasKey, nights: nights ?? this.nights, lastNight: identical(lastNight, _keep) ? this.lastNight : lastNight as String?, syncedAt: identical(syncedAt, _keep) ? this.syncedAt : syncedAt as String?, main: main ?? this.main, joinedTo: identical(joinedTo, _keep) ? this.joinedTo : joinedTo as String?);
+  Json toJson() => {'id': id, 'name': name, 'hasKey': hasKey, 'nights': nights, 'lastNight': lastNight, 'syncedAt': syncedAt, 'main': main, 'measures': [for (final item in measures) item.wire], 'mainFor': [for (final item in mainFor) item.wire], 'joinedTo': joinedTo};
+  Tracker copyWith({String? id, String? name, bool? hasKey, int? nights, Object? lastNight = _keep, Object? syncedAt = _keep, bool? main, List<Signal>? measures, List<Signal>? mainFor, Object? joinedTo = _keep}) => Tracker(id: id ?? this.id, name: name ?? this.name, hasKey: hasKey ?? this.hasKey, nights: nights ?? this.nights, lastNight: identical(lastNight, _keep) ? this.lastNight : lastNight as String?, syncedAt: identical(syncedAt, _keep) ? this.syncedAt : syncedAt as String?, main: main ?? this.main, measures: measures ?? this.measures, mainFor: mainFor ?? this.mainFor, joinedTo: identical(joinedTo, _keep) ? this.joinedTo : joinedTo as String?);
 }
 
 final class TrackerKey {
@@ -1775,11 +1788,12 @@ final class TrackerKey {
 }
 
 final class TrackerChoice {
-  const TrackerChoice({required this.id});
-  factory TrackerChoice.fromJson(Json json) => TrackerChoice(id: json['id'] as String);
+  const TrackerChoice({required this.id, this.signal});
+  factory TrackerChoice.fromJson(Json json) => TrackerChoice(id: json['id'] as String, signal: json['signal'] == null ? null : Signal.of(json['signal']));
   final String id;
-  Json toJson() => {'id': id};
-  TrackerChoice copyWith({String? id}) => TrackerChoice(id: id ?? this.id);
+  final Signal? signal;
+  Json toJson() => {'id': id, if (signal != null) 'signal': signal == null ? null : signal!.wire};
+  TrackerChoice copyWith({String? id, Object? signal = _keep}) => TrackerChoice(id: id ?? this.id, signal: identical(signal, _keep) ? this.signal : signal as Signal?);
 }
 
 final class TrackerJoin {
@@ -1796,6 +1810,137 @@ final class TrackerRemoved {
   final String id;
   Json toJson() => {'id': id};
   TrackerRemoved copyWith({String? id}) => TrackerRemoved(id: id ?? this.id);
+}
+
+final class StepList {
+  const StepList({required this.items});
+  factory StepList.fromJson(Json json) => StepList(items: [for (final item in json['items'] as List) StepDay.fromJson(item as Json)]);
+  final List<StepDay> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  StepList copyWith({List<StepDay>? items}) => StepList(items: items ?? this.items);
+}
+
+final class StepDay {
+  const StepDay({required this.date, required this.total, required this.steps, required this.trackers, required this.sources});
+  factory StepDay.fromJson(Json json) => StepDay(date: json['date'] as String, total: (json['total'] as num).toInt(), steps: [for (final item in json['steps'] as List) item == null ? null : (item as num).toInt()], trackers: [for (final item in json['trackers'] as List) item == null ? null : item as String], sources: [for (final item in json['sources'] as List) StepSource.fromJson(item as Json)]);
+  final String date;
+  final int total;
+  final List<int?> steps;
+  final List<String?> trackers;
+  final List<StepSource> sources;
+  Json toJson() => {'date': date, 'total': total, 'steps': steps, 'trackers': trackers, 'sources': [for (final item in sources) item.toJson()]};
+  StepDay copyWith({String? date, int? total, List<int?>? steps, List<String?>? trackers, List<StepSource>? sources}) => StepDay(date: date ?? this.date, total: total ?? this.total, steps: steps ?? this.steps, trackers: trackers ?? this.trackers, sources: sources ?? this.sources);
+}
+
+final class StepSource {
+  const StepSource({required this.tracker, required this.total});
+  factory StepSource.fromJson(Json json) => StepSource(tracker: json['tracker'] as String, total: (json['total'] as num).toInt());
+  final String tracker;
+  final int total;
+  Json toJson() => {'tracker': tracker, 'total': total};
+  StepSource copyWith({String? tracker, int? total}) => StepSource(tracker: tracker ?? this.tracker, total: total ?? this.total);
+}
+
+final class SignalsSaved {
+  const SignalsSaved({required this.saved});
+  factory SignalsSaved.fromJson(Json json) => SignalsSaved(saved: (json['saved'] as num).toInt());
+  final int saved;
+  Json toJson() => {'saved': saved};
+  SignalsSaved copyWith({int? saved}) => SignalsSaved(saved: saved ?? this.saved);
+}
+
+final class StepsInput {
+  const StepsInput({required this.tracker, required this.days});
+  factory StepsInput.fromJson(Json json) => StepsInput(tracker: TrackerInput.fromJson(json['tracker'] as Json), days: [for (final item in json['days'] as List) StepDayInput.fromJson(item as Json)]);
+  final TrackerInput tracker;
+  final List<StepDayInput> days;
+  Json toJson() => {'tracker': tracker.toJson(), 'days': [for (final item in days) item.toJson()]};
+  StepsInput copyWith({TrackerInput? tracker, List<StepDayInput>? days}) => StepsInput(tracker: tracker ?? this.tracker, days: days ?? this.days);
+}
+
+final class StepDayInput {
+  const StepDayInput({required this.date, required this.steps, required this.wornMin});
+  factory StepDayInput.fromJson(Json json) => StepDayInput(date: json['date'] as String, steps: [for (final item in json['steps'] as List) item == null ? null : (item as num).toInt()], wornMin: [for (final item in json['wornMin'] as List) item == null ? null : (item as num).toInt()]);
+  final String date;
+  final List<int?> steps;
+  final List<int?> wornMin;
+  Json toJson() => {'date': date, 'steps': steps, 'wornMin': wornMin};
+  StepDayInput copyWith({String? date, List<int?>? steps, List<int?>? wornMin}) => StepDayInput(date: date ?? this.date, steps: steps ?? this.steps, wornMin: wornMin ?? this.wornMin);
+}
+
+final class HeartInput {
+  const HeartInput({required this.tracker, required this.days});
+  factory HeartInput.fromJson(Json json) => HeartInput(tracker: TrackerInput.fromJson(json['tracker'] as Json), days: [for (final item in json['days'] as List) HeartDayInput.fromJson(item as Json)]);
+  final TrackerInput tracker;
+  final List<HeartDayInput> days;
+  Json toJson() => {'tracker': tracker.toJson(), 'days': [for (final item in days) item.toJson()]};
+  HeartInput copyWith({TrackerInput? tracker, List<HeartDayInput>? days}) => HeartInput(tracker: tracker ?? this.tracker, days: days ?? this.days);
+}
+
+final class HeartDayInput {
+  const HeartDayInput({required this.date, required this.beats, required this.stillBeats, required this.hrv});
+  factory HeartDayInput.fromJson(Json json) => HeartDayInput(date: json['date'] as String, beats: [for (final item in json['beats'] as List) item == null ? null : (item as num).toInt()], stillBeats: [for (final item in json['stillBeats'] as List) item == null ? null : (item as num).toInt()], hrv: [for (final item in json['hrv'] as List) item == null ? null : (item as num).toInt()]);
+  final String date;
+  final List<int?> beats;
+  final List<int?> stillBeats;
+  final List<int?> hrv;
+  Json toJson() => {'date': date, 'beats': beats, 'stillBeats': stillBeats, 'hrv': hrv};
+  HeartDayInput copyWith({String? date, List<int?>? beats, List<int?>? stillBeats, List<int?>? hrv}) => HeartDayInput(date: date ?? this.date, beats: beats ?? this.beats, stillBeats: stillBeats ?? this.stillBeats, hrv: hrv ?? this.hrv);
+}
+
+final class HeartDay {
+  const HeartDay({required this.date, required this.beats, required this.trackers, required this.average, required this.highest, required this.usual, required this.usualDays, required this.aroused});
+  factory HeartDay.fromJson(Json json) => HeartDay(date: json['date'] as String, beats: [for (final item in json['beats'] as List) item == null ? null : (item as num).toInt()], trackers: [for (final item in json['trackers'] as List) item == null ? null : item as String], average: json['average'] == null ? null : (json['average'] as num).toInt(), highest: json['highest'] == null ? null : (json['highest'] as num).toInt(), usual: json['usual'] == null ? null : PulseRange.fromJson(json['usual'] as Json), usualDays: (json['usualDays'] as num).toInt(), aroused: [for (final item in json['aroused'] as List) ArousedStretch.fromJson(item as Json)]);
+  final String date;
+  final List<int?> beats;
+  final List<String?> trackers;
+  final int? average;
+  final int? highest;
+  final PulseRange? usual;
+  final int usualDays;
+  final List<ArousedStretch> aroused;
+  Json toJson() => {'date': date, 'beats': beats, 'trackers': trackers, 'average': average, 'highest': highest, 'usual': usual == null ? null : usual!.toJson(), 'usualDays': usualDays, 'aroused': [for (final item in aroused) item.toJson()]};
+  HeartDay copyWith({String? date, List<int?>? beats, List<String?>? trackers, Object? average = _keep, Object? highest = _keep, Object? usual = _keep, int? usualDays, List<ArousedStretch>? aroused}) => HeartDay(date: date ?? this.date, beats: beats ?? this.beats, trackers: trackers ?? this.trackers, average: identical(average, _keep) ? this.average : average as int?, highest: identical(highest, _keep) ? this.highest : highest as int?, usual: identical(usual, _keep) ? this.usual : usual as PulseRange?, usualDays: usualDays ?? this.usualDays, aroused: aroused ?? this.aroused);
+}
+
+final class PulseRange {
+  const PulseRange({required this.low, required this.high});
+  factory PulseRange.fromJson(Json json) => PulseRange(low: (json['low'] as num).toDouble(), high: (json['high'] as num).toDouble());
+  final double low;
+  final double high;
+  Json toJson() => {'low': _number(low), 'high': _number(high)};
+  PulseRange copyWith({double? low, double? high}) => PulseRange(low: low ?? this.low, high: high ?? this.high);
+}
+
+final class ArousedStretch {
+  const ArousedStretch({required this.fromMin, required this.toMin});
+  factory ArousedStretch.fromJson(Json json) => ArousedStretch(fromMin: (json['fromMin'] as num).toInt(), toMin: (json['toMin'] as num).toInt());
+  final int fromMin;
+  final int toMin;
+  Json toJson() => {'fromMin': fromMin, 'toMin': toMin};
+  ArousedStretch copyWith({int? fromMin, int? toMin}) => ArousedStretch(fromMin: fromMin ?? this.fromMin, toMin: toMin ?? this.toMin);
+}
+
+final class WorkoutHeart {
+  const WorkoutHeart({required this.beats, required this.everySec, required this.average, required this.highest, required this.trackers});
+  factory WorkoutHeart.fromJson(Json json) => WorkoutHeart(beats: [for (final item in json['beats'] as List) item == null ? null : (item as num).toInt()], everySec: (json['everySec'] as num).toInt(), average: json['average'] == null ? null : (json['average'] as num).toInt(), highest: json['highest'] == null ? null : (json['highest'] as num).toInt(), trackers: [for (final item in json['trackers'] as List) item as String]);
+  final List<int?> beats;
+  final int everySec;
+  final int? average;
+  final int? highest;
+  final List<String> trackers;
+  Json toJson() => {'beats': beats, 'everySec': everySec, 'average': average, 'highest': highest, 'trackers': trackers};
+  WorkoutHeart copyWith({List<int?>? beats, int? everySec, Object? average = _keep, Object? highest = _keep, List<String>? trackers}) => WorkoutHeart(beats: beats ?? this.beats, everySec: everySec ?? this.everySec, average: identical(average, _keep) ? this.average : average as int?, highest: identical(highest, _keep) ? this.highest : highest as int?, trackers: trackers ?? this.trackers);
+}
+
+final class WorkoutHeartInput {
+  const WorkoutHeartInput({required this.tracker, required this.startedAt, required this.beats});
+  factory WorkoutHeartInput.fromJson(Json json) => WorkoutHeartInput(tracker: TrackerInput.fromJson(json['tracker'] as Json), startedAt: json['startedAt'] as String, beats: [for (final item in json['beats'] as List) item == null ? null : (item as num).toInt()]);
+  final TrackerInput tracker;
+  final String startedAt;
+  final List<int?> beats;
+  Json toJson() => {'tracker': tracker.toJson(), 'startedAt': startedAt, 'beats': beats};
+  WorkoutHeartInput copyWith({TrackerInput? tracker, String? startedAt, List<int?>? beats}) => WorkoutHeartInput(tracker: tracker ?? this.tracker, startedAt: startedAt ?? this.startedAt, beats: beats ?? this.beats);
 }
 
 final class JournalEntryList {
@@ -2885,6 +3030,12 @@ abstract final class ApiPath {
   static String chooseTracker() => '/api/v1/trackers/main';
   static String joinTracker({required String id}) => '/api/v1/trackers/${_segment(id)}/joined';
   static String removeTracker({required String id}) => '/api/v1/trackers/${_segment(id)}';
+  static String listSteps({required String from, required String to}) => _withQuery('/api/v1/steps', {'from': from, 'to': to});
+  static String syncSteps() => '/api/v1/steps';
+  static String syncHeart() => '/api/v1/heart';
+  static String getHeart({required String date}) => '/api/v1/heart/${_segment(date)}';
+  static String getWorkoutHeart({required String id}) => '/api/v1/workouts/${_segment(id)}/heart';
+  static String putWorkoutHeart({required String id}) => '/api/v1/workouts/${_segment(id)}/heart';
   static String listJournal({required String from, required String to}) => _withQuery('/api/v1/journal', {'from': from, 'to': to});
   static String getJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
   static String putJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
@@ -3028,18 +3179,30 @@ abstract class ApiCalls {
   Future<NightList> listNights({required String from, required String to}) async => NightList.fromJson(await send('GET', ApiPath.listNights(from: from, to: to)) as Json);
   /// Send the nights a tracker measured.
   Future<NightsSaved> syncNights({required NightsInput body}) async => NightsSaved.fromJson(await send('PUT', ApiPath.syncNights(), body.toJson()) as Json);
-  /// What measures the nights of the person, the main tracker first.
+  /// What measures the person, the main tracker for sleep first.
   Future<TrackerList> listTrackers() async => TrackerList.fromJson(await send('GET', ApiPath.listTrackers()) as Json);
   /// Add a tracker that sends its nights by itself; the key is in this answer only.
   Future<TrackerKey> addTracker({required TrackerInput body}) async => TrackerKey.fromJson(await send('POST', ApiPath.addTracker(), body.toJson()) as Json);
   /// Give a tracker a new key; the one before it stops working, and the nights stay.
   Future<TrackerKey> renewTrackerKey({required String id}) async => TrackerKey.fromJson(await send('POST', ApiPath.renewTrackerKey(id: id)) as Json);
-  /// Say which tracker counts on a day measured by several.
+  /// Say which tracker counts where several measured the same.
   Future<TrackerList> chooseTracker({required TrackerChoice body}) async => TrackerList.fromJson(await send('PUT', ApiPath.chooseTracker(), body.toJson()) as Json);
   /// Show a tracker as one with another, or take it apart again.
   Future<TrackerList> joinTracker({required String id, required TrackerJoin body}) async => TrackerList.fromJson(await send('PUT', ApiPath.joinTracker(id: id), body.toJson()) as Json);
-  /// Remove a tracker with its nights and its key, and leave those joined to it; answers the same whether or not there was one.
+  /// Remove a tracker with all it measured and its key, and leave those joined to it; answers the same whether or not there was one.
   Future<TrackerRemoved> removeTracker({required String id}) async => TrackerRemoved.fromJson(await send('DELETE', ApiPath.removeTracker(id: id)) as Json);
+  /// The steps of every day between two that has any, in order of day.
+  Future<StepList> listSteps({required String from, required String to}) async => StepList.fromJson(await send('GET', ApiPath.listSteps(from: from, to: to)) as Json);
+  /// Send the steps one tracker counted.
+  Future<SignalsSaved> syncSteps({required StepsInput body}) async => SignalsSaved.fromJson(await send('PUT', ApiPath.syncSteps(), body.toJson()) as Json);
+  /// Send the pulse one tracker measured through the day.
+  Future<SignalsSaved> syncHeart({required HeartInput body}) async => SignalsSaved.fromJson(await send('PUT', ApiPath.syncHeart(), body.toJson()) as Json);
+  /// The pulse of one day, what is usual for the person, and when the body was stirred up.
+  Future<HeartDay> getHeart({required String date}) async => HeartDay.fromJson(await send('GET', ApiPath.getHeart(date: date)) as Json);
+  /// The pulse through a workout, from its beginning to its end.
+  Future<WorkoutHeart> getWorkoutHeart({required String id}) async => WorkoutHeart.fromJson(await send('GET', ApiPath.getWorkoutHeart(id: id)) as Json);
+  /// Send the pulse one tracker measured through a workout.
+  Future<WorkoutHeart> putWorkoutHeart({required String id, required WorkoutHeartInput body}) async => WorkoutHeart.fromJson(await send('PUT', ApiPath.putWorkoutHeart(id: id), body.toJson()) as Json);
   /// Journal entries between two days, newest first.
   Future<JournalEntryList> listJournal({required String from, required String to}) async => JournalEntryList.fromJson(await send('GET', ApiPath.listJournal(from: from, to: to)) as Json);
   /// One journal entry.

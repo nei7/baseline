@@ -4,24 +4,27 @@
  */
 import { z } from 'zod'
 import { MAX_NIGHT_MINUTES, NIGHT_RANGES } from '../domain/nights'
+import { SIGNALS } from '../domain/signals'
 import { InstantSchema, LocalDateSchema, orNull } from './common'
 
 // ---- what measures them -----------------------------------------------------------------------
 
 /**
- * A tracker is whatever measures nights: a strap the phone reads over Bluetooth, the app of another
- * one, which leaves them on the phone, a file with those WHOOP measured, or a program that sends them
- * by itself with a key.
+ * A tracker is whatever measures nights, steps or the pulse: a strap the phone reads over Bluetooth,
+ * the app of another one, which leaves them on the phone, the phone itself, a file with the nights
+ * WHOOP measured, or a program that sends nights by itself with a key.
  */
 export const TrackerIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/, 'Expected letters, digits, dots, dashes and underscores')
-  .describe('Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else')
+  .describe('Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else')
 
 const trackerName = z.string().trim().min(1).max(120).describe('What the person calls it')
 
 export const TrackerInputSchema = z.object({ id: TrackerIdSchema, name: trackerName }).meta({ id: 'TrackerInput' })
 export type TrackerInput = z.infer<typeof TrackerInputSchema>
+
+export const SignalSchema = z.enum(SIGNALS)
 
 export const TrackerSchema = z
   .object({
@@ -32,10 +35,17 @@ export const TrackerSchema = z
     lastNight: LocalDateSchema.nullable(),
     syncedAt: InstantSchema.nullable().describe('When it was last heard of, also with nothing new. null: never'),
     main: z.boolean().describe('Its night counts on a day measured by several trackers. Always one of them'),
+    measures: z.array(SignalSchema).describe('What it has measured here so far'),
+    mainFor: z.array(SignalSchema).describe('What it is the main one for, among those that measure it. `main` says the same about sleep'),
     joinedTo: TrackerIdSchema.nullable().describe('The tracker it is shown as one with: their nights share a line on the chart and a usual range. That one is never joined to another. null: it stands by itself')
   })
   .meta({ id: 'Tracker' })
 export type Tracker = z.infer<typeof TrackerSchema>
+
+/** Which tracker counts, and for what. */
+export const TrackerChoiceSchema = z
+  .object({ id: TrackerIdSchema, signal: SignalSchema.default('sleep').describe('What it is to be the main one for. Left out, it is sleep') })
+  .meta({ id: 'TrackerChoice' })
 
 /** What a tracker is joined to. Joined to one that is joined already, it goes to the same place. */
 export const TrackerJoinSchema = z

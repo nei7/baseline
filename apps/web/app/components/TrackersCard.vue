@@ -93,7 +93,7 @@ async function change(action: () => Promise<void>, done?: string) {
   }
 }
 
-const choose = (tracker: Tracker) => change(() => store.chooseTracker(tracker.id))
+const choose = (tracker: Tracker) => change(() => store.chooseTracker(tracker.id, 'sleep'))
 const join = (tracker: Tracker, to: Tracker) => change(() => store.joinTracker(tracker.id, to.id), t('trackers.joined'))
 const part = (tracker: Tracker) => change(() => store.joinTracker(tracker.id, null), t('trackers.parted'))
 

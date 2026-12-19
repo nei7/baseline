@@ -19,7 +19,7 @@ export async function nightsTable(userId: string): Promise<string> {
     .innerJoin(trackers, and(eq(trackers.userId, nights.userId), eq(trackers.id, nights.trackerId)))
     .innerJoin(leaders, itsLeader)
     .where(eq(nights.userId, userId))
-    .orderBy(asc(nights.localDate), ...mainFirst)
+    .orderBy(asc(nights.localDate), ...mainFirst('sleep'))
   return spreadsheetText([
     NIGHT_FILE_COLUMNS,
     ...rows.map(({ night, tracker }) => [

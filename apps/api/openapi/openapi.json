@@ -53,6 +53,10 @@
       "description": "Nights measured by straps and watches (sleep, resting heart rate, its variability, breathing), and the trackers that send them"
     },
     {
+      "name": "signals",
+      "description": "Steps and the pulse through the day and in a workout, put together from all the trackers that measured them"
+    },
+    {
       "name": "mind",
       "description": "The journal"
     },
@@ -3431,7 +3435,7 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
           },
           "name": {
             "type": "string",
@@ -3557,7 +3561,7 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
           },
           "name": {
             "type": "string",
@@ -3592,6 +3596,30 @@
             "type": "boolean",
             "description": "Its night counts on a day measured by several trackers. Always one of them"
           },
+          "measures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sleep",
+                "steps",
+                "heart"
+              ]
+            },
+            "description": "What it has measured here so far"
+          },
+          "mainFor": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sleep",
+                "steps",
+                "heart"
+              ]
+            },
+            "description": "What it is the main one for, among those that measure it. `main` says the same about sleep"
+          },
           "joinedTo": {
             "type": [
               "string",
@@ -3609,6 +3637,8 @@
           "lastNight",
           "syncedAt",
           "main",
+          "measures",
+          "mainFor",
           "joinedTo"
         ]
       },
@@ -3634,7 +3664,17 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+          },
+          "signal": {
+            "type": "string",
+            "enum": [
+              "sleep",
+              "steps",
+              "heart"
+            ],
+            "default": "sleep",
+            "description": "What it is to be the main one for. Left out, it is sleep"
           }
         },
         "required": [
@@ -3663,11 +3703,412 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
           }
         },
         "required": [
           "id"
+        ]
+      },
+      "StepList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepDay"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "StepDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "total": {
+            "type": "integer",
+            "description": "The steps of the day, each hour from one tracker. Never a sum of what several counted"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "trackers": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            },
+            "description": "Which tracker counted each hour"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepSource"
+            },
+            "description": "What each tracker counted by itself, the main one first"
+          }
+        },
+        "required": [
+          "date",
+          "total",
+          "steps",
+          "trackers",
+          "sources"
+        ]
+      },
+      "StepSource": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tracker",
+          "total"
+        ]
+      },
+      "SignalsSaved": {
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "integer",
+            "description": "Days that were new or different"
+          }
+        },
+        "required": [
+          "saved"
+        ]
+      },
+      "StepsInput": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerInput"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepDayInput"
+            },
+            "maxItems": 31
+          }
+        },
+        "required": [
+          "tracker",
+          "days"
+        ]
+      },
+      "StepDayInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A day by the calendar of the person, from midnight"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 15000
+            },
+            "description": "Steps in each hour on the clock of the person. null: not measured. An hour that came twice, when the clocks went back, is one"
+          },
+          "wornMin": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 60
+            },
+            "description": "Minutes the device was on the body in each hour. null: it cannot tell"
+          }
+        },
+        "required": [
+          "date",
+          "steps",
+          "wornMin"
+        ]
+      },
+      "HeartInput": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerInput"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeartDayInput"
+            },
+            "maxItems": 31
+          }
+        },
+        "required": [
+          "tracker",
+          "days"
+        ]
+      },
+      "HeartDayInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A day by the calendar of the person, from midnight"
+          },
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 25,
+              "maximum": 230
+            },
+            "description": "The mean pulse in every 5 minutes, beats a minute. null: not measured"
+          },
+          "stillBeats": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 25,
+              "maximum": 230
+            },
+            "description": "The same, only where the body was still the whole time. null also when the device cannot tell"
+          },
+          "hrv": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 400
+            },
+            "description": "RMSSD in milliseconds where the body was still"
+          }
+        },
+        "required": [
+          "date",
+          "beats",
+          "stillBeats",
+          "hrv"
+        ]
+      },
+      "HeartDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "trackers": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            },
+            "description": "Which tracker measured each piece"
+          },
+          "average": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "highest": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PulseRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Between which values the pulse of this person mostly is when they are awake and still. null: not known yet"
+          },
+          "usualDays": {
+            "type": "integer",
+            "description": "From how many days of the last four weeks that is known"
+          },
+          "aroused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArousedStretch"
+            },
+            "description": "When the pulse was above and its variability below the usual although the body was still, in minutes since midnight"
+          }
+        },
+        "required": [
+          "date",
+          "beats",
+          "trackers",
+          "average",
+          "highest",
+          "usual",
+          "usualDays",
+          "aroused"
+        ]
+      },
+      "PulseRange": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
+      "ArousedStretch": {
+        "type": "object",
+        "properties": {
+          "fromMin": {
+            "type": "integer"
+          },
+          "toMin": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fromMin",
+          "toMin"
+        ]
+      },
+      "WorkoutHeart": {
+        "type": "object",
+        "properties": {
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "everySec": {
+            "type": "integer"
+          },
+          "average": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "highest": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trackers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            },
+            "description": "Whose values these are, the main one first"
+          }
+        },
+        "required": [
+          "beats",
+          "everySec",
+          "average",
+          "highest",
+          "trackers"
+        ]
+      },
+      "WorkoutHeartInput": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerInput"
+          },
+          "startedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "The moment the first value begins at"
+          },
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 25,
+              "maximum": 230
+            },
+            "minItems": 1,
+            "maxItems": 17280,
+            "description": "The mean pulse in every 5 seconds. null: not measured"
+          }
+        },
+        "required": [
+          "tracker",
+          "startedAt",
+          "beats"
         ]
       },
       "JournalEntryList": {
@@ -10822,7 +11263,7 @@
           }
         ],
         "operationId": "listTrackers",
-        "summary": "What measures the nights of the person, the main tracker first",
+        "summary": "What measures the person, the main tracker for sleep first",
         "responses": {
           "200": {
             "description": "The trackers",
@@ -10964,10 +11405,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
             },
             "required": true,
-            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else",
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else",
             "name": "id",
             "in": "path"
           }
@@ -11040,7 +11481,8 @@
           }
         ],
         "operationId": "chooseTracker",
-        "summary": "Say which tracker counts on a day measured by several",
+        "summary": "Say which tracker counts where several measured the same",
+        "description": "For sleep, steps and the pulse apart. Where the main one measured nothing, the next one fills in.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11126,10 +11568,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
             },
             "required": true,
-            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else",
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else",
             "name": "id",
             "in": "path"
           }
@@ -11212,16 +11654,16 @@
           }
         ],
         "operationId": "removeTracker",
-        "summary": "Remove a tracker with its nights and its key, and leave those joined to it; answers the same whether or not there was one",
+        "summary": "Remove a tracker with all it measured and its key, and leave those joined to it; answers the same whether or not there was one",
         "parameters": [
           {
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
-              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
             },
             "required": true,
-            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else",
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else",
             "name": "id",
             "in": "path"
           }
@@ -11239,6 +11681,464 @@
           },
           "401": {
             "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/steps": {
+      "get": {
+        "tags": [
+          "signals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listSteps",
+        "summary": "The steps of every day between two that has any, in order of day",
+        "description": "Each hour is from one tracker: the main one, or the next where that one was not worn. What several counted is never added up.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days with steps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "signals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "syncSteps",
+        "summary": "Send the steps one tracker counted",
+        "description": "Sent again they change nothing. An hour left out stays as it was, and so does one the tracker was worn for longer when it counted it before.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many days changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalsSaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/heart": {
+      "put": {
+        "tags": [
+          "signals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "syncHeart",
+        "summary": "Send the pulse one tracker measured through the day",
+        "description": "Sent again it changes nothing. A piece of the day left out stays as it was.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many days changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalsSaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/heart/{date}": {
+      "get": {
+        "tags": [
+          "signals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getHeart",
+        "summary": "The pulse of one day, what is usual for the person, and when the body was stirred up",
+        "description": "A day without any measurement is answered the same way, with nothing in it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartDay"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workouts/{id}/heart": {
+      "get": {
+        "tags": [
+          "signals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getWorkoutHeart",
+        "summary": "The pulse through a workout, from its beginning to its end",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pulse, empty when nothing measured it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutHeart"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "signals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putWorkoutHeart",
+        "summary": "Send the pulse one tracker measured through a workout",
+        "description": "Sent again it changes nothing. What is left out stays as it was.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutHeartInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The pulse as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutHeart"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workout",
             "content": {
               "application/problem+json": {
                 "schema": {

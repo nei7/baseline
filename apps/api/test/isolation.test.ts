@@ -267,6 +267,44 @@ describe('nights and the trackers they come from', () => {
   })
 })
 
+describe('steps and the pulse', () => {
+  const DAY = '2026-06-10'
+  const from = (value: number, length: number) => Array.from({ length }, () => value)
+
+  it('belong to the one whose body it was', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const workout = newId()
+    const body = { date: DAY, name: 'Trening', startedAt: `${DAY}T16:00:00.000Z`, finishedAt: `${DAY}T17:00:00.000Z`, programId: null, programDayId: null, bodyweightKg: null, note: null, rev: 1, exercises: [] }
+    expect((await as(a).put(`/api/v1/workouts/${workout}`, body)).status).toBe(200)
+
+    const steps = { tracker: EDGE, days: [{ date: DAY, steps: from(100, 24), wornMin: from(60, 24) }] }
+    const heart = { tracker: EDGE, days: [{ date: DAY, beats: from(60, 288), stillBeats: from(60, 288), hrv: from(50, 288) }] }
+    const inWorkout = { tracker: EDGE, startedAt: body.startedAt, beats: from(120, 12) }
+    expect((await as(a).put('/api/v1/steps', steps)).status).toBe(200)
+    expect((await as(a).put('/api/v1/heart', heart)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/workouts/${workout}/heart`, inWorkout)).status).toBe(200)
+
+    const stepsOf = async (who: Person) => ((await (await as(who).get(`/api/v1/steps?from=${DAY}&to=${DAY}`)).json()) as { items: { total: number }[] }).items.map(({ total }) => total)
+    const pulseOf = async (who: Person) => ((await (await as(who).get(`/api/v1/heart/${DAY}`)).json()) as { average: number | null }).average
+    // B sees none of it and cannot add to the workout of A.
+    expect([await stepsOf(b), await pulseOf(b), await trackersOf(b)]).toEqual([[], null, []])
+    expect((await as(b).get(`/api/v1/workouts/${workout}/heart`)).status).toBe(404)
+    expect((await as(b).put(`/api/v1/workouts/${workout}/heart`, inWorkout)).status).toBe(404)
+    expect(await trackersOf(b)).toEqual([])
+
+    // The same strap on the wrist of B is another tracker: its days, its choice and its end are not those of A.
+    await as(b).put('/api/v1/steps', { ...steps, days: [{ ...steps.days[0], steps: from(10, 24) }] })
+    await as(b).put('/api/v1/heart', { ...heart, days: [{ ...heart.days[0], beats: from(80, 288) }] })
+    expect([await stepsOf(a), await pulseOf(a), await stepsOf(b), await pulseOf(b)]).toEqual([[2400], 60, [240], 80])
+    await as(b).delete(`/api/v1/trackers/${EDGE.id}`)
+    expect([await stepsOf(a), await pulseOf(a), await stepsOf(b), await pulseOf(b)]).toEqual([[2400], 60, [], null])
+    expect(await (await as(a).get(`/api/v1/workouts/${workout}/heart`)).json()).toMatchObject({ average: 120, trackers: [EDGE.id] })
+
+    for (const path of [`/api/v1/steps?from=${DAY}&to=${DAY}`, `/api/v1/heart/${DAY}`, `/api/v1/workouts/${workout}/heart`]) expect((await as(null).get(path)).status).toBe(401)
+  })
+})
+
 describe('the journal', () => {
   const DAY = '2026-06-10'
 
