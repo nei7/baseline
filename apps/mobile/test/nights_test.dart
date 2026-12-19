@@ -495,7 +495,7 @@ void main() {
       test('all go to the server, and the person says which counts', () async {
         expect(store().trackers.map((tracker) => (tracker.name, tracker.main, tracker.nights)), [('Edge', true, 3), ('Zegarek', false, 2)]);
         expect(store().nights.map((night) => night.tracker), [_edge, _edge, _edge]);
-        await store().choose(store().trackers.last);
+        await store().choose(store().trackers.last, Signal.sleep);
         expect(store().trackers.map((tracker) => tracker.name), ['Zegarek', 'Edge']);
         expect(store().nights.map((night) => night.tracker), [_edge, _watch, _watch]);
 

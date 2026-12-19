@@ -1,10 +1,16 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/nights.dart';
+import '../domain/signals.dart';
+
+/// What can be read apart from the rest: the person switches each on by itself, and Android asks about each.
+enum HealthKind { sleep, steps, heart }
 
 /// Health Connect, the store of health data inside Android, where the apps of straps and watches
-/// write down nights. Baseline only reads from it, and only when the person switched that on here
+/// write down nights, steps and the pulse, and the phone its own steps. Baseline only reads from it, and only when the person switched that on here
 /// and allowed it in Android.
 abstract interface class HealthStore {
   /// [onHour] is called about every hour once [syncHourly] is on, while the app is open, on the
@@ -14,12 +20,12 @@ abstract interface class HealthStore {
   /// Whether the phone has it as a part of Android: from version 14 on.
   Future<bool> available();
 
-  /// Whether Android lets the app read sleep. The rest (heart rate, breathing) may be refused: a
-  /// night is then shown without it.
-  Future<bool> allowed();
+  /// Whether Android lets the app read it. What comes along with sleep (resting heart rate,
+  /// breathing) may be refused: a night is then shown without it.
+  Future<bool> allowed([HealthKind kind = HealthKind.sleep]);
 
   /// Asks the person, through Android. False when they said no, now or before.
-  Future<bool> ask();
+  Future<bool> ask([HealthKind kind = HealthKind.sleep]);
 
   /// Whether Android also lets the app read while it is closed: the person decides about that
   /// separately. null when this Android cannot do it.
@@ -41,6 +47,9 @@ abstract interface class HealthStore {
 
   /// What was written down between two moments, by any app. Throws a [PlatformException] when Android fails to read it.
   Future<HealthRecords> read(DateTime from, DateTime to);
+
+  /// The same about steps and the pulse, each from its own moment, or not at all.
+  Future<SignalRecords> signals({required DateTime to, DateTime? stepsFrom, DateTime? heartFrom});
 }
 
 /// HealthReader.kt
@@ -59,14 +68,14 @@ class PhoneHealth implements HealthStore {
     return _channel.invokeMethod<void>('ready');
   }
 
-  Future<bool> _yes(String question) async => await _channel.invokeMethod<bool>(question) ?? false;
+  Future<bool> _yes(String question, [String? about]) async => await _channel.invokeMethod<bool>(question, about) ?? false;
 
   @override
   Future<bool> available() => _yes('available');
   @override
-  Future<bool> allowed() => _yes('allowed');
+  Future<bool> allowed([HealthKind kind = HealthKind.sleep]) => _yes('allowed', kind.name);
   @override
-  Future<bool> ask() => _yes('ask');
+  Future<bool> ask([HealthKind kind = HealthKind.sleep]) => _yes('ask', kind.name);
   @override
   Future<bool?> allowedWhileClosed() => _channel.invokeMethod<bool>('allowedWhileClosed');
   @override
@@ -105,6 +114,26 @@ class PhoneHealth implements HealthStore {
     );
   }
 
+  @override
+  Future<SignalRecords> signals({required DateTime to, DateTime? stepsFrom, DateTime? heartFrom}) async {
+    final found = (await _channel.invokeMapMethod<String, Object?>('signals', {
+      'to': to.millisecondsSinceEpoch,
+      'stepsFrom': stepsFrom?.millisecondsSinceEpoch,
+      'heartFrom': heartFrom?.millisecondsSinceEpoch,
+    }))!;
+    return SignalRecords(
+      steps: [
+        for (final item in _items(found['steps']))
+          (source: item['source']! as String, start: item['start']! as int, end: item['end']! as int, count: item['count']! as int),
+      ],
+      heart: {
+        for (final MapEntry(:key, :value) in (found['heart']! as Map).entries)
+          if (value case {'at': final Int64List at, 'beats': final Int64List beats}) key as String: (at: at, beats: beats),
+      },
+      apps: (found['apps']! as Map).cast<String, String>(),
+    );
+  }
+
   static Iterable<Map<Object?, Object?>> _items(Object? list) => (list! as List).cast<Map<Object?, Object?>>();
   static DateTime _moment(Object? millis) => DateTime.fromMillisecondsSinceEpoch(millis! as int, isUtc: true);
   static Duration _offset(Object? seconds) => Duration(seconds: seconds! as int);
@@ -121,9 +150,9 @@ class NoHealth implements HealthStore {
   @override
   Future<bool> available() async => false;
   @override
-  Future<bool> allowed() async => false;
+  Future<bool> allowed([HealthKind kind = HealthKind.sleep]) async => false;
   @override
-  Future<bool> ask() async => false;
+  Future<bool> ask([HealthKind kind = HealthKind.sleep]) async => false;
   @override
   Future<bool?> allowedWhileClosed() async => null;
   @override
@@ -136,6 +165,8 @@ class NoHealth implements HealthStore {
   Future<void> openSettings() async {}
   @override
   Future<HealthRecords> read(DateTime from, DateTime to) async => const HealthRecords();
+  @override
+  Future<SignalRecords> signals({required DateTime to, DateTime? stepsFrom, DateTime? heartFrom}) async => const SignalRecords();
 }
 
 final healthProvider = Provider<HealthStore>((ref) => const NoHealth());

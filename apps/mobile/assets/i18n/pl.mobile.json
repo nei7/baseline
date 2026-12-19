@@ -157,6 +157,9 @@
     "settings": "Otwórz",
     "unreadable": "Nie udało się odczytać nocy z tego telefonu"
   },
+  "signals": {
+    "phone": "Telefon"
+  },
   "nights": {
     "emptyBody": "Połącz opaskę WHOOP 5.0 albo włącz czytanie nocy z innych opasek. Jedno i drugie jest w ustawieniach.",
     "period": "Z jakiego czasu",

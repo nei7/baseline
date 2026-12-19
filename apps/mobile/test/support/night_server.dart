@@ -29,6 +29,15 @@ class NightServer {
   final List<NightsInput> got = [];
   final List<Json> checkins = [];
 
+  /// Steps and the pulse it was sent, each time, the workouts it knows, and the pulse of those.
+  final List<StepsInput> steps = [];
+  final List<HeartInput> hearts = [];
+  final List<WorkoutSummary> workouts = [];
+  final List<(String, WorkoutHeartInput)> workoutHearts = [];
+
+  /// What it answers about steps.
+  List<StepDay> counted = const [];
+
   /// A tracker whose nights it does not take.
   String? refuses;
 
@@ -67,6 +76,8 @@ class NightServer {
           lastNight: nights[id]!.keys.lastOrNull,
           syncedAt: at,
           main: index == 0,
+          measures: [if (nights[id]!.isNotEmpty) Signal.sleep],
+          mainFor: [if (index == 0) Signal.sleep],
           joinedTo: joined[id],
         ).toJson(),
     ],
@@ -125,6 +136,23 @@ class NightServer {
     'PUT /api/v1/checkins/*': (http.Request request) {
       checkins.add(jsonDecode(request.body) as Json);
       return <String, Object?>{};
+    },
+    'PUT /api/v1/steps': (http.Request request) {
+      steps.add(StepsInput.fromJson(jsonDecode(request.body) as Json));
+      return {'saved': steps.last.days.length};
+    },
+    'GET /api/v1/steps': (http.Request _) => StepList(items: counted).toJson(),
+    'PUT /api/v1/heart': (http.Request request) {
+      hearts.add(HeartInput.fromJson(jsonDecode(request.body) as Json));
+      return {'saved': hearts.last.days.length};
+    },
+    'GET /api/v1/workouts': (http.Request request) {
+      final {'from': from, 'to': to} = request.url.queryParameters;
+      return WorkoutList(items: [...workouts.where((workout) => workout.date >= from && workout.date <= to)]).toJson();
+    },
+    'PUT /api/v1/workouts/*': (http.Request request) {
+      workoutHearts.add((request.url.pathSegments[3], WorkoutHeartInput.fromJson(jsonDecode(request.body) as Json)));
+      return const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: []).toJson();
     },
     'GET /api/v1/journal': {'items': <Object>[]},
     'GET /api/v1/checkins': {'items': <Object>[]},

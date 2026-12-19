@@ -10,6 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
 import '../domain/content.dart';
+import '../domain/dates.dart';
+import '../domain/ids.dart';
+import '../domain/signals.dart';
 import '../offline/local_db.dart';
 import '../offline/outbox.dart';
 import 'session.dart';
@@ -52,6 +55,17 @@ class DeviceSettings extends Store {
   bool health = false;
   Set<String> healthLeftOut = const {};
 
+  /// Whether it reads steps and the pulse there. Like nights, each is off until asked for.
+  bool healthSteps = false;
+  bool healthHeart = false;
+
+  /// The trackers whose steps or pulse this phone reads there, and those among them it leaves out.
+  Set<String> readHere = const {};
+  Set<String> signalsLeftOut = const {};
+
+  /// The last day up to which the pulse was read there and sent.
+  LocalDate? heartReadTo;
+
   /// What measures the nights of the person, by id and the main one first, as the server last said:
   /// without a connection it tells which night of a day counts.
   List<String> trackers = const [];
@@ -62,6 +76,11 @@ class DeviceSettings extends Store {
     now = await _db.read('now', (json) => json! as bool) ?? now;
     health = await _db.read('health', (json) => json! as bool) ?? health;
     healthLeftOut = await _db.read('healthLeftOut', (json) => {...(json! as List).cast<String>()}) ?? healthLeftOut;
+    healthSteps = await _db.read('healthSteps', (json) => json! as bool) ?? healthSteps;
+    healthHeart = await _db.read('healthHeart', (json) => json! as bool) ?? healthHeart;
+    readHere = await _db.read('readHere', (json) => {...(json! as List).cast<String>()}) ?? readHere;
+    signalsLeftOut = await _db.read('signalsLeftOut', (json) => {...(json! as List).cast<String>()}) ?? signalsLeftOut;
+    heartReadTo = await _db.read('heartReadTo', (json) => json! as LocalDate);
     trackers = await _db.read('trackers', (json) => [...(json! as List).cast<String>()]) ?? trackers;
   }
 
@@ -97,6 +116,51 @@ class DeviceSettings extends Store {
     healthLeftOut = apps;
     changed();
     await _db.write('healthLeftOut', [...apps]);
+  }
+
+  Future<void> setHealthSteps({required bool on}) async {
+    healthSteps = on;
+    changed();
+    await _db.write('healthSteps', on);
+    if (!on && !healthHeart) await setSignalsLeftOut(const {});
+  }
+
+  Future<void> setHealthHeart({required bool on}) async {
+    healthHeart = on;
+    changed();
+    await _db.write('healthHeart', on);
+    if (on) return;
+    // Switched on again, it reads all the days there are once more.
+    heartReadTo = null;
+    await _db.forget('heartReadTo');
+    if (!healthSteps) await setSignalsLeftOut(const {});
+  }
+
+  Future<void> setSignalsLeftOut(Set<String> ids) async {
+    signalsLeftOut = ids;
+    changed();
+    await _db.write('signalsLeftOut', [...ids]);
+  }
+
+  Future<void> setReadHere(Set<String> ids) async {
+    if (setEquals(ids, readHere)) return;
+    readHere = ids;
+    changed();
+    await _db.write('readHere', [...ids]);
+  }
+
+  Future<void> setHeartReadTo(LocalDate day) async {
+    heartReadTo = day;
+    await _db.write('heartReadTo', day);
+  }
+
+  /// What the steps this phone counts are known by. It is made up once, and says nothing about the phone.
+  Future<String> phoneTracker() async {
+    final known = await _db.read('phoneTracker', (json) => json! as String);
+    if (known != null) return known;
+    final made = '$phoneStepsPrefix${newId().split('-').last}';
+    await _db.write('phoneTracker', made);
+    return made;
   }
 
   Future<void> setTrackers(List<String> ids) async {

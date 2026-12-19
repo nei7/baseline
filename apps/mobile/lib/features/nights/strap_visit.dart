@@ -12,6 +12,8 @@ import 'strap_talk.dart';
 /// [meet] is the address of one to be paired with, which takes the person: Android asks them.
 /// [until] says when there is no more time; the rest then waits in the strap. [onNews] is called
 /// when the strap or its nights have changed, and [onKept] with the moment up to which the seconds go.
+/// [over] is a talk that is open already, because the pulse is being listened to: a strap has only one
+/// at a time. It is not closed here.
 Future<void> visitStrap(
   StrapRadio radio,
   StrapDiary diary, {
@@ -20,13 +22,14 @@ Future<void> visitStrap(
   Future<void> Function()? onNews,
   void Function(DateTime upTo)? onKept,
   void Function(StrapTalk talk)? onOpen,
+  StrapTalk? over,
   StrapPace pace = const StrapPace(),
 }) async {
   final before = await diary.strap();
   final address = meet ?? before?.address;
   if (address == null) return;
   if (!await radio.allowed()) throw const StrapProblem(StrapTrouble.denied);
-  final talk = await StrapTalk.open(radio, address, mayPair: meet != null, pace: pace);
+  final talk = over ?? await StrapTalk.open(radio, address, mayPair: meet != null, pace: pace);
   onOpen?.call(talk);
   try {
     final facts = await talk.facts();
@@ -63,7 +66,7 @@ Future<void> visitStrap(
       await onNews?.call();
     }
   } finally {
-    await talk.close();
+    if (over == null) await talk.close();
   }
 }
 
