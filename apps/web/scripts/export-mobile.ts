@@ -333,13 +333,22 @@ for (const metric of NIGHT_METRICS) {
   }
 }
 
+for (const [days, step] of [[0, 1], [1, 1], [40, 1], [shared.WEEKS_FROM_DAYS, 1], [shared.WEEKS_FROM_DAYS + 1, 1], [400, 1], [400, 3], [400, 30]] as const) {
+  // Two trackers, the second one from somewhere in the middle, and here and there a night without the number.
+  const second = int(0, days)
+  const nights = times(Math.ceil(days / step), index => ({ date: shared.addDays(TODAY, index * step - days), tracker: index * step < second || chance(0.2) ? 'edge' : 'another', value: orNull(0.1, () => decimal(40, 90, 1)) }))
+  ask('nightLines', shared.nightLines, nights)
+  ask('weeklyMeans', shared.weeklyMeans, nights.flatMap(({ date, value }) => (value === null ? [] : [{ date, value }])).reverse())
+}
+
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
   result: {
     PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
     TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
-    NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE
+    NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
+    SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT
   }
 }]
 

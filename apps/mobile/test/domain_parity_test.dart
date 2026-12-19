@@ -38,6 +38,11 @@ PerformedSet performed(Json json) => PerformedSet(
   completed: json['completed'] as bool,
 );
 DoneSession session(Json json) => DoneSession(workoutId: json['workoutId'] as String, date: json['date'] as String, sets: list(json['sets'], performed));
+DayValue dayValue(Json json) => (date: json['date'] as String, value: number(json['value'])!);
+List<Json> dayValues(List<DayValue> points) => [
+  for (final (:date, :value) in points) {'date': date, 'value': value},
+];
+NightValue nightNumber(Json json) => (date: json['date'] as String, tracker: json['tracker'] as String, value: number(json['value']));
 UsualRange usual(Object? value) => (low: number((value! as Json)['low'])!, high: number((value as Json)['high'])!);
 Json least((double, double) range) => {'min': range.$1, 'max': range.$2};
 Json suggestion(Suggestion value) => {'weightKg': value.weightKg, 'reps': value.reps, 'reason': value.reason.wire};
@@ -261,12 +266,18 @@ void main() {
     'sleepHoursOf': (a) => sleepHoursOf(a[0] as int),
     'usualRange': (a) {
       final night = a[1] as Json;
-      final range = usualRange(
-        list(a[0], (json) => (date: json['date'] as String, tracker: json['tracker'] as String, value: number(json['value']))),
-        date: night['date'] as String,
-        tracker: night['tracker'] as String,
-      );
+      final range = usualRange(list(a[0], nightNumber), date: night['date'] as String, tracker: night['tracker'] as String);
       return range == null ? null : {'low': range.low, 'high': range.high};
+    },
+    'weeklyMeans': (a) => dayValues(weeklyMeans(list(a[0], dayValue))),
+    'nightLines': (a) {
+      final (:weekly, :lines) = nightLines(list(a[0], nightNumber));
+      return {
+        'weekly': weekly,
+        'lines': [
+          for (final (:tracker, :points) in lines) {'tracker': tracker, 'points': dayValues(points)},
+        ],
+      };
     },
     'nightText': (a) => nightText(NightMetric.values.byName(a[0] as String), number(a[1])!),
     'usualText': (a) => usualText(NightMetric.values.byName(a[0] as String), usual(a[1])),
@@ -291,6 +302,10 @@ void main() {
       'USUAL_WINDOW_DAYS': usualWindowDays,
       'USUAL_MIN_NIGHTS': usualMinNights,
       'COUNTED_HERE': countedHerePrefix,
+      'SHORTEST_NIGHT_MIN': shortestNightMin,
+      'WEEKS_FROM_DAYS': weeksFromDays,
+      'WEEK_MIN_NIGHTS': weekMinNights,
+      'WHOOP_EXPORT': whoopExport,
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

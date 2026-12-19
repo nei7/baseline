@@ -17,6 +17,9 @@ const (double, double) breathsRange = (4, 60);
 /// A night is never longer than this, in minutes.
 const maxNightMinutes = 24 * 60;
 
+/// Less than this from falling asleep to waking up is a nap, and naps are not nights.
+const shortestNightMin = 3 * 60;
+
 /// The nights a usual range is worked out from: those of the last four weeks, and at least this many.
 const usualWindowDays = 28;
 const usualMinNights = 10;
@@ -25,6 +28,10 @@ const usualMinNights = 10;
 /// of such trackers begin with this, so that a screen can say whose work the numbers are.
 const countedHerePrefix = 'baseline.strap.';
 bool countedHere(String tracker) => tracker.startsWith(countedHerePrefix);
+
+/// What the nights from a copy of their data a person got from WHOOP are kept under. Such a file is
+/// read only in the browser (packages/shared/src/domain/whoop-export.ts).
+const whoopExport = 'whoop.export';
 
 /// Sleep in hours with one decimal place, the way it is shown and typed in the check-in.
 double sleepHoursOf(int asleepMin) => jsRound(asleepMin / 6) / 10;
@@ -53,6 +60,51 @@ UsualRange? usualRange(Iterable<NightValue> nights, {required LocalDate date, re
       if (night.tracker == tracker && night.date >= from && night.date < date) ?night.value,
   ]..sort();
   return values.length < usualMinNights ? null : (low: quantile(values, 0.1), high: quantile(values, 0.9));
+}
+
+/// A chart of more days than this shows weeks: that many single nights are only a tangle.
+const weeksFromDays = 120;
+
+/// A week with fewer nights than this has no mean: one short night would pass for a short week.
+const weekMinNights = 3;
+
+/// The mean of each week, on its Monday, from the values of single days in any order.
+List<DayValue> weeklyMeans(Iterable<DayValue> days) {
+  final weeks = <LocalDate, List<double>>{};
+  for (final (:date, :value) in days) {
+    (weeks[startOfIsoWeek(date)] ??= []).add(value);
+  }
+  return [
+    for (final monday in weeks.keys.toList()..sort())
+      if (weeks[monday]! case final values when values.length >= weekMinNights)
+        (date: monday, value: values.reduce((sum, value) => sum + value) / values.length),
+  ];
+}
+
+/// [weekly]: a point is the mean of the week that begins on its day, and not one night.
+typedef NightLines = ({bool weekly, List<({String tracker, List<DayValue> points})> lines});
+
+/// The lines of a chart of one number of the nights, oldest first. Each tracker has its own: every
+/// device measures in its own way, and in a single line a new strap would pass for a change in the person.
+NightLines nightLines(Iterable<NightValue> nights) {
+  final byTracker = <String, List<DayValue>>{};
+  for (final (:date, :tracker, :value) in nights) {
+    if (value != null) (byTracker[tracker] ??= []).add((date: date, value: value));
+  }
+  final lines = [for (final MapEntry(key: tracker, value: points) in byTracker.entries) (tracker: tracker, points: points)];
+  final days = [
+    for (final line in lines)
+      for (final point in line.points) point.date,
+  ]..sort();
+  if (days.isEmpty || diffDays(days.first, days.last) <= weeksFromDays) return (weekly: false, lines: lines);
+
+  final weeks = [
+    for (final (:tracker, :points) in lines)
+      if (weeklyMeans(points) case final means when means.isNotEmpty) (tracker: tracker, points: means),
+  ];
+  // Nights so far apart that hardly any week has a mean are few enough to be shown one by one.
+  final count = weeks.fold(0, (sum, line) => sum + line.points.length);
+  return count < 2 ? (weekly: false, lines: lines) : (weekly: true, lines: weeks);
 }
 
 /// What is shown of a night, in this order.
@@ -144,9 +196,6 @@ class HealthRecords {
 /// Somebody who got up for less than this and went back to sleep still has one night.
 const _longestBreak = Duration(hours: 2);
 
-/// Less than this from falling asleep to waking up is a nap, and naps are not nights.
-const _shortestNight = Duration(hours: 3);
-
 const _asleep = {SleepStage.sleeping, SleepStage.light, SleepStage.deep, SleepStage.rem, SleepStage.unknown};
 
 LocalDate _dayOf(DateTime moment, Duration offset) => dateOf(moment.toUtc().add(offset));
@@ -175,7 +224,7 @@ Map<LocalDate, NightInput> nightsFrom(HealthRecords records, String source) {
   final nights = <LocalDate, (Duration, NightInput)>{};
   for (final sleep in sleeps) {
     final length = sleep.last.end.difference(sleep.first.start);
-    if (length < _shortestNight || length > const Duration(minutes: maxNightMinutes)) continue;
+    if (length < const Duration(minutes: shortestNightMin) || length > const Duration(minutes: maxNightMinutes)) continue;
     final date = _dayOf(sleep.last.end, sleep.last.offset);
     if (nights[date] case (final longer, _)? when longer >= length) continue;
     final night = _nightOf(sleep, date, records, source);

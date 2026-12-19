@@ -621,7 +621,8 @@
     "summary": "{label}, od {from} do {to}",
     "showTable": "Pokaż jako tabelę",
     "hideTable": "Ukryj tabelę",
-    "date": "Dzień"
+    "date": "Dzień",
+    "week": "Tydzień od {date}"
   },
   "nutrition": {
     "title": "Jedzenie",
@@ -1304,10 +1305,20 @@
       "rem": "REM",
       "light": "Lekki"
     },
-    "weeks": "Ostatnie tygodnie",
+    "goTo": "Przejdź do dnia",
+    "many": "Noce na wykresie",
+    "periods": {
+      "months": "2 miesiące",
+      "year": "Rok",
+      "all": "Wszystkie"
+    },
+    "periodFailed": "Nie udało się wczytać starszych nocy",
+    "weekly": "Każdy punkt to średnia z jednego tygodnia.",
+    "severalLines": "Każde urządzenie ma swoją linię, bo każde mierzy trochę inaczej.",
     "chartEmpty": "Wykres pojawi się po dwóch nocach.",
+    "download": "Pobierz wszystkie noce (CSV)",
     "emptyTitle": "Nie ma tu jeszcze żadnej nocy",
-    "emptyBody": "Baseline na Androidzie sam czyta opaskę WHOOP 5.0 przez Bluetooth, a noce z innych opasek z ich aplikacji. Włącz to w telefonie, w Ustawieniach. Wszystko inne podłączysz kluczem, tutaj w Ustawieniach.",
+    "emptyBody": "Baseline na Androidzie sam czyta opaskę WHOOP 5.0 przez Bluetooth, a noce z innych opasek z ich aplikacji. Włącz to w telefonie, w Ustawieniach. Tutaj w Ustawieniach wczytasz kopię danych z WHOOP, a wszystko inne podłączysz kluczem.",
     "evidence": {
       "title": "Na ile ufać tym liczbom",
       "sleep": "W badaniach zdrowych dorosłych takie urządzenia dobrze wykrywały sen, a gorzej to, że ktoś leży i nie śpi.",
@@ -1356,9 +1367,25 @@
       "title": "Usunąć „{name}”?",
       "lead": "Znikną też wszystkie noce z tego urządzenia, a jego klucz przestanie działać.",
       "leadPhone": "Znikną też wszystkie noce z tego urządzenia. Jeśli telefon nadal je czyta, wyśle je ponownie. Wtedy usuń je w telefonie, w Ustawieniach.",
+      "leadFile": "Znikną też wszystkie noce z tego pliku. Możesz go potem wczytać ponownie.",
       "submit": "Usuń",
       "done": "Usunięto"
     }
+  },
+  "whoopImport": {
+    "title": "Noce z kopii danych WHOOP",
+    "lead": "WHOOP daje kopię Twoich danych z całego czasu. W jego aplikacji wybierz „Data Export”, a link do pliku przyjdzie mailem. Baseline wczyta z niego noce.",
+    "choose": "Wczytaj plik",
+    "unknown": "To nie wygląda na kopię danych z WHOOP. Wybierz plik zip, do którego prowadzi mail od WHOOP, albo tabelę sleeps.csv z jego środka.",
+    "none": "W tym pliku nie ma żadnej nocy.",
+    "check": "Wczytać te noce?",
+    "found": "{n} noc, od {from} do {to} | {n} noce, od {from} do {to} | {n} nocy, od {from} do {to}",
+    "what": "Plik czyta Twoja przeglądarka. Na Twój serwer trafi z niego tylko sen: godziny, fazy, tętno spoczynkowe, HRV i oddechy. Regeneracja, treningi i dziennik zostaną w pliku.",
+    "naps": "Pomijamy drzemki krótsze niż 3 godziny i drugi sen tego samego dnia: {n}.",
+    "unreadable": "Wiersze, których nie udało się odczytać: {n}.",
+    "save": "Wczytaj noce",
+    "saved": "Noce wczytane",
+    "tracker": "WHOOP (z pliku)"
   },
   "moment": {
     "today": "dziś o {time}",

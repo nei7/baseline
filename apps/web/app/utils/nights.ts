@@ -1,4 +1,4 @@
-import { type Night, type UsualRange, usualRange } from '@baseline/shared'
+import { type LocalDate, MAX_NIGHTS_AT_ONCE, type Night, type NightInput, type UsualRange, addDays, usualRange } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { formatMinutes } from './plan'
 
@@ -34,4 +34,19 @@ export function usualText(metric: NightMetric, range: UsualRange): string {
   return low === high ? unbroken(low) : text
 }
 
+/** For a date in words: the year is said only when it is not this one. */
+export const yearSaid = (date: LocalDate, today: LocalDate): 'numeric' | undefined => (date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric')
+
 const unbroken = (text: string): string => text.replaceAll(' ', '\u00A0')
+
+/**
+ * The nights of a file, oldest first, in pieces the server takes at once. Each piece also says it has
+ * all there is since the one before it: what an older copy had on those days, and this one has not, goes.
+ */
+export function inPieces(nights: readonly NightInput[]): { nights: NightInput[], complete: { from: LocalDate, to: LocalDate } }[] {
+  return Array.from({ length: Math.ceil(nights.length / MAX_NIGHTS_AT_ONCE) }, (_, index) => {
+    const start = index * MAX_NIGHTS_AT_ONCE
+    const piece = nights.slice(start, start + MAX_NIGHTS_AT_ONCE)
+    return { nights: piece, complete: { from: index === 0 ? piece[0]!.date : addDays(nights[start - 1]!.date, 1), to: piece.at(-1)!.date } }
+  })
+}

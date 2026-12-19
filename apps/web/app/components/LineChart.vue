@@ -14,6 +14,8 @@ export interface ChartSeries {
   mark: 'line' | 'dots'
   /** A line without a marker on each point: for a computed line drawn among measured dots. */
   plain?: boolean
+  /** A broken line: for another source of the same thing, which has the same colour. */
+  dashed?: boolean
   points: { date: LocalDate, value: number }[]
 }
 
@@ -25,8 +27,10 @@ const props = withDefaults(
     unit: string
     height?: number
     digits?: number
+    /** Each point stands for the week that begins on its day. */
+    weekly?: boolean
   }>(),
-  { height: 220, digits: 1 }
+  { height: 220, digits: 1, weekly: false }
 )
 
 const { t, d } = useI18n()
@@ -58,8 +62,16 @@ const drawn = computed(() =>
 )
 
 const shortDate = (date: LocalDate) => d(new Date(`${date}T12:00:00Z`), { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const monthAndYear = (date: LocalDate) => d(new Date(`${date}T12:00:00Z`), { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const longDate = (date: LocalDate) => d(new Date(`${date}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const pointDate = (date: LocalDate) => (props.weekly ? t('chart.week', { date: longDate(date) }) : longDate(date))
 const number = (value: number) => formatDecimal(value, props.digits)
+/** A tick may lie between two values the chart would show, such as 7.25, and is not rounded to one of them. */
+const tickNumber = (tick: number) => formatDecimal(tick, Math.max(props.digits, 2))
+
+/** Over this many days the same day comes round again, or nearly, and only the year tells which it is. */
+const YEARS_FROM_DAYS = 300
+const tickDate = (date: LocalDate) => (spanDays.value > YEARS_FROM_DAYS ? monthAndYear(date) : shortDate(date))
 
 /** Dates under the axis: both ends, and the middle when there is room and something between. */
 const dateTicks = computed(() => {
@@ -136,7 +148,7 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
             dominant-baseline="middle"
             fill="var(--ui-text-muted)"
             font-size="11"
-          >{{ number(tick) }}</text>
+          >{{ tickNumber(tick) }}</text>
         </g>
         <text
           v-for="tick in dateTicks"
@@ -146,7 +158,7 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
           :text-anchor="tick.anchor"
           fill="var(--ui-text-muted)"
           font-size="11"
-        >{{ shortDate(tick.date) }}</text>
+        >{{ tickDate(tick.date) }}</text>
 
         <line
           v-if="readout"
@@ -170,6 +182,7 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
             stroke-width="2"
             stroke-linejoin="round"
             stroke-linecap="round"
+            :stroke-dasharray="line.dashed ? '4 5' : undefined"
           />
           <!-- A ring in the colour of the surface keeps marks apart where they overlap. -->
           <template v-if="line.mark === 'dots' || (!line.plain && line.marks.length <= 24)">
@@ -193,7 +206,7 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
         :style="{ left: `${readout.left}px` }"
       >
         <p class="font-medium text-highlighted">
-          {{ longDate(readout.date) }}
+          {{ pointDate(readout.date) }}
         </p>
         <p
           v-for="row in readout.rows"
@@ -220,18 +233,20 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
           class="flex items-center gap-1.5"
         >
           <span
-            :class="item.mark === 'line' ? 'h-0.5 w-4 rounded-full' : 'size-2 rounded-full'"
-            :style="{ background: item.color }"
+            class="shrink-0 rounded-full"
+            :class="item.mark === 'line' ? 'h-0.5 w-4' : 'size-2'"
+            :style="{ background: item.dashed ? `repeating-linear-gradient(90deg, ${item.color} 0 4px, transparent 4px 6px)` : item.color }"
           />
-          {{ item.label }}
+          <!-- A tracker is called what the person called it, and that may be long. -->
+          <span class="min-w-0 wrap-anywhere">{{ item.label }}</span>
         </li>
       </ul>
-      <span v-else />
       <UButton
         :label="showTable ? t('chart.hideTable') : t('chart.showTable')"
         color="neutral"
         variant="link"
         size="xs"
+        class="ml-auto"
         :aria-expanded="showTable"
         @click="showTable = !showTable"
       />
@@ -262,7 +277,7 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
             :key="row.date"
           >
             <td class="py-1 pr-3 text-default">
-              {{ longDate(row.date) }}
+              {{ pointDate(row.date) }}
             </td>
             <td
               v-for="(value, index) in row.values"

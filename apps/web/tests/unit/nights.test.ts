@@ -1,6 +1,6 @@
-import type { Night } from '@baseline/shared'
+import { MAX_NIGHTS_AT_ONCE, type Night, type NightInput, NightsInputSchema, addDays } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { NIGHT_METRICS, nightText, nightValue, usualOf, usualText } from '../../app/utils/nights'
+import { NIGHT_METRICS, inPieces, nightText, nightValue, usualOf, usualText, yearSaid } from '../../app/utils/nights'
 
 const night: Night = {
   date: '2026-12-18',
@@ -39,5 +39,33 @@ describe('a night in words', () => {
     expect(usualText('hrv', { low: 57.6, high: 71.2 })).toBe('58–71\u00A0ms')
     expect(usualText('breaths', { low: 13.8, high: 14.5 })).toBe('13,8–14,5/min')
     expect(usualText('restingHr', { low: 51.8, high: 52.3 })).toBe('52/min')
+  })
+
+  it('says the year of a night only when it is not this one', () => {
+    expect([yearSaid('2026-01-01', '2026-12-18'), yearSaid('2025-12-31', '2026-12-18')]).toEqual([undefined, 'numeric'])
+  })
+})
+
+describe('the nights of a file', () => {
+  const on = (date: string): NightInput => {
+    const { tracker: _, updatedAt: __, ...measured } = night
+    return { ...measured, date, startedAt: `${addDays(date, -1)}T21:40:00.000Z`, endedAt: `${date}T05:10:00.000Z` }
+  }
+
+  it('go in pieces the server takes, and each night in one of them', () => {
+    // Every other day, so that there are days without a night where two pieces meet.
+    const nights = Array.from({ length: 2 * MAX_NIGHTS_AT_ONCE + 1 }, (_, index) => on(addDays('2022-01-01', 2 * index)))
+    const pieces = inPieces(nights)
+    expect(pieces.map(piece => piece.nights.length)).toEqual([MAX_NIGHTS_AT_ONCE, MAX_NIGHTS_AT_ONCE, 1])
+    expect(pieces.flatMap(piece => piece.nights)).toEqual(nights)
+    expect(pieces.filter(piece => !NightsInputSchema.safeParse(piece).success)).toEqual([])
+  })
+
+  it('answer for every day from the first to the last, and for none twice', () => {
+    const nights = Array.from({ length: MAX_NIGHTS_AT_ONCE + 5 }, (_, index) => on(addDays('2022-01-01', 2 * index)))
+    const spans = inPieces(nights).map(piece => piece.complete)
+    expect([spans[0]!.from, spans.at(-1)!.to]).toEqual([nights[0]!.date, nights.at(-1)!.date])
+    expect(spans[1]!.from).toBe(addDays(spans[0]!.to, 1))
+    expect(inPieces([])).toEqual([])
   })
 })

@@ -1,23 +1,36 @@
 <script setup lang="ts">
-import { CHINOY_2021, MILLER_2022, NUNAN_2010, USUAL_MIN_NIGHTS, VAN_HEES_2015, VAN_HEES_2018, countedHere, sleepHoursOf } from '@baseline/shared'
+import { CHINOY_2021, MILLER_2022, NUNAN_2010, USUAL_MIN_NIGHTS, VAN_HEES_2015, VAN_HEES_2018, countedHere, diffDays, nightLines, sleepHoursOf } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
 /**
  * Nights measured by a strap or a watch: one night at a time, next to what is usual for the same
- * person, and the last weeks as a chart. No score and no verdict: the devices are not that exact,
- * and the page says how exact they are.
+ * person, and the last months, the last year or all of them as a chart. No score and no verdict: the
+ * devices are not that exact, and the page says how exact they are.
  */
 const { t, d } = useI18n()
+const toast = useToast()
 const session = useSessionStore()
+const today = useTodayStore()
 const store = useNightsStore()
 const momentText = useMomentText()
 
 useHead({ title: () => `${t('nights.title')} · ${t('app.name')}` })
 
-onMounted(() => void store.load())
+const period = ref<NightPeriod>('months')
+
+onMounted(() => void store.load(period.value))
 useEventListener(document, 'visibilitychange', () => {
-  if (document.visibilityState === 'visible') void store.load()
+  if (document.visibilityState === 'visible') void store.load(period.value)
 })
+
+async function choosePeriod(next: NightPeriod) {
+  const before = period.value
+  period.value = next
+  if (await store.load(next)) return
+  // Unless another one was chosen meanwhile.
+  if (period.value === next) period.value = before
+  toast.add({ title: t('nights.periodFailed'), color: 'error' })
+}
 
 // ---- one night ----------------------------------------------------------------------------------
 
@@ -31,6 +44,14 @@ const night = computed(() => store.nights[index.value] ?? null)
 
 function step(by: number) {
   chosen.value = store.nights[index.value + by]?.date ?? chosen.value
+}
+
+/** To the night nearest to a day. A year that is still being typed is a day too, only long before the first night. */
+function goTo(day: string) {
+  const [first, last] = [store.nights[0], store.nights.at(-1)]
+  if (!first || !last || day < first.date || day > last.date) return
+  const away = (date: string) => Math.abs(diffDays(day, date))
+  chosen.value = store.nights.reduce((nearest, item) => (away(item.date) < away(nearest.date) ? item : nearest)).date
 }
 
 const figures = computed(() => {
@@ -50,23 +71,38 @@ const stages = computed(() => {
   return ([['deep', shown.deepMin], ['rem', shown.remMin], ['light', shown.lightMin]] as const).flatMap(([stage, minutes]) => (minutes === null ? [] : [{ stage, text: formatMinutes(minutes) }]))
 })
 
-const dayLabel = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+const dayLabel = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', year: yearSaid(date, today.currentDate()), timeZone: 'UTC' })
 const clock = (moment: string) => d(new Date(moment), { hour: '2-digit', minute: '2-digit', timeZone: session.me?.profile?.timeZone })
 
-// ---- the last weeks -----------------------------------------------------------------------------
+// ---- many nights --------------------------------------------------------------------------------
+
+const periods = (Object.keys(NIGHT_PERIODS) as NightPeriod[]).map(value => ({ label: t(`nights.periods.${value}`), value }))
+/** Whether some tracker has more nights than are shown. Without any there is nothing to choose from. */
+const longer = computed(() => period.value !== 'months' || store.trackers.some(({ id, nights }) => nights > store.nights.filter(item => item.tracker === id).length))
 
 const metric = ref<NightMetric>('asleep')
 /** Without what nothing here measures. */
 const tabs = computed(() =>
   NIGHT_METRICS.filter(value => store.nights.some(item => nightValue(item, value) !== null)).map(value => ({ label: t(`nights.short.${value}`), value }))
 )
-const points = computed(() =>
-  store.nights.flatMap((item) => {
-    const value = metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value)
-    return value === null ? [] : [{ date: item.date, value }]
-  })
+const chart = computed(() =>
+  nightLines(store.nights.map(item => ({ date: item.date, tracker: item.tracker, value: metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value) })))
 )
-const series = computed<ChartSeries[]>(() => [{ key: metric.value, label: t(`nights.metrics.${metric.value}`), color: areaColor('mind'), mark: 'line', points: points.value }])
+/** The main tracker first, with a whole line; those of the others are broken. */
+const series = computed(() => {
+  const { lines } = chart.value
+  return store.trackers
+    .flatMap(({ id, name }) => lines.filter(line => line.tracker === id).map(line => ({ name, points: line.points })))
+    .map(({ name, points }, index): ChartSeries => ({
+      key: `${index}`,
+      label: lines.length === 1 ? t(`nights.metrics.${metric.value}`) : name,
+      color: areaColor('mind'),
+      mark: 'line',
+      dashed: index > 0,
+      points
+    }))
+})
+const notes = computed(() => [...(chart.value.weekly ? [t('nights.weekly')] : []), ...(series.value.length > 1 ? [t('nights.severalLines')] : [])])
 
 /** Whether some of the nights were worked out by the Android app, from a strap it reads by itself. */
 const own = computed(() => store.nights.some(item => countedHere(item.tracker)))
@@ -94,7 +130,7 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
       variant="subtle"
       icon="i-lucide-wifi-off"
       :title="t(store.errorKey)"
-      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void store.load() }]"
+      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void store.load(period) }]"
     />
     <div
       v-else-if="!store.loaded"
@@ -159,6 +195,21 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
           </div>
         </div>
 
+        <UFormField
+          v-if="period !== 'months'"
+          :label="t('nights.goTo')"
+          class="mt-4"
+        >
+          <UInput
+            type="date"
+            :model-value="night.date"
+            :min="store.nights[0]?.date"
+            :max="store.nights.at(-1)?.date"
+            class="w-full"
+            @update:model-value="goTo"
+          />
+        </UFormField>
+
         <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
           <div
             v-for="figure in figures"
@@ -202,11 +253,23 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
 
       <UCard
         as="section"
-        :aria-label="t('nights.weeks')"
+        :aria-label="t('nights.many')"
       >
-        <h2 class="font-medium text-highlighted">
-          {{ t('nights.weeks') }}
-        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 class="font-medium text-highlighted">
+            {{ t('nights.many') }}
+          </h2>
+          <UTabs
+            v-if="longer"
+            :model-value="period"
+            :items="periods"
+            :content="false"
+            color="neutral"
+            variant="link"
+            size="sm"
+            @update:model-value="value => void choosePeriod(value as NightPeriod)"
+          />
+        </div>
         <UTabs
           v-model="metric"
           :items="tabs"
@@ -216,8 +279,9 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
           class="mt-3"
         />
         <LineChart
-          v-if="points.length >= 2"
+          v-if="series.reduce((count, { points }) => count + points.length, 0) >= 2"
           :series="series"
+          :weekly="chart.weekly"
           :unit="nightUnit(metric)"
           :label="t(`nights.metrics.${metric}`)"
           :digits="metric === 'asleep' ? 1 : nightDigits(metric)"
@@ -229,6 +293,23 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
         >
           {{ t('nights.chartEmpty') }}
         </p>
+        <p
+          v-if="notes.length > 0"
+          class="mt-3 text-sm text-muted"
+        >
+          {{ notes.join(' ') }}
+        </p>
+        <!-- A plain link: the browser saves the file itself, also in the installed app. -->
+        <UButton
+          href="/api/v1/nights/export"
+          external
+          download
+          :label="t('nights.download')"
+          icon="i-lucide-download"
+          color="neutral"
+          variant="outline"
+          class="mt-4"
+        />
       </UCard>
 
       <UCard>

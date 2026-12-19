@@ -7,6 +7,7 @@ const { t, d } = useI18n()
 const toast = useToast()
 const store = useMindStore()
 const nights = useNightsStore()
+const today = useTodayStore()
 const outbox = useOutbox()
 
 useHead({ title: () => `${t('mind.title')} · ${t('app.name')}` })
@@ -28,7 +29,7 @@ watch(
   () => toast.add({ title: t('sync.failed'), description: t('sync.failedBody'), color: 'error', icon: 'i-lucide-triangle-alert' })
 )
 
-const shortDate = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const shortDate = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'short', day: 'numeric', month: 'short', year: yearSaid(date, today.currentDate()), timeZone: 'UTC' })
 
 const mood = computed<ChartSeries[]>(() => [
   { key: 'mood', label: t('mind.mood.series'), color: areaColor('mind'), mark: 'line', points: store.checkins.map(checkin => ({ date: checkin.date, value: checkin.mood })) }

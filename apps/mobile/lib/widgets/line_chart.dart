@@ -10,8 +10,6 @@ import '../i18n/day_names.dart';
 import '../i18n/texts.dart';
 import 'basics.dart';
 
-typedef DayValue = ({LocalDate date, double value});
-
 enum Mark { line, dots }
 
 class ChartSeries {

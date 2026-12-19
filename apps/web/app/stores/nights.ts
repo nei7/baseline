@@ -1,7 +1,8 @@
-import { type Night, type Tracker, type TrackerKey, addDays, newId } from '@baseline/shared'
+import { type Night, type NightInput, type Tracker, type TrackerInput, type TrackerKey, addDays, newId } from '@baseline/shared'
 
-/** How far back the nights go: two months of a chart, with the usual range of every night in its second half. */
-const NIGHTS_DAYS = 60
+/** How many days back the nights go. Two months make a chart, and have the usual range of every night in their second half. */
+export const NIGHT_PERIODS = { months: 60, year: 365, all: 36_500 }
+export type NightPeriod = keyof typeof NIGHT_PERIODS
 
 /**
  * Nights measured by straps and watches, and the trackers they come from. The trackers send them
@@ -18,20 +19,28 @@ export const useNightsStore = defineStore('nights', () => {
   const trackers = ref<Tracker[]>([])
   const loaded = ref(false)
   const errorKey = ref<string | null>(null)
+  /** Goes up with every load: of two that overlap, the answer to the later one stays. */
+  let latest = 0
 
-  async function load() {
+  /** Resolves to whether it worked. When it did not, what was here before stays. */
+  async function load(period: NightPeriod = 'months'): Promise<boolean> {
+    const turn = ++latest
     errorKey.value = null
+    const until = async (to: string) => (await unwrap(api.GET('/api/v1/nights', { params: { query: { from: addDays(to, -NIGHT_PERIODS[period]), to } } }))).items
     try {
-      const to = today.currentDate()
-      const [measured, known] = await Promise.all([
-        unwrap(api.GET('/api/v1/nights', { params: { query: { from: addDays(to, -NIGHTS_DAYS), to } } })),
-        unwrap(api.GET('/api/v1/trackers'))
-      ])
-      nights.value = measured.items
-      trackers.value = known.items
-      loaded.value = true
+      const [lately, known] = await Promise.all([until(today.currentDate()), unwrap(api.GET('/api/v1/trackers'))])
+      // Nothing lately, though there were nights before: a strap put away, or a copy from another app. Then the last there were are shown.
+      const last = known.items.flatMap(tracker => tracker.lastNight ?? []).sort().at(-1)
+      const measured = lately.length === 0 && last ? await until(last) : lately
+      if (turn === latest) {
+        nights.value = measured
+        trackers.value = known.items
+        loaded.value = true
+      }
+      return true
     } catch (error) {
       if (!loaded.value) errorKey.value = problemMessageKey(error)
+      return false
     }
   }
 
@@ -63,6 +72,12 @@ export const useNightsStore = defineStore('nights', () => {
     await load()
   }
 
+  /** Takes in the nights of a file, oldest first. The same ones again change nothing, so what stopped half way can be done once more. */
+  async function addNights(tracker: TrackerInput, measured: readonly NightInput[]): Promise<void> {
+    for (const piece of inPieces(measured)) await unwrap(api.PUT('/api/v1/nights', { body: { tracker, ...piece } }))
+    await load()
+  }
+
   async function removeTracker(id: string): Promise<void> {
     await unwrap(api.DELETE('/api/v1/trackers/{id}', { params: { path: { id } } }))
     await load()
@@ -75,5 +90,5 @@ export const useNightsStore = defineStore('nights', () => {
     errorKey.value = null
   }
 
-  return { nights, trackers, loaded, errorKey, syncedAt, load, nightOf, trackerOf, addTracker, renewKey, chooseTracker, removeTracker, reset }
+  return { nights, trackers, loaded, errorKey, syncedAt, load, nightOf, trackerOf, addTracker, renewKey, chooseTracker, addNights, removeTracker, reset }
 })

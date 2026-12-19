@@ -7,6 +7,9 @@ import 'package:timezone/timezone.dart' as tz;
 
 typedef LocalDate = String;
 
+/// One number of a day.
+typedef DayValue = ({LocalDate date, double value});
+
 DateTime toUtc(LocalDate date) => DateTime.utc(int.parse(date.substring(0, 4)), int.parse(date.substring(5, 7)), int.parse(date.substring(8, 10)));
 
 String _two(int value) => value.toString().padLeft(2, '0');

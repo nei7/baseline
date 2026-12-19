@@ -150,9 +150,9 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     final label = t('nights.metrics.${_metric.name}');
     return AppCard(
       child: Gaps(12, [
-        Heading(t('nights.weeks')),
+        Heading(t('nights.many')),
         Segments<NightMetric>(
-          label: t('nights.weeks'),
+          label: t('nights.many'),
           value: _metric,
           // Without what nothing here measures.
           options: {

@@ -4,6 +4,8 @@
  * then looked at in the browser. Runs after first-day.spec.ts, as the person who was invited there:
  * nothing else of the suite belongs to her.
  */
+import { readFile } from 'node:fs/promises'
+import { deflateRawSync } from 'node:zlib'
 import { type Page, confirmed, expect, test } from './fixtures'
 
 const GUEST = { email: 'ola@example.test', password: 'another long password' }
@@ -156,4 +158,122 @@ test('anything else sends its nights with a key, and the person says which track
   expect((await send([], renewed)).status()).toBe(401)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Ostatnia noc: 7 h 11 min' })).toBeVisible()
+})
+
+// ---- a copy from WHOOP ------------------------------------------------------------------------
+
+/** A zip archive, with only what a program has to find in it. */
+function zipped(files: Record<string, string>): Buffer {
+  const parts: Buffer[] = []
+  const list: Buffer[] = []
+  let at = 0
+  for (const [name, text] of Object.entries(files)) {
+    const packed = deflateRawSync(text)
+    const head = Buffer.alloc(30)
+    head.writeUInt32LE(0x04034B50)
+    head.writeUInt16LE(8, 8)
+    head.writeUInt16LE(name.length, 26)
+    const entry = Buffer.alloc(46)
+    entry.writeUInt32LE(0x02014B50)
+    entry.writeUInt16LE(8, 10)
+    entry.writeUInt32LE(packed.length, 20)
+    entry.writeUInt16LE(name.length, 28)
+    entry.writeUInt32LE(at, 42)
+    parts.push(head, Buffer.from(name), packed)
+    list.push(entry, Buffer.from(name))
+    at += head.length + name.length + packed.length
+  }
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054B50)
+  end.writeUInt16LE(list.length / 2, 10)
+  end.writeUInt32LE(at, 16)
+  return Buffer.concat([...parts, ...list, end])
+}
+
+const SLEEP_COLUMNS = 'Cycle start time,Cycle end time,Cycle timezone,Sleep onset,Wake onset,Sleep performance %,Respiratory rate (rpm),Asleep duration (min),In bed duration (min),Light sleep duration (min),Deep (SWS) duration (min),REM duration (min),Awake duration (min),Sleep need (min),Sleep debt (min),Sleep efficiency %,Sleep consistency %,Nap'
+const SLEPT = { nights: 400, last: '2025-07-05' }
+
+/** A made-up copy: the nights, one nap, and an entry of the journal that nobody but its owner should see. */
+function copyFromWhoop(): Buffer {
+  const rows = Array.from({ length: SLEPT.nights }, (_, index) => {
+    const day = before(SLEPT.last, index)
+    const asleep = 400 + (index % 60)
+    return `${before(day, 1)} 22:48:10,,UTC+02:00,${before(day, 1)} 22:48:10,${day} 07:12:44,90,15.1,${asleep},504,${asleep - 180},88,92,40,480,10,95,80,false`
+  })
+  const nap = `${SLEPT.last} 14:00:00,,UTC+02:00,${SLEPT.last} 14:00:00,${SLEPT.last} 14:40:00,20,15.0,35,40,35,0,0,5,480,10,90,80,true`
+  return zipped({
+    'journal_entries.csv': 'Cycle start time,Question text,Answered yes,Notes\n2025-07-05 22:48:10,A private question?,true,tylko dla mnie\n',
+    'sleeps.csv': [SLEEP_COLUMNS, ...rows, nap, ''].join('\n')
+  })
+}
+
+test('nights come in from a copy WHOOP made, and go out as a table', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/settings')
+  const card = page.getByRole('region', { name: 'Opaski i zegarki' })
+  const part = page.getByRole('region', { name: 'Noce z kopii danych WHOOP' })
+  const file = part.locator('input[type=file]')
+  await file.setInputFiles({ name: 'wydatki.csv', mimeType: 'text/csv', buffer: Buffer.from('Data,Kwota\n2026-01-01,12\n') })
+  await expect(part.getByText('To nie wygląda na kopię danych z WHOOP.')).toBeVisible()
+
+  const sent: string[] = []
+  page.on('request', request => sent.push(request.postData() ?? ''))
+  const copy = { name: 'my_whoop_data.zip', mimeType: 'application/zip', buffer: copyFromWhoop() }
+  await file.setInputFiles(copy)
+  const dialog = page.getByRole('dialog', { name: 'Wczytać te noce?' })
+  await expect(dialog.getByText('400 nocy, od 1 czerwca 2024 do 5 lipca 2025')).toBeVisible()
+  await expect(dialog.getByText('Pomijamy drzemki krótsze niż 3 godziny i drugi sen tego samego dnia: 1.')).toBeVisible()
+  await expect(part.getByText('To nie wygląda na kopię danych z WHOOP.')).toBeHidden()
+  await page.screenshot({ path: 'test-results/screens/whoop-import.png' })
+  await dialog.getByRole('button', { name: 'Wczytaj noce' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(card.getByText(/^400 nocy · ostatnio dziś o \d\d:\d\d$/)).toBeVisible()
+  // More than a year does not go at once. The journal does not go at all.
+  expect(sent.filter(body => body.includes('"whoop.export"')).map(body => (JSON.parse(body) as { nights: object[] }).nights.length)).toEqual([366, 34])
+  expect(sent.filter(body => body.includes('tylko dla mnie') || body.includes('private question'))).toEqual([])
+
+  // These nights are older than those of the strap, and measured in another way: they have a line of their own.
+  await page.getByRole('link', { name: 'Zobacz sen' }).click()
+  const many = page.getByRole('region', { name: 'Noce na wykresie' })
+  await expect(many.getByRole('tab', { name: '2 miesiące' })).toHaveAttribute('aria-selected', 'true')
+  await expect(many.getByText('WHOOP (z pliku)')).toBeHidden()
+  await many.getByRole('tab', { name: 'Wszystkie' }).click()
+  await expect(many.getByRole('listitem').filter({ hasText: 'WHOOP (z pliku)' })).toBeVisible()
+  await expect(many.getByText('Każdy punkt to średnia z jednego tygodnia. Każde urządzenie ma swoją linię, bo każde mierzy trochę inaczej.')).toBeVisible()
+  const night = page.locator('section', { has: page.locator('#night-title') })
+  await night.getByLabel('Przejdź do dnia').fill('2024-07-18')
+  await expect(night.getByRole('heading', { name: 'czwartek, 18 lipca 2024' })).toBeVisible()
+  await expect(night.getByText('22:48 – 07:12 · WHOOP (z pliku)')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/sleep-all.png', fullPage: true })
+
+  const saved = page.waitForEvent('download')
+  await many.getByRole('link', { name: 'Pobierz wszystkie noce (CSV)' }).click()
+  const download = await saved
+  expect(download.suggestedFilename()).toMatch(/^baseline-noce-\d{4}-\d\d-\d\d\.csv$/)
+  const rows = (await readFile(await download.path(), 'utf8')).trimEnd().split('\r\n')
+  expect(rows).toHaveLength(1 + SLEPT.nights + 13)
+  expect(rows[1]).toBe('2024-06-01;WHOOP (z pliku);2024-05-31 22:48;2024-06-01 07:12;439;88;92;259;;;15,1')
+
+  // Once more the same file: nothing is there twice.
+  await page.goto('/settings')
+  await file.setInputFiles(copy)
+  await dialog.getByRole('button', { name: 'Wczytaj noce' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(card.getByText(/^400 nocy ·/)).toBeVisible()
+
+  // Without the strap nothing is recent, so the last nights there are stand in.
+  const removal = page.getByRole('dialog', { name: /^Usunąć/ })
+  await card.getByRole('button', { name: 'Usuń: OpenStrap Edge' }).click()
+  await removal.getByRole('button', { name: 'Usuń' }).click()
+  await expect(removal).toBeHidden()
+  await page.goto('/mind/sleep')
+  await expect(night.getByRole('heading', { name: 'sobota, 5 lipca 2025' })).toBeVisible()
+  await expect(many.getByRole('tab', { name: '2 miesiące' })).toHaveAttribute('aria-selected', 'true')
+  await page.screenshot({ path: 'test-results/screens/sleep-copy.png', fullPage: true })
+
+  await page.goto('/settings')
+  await card.getByRole('button', { name: 'Usuń: WHOOP (z pliku)' }).click()
+  await expect(removal.getByText('Znikną też wszystkie noce z tego pliku. Możesz go potem wczytać ponownie.')).toBeVisible()
+  await removal.getByRole('button', { name: 'Usuń' }).click()
+  await expect(card.getByText('WHOOP (z pliku)')).toBeHidden()
 })

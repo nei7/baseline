@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Tracker, TrackerKey } from '@baseline/shared'
+import { type Tracker, type TrackerKey, WHOOP_EXPORT } from '@baseline/shared'
 
 /**
  * What measures the nights of the person, and which of them counts. An app the phone reads is here
@@ -51,7 +51,8 @@ const heading = computed(() => {
   if (now.what === 'key') return { title: t('trackers.key.title', { name: now.made.tracker.name }), description: t('trackers.key.lead') }
   const { name } = now.tracker
   if (now.what === 'renew') return { title: t('trackers.renew.title', { name }), description: t('trackers.renew.lead') }
-  return { title: t('trackers.remove.title', { name }), description: t(now.tracker.hasKey ? 'trackers.remove.lead' : 'trackers.remove.leadPhone') }
+  const lead = now.tracker.hasKey ? 'trackers.remove.lead' : now.tracker.id === WHOOP_EXPORT ? 'trackers.remove.leadFile' : 'trackers.remove.leadPhone'
+  return { title: t('trackers.remove.title', { name }), description: t(lead) }
 })
 
 async function attempt(action: () => Promise<void>) {
@@ -192,6 +193,8 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
         {{ t('trackers.several') }}
       </p>
     </template>
+
+    <WhoopImport class="mt-4 border-t border-default pt-4" />
 
     <UModal
       v-model:open="open"
