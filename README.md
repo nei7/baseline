@@ -35,7 +35,7 @@ Gotowe:
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
-- **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
+- **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
 
 Na później:
 
@@ -181,10 +181,11 @@ Ograniczenia:
 
 ### Noce z opaski
 
-Noce trafiają na Twój serwer trzema drogami:
+Noce trafiają na Twój serwer czterema drogami:
 
 - **WHOOP 5.0 i MG: przez Bluetooth.** Telefon z Androidem 12 lub nowszym rozmawia z opaską sam. Nie potrzebuje do tego aplikacji WHOOP, żadnej innej aplikacji ani chmury.
 - **Inna opaska albo zegarek: przez Health Connect**, czyli magazyn danych o zdrowiu wbudowany w Androida od wersji 14. Aplikacja opaski zapisuje tam noce, a Baseline je czyta.
+- **Dawne noce z WHOOP: z pliku.** Przeglądarka odczytuje je z kopii danych, którą daje WHOOP.
 - **Cokolwiek innego: przez API.** Program z własnym kluczem wysyła noce sam. Format opisuje „API nocy” niżej.
 
 #### WHOOP 5.0 i MG
@@ -226,11 +227,30 @@ Według swoich opisów (stan z 18 grudnia 2026) potrafią to:
 
 Odczyt i pobieranie w tle sprawdzono na emulatorze z Androidem 16 i prawdziwym Health Connect, z nocami zapisanymi przez aplikację testową: przy zamkniętej aplikacji, po ponownym uruchomieniu telefonu i bez zasięgu. Z prawdziwym urządzeniem jeszcze nie.
 
+#### Kopia danych z WHOOP
+
+Tak wczytasz noce z całego czasu z WHOOP, razem z fazami snu i oddechami, które on policzył.
+
+1. W aplikacji WHOOP wybierz „Data Export” i „Create Export” ([gdzie to jest](https://www.community.whoop.com/t/can-i-download-all-of-my-data/9225)). Link do pliku przyjdzie mailem.
+2. Otwórz Baseline w przeglądarce, na komputerze albo telefonie: Ustawienia → „Opaski i zegarki” → „Noce z kopii danych WHOOP”. Wczytaj plik zip, bez rozpakowywania.
+
+Co z tego wynika:
+
+- **Plik odczytuje przeglądarka.** Na serwer idą z niego tylko noce: godziny, sen, fazy, tętno spoczynkowe, HRV i oddechy. Regeneracja, obciążenie, treningi i dziennik zostają w pliku.
+- **Te noce to osobne urządzenie, „WHOOP (z pliku)”.** Można je usunąć w Ustawieniach, nie ruszając pozostałych. Nowszy plik zastępuje noce z tych samych dni, a ten sam wczytany drugi raz niczego nie zmienia.
+- **Nie porównuj ich z nocami, które Baseline policzył sam z opaski.** Każde z nich liczy po swojemu, dlatego na wykresie mają osobne linie.
+
+#### Noce w arkuszu
+
+Na stronie „Sen” wybierz „Pobierz wszystkie noce (CSV)”, w przeglądarce albo na telefonie. W pliku jest jeden wiersz na noc, z nocami wszystkich urządzeń, także tymi, które się nie liczą, bo ten sam dzień mierzyło kilka. Kolumny dzieli średnik, a liczby mają przecinek, więc arkusz ustawiony na polski otwiera go od razu. Godziny są w strefie czasowej z profilu.
+
 #### Co warto wiedzieć
 
 - Dokładną porę pobierania w tle wybiera Android. Przy oszczędzaniu baterii albo gdy rzadko otwierasz Baseline, przerwy bywają dłuższe niż godzina. „Wymuś zatrzymanie” w ustawieniach Androida wyłącza pobieranie w tle do następnego otwarcia.
 - Gdy sen mierzy kilka urządzeń, każde ma swoje noce, a liczy się noc z głównego. Pozostałe uzupełniają te dni, których ono nie ma. Główne wybiera się w Ustawieniach, na telefonie i w przeglądarce. Bez wyboru jest nim pierwsze, które wysłało noce.
-- Z Health Connect telefon czyta ostatnie 30 dni. Starsze noce zostają na serwerze. Sen krótszy niż 3 godziny uznaje za drzemkę i pomija.
+- Z Health Connect telefon czyta ostatnie 30 dni. Starsze noce zostają na serwerze.
+- Sen krótszy niż 3 godziny to drzemka. Pomija ją i telefon, i wczytywanie pliku.
+- Strona „Sen” pokazuje ostatnie 2 miesiące, rok albo wszystkie noce. Gdy ostatnio żadnej nie było, pokazuje najnowsze, jakie są. Przy dłuższym czasie punkt na wykresie to średnia z tygodnia, jeśli zmierzono w nim co najmniej 3 noce.
 - Noc należy do dnia, w którym się obudzisz.
 - Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego nocami.
 - „Zwykle” porównuje tylko noce z tego samego urządzenia, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
