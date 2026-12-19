@@ -23,6 +23,7 @@ Monorepo pnpm:
 
 ## Commits
 
+- Commity mają być w języku angielskim
 - NIE dodawaj linii `Co-Authored-By` (ani żadnej innej atrybucji Claude) do wiadomości commitów.
 - Dotyczy to też opisów pull requestów: bez stopki "Generated with Claude Code".
 - Po zakończeniu pracy nad zadaniem zrób commit ze zmianami, bez czekania na osobną prośbę.
