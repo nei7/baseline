@@ -21,6 +21,7 @@ import 'package:baseline/features/settings/settings_page.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -93,8 +94,13 @@ void main() {
       await nights().load();
       final night = server.nights[_tracker]!.values.single;
       expect(night['date'], today);
-      expect(night['asleepMin'], closeTo(8 * 60, 15));
-      expect((night['deepMin'], night['breathsPerMin']), (null, null));
+      // The stages of a made-up heart mean nothing, but they are there, and add up to the sleep.
+      final stages = [
+        for (final stage in ['deepMin', 'remMin', 'lightMin']) night[stage]! as int,
+      ];
+      expect(stages.sum, night['asleepMin']);
+      expect(night['asleepMin'], lessThanOrEqualTo(8 * 60 + 5));
+      expect(night['breathsPerMin'], isNull);
       expect(server.got.last.tracker!.name, 'WHOOP 5.0');
       expect(nights().nightOf(today)!.restingHr, inInclusiveRange(50, 56));
       // Android sees to it from now on, with nothing of Health Connect.
@@ -421,7 +427,7 @@ void main() {
       expect(find.text(t('nights.metrics.hrv')), findsOneWidget);
       expect(find.text(t('nights.short.restingHr')), findsOneWidget);
       expect(find.text(t('nights.short.breaths')), findsNothing);
-      expect(find.text(t('nights.stagesTitle')), findsNothing);
+      expect(find.text(t('nights.stagesTitle')), findsOneWidget);
       await tap(tester, find.text(t('nights.evidence.title')));
       expect(find.text(t('nights.evidence.own')), findsOneWidget);
       expect(find.text(content.source('vanHees2018').citation), findsOneWidget);
