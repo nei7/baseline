@@ -174,6 +174,12 @@ class TrainingStore extends PersonalStore {
     await load();
   }
 
+  /// Loads again, the list of exercises too: one was added elsewhere.
+  Future<void> reload() {
+    _exercisesAreFresh = false;
+    return load();
+  }
+
   Future<void> _keepExercise(Exercise exercise) async {
     exercises = [...exercises.where((other) => other.id != exercise.id), exercise];
     changed();

@@ -185,6 +185,12 @@ export const useTrainingStore = defineStore('training', () => {
     await load()
   }
 
+  /** Loads again, the list of exercises too: one was added elsewhere. */
+  async function reload() {
+    exercisesAreFresh = false
+    await load()
+  }
+
   async function keepExercise(exercise: Exercise) {
     exercises.value = [...exercises.value.filter(other => other.id !== exercise.id), exercise]
     const local = db()
@@ -212,5 +218,5 @@ export const useTrainingStore = defineStore('training', () => {
     restored = false
   }
 
-  return { exercises, pack, active, loading, errorKey, failed, exerciseById, historyById, activeProgram, nextDay, load, commit, start, remove, fetchWorkout, saveProgram, removeProgram, saveExercise, removeExercise, reset }
+  return { exercises, pack, active, loading, errorKey, failed, exerciseById, historyById, activeProgram, nextDay, load, reload, commit, start, remove, fetchWorkout, saveProgram, removeProgram, saveExercise, removeExercise, reset }
 })

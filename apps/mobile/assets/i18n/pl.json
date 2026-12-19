@@ -1217,6 +1217,11 @@
     "action": {
       "plan": "Do planu",
       "habit": "Nowy nawyk",
+      "exercise": "Nowe ćwiczenie",
+      "program": "Nowy plan treningowy",
+      "recipe": "Nowy przepis",
+      "secondary": "Pomocniczo: {muscles}",
+      "programNote": "Jeśli masz już aktywny plan, ten poczeka na liście planów.",
       "noDay": "bez dnia",
       "estimate": "szacunek",
       "accept": "Dodaj",

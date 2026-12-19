@@ -88,7 +88,7 @@ Monorepo pnpm:
 ## Asystent AI
 
 - Moduł `apps/api/src/assistant`. Model dostaje dane wyłącznie przez narzędzia z `tools.ts`, a każde sprawdza zgodę (`needs` i `allow`). Nowa część danych to nowy przełącznik, domyślnie wyłączony dla istniejących zgód.
-- Model niczego nie zapisuje. Narzędzia `propose_*` zwracają propozycję, a zapis robi `decideAction` po zatwierdzeniu, tymi samymi serwisami co zwykłe trasy.
+- Model niczego nie zapisuje. Narzędzia `propose_*` zwracają propozycję, a zapis robi `decideAction` po zatwierdzeniu, tymi samymi serwisami co zwykłe trasy. Propozycja tylko dodaje: przyjęty plan treningowy staje się aktywny wyłącznie wtedy, gdy osoba nie ma innego aktywnego.
 - `strict: true` mają tylko narzędzia do czytania. API składa wszystkie takie schematy w jedną gramatykę o ograniczonym rozmiarze, a pola `null` i zagnieżdżone listy z `propose_*` się w niej nie mieszczą (błąd 400 przy każdym pytaniu). Dane od modelu i tak sprawdza `runTool`.
 - Historia rozmowy jest tylko dopisywana i wraca do modelu co do znaku (bloki myślenia są ważne tylko w niezmienionej rozmowie). Data, godzina i decyzje idą w notatce `<app>` przy pytaniu, nigdy w instrukcjach.
 - Zmiana instrukcji, narzędzi, ich opisów lub modelu zamyka rozpoczęte rozmowy (zostają do czytania). Nie zmieniaj ich bez powodu.

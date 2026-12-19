@@ -2365,6 +2365,18 @@ export interface components {
             /** @enum {string} */
             meal: "breakfast" | "lunch" | "dinner" | "snack";
             foods: components["schemas"]["ProposedFood"][];
+        } | {
+            /** @enum {string} */
+            kind: "exercise";
+            exercise: components["schemas"]["ExerciseInput"];
+        } | {
+            /** @enum {string} */
+            kind: "program";
+            program: components["schemas"]["ProposedProgram"];
+        } | {
+            /** @enum {string} */
+            kind: "recipe";
+            recipe: components["schemas"]["ProposedRecipe"];
         };
         ProposedHabit: {
             name: string;
@@ -2383,6 +2395,50 @@ export interface components {
             foodId: string | null;
             name: string;
             grams: number | null;
+            kcal: number;
+            proteinG: number;
+            fatG: number;
+            carbsG: number;
+        };
+        ProposedProgram: {
+            name: string;
+            note: string | null;
+            days: components["schemas"]["ProposedProgramDay"][];
+        };
+        ProposedProgramDay: {
+            name: string;
+            weekdays: number[];
+            exercises: components["schemas"]["ProposedProgramExercise"][];
+        };
+        ProposedProgramExercise: {
+            exerciseId: string;
+            name: string;
+            /** @enum {string} */
+            tracking: "weight_reps" | "bodyweight_reps" | "duration";
+            supersetGroup: number | null;
+            note: string | null;
+            sets: number;
+            repMin: number;
+            repMax: number;
+            targetRir: number | null;
+            restSec: number | null;
+            progression: components["schemas"]["Progression"];
+        };
+        ProposedRecipe: {
+            name: string;
+            ingredients: components["schemas"]["ProposedIngredient"][];
+            steps: components["schemas"]["RecipeStep"][];
+            minutes: number | null;
+            servings: number;
+            portion: components["schemas"]["ProposedPortion"];
+        };
+        ProposedIngredient: {
+            foodId: string;
+            name: string;
+            grams: number;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+        };
+        ProposedPortion: {
             kcal: number;
             proteinG: number;
             fatG: number;

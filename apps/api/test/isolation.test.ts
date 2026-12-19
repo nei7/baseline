@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
+import { runTool } from '../src/assistant/tools'
 import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
@@ -382,6 +383,24 @@ describe('tasks, events and what the calendar shows', () => {
 describe('the assistant', () => {
   const DAY = '2026-06-10'
   const allow = { plan: true, habits: true, training: true, nutrition: true, mood: true, journal: true }
+
+  it('finds and proposes only what its person may use', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const exercise = newId()
+    const food = newId()
+    expect((await as(a).put(`/api/v1/exercises/${exercise}`, { name: 'Tajne ćwiczenie', equipment: 'other', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: [] })).status).toBeLessThan(300)
+    expect((await as(a).put(`/api/v1/foods/${food}`, { name: 'Tajny produkt', brand: null, kcal: 100, proteinG: 1, fatG: 1, carbsG: 1, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })).status).toBeLessThan(300)
+    const program = { name: 'Plan', days: [{ name: 'A', weekdays: [], exercises: [{ exerciseId: exercise, sets: 3, repMin: 5, repMax: 8 }] }] }
+    const recipe = { name: 'Danie', ingredients: [{ foodId: food, grams: 100 }], steps: [], servings: 1 }
+    const asPerson = (userId: string) => ({ userId, today: DAY, allow })
+    for (const [person, mine] of [[a, true], [b, false]] as const) {
+      const context = asPerson(person.id)
+      expect((await runTool(context, 'search_exercises', { name: 'tajne', muscle: 'any', equipment: 'any' })).content.includes(exercise)).toBe(mine)
+      expect((await runTool(context, 'propose_program', program)).proposal !== undefined).toBe(mine)
+      expect((await runTool(context, 'propose_recipe', recipe)).proposal !== undefined).toBe(mine)
+    }
+  })
 
   it('keeps conversations, proposals, summaries and the bill to their person', async () => {
     const a = await createPerson('A')

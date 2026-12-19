@@ -179,9 +179,12 @@ export const useAssistantStore = defineStore('assistant', () => {
     messages.value = messages.value.map(message => ({ ...message, actions: replaced(message.actions) }))
     if (writing.value) writing.value.actions = replaced(writing.value.actions)
     if (decided.status === 'accepted') {
-      if (decided.proposal.kind === 'plan') void usePlannerStore().load()
-      else if (decided.proposal.kind === 'habit') void today.load()
-      else void useNutritionStore().load(today.currentDate())
+      const { kind } = decided.proposal
+      if (kind === 'plan') void usePlannerStore().load()
+      else if (kind === 'habit') void today.load()
+      else if (kind === 'meal') void useNutritionStore().load(today.currentDate())
+      else if (kind === 'recipe') void useRecipesStore().load()
+      else void useTrainingStore().reload()
     }
   }
 
