@@ -84,6 +84,7 @@ const ENUM_NAMES: Record<string, string> = {
   'low|normal|high': 'Priority',
   'low|medium|high': 'EnergyLevel',
   'day|week|month': 'RepeatUnit',
+  'sleep|steps|heart': 'Signal',
   'user|assistant': 'MessageRole',
   'refusal|length': 'StoppedReason',
   'pending|accepted|rejected': 'ActionStatus',

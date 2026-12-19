@@ -5,12 +5,12 @@
 import type { LocalDate, Night, NightInput, NightsInput, NightsSaved } from '@baseline/shared'
 import { and, between, eq, inArray, or } from 'drizzle-orm'
 import type { Sender } from '../context'
-import { type Tx, db } from '../db/client'
-import { nights, trackers } from '../db/schema'
+import { db } from '../db/client'
+import { nights } from '../db/schema'
 import { assertNotInFuture, settleAutoHabits } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { type NightRow, countedNights } from './counted'
-import { oneAtATime } from './trackers'
+import { heardOf, oneAtATime } from './trackers'
 
 const toNight = (row: NightRow): Night => ({
   date: row.localDate,
@@ -52,27 +52,6 @@ type Measured = ReturnType<typeof measuredIn>
 
 const sameAs = (known: NightRow, night: Measured): boolean =>
   (Object.keys(night) as (keyof Measured)[]).every((key) => known[key]?.valueOf() === night[key]?.valueOf())
-
-/** Notes that a tracker was heard of, and adds it when it is an app the phone reads for the first time. */
-async function heardOf(tx: Tx, { userId, trackerId }: Sender, named: NightsInput['tracker'], now: Date): Promise<string> {
-  if (trackerId !== null) {
-    if (named) throw new ApiError(422, 'validation_error', 'A key belongs to one tracker.', [{ path: 'tracker', message: 'Leave it out when you send a key' }])
-    const [own] = await tx
-      .update(trackers)
-      .set({ syncedAt: now })
-      .where(and(eq(trackers.userId, userId), eq(trackers.id, trackerId)))
-      .returning({ id: trackers.id })
-    // Removed in the moment since its key was checked.
-    if (!own) throw new ApiError(401, 'unauthorized', 'This tracker was removed.')
-    return own.id
-  }
-  if (!named) throw new ApiError(422, 'validation_error', 'It has to be said which tracker measured the nights.', [{ path: 'tracker', message: 'Needed without a key' }])
-  await tx
-    .insert(trackers)
-    .values({ userId, ...named, syncedAt: now })
-    .onConflictDoUpdate({ target: [trackers.userId, trackers.id], set: { name: named.name, syncedAt: now } })
-  return named.id
-}
 
 /**
  * Takes in what a tracker measured. Sent again it changes nothing, so a tracker may send its last

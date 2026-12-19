@@ -155,7 +155,7 @@ describe('trackers', () => {
     await sendNights(person, [nightOn(day(-1)), nightOn(DAY)], { tracker: { ...EDGE, name: 'Edge' } })
     await sendNights(person, [])
     const [tracker, ...others] = await trackersOf(person)
-    expect(tracker).toEqual({ ...EDGE, hasKey: false, nights: 2, lastNight: DAY, syncedAt: expect.any(String), main: true, joinedTo: null })
+    expect(tracker).toEqual({ ...EDGE, hasKey: false, nights: 2, lastNight: DAY, syncedAt: expect.any(String), main: true, measures: ['sleep'], mainFor: ['sleep'], joinedTo: null })
     expect(others).toEqual([])
   })
 
@@ -276,7 +276,7 @@ describe('the key of a tracker', () => {
   it('sends the nights of its tracker, without a session', async () => {
     const person = await createPerson()
     const { tracker, key } = await add(person)
-    expect(tracker).toEqual({ id: tracker.id, name: 'Skrypt', hasKey: true, nights: 0, lastNight: null, syncedAt: null, main: true, joinedTo: null })
+    expect(tracker).toEqual({ id: tracker.id, name: 'Skrypt', hasKey: true, nights: 0, lastNight: null, syncedAt: null, main: true, measures: [], mainFor: ['sleep'], joinedTo: null })
     expect(key).toMatch(/^baseline_[A-Za-z0-9_-]{43}$/)
 
     expect(await saved(withKey(key, [nightOn(DAY), nightOn(day(1))]))).toEqual({ saved: 2, removed: 0 })

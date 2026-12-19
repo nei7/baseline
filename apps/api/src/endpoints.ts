@@ -39,6 +39,8 @@ import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJou
 import { deleteJournalEntryHandler, getJournalEntryHandler, listJournalHandler, putJournalEntryHandler } from './mind/handlers'
 import { addTrackerRoute, chooseTrackerRoute, exportNightsRoute, joinTrackerRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
 import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, joinTrackerHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
+import { getHeartRoute, getWorkoutHeartRoute, listStepsRoute, putWorkoutHeartRoute, syncHeartRoute, syncStepsRoute } from './signals/contract'
+import { getHeartHandler, getWorkoutHeartHandler, listStepsHandler, putWorkoutHeartHandler, syncHeartHandler, syncStepsHandler } from './signals/handlers'
 import {
   deleteDiaryEntryRoute,
   deleteFoodRoute,
@@ -194,6 +196,13 @@ export const endpoints: Endpoint[] = [
   endpoint(chooseTrackerRoute, chooseTrackerHandler),
   endpoint(joinTrackerRoute, joinTrackerHandler),
   endpoint(removeTrackerRoute, removeTrackerHandler),
+
+  endpoint(listStepsRoute, listStepsHandler),
+  endpoint(syncStepsRoute, syncStepsHandler),
+  endpoint(syncHeartRoute, syncHeartHandler),
+  endpoint(getHeartRoute, getHeartHandler),
+  endpoint(getWorkoutHeartRoute, getWorkoutHeartHandler),
+  endpoint(putWorkoutHeartRoute, putWorkoutHeartHandler),
 
   endpoint(listJournalRoute, listJournalHandler),
   endpoint(getJournalEntryRoute, getJournalEntryHandler),
