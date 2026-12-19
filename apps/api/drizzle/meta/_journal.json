@@ -120,6 +120,13 @@
       "when": 1797706434440,
       "tag": "0016_reminder_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797711030643,
+      "tag": "0017_joined_trackers",
+      "breakpoints": true
     }
   ]
 }

@@ -3591,6 +3591,14 @@
           "main": {
             "type": "boolean",
             "description": "Its night counts on a day measured by several trackers. Always one of them"
+          },
+          "joinedTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "The tracker it is shown as one with: their nights share a line on the chart and a usual range. That one is never joined to another. null: it stands by itself"
           }
         },
         "required": [
@@ -3600,7 +3608,8 @@
           "nights",
           "lastNight",
           "syncedAt",
-          "main"
+          "main",
+          "joinedTo"
         ]
       },
       "TrackerKey": {
@@ -3630,6 +3639,22 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "TrackerJoin": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "The tracker to join it to. null takes it apart again"
+          }
+        },
+        "required": [
+          "to"
         ]
       },
       "TrackerRemoved": {
@@ -11080,6 +11105,99 @@
         }
       }
     },
+    "/api/v1/trackers/{id}/joined": {
+      "put": {
+        "tags": [
+          "nights"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "joinTracker",
+        "summary": "Show a tracker as one with another, or take it apart again",
+        "description": "For nights of the same person from one strap that came in two ways, or from a strap and the one before it. Every night stays that of the tracker which measured it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+              "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
+            },
+            "required": true,
+            "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackerJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trackers in their new order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such tracker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trackers/{id}": {
       "delete": {
         "tags": [
@@ -11094,7 +11212,7 @@
           }
         ],
         "operationId": "removeTracker",
-        "summary": "Remove a tracker with its nights and its key; answers the same whether or not there was one",
+        "summary": "Remove a tracker with its nights and its key, and leave those joined to it; answers the same whether or not there was one",
         "parameters": [
           {
             "schema": {

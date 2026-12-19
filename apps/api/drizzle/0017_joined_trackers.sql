@@ -1,0 +1,2 @@
+ALTER TABLE "trackers" ADD COLUMN "joined_to" text;--> statement-breakpoint
+ALTER TABLE "trackers" ADD CONSTRAINT "trackers_user_id_joined_to_trackers_user_id_id_fk" FOREIGN KEY ("user_id","joined_to") REFERENCES "public"."trackers"("user_id","id") ON DELETE no action ON UPDATE no action;

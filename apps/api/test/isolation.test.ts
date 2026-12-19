@@ -248,6 +248,12 @@ describe('nights and the trackers they come from', () => {
     const { key } = (await (await as(a).post('/api/v1/trackers', { id, name: 'Skrypt' })).json()) as { key: string }
     expect((await as(b).post(`/api/v1/trackers/${id}/key`)).status).toBe(404)
     expect((await as(b).put('/api/v1/trackers/main', { id })).status).toBe(404)
+    // Neither A's tracker to one of B, nor one of B to A's.
+    await sendNights(b, [])
+    expect((await as(b).put(`/api/v1/trackers/${id}/joined`, { to: EDGE.id })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/trackers/${EDGE.id}/joined`, { to: id })).status).toBe(404)
+    expect((await trackersOf(a))[0]!.joinedTo).toBeNull()
+    await as(b).delete(`/api/v1/trackers/${EDGE.id}`)
     expect((await as(b).delete(`/api/v1/trackers/${id}`)).status).toBe(200)
 
     // The key of A still works, for A, also when the session of B comes with it.

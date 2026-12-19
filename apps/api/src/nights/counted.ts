@@ -1,15 +1,28 @@
 /**
  * Which night counts on a day measured by several trackers: that of the one the person chose, or
- * else of the one that came first. Where it has no night, the next one's counts. Everything that
+ * else of the one that came first. Where it has no night, the next one's counts. Trackers joined
+ * together stand in the place of the one they are joined to, right after it. Everything that
  * reads nights reads them through here, so that the screen and the habits never disagree.
  */
 import type { LocalDate } from '@baseline/shared'
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import type { Tx } from '../db/client'
 import { nights, trackers } from '../db/schema'
 
-/** The trackers of a person, the main one first. */
-export const mainFirst = [sql`${trackers.chosenAt} desc nulls last`, asc(trackers.createdAt), asc(trackers.id)]
+/** The one a tracker is joined to, or the tracker itself. Whatever is put in the order below is joined with it. */
+export const leaders = alias(trackers, 'leaders')
+export const itsLeader = and(eq(leaders.userId, trackers.userId), eq(leaders.id, sql`coalesce(${trackers.joinedTo}, ${trackers.id})`))
+
+/** The trackers of a person, the main one first, and each followed by those joined to it. */
+export const mainFirst = [
+  sql`${leaders.chosenAt} desc nulls last`,
+  asc(leaders.createdAt),
+  asc(leaders.id),
+  sql`${trackers.joinedTo} asc nulls first`,
+  asc(trackers.createdAt),
+  asc(trackers.id)
+]
 
 export type NightRow = typeof nights.$inferSelect
 
@@ -19,6 +32,7 @@ export async function countedNights(tx: Tx, userId: string, from: LocalDate, to:
     .selectDistinctOn([nights.localDate], { night: nights })
     .from(nights)
     .innerJoin(trackers, and(eq(trackers.userId, nights.userId), eq(trackers.id, nights.trackerId)))
+    .innerJoin(leaders, itsLeader)
     .where(and(eq(nights.userId, userId), gte(nights.localDate, from), lte(nights.localDate, to)))
     .orderBy(asc(nights.localDate), ...mainFirst)
   return rows.map((row) => row.night)

@@ -725,6 +725,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trackers/{id}/joined": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show a tracker as one with another, or take it apart again
+         * @description For nights of the same person from one strap that came in two ways, or from a strap and the one before it. Every night stays that of the tracker which measured it.
+         */
+        put: operations["joinTracker"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trackers/{id}": {
         parameters: {
             query?: never;
@@ -735,7 +755,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a tracker with its nights and its key; answers the same whether or not there was one */
+        /** Remove a tracker with its nights and its key, and leave those joined to it; answers the same whether or not there was one */
         delete: operations["removeTracker"];
         options?: never;
         head?: never;
@@ -1908,6 +1928,8 @@ export interface components {
             syncedAt: string | null;
             /** @description Its night counts on a day measured by several trackers. Always one of them */
             main: boolean;
+            /** @description The tracker it is shown as one with: their nights share a line on the chart and a usual range. That one is never joined to another. null: it stands by itself */
+            joinedTo: string | null;
         };
         TrackerKey: {
             tracker: components["schemas"]["Tracker"];
@@ -1917,6 +1939,10 @@ export interface components {
         TrackerChoice: {
             /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
+        };
+        TrackerJoin: {
+            /** @description The tracker to join it to. null takes it apart again */
+            to: string | null;
         };
         TrackerRemoved: {
             /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
@@ -5357,6 +5383,69 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TrackerChoice"];
+            };
+        };
+        responses: {
+            /** @description The trackers in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such tracker */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    joinTracker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerJoin"];
             };
         };
         responses: {

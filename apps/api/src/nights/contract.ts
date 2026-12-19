@@ -1,5 +1,5 @@
 /** Routes of nights measured by straps and watches, and of the trackers they come from. No logic here. */
-import { LocalDateSchema, NightListSchema, NightsInputSchema, NightsSavedSchema, TrackerIdSchema, TrackerInputSchema, TrackerKeySchema, TrackerListSchema } from '@baseline/shared'
+import { LocalDateSchema, NightListSchema, NightsInputSchema, NightsSavedSchema, TrackerIdSchema, TrackerInputSchema, TrackerJoinSchema, TrackerKeySchema, TrackerListSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -88,6 +88,17 @@ export const chooseTrackerRoute = createRoute({
   responses: { 200: json(TrackerListSchema, 'The trackers in their new order'), 404: problem('No such tracker'), ...sessionProblems }
 })
 
+export const joinTrackerRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/trackers/{id}/joined',
+  operationId: 'joinTracker',
+  summary: 'Show a tracker as one with another, or take it apart again',
+  description: 'For nights of the same person from one strap that came in two ways, or from a strap and the one before it. Every night stays that of the tracker which measured it.',
+  request: { params: trackerParams, body: jsonBody(TrackerJoinSchema) },
+  responses: { 200: json(TrackerListSchema, 'The trackers in their new order'), 404: problem('No such tracker'), ...sessionProblems }
+})
+
 export const TrackerRemovedSchema = trackerParams.meta({ id: 'TrackerRemoved' })
 
 export const removeTrackerRoute = createRoute({
@@ -95,7 +106,7 @@ export const removeTrackerRoute = createRoute({
   method: 'delete',
   path: '/api/v1/trackers/{id}',
   operationId: 'removeTracker',
-  summary: 'Remove a tracker with its nights and its key; answers the same whether or not there was one',
+  summary: 'Remove a tracker with its nights and its key, and leave those joined to it; answers the same whether or not there was one',
   request: { params: trackerParams },
   responses: { 200: json(TrackerRemovedSchema, 'The tracker is gone'), ...sessionProblems }
 })

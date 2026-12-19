@@ -7,6 +7,7 @@ import {
   type addTrackerRoute,
   type chooseTrackerRoute,
   type exportNightsRoute,
+  type joinTrackerRoute,
   type listNightsRoute,
   type listTrackersRoute,
   type removeTrackerRoute,
@@ -15,7 +16,7 @@ import {
 } from './contract'
 import { listNights, syncNights } from './service'
 import { nightsTable } from './spreadsheet'
-import { addTracker, chooseTracker, listTrackers, removeTracker, renewKey } from './trackers'
+import { addTracker, chooseTracker, joinTracker, listTrackers, removeTracker, renewKey } from './trackers'
 
 export const listNightsHandler: RouteHandler<typeof listNightsRoute, AppEnv> = async (c) => {
   const { from, to } = c.req.valid('query')
@@ -40,6 +41,9 @@ export const renewTrackerKeyHandler: RouteHandler<typeof renewTrackerKeyRoute, A
 
 export const chooseTrackerHandler: RouteHandler<typeof chooseTrackerRoute, AppEnv> = async (c) =>
   ok(c, TrackerListSchema, { items: await chooseTracker(c.get('user').id, c.req.valid('json').id) })
+
+export const joinTrackerHandler: RouteHandler<typeof joinTrackerRoute, AppEnv> = async (c) =>
+  ok(c, TrackerListSchema, { items: await joinTracker(c.get('user').id, c.req.valid('param').id, c.req.valid('json').to) })
 
 export const removeTrackerHandler: RouteHandler<typeof removeTrackerRoute, AppEnv> = async (c) => {
   const { id } = c.req.valid('param')

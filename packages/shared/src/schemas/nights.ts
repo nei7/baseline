@@ -31,10 +31,17 @@ export const TrackerSchema = z
     nights: z.number().int().describe('How many nights it has here'),
     lastNight: LocalDateSchema.nullable(),
     syncedAt: InstantSchema.nullable().describe('When it was last heard of, also with nothing new. null: never'),
-    main: z.boolean().describe('Its night counts on a day measured by several trackers. Always one of them')
+    main: z.boolean().describe('Its night counts on a day measured by several trackers. Always one of them'),
+    joinedTo: TrackerIdSchema.nullable().describe('The tracker it is shown as one with: their nights share a line on the chart and a usual range. That one is never joined to another. null: it stands by itself')
   })
   .meta({ id: 'Tracker' })
 export type Tracker = z.infer<typeof TrackerSchema>
+
+/** What a tracker is joined to. Joined to one that is joined already, it goes to the same place. */
+export const TrackerJoinSchema = z
+  .object({ to: TrackerIdSchema.nullable().describe('The tracker to join it to. null takes it apart again') })
+  .meta({ id: 'TrackerJoin' })
+export type TrackerJoin = z.infer<typeof TrackerJoinSchema>
 
 export const TrackerListSchema = z.object({ items: z.array(TrackerSchema) }).meta({ id: 'TrackerList' })
 
