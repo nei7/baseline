@@ -321,11 +321,13 @@ Modele (`AI_MODEL_CHAT`, `AI_MODEL_SUMMARY`) i limit kosztu na osobę w miesiąc
 
 ## Zapomniane hasło
 
-Aplikacja nie wysyła maili, więc nowe hasło ustawia osoba, która prowadzi serwer: `pnpm user:password` (w kontenerze `app`: `node_modules/.bin/tsx scripts/set-password.ts`). Wszystkie urządzenia zostaną wylogowane.
+Aplikacja nie wysyła maili z linkiem do zmiany hasła, więc nowe hasło ustawia osoba, która prowadzi serwer: `pnpm user:password` (w kontenerze `app`: `node_modules/.bin/tsx scripts/set-password.ts`). Wszystkie urządzenia zostaną wylogowane.
 
 ## Powiadomienia
 
 Bez kluczy przypomnienia są wyłączone. `pnpm push:keys` drukuje parę kluczy do wklejenia w `.env` (`PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`). Zmiana kluczy oznacza, że każde urządzenie musi zgodzić się ponownie. Powiadomienia wymagają HTTPS (poza localhost), a na iPhonie aplikacji dodanej do ekranu głównego.
+
+Te same przypomnienia mogą przychodzić na maila, na adres konta. Serwer wysyła je ze skrzynki wpisanej w `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, wzór w `.env.example`), a każda osoba włącza je sobie w Ustawieniach. Dla Gmaila `SMTP_PASSWORD` to [hasło do aplikacji](https://myaccount.google.com/apppasswords). Bez skrzynki tej opcji nie widać. Część serwerowni, na przykład Hetzner, blokuje port 465, więc domyślny jest 587.
 
 ## Wdrożenie
 

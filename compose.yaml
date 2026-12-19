@@ -32,6 +32,12 @@ services:
       # Notifications. Without both keys (pnpm push:keys) the app offers none.
       PUSH_PUBLIC_KEY: ${PUSH_PUBLIC_KEY:-}
       PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
+      # Reminders by e-mail. Without the host, the user and the password the app offers none.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     expose:
       - '8787'
     volumes:
