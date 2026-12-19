@@ -92,7 +92,7 @@ class StrapDiary {
     if (dated.isEmpty) return null;
     final moments = dated.map((second) => second.at);
     final last = moments.max;
-    await _db.keepSeconds(moments.min, last, packSeconds(dated));
+    await _db.keepSeconds(moments.min, last, packSeconds(dated), size: secondBytes);
     return _moment(last);
   }
 
@@ -124,7 +124,7 @@ class StrapDiary {
     final nights = {for (final night in known?.nights ?? const <NightInput>[]) night.date: night};
     for (var day = known == null ? first : wholeSince(known.since); day <= last; day = addDays(day, 1)) {
       final (from, to) = strapWindow(day, _zone);
-      final night = await _apart(await _db.seconds(from, to), day, _zone);
+      final night = await _apart(await _seconds(from, to), day, _zone);
       night == null ? nights.remove(day) : nights[day] = night;
     }
     final days = nights.keys.sorted((a, b) => a.compareTo(b));
@@ -143,6 +143,8 @@ class StrapDiary {
     });
     await _db.forgetSeconds(before: since);
   }
+
+  Future<List<Uint8List>> _seconds(int from, int to) async => [for (final (:packed, :size) in await _db.seconds(from, to)) secondsOf(packed, size)];
 
   /// Away from the screen: there are over a hundred thousand seconds in a day and a half. What the
   /// work can see goes there with it, and a database cannot, so this stands by itself.

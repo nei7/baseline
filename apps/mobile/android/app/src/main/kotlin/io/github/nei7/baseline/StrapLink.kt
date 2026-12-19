@@ -82,7 +82,7 @@ class StrapLink(private val context: Context, private val channel: MethodChannel
                 if (waiting != null) return result.error("lost", "Another thing is still being done", null)
                 when (call.method) {
                     "pair" -> pair(open, result)
-                    "listen" -> listen(open, VOICES[about as Int], result)
+                    "listen" -> VOICES[about as Int].let { (service, voice) -> listen(open, service, voice, result) }
                     "read" -> read(open, FACTS[about as Int], result)
                     "send" -> send(open, about as ByteArray, result)
                     else -> result.notImplemented()
@@ -232,7 +232,7 @@ class StrapLink(private val context: Context, private val channel: MethodChannel
         override fun onCharacteristicRead(from: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) = came(status, characteristic.value)
 
         override fun onCharacteristicChanged(from: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
-            if (link == number) channel.invokeMethod("heard", listOf(link, VOICES.indexOf(characteristic.uuid), value))
+            if (link == number) channel.invokeMethod("heard", listOf(link, VOICES.indexOfFirst { it.second == characteristic.uuid }, value))
         }
 
         @Deprecated("Called before Android 13")
@@ -265,8 +265,8 @@ class StrapLink(private val context: Context, private val channel: MethodChannel
         }, LOOK_AGAIN_MS)
     }
 
-    private fun listen(open: BluetoothGatt, voice: UUID, result: MethodChannel.Result) {
-        val characteristic = open.getService(SERVICE)?.getCharacteristic(voice)
+    private fun listen(open: BluetoothGatt, service: UUID, voice: UUID, result: MethodChannel.Result) {
+        val characteristic = open.getService(service)?.getCharacteristic(voice)
         val switch = characteristic?.getDescriptor(NOTIFICATIONS) ?: return result.error("foreign", "It does not speak on $voice", null)
         await(result, STEP_MS, "lost")
         open.setCharacteristicNotification(characteristic, true)
@@ -366,7 +366,7 @@ class StrapLink(private val context: Context, private val channel: MethodChannel
         private val ORDERS = own(2)
 
         /** In the order of StrapVoice and StrapFact in lib/app/strap.dart. */
-        private val VOICES = listOf(own(3), own(5), own(4))
+        private val VOICES = listOf(SERVICE to own(3), SERVICE to own(5), SERVICE to own(4), standard("180d") to standard("2a37"))
         private val FACTS = listOf(standard("180a") to standard("2a25"), standard("180a") to standard("2a26"), standard("180f") to standard("2a19"))
 
         private val NOTIFICATIONS = standard("2902")

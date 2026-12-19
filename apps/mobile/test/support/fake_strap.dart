@@ -147,13 +147,16 @@ class FakeStrap implements StrapRadio {
     await Completer<void>().future;
   }
 
+  /// The last connection there was.
+  FakeStrapLink? link;
+
   @override
   Future<StrapLink> connect(String address) async {
     connections++;
     await slow;
     if (!on) throw const StrapProblem(StrapTrouble.off);
     if (!near || address != this.address) throw const StrapProblem(StrapTrouble.away);
-    return FakeStrapLink(this);
+    return link = FakeStrapLink(this);
   }
 }
 
@@ -210,6 +213,11 @@ class FakeStrapLink implements StrapLink {
   }
 
   bool get isOpen => !_air.isClosed;
+
+  /// Tells the pulse, when it is listened to: one byte for the flags and one for the beats.
+  void beat(int pulse, {int flags = 0x16}) {
+    if (!_air.isClosed && _speaks.contains(StrapVoice.heart)) _air.add((StrapVoice.heart, Uint8List.fromList([flags, pulse, 0xe8, 0x03])));
+  }
 
   void _say(StrapVoice voice, List<int> content, {int? losing}) {
     if (_air.isClosed || !_speaks.contains(voice)) return;
@@ -332,6 +340,11 @@ Uint8List recordOf(StrapSecond second, {int layout = 18}) {
     ..setFloat32(37, second.down.$1, Endian.little)
     ..setFloat32(41, second.down.$2, Endian.little)
     ..setFloat32(45, second.down.$3, Endian.little);
+  if (second.steps case final steps?) {
+    content
+      ..setUint16(49, steps, Endian.little)
+      ..setUint8(55, second.gait.index);
+  }
   for (final (index, beat) in second.beats.indexed) {
     content.setUint16(16 + 2 * index, beat, Endian.little);
   }

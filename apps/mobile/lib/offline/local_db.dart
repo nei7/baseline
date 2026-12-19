@@ -23,7 +23,7 @@ class LocalDb implements OutboxStore {
   Future<Database>? _opening;
   Future<Database> get _db => _opening ??= openDatabase(
     name,
-    version: 2,
+    version: 3,
     singleInstance: false,
     onCreate: (db, _) async {
       await db.execute(
@@ -34,12 +34,14 @@ class LocalDb implements OutboxStore {
       await _addStrap(db);
     },
     onUpgrade: (db, before, _) async {
-      if (before < 2) await _addStrap(db);
+      if (before < 2) return _addStrap(db);
+      // Those that are there were kept before the steps were: they took 20 bytes each.
+      if (before < 3) await db.execute('alter table strap_seconds add column size integer not null default 20');
     },
   );
 
   static Future<void> _addStrap(Database db) async {
-    await db.execute('create table strap_seconds (first integer not null, last integer not null, packed blob not null)');
+    await db.execute('create table strap_seconds (first integer not null, last integer not null, packed blob not null, size integer not null)');
     // Both ends are in it, so finding a stretch of time does not go through the seconds themselves.
     await db.execute('create index strap_seconds_span on strap_seconds (last, first)');
   }
@@ -130,16 +132,22 @@ class LocalDb implements OutboxStore {
 
   // ---- the last days of a strap ----
 
-  /// Seconds from [first] to [last], packed together (see strap_sleep.dart). When this is done they
-  /// are on the disk for good.
-  Future<void> keepSeconds(int first, int last, Uint8List packed) async {
-    await (await _db).insert('strap_seconds', {'first': first, 'last': last, 'packed': packed});
+  /// Seconds from [first] to [last], packed together with [size] bytes each (see strap_sleep.dart).
+  /// When this is done they are on the disk for good.
+  Future<void> keepSeconds(int first, int last, Uint8List packed, {required int size}) async {
+    await (await _db).insert('strap_seconds', {'first': first, 'last': last, 'packed': packed, 'size': size});
   }
 
-  /// All that has seconds between two moments in it, and possibly others next to them.
-  Future<List<Uint8List>> seconds(int from, int to) async => [
-    for (final row in await (await _db).query('strap_seconds', columns: ['packed'], where: 'last >= ? and first < ?', whereArgs: [from, to], orderBy: 'rowid'))
-      row['packed']! as Uint8List,
+  /// All that has seconds between two moments in it, and possibly others next to them, with how many bytes each takes.
+  Future<List<({Uint8List packed, int size})>> seconds(int from, int to) async => [
+    for (final row in await (await _db).query(
+      'strap_seconds',
+      columns: ['packed', 'size'],
+      where: 'last >= ? and first < ?',
+      whereArgs: [from, to],
+      orderBy: 'rowid',
+    ))
+      (packed: row['packed']! as Uint8List, size: row['size']! as int),
   ];
 
   /// The first and the last second there is.
