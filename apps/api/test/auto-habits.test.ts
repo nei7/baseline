@@ -188,6 +188,23 @@ describe('a habit kept by sleep', () => {
     expect(await itemOf(person, habitId, DAY_BEFORE)).toMatchObject({ item: { log: null }, xp: 5 })
   })
 
+  it('follows trackers that are joined and taken apart', async () => {
+    const person = await createPerson()
+    const habitId = newId()
+    await as(person).put(`/api/v1/habits/${habitId}`, habitOf({ name: 'Siedem godzin snu', area: 'mind', auto: { type: 'sleep', hours: 7 } }))
+    const [strap, watch, file] = ['com.example.strap', 'com.example.watch', 'whoop.export'].map((id) => ({ id, name: id }))
+    await sendNights(person, [nightOn(DAY_BEFORE)], { tracker: strap })
+    await sendNights(person, [nightOn(DAY, { asleepMin: 300 })], { tracker: watch })
+    await sendNights(person, [nightOn(DAY, { asleepMin: 450 })], { tracker: file })
+    const status = async () => (await itemOf(person, habitId)).item.log?.status ?? null
+    expect(await status()).toBeNull()
+    await as(person).put(`/api/v1/trackers/${file!.id}/joined`, { to: strap!.id })
+    expect(await status()).toBe('done')
+    // Without the strap the file stands by itself again, after the watch.
+    await as(person).delete(`/api/v1/trackers/${strap!.id}`)
+    expect(await status()).toBeNull()
+  })
+
   it('goes by the tracker that counts, whichever that is now', async () => {
     const person = await createPerson()
     const habitId = newId()

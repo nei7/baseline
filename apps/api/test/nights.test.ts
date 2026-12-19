@@ -155,7 +155,7 @@ describe('trackers', () => {
     await sendNights(person, [nightOn(day(-1)), nightOn(DAY)], { tracker: { ...EDGE, name: 'Edge' } })
     await sendNights(person, [])
     const [tracker, ...others] = await trackersOf(person)
-    expect(tracker).toEqual({ ...EDGE, hasKey: false, nights: 2, lastNight: DAY, syncedAt: expect.any(String), main: true })
+    expect(tracker).toEqual({ ...EDGE, hasKey: false, nights: 2, lastNight: DAY, syncedAt: expect.any(String), main: true, joinedTo: null })
     expect(others).toEqual([])
   })
 
@@ -198,6 +198,76 @@ describe('trackers', () => {
   })
 })
 
+describe('trackers joined together', () => {
+  const FILE = { id: 'whoop.export', name: 'WHOOP (z pliku)' }
+  const join = (person: Person, id: string, to: string | null) => as(person).put(`/api/v1/trackers/${id}/joined`, { to })
+  const listed = async (person: Person) => (await trackersOf(person)).map(({ id, joinedTo, main }) => [id, joinedTo, main])
+
+  it('go as one, and each night stays that of the one which measured it', async () => {
+    const person = await createPerson()
+    await sendNights(person, [nightOn(DAY)])
+    await sendNights(person, [nightOn(DAY), nightOn(day(1))], { tracker: WATCH })
+    await sendNights(person, [nightOn(day(-1)), nightOn(DAY), nightOn(day(1))], { tracker: FILE })
+    const counted = async () => (await nightsOf(person, day(-2), day(2))).map((night) => night.tracker)
+    expect(await counted()).toEqual([FILE.id, EDGE.id, WATCH.id])
+
+    // Twice is the same as once. The file now comes right after the strap, before the watch.
+    for (let time = 0; time < 2; time++) {
+      const joined = await join(person, FILE.id, EDGE.id)
+      expect(joined.status).toBe(200)
+      expect(((await joined.json()) as { items: { id: string }[] }).items.map((tracker) => tracker.id)).toEqual([EDGE.id, FILE.id, WATCH.id])
+    }
+    expect(await listed(person)).toEqual([[EDGE.id, null, true], [FILE.id, EDGE.id, false], [WATCH.id, null, false]])
+    expect(await counted()).toEqual([FILE.id, EDGE.id, FILE.id])
+
+    // The same file taken in once more does not take them apart.
+    await sendNights(person, [nightOn(day(-1))], { tracker: FILE })
+    expect(await listed(person)).toEqual([[EDGE.id, null, true], [FILE.id, EDGE.id, false], [WATCH.id, null, false]])
+
+    for (let time = 0; time < 2; time++) expect((await join(person, FILE.id, null)).status).toBe(200)
+    expect(await listed(person)).toEqual([[EDGE.id, null, true], [WATCH.id, null, false], [FILE.id, null, false]])
+    expect(await counted()).toEqual([FILE.id, EDGE.id, WATCH.id])
+  })
+
+  it('all stand under one, whichever of them is named', async () => {
+    const person = await createPerson()
+    for (const tracker of [EDGE, WATCH, FILE]) await sendNights(person, [nightOn(DAY)], { tracker })
+    await join(person, FILE.id, WATCH.id)
+    // What was joined to the watch goes along with it.
+    await join(person, WATCH.id, EDGE.id)
+    const together = [[EDGE.id, null, true], [WATCH.id, EDGE.id, false], [FILE.id, EDGE.id, false]]
+    expect(await listed(person)).toEqual(together)
+    // To one of those joined is to the same place, and the one in front cannot go under its own.
+    await join(person, FILE.id, WATCH.id)
+    await join(person, EDGE.id, FILE.id)
+    expect(await listed(person)).toEqual(together)
+    // Choosing one of them chooses them all.
+    await join(person, EDGE.id, null)
+    await sendNights(person, [nightOn(DAY)], { tracker: { id: 'com.example.ring', name: 'Pierścień' } })
+    await as(person).put('/api/v1/trackers/main', { id: 'com.example.ring' })
+    expect((await as(person).put('/api/v1/trackers/main', { id: FILE.id })).status).toBe(200)
+    expect(await listed(person)).toEqual([...together, ['com.example.ring', null, false]])
+  })
+
+  it('stay when the one they are joined to is removed', async () => {
+    const person = await createPerson()
+    for (const tracker of [EDGE, FILE]) await sendNights(person, [nightOn(DAY)], { tracker })
+    await join(person, FILE.id, EDGE.id)
+    expect((await as(person).delete(`/api/v1/trackers/${EDGE.id}`)).status).toBe(200)
+    expect(await listed(person)).toEqual([[FILE.id, null, true]])
+    expect((await nightsOf(person, DAY)).map((night) => night.tracker)).toEqual([FILE.id])
+  })
+
+  it('have to be there, and to be two', async () => {
+    const person = await createPerson()
+    await sendNights(person, [nightOn(DAY)])
+    expect((await join(person, EDGE.id, FILE.id)).status).toBe(404)
+    expect((await join(person, FILE.id, EDGE.id)).status).toBe(404)
+    expect((await join(person, FILE.id, null)).status).toBe(404)
+    expect((await join(person, EDGE.id, EDGE.id)).status).toBe(422)
+  })
+})
+
 describe('the key of a tracker', () => {
   const add = async (person: Person, name = 'Skrypt'): Promise<TrackerKey> => (await (await as(person).post('/api/v1/trackers', { id: newId(), name })).json()) as TrackerKey
   /** As a script would: with the key and nothing else. */
@@ -206,7 +276,7 @@ describe('the key of a tracker', () => {
   it('sends the nights of its tracker, without a session', async () => {
     const person = await createPerson()
     const { tracker, key } = await add(person)
-    expect(tracker).toEqual({ id: tracker.id, name: 'Skrypt', hasKey: true, nights: 0, lastNight: null, syncedAt: null, main: true })
+    expect(tracker).toEqual({ id: tracker.id, name: 'Skrypt', hasKey: true, nights: 0, lastNight: null, syncedAt: null, main: true, joinedTo: null })
     expect(key).toMatch(/^baseline_[A-Za-z0-9_-]{43}$/)
 
     expect(await saved(withKey(key, [nightOn(DAY), nightOn(day(1))]))).toEqual({ saved: 2, removed: 0 })

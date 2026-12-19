@@ -18,10 +18,12 @@ export const trackers = pgTable(
     syncedAt: timestamp({ withTimezone: true }),
     /** When the person last said that this is the one that counts. */
     chosenAt: timestamp({ withTimezone: true }),
+    /** The tracker it is shown as one with, which is never joined to another itself. null: it stands by itself. */
+    joinedTo: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
   },
-  (table) => [primaryKey({ columns: [table.userId, table.id] })]
+  (table) => [primaryKey({ columns: [table.userId, table.id] }), foreignKey({ columns: [table.userId, table.joinedTo], foreignColumns: [table.userId, table.id] })]
 )
 
 export const nights = pgTable(

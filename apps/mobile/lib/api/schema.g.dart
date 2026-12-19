@@ -1751,8 +1751,8 @@ final class TrackerList {
 }
 
 final class Tracker {
-  const Tracker({required this.id, required this.name, required this.hasKey, required this.nights, required this.lastNight, required this.syncedAt, required this.main});
-  factory Tracker.fromJson(Json json) => Tracker(id: json['id'] as String, name: json['name'] as String, hasKey: json['hasKey'] as bool, nights: (json['nights'] as num).toInt(), lastNight: json['lastNight'] == null ? null : json['lastNight'] as String, syncedAt: json['syncedAt'] == null ? null : json['syncedAt'] as String, main: json['main'] as bool);
+  const Tracker({required this.id, required this.name, required this.hasKey, required this.nights, required this.lastNight, required this.syncedAt, required this.main, required this.joinedTo});
+  factory Tracker.fromJson(Json json) => Tracker(id: json['id'] as String, name: json['name'] as String, hasKey: json['hasKey'] as bool, nights: (json['nights'] as num).toInt(), lastNight: json['lastNight'] == null ? null : json['lastNight'] as String, syncedAt: json['syncedAt'] == null ? null : json['syncedAt'] as String, main: json['main'] as bool, joinedTo: json['joinedTo'] == null ? null : json['joinedTo'] as String);
   final String id;
   final String name;
   final bool hasKey;
@@ -1760,8 +1760,9 @@ final class Tracker {
   final String? lastNight;
   final String? syncedAt;
   final bool main;
-  Json toJson() => {'id': id, 'name': name, 'hasKey': hasKey, 'nights': nights, 'lastNight': lastNight, 'syncedAt': syncedAt, 'main': main};
-  Tracker copyWith({String? id, String? name, bool? hasKey, int? nights, Object? lastNight = _keep, Object? syncedAt = _keep, bool? main}) => Tracker(id: id ?? this.id, name: name ?? this.name, hasKey: hasKey ?? this.hasKey, nights: nights ?? this.nights, lastNight: identical(lastNight, _keep) ? this.lastNight : lastNight as String?, syncedAt: identical(syncedAt, _keep) ? this.syncedAt : syncedAt as String?, main: main ?? this.main);
+  final String? joinedTo;
+  Json toJson() => {'id': id, 'name': name, 'hasKey': hasKey, 'nights': nights, 'lastNight': lastNight, 'syncedAt': syncedAt, 'main': main, 'joinedTo': joinedTo};
+  Tracker copyWith({String? id, String? name, bool? hasKey, int? nights, Object? lastNight = _keep, Object? syncedAt = _keep, bool? main, Object? joinedTo = _keep}) => Tracker(id: id ?? this.id, name: name ?? this.name, hasKey: hasKey ?? this.hasKey, nights: nights ?? this.nights, lastNight: identical(lastNight, _keep) ? this.lastNight : lastNight as String?, syncedAt: identical(syncedAt, _keep) ? this.syncedAt : syncedAt as String?, main: main ?? this.main, joinedTo: identical(joinedTo, _keep) ? this.joinedTo : joinedTo as String?);
 }
 
 final class TrackerKey {
@@ -1779,6 +1780,14 @@ final class TrackerChoice {
   final String id;
   Json toJson() => {'id': id};
   TrackerChoice copyWith({String? id}) => TrackerChoice(id: id ?? this.id);
+}
+
+final class TrackerJoin {
+  const TrackerJoin({required this.to});
+  factory TrackerJoin.fromJson(Json json) => TrackerJoin(to: json['to'] == null ? null : json['to'] as String);
+  final String? to;
+  Json toJson() => {'to': to};
+  TrackerJoin copyWith({Object? to = _keep}) => TrackerJoin(to: identical(to, _keep) ? this.to : to as String?);
 }
 
 final class TrackerRemoved {
@@ -2874,6 +2883,7 @@ abstract final class ApiPath {
   static String addTracker() => '/api/v1/trackers';
   static String renewTrackerKey({required String id}) => '/api/v1/trackers/${_segment(id)}/key';
   static String chooseTracker() => '/api/v1/trackers/main';
+  static String joinTracker({required String id}) => '/api/v1/trackers/${_segment(id)}/joined';
   static String removeTracker({required String id}) => '/api/v1/trackers/${_segment(id)}';
   static String listJournal({required String from, required String to}) => _withQuery('/api/v1/journal', {'from': from, 'to': to});
   static String getJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
@@ -3026,7 +3036,9 @@ abstract class ApiCalls {
   Future<TrackerKey> renewTrackerKey({required String id}) async => TrackerKey.fromJson(await send('POST', ApiPath.renewTrackerKey(id: id)) as Json);
   /// Say which tracker counts on a day measured by several.
   Future<TrackerList> chooseTracker({required TrackerChoice body}) async => TrackerList.fromJson(await send('PUT', ApiPath.chooseTracker(), body.toJson()) as Json);
-  /// Remove a tracker with its nights and its key; answers the same whether or not there was one.
+  /// Show a tracker as one with another, or take it apart again.
+  Future<TrackerList> joinTracker({required String id, required TrackerJoin body}) async => TrackerList.fromJson(await send('PUT', ApiPath.joinTracker(id: id), body.toJson()) as Json);
+  /// Remove a tracker with its nights and its key, and leave those joined to it; answers the same whether or not there was one.
   Future<TrackerRemoved> removeTracker({required String id}) async => TrackerRemoved.fromJson(await send('DELETE', ApiPath.removeTracker(id: id)) as Json);
   /// Journal entries between two days, newest first.
   Future<JournalEntryList> listJournal({required String from, required String to}) async => JournalEntryList.fromJson(await send('GET', ApiPath.listJournal(from: from, to: to)) as Json);

@@ -3,7 +3,7 @@ import { NIGHT_FILE_COLUMNS, spreadsheetText } from '@baseline/shared'
 import { and, asc, eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { nights, trackers, userProfiles } from '../db/schema'
-import { mainFirst } from './counted'
+import { itsLeader, leaders, mainFirst } from './counted'
 
 /**
  * Every night of every tracker, the oldest first. Of a day measured by several all are here, the one
@@ -17,6 +17,7 @@ export async function nightsTable(userId: string): Promise<string> {
     .select({ night: nights, tracker: trackers.name })
     .from(nights)
     .innerJoin(trackers, and(eq(trackers.userId, nights.userId), eq(trackers.id, nights.trackerId)))
+    .innerJoin(leaders, itsLeader)
     .where(eq(nights.userId, userId))
     .orderBy(asc(nights.localDate), ...mainFirst)
   return spreadsheetText([
