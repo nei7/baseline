@@ -1,9 +1,11 @@
 /// Nights worked out on the phone from what a strap wrote down every second: which way was down, the
 /// pulse and the times between beats.
 ///
-/// Sleep is found by lying still, the way van Hees and others described it: the night in
+/// The night is found by lying still, the way van Hees and others described it: from when to when in
 /// doi:10.1038/s41598-018-31266-z, and the sleep within it in doi:10.1371/journal.pone.0142533. The
-/// numbers below are theirs. It cannot tell the stages of sleep, so none are given.
+/// numbers below are theirs. The stages are told by a network of our own (sleep_stages.dart). Where it
+/// has seen enough of the heart, it also says how much of the night was sleep: lying still and being
+/// awake looks like sleep to an arm, but not to a heart.
 library;
 
 import 'dart:math';
@@ -15,6 +17,7 @@ import '../api/schema.g.dart';
 import 'basics.dart';
 import 'dates.dart';
 import 'nights.dart';
+import 'sleep_stages.dart';
 import 'strap_frames.dart';
 
 /// What a second takes when it is kept.
@@ -101,9 +104,12 @@ const _strap = 'strap';
 /// The heart is looked at in pieces this long, as is usual for RMSSD, in seconds.
 const _piece = 300;
 
+/// In how much of the night the pulse has to be known for its stages to be told.
+const _seenShare = 0.6;
+
 /// The night that ended on [day], from [packed] seconds in any order and possibly repeated. null when
-/// there was none, or when the strap did not see the whole of it.
-NightInput? strapNight(Iterable<Uint8List> packed, {required LocalDate day, required tz.Location zone}) {
+/// there was none, or when the strap did not see the whole of it. Without [model] it has no stages.
+NightInput? strapNight(Iterable<Uint8List> packed, {required LocalDate day, required tz.Location zone, StageModel? model}) {
   final (from, to) = strapWindow(day, zone);
   final record = StrapRecord(from, to - from, packed);
   final night = _nightIn(record, notBefore: _seconds(momentOf(day, '00:00', zone)));
@@ -133,7 +139,18 @@ NightInput? strapNight(Iterable<Uint8List> packed, {required LocalDate day, requ
     restingHr: [if (hearts.isNotEmpty) sample(from + start * _step, hearts.reduce(min))],
     hrv: variations,
   );
-  return nightsFrom(records, _strap)[day];
+  final result = nightsFrom(records, _strap)[day];
+  if (result == null || model == null) return result;
+  final inputs = stageInputs(record.between(start * _step, (end - start) * _step ~/ epochSeconds * epochSeconds));
+  return pulseKnown(inputs) < _seenShare ? result : _withStages(result, model.tell(inputs));
+}
+
+/// What the network expects of each stage, in minutes. Adding up how likely a stage was in each half
+/// a minute is closer to the truth than counting only the likeliest one.
+NightInput _withStages(NightInput night, List<StageShares> shares) {
+  int minutes(double Function(StageShares share) of) => jsRound(shares.fold(0.0, (sum, share) => sum + of(share)) * epochSeconds / 60).toInt();
+  final (asleep, deep, rem) = (minutes((share) => 1 - share.awake), minutes((share) => share.deep), minutes((share) => share.rem));
+  return night.copyWith(asleepMin: asleep, deepMin: deep, remMin: rem, lightMin: asleep - deep - rem);
 }
 
 /// Between which seconds a night that ended on [day] is looked for: from noon the day before, when
@@ -214,6 +231,16 @@ class StrapRecord {
   int? counterAt(int second) => _counted[second] == 1 ? _counter[second] : null;
 
   int get steps => length ~/ _step;
+
+  /// A part of it, as the network is told of it.
+  Seconds between(int first, int length) => (
+    length: length,
+    written: (second) => _written[first + second] == 1,
+    heart: (second) => _heart[first + second],
+    beats: (second) => _beats.getRange((first + second) * 4, (first + second) * 4 + 4).where((beat) => beat > 0),
+    down: (second, axis) => _down[(first + second) * 3 + axis],
+    gravity: _gravity,
+  );
 
   /// How many seconds of a step were written down, and in how many of them there was a pulse.
   (int, int) at(int step) {

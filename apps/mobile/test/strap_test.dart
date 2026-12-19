@@ -1,11 +1,13 @@
 // The strap read over Bluetooth: its language, the talk with it, and the nights made of its seconds.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/strap.dart';
 import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/sleep_stages.dart';
 import 'package:baseline/domain/strap_frames.dart';
 import 'package:baseline/domain/strap_sleep.dart';
 import 'package:baseline/features/nights/strap_diary.dart';
@@ -412,6 +414,41 @@ void main() {
       // One beat is 40 ms longer than the next all night, and the calmest quarters of an hour have 52 a minute.
       expect(night.hrvMs, closeTo(40, 0.5));
       expect(night.restingHr, closeTo(52, 0.3));
+    });
+
+    group('with the network', () {
+      final model = StageModel.read(ByteData.sublistView(File('assets/sleep/stages.bin').readAsBytesSync()));
+      NightInput night(StrapSecond Function(StrapSecond second) change) => strapNight(
+        pack([
+          for (final second in wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)])) change(second),
+        ]),
+        day: day,
+        zone: warsaw,
+        model: model,
+      )!;
+
+      test('has stages that add up to its sleep, and is otherwise the same', () {
+        final (staged, still) = (
+          night((second) => second),
+          strapNight(
+            pack(wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)])),
+            day: day,
+            zone: warsaw,
+          )!,
+        );
+        final NightInput(:asleepMin, :deepMin, :remMin, :lightMin) = staged;
+        expect(deepMin! + remMin! + lightMin!, asleepMin);
+        expect([deepMin, remMin, lightMin].every((minutes) => minutes >= 0), isTrue);
+        // Between lying down and getting up there are 456 minutes.
+        expect(asleepMin, inInclusiveRange(0, 460));
+        expect(staged.copyWith(asleepMin: still.asleepMin, deepMin: null, remMin: null, lightMin: null).toJson(), still.toJson());
+      });
+
+      test('has none when the pulse was lost for too long, and its sleep is told by lying still', () {
+        final lost = night((second) => second.at % 300 < 120 ? second : StrapSecond(at: second.at, heart: 0, down: second.down));
+        expect((lost.deepMin, lost.remMin, lost.lightMin), (null, null, null));
+        expect(lost.asleepMin, inInclusiveRange(444, 462));
+      });
     });
 
     test('is the same whatever the order of the seconds, and when some came twice', () {

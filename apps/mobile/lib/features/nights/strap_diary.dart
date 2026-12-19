@@ -1,14 +1,15 @@
 import 'dart:convert';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../api/schema.g.dart';
 import '../../domain/dates.dart';
 import '../../domain/nights.dart';
 import '../../domain/signals.dart';
+import '../../domain/sleep_stages.dart';
 import '../../domain/strap_day.dart';
 import '../../domain/strap_frames.dart';
 import '../../domain/strap_sleep.dart';
@@ -136,10 +137,11 @@ class StrapDiary {
     }
 
     await _workOutDays(first, last, known?.since);
+    final model = await rootBundle.load('assets/sleep/stages.bin');
     final nights = {for (final night in known?.nights ?? const <NightInput>[]) night.date: night};
     for (var day = known == null ? first : wholeSince(known.since); day <= last; day = addDays(day, 1)) {
       final (from, to) = strapWindow(day, _zone);
-      final night = await _apart(await _seconds(from, to), day, _zone);
+      final night = await _apart(await _seconds(from, to), day, _zone, model);
       night == null ? nights.remove(day) : nights[day] = night;
     }
     final days = nights.keys.sorted((a, b) => a.compareTo(b));
@@ -200,7 +202,8 @@ class StrapDiary {
 
   /// Away from the screen: there are over a hundred thousand seconds in a day and a half. What the
   /// work can see goes there with it, and a database cannot, so this stands by itself.
-  static Future<NightInput?> _apart(List<Uint8List> packed, LocalDate day, tz.Location zone) => Isolate.run(() => strapNight(packed, day: day, zone: zone));
+  static Future<NightInput?> _apart(List<Uint8List> packed, LocalDate day, tz.Location zone, ByteData model) =>
+      Isolate.run(() => strapNight(packed, day: day, zone: zone, model: StageModel.read(model)));
 
   /// What the server is told of [strap]. null until there is something to tell.
   Future<NightsInput?> nightsOf(PairedStrap strap) async {
