@@ -11,7 +11,7 @@ Gotowe:
 - **Fundament (etap 0):** logowanie na zaproszenie, profil i onboarding, księga aktywności z poziomami, powłoka aplikacji na telefon i komputer, instalacja jako PWA.
 - **Dziś, nawyki, check-in (etap 1):** nawyki z harmonogramem, intencją i wersją minimum, biblioteka nawyków ze źródłami i oceną siły dowodów, spójność i wybaczająca seria, check-in nastroju, tryb gorszego dnia, praca bez połączenia z kolejką zmian na urządzeniu, kopie zapasowe bazy.
 
-- **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą i opisem wykonania krok po kroku, w większości z rysunkami początku i końca ruchu) i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
+- **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą i opisem wykonania krok po kroku, w większości z rysunkami początku i końca ruchu), z pokazanymi na sylwetce mięśniami, które pracują i które pomagają, i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
 
 - **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
 
@@ -109,6 +109,7 @@ Hasło bazy i sekret sesji powstają przy pierwszym uruchomieniu w `.env.docker`
 | `pnpm user:create` | konto bez zaproszenia (dla pierwszej osoby) |
 | `pnpm --filter @baseline/api catalog:exercises <plik>` | przebudowuje katalog ćwiczeń z pobranej bazy free-exercise-db |
 | `node apps/web/scripts/build-exercise-pictures.mjs <everkinetic> <workout-guide>` | rysuje od nowa obrazki ćwiczeń z dwóch pobranych repozytoriów (wymaga ImageMagick 7); potem `pnpm mobile:sync` |
+| `node apps/web/scripts/build-muscle-map.mjs <musclemap>` | rysuje od nowa sylwetkę i mięśnie z pobranego repozytorium MuscleMap (wymaga ImageMagick 7); potem `pnpm mobile:sync` |
 
 Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po zakończeniu.
 
@@ -418,6 +419,7 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 | Wartości referencyjne witamin i minerałów | [EFSA, Dietary Reference Values, raport zbiorczy z 2017 r.](https://doi.org/10.2903/sp.efsa.2017.e15121) | powielanie dozwolone z podaniem źródła | Wartości dla dorosłych w `packages/shared/src/domain/nutrients.ts`. Ekran witamin podaje źródło i nie nazywa niższej średniej niedoborem. |
 | Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy (`exercise-names-pl.json`) i opisy wykonania (`packages/shared/src/content/exercise-guides.ts`) są własne. |
 | Rysunki ćwiczeń | [Everkinetic](https://github.com/everkinetic/data) i [Workout Guide](https://github.com/bryllim/workout-guide) (Bryl Lim, na podstawie Everkinetic) | CC BY-SA 4.0 | 123 rysunki w `apps/web/public/exercises`, przycięte, pomniejszone i przebarwione, na tej samej licencji. Autorów i licencję podaje ekran ćwiczenia. Ćwiczenie bez rysunku dokładnie tego ruchu ma sam opis. Film otwiera się jako wyszukiwanie w YouTube, dopiero po kliknięciu: aplikacja niczego stamtąd nie wczytuje. |
+| Sylwetka i mięśnie | [MuscleMap](https://github.com/melihcolpan/MuscleMap), w większości za [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) | MIT | Obrysy w `apps/web/public/muscles`, obie licencje w `LICENSE.txt` obok nich. Które mięśnie pracują, a które pomagają, mówi katalog ćwiczeń. Procentów nie podajemy, bo nikt ich dla tych ćwiczeń nie zmierzył; ekran ćwiczenia podaje badania. |
 
 ## Konwencje
 
