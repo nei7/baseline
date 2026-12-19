@@ -97,7 +97,7 @@ final _progressProvider = FutureProvider.autoDispose.family<ExerciseProgress, St
   return ref.watch(apiProvider).getExerciseProgress(id: id);
 });
 
-/// One exercise: how it is done, how it went over time, its bests, and the latest sessions.
+/// One exercise: how it is done, which muscles it uses, how it went over time, its bests, and the latest sessions.
 class ExercisePage extends ConsumerStatefulWidget {
   const ExercisePage(this.id, {super.key});
   final String id;
@@ -153,6 +153,7 @@ class _ExercisePageState extends ConsumerState<ExercisePage> with Reloading {
       ],
       children: [
         if (!exercise.custom) GuideCard(exercise),
+        MuscleCard(exercise),
         Answer(answer, onRetry: retry, builder: (progress) => Gaps(16, _told(context, progress, exercise))),
       ],
     );
@@ -347,6 +348,85 @@ class _Drawing extends StatelessWidget {
           ExcludeSemantics(child: Text(caption, style: context.smallMuted)),
         ],
       ),
+    );
+  }
+}
+
+/// Which muscles an exercise uses and how much: on a drawing of the body, and as a list that says the
+/// same in words. There are two degrees, the ones the sets of a week are counted with. Percentages
+/// would look more exact, but nobody has measured them for these exercises.
+class MuscleCard extends ConsumerWidget {
+  const MuscleCard(this.exercise, {super.key});
+  final Exercise exercise;
+
+  /// A muscle that helps is paler, yet still clearly coloured.
+  static Color _color(BuildContext context, double share) => context.colors.strength.withValues(alpha: share == 1 ? 1 : 0.45);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final content = ref.watch(contentProvider);
+    final muscles = musclesAtWork(exercise);
+    if (muscles.isEmpty) return const SizedBox.shrink();
+    final stretch = exercise.category == ExerciseCategory.stretching;
+    return AppCard(
+      child: Gaps(16, [
+        Heading(t(stretch ? 'training.muscleMap.stretchTitle' : 'training.muscleMap.title')),
+        // The list says the same, so the drawing is not read out.
+        ExcludeSemantics(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 24,
+            children: [
+              for (final side in const ['front', 'back'])
+                SizedBox(
+                  width: 128,
+                  child: Column(
+                    spacing: 4,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 25 / 44,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset('assets/muscles/body-$side.webp', color: context.colors.accented),
+                            for (final (:muscle, :share) in muscles)
+                              if (content.muscleSides[muscle]!.contains(side))
+                                Image.asset('assets/muscles/${muscle.wire}-$side.webp', color: _color(context, share)),
+                          ],
+                        ),
+                      ),
+                      Text(t('training.muscleMap.$side'), style: context.smallMuted),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        for (final (:muscle, :share) in muscles)
+          MergeSemantics(
+            child: Gaps(4, [
+              Row(
+                spacing: 12,
+                children: [
+                  Expanded(child: Text(muscleName(muscle), style: context.small)),
+                  Text(t('training.muscleMap.${share == 1 ? 'main' : (stretch ? 'also' : 'helps')}'), style: context.smallMuted),
+                ],
+              ),
+              ExcludeSemantics(child: Bar(share, color: _color(context, share))),
+            ]),
+          ),
+        if (!stretch) ...[
+          Text(t('training.muscleMap.note'), style: context.smallMuted),
+          Fold(
+            t('training.muscleMap.evidence'),
+            child: Gaps(8, [
+              Text(t('training.muscleMap.evidenceSignal'), style: context.smallMuted),
+              Text(t('training.muscleMap.evidenceHalf'), style: context.smallMuted),
+              Sources([content.source('vigotsky2018'), content.source('pelland2026'), content.source('remmert2026')]),
+            ]),
+          ),
+        ],
+      ]),
     );
   }
 }

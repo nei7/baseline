@@ -180,6 +180,7 @@ class Content {
       habitLibrary = _list((json['habits'] as Json)['library'], HabitTemplate.fromJson),
       programs = _list(json['programs'], ProgramTemplate.fromJson),
       exerciseGuides = ((json['exercises'] as Json)['guides'] as Json).map((key, value) => MapEntry(key, ExerciseGuide.fromJson(value as Json))),
+      muscleSides = (json['muscleSides'] as Json).map((key, value) => MapEntry(Muscle.of(key), (value as List).cast<String>())),
       exerciseDrawings = [
         for (final credit in [
           ...((json['exercises'] as Json)['drawings'] as Json)['authors'] as List,
@@ -203,6 +204,9 @@ class Content {
 
   /// By the key of the exercise in the catalogue (`sourceKey`).
   final Map<String, ExerciseGuide> exerciseGuides;
+
+  /// From which sides of the body (`front`, `back`) a muscle is seen.
+  final Map<Muscle, List<String>> muscleSides;
 
   /// Who drew the exercises, and at the end the licence.
   final List<Credit> exerciseDrawings;

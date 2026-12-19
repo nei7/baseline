@@ -203,6 +203,20 @@ void main() {
     await _tap(tester, find.text(t('nav.training')));
     await _until(tester, find.text(t('training.freeWorkout')));
 
+    // An exercise says how it is done and which muscles it uses, with the drawings the app carries.
+    await _tap(tester, find.text(t('training.links.exercises')));
+    await _until(tester, find.byType(TextField));
+    await tester.enterText(find.byType(TextField).first, 'deska plank');
+    await _tap(tester, find.text('Deska (plank)'));
+    await _until(tester, find.text(t('training.guide.title')));
+    await _until(tester, find.text(t('training.muscleMap.title')));
+    expect(find.byType(Image), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.binding.handlePopRoute();
+    await _until(tester, find.byType(TextField));
+    await tester.binding.handlePopRoute();
+    await _until(tester, find.text(t('training.freeWorkout')));
+
     _network.online = false;
     await _tap(tester, find.widgetWithText(Btn, t('training.freeWorkout')));
     await _until(tester, find.text(t('training.freeWorkout')));

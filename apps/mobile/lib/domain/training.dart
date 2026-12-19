@@ -561,3 +561,13 @@ TrainingPack withFinishedWorkout(TrainingPack pack, Workout workout, Map<String,
     ], (a, b) => a.date != b.date ? b.date.compareTo(a.date) : b.startedAt.compareTo(a.startedAt)),
   );
 }
+
+/// A muscle that only assists gets this much of a set. A convention, not a measurement.
+const secondaryMuscleShare = 0.5;
+
+/// The muscles of an exercise, the main ones first, each with how much of a set it gets.
+List<({Muscle muscle, double share})> musclesAtWork(Exercise exercise) => [
+  for (final muscle in exercise.primaryMuscles) (muscle: muscle, share: 1),
+  for (final muscle in exercise.secondaryMuscles)
+    if (!exercise.primaryMuscles.contains(muscle)) (muscle: muscle, share: secondaryMuscleShare),
+];

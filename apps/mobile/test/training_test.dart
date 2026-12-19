@@ -262,6 +262,58 @@ void main() {
     }
   });
 
+  test('every muscle is on the drawing of the body', () async {
+    for (final side in const ['front', 'back']) {
+      await rootBundle.load('assets/muscles/body-$side.webp');
+    }
+    for (final muscle in Muscle.values) {
+      expect(content.muscleSides[muscle], isNotEmpty, reason: muscle.wire);
+      for (final side in content.muscleSides[muscle]!) {
+        await rootBundle.load('assets/muscles/${muscle.wire}-$side.webp');
+      }
+    }
+  });
+
+  testWidgets('an exercise shows which muscles do the work and which help', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final phone = (await tester.runAsync(() => Phone.start(_answers())))!;
+    Future<void> show(Exercise exercise) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: phone.container,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: Scaffold(body: SingleChildScrollView(child: MuscleCard(exercise))),
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    await show(_bench);
+    expect(tester.takeException(), isNull);
+    expect(find.text(t('muscles.chest')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.main')), findsOneWidget);
+    expect(find.text(t('muscles.triceps')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.helps')), findsOneWidget);
+    // The body from both sides, the chest from the front, the triceps from both.
+    expect(find.byType(Image), findsNWidgets(5));
+    await tester.tap(find.text(t('training.muscleMap.evidence')));
+    await settle(tester);
+    expect(find.textContaining('Vigotsky'), findsOneWidget);
+
+    // A stretch is not counted in sets.
+    await show(_bench.copyWith(category: ExerciseCategory.stretching));
+    expect(find.text(t('training.muscleMap.stretchTitle')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.also')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.note')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async => phone.container.dispose());
+  });
+
   testWidgets('an exercise shows how it is done, also without a connection', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
