@@ -1,0 +1,28 @@
+# What is added to compose.yaml on a plain server, where no Coolify stands in front: Caddy, with
+# HTTPS for one domain. Used by scripts/deploy.sh. Coolify reads compose.yaml alone.
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      BASELINE_DOMAIN: ${BASELINE_DOMAIN:?set BASELINE_DOMAIN to the domain of the app, without https://}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificate. Without this volume every new container would ask for another one.
+      - caddy:/data
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+volumes:
+  caddy:

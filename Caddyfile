@@ -1,0 +1,9 @@
+# What stands in front of the app on a server without Coolify (compose.server.yaml). Caddy gets and
+# renews the certificate by itself, and sends http:// on to https://.
+{$BASELINE_DOMAIN} {
+	# Files compress well; the assistant's answers arrive word by word and must not wait for that.
+	@files not path /api/*
+	encode @files zstd gzip
+	# Sets X-Forwarded-For to the address it saw and drops whatever the caller wrote there.
+	reverse_proxy app:8787
+}
