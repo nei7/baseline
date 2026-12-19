@@ -121,7 +121,11 @@ case "${1:-}" in
     flutter build apk --release -t tool/strap_check.dart
     apk=build/app/outputs/flutter-apk/app-release.apk
     cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-    [ "$cert" = "$release_cert" ] || echo "Signed with another key than the published releases. Do not remove the app to get this in: what the strap gave is only there." >&2
+    [ "$cert" = "$release_cert" ] || {
+      echo "Signed with another key ($cert) than the published releases: a phone would take this only after the app is removed, with all the strap gave. Nothing was copied." >&2
+      rm -f build/strap-check.apk
+      exit 1
+    }
     cp "$apk" build/strap-check.apk
     echo "Install $app/build/strap-check.apk over the app, and afterwards the app over it (pnpm mobile:build)."
     ;;
