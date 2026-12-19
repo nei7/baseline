@@ -215,6 +215,16 @@ class NightsStore extends PersonalStore {
     await _askForDay();
   }
 
+  /// Shows a tracker as one with [to], or takes it apart when there is none.
+  Future<void> join(Tracker tracker, Tracker? to) async {
+    await api.joinTracker(
+      id: tracker.id,
+      body: TrackerJoin(to: to?.id),
+    );
+    await loadAnew();
+    await _askForDay();
+  }
+
   /// Takes away a tracker with its nights. One this phone reads is read no more, because otherwise
   /// its nights would be back within the hour: the strap is let go, and an app is left out.
   Future<void> remove(Tracker tracker) async {

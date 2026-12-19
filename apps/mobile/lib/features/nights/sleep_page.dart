@@ -131,7 +131,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     final session = ref.watch(sessionProvider);
     final figures = [
       for (final metric in NightMetric.values)
-        if (nightValue(night, metric) case final value?) (metric: metric, value: value, usual: usualOf(nights, night, metric)),
+        if (nightValue(night, metric) case final value?) (metric: metric, value: value, usual: usualOf(nights, night, metric, store.trackers)),
     ];
     final stages = [
       for (final (stage, minutes) in [('deep', night.deepMin), ('rem', night.remMin), ('light', night.lightMin)])
@@ -190,13 +190,23 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     final nights = store.nights;
     final (:weekly, :lines) = nightLines([
       for (final night in nights)
-        (date: night.date, tracker: night.tracker, value: _metric == NightMetric.asleep ? sleepHoursOf(night.asleepMin) : nightValue(night, _metric)),
+        (
+          date: night.date,
+          tracker: shownUnder(store.trackers, night.tracker),
+          value: _metric == NightMetric.asleep ? sleepHoursOf(night.asleepMin) : nightValue(night, _metric),
+        ),
     ]);
     // The main tracker first, with a whole line; those of the others are broken.
     final order = [for (final tracker in store.trackers.reversed) tracker.id];
     final ordered = sortedBy(lines, (a, b) => order.indexOf(b.tracker).compareTo(order.indexOf(a.tracker)));
     final label = t('nights.metrics.${_metric.name}');
-    final notes = [if (weekly) t('nights.weekly'), if (lines.length > 1) t('nights.severalLines')];
+    // Whether one line has nights of more than one tracker.
+    final measured = {
+      for (final night in nights)
+        if (nightValue(night, _metric) != null) night.tracker,
+    };
+    final mixed = {for (final id in measured) shownUnder(store.trackers, id)}.length < measured.length;
+    final notes = [if (weekly) t('nights.weekly'), if (lines.length > 1) t('nights.severalLines'), if (mixed) t('nights.joinedLine')];
     return AppCard(
       child: Gaps(12, [
         Heading(t('nights.many')),
@@ -296,7 +306,7 @@ class NightTodayCard extends ConsumerWidget {
       final coming = ref.watch(strapProvider.select((strap) => strap.visiting && strap.strap != null));
       return coming ? AppCard(child: Busy(t('strap.today'))) : const SizedBox.shrink();
     }
-    final usual = usualOf(store.nights, night, NightMetric.asleep);
+    final usual = usualOf(store.nights, night, NightMetric.asleep, store.trackers);
     final rest = [
       if (night.restingHr case final value?) '${t('nights.metrics.restingHr')} ${nightText(NightMetric.restingHr, value)}',
       if (night.hrvMs case final value?) '${t('nights.short.hrv')} ${nightText(NightMetric.hrv, value)}',
