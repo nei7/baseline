@@ -73,6 +73,8 @@ Monorepo pnpm:
 - Jak wykonać ćwiczenie, mówi `packages/shared/src/content/exercise-guides.ts`. Każde ćwiczenie z polską nazwą ma tam opis (pilnuje tego test). Opis mówi, co zrobić, nie co to daje.
 - Rysunek musi pokazywać dokładnie to ćwiczenie: ten sam sprzęt, chwyt i pozycję. Gdy takiego nie ma, zostaje sam opis. Każdy nowy obejrzyj przed dodaniem.
 - Pliki w `apps/web/public/exercises` powstają ze skryptu `build-exercise-pictures.mjs` i są na CC BY-SA 4.0: autorzy i licencja muszą zostać pod rysunkami. Nowe źródło obrazków wymaga jasnej licencji; zdjęć z free-exercise-db nie bierzemy. Kopię dla telefonu robi `pnpm mobile:sync`.
+- Praca mięśni ma dwa stopnie: główny i pomocniczy (`musclesAtWork`), te same, którymi liczymy serie w tygodniu. Procentów nie dodawaj: nie ma badań, z których dałoby się je uczciwie wziąć.
+- Sylwetka w `apps/web/public/muscles` powstaje ze skryptu `build-muscle-map.mjs` (MIT, `LICENSE.txt` zostaje obok plików). Nowa partia mięśni wymaga obrysu i wpisu w `muscle-map.ts`.
 
 ## Dowody i bezpieczeństwo
 
