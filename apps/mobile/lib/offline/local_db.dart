@@ -118,6 +118,12 @@ class LocalDb implements OutboxStore {
     return rows.isEmpty ? null : read(rows.single['key']! as String, make);
   }
 
+  /// The keys that begin with [prefix], in order.
+  Future<List<String>> keys(String prefix) async => [
+    for (final row in await (await _db).query('cache', columns: ['key'], where: 'substr(key, 1, ?) = ?', whereArgs: [prefix.length, prefix], orderBy: 'key'))
+      row['key']! as String,
+  ];
+
   Future<void> write(String key, Object? value) async {
     await (await _db).insert('cache', {
       'key': key,
