@@ -881,12 +881,23 @@
           },
           "devices": {
             "type": "integer"
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReminderMail"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "publicKey",
           "settings",
-          "devices"
+          "devices",
+          "mail"
         ]
       },
       "ReminderSettings": {
@@ -918,6 +929,21 @@
           "plan",
           "workout",
           "checkin"
+        ]
+      },
+      "ReminderMail": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "on"
         ]
       },
       "PushSubscription": {
@@ -962,6 +988,17 @@
         },
         "required": [
           "sent"
+        ]
+      },
+      "ReminderMailInput": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
         ]
       },
       "Today": {
@@ -7950,6 +7987,154 @@
           },
           "503": {
             "description": "This server has no keys for notifications",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reminders/mail": {
+      "put": {
+        "tags": [
+          "reminders"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putReminderMail",
+        "summary": "Send the reminders by e-mail as well, to the address of the account, or stop",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderMailInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reminders after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reminders"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reminders/mail/test": {
+      "post": {
+        "tags": [
+          "reminders"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "testReminderMail",
+        "summary": "Send an e-mail right away, to see that it works",
+        "responses": {
+          "200": {
+            "description": "1 when the mail server took it, 0 when it did not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentNotifications"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many test messages in the last hour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This server has no mailbox to send from",
             "content": {
               "application/problem+json": {
                 "schema": {

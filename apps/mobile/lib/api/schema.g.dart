@@ -954,13 +954,14 @@ final class GoalInput {
 }
 
 final class Reminders {
-  const Reminders({required this.publicKey, required this.settings, required this.devices});
-  factory Reminders.fromJson(Json json) => Reminders(publicKey: json['publicKey'] == null ? null : json['publicKey'] as String, settings: ReminderSettings.fromJson(json['settings'] as Json), devices: (json['devices'] as num).toInt());
+  const Reminders({required this.publicKey, required this.settings, required this.devices, required this.mail});
+  factory Reminders.fromJson(Json json) => Reminders(publicKey: json['publicKey'] == null ? null : json['publicKey'] as String, settings: ReminderSettings.fromJson(json['settings'] as Json), devices: (json['devices'] as num).toInt(), mail: json['mail'] == null ? null : ReminderMail.fromJson(json['mail'] as Json));
   final String? publicKey;
   final ReminderSettings settings;
   final int devices;
-  Json toJson() => {'publicKey': publicKey, 'settings': settings.toJson(), 'devices': devices};
-  Reminders copyWith({Object? publicKey = _keep, ReminderSettings? settings, int? devices}) => Reminders(publicKey: identical(publicKey, _keep) ? this.publicKey : publicKey as String?, settings: settings ?? this.settings, devices: devices ?? this.devices);
+  final ReminderMail? mail;
+  Json toJson() => {'publicKey': publicKey, 'settings': settings.toJson(), 'devices': devices, 'mail': mail == null ? null : mail!.toJson()};
+  Reminders copyWith({Object? publicKey = _keep, ReminderSettings? settings, int? devices, Object? mail = _keep}) => Reminders(publicKey: identical(publicKey, _keep) ? this.publicKey : publicKey as String?, settings: settings ?? this.settings, devices: devices ?? this.devices, mail: identical(mail, _keep) ? this.mail : mail as ReminderMail?);
 }
 
 final class ReminderSettings {
@@ -971,6 +972,15 @@ final class ReminderSettings {
   final String? checkin;
   Json toJson() => {'plan': plan, 'workout': workout, 'checkin': checkin};
   ReminderSettings copyWith({Object? plan = _keep, Object? workout = _keep, Object? checkin = _keep}) => ReminderSettings(plan: identical(plan, _keep) ? this.plan : plan as String?, workout: identical(workout, _keep) ? this.workout : workout as String?, checkin: identical(checkin, _keep) ? this.checkin : checkin as String?);
+}
+
+final class ReminderMail {
+  const ReminderMail({required this.address, required this.on});
+  factory ReminderMail.fromJson(Json json) => ReminderMail(address: json['address'] as String, on: json['on'] as bool);
+  final String address;
+  final bool on;
+  Json toJson() => {'address': address, 'on': on};
+  ReminderMail copyWith({String? address, bool? on}) => ReminderMail(address: address ?? this.address, on: on ?? this.on);
 }
 
 final class PushSubscription {
@@ -997,6 +1007,14 @@ final class SentNotifications {
   final int sent;
   Json toJson() => {'sent': sent};
   SentNotifications copyWith({int? sent}) => SentNotifications(sent: sent ?? this.sent);
+}
+
+final class ReminderMailInput {
+  const ReminderMailInput({required this.on});
+  factory ReminderMailInput.fromJson(Json json) => ReminderMailInput(on: json['on'] as bool);
+  final bool on;
+  Json toJson() => {'on': on};
+  ReminderMailInput copyWith({bool? on}) => ReminderMailInput(on: on ?? this.on);
 }
 
 final class Today {
@@ -2718,6 +2736,8 @@ abstract final class ApiPath {
   static String putPushDevice() => '/api/v1/reminders/devices';
   static String deletePushDevice({required String endpoint}) => _withQuery('/api/v1/reminders/devices', {'endpoint': endpoint});
   static String testPush() => '/api/v1/reminders/test';
+  static String putReminderMail() => '/api/v1/reminders/mail';
+  static String testReminderMail() => '/api/v1/reminders/mail/test';
   static String getToday({required String date}) => _withQuery('/api/v1/today', {'date': date});
   static String putDayMode({required String date}) => '/api/v1/days/${_segment(date)}/mode';
   static String putCheckin({required String date}) => '/api/v1/checkins/${_segment(date)}';
@@ -2835,6 +2855,10 @@ abstract class ApiCalls {
   Future<Reminders> deletePushDevice({required String endpoint}) async => Reminders.fromJson(await send('DELETE', ApiPath.deletePushDevice(endpoint: endpoint)) as Json);
   /// Send a notification right away, to see that it works.
   Future<SentNotifications> testPush() async => SentNotifications.fromJson(await send('POST', ApiPath.testPush()) as Json);
+  /// Send the reminders by e-mail as well, to the address of the account, or stop.
+  Future<Reminders> putReminderMail({required ReminderMailInput body}) async => Reminders.fromJson(await send('PUT', ApiPath.putReminderMail(), body.toJson()) as Json);
+  /// Send an e-mail right away, to see that it works.
+  Future<SentNotifications> testReminderMail() async => SentNotifications.fromJson(await send('POST', ApiPath.testReminderMail()) as Json);
   /// Everything the first screen shows for a day: habits with logs, the check-in, the level.
   Future<Today> getToday({required String date}) async => Today.fromJson(await send('GET', ApiPath.getToday(date: date)) as Json);
   /// Mark a day as hard (only the minimal versions are asked for), or back to normal.

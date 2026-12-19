@@ -1,5 +1,5 @@
 /** Challenges of the week, goals with a number, and reminders. Levels and achievements need no tables: they are read from the ledger. */
-import { date, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, date, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { users } from './auth'
 import { exercises } from './training'
 
@@ -56,6 +56,8 @@ export const reminderSettings = pgTable('reminder_settings', {
   plan: text(),
   workout: text(),
   checkin: text(),
+  /** Also by e-mail, to the address of the account. */
+  mail: boolean().notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })

@@ -25,7 +25,9 @@ export default defineConfig({
       // Nor the real Open Food Facts.
       OPENFOODFACTS_CONTACT: '',
       PUSH_PUBLIC_KEY: '',
-      PUSH_PRIVATE_KEY: ''
+      PUSH_PRIVATE_KEY: '',
+      // Nor a real mailbox.
+      SMTP_HOST: ''
     },
     // One database for the whole run. Tests keep apart by creating their own users.
     fileParallelism: false

@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
+import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
 
@@ -440,11 +441,16 @@ describe('goals, challenges and reminders', () => {
     const goal = { kind: 'weight', exerciseId: null, targetKg: 78, date: DAY }
     expect((await as(a).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(200)
     await as(a).put('/api/v1/reminders/settings', { plan: '08:00', workout: null, checkin: null })
+    replaceMailer(async () => undefined)
+    await as(a).put('/api/v1/reminders/mail', { on: true })
 
     const seen = (await (await as(b).get(`/api/v1/progress/overview?date=${DAY}`)).json()) as { goals: unknown[], days: unknown[], achievements: { value: number }[] }
     expect(seen).toMatchObject({ goals: [], days: [] })
     expect(seen.achievements.every((achievement) => achievement.value === 0)).toBe(true)
-    expect(await (await as(b).get('/api/v1/reminders')).json()).toMatchObject({ settings: { plan: null } })
+    expect(await (await as(b).get('/api/v1/reminders')).json()).toMatchObject({ settings: { plan: null }, mail: { address: b.email, on: false } })
+    await as(b).put('/api/v1/reminders/mail', { on: false })
+    expect(await (await as(a).get('/api/v1/reminders')).json()).toMatchObject({ mail: { address: a.email, on: true } })
+    replaceMailer(null)
     await as(b).put(`/api/v1/measurements/weight/${DAY}`, { value: 60 })
     expect((await as(b).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(404)
     expect((await as(b).delete(`/api/v1/goals/${goalId}`)).status).toBe(200)

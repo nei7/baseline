@@ -1,6 +1,7 @@
 import { newId } from '@baseline/shared'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Outcome, isPushService, replaceSender } from '../src/reminders/push'
+import { type Letter, replaceMailer } from '../src/reminders/mail'
 import { sendDueReminders } from '../src/reminders/service'
 import { type Person, as, createPerson, validProfile } from './helpers'
 
@@ -38,7 +39,7 @@ const planTask = (person: Person, extra: Record<string, unknown> = {}) =>
 describe('reminders', () => {
   it('are off until asked for, and offered only where the server can send them', async () => {
     const person = await createPerson()
-    expect(await (await as(person).get('/api/v1/reminders')).json()).toEqual({ publicKey: 'c3RhbmQtaW4', settings: NONE, devices: 0 })
+    expect(await (await as(person).get('/api/v1/reminders')).json()).toEqual({ publicKey: 'c3RhbmQtaW4', settings: NONE, devices: 0, mail: null })
     replaceSender(null)
     expect(await (await as(person).get('/api/v1/reminders')).json()).toMatchObject({ publicKey: null })
     expect((await as(person).post('/api/v1/reminders/test')).status).toBe(503)
@@ -108,5 +109,74 @@ describe('reminders', () => {
       expect((await as(person).put('/api/v1/reminders/devices', { ...subscription(), endpoint })).status, endpoint).toBe(422)
     }
     for (const endpoint of ['https://fcm.googleapis.com/fcm/send/a', 'https://updates.push.services.mozilla.com/wpush/v2/a', 'https://web.push.apple.com/a', 'https://wns2-par02p.notify.windows.com/w/?token=a']) expect(isPushService(endpoint), endpoint).toBe(true)
+  })
+})
+
+describe('reminders by e-mail', () => {
+  let letters: Letter[] = []
+  beforeEach(() => {
+    letters = []
+    replaceMailer(async (letter) => void letters.push(letter))
+  })
+  afterEach(() => replaceMailer(null))
+  const to = (person: Person) => letters.filter((letter) => letter.to === person.email)
+
+  async function reader(settings: Record<string, string | null>) {
+    const person = await createPerson()
+    await as(person).put('/api/v1/me/profile', { ...validProfile, timeZone: 'Europe/Warsaw' })
+    await as(person).put('/api/v1/reminders/mail', { on: true })
+    await as(person).put('/api/v1/reminders/settings', { ...NONE, ...settings })
+    return person
+  }
+
+  it('are off until asked for, and the hours are kept apart from them', async () => {
+    const person = await createPerson()
+    expect(await (await as(person).get('/api/v1/reminders')).json()).toMatchObject({ mail: { address: person.email, on: false } })
+    expect(await (await as(person).put('/api/v1/reminders/mail', { on: true })).json()).toMatchObject({ mail: { on: true }, settings: NONE })
+    // An app that knows nothing of e-mails sends the hours alone.
+    expect(await (await as(person).put('/api/v1/reminders/settings', { ...NONE, plan: '07:00' })).json()).toMatchObject({ mail: { on: true }, settings: { plan: '07:00' } })
+    expect(await (await as(person).put('/api/v1/reminders/mail', { on: false })).json()).toMatchObject({ mail: { on: false }, settings: { plan: '07:00' } })
+  })
+
+  it('come once, without any device or keys for notifications, and say nothing of what is in the app', async () => {
+    replaceSender(null)
+    const person = await reader({ plan: '08:00' })
+    const silent = await reader({ plan: '08:00' })
+    await as(silent).put('/api/v1/reminders/mail', { on: false })
+    await planTask(person)
+    await planTask(silent)
+    await sendDueReminders(MORNING)
+    await sendDueReminders(new Date(MORNING.getTime() + 60_000))
+    expect(to(person)).toHaveLength(1)
+    expect(to(silent)).toEqual([])
+    expect(to(person)[0]!.text).toContain('http://localhost:3000/plan')
+    expect(to(person)[0]!.text).toContain('http://localhost:3000/settings')
+    expect(JSON.stringify(to(person))).not.toContain('prywatnego')
+  })
+
+  it('go out next to the notification, and one that fails does not stop the other', async () => {
+    const { person, mine } = await personWith({ checkin: '08:00' })
+    await as(person).put('/api/v1/reminders/mail', { on: true })
+    replaceMailer(async () => Promise.reject(new Error('refused')))
+    await sendDueReminders(MORNING)
+    expect(mine()).toHaveLength(1)
+    const other = await reader({ checkin: '08:00' })
+    replaceMailer(async (letter) => void letters.push(letter))
+    outcome = 'failed'
+    await sendDueReminders(MORNING)
+    expect(to(other)).toHaveLength(1)
+  })
+
+  it('can be tried out, a few times an hour, where the server has a mailbox', async () => {
+    const person = await createPerson()
+    const test = () => as(person).post('/api/v1/reminders/mail/test')
+    expect(await (await test()).json()).toEqual({ sent: 1 })
+    replaceMailer(async () => Promise.reject(new Error('refused')))
+    expect(await (await test()).json()).toEqual({ sent: 0 })
+    for (let i = 0; i < 3; i++) await test()
+    expect((await test()).status).toBe(429)
+    replaceMailer(null)
+    expect((await test()).status).toBe(503)
+    expect(await (await as(person).get('/api/v1/reminders')).json()).toMatchObject({ mail: null })
   })
 })

@@ -51,12 +51,16 @@ Object.assign(process.env, {
   AI_MONTHLY_BUDGET_USD: '',
   OPENFOODFACTS_CONTACT: '',
   PUSH_PUBLIC_KEY: '',
-  PUSH_PRIVATE_KEY: ''
+  PUSH_PRIVATE_KEY: '',
+  SMTP_HOST: ''
 })
 
 // Notifications end here instead of at a push service.
 const { replaceSender } = await import('../src/reminders/push')
 replaceSender(async () => 'sent')
+
+const { replaceMailer } = await import('../src/reminders/mail')
+replaceMailer(async () => undefined)
 
 // One product has a barcode; the real Open Food Facts is never asked.
 const { replaceOpenFoodFacts } = await import('../src/nutrition/open-food-facts')

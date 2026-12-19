@@ -2,8 +2,8 @@ import { RemindersSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
-import { SentSchema, type deletePushDeviceRoute, type getRemindersRoute, type putPushDeviceRoute, type putRemindersRoute, type testPushRoute } from './contract'
-import { addDevice, getReminders, removeDevice, saveReminders, sendTest } from './service'
+import { SentSchema, type deletePushDeviceRoute, type getRemindersRoute, type putPushDeviceRoute, type putReminderMailRoute, type putRemindersRoute, type testPushRoute, type testReminderMailRoute } from './contract'
+import { addDevice, getReminders, removeDevice, saveMail, saveReminders, sendTest, sendTestMail } from './service'
 
 export const getRemindersHandler: RouteHandler<typeof getRemindersRoute, AppEnv> = async (c) => ok(c, RemindersSchema, await getReminders(c.get('user').id))
 
@@ -15,3 +15,7 @@ export const deletePushDeviceHandler: RouteHandler<typeof deletePushDeviceRoute,
   ok(c, RemindersSchema, await removeDevice(c.get('user').id, c.req.valid('query').endpoint))
 
 export const testPushHandler: RouteHandler<typeof testPushRoute, AppEnv> = async (c) => ok(c, SentSchema, { sent: await sendTest(c.get('user').id) })
+
+export const putReminderMailHandler: RouteHandler<typeof putReminderMailRoute, AppEnv> = async (c) => ok(c, RemindersSchema, await saveMail(c.get('user').id, c.req.valid('json').on))
+
+export const testReminderMailHandler: RouteHandler<typeof testReminderMailRoute, AppEnv> = async (c) => ok(c, SentSchema, { sent: await sendTestMail(c.get('user').id) })

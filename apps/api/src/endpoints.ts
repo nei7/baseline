@@ -79,8 +79,8 @@ import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPla
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
 import { deleteGoalHandler, getProgressHandler, getProgressOverviewHandler, putGoalHandler } from './progress/handlers'
-import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putRemindersRoute, testPushRoute } from './reminders/contract'
-import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putRemindersHandler, testPushHandler } from './reminders/handlers'
+import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putReminderMailRoute, putRemindersRoute, testPushRoute, testReminderMailRoute } from './reminders/contract'
+import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putReminderMailHandler, putRemindersHandler, testPushHandler, testReminderMailHandler } from './reminders/handlers'
 import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from './shopping/contract'
 import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
@@ -152,6 +152,8 @@ export const endpoints: Endpoint[] = [
   endpoint(putPushDeviceRoute, putPushDeviceHandler),
   endpoint(deletePushDeviceRoute, deletePushDeviceHandler),
   endpoint(testPushRoute, testPushHandler),
+  endpoint(putReminderMailRoute, putReminderMailHandler),
+  endpoint(testReminderMailRoute, testReminderMailHandler),
 
   endpoint(getTodayRoute, getTodayHandler),
   endpoint(putDayModeRoute, putDayModeHandler),

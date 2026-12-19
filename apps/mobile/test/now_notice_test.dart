@@ -32,7 +32,12 @@ void main() {
     phone = await Phone.start({});
     today = phone.container.read(sessionProvider).today();
     phone.server.answers.addAll({
-      'GET /api/v1/reminders': const Reminders(publicKey: null, settings: ReminderSettings(plan: null, workout: null, checkin: null), devices: 0).toJson(),
+      'GET /api/v1/reminders': const Reminders(
+        publicKey: null,
+        settings: ReminderSettings(plan: null, workout: null, checkin: null),
+        devices: 0,
+        mail: null,
+      ).toJson(),
       'GET /api/v1/planner/items': PlannerList(items: [task('faktura', date: today)]).toJson(),
       'GET /api/v1/training/pack': const TrainingPack(
         programs: [],

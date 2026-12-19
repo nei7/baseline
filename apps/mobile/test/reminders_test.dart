@@ -113,6 +113,7 @@ void main() {
           publicKey: null,
           settings: _off.copyWith(plan: '08:00', checkin: '20:30'),
           devices: 0,
+          mail: null,
         ).toJson(),
         'GET /api/v1/planner/items': PlannerList(items: [_item('visit', date: addDays(today, 2))]).toJson(),
         'GET /api/v1/training/pack': const TrainingPack(
