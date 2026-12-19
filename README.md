@@ -128,6 +128,7 @@ Flutter, Android SDK i emulator są w osobnym dev-shellu. Jego pierwsze uruchomi
 | `nix develop .#mobile -c pnpm mobile:phone [adres:port]` | to samo na telefonie, przez Wi-Fi (z adresem) albo USB; łączy się z `pnpm dev` przez sieć, pod adresem tego komputera |
 | `nix develop .#mobile -c pnpm mobile:e2e` | scenariusze na emulatorze z prawdziwym API i tymczasową bazą |
 | `nix develop .#mobile -c pnpm mobile:build` | APK do zainstalowania na telefonie |
+| `nix develop .#mobile -c pnpm mobile:release` | buduje APK i publikuje go jako wydanie na GitHubie |
 | `pnpm mobile:sync` | po zmianie kontraktu, tekstów albo treści: typy w Darcie, `pl.json`, treści i przypadki testowe reguł |
 
 `pnpm check` wykrywa nieaktualne pliki z `mobile:sync`, więc aplikacja nie rozjedzie się z serwerem po cichu. Reguły domenowe są napisane w Darcie drugi raz; testy porównują je z wynikami kodu TypeScript.
@@ -136,9 +137,21 @@ Telefon przez Wi-Fi (Android 11+): w opcjach programisty włącz „Debugowanie 
 
 APK z `mobile:build` ma adres serwera do wpisania. `BASELINE_URL=https://baseline.example.com pnpm mobile:build` wpisuje go z góry. Na telefonie trzeba zezwolić na instalację z pliku.
 
+### Wydania
+
+Gotowe APK są w [wydaniach na GitHubie](https://github.com/nei7/baseline/releases). Adres serwera wpisuje się przy logowaniu.
+
+Nowe wydanie:
+
+1. Podnieś `version` w `apps/mobile/pubspec.yaml`, także liczbę po plusie: `0.1.0+1` → `0.2.0+2`. Android nie zainstaluje wersji z niższą liczbą.
+2. Zrób commit, połącz go z `master` i wypchnij.
+3. `nix develop .#mobile -c pnpm mobile:release`. Potrzebne jest logowanie w `gh auth login`.
+
+APK powstaje na tym komputerze, więc klucz podpisu go nie opuszcza. Polecenie nie opublikuje niczego, co nie jest na `master`, ani APK podpisanego innym kluczem niż poprzednie wydania.
+
 ### Klucz podpisu
 
-Bez klucza APK jest podpisany kluczem deweloperskim tego komputera. Telefon przyjmuje aktualizację tylko z tym samym kluczem, a zmiana klucza oznacza odinstalowanie aplikacji razem z niewysłanymi zmianami. Dlatego zrób własny klucz, zanim zaczniesz jej używać na co dzień:
+Bez własnego klucza APK jest podpisany kluczem deweloperskim tego komputera, `.data/android/debug.keystore`. Tak podpisane są dotychczasowe wydania, więc zrób kopię tego pliku. Telefon przyjmuje aktualizację tylko z tym samym kluczem, a zmiana klucza oznacza odinstalowanie aplikacji razem z niewysłanymi zmianami. Dlatego zrób własny klucz, zanim zaczniesz jej używać na co dzień:
 
 ```sh
 keytool -genkey -v -keystore ~/baseline-release.jks -keyalg RSA -keysize 4096 -validity 10000 -alias baseline
@@ -153,7 +166,7 @@ keyAlias=baseline
 keyPassword=…
 ```
 
-Klucz i hasło przechowuj poza repozytorium i zrób ich kopię. Bez nich nie wydasz już aktualizacji tej samej aplikacji.
+Klucz i hasło przechowuj poza repozytorium i zrób ich kopię. Bez nich nie wydasz już aktualizacji tej samej aplikacji. Po zmianie klucza wpisz odcisk nowego certyfikatu w `release_cert` w `scripts/mobile.sh`.
 
 ### Przypomnienia i minutniki
 
