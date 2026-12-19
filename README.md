@@ -11,7 +11,7 @@ Gotowe:
 - **Fundament (etap 0):** logowanie na zaproszenie, profil i onboarding, księga aktywności z poziomami, powłoka aplikacji na telefon i komputer, instalacja jako PWA.
 - **Dziś, nawyki, check-in (etap 1):** nawyki z harmonogramem, intencją i wersją minimum, biblioteka nawyków ze źródłami i oceną siły dowodów, spójność i wybaczająca seria, check-in nastroju, tryb gorszego dnia, praca bez połączenia z kolejką zmian na urządzeniu, kopie zapasowe bazy.
 
-- **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą) i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
+- **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą i opisem wykonania krok po kroku, w większości z rysunkami początku i końca ruchu) i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
 
 - **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
 
@@ -108,6 +108,7 @@ Hasło bazy i sekret sesji powstają przy pierwszym uruchomieniu w `.env.docker`
 | `pnpm db:generate` | nowa migracja SQL ze zmian w schemacie |
 | `pnpm user:create` | konto bez zaproszenia (dla pierwszej osoby) |
 | `pnpm --filter @baseline/api catalog:exercises <plik>` | przebudowuje katalog ćwiczeń z pobranej bazy free-exercise-db |
+| `node apps/web/scripts/build-exercise-pictures.mjs <everkinetic> <workout-guide>` | rysuje od nowa obrazki ćwiczeń z dwóch pobranych repozytoriów (wymaga ImageMagick 7); potem `pnpm mobile:sync` |
 
 Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po zakończeniu.
 
@@ -406,7 +407,8 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 | Produkty z kodem kreskowym | [Open Food Facts](https://world.openfoodfacts.org/), API v3.4 | baza: ODbL 1.0, treść: DbCL 1.0 | Serwer pyta o jeden kod naraz i wysyła tylko kod oraz `OPENFOODFACTS_CONTACT`, najwyżej 14 razy na minutę. Odpowiedź trafia do formularza, a do bazy dopiero jako własny produkt osoby, która ją sprawdziła. Formularz podaje źródło i licencję. Zdjęć nie używamy. |
 | Gotowe przepisy | własne teksty, pisane do tej aplikacji | jak reszta kodu | 47 dań w `apps/api/data/recipe-catalog.json`. Wartości liczy serwer ze składników z katalogu USDA; waga gotowego dania jest szacunkiem i aplikacja to mówi. |
 | Wartości referencyjne witamin i minerałów | [EFSA, Dietary Reference Values, raport zbiorczy z 2017 r.](https://doi.org/10.2903/sp.efsa.2017.e15121) | powielanie dozwolone z podaniem źródła | Wartości dla dorosłych w `packages/shared/src/domain/nutrients.ts`. Ekran witamin podaje źródło i nie nazywa niższej średniej niedoborem. |
-| Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |
+| Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy (`exercise-names-pl.json`) i opisy wykonania (`packages/shared/src/content/exercise-guides.ts`) są własne. |
+| Rysunki ćwiczeń | [Everkinetic](https://github.com/everkinetic/data) i [Workout Guide](https://github.com/bryllim/workout-guide) (Bryl Lim, na podstawie Everkinetic) | CC BY-SA 4.0 | 123 rysunki w `apps/web/public/exercises`, przycięte, pomniejszone i przebarwione, na tej samej licencji. Autorów i licencję podaje ekran ćwiczenia. Ćwiczenie bez rysunku dokładnie tego ruchu ma sam opis. Film otwiera się jako wyszukiwanie w YouTube, dopiero po kliknięciu: aplikacja niczego stamtąd nie wczytuje. |
 
 ## Konwencje
 

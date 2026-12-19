@@ -68,6 +68,12 @@ Monorepo pnpm:
 - Bez zawstydzania: aplikacja nie ocenia, nie straszy i nie używa czerwieni dla „przekroczono cel".
 - Liczby wpisywane przez ludzi czytaj przez `parseDecimal` (przecinek i kropka), pokazuj przez `formatDecimal`.
 
+## Opisy i rysunki ćwiczeń
+
+- Jak wykonać ćwiczenie, mówi `packages/shared/src/content/exercise-guides.ts`. Każde ćwiczenie z polską nazwą ma tam opis (pilnuje tego test). Opis mówi, co zrobić, nie co to daje.
+- Rysunek musi pokazywać dokładnie to ćwiczenie: ten sam sprzęt, chwyt i pozycję. Gdy takiego nie ma, zostaje sam opis. Każdy nowy obejrzyj przed dodaniem.
+- Pliki w `apps/web/public/exercises` powstają ze skryptu `build-exercise-pictures.mjs` i są na CC BY-SA 4.0: autorzy i licencja muszą zostać pod rysunkami. Nowe źródło obrazków wymaga jasnej licencji; zdjęć z free-exercise-db nie bierzemy. Kopię dla telefonu robi `pnpm mobile:sync`.
+
 ## Dowody i bezpieczeństwo
 
 - Każde twierdzenie „naukowe" w treści aplikacji ma źródło sprawdzone u źródła (DOI lub PMID) i uczciwą ocenę siły dowodów. Słabe dowody opisujemy jako słabe.
@@ -92,7 +98,7 @@ Monorepo pnpm:
 ## Aplikacja mobilna
 
 - Flutter, Android SDK i emulator są tylko w `nix develop .#mobile`. Przed zakończeniem pracy nad `apps/mobile`: `pnpm mobile:check`, a po zmianach w interfejsie także `pnpm mobile:e2e` (emulator, prawdziwe API, tymczasowa baza).
-- Nic, co ma źródło w TypeScripcie, nie jest przepisywane ręcznie. `lib/api/schema.g.dart` powstaje z `openapi.json`, a `assets/i18n/pl.json`, `assets/content/content.json` i `test/fixtures/domain.json` z `apps/web/scripts/export-mobile.ts`. Po zmianie kontraktu, `pl.json` albo treści w `packages/shared`: `pnpm mobile:sync`. `pnpm check` wykrywa nieaktualną kopię.
+- Nic, co ma źródło w TypeScripcie, nie jest przepisywane ręcznie. `lib/api/schema.g.dart` powstaje z `openapi.json`, a `assets/i18n/pl.json`, `assets/content/content.json`, `assets/exercises` i `test/fixtures/domain.json` z `apps/web/scripts/export-mobile.ts`. Po zmianie kontraktu, `pl.json` albo treści w `packages/shared`: `pnpm mobile:sync`. `pnpm check` wykrywa nieaktualną kopię.
 - Teksty tylko mobilne i zamienniki (np. zamiast „Odśwież stronę”) są w `assets/i18n/pl.mobile.json`. Kopii `pl.json` nie poprawiaj, tylko źródło w `apps/web`. Te same zasady języka co wyżej.
 - Reguły z `packages/shared/src/domain` mają drugą wersję w `lib/domain`. Zmiana reguły to zmiana po obu stronach i nowe przypadki w eksporcie: test porównuje wyniki Dartu z wynikami TypeScriptu.
 - Zapisy idą przez kolejkę (`PersonalStore.queue`, port `outbox-core.ts`) z tymi samymi kluczami zmian co w `apps/web/app/stores`. Dane trzymane na telefonie to decyzja (`keep`), jak w service workerze. Dziennik i rozmowy z asystentem tam nie trafiają.
