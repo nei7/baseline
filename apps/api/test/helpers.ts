@@ -1,5 +1,5 @@
 /** Shared by the API tests: the app, people to act as, and short ways to call it. */
-import { newId } from '@baseline/shared'
+import { type Night, type NightInput, type NightsInput, type Tracker, type TrackerInput, addDays, newId } from '@baseline/shared'
 import { createApp } from '../src/app'
 import { auth } from '../src/auth/auth'
 import { signUpWithoutInvite } from '../src/auth/invites'
@@ -80,3 +80,29 @@ export async function createInviteAs(person: Person, input: { email?: string | n
   if (response.status !== 200) throw new Error(`creating an invitation failed: ${response.status} ${await response.text()}`)
   return (await response.json()) as { id: string; token: string; url: string; state: string; email: string | null }
 }
+
+/** The app of a strap, as the phone names it. */
+export const EDGE: TrackerInput = { id: 'wtf.openstrap.openstrap_edge', name: 'OpenStrap Edge' }
+
+/** A night with everything a strap measures, seven hours and eleven minutes of it asleep. */
+export const nightOn = (date: string, extra: Partial<NightInput> = {}): NightInput => ({
+  date,
+  startedAt: `${addDays(date, -1)}T21:30:00.000Z`,
+  endedAt: `${date}T05:30:00.000Z`,
+  asleepMin: 431,
+  deepMin: 82,
+  remMin: 97,
+  lightMin: 252,
+  restingHr: 52,
+  hrvMs: 64.2,
+  breathsPerMin: 14.1,
+  ...extra
+})
+
+/** Sends nights the way the phone does. */
+export const sendNights = (person: Person, nights: unknown[], extra: Partial<NightsInput> = {}) => as(person).put('/api/v1/nights', { tracker: EDGE, nights, ...extra })
+
+export const nightsOf = async (person: Person, from: string, to: string = from): Promise<Night[]> =>
+  ((await (await as(person).get(`/api/v1/nights?from=${from}&to=${to}`)).json()) as { items: Night[] }).items
+
+export const trackersOf = async (person: Person): Promise<Tracker[]> => ((await (await as(person).get('/api/v1/trackers')).json()) as { items: Tracker[] }).items

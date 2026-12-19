@@ -1,0 +1,91 @@
+/**
+ * Open Food Facts, the open database of products volunteers type in from labels. The server asks
+ * it, never the phone: what leaves is a barcode and the address of whoever runs this server.
+ */
+import type { BarcodeProduct } from '@baseline/shared'
+import { config } from '../config'
+import { throttle } from '../http/throttle'
+
+const PRODUCTS = 'https://world.openfoodfacts.org/api/v3.4/product/'
+// 3.4 is the last version with the values per 100 g in plain fields. The structure that replaces
+// them in 3.5 is marked as still changing, and mixes in values estimated from the ingredients.
+const FIELDS = 'product_name,product_name_pl,brands,serving_quantity,serving_quantity_unit,nutriments'
+const PATIENCE_MS = 6000
+
+export type OpenFoodFactsAnswer = { outcome: 'found', product: BarcodeProduct } | { outcome: 'unknown' | 'unavailable' | 'disabled' }
+
+interface Connection {
+  contact: string | null
+  fetch: typeof fetch
+}
+const real: Connection = { contact: config.openFoodFacts.contact, fetch: (...request) => fetch(...request) }
+let connection = real
+
+/** They allow 15 lookups a minute from one address, which all the people of this server share. */
+const limit = () => throttle(14, 60_000)
+let allowed = limit()
+
+/** Tests answer in place of Open Food Facts. */
+export function replaceOpenFoodFacts(stand: Connection | null): void {
+  connection = stand ?? real
+  allowed = limit()
+}
+
+const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
+
+/** A number as they send it, which is now and then a text. Anything a label could not say is left out. */
+function amount(value: unknown, max: number, digits = 2): number | null {
+  const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN
+  return Number.isFinite(number) && number >= 0 && number <= max ? Number(number.toFixed(digits)) : null
+}
+
+function words(value: unknown, max: number): string | null {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max).trim() : ''
+  return text === '' ? null : text
+}
+
+export function toProduct(answer: unknown): BarcodeProduct | null {
+  const product = asRecord(asRecord(answer).product)
+  const values = asRecord(product.nutriments)
+  const per100 = (key: string, max = 100, digits = 2) => amount(values[`${key}_100g`], max, digits)
+  const kj = per100('energy-kj', 3800) ?? per100('energy', 3800)
+  const found: BarcodeProduct = {
+    name: words(product.product_name_pl, 120) ?? words(product.product_name, 120),
+    brand: words(typeof product.brands === 'string' ? product.brands.split(',')[0] : null, 80),
+    kcal: per100('energy-kcal', 900, 1) ?? (kj === null ? null : amount(kj / 4.184, 900, 0)),
+    proteinG: per100('proteins'),
+    fatG: per100('fat'),
+    carbsG: per100('carbohydrates'),
+    fiberG: per100('fiber'),
+    sugarsG: per100('sugars'),
+    satFatG: per100('saturated-fat'),
+    saltG: per100('salt', 100, 3),
+    // A millilitre is taken for a gram, as on the rest of the label of a drink.
+    servingG: ['g', 'ml'].includes(String(product.serving_quantity_unit ?? 'g')) ? amount(product.serving_quantity, 5000, 1) : null
+  }
+  if (found.servingG !== null && found.servingG < 1) found.servingG = null
+  // A page somebody opened and left empty helps nobody.
+  const { servingG, brand, ...rest } = found
+  return Object.values(rest).some((value) => value !== null) ? found : null
+}
+
+/** @param barcode 8 or 13 digits, already checked: it becomes a part of the address. */
+export async function askOpenFoodFacts(barcode: string): Promise<OpenFoodFactsAnswer> {
+  const { contact, fetch: send } = connection
+  if (!contact) return { outcome: 'disabled' }
+  if (!allowed('all')) return { outcome: 'unavailable' }
+  try {
+    const response = await send(`${PRODUCTS}${barcode}?fields=${FIELDS}`, {
+      headers: { 'User-Agent': `Baseline/${config.version} (${contact})`, Accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(PATIENCE_MS)
+    })
+    if (response.status === 404) return { outcome: 'unknown' }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const product = toProduct(await response.json())
+    return product ? { outcome: 'found', product } : { outcome: 'unknown' }
+  } catch (error) {
+    console.warn(`Open Food Facts did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    return { outcome: 'unavailable' }
+  }
+}

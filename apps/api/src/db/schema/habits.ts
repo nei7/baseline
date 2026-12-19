@@ -27,6 +27,8 @@ export const habits = pgTable(
     templateId: text(),
     /** What keeps the habit by itself (a finished workout, enough sleep); empty for a habit ticked by hand. */
     auto: jsonb().$type<HabitAuto>(),
+    /** The hour of the person's own day to be reminded at, `HH:MM`. */
+    time: text(),
     /** The first day the habit is graded for. */
     startDate: date({ mode: 'string' }).notNull(),
     position: integer().notNull().default(0),

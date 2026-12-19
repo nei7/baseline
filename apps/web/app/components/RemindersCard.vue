@@ -4,7 +4,7 @@ import { REMINDERS, type ReminderKind } from '@baseline/shared'
 /** Reminders: which, when, and whether this device gets them. All of them are off until asked for. */
 const { t } = useI18n()
 const toast = useToast()
-const { reminders, here, load, save, switchOn, switchOff, test } = usePush()
+const { reminders, here, load, save, switchOn, switchOff, test, saveMail, testMail } = usePush()
 
 const supported = ref(true)
 const busy = ref(false)
@@ -43,6 +43,12 @@ const tryOut = () =>
     const sent = await test()
     if (sent === 0) toast.add({ title: t('reminders.failed'), color: 'error' })
   })
+
+const tryMail = () =>
+  attempt(async () => {
+    if ((await testMail()) === 0) toast.add({ title: t('reminders.mail.failed'), color: 'error' })
+    else toast.add({ title: t('reminders.mail.sent'), description: t('reminders.mail.sentBody'), icon: 'i-lucide-mail-check' })
+  })
 </script>
 
 <template>
@@ -58,7 +64,7 @@ const tryOut = () =>
     </p>
 
     <p
-      v-if="reminders && !reminders.publicKey"
+      v-if="reminders && !reminders.publicKey && !reminders.mail"
       class="mt-3 text-sm text-muted"
     >
       {{ t('reminders.noServer') }}
@@ -88,7 +94,10 @@ const tryOut = () =>
         </li>
       </ul>
 
-      <div class="mt-5 border-t border-default pt-4">
+      <div
+        v-if="reminders.publicKey"
+        class="mt-5 border-t border-default pt-4"
+      >
         <p
           v-if="!supported"
           class="text-sm text-muted"
@@ -134,6 +143,28 @@ const tryOut = () =>
             @click="allow"
           />
         </div>
+      </div>
+
+      <div
+        v-if="reminders.mail"
+        class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4"
+      >
+        <USwitch
+          :model-value="reminders.mail.on"
+          :label="t('reminders.mail.name')"
+          :description="t('reminders.mail.what', { address: reminders.mail.address })"
+          :disabled="busy"
+          @update:model-value="attempt(() => saveMail($event))"
+        />
+        <UButton
+          v-if="reminders.mail.on"
+          :label="t('reminders.mail.test')"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :disabled="busy"
+          @click="tryMail"
+        />
       </div>
     </template>
   </UCard>

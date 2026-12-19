@@ -1,29 +1,13 @@
-/** The journal, the questionnaires and the safety plan. */
-import {
-  type JournalEntry,
-  type JournalEntryInput,
-  type JournalKind,
-  type LocalDate,
-  QUESTIONNAIRES,
-  type QuestionnaireId,
-  type QuestionnaireResponse,
-  type QuestionnaireResponseInput,
-  type SafetyPlan,
-  type SafetyPlanInput,
-  answersFit,
-  scoreAnswers
-} from '@baseline/shared'
-import { and, asc, desc, eq, gte, isNull, lte } from 'drizzle-orm'
+/** The journal. */
+import type { JournalEntry, JournalEntryInput, JournalKind, LocalDate } from '@baseline/shared'
+import { and, desc, eq, gte, isNull, lte } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
-import { journalEntries, questionnaireResponses, safetyPlans } from '../db/schema'
+import { journalEntries } from '../db/schema'
 import { assertNotInFuture, settleAutoHabits } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
 
 type JournalRow = typeof journalEntries.$inferSelect
-type ResponseRow = typeof questionnaireResponses.$inferSelect
-
-// ---- journal ----------------------------------------------------------------------------------
 
 const toEntry = (row: JournalRow): JournalEntry => ({
   id: row.id,
@@ -110,83 +94,5 @@ export async function removeJournalEntry(userId: string, id: string, now: Date =
       .where(and(eq(journalEntries.id, id), ownEntry(userId)))
       .returning({ localDate: journalEntries.localDate })
     if (gone) await settleJournalDay(userId, gone.localDate, tx)
-  })
-}
-
-// ---- questionnaires ---------------------------------------------------------------------------
-
-function toResponse(row: ResponseRow): QuestionnaireResponse {
-  const id = row.questionnaire as QuestionnaireId
-  // The score is worked out here every time, from the answers and the rules in the code.
-  return { questionnaire: id, date: row.localDate, answers: row.answers, difficulty: row.difficulty, ...scoreAnswers(QUESTIONNAIRES[id], row.answers), updatedAt: row.updatedAt.toISOString() }
-}
-
-export async function listResponses(userId: string, questionnaire: QuestionnaireId): Promise<QuestionnaireResponse[]> {
-  const rows = await db
-    .select()
-    .from(questionnaireResponses)
-    .where(and(eq(questionnaireResponses.userId, userId), eq(questionnaireResponses.questionnaire, questionnaire)))
-    .orderBy(asc(questionnaireResponses.localDate))
-  return rows.map(toResponse)
-}
-
-export interface SavedResponse {
-  response: QuestionnaireResponse
-  xpGained: number
-}
-
-/** Saves the answers of a day; saving again replaces them. The points are for answering, not for the score. */
-export async function saveResponse(userId: string, questionnaire: QuestionnaireId, date: LocalDate, input: QuestionnaireResponseInput): Promise<SavedResponse> {
-  assertNotInFuture(date)
-  const definition = QUESTIONNAIRES[questionnaire]
-  if (!answersFit(definition, input.answers)) {
-    throw new ApiError(422, 'validation_error', `This questionnaire takes ${definition.items.length} answers from 0 to 3.`, [{ path: 'answers', message: 'Wrong number of answers' }])
-  }
-  return db.transaction(async (tx) => {
-    const values = { answers: input.answers, difficulty: definition.difficulty ? input.difficulty : null }
-    const [row] = await tx
-      .insert(questionnaireResponses)
-      .values({ userId, questionnaire, localDate: date, ...values })
-      .onConflictDoUpdate({ target: [questionnaireResponses.userId, questionnaireResponses.questionnaire, questionnaireResponses.localDate], set: values })
-      .returning()
-    if (!row) throw new ApiError(500, 'internal_error', 'The answers were not saved.')
-    const { xp } = await recordActivity(userId, { type: 'questionnaire_done', subject: `${questionnaire}:${date}`, localDate: date }, tx)
-    return { response: toResponse(row), xpGained: xp }
-  })
-}
-
-export async function removeResponse(userId: string, questionnaire: QuestionnaireId, date: LocalDate): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx
-      .delete(questionnaireResponses)
-      .where(and(eq(questionnaireResponses.userId, userId), eq(questionnaireResponses.questionnaire, questionnaire), eq(questionnaireResponses.localDate, date)))
-    await revokeActivity(userId, 'questionnaire_done', `${questionnaire}:${date}`, tx)
-  })
-}
-
-// ---- safety plan ------------------------------------------------------------------------------
-
-export async function getSafetyPlan(userId: string): Promise<SafetyPlan | null> {
-  const [row] = await db.select().from(safetyPlans).where(eq(safetyPlans.userId, userId))
-  return row ? { ...row.plan, updatedAt: row.updatedAt.toISOString() } : null
-}
-
-export interface SavedPlan {
-  plan: SafetyPlan
-  xpGained: number
-}
-
-export async function saveSafetyPlan(userId: string, input: SafetyPlanInput, today: LocalDate): Promise<SavedPlan> {
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(safetyPlans)
-      .values({ userId, plan: input })
-      .onConflictDoUpdate({ target: safetyPlans.userId, set: { plan: input } })
-      .returning()
-    if (!row) throw new ApiError(500, 'internal_error', 'The plan was not saved.')
-    const hasContent = Object.values(input).some((section) => section.length > 0)
-    // Once, for writing it down the first time. The subject never changes, so it cannot repeat.
-    const xpGained = hasContent ? (await recordActivity(userId, { type: 'safety_plan_written', subject: 'safety-plan', localDate: today }, tx)).xp : 0
-    return { plan: { ...row.plan, updatedAt: row.updatedAt.toISOString() }, xpGained }
   })
 }

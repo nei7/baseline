@@ -1,11 +1,11 @@
 /**
  * The plan: a task typed in one line and ticked off on the first screen, an event with an hour,
- * a repeating task and its next round, the calendar with what else falls on its days, the inbox
+ * a repeating task and its next round, the calendar and a task added from it, the inbox
  * and tasks of earlier days, an activity rated before and after, a change made without a
  * connection, and a hard day that leaves only the light tasks. Runs after nutrition.spec.ts, as
  * the account first-day.spec.ts set up.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -81,8 +81,10 @@ test('a task typed in one line lands on today, and ticking it off on the first s
   // Taken back and done again: the task is open, then done, and it is still one task.
   await untick(page, 'Zadzwonić do dentysty').click()
   await expect(page.getByText('1 do zrobienia')).toBeVisible()
+  const done = confirmed(page, 'PUT', '/api/v1/planner/items/', `"doneDate":"${TODAY}"`)
   await tick(page, 'Zadzwonić do dentysty').click()
   await expect(untick(page, 'Zadzwonić do dentysty')).toBeVisible()
+  await done
   await page.reload()
   await expect(untick(page, 'Zadzwonić do dentysty')).toBeVisible()
 })
@@ -141,7 +143,7 @@ test('an event has its hour, and a repeating task gets its next round when it is
   await page.screenshot({ path: 'test-results/screens/plan-upcoming.png', fullPage: true })
 })
 
-test('the calendar shows what each day holds, with what the questionnaires put there', async ({ page }) => {
+test('the calendar shows what each day holds and takes a task for the day that is chosen', async ({ page }) => {
   await openPlan(page)
   await page.getByRole('link', { name: 'Kalendarz' }).click()
   await expect(page).toHaveURL(/\/plan\/calendar$/)
@@ -160,17 +162,14 @@ test('the calendar shows what each day holds, with what the questionnaires put t
   await expect(nextWeek).toHaveAccessibleName(`${dayLabel(NEXT_WEEK)}: 1 rzecz w planie`)
   await expect(tick(section(page, dayLabel(NEXT_WEEK)), 'Podlać kwiaty')).toBeVisible()
 
-  // Two weeks after they were answered, the questionnaires come round again; the calendar says so and leads there.
+  // Two weeks from now there is nothing yet. A task added from the calendar lands on the day that is chosen.
   const later = await showDay(page, IN_TWO_WEEKS)
-  await expect(later).toHaveAccessibleName(`${dayLabel(IN_TWO_WEEKS)}: kwestionariusz`)
+  await expect(later).toHaveAccessibleName(dayLabel(IN_TWO_WEEKS))
   const laterDay = section(page, dayLabel(IN_TWO_WEEKS))
-  await expect(laterDay.getByRole('link', { name: /PHQ-9 · objawy depresji.*Pora wypełnić ponownie/ })).toHaveAttribute('href', '/mind/questionnaires/phq9')
-  await expect(laterDay.getByRole('link', { name: /GAD-7 · objawy lęku/ })).toBeVisible()
-
-  // A task added from the calendar lands on the day that is chosen.
-  await addQuick(page, 'Wypełnić kwestionariusze na spokojnie')
-  await expect(tick(laterDay, 'Wypełnić kwestionariusze na spokojnie')).toBeVisible()
-  await expect(later).toHaveAccessibleName(`${dayLabel(IN_TWO_WEEKS)}: 1 rzecz w planie, kwestionariusz`)
+  await expect(laterDay.getByText('Na ten dzień nic nie ma w planie.')).toBeVisible()
+  await addQuick(page, 'Wybrać zdjęcia do albumu')
+  await expect(tick(laterDay, 'Wybrać zdjęcia do albumu')).toBeVisible()
+  await expect(later).toHaveAccessibleName(`${dayLabel(IN_TWO_WEEKS)}: 1 rzecz w planie`)
   await page.screenshot({ path: 'test-results/screens/plan-calendar.png', fullPage: true })
 
   // "Today" leads back, also from another month.
@@ -211,9 +210,11 @@ test('a task without a day waits in the inbox, and tasks of earlier days are mov
   await page.getByRole('link', { name: 'Dziś', exact: true }).click()
   await page.getByRole('link', { name: '1 z wcześniejszych dni' }).click()
   await expect(page).toHaveURL(/\/plan$/)
+  const moved = confirmed(page, 'PUT', '/api/v1/planner/items/', 'Oddać książki')
   await page.getByRole('button', { name: 'Przenieś wszystkie na dziś' }).click()
   await expect(earlier).toHaveCount(0)
   await expect(tick(section(page, 'Dziś'), 'Oddać książki')).toBeVisible()
+  await moved
   await page.reload()
   await expect(tick(section(page, 'Dziś'), 'Oddać książki')).toBeVisible()
   await expect(earlier).toHaveCount(0)
@@ -230,9 +231,9 @@ test('an activity is rated before and after, and the plan keeps both', async ({ 
 
   // Where the idea comes from is said with its sources, and with what the research does not cover.
   await dialog.getByText('Skąd ten pomysł').click()
-  await expect(dialog.getByText(/Te badania dotyczą terapii prowadzonej przez przeszkoloną osobę\./)).toBeVisible()
+  await expect(dialog.getByText(/O osobach w dobrej formie mówią tylko cztery porównania/)).toBeVisible()
   await expect(dialog.getByText('Oceny są tylko Twoją notatką. Aplikacja niczego z nich nie wylicza i niczego nie ocenia.')).toBeVisible()
-  await expect(dialog.getByRole('link', { name: /Ekers D\. i in\. \(2014\)/ })).toHaveAttribute('href', 'https://pubmed.ncbi.nlm.nih.gov/24936656/')
+  await expect(dialog.getByRole('link', { name: /Mazzucchelli T\.G\., Kane R\.T\., Rees C\.S\. \(2010\)/ })).toHaveAttribute('href', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2882847/')
   await page.screenshot({ path: 'test-results/screens/plan-activity.png', fullPage: true })
   await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
@@ -243,10 +244,12 @@ test('an activity is rated before and after, and the plan keeps both', async ({ 
   await expect(dialog.getByRole('heading', { name: 'Jak było?' })).toBeVisible()
   await expect(dialog.getByLabel('Przyjemność', { exact: true })).toHaveValue('3')
   await dialog.getByLabel('Przyjemność', { exact: true }).fill('7')
+  const rated = confirmed(page, 'PUT', '/api/v1/planner/items/', '"gotPleasure":7')
   await dialog.getByRole('button', { name: 'Zapisz' }).click()
   await expect(dialog).toHaveCount(0)
 
   await expect(row(today, 'Spacer nad rzeką')).toContainText('przyjemność: spodziewana 3, była 7')
+  await rated
   await page.reload()
   await expect(row(section(page, 'Dziś'), 'Spacer nad rzeką')).toContainText('przyjemność: spodziewana 3, była 7')
   await expect(untick(section(page, 'Dziś'), 'Spacer nad rzeką')).toBeVisible()

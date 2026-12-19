@@ -4,13 +4,21 @@ import 'dart:io';
 import 'package:baseline/api/api_client.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/app.dart';
+import 'package:baseline/app/camera.dart';
+import 'package:baseline/app/health.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
+import 'package:baseline/app/strap.dart';
 import 'package:baseline/domain/content.dart';
+import 'package:baseline/domain/nights.dart';
+import 'package:baseline/features/nights/night_sync.dart';
+import 'package:baseline/features/nights/strap_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/offline/local_db.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +27,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
 
 import 'fake_server.dart';
+import 'fake_strap.dart';
 
 late Content content;
 
@@ -65,11 +74,135 @@ class SpyAlarms extends NoAlarms {
 
   @override
   Future<Set<int>> planned() async => {...reminders.keys};
+
+  /// What the notification "now" was given, and what was ticked off in it.
+  List<NowFrame> now = const [];
+  final List<String> ticked = [];
+  @override
+  Future<void> keepNow(List<NowFrame> frames) async => now = frames;
+  @override
+  Future<List<String>> ticks() async => [...ticked];
+  @override
+  Future<void> tookIn(String tick) async => ticked.remove(tick);
+}
+
+/// A camera in front of which the test holds the codes. Like the real one, it reads only while it is on the screen.
+class FakeCamera implements BarcodeCamera {
+  bool allows = true;
+  bool light = false;
+  int settingsOpened = 0;
+  ValueChanged<String>? _onCode;
+  VoidCallback? _onFailed;
+
+  bool get isOn => find.byKey(const Key('camera')).evaluate().isNotEmpty;
+  void see(String code) => _onCode!(code);
+  void fail() => _onFailed!();
+
+  @override
+  Future<bool> allowed() async => allows;
+  @override
+  Future<bool> ask() async => allows;
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+  @override
+  Widget view({required ValueChanged<String> onCode, required VoidCallback onFailed, required bool light}) {
+    _onCode = onCode;
+    _onFailed = onFailed;
+    this.light = light;
+    return const SizedBox.expand(key: Key('camera'));
+  }
+}
+
+/// Where the person puts a file: the test says whether they do, and sees what was in it.
+class FakeFiles extends FilePickerPlatform {
+  bool agrees = true;
+  final Map<String, Uint8List> saved = {};
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    if (!agrees) return null;
+    saved[fileName] = bytes;
+    return Uri.parse('content://files/$fileName');
+  }
+}
+
+/// Health Connect with the nights the test puts in it.
+class FakeHealth implements HealthStore {
+  bool exists = true;
+
+  /// What the person answers when asked, and what Android lets the app do now.
+  bool agrees = true;
+  bool allows = false;
+  bool fails = false;
+  int asked = 0;
+
+  /// The same about reading while the app is closed; null on an Android that cannot do it.
+  bool agreesWhileClosed = true;
+  bool? allowsWhileClosed = false;
+
+  /// Whether Android sees to it every hour, and what it calls in the open app then.
+  bool hourly = false;
+  late Future<void> Function() onHour;
+  HealthRecords records = const HealthRecords();
+
+  /// Between which moments it was read, each time.
+  final List<(DateTime, DateTime)> reads = [];
+  int settingsOpened = 0;
+
+  @override
+  void start(Future<void> Function() onHour) => this.onHour = onHour;
+  @override
+  Future<bool> available() async => exists;
+  @override
+  Future<bool> allowed() async => allows;
+  @override
+  Future<bool> ask() async {
+    asked++;
+    if (agrees) await askWhileClosed();
+    return allows = agrees;
+  }
+
+  @override
+  Future<bool?> allowedWhileClosed() async => allowsWhileClosed;
+  @override
+  Future<bool> askWhileClosed() async {
+    if (allowsWhileClosed != null) allowsWhileClosed = agreesWhileClosed;
+    return allowsWhileClosed ?? false;
+  }
+
+  @override
+  Future<void> syncHourly({required bool on}) async => hourly = on;
+
+  /// How many times the app asked to go on although the person left it.
+  int wentOn = 0;
+  @override
+  Future<void> syncOn() async => wentOn++;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+  @override
+  Future<HealthRecords> read(DateTime from, DateTime to) async {
+    reads.add((from, to));
+    if (fails) throw PlatformException(code: 'unreadable');
+    return records;
+  }
 }
 
 /// A phone on which Ala is logged in, with nothing kept on it.
 class Phone {
-  Phone._(this.server, this._secrets, this.alarms, this.container);
+  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.health, this.strap, this.container);
 
   static Future<Phone> start(Map<String, Object?> answers) async {
     await LocalDb.deleteFor(ala.user.id);
@@ -82,21 +215,34 @@ class Phone {
     final session = Session(Api(server.client), secrets);
     await session.signIn('https://baseline.example.com', 'ala@example.test', 'secret');
     final alarms = SpyAlarms();
-    return Phone._(server, secrets, alarms, _containerFor(session, alarms));
+    final camera = FakeCamera();
+    final health = FakeHealth();
+    final strap = FakeStrap();
+    final settings = LocalDb.inMemory();
+    return Phone._(server, secrets, settings, alarms, camera, health, strap, _containerFor(session, DeviceSettings(settings), alarms, camera, health, strap));
   }
 
-  static ProviderContainer _containerFor(Session session, Alarms alarms) => ProviderContainer(
-    overrides: [
-      sessionProvider.overrideWith((_) => session),
-      contentProvider.overrideWithValue(content),
-      deviceProvider.overrideWith((_) => DeviceSettings(LocalDb.inMemory())),
-      alarmsProvider.overrideWithValue(alarms),
-    ],
-  );
+  static ProviderContainer _containerFor(Session session, DeviceSettings device, Alarms alarms, BarcodeCamera camera, HealthStore health, StrapRadio strap) =>
+      ProviderContainer(
+        overrides: [
+          sessionProvider.overrideWith((_) => session),
+          contentProvider.overrideWithValue(content),
+          deviceProvider.overrideWith((_) => device),
+          alarmsProvider.overrideWithValue(alarms),
+          cameraProvider.overrideWithValue(camera),
+          healthProvider.overrideWithValue(health),
+          strapRadioProvider.overrideWithValue(strap),
+          strapPaceProvider.overrideWithValue(quick),
+        ],
+      );
 
   final FakeServer server;
   final MemorySecrets _secrets;
+  final LocalDb _settings;
   final SpyAlarms alarms;
+  final FakeCamera camera;
+  final FakeHealth health;
+  final FakeStrap strap;
   ProviderContainer container;
 
   /// Closes the app as Android does it, and opens it again: what was only in memory is gone.
@@ -104,8 +250,13 @@ class Phone {
     container.dispose();
     final session = Session(Api(server.client), _secrets);
     await session.restore();
-    container = _containerFor(session, alarms);
+    final device = DeviceSettings(_settings);
+    await device.load();
+    container = _containerFor(session, device, alarms, camera, health, strap);
   }
+
+  /// What Android starts about every hour while the app is closed.
+  Future<void> whileClosed() => syncWhileClosed(server.client, _secrets, _settings, health, strap, alarms, pace: quick);
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());
 }

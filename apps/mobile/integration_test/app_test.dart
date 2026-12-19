@@ -1,16 +1,24 @@
 // The scenarios on an emulator, against a real API (apps/api/scripts/e2e-server.ts): a throwaway
 // database, one account and a stand-in for Claude. Run them with `pnpm mobile:e2e`.
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:baseline/api/api_client.dart';
 import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/app/alarms.dart';
+import 'package:baseline/app/health.dart';
 import 'package:baseline/app/session.dart';
-import 'package:baseline/domain/content.dart';
+import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/ids.dart';
+import 'package:baseline/domain/nights.dart';
+import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -24,17 +32,31 @@ const _password = 'correct horse battery staple';
 /// Every connection the app opens goes through here: it is written down, and refused while the
 /// phone is "offline", as it would be with no signal.
 class _Network extends HttpOverrides {
-  bool online = true;
   final Set<String> reached = {};
+  final List<Socket> _sockets = [];
+
+  bool get online => _online;
+  bool _online = true;
+
+  /// Losing the signal breaks the open connections too. An answer that still came through would
+  /// tell the app that the signal is back, and a change could leave the phone after all.
+  set online(bool value) {
+    _online = value;
+    if (value) return;
+    for (final socket in _sockets) {
+      socket.destroy();
+    }
+    _sockets.clear();
+  }
 
   @override
   HttpClient createHttpClient(SecurityContext? context) => super.createHttpClient(context)
-    // A connection kept open would outlive the signal: each request opens its own.
-    ..idleTimeout = const Duration(milliseconds: 1)
-    ..connectionFactory = (uri, proxyHost, proxyPort) {
+    ..connectionFactory = (uri, proxyHost, proxyPort) async {
       reached.add('${uri.host}:${uri.port}');
-      if (!online) return Future.error(const SocketException('No connection (the test is offline)'));
-      return uri.scheme == 'https' ? SecureSocket.startConnect(uri.host, uri.port) : Socket.startConnect(uri.host, uri.port);
+      if (!online) throw const SocketException('No connection (the test is offline)');
+      final connecting = await (uri.scheme == 'https' ? SecureSocket.startConnect(uri.host, uri.port) : Socket.startConnect(uri.host, uri.port));
+      unawaited(connecting.socket.then((socket) => online ? _sockets.add(socket) : socket.destroy(), onError: (_) {}));
+      return connecting;
     };
 
   /// For the test's own look at the server, which has a signal whatever the phone has.
@@ -49,8 +71,36 @@ class _MemorySecrets implements SecretStore {
   Future<void> write(String value) async => kept = value;
 }
 
+/// Health Connect with what the app of a strap left in it. Writing there takes another app with
+/// another permission, so the scenario has its own.
+class _Strap implements HealthStore {
+  _Strap(this.records);
+  final HealthRecords records;
+  bool _allowed = false;
+
+  @override
+  void start(Future<void> Function() onHour) {}
+  @override
+  Future<bool> available() async => true;
+  @override
+  Future<bool> allowed() async => _allowed;
+  @override
+  Future<bool> ask() async => _allowed = true;
+  @override
+  Future<bool?> allowedWhileClosed() async => _allowed;
+  @override
+  Future<bool> askWhileClosed() async => _allowed;
+  @override
+  Future<void> syncHourly({required bool on}) async {}
+  @override
+  Future<void> syncOn() async {}
+  @override
+  Future<void> openSettings() async {}
+  @override
+  Future<HealthRecords> read(DateTime from, DateTime to) async => records;
+}
+
 final _network = _Network();
-late Content _content;
 
 /// Draws frames until [finder] shows up. A real phone and a real server take real time.
 Future<void> _until(WidgetTester tester, Finder finder, {Duration within = const Duration(seconds: 20)}) async {
@@ -73,18 +123,22 @@ Future<void> _still(WidgetTester tester) async {
   }
 }
 
+/// Taps once nothing is in the way: the keyboard of the phone comes up in its own time and moves the page.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await _until(tester, finder);
-  await _still(tester);
-  await tester.ensureVisible(finder.first);
-  await _still(tester);
+  final end = DateTime.now().add(const Duration(seconds: 10));
+  do {
+    await _still(tester);
+    await tester.ensureVisible(finder.first);
+    await _still(tester);
+  } while (finder.first.hitTestable().evaluate().isEmpty && DateTime.now().isBefore(end));
   await tester.tap(finder.first);
   await tester.pump(const Duration(milliseconds: 300));
 }
 
 /// Opens the app as a person does: what is kept on the phone is [secrets] and the databases.
-Future<void> _open(WidgetTester tester, _MemorySecrets secrets) async {
-  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server));
+Future<void> _open(WidgetTester tester, _MemorySecrets secrets, {Alarms alarms = const NoAlarms(), HealthStore health = const NoHealth()}) async {
+  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server, alarms: alarms, health: health));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -99,6 +153,22 @@ Future<Session> _ala() async {
   final session = Session(Api(IOClient(_network.direct())), _MemorySecrets());
   await session.signIn(_server, _email, _password);
   return session;
+}
+
+/// The title and the first line of the notification "now" in Android at this moment, null when there is none.
+Future<String?> _nowNotice() async {
+  final shown = await FlutterLocalNotificationsPlugin().getActiveNotifications();
+  final notice = shown.where((notice) => notice.channelId == 'now').firstOrNull;
+  return notice == null ? null : '${notice.title}\n${notice.body}';
+}
+
+Future<void> _untilNotice(WidgetTester tester, Object expected, {Duration within = const Duration(seconds: 20)}) async {
+  final says = wrapMatcher(expected);
+  final end = DateTime.now().add(within);
+  while (!says.matches(await _nowNotice(), {}) && DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+  expect(await _nowNotice(), says);
 }
 
 void main() {
@@ -117,19 +187,7 @@ void main() {
       );
     }
     await LocalDb.deleteFor(ala.userId!);
-    _content = await Content.load();
     _network.reached.clear();
-  });
-
-  testWidgets('help is there without an account and without a connection', (tester) async {
-    _network.online = false;
-    await _open(tester, _MemorySecrets());
-    await _tap(tester, find.text(t('nav.help')));
-    final first = _content.crisis.lines.first;
-    await _until(tester, find.text(t('help.call', {'number': first.phoneLabel})));
-    expect(find.text(t('help.call', {'number': _content.crisis.emergencyNumber})), findsOneWidget);
-    expect(_network.reached, isEmpty, reason: 'nothing on this screen comes from the network');
-    await _kill(tester);
   });
 
   testWidgets('a workout started with no signal reaches the server, even after the app is killed', (tester) async {
@@ -169,6 +227,141 @@ void main() {
       workouts = (await ala.api.listWorkouts(from: today, to: today)).items;
     }
     expect(workouts.map((workout) => workout.name), [t('training.freeWorkout')]);
+    await _kill(tester);
+  });
+
+  testWidgets('a product is found by its barcode, saved, and found again without asking anybody', (tester) async {
+    _network.online = true;
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+
+    // The camera is a plugin of its own; here the digits are typed, as they can be on any phone.
+    Future<void> scan() async {
+      await _tap(tester, find.text(t('nutrition.addTo.lunch')));
+      await _tap(tester, find.text(t('scan.open')));
+      await _until(tester, find.text(t('scan.denied')));
+      await _still(tester);
+      await tester.enterText(find.byType(TextField).last, '5902057001748');
+      await _tap(tester, find.text(t('scan.find')));
+    }
+
+    await _tap(tester, find.text(t('nav.nutrition')));
+    await scan();
+    await _until(tester, find.text(t('scan.checkLead')));
+    expect(find.widgetWithText(TextField, 'Kefir'), findsOneWidget);
+    await _tap(tester, find.text(t('nutrition.custom.save')));
+    await _tap(tester, find.text(t('nutrition.add.confirm')));
+    await _until(tester, find.text('Kefir'));
+
+    await scan();
+    await _until(tester, find.text(t('nutrition.add.amountTitle')));
+    expect(find.text(t('scan.checkLead')), findsNothing);
+    final ala = await _ala();
+    final again = await ala.api.lookUpBarcode(barcode: '5902057001748');
+    expect((again.outcome, again.food?.name, again.food?.lastGrams), (BarcodeOutcome.own, 'Kefir', 420));
+    await _kill(tester);
+  });
+
+  testWidgets('a night of a strap reaches the server once, and stands on the first screen', (tester) async {
+    _network.online = true;
+    final ala = await _ala();
+    final today = ala.today(DateTime.now());
+    final start = momentOf(addDays(today, -1), '22:40', zoneNamed(ala.timeZone)).add(const Duration(seconds: 17, milliseconds: 250));
+    var at = start;
+    StageSpan stage(SleepStage stage, int minutes) => (stage: stage, start: at, end: at = at.add(Duration(minutes: minutes)));
+    final stages = [
+      stage(SleepStage.light, 190),
+      stage(SleepStage.deep, 80),
+      stage(SleepStage.awake, 12),
+      stage(SleepStage.light, 60),
+      stage(SleepStage.rem, 90),
+    ];
+    Sample sample(double value) => Sample(source: 'test.strap', at: start.add(const Duration(hours: 3)), offset: const Duration(hours: 1), value: value);
+    final strap = _Strap(
+      HealthRecords(
+        sleep: [SleepSession(source: 'test.strap', start: start, end: at, offset: const Duration(hours: 1), modified: at, stages: stages)],
+        restingHr: [sample(52)],
+        hrv: [sample(64.2371)],
+        breaths: [sample(14.06)],
+        apps: const {'test.strap': 'Edge'},
+      ),
+    );
+
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets, health: strap);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _tap(tester, find.byTooltip(t('nav.settings')));
+    final row = find.text(t('health.here'));
+    await tester.scrollUntilVisible(row, 400, scrollable: find.byType(Scrollable).hitTestable().first);
+    await _tap(tester, row);
+    // The card lists what the server knows, so the night is there already.
+    await _until(tester, find.textContaining(t('trackers.nights', const {}, 1)));
+    expect(find.text('Edge'), findsOneWidget);
+    Future<List<Night>> saved() async => (await ala.api.listNights(from: today, to: today)).items;
+    final night = (await saved()).single;
+    expect((night.asleepMin, night.deepMin, night.remMin, night.lightMin), (420, 80, 90, 250));
+    expect((night.restingHr, night.hrvMs, night.breathsPerMin, night.tracker), (52, 64.2, 14.1, 'test.strap'));
+    // The same night in the table the phone saves to a file.
+    final line = utf8.decode(await ala.api.download(ApiPath.exportNights())).split('\r\n')[1];
+    expect(line, startsWith('$today;Edge;${addDays(today, -1)} 22:40;'));
+    expect(line, endsWith(';420;80;90;250;52;64,2;14,1'));
+
+    // Sent again after the app is opened anew, it is the same night and nothing changes.
+    await _kill(tester);
+    await _open(tester, secrets, health: strap);
+    await _until(tester, find.text('${t('nights.last')}: 7 h'));
+    await tester.pump(const Duration(seconds: 2));
+    expect((await saved()).single.updatedAt, night.updatedAt);
+    await _kill(tester);
+  });
+
+  testWidgets('the notification "now" says what comes next, changes on time and goes when it is switched off', (tester) async {
+    _network.online = true;
+    final ala = await _ala();
+    // The next full minute that leaves time to get there.
+    final soon = DateTime.now().add(const Duration(seconds: 100));
+    final hour = clockIn(zoneNamed('Europe/Warsaw'), soon);
+    Future<void> plan(String title, String? time) => ala.api.putPlannerItem(
+      id: newId(),
+      body: newPlanInput(PlannerKind.task, ala.today(DateTime.now()), title).copyWith(time: time),
+    );
+    await plan('Kupić chleb', null);
+    await plan('Telefon do Ani', hour);
+
+    // The script lets the app show notifications, as a person would in the question Android asks.
+    final alarms = PhoneAlarms();
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets, alarms: alarms);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _until(tester, find.text('Kupić chleb'));
+    expect(await alarms.allowed(), isTrue, reason: 'scripts/mobile.sh gives the permission');
+    expect(await _nowNotice(), isNull, reason: 'it is off until asked for');
+
+    await _tap(tester, find.byTooltip(t('nav.settings')));
+    final row = find.text(t('now.here'));
+    await tester.scrollUntilVisible(row, 400, scrollable: find.byType(Scrollable).hitTestable().first);
+    await _tap(tester, row);
+    await _untilNotice(tester, '${t('now.open', {'n': 2})}\n${t('now.next', {'time': hour, 'name': 'Telefon do Ani'})}');
+    await _untilNotice(tester, startsWith(t('now.current', {'name': 'Telefon do Ani'})), within: const Duration(seconds: 130));
+
+    await _tap(tester, row);
+    await _untilNotice(tester, isNull);
     await _kill(tester);
   });
 

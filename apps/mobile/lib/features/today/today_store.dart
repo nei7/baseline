@@ -19,29 +19,50 @@ class TodayStore extends PersonalStore {
   Today? day;
   String? errorKey;
 
+  /// Whether [day] is worked out from the day before, with nothing from the server about it yet.
+  bool _guessed = false;
+
   Future<void> _keepDay(Today today) => keep('today:${today.date}', today.toJson());
+
+  /// What this phone knows about the day. A day that has just begun has the habits of the last one:
+  /// they can be ticked off before the server is heard from.
+  Future<void> restore() async {
+    final date = currentDate;
+    if (day?.date == date) return;
+    day = null;
+    final stored = await kept('today:$date', Today.fromJson);
+    final last = stored == null ? await _lastDay() : null;
+    if (isGone || day != null || (stored ?? last) == null) return;
+    _guessed = stored == null;
+    day = stored ?? dayAfter(last!, date);
+    changed();
+  }
+
+  Future<Today?> _lastDay() async {
+    if (isGone) return null;
+    try {
+      return await db.readLast('today:', (json) => Today.fromJson(json! as Json));
+    } on Exception {
+      return null;
+    }
+  }
 
   /// Loads the day: from the server when it answers, otherwise the copy on the phone.
   Future<void> load() async {
     final date = currentDate;
-    if (day?.date != date) day = null;
     errorKey = null;
-    if (day == null) {
-      // What the phone knows is there at once; the answer of the server follows.
-      final stored = await kept('today:$date', Today.fromJson);
-      if (stored != null && day == null) {
-        day = stored;
-        changed();
-      }
-    }
+    // What the phone knows is there at once; the answer of the server follows.
+    await restore();
     try {
       await sendFirst();
       final asked = changes;
       final fresh = await api.getToday(date: date);
       // Something was tapped while the answer was on its way: the load after it will bring the right one.
       if (isGone || (outdated(asked) && day != null)) return;
-      final before = day?.progress.overall;
+      // The points of a guessed day are those of the day before: what came since is no news of today.
+      final before = _guessed ? null : day?.progress.overall;
       day = fresh;
+      _guessed = false;
       _celebrate(before, fresh.progress.overall);
       await _keepDay(fresh);
       if (!isGone) await db.forgetOthers('today:', ['today:$date', 'today:${addDays(date, -1)}']);
@@ -89,6 +110,25 @@ class TodayStore extends PersonalStore {
     final date = day?.date;
     if (date == null) return;
     await _apply((today) => _withHabit(today, habitId, input), 'PUT', ApiPath.putHabitLog(id: habitId, date: date), 'habit-log:$habitId:$date', input.toJson());
+  }
+
+  /// Ticks a habit off from outside the screen, for the day it was asked about. Nothing happens
+  /// when it is already kept.
+  Future<void> tickOff(String habitId, LocalDate date) async {
+    final today = day;
+    if (today == null || today.date != date) {
+      // That day is over by now, or the phone does not know it. The server does.
+      await queue(
+        'PUT',
+        ApiPath.putHabitLog(id: habitId, date: date),
+        'habit-log:$habitId:$date',
+        const HabitLogInput(status: HabitLogAction.done, value: null).toJson(),
+      );
+      return;
+    }
+    final item = today.habits.where((item) => item.habit.id == habitId).firstOrNull;
+    if (item == null || isKept(item.log?.status)) return;
+    await logHabit(habitId, tickOf(item, hard: today.mode == DayMode.hard));
   }
 
   Future<void> clearHabitLog(String habitId) async {

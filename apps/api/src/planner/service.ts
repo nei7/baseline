@@ -7,19 +7,16 @@ import {
   type PlannerKind,
   type PlannerLayers,
   type Priority,
-  QUESTIONNAIRES,
-  type QuestionnaireId,
   type Repeat,
   dateRange,
   diffDays,
   isoWeekday,
-  nextDue,
   nextRound
 } from '@baseline/shared'
-import { and, asc, desc, eq, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { derivedId } from '../db/catalog-id'
 import { type Tx, db } from '../db/client'
-import { plannerItems, programs, questionnaireResponses, workouts } from '../db/schema'
+import { plannerItems, programs, workouts } from '../db/schema'
 import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
@@ -211,9 +208,8 @@ export async function removePlannerItem(userId: string, id: string, now: Date = 
 // ---- what else is on the days -----------------------------------------------------------------
 
 /**
- * What training and the questionnaires put on the days between `from` and `to`: workouts done,
- * the days from `today` on that the active plan has a workout for, and the day a questionnaire
- * answered before comes round again (waiting on `today` once that day has passed).
+ * What training puts on the days between `from` and `to`: workouts done, and the days from
+ * `today` on that the active plan has a workout for.
  */
 export async function getPlannerLayers(userId: string, from: LocalDate, to: LocalDate, today: LocalDate): Promise<PlannerLayers> {
   assertRange(from, to)
@@ -239,24 +235,5 @@ export async function getPlannerLayers(userId: string, from: LocalDate, to: Loca
     }
   }
 
-  const answered = await db
-    .select({ questionnaire: questionnaireResponses.questionnaire, date: questionnaireResponses.localDate })
-    .from(questionnaireResponses)
-    .where(eq(questionnaireResponses.userId, userId))
-    .orderBy(desc(questionnaireResponses.localDate))
-  const questionnaires: PlannerLayers['questionnaires'] = []
-  const seen = new Set<string>()
-  for (const row of answered) {
-    // Newest first: the first row of a questionnaire is its last answer.
-    if (seen.has(row.questionnaire)) continue
-    seen.add(row.questionnaire)
-    const questionnaire = QUESTIONNAIRES[row.questionnaire as QuestionnaireId]
-    const due = questionnaire ? nextDue(questionnaire, row.date) : null
-    if (due === null) continue
-    const date = due < today ? today : due
-    if (date >= from && date <= to) questionnaires.push({ date, questionnaire: row.questionnaire as QuestionnaireId })
-  }
-
-  const workoutsOnDays = [...done.map((workout) => ({ ...workout, done: true })), ...planned].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-  return { workouts: workoutsOnDays, questionnaires: questionnaires.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.questionnaire < b.questionnaire ? -1 : 1)) }
+  return { workouts: [...done.map((workout) => ({ ...workout, done: true })), ...planned].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) }
 }

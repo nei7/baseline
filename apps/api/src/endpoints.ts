@@ -35,28 +35,10 @@ import { deleteHabitLogRoute, deleteHabitRoute, getHabitHistoryRoute, listHabits
 import { deleteHabitHandler, deleteHabitLogHandler, getHabitHistoryHandler, listHabitsHandler, putHabitHandler, putHabitLogHandler } from './habits/handlers'
 import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
-import {
-  deleteJournalEntryRoute,
-  deleteQuestionnaireResponseRoute,
-  getJournalEntryRoute,
-  getSafetyPlanRoute,
-  listJournalRoute,
-  listQuestionnaireResponsesRoute,
-  putJournalEntryRoute,
-  putQuestionnaireResponseRoute,
-  putSafetyPlanRoute
-} from './mind/contract'
-import {
-  deleteJournalEntryHandler,
-  deleteQuestionnaireResponseHandler,
-  getJournalEntryHandler,
-  getSafetyPlanHandler,
-  listJournalHandler,
-  listQuestionnaireResponsesHandler,
-  putJournalEntryHandler,
-  putQuestionnaireResponseHandler,
-  putSafetyPlanHandler
-} from './mind/handlers'
+import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJournalEntryRoute } from './mind/contract'
+import { deleteJournalEntryHandler, getJournalEntryHandler, listJournalHandler, putJournalEntryHandler } from './mind/handlers'
+import { addTrackerRoute, chooseTrackerRoute, exportNightsRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
+import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
 import {
   deleteDiaryEntryRoute,
   deleteFoodRoute,
@@ -72,6 +54,7 @@ import {
   putDiaryEntryRoute,
   putFoodRoute,
   putNutritionTargetsRoute,
+  lookUpBarcodeRoute,
   searchFoodsRoute
 } from './nutrition/contract'
 import {
@@ -89,14 +72,15 @@ import {
   putDiaryEntryHandler,
   putFoodHandler,
   putNutritionTargetsHandler,
+  lookUpBarcodeHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
 import { deleteGoalHandler, getProgressHandler, getProgressOverviewHandler, putGoalHandler } from './progress/handlers'
-import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putRemindersRoute, testPushRoute } from './reminders/contract'
-import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putRemindersHandler, testPushHandler } from './reminders/handlers'
+import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putReminderMailRoute, putRemindersRoute, testPushRoute, testReminderMailRoute } from './reminders/contract'
+import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putReminderMailHandler, putRemindersHandler, testPushHandler, testReminderMailHandler } from './reminders/handlers'
 import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from './shopping/contract'
 import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
@@ -142,7 +126,7 @@ const endpoint = (route: RouteConfig, handler: RouteHandler<any, AppEnv>): Endpo
 
 export const endpointId = (entry: Endpoint): string => entry.route.operationId ?? `${entry.route.method.toUpperCase()} ${entry.route.path}`
 
-/** Whether the route lets a request in only with a session (its contract says so with `security`). */
+/** Whether the route lets a request in only with a session, or with the key of a tracker (its contract says so with `security`). */
 export const needsSession = (entry: Endpoint): boolean => (entry.route.security ?? []).length > 0
 
 export const endpoints: Endpoint[] = [
@@ -168,6 +152,8 @@ export const endpoints: Endpoint[] = [
   endpoint(putPushDeviceRoute, putPushDeviceHandler),
   endpoint(deletePushDeviceRoute, deletePushDeviceHandler),
   endpoint(testPushRoute, testPushHandler),
+  endpoint(putReminderMailRoute, putReminderMailHandler),
+  endpoint(testReminderMailRoute, testReminderMailHandler),
 
   endpoint(getTodayRoute, getTodayHandler),
   endpoint(putDayModeRoute, putDayModeHandler),
@@ -199,17 +185,21 @@ export const endpoints: Endpoint[] = [
   endpoint(putMeasurementRoute, putMeasurementHandler),
   endpoint(deleteMeasurementRoute, deleteMeasurementHandler),
 
+  endpoint(listNightsRoute, listNightsHandler),
+  endpoint(exportNightsRoute, exportNightsHandler),
+  endpoint(syncNightsRoute, syncNightsHandler),
+  endpoint(listTrackersRoute, listTrackersHandler),
+  endpoint(addTrackerRoute, addTrackerHandler),
+  endpoint(renewTrackerKeyRoute, renewTrackerKeyHandler),
+  endpoint(chooseTrackerRoute, chooseTrackerHandler),
+  endpoint(removeTrackerRoute, removeTrackerHandler),
+
   endpoint(listJournalRoute, listJournalHandler),
   endpoint(getJournalEntryRoute, getJournalEntryHandler),
   endpoint(putJournalEntryRoute, putJournalEntryHandler),
   endpoint(deleteJournalEntryRoute, deleteJournalEntryHandler),
-  endpoint(listQuestionnaireResponsesRoute, listQuestionnaireResponsesHandler),
-  endpoint(putQuestionnaireResponseRoute, putQuestionnaireResponseHandler),
-  endpoint(deleteQuestionnaireResponseRoute, deleteQuestionnaireResponseHandler),
-  endpoint(getSafetyPlanRoute, getSafetyPlanHandler),
-  endpoint(putSafetyPlanRoute, putSafetyPlanHandler),
-
   endpoint(searchFoodsRoute, searchFoodsHandler),
+  endpoint(lookUpBarcodeRoute, lookUpBarcodeHandler),
   endpoint(getFoodRoute, getFoodHandler),
   endpoint(putFoodRoute, putFoodHandler),
   endpoint(deleteFoodRoute, deleteFoodHandler),

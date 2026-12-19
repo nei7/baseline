@@ -4,7 +4,7 @@
  * connection from what was eaten lately. Runs after mind.spec.ts, as the account
  * first-day.spec.ts set up.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -261,9 +261,11 @@ test('without a connection a meal is added from what was eaten lately and sent l
   // An entry is removed from the window it opens.
   await meal(page, 'Obiad').getByRole('button', { name: 'Zupa w barze: zmień ilość albo usuń' }).click()
   await expect(dialog.getByText('320 kcal · B 12 g · T 0 g · W 0 g')).toBeVisible()
+  const removed = confirmed(page, 'DELETE', '/api/v1/diary/')
   await dialog.getByRole('button', { name: 'Usuń wpis' }).click()
   await expect(meal(page, 'Obiad').getByRole('button', { name: /^Zupa w barze/ })).toHaveCount(0)
   await expect(page.getByRole('meter', { name: 'Energia' })).toHaveAttribute('aria-valuenow', '676')
+  await removed
   await page.reload()
   await expect(page.getByRole('meter', { name: 'Energia' })).toHaveAttribute('aria-valuenow', '676')
 })
@@ -525,8 +527,10 @@ test('the shopping list takes ingredients from recipes and works in a shop witho
   await expect(basket.getByRole('listitem')).toHaveCount(2)
   await basket.getByRole('button', { name: 'Jeszcze do kupienia: Papier do pieczenia' }).click()
   await expect(basket.getByRole('listitem')).toHaveCount(1)
+  const removed = confirmed(page, 'DELETE', '/api/v1/shopping/items/')
   await basket.getByRole('button', { name: 'Usuń kupione' }).click()
   await expect(basket).toHaveCount(0)
+  await removed
   await page.reload()
   await expect(page.getByRole('button', { name: 'W koszyku: Papier do pieczenia' })).toBeVisible()
   await expect(page.getByRole('button', { name: /: Marchew$/ })).toHaveCount(0)

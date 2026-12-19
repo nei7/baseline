@@ -15,4 +15,12 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/background</item>
     </style>
+    <!-- Nothing but a dialog over whatever asked for it (WhyHealth.kt), light or dark like the phone.
+         Only Android 14 and newer opens it. -->
+    <style name="WhyHealth" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

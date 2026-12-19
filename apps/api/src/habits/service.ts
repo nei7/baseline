@@ -21,6 +21,7 @@ import {
   keptByFacts,
   newId,
   resolveLog,
+  sleepHoursOf,
   statsWindowStart,
   versionOn
 } from '@baseline/shared'
@@ -29,6 +30,7 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle
 import { type Tx, db } from '../db/client'
 import { checkins, habitLogs, habitSchedules, habits, journalEntries, workoutSets, workouts } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { countedNights } from '../nights/counted'
 import { recordActivity, revokeActivity } from '../progress/service'
 
 type HabitRow = typeof habits.$inferSelect
@@ -78,6 +80,7 @@ function toHabit({ row, versions }: LoadedHabit): Habit {
     schedule: current.schedule,
     templateId: row.templateId,
     auto: row.auto,
+    time: row.time,
     startDate: row.startDate,
     position: row.position,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
@@ -152,6 +155,8 @@ async function loadDayFacts(tx: Tx, userId: string, from: LocalDate, to: LocalDa
     )
     .groupBy(workouts.localDate)
   for (const row of trained) on(row.date).workouts = row.count
+  // What a strap measured comes first and what the person wrote themselves replaces it.
+  for (const night of await countedNights(tx, userId, from, to)) on(night.localDate).sleepHours = sleepHoursOf(night)
   const slept = await tx
     .select({ date: checkins.localDate, hours: checkins.sleepHours })
     .from(checkins)
@@ -209,8 +214,8 @@ async function loadLogs(tx: Tx, userId: string, loaded: LoadedHabit[], today: Lo
 
 /**
  * Brings the points of habits kept by themselves in line with what is recorded for a day. Whatever
- * changes those records calls this: a workout finished, reopened or removed, a check-in saved.
- * Resolves to the points newly earned.
+ * changes those records calls this: a workout finished, reopened or removed, a check-in saved, a
+ * night measured or taken back. Resolves to the points newly earned.
  */
 export async function settleAutoHabits(userId: string, date: LocalDate, tx: Tx): Promise<number> {
   const automatic = await loadHabits(tx, userId, and(isNotNull(habits.auto), isNull(habits.archivedAt), lte(habits.startDate, date)))
@@ -259,9 +264,9 @@ function todayItem(habit: LoadedHabit, logs: Map<LocalDate, LogRow>, date: Local
 }
 
 /** No day later than tomorrow by UTC exists yet anywhere on Earth. */
-export function assertNotInFuture(date: LocalDate, now: Date = new Date()): void {
+export function assertNotInFuture(date: LocalDate, now: Date = new Date(), path = 'date'): void {
   const latest = addDays(now.toISOString().slice(0, 10), 1)
-  if (date > latest) throw new ApiError(422, 'validation_error', 'This day has not started yet.', [{ path: 'date', message: 'A day in the future' }])
+  if (date > latest) throw new ApiError(422, 'validation_error', 'This day has not started yet.', [{ path, message: 'A day in the future' }])
 }
 
 export async function listHabits(userId: string): Promise<Habit[]> {
@@ -286,7 +291,8 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
       cue: input.cue,
       minimalLabel: input.minimalLabel,
       templateId: input.templateId,
-      auto: input.kind === 'boolean' ? input.auto : null
+      auto: input.kind === 'boolean' ? input.auto : null,
+      time: input.time
     }
 
     if (existing) {

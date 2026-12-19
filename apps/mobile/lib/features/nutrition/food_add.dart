@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
+import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../domain/dates.dart';
 import '../../domain/ids.dart';
@@ -17,6 +18,7 @@ import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
 import '../kitchen/kitchen_text.dart';
 import 'nutrition_store.dart';
+import 'scan.dart';
 
 String per100Text(Food food) => t('nutrition.add.per100', {'kcal': formatDecimal(food.kcal, 0), 'protein': formatDecimal(food.proteinG, 1)});
 
@@ -104,11 +106,17 @@ class _SearchState extends ConsumerState<_Search> with FoodSearch {
     if (made != null && mounted) await _pick(made);
   }
 
+  Future<void> _scan() async {
+    final food = await scanFood(context);
+    if (food != null && mounted) await _pick(food);
+  }
+
   @override
   Widget build(BuildContext context) {
     final short = query.trim().length < 2;
     return Gaps(12, [
       TextBox(value: query, onChanged: type, prefixIcon: LucideIcons.search, placeholder: t('nutrition.add.search'), semanticLabel: t('nutrition.add.search')),
+      Btn(t('scan.open'), icon: LucideIcons.scanBarcode, look: Look.soft, block: true, onPressed: _scan),
       if (searchedOffline)
         Text(t('nutrition.add.offline'), style: context.smallMuted)
       else if (short && found.isNotEmpty)
@@ -286,16 +294,22 @@ class _QuickState extends ConsumerState<_Quick> {
   ]);
 }
 
-/// A product of one's own, typed in from its label. Resolves to the food as it was saved.
-Future<Food?> makeFood(BuildContext context, {String suggestedName = ''}) =>
-    showSheet<Food>(context, title: t('nutrition.custom.title'), description: t('nutrition.custom.lead'), builder: (_) => _FoodForm(suggestedName));
+/// A product of one's own, typed in from its label. Resolves to the food as it was saved. When it
+/// was [scanned], the form starts with what is known about its barcode, which is kept with it.
+Future<Food?> makeFood(BuildContext context, {String suggestedName = '', BarcodeLookup? scanned}) => showSheet<Food>(
+  context,
+  title: t(scanned?.product == null ? 'nutrition.custom.title' : 'scan.check'),
+  description: t(scanned?.product == null ? 'nutrition.custom.lead' : 'scan.checkLead'),
+  builder: (_) => _FoodForm(suggestedName, scanned),
+);
 
 const _required = ['kcal', 'proteinG', 'fatG', 'carbsG'];
 const _optional = ['satFatG', 'sugarsG', 'fiberG', 'saltG'];
 
 class _FoodForm extends ConsumerStatefulWidget {
-  const _FoodForm(this.suggestedName);
+  const _FoodForm(this.suggestedName, this.scanned);
   final String suggestedName;
+  final BarcodeLookup? scanned;
 
   @override
   ConsumerState<_FoodForm> createState() => _FoodFormState();
@@ -304,11 +318,21 @@ class _FoodForm extends ConsumerStatefulWidget {
 class _FoodFormState extends ConsumerState<_FoodForm> {
   /// One id for this form, so a request that is repeated makes no second product.
   final _id = newId();
-  late String _name = widget.suggestedName;
-  String _brand = '';
-  final Map<String, double?> _values = {};
-  String _servingLabel = '';
-  double? _servingG;
+  late final BarcodeProduct? _known = widget.scanned?.product;
+  late String _name = _known?.name ?? widget.suggestedName;
+  late String _brand = _known?.brand ?? '';
+  late final Map<String, double?> _values = {
+    'kcal': _known?.kcal,
+    'proteinG': _known?.proteinG,
+    'fatG': _known?.fatG,
+    'carbsG': _known?.carbsG,
+    'satFatG': _known?.satFatG,
+    'sugarsG': _known?.sugarsG,
+    'fiberG': _known?.fiberG,
+    'saltG': _known?.saltG,
+  };
+  late String _servingLabel = _known?.servingG == null ? '' : t('scan.serving');
+  late double? _servingG = _known?.servingG;
   String? _problem;
   bool _saving = false;
 
@@ -347,6 +371,7 @@ class _FoodFormState extends ConsumerState<_FoodForm> {
               saltG: _values['saltG'],
               servingLabel: text(_servingLabel),
               servingG: _servingG,
+              barcode: widget.scanned?.barcode,
             ),
           );
       if (mounted) Navigator.pop(context, saved);
@@ -394,6 +419,8 @@ class _FoodFormState extends ConsumerState<_FoodForm> {
         child: NumberBox(value: _servingG, live: false, min: 1, max: 5000, label: t('nutrition.custom.servingG'), onChanged: (value) => _servingG = value),
       ),
     ),
+    if (widget.scanned case final scanned?) Text(t('scan.kept', {'barcode': scanned.barcode}), style: context.tiny),
+    if (_known != null) Sources([ref.watch(contentProvider).source('openFoodFacts')]),
     if (_problem case final problem?) Notice(t('nutrition.custom.$problem'), icon: LucideIcons.circleAlert, tone: Tone.warning),
     _Ends(t('nutrition.custom.save'), onPressed: _save, loading: _saving),
   ]);

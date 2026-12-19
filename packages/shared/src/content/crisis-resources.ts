@@ -1,6 +1,7 @@
 /**
- * Where a person in crisis can get help right now. Shown on a page that needs no login and is
- * part of the app shell, so it opens without a connection.
+ * Where a person in crisis can get help right now. The app shows it in a conversation with the
+ * assistant as soon as somebody writes of suicide or of hurting themselves, whatever the model
+ * answers. It ships with the app, so it is there without a connection.
  *
  * Every entry was checked against the operator's own site on the date below. Check again before
  * changing anything here, and update the date. Texts are in the app's translation files under

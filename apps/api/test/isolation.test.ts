@@ -6,7 +6,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
-import { as, createInviteAs, createPerson, signUpWithInvite, uniqueEmail, validProfile } from './helpers'
+import { replaceMailer } from '../src/reminders/mail'
+import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
 
 describe('profiles and progress', () => {
@@ -210,36 +211,75 @@ describe('exercises, plans, workouts and measurements', () => {
   })
 })
 
-describe('the journal, questionnaire answers and the safety plan', () => {
+describe('nights and the trackers they come from', () => {
   const DAY = '2026-06-10'
-  const emptyPlan = { warningSigns: [], coping: [], distractions: [], supporters: [], professionals: [], safePlace: [], reasons: [] }
+  const sleepOf = async (who: Person) => (await nightsOf(who, DAY)).map((night) => night.asleepMin)
 
-  it('are invisible and untouchable for anybody else', async () => {
+  it('belong to the one who slept, and keep only their habits', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const habit = { name: 'Siedem godzin snu', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, auto: { type: 'sleep', hours: 7 }, effectiveFrom: DAY }
+    expect((await as(b).put(`/api/v1/habits/${newId()}`, habit)).status).toBe(200)
+    expect((await sendNights(a, [nightOn(DAY, { asleepMin: 450 })])).status).toBe(200)
+
+    // B sees no night, and A's sleep does not keep B's habit.
+    expect(await sleepOf(b)).toEqual([])
+    expect(await (await as(b).get(`/api/v1/today?date=${DAY}`)).json()).toMatchObject({ habits: [{ log: null }], progress: { overall: { xp: 0 } } })
+
+    // Both wear the same strap: B's nights are rows of their own, and removing them leaves A's alone.
+    await sendNights(b, [nightOn(DAY, { asleepMin: 400 })])
+    expect([await sleepOf(a), await sleepOf(b)]).toEqual([[450], [400]])
+    await sendNights(b, [], { complete: { from: DAY, to: DAY } })
+    expect([await sleepOf(a), await sleepOf(b)]).toEqual([[450], []])
+    await as(b).delete(`/api/v1/trackers/${EDGE.id}`)
+    expect([await sleepOf(a), (await trackersOf(a)).length, await trackersOf(b)]).toEqual([[450], 1, []])
+    expect((await as(null).get(`/api/v1/nights?from=${DAY}&to=${DAY}`)).status).toBe(401)
+
+    const fileOf = async (who: Person) => (await (await as(who).get('/api/v1/nights/export')).text()).split('\r\n').length - 2
+    expect([await fileOf(a), await fileOf(b)]).toEqual([1, 0])
+    expect((await as(null).get('/api/v1/nights/export')).status).toBe(401)
+  })
+
+  it('cannot be sent, chosen or given a key by somebody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const id = newId()
+    const { key } = (await (await as(a).post('/api/v1/trackers', { id, name: 'Skrypt' })).json()) as { key: string }
+    expect((await as(b).post(`/api/v1/trackers/${id}/key`)).status).toBe(404)
+    expect((await as(b).put('/api/v1/trackers/main', { id })).status).toBe(404)
+    expect((await as(b).delete(`/api/v1/trackers/${id}`)).status).toBe(200)
+
+    // The key of A still works, for A, also when the session of B comes with it.
+    const sent = await as(b).put('/api/v1/nights', { nights: [nightOn(DAY)] }, { Authorization: `Bearer ${key}` })
+    expect(sent.status).toBe(200)
+    expect([await sleepOf(a), await sleepOf(b)]).toEqual([[431], []])
+
+    // The same id is free for B, and is another tracker.
+    expect((await as(b).post('/api/v1/trackers', { id, name: 'Moja' })).status).toBe(200)
+    expect([(await trackersOf(a))[0]!.name, (await trackersOf(b))[0]!.name]).toEqual(['Skrypt', 'Moja'])
+  })
+})
+
+describe('the journal', () => {
+  const DAY = '2026-06-10'
+
+  it('is invisible and untouchable for anybody else', async () => {
     const a = await createPerson('A')
     const b = await createPerson('B')
     const entryId = newId()
     const entry = { date: DAY, kind: 'free', title: null, body: 'tylko dla mnie', answers: {} }
     expect((await as(a).put(`/api/v1/journal/${entryId}`, entry)).status).toBe(200)
-    expect((await as(a).put(`/api/v1/questionnaires/phq9/responses/${DAY}`, { answers: [1, 1, 1, 1, 1, 1, 1, 1, 1], difficulty: 1 })).status).toBe(200)
-    expect((await as(a).put(`/api/v1/safety-plan?date=${DAY}`, { ...emptyPlan, reasons: ['prywatny powód'] })).status).toBe(200)
 
     // B sees none of it.
     expect(await (await as(b).get(`/api/v1/journal?from=${DAY}&to=${DAY}`)).json()).toEqual({ items: [] })
     expect((await as(b).get(`/api/v1/journal/${entryId}`)).status).toBe(404)
-    expect(await (await as(b).get('/api/v1/questionnaires/phq9/responses')).json()).toEqual({ items: [] })
-    expect(await (await as(b).get('/api/v1/safety-plan')).json()).toEqual({ plan: null })
 
-    // B cannot change it or take over its id; what B writes is B's own.
+    // B cannot change it or take over its id; removing it does nothing.
     expect((await as(b).put(`/api/v1/journal/${entryId}`, { ...entry, body: 'przejęte' })).status).toBe(404)
     expect((await as(b).delete(`/api/v1/journal/${entryId}`)).status).toBe(200)
-    expect((await as(b).delete(`/api/v1/questionnaires/phq9/responses/${DAY}`)).status).toBe(200)
-    expect((await as(b).put(`/api/v1/safety-plan?date=${DAY}`, { ...emptyPlan, reasons: ['powód B'] })).status).toBe(200)
 
     expect(await (await as(a).get(`/api/v1/journal/${entryId}`)).json()).toMatchObject({ body: 'tylko dla mnie' })
-    expect(await (await as(a).get('/api/v1/questionnaires/phq9/responses')).json()).toMatchObject({ items: [{ date: DAY, score: 9 }] })
-    expect(await (await as(a).get('/api/v1/safety-plan')).json()).toMatchObject({ plan: { reasons: ['prywatny powód'] } })
-    // 10 for the entry, 10 for the questionnaire, 20 for the plan.
-    expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { mind: { xp: 40 } } })
+    expect(await (await as(a).get('/api/v1/progress')).json()).toMatchObject({ areas: { mind: { xp: 10 } } })
   })
 })
 
@@ -252,7 +292,7 @@ describe('own products, the meal diary and targets', () => {
     const b = await createPerson('B')
     const foodId = newId()
     const entryId = newId()
-    expect((await as(a).put(`/api/v1/foods/${foodId}`, product)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/foods/${foodId}`, { ...product, barcode: '5902057001748' })).status).toBe(200)
     expect((await as(a).put(`/api/v1/diary/${entryId}`, { kind: 'food', date: DAY, meal: 'lunch', foodId, grams: 200 })).status).toBe(200)
     expect((await as(a).put('/api/v1/nutrition/targets', { kcal: 2000, proteinG: 120, fatG: 60, carbsG: 245, fiberG: 28, method: null, effectiveFrom: DAY })).status).toBe(200)
 
@@ -261,6 +301,7 @@ describe('own products, the meal diary and targets', () => {
     expect(found.items.some((item) => item.id === foodId || item.custom)).toBe(false)
     expect(await (await as(b).get('/api/v1/foods')).json()).toEqual({ items: [] })
     expect((await as(b).get(`/api/v1/foods/${foodId}`)).status).toBe(404)
+    expect(await (await as(b).get('/api/v1/foods/barcode/5902057001748')).json()).toMatchObject({ outcome: 'disabled', food: null })
     expect(await (await as(b).get(`/api/v1/nutrition/days/${DAY}`)).json()).toMatchObject({ entries: [], totals: { kcal: 0 }, targets: null })
     expect(await (await as(b).get(`/api/v1/nutrition/targets?date=${DAY}`)).json()).toEqual({ targets: null })
 
@@ -317,11 +358,13 @@ describe('tasks, events and what the calendar shows', () => {
     const inboxId = newId()
     expect((await as(a).put(`/api/v1/planner/items/${taskId}`, task)).status).toBe(200)
     expect((await as(a).put(`/api/v1/planner/items/${inboxId}`, { ...task, date: null })).status).toBe(200)
-    expect((await as(a).put(`/api/v1/questionnaires/gad7/responses/${DAY}`, { answers: [1, 1, 1, 1, 1, 1, 1], difficulty: 0 })).status).toBe(200)
+    const workoutId = newId()
+    const workout = { rev: 1, date: DAY, name: 'Trening A', startedAt: `${DAY}T17:00:00Z`, finishedAt: `${DAY}T18:00:00Z`, programId: null, programDayId: null, bodyweightKg: null, note: null, exercises: [] }
+    expect((await as(a).put(`/api/v1/workouts/${workoutId}`, workout)).status).toBe(200)
 
     // B sees none of it: not on the day, not among the open tasks, not on the calendar.
     expect(await (await as(b).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()).toEqual({ items: [] })
-    expect(await (await as(b).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toEqual({ workouts: [], questionnaires: [] })
+    expect(await (await as(b).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toEqual({ workouts: [] })
 
     // B cannot change it, tick it off or take over its id; removing it does nothing.
     expect((await as(b).put(`/api/v1/planner/items/${taskId}`, { ...task, title: 'przejęte' })).status).toBe(404)
@@ -331,7 +374,7 @@ describe('tasks, events and what the calendar shows', () => {
 
     const mine = (await (await as(a).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()) as { items: { id: string, title: string, doneDate: string | null }[] }
     expect(mine.items.map((item) => [item.id, item.title, item.doneDate]).sort()).toEqual([[taskId, 'tylko moje', null], [inboxId, 'tylko moje', null]].sort())
-    expect(await (await as(a).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toMatchObject({ questionnaires: [{ date: '2026-06-24', questionnaire: 'gad7' }] })
+    expect(await (await as(a).get(`/api/v1/planner/layers?from=${DAY}&to=2026-06-30&date=${DAY}`)).json()).toEqual({ workouts: [{ date: DAY, name: 'Trening A', done: true, workoutId }] })
     expect(await (await as(b).get('/api/v1/progress')).json()).toMatchObject({ areas: { organisation: { xp: 0 } } })
   })
 })
@@ -398,11 +441,16 @@ describe('goals, challenges and reminders', () => {
     const goal = { kind: 'weight', exerciseId: null, targetKg: 78, date: DAY }
     expect((await as(a).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(200)
     await as(a).put('/api/v1/reminders/settings', { plan: '08:00', workout: null, checkin: null })
+    replaceMailer(async () => undefined)
+    await as(a).put('/api/v1/reminders/mail', { on: true })
 
     const seen = (await (await as(b).get(`/api/v1/progress/overview?date=${DAY}`)).json()) as { goals: unknown[], days: unknown[], achievements: { value: number }[] }
     expect(seen).toMatchObject({ goals: [], days: [] })
     expect(seen.achievements.every((achievement) => achievement.value === 0)).toBe(true)
-    expect(await (await as(b).get('/api/v1/reminders')).json()).toMatchObject({ settings: { plan: null } })
+    expect(await (await as(b).get('/api/v1/reminders')).json()).toMatchObject({ settings: { plan: null }, mail: { address: b.email, on: false } })
+    await as(b).put('/api/v1/reminders/mail', { on: false })
+    expect(await (await as(a).get('/api/v1/reminders')).json()).toMatchObject({ mail: { address: a.email, on: true } })
+    replaceMailer(null)
     await as(b).put(`/api/v1/measurements/weight/${DAY}`, { value: 60 })
     expect((await as(b).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(404)
     expect((await as(b).delete(`/api/v1/goals/${goalId}`)).status).toBe(200)

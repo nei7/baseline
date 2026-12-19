@@ -10,6 +10,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { startCluster } from '../test/setup/cluster'
+import { KEFIR, KEFIR_CODE, openFoodFacts } from '../test/setup/open-food-facts'
 import { startClaude } from './e2e-claude'
 
 const port = process.env.E2E_PORT ?? '8799'
@@ -48,13 +49,22 @@ Object.assign(process.env, {
   AI_MODEL_CHAT: '',
   AI_MODEL_SUMMARY: '',
   AI_MONTHLY_BUDGET_USD: '',
+  OPENFOODFACTS_CONTACT: '',
   PUSH_PUBLIC_KEY: '',
-  PUSH_PRIVATE_KEY: ''
+  PUSH_PRIVATE_KEY: '',
+  SMTP_HOST: ''
 })
 
 // Notifications end here instead of at a push service.
 const { replaceSender } = await import('../src/reminders/push')
 replaceSender(async () => 'sent')
+
+const { replaceMailer } = await import('../src/reminders/mail')
+replaceMailer(async () => undefined)
+
+// One product has a barcode; the real Open Food Facts is never asked.
+const { replaceOpenFoodFacts } = await import('../src/nutrition/open-food-facts')
+replaceOpenFoodFacts({ contact: 'stand-in', fetch: openFoodFacts({ [KEFIR_CODE]: KEFIR }).fetch })
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()

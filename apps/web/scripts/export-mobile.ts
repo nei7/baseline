@@ -2,7 +2,7 @@
  * Everything the mobile app (apps/mobile) takes from here instead of writing it down again:
  *
  *   assets/i18n/pl.json            the texts of this app, word for word
- *   assets/content/content.json    questionnaires, crisis lines, the habit library and the rest
+ *   assets/content/content.json    crisis lines, the habit library, plans and the rest
  *   test/fixtures/domain.json      what the rules written in TypeScript answer to many questions.
  *                                  The same rules are written in Dart, and have to answer the same.
  *
@@ -16,6 +16,7 @@ import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSe
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
+import { NIGHT_METRICS, nightText, usualText } from '../app/utils/nights'
 import { formatDecimal, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
 import { polishPlural } from '../app/utils/plural'
@@ -27,11 +28,9 @@ const MOBILE = resolve(import.meta.dirname, '../../mobile')
 
 const content = {
   crisis: shared.CRISIS_RESOURCES_PL,
-  questionnaires: { answers: shared.FREQUENCY_ANSWERS_PL, items: shared.QUESTIONNAIRE_IDS.map(id => shared.QUESTIONNAIRES[id]) },
   habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
   programs: shared.PROGRAM_TEMPLATES,
   journal: shared.JOURNAL_TEMPLATES,
-  safetyPlan: { order: shared.SAFETY_PLAN_ORDER, source: shared.SAFETY_PLAN_SOURCE },
   reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
   sources: {
     bell2023: shared.BELL_2023,
@@ -39,7 +38,13 @@ const content = {
     mifflin1990: shared.MIFFLIN_1990,
     frankenfield2005: shared.FRANKENFIELD_2005,
     foodData: shared.FOOD_DATA_SOURCE,
-    reference: shared.REFERENCE_SOURCE
+    openFoodFacts: shared.OPEN_FOOD_FACTS_SOURCE,
+    reference: shared.REFERENCE_SOURCE,
+    miller2022: shared.MILLER_2022,
+    chinoy2021: shared.CHINOY_2021,
+    nunan2010: shared.NUNAN_2010,
+    vanHees2018: shared.VAN_HEES_2018,
+    vanHees2015: shared.VAN_HEES_2015
   },
   nutrientUnits: shared.NUTRIENT_UNITS
 }
@@ -144,7 +149,7 @@ function todayHabit(): TodayHabit {
   const target = kind === 'boolean' ? null : pick([2, 5, 8, 30, 150, 8000])
   const minimalTarget = kind === 'quantity' || kind === 'duration' ? orNull(0.4, () => target! / 2) : null
   const habitId = id()
-  const habit: Habit = { id: habitId, name: 'Woda', kind, area: pick(shared.AREAS), unit: kind === 'boolean' ? null : 'l', target, minimalTarget, cue: null, minimalLabel: null, schedule: schedule(), templateId: null, auto: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' }
+  const habit: Habit = { id: habitId, name: 'Woda', kind, area: pick(shared.AREAS), unit: kind === 'boolean' ? null : 'l', target, minimalTarget, cue: null, minimalLabel: null, schedule: schedule(), templateId: null, auto: null, time: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' }
   const expected = int(0, 30)
   const kept = int(0, expected)
   const status = pick(['done', 'minimal', 'partial', 'missed', 'skipped'] as const)
@@ -281,6 +286,7 @@ times(12, () => {
 })
 
 // Food
+for (const text of ['5902057001748', ' 5 902057-001748 ', '5902057001749', '96385074', '036000291452', '0036000291452', '00036000291452', '10036000291459', '00000000', '', '1234567', '59020570017481', 'https://example.com', ...times(30, () => times(pick([8, 12, 13]), () => int(0, 9)).join(''))]) ask('barcodeOf', shared.barcodeOf, text)
 const macros = () => ({ kcal: decimal(0, 900, 1), proteinG: decimal(0, 40, 2), fatG: decimal(0, 60, 2), carbsG: decimal(0, 90, 2), fiberG: orNull(0.3, () => decimal(0, 20, 2)), sugarsG: orNull(0.3, () => decimal(0, 50, 2)), satFatG: orNull(0.3, () => decimal(0, 20, 2)), saltG: orNull(0.3, () => decimal(0, 3, 3)) })
 times(40, () => {
   ask('portionOf', shared.portionOf, macros(), pick([0, 10, 33.3, 100, 150, decimal(1, 900, 1)]))
@@ -304,16 +310,45 @@ times(15, () => {
 
 // The rest
 for (const xp of [0, 1, 15, 16, 40, 41, 70, 71, 500]) ask('dayStep', shared.dayStep, xp)
-for (const questionnaire of shared.QUESTIONNAIRE_IDS) for (const last of [null, '2026-12-17', '2026-12-04', '2026-12-03', '2026-12-02']) ask('isDue', (which: typeof questionnaire, lastDate: string | null, today: string) => shared.isDue(shared.QUESTIONNAIRES[which], lastDate, today), questionnaire, last, TODAY)
+
+for (const schedule of [{ type: 'daily' }, { type: 'weekdays', days: [1, 3, 7] }, { type: 'timesPerWeek', times: 2 }] as const) for (let ahead = 0; ahead < 7; ahead++) ask('isDueOn', shared.isDueOn, { ...schedule } as Habit['schedule'], shared.addDays(TODAY, ahead))
 
 cases.exercises = [{ args: [], result: exercises }]
+
+// Nights of a strap. Asked last, so that the questions above stay as they are.
+for (const asleepMin of [0, 2, 3, 416, 417, 431, 450, 1440, ...times(10, () => int(120, 700))]) ask('sleepHoursOf', (minutes: number) => shared.sleepHoursOf({ asleepMin: minutes }), asleepMin)
+for (const count of [0, 8, 9, 10, 11, 12, 20, 28, 40]) {
+  // Newest first, with holes, and with a few nights from after the day that is asked about. Of the longest, some are of another tracker.
+  const nights = times(count, index => ({
+    date: shared.addDays(TODAY, 2 - index),
+    tracker: count > 20 && chance(0.3) ? 'another' : 'edge',
+    value: orNull(count > 12 ? 0.2 : 0, () => decimal(40, 90, 1))
+  }))
+  ask('usualRange', shared.usualRange, nights, { date: TODAY, tracker: 'edge' })
+}
+for (const metric of NIGHT_METRICS) {
+  for (const [low, high] of [[400.4, 485], [60, 60], [57.6, 71.2], [51.8, 52.3], [13.84, 14.5], [89.5, 119.6]] as const) {
+    ask('nightText', nightText, metric, low)
+    ask('usualText', usualText, metric, { low, high })
+  }
+}
+
+for (const [days, step] of [[0, 1], [1, 1], [40, 1], [shared.WEEKS_FROM_DAYS, 1], [shared.WEEKS_FROM_DAYS + 1, 1], [400, 1], [400, 3], [400, 30]] as const) {
+  // Two trackers, the second one from somewhere in the middle, and here and there a night without the number.
+  const second = int(0, days)
+  const nights = times(Math.ceil(days / step), index => ({ date: shared.addDays(TODAY, index * step - days), tracker: index * step < second || chance(0.2) ? 'edge' : 'another', value: orNull(0.1, () => decimal(40, 90, 1)) }))
+  ask('nightLines', shared.nightLines, nights)
+  ask('weeklyMeans', shared.weeklyMeans, nights.flatMap(({ date, value }) => (value === null ? [] : [{ date, value }])).reverse())
+}
 
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
   result: {
     PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
-    TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW
+    TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
+    NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
+    SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT
   }
 }]
 

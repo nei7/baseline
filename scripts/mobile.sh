@@ -7,6 +7,7 @@
 #   nix develop .#mobile -c pnpm mobile:pair       pair a phone for wireless debugging, once
 #   nix develop .#mobile -c pnpm mobile:phone      the same on a phone, over Wi-Fi or USB, against `pnpm dev` in the network
 #   nix develop .#mobile -c pnpm mobile:build      build the APK to install on a phone
+#   nix develop .#mobile -c pnpm mobile:release    build it and publish it as a release on GitHub
 #   nix develop .#mobile -c pnpm mobile:e2e        the scenarios, on the emulator and a real server
 #
 # BASELINE_URL is the address the login screen starts with, for example https://baseline.example.com.
@@ -16,6 +17,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/apps/mobile"
 avd=baseline
 api_port=8799
+# The certificate every published APK is signed with. A phone accepts an update only from the same one,
+# and a debug key differs from computer to computer, so a release signed with another is not published.
+release_cert=f899c9e428127c42dda8c270f53a099889567b5b90e3dc58cc9ccb47c864d8e4
 
 command -v flutter >/dev/null || {
   echo "Flutter is missing here. Use: nix develop .#mobile -c pnpm mobile:${1:-check}" >&2
@@ -109,12 +113,43 @@ case "${1:-}" in
     flutter build apk --release $(url_define)
     [ -f android/key.properties ] || echo "Signed with the debug key: see README, \"Aplikacja na Androida\"."
     ;;
+  release)
+    cd "$root"
+    version="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' apps/mobile/pubspec.yaml)"
+    tag="v$version"
+    [ -z "$(git status --porcelain)" ] || { echo "There are uncommitted changes: a release is built from a commit." >&2; exit 1; }
+    git fetch -q origin master
+    commit="$(git rev-parse HEAD)"
+    git merge-base --is-ancestor "$commit" origin/master || { echo "This commit is not on origin/master yet. Merge and push it first." >&2; exit 1; }
+    gh auth status >/dev/null || exit 1
+    if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+      echo "$tag is already published. Raise the version in apps/mobile/pubspec.yaml, also the number after the plus." >&2
+      exit 1
+    fi
+    # Anybody can download it, so it never carries the address of a server.
+    (cd "$app" && flutter build apk --release)
+    out="$(mktemp -d)"
+    trap 'rm -rf "$out"' EXIT
+    apk="$out/baseline-$version.apk"
+    cp "$app/build/app/outputs/flutter-apk/app-release.apk" "$apk"
+    cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+    [ "$cert" = "$release_cert" ] || { echo "Signed with another key ($cert) than the published releases: phones would refuse the update. See README, \"Klucz podpisu\"." >&2; exit 1; }
+    (cd "$out" && sha256sum "baseline-$version.apk" >"baseline-$version.apk.sha256")
+    gh release create "$tag" "$apk" "$apk.sha256" --target "$commit" --title "Baseline $version" --generate-notes
+    ;;
   e2e)
     emulator_up
     cd "$root"
     E2E_API_ONLY=1 E2E_PORT=$api_port pnpm --filter @baseline/api exec tsx scripts/e2e-server.ts &
     server=$!
-    trap 'kill $server 2>/dev/null || true' EXIT
+    # The scenarios install the app anew. The notification "now" needs a permission that a person gives
+    # in a window of Android, which a scenario cannot reach.
+    while :; do
+      adb -s "$serial" shell pm grant io.github.nei7.baseline android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+      sleep 2
+    done &
+    granting=$!
+    trap 'kill $server $granting 2>/dev/null || true' EXIT
     for _ in $(seq 60); do
       if curl -sf "http://127.0.0.1:$api_port/api/health" >/dev/null; then break; fi
       sleep 1
@@ -123,7 +158,7 @@ case "${1:-}" in
     flutter test integration_test -d "$serial" --dart-define=BASELINE_URL="http://10.0.2.2:$api_port"
     ;;
   *)
-    sed -n '2,14p' "$0"
+    sed -n '2,15p' "$0"
     exit 1
     ;;
 esac

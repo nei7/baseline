@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { JOURNAL_KINDS } from '../content/journal-templates'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
+import { TimeOfDaySchema } from './planner'
 import { ProgressSchema } from './progress'
 
 /**
@@ -40,7 +41,8 @@ export type HabitSchedule = z.infer<typeof HabitScheduleSchema>
 /**
  * A habit that something recorded elsewhere in the app keeps, so nothing is ticked twice.
  * workout  a workout finished that day, with at least one set done
- * sleep    the check-in of the day reports at least `hours` of sleep
+ * sleep    the check-in of the day reports at least `hours` of sleep, or, when it says nothing of
+ *          sleep, the night a strap measured was that long
  * journal  a journal entry was written that day: of the given kind, or of any kind
  * What the person logs by hand for a day always has the last word.
  */
@@ -78,6 +80,8 @@ export const HabitSchema = z
     ...habitFields,
     /** What keeps the habit by itself; null for a habit that is only ticked by hand. */
     auto: orNull(HabitAutoSchema),
+    /** The hour to be reminded at; null for a habit that only waits on the list of the day. */
+    time: TimeOfDaySchema.nullable(),
     startDate: LocalDateSchema,
     position: z.number().int(),
     archivedAt: InstantSchema.nullable(),
@@ -109,6 +113,7 @@ export const HabitInputSchema = z
     ...habitFields,
     /** Only a yes/no habit can be kept by itself. */
     auto: orNull(HabitAutoSchema).default(null),
+    time: TimeOfDaySchema.nullable().default(null),
     archived: z.boolean().default(false),
     position: z.number().int().min(0).max(10_000).optional(),
     /**

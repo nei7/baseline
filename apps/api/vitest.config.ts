@@ -22,8 +22,12 @@ export default defineConfig({
       AI_MODEL_CHAT: '',
       AI_MODEL_SUMMARY: '',
       AI_MONTHLY_BUDGET_USD: '',
+      // Nor the real Open Food Facts.
+      OPENFOODFACTS_CONTACT: '',
       PUSH_PUBLIC_KEY: '',
-      PUSH_PRIVATE_KEY: ''
+      PUSH_PRIVATE_KEY: '',
+      // Nor a real mailbox.
+      SMTP_HOST: ''
     },
     // One database for the whole run. Tests keep apart by creating their own users.
     fileParallelism: false

@@ -1,5 +1,5 @@
-/// The content the app ships with: questionnaires, crisis lines, the habit library, plans and
-/// prompts. It is exported from packages/shared/src/content, never edited here.
+/// The content the app ships with: crisis lines, the habit library, plans and prompts. It is
+/// exported from packages/shared/src/content, never edited here.
 library;
 
 import 'dart:convert';
@@ -17,7 +17,6 @@ class Source {
 }
 
 List<T> _list<T>(Object? value, T Function(Json item) make) => [for (final item in value! as List) make(item as Json)];
-List<String> _texts(Object? value) => (value! as List).cast<String>();
 String _pl(Object? value) => (value! as Json)['pl'] as String;
 double? _double(Object? value) => (value as num?)?.toDouble();
 
@@ -38,55 +37,10 @@ class CrisisLine {
 }
 
 class Crisis {
-  const Crisis({required this.verifiedOn, required this.emergencyNumber, required this.lines});
-  factory Crisis.fromJson(Json json) =>
-      Crisis(verifiedOn: json['verifiedOn'] as String, emergencyNumber: json['emergencyNumber'] as String, lines: _list(json['lines'], CrisisLine.fromJson));
-  final LocalDate verifiedOn;
+  const Crisis({required this.emergencyNumber, required this.lines});
+  factory Crisis.fromJson(Json json) => Crisis(emergencyNumber: json['emergencyNumber'] as String, lines: _list(json['lines'], CrisisLine.fromJson));
   final String emergencyNumber;
   final List<CrisisLine> lines;
-}
-
-class SeverityBand {
-  const SeverityBand(this.from, this.severity);
-  factory SeverityBand.fromJson(Json json) => SeverityBand(json['from'] as int, Severity.of(json['severity']));
-  final int from;
-  final Severity severity;
-}
-
-/// PHQ-9 or GAD-7, in the official wording: other words would be another instrument.
-class Questionnaire {
-  Questionnaire.fromJson(Json json)
-    : id = QuestionnaireId.of(json['id']),
-      title = json['title'] as String,
-      lead = json['lead'] as String,
-      items = _texts(json['items']),
-      selfHarmItem = json['selfHarmItem'] as int?,
-      difficultyQuestion = (json['difficulty'] as Json?)?['question'] as String?,
-      difficultyAnswers = json['difficulty'] == null ? const [] : _texts((json['difficulty'] as Json)['answers']),
-      maxScore = json['maxScore'] as int,
-      bands = _list(json['bands'], SeverityBand.fromJson),
-      followUpFrom = json['followUpFrom'] as int,
-      intervalDays = json['intervalDays'] as int,
-      sources = _list(json['sources'], Source.fromJson);
-  final QuestionnaireId id;
-  final String title;
-  final String lead;
-  final List<String> items;
-  final int? selfHarmItem;
-  final String? difficultyQuestion;
-  final List<String> difficultyAnswers;
-  final int maxScore;
-  final List<SeverityBand> bands;
-  final int followUpFrom;
-  final int intervalDays;
-  final List<Source> sources;
-
-  /// The day it is worth filling in again; null when it was never filled in (so: now).
-  LocalDate? nextDue(LocalDate? lastDate) => lastDate == null ? null : addDays(lastDate, intervalDays);
-  bool isDue(LocalDate? lastDate, LocalDate today) {
-    final due = nextDue(lastDate);
-    return due == null || due <= today;
-  }
 }
 
 class HabitTemplate {
@@ -204,15 +158,11 @@ class ReminderText {
 class Content {
   Content.fromJson(Json json)
     : crisis = Crisis.fromJson(json['crisis'] as Json),
-      frequencyAnswers = _texts((json['questionnaires'] as Json)['answers']),
-      questionnaires = {for (final item in _list((json['questionnaires'] as Json)['items'], Questionnaire.fromJson)) item.id: item},
       habitsVerifiedOn = (json['habits'] as Json)['verifiedOn'] as String,
       formationSources = _list((json['habits'] as Json)['formationSources'], Source.fromJson),
       habitLibrary = _list((json['habits'] as Json)['library'], HabitTemplate.fromJson),
       programs = _list(json['programs'], ProgramTemplate.fromJson),
       journal = {for (final item in _list(json['journal'], JournalTemplate.fromJson)) item.kind: item},
-      safetyPlanOrder = _texts((json['safetyPlan'] as Json)['order']),
-      safetyPlanSource = Source.fromJson((json['safetyPlan'] as Json)['source'] as Json),
       reminders = (json['reminders'] as Json).map((key, value) => MapEntry(key, ReminderText.fromJson(value as Json))),
       sources = (json['sources'] as Json).map((key, value) => MapEntry(key, Source.fromJson(value as Json))),
       nutrientUnits = (json['nutrientUnits'] as Json).cast<String, String>();
@@ -221,19 +171,14 @@ class Content {
       Content.fromJson(jsonDecode(await (bundle ?? rootBundle).loadString('assets/content/content.json')) as Json);
 
   final Crisis crisis;
-  final List<String> frequencyAnswers;
-  final Map<QuestionnaireId, Questionnaire> questionnaires;
   final LocalDate habitsVerifiedOn;
   final List<Source> formationSources;
   final List<HabitTemplate> habitLibrary;
   final List<ProgramTemplate> programs;
   final Map<JournalKind, JournalTemplate> journal;
-  final List<String> safetyPlanOrder;
-  final Source safetyPlanSource;
   final Map<String, ReminderText> reminders;
   final Map<String, Source> sources;
   final Map<String, String> nutrientUnits;
 
-  Questionnaire questionnaire(QuestionnaireId id) => questionnaires[id]!;
   Source source(String key) => sources[key]!;
 }

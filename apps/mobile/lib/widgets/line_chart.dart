@@ -10,28 +10,32 @@ import '../i18n/day_names.dart';
 import '../i18n/texts.dart';
 import 'basics.dart';
 
-typedef DayValue = ({LocalDate date, double value});
-
 enum Mark { line, dots }
 
 class ChartSeries {
-  const ChartSeries({required this.label, required this.color, required this.points, this.mark = Mark.line, this.plain = false});
+  const ChartSeries({required this.label, required this.color, required this.points, this.mark = Mark.line, this.plain = false, this.dashed = false});
   final String label;
   final Color color;
   final Mark mark;
 
   /// A line without a marker on each point: for a computed line drawn among measured dots.
   final bool plain;
+
+  /// A broken line: for another source of the same thing, which has the same colour.
+  final bool dashed;
   final List<DayValue> points;
 }
 
 const _pad = EdgeInsets.fromLTRB(44, 12, 14, 26);
 
+/// Over this many days the same day comes round again, or nearly, and only the year tells which it is.
+const _yearsFromDays = 300;
+
 /// A small chart of values over days: lines, dots, or both. Colour only fills the marks; axis
 /// labels, the legend and the numbers stay in the text colours. A tap, or a finger drawn along
 /// the chart, shows the values of the nearest day, and the same data is there as a table.
 class LineChart extends StatefulWidget {
-  const LineChart(this.series, {super.key, required this.label, required this.unit, this.height = 220, this.digits = 1, this.range});
+  const LineChart(this.series, {super.key, required this.label, required this.unit, this.height = 220, this.digits = 1, this.range, this.weekly = false});
   final List<ChartSeries> series;
 
   /// What the chart shows, for people who cannot see it.
@@ -43,6 +47,9 @@ class LineChart extends StatefulWidget {
   /// The ends of a scale that has its own, such as 1 to 5. Otherwise they follow the values.
   final (double, double)? range;
 
+  /// Each point stands for the week that begins on its day.
+  final bool weekly;
+
   @override
   State<LineChart> createState() => _LineChartState();
 }
@@ -52,6 +59,11 @@ class _LineChartState extends State<LineChart> {
   bool _table = false;
 
   String _number(double value) => formatDecimal(value, widget.digits);
+
+  /// A tick may lie between two values the chart would show, such as 7.25, and is not rounded to one of them.
+  String _tickNumber(double tick) => formatDecimal(tick, max(widget.digits, 2));
+
+  String _day(LocalDate date) => widget.weekly ? t('chart.week', {'date': dayMonthYear(date)}) : dayMonthYear(date);
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +131,8 @@ class _LineChartState extends State<LineChart> {
                           ],
                         ],
                         pointed: pointed,
-                        number: _number,
+                        number: _tickNumber,
+                        day: span > _yearsFromDays ? monthYearShort : dayMonthShort,
                         colors: c,
                         text: context.tiny.copyWith(height: 1),
                         scaler: MediaQuery.textScalerOf(context),
@@ -148,7 +161,7 @@ class _LineChartState extends State<LineChart> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  dayMonthYear(pointed),
+                                  _day(pointed),
                                   style: context.tiny.copyWith(fontWeight: FontWeight.w500, color: c.highlighted),
                                 ),
                                 for (final row in rows)
@@ -190,14 +203,21 @@ class _LineChartState extends State<LineChart> {
                                 spacing: 6,
                                 children: [
                                   if (series.mark == Mark.line)
-                                    Container(
-                                      width: 16,
-                                      height: 2,
-                                      decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(1)),
+                                    Row(
+                                      spacing: 2,
+                                      children: [
+                                        for (var piece = 0; piece < (series.dashed ? 3 : 1); piece++)
+                                          Container(
+                                            width: series.dashed ? 4 : 16,
+                                            height: 2,
+                                            decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(1)),
+                                          ),
+                                      ],
                                     )
                                   else
                                     Dot(series.color, size: 8),
-                                  Text(series.label, style: context.tiny),
+                                  // A tracker is called what the person called it, and that may be long.
+                                  Flexible(child: Text(series.label, style: context.tiny)),
                                 ],
                               ),
                           ],
@@ -246,7 +266,7 @@ class _LineChartState extends State<LineChart> {
               ],
             ),
             for (final date in dates.reversed)
-              TableRow(children: [cell(dayMonthYear(date)), for (final values in byDate) cell(values[date] == null ? '–' : _number(values[date]!), end: true)]),
+              TableRow(children: [cell(_day(date)), for (final values in byDate) cell(values[date] == null ? '–' : _number(values[date]!), end: true)]),
           ],
         ),
       ),
@@ -263,6 +283,7 @@ class _Painter extends CustomPainter {
     required this.ticks,
     required this.pointed,
     required this.number,
+    required this.day,
     required this.colors,
     required this.text,
     required this.scaler,
@@ -274,6 +295,7 @@ class _Painter extends CustomPainter {
   final List<({LocalDate date, double anchor})> ticks;
   final LocalDate? pointed;
   final String Function(double value) number;
+  final String Function(LocalDate date) day;
   final AppColors colors;
   final TextStyle text;
   final TextScaler scaler;
@@ -299,7 +321,7 @@ class _Painter extends CustomPainter {
       _write(canvas, number(tick), Offset(_pad.left - 8, y(tick)), 1);
     }
     for (final tick in ticks) {
-      _write(canvas, dayMonthShort(tick.date), Offset(x(tick.date), size.height - 10), tick.anchor);
+      _write(canvas, day(tick.date), Offset(x(tick.date), size.height - 10), tick.anchor);
     }
     if (pointed case final pointed?) {
       canvas.drawLine(Offset(x(pointed), _pad.top), Offset(x(pointed), size.height - _pad.bottom), grid..color = colors.accented);
@@ -316,7 +338,7 @@ class _Painter extends CustomPainter {
           path.lineTo(mark.at.dx, mark.at.dy);
         }
         canvas.drawPath(
-          path,
+          line.dashed ? _inPieces(path) : path,
           Paint()
             ..color = line.color
             ..style = PaintingStyle.stroke
@@ -335,6 +357,16 @@ class _Painter extends CustomPainter {
         }
       }
     }
+  }
+
+  static Path _inPieces(Path line) {
+    final pieces = Path();
+    for (final part in line.computeMetrics()) {
+      for (var at = 0.0; at < part.length; at += 9) {
+        pieces.addPath(part.extractPath(at, at + 4), Offset.zero);
+      }
+    }
+    return pieces;
   }
 
   @override

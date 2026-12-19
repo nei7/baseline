@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/domain/assistant.dart';
+import 'package:baseline/domain/barcode.dart';
 import 'package:baseline/domain/body.dart';
 import 'package:baseline/domain/chart.dart';
 import 'package:baseline/domain/content.dart';
@@ -14,6 +15,7 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
+import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/nutrition.dart';
 import 'package:baseline/domain/planner.dart';
 import 'package:baseline/domain/progress.dart';
@@ -36,6 +38,13 @@ PerformedSet performed(Json json) => PerformedSet(
   completed: json['completed'] as bool,
 );
 DoneSession session(Json json) => DoneSession(workoutId: json['workoutId'] as String, date: json['date'] as String, sets: list(json['sets'], performed));
+DayValue dayValue(Json json) => (date: json['date'] as String, value: number(json['value'])!);
+List<Json> dayValues(List<DayValue> points) => [
+  for (final (:date, :value) in points) {'date': date, 'value': value},
+];
+NightValue nightNumber(Json json) => (date: json['date'] as String, tracker: json['tracker'] as String, value: number(json['value']));
+UsualRange usual(Object? value) => (low: number((value! as Json)['low'])!, high: number((value as Json)['high'])!);
+Json least((double, double) range) => {'min': range.$1, 'max': range.$2};
 Json suggestion(Suggestion value) => {'weightKg': value.weightKg, 'reps': value.reps, 'reason': value.reason.wire};
 List<String> itemIds(List<PlannerItem> items) => [for (final item in items) item.id];
 String Function() countedIds() {
@@ -45,7 +54,6 @@ String Function() countedIds() {
 
 void main() {
   final cases = jsonDecode(File('test/fixtures/domain.json').readAsStringSync()) as Json;
-  final content = Content.fromJson(jsonDecode(File('assets/content/content.json').readAsStringSync()) as Json);
   Object? answerOf(String name) => ((cases[name] as List).single as Json)['result'];
   final exercises = list(answerOf('exercises'), Exercise.fromJson);
   final byId = {for (final item in exercises) item.id: item};
@@ -102,6 +110,7 @@ void main() {
       target: number((a[0] as Json)['target']),
       minimalTarget: number((a[0] as Json)['minimalTarget']),
     )?.name,
+    'isDueOn': (a) => isDueOn(HabitSchedule.fromJson(a[0] as Json), a[1] as String),
     'stepFor': (a) => stepFor(HabitKind.of(a[0]), number(a[1])),
     'inboxTasks': (a) => itemIds(inboxTasks(list(a[0], PlannerItem.fromJson))),
     'earlierTasks': (a) => itemIds(earlierTasks(list(a[0], PlannerItem.fromJson), a[1] as String)),
@@ -188,6 +197,7 @@ void main() {
           null => null,
           final rate => {'perWeek': rate.perWeek, 'days': rate.days},
         },
+    'barcodeOf': (a) => barcodeOf(a[0] as String),
     'portionOf': (a) => portionOf(Macros.fromJson(a[0] as Json), number(a[1])!).toJson(),
     'sumMacros': (a) => sumMacros(list(a[0], Macros.fromJson)).toJson(),
     'dishPer100': (a) {
@@ -253,7 +263,24 @@ void main() {
         {'id': key, ...value.toJson()},
     ],
     'dayStep': (a) => dayStep(a[0] as int),
-    'isDue': (a) => content.questionnaire(QuestionnaireId.of(a[0])).isDue(a[1] as String?, a[2] as String),
+    'sleepHoursOf': (a) => sleepHoursOf(a[0] as int),
+    'usualRange': (a) {
+      final night = a[1] as Json;
+      final range = usualRange(list(a[0], nightNumber), date: night['date'] as String, tracker: night['tracker'] as String);
+      return range == null ? null : {'low': range.low, 'high': range.high};
+    },
+    'weeklyMeans': (a) => dayValues(weeklyMeans(list(a[0], dayValue))),
+    'nightLines': (a) {
+      final (:weekly, :lines) = nightLines(list(a[0], nightNumber));
+      return {
+        'weekly': weekly,
+        'lines': [
+          for (final (:tracker, :points) in lines) {'tracker': tracker, 'points': dayValues(points)},
+        ],
+      };
+    },
+    'nightText': (a) => nightText(NightMetric.values.byName(a[0] as String), number(a[1])!),
+    'usualText': (a) => usualText(NightMetric.values.byName(a[0] as String), usual(a[1])),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,
@@ -270,6 +297,15 @@ void main() {
       'AISLES': [for (final aisle in Aisle.values) aisle.name],
       'DEFAULT_REST_SEC': defaultRestSec,
       'DEFAULT_ALLOW': defaultAllow.toJson(),
+      'NIGHT_RANGES': {'restingHr': least(restingHrRange), 'hrvMs': least(hrvRange), 'breathsPerMin': least(breathsRange)},
+      'MAX_NIGHT_MINUTES': maxNightMinutes,
+      'USUAL_WINDOW_DAYS': usualWindowDays,
+      'USUAL_MIN_NIGHTS': usualMinNights,
+      'COUNTED_HERE': countedHerePrefix,
+      'SHORTEST_NIGHT_MIN': shortestNightMin,
+      'WEEKS_FROM_DAYS': weeksFromDays,
+      'WEEK_MIN_NIGHTS': weekMinNights,
+      'WHOOP_EXPORT': whoopExport,
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

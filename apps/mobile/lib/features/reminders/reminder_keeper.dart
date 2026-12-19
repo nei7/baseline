@@ -9,10 +9,12 @@ import '../../app/personal_store.dart';
 import '../../app/providers.dart';
 import '../../domain/content.dart';
 import '../../domain/dates.dart';
+import '../../domain/now.dart';
 import '../../domain/reminders.dart';
 import '../plan/planner_store.dart';
 import '../today/today_store.dart';
 import '../training/training_store.dart';
+import 'now_text.dart';
 
 final reminderKeeperProvider = personalStore(ReminderKeeper.new);
 
@@ -55,6 +57,14 @@ class ReminderKeeper extends PersonalStore {
   /// Whether this phone shows them: the person wants it here, and Android lets the app.
   bool here = false;
 
+  /// The same for the notification "now".
+  bool nowHere = false;
+
+  bool get _wanted => _device.reminders || _device.now;
+
+  /// What was ticked off in the notification and is being taken in.
+  final Set<String> _inHand = {};
+
   Timer? _soon;
   Future<void> _planning = Future.value();
 
@@ -63,7 +73,9 @@ class ReminderKeeper extends PersonalStore {
 
   Future<void> load() async {
     settings ??= await kept(_settingsKey, ReminderSettings.fromJson);
-    here = _device.reminders && await _alarms.allowed();
+    final allowed = await _alarms.allowed();
+    here = _device.reminders && allowed;
+    nowHere = _device.now && allowed;
     changed();
     errorKey = null;
     try {
@@ -77,7 +89,8 @@ class ReminderKeeper extends PersonalStore {
 
   /// When the app opens or comes back: asks for what may have changed elsewhere, and plans anew.
   Future<void> refresh() async {
-    if (!_device.reminders || isGone) return;
+    if (!_wanted || isGone) return;
+    await takeTicks();
     await load();
     if (isGone) return;
     await (_ref.read(plannerProvider).load(), _ref.read(trainingProvider).load(withExercises: false), _ref.read(todayProvider).load()).wait;
@@ -109,6 +122,46 @@ class ReminderKeeper extends PersonalStore {
     await cancelReminders(_alarms);
   }
 
+  Future<bool> switchNowOn() async {
+    if (!await _alarms.allowed() && !await _alarms.ask()) return false;
+    await _device.setNow(on: true);
+    nowHere = true;
+    changed();
+    await refresh();
+    return true;
+  }
+
+  Future<void> switchNowOff() async {
+    await _device.setNow(on: false);
+    nowHere = false;
+    changed();
+    await _alarms.keepNow(const []);
+  }
+
+  /// Takes in what was ticked off in the notification: a change like one made on the screen. The
+  /// notification moves on at once, and the tick is forgotten only when the change is in the outbox:
+  /// one that was cut short is taken in when the app opens.
+  Future<void> takeTicks() async {
+    final ticks = [
+      for (final tick in await _alarms.ticks())
+        if (_inHand.add(tick)) tick,
+    ];
+    if (ticks.isEmpty || isGone) return;
+    final (today, planner) = (_ref.read(todayProvider), _ref.read(plannerProvider));
+    await (today.restore(), planner.restore()).wait;
+    final taking = [
+      for (final tick in ticks)
+        () async {
+          if (tick.split(':') case [final kind, final id, final date]) {
+            await (kind == ThingKind.habit.name ? today.tickOff(id, date) : planner.tickOff(id, date));
+          }
+          await _alarms.tookIn(tick);
+        }(),
+    ];
+    await plan();
+    await Future.wait(taking).whenComplete(() => _inHand.removeAll(ticks));
+  }
+
   Future<void> tryOut() async {
     final text = _texts['test']!;
     await _alarms.show((id: _firstId + _idCount, at: DateTime.now(), title: text.title, body: text.body, path: text.url));
@@ -116,7 +169,7 @@ class ReminderKeeper extends PersonalStore {
 
   /// Several changes often come one after another; they are planned together.
   void _planSoon() {
-    if (!_device.reminders || isGone) return;
+    if (!_wanted || isGone) return;
     _soon?.cancel();
     _soon = Timer(const Duration(seconds: 1), () => unawaited(plan()));
   }
@@ -133,9 +186,12 @@ class ReminderKeeper extends PersonalStore {
 
   Future<void> _plan() async {
     final settings = this.settings ??= await kept(_settingsKey, ReminderSettings.fromJson);
-    if (!_device.reminders || isGone || settings == null) return;
-    final due = dueReminders(settings, await _known(), now: DateTime.now(), timeZone: session.timeZone, dayStartHour: session.profile?.dayStartHour ?? 0);
+    if (!_wanted || isGone) return;
+    final known = await _known();
     if (isGone) return;
+    if (_device.now) await _planNotice(known, settings?.workout);
+    if (!_device.reminders || isGone || settings == null) return;
+    final due = dueReminders(settings, known, now: DateTime.now(), timeZone: session.timeZone, dayStartHour: session.profile?.dayStartHour ?? 0);
     final wanted = <int, Ring>{
       for (final reminder in due)
         if (_texts[reminder.kind.name] case final text?)
@@ -152,21 +208,31 @@ class ReminderKeeper extends PersonalStore {
     _given = wanted;
   }
 
+  Future<void> _planNotice(KnownDays known, String? workoutTime) {
+    final zone = zoneNamed(session.timeZone);
+    final states = nowStates(
+      known,
+      now: DateTime.now(),
+      timeZone: session.timeZone,
+      dayStartHour: session.profile?.dayStartHour ?? 0,
+      workoutTime: workoutTime,
+    );
+    return _alarms.keepNow([for (final state in states) nowFrame(state, (moment) => clockIn(zone, moment))]);
+  }
+
   Future<KnownDays> _known() async {
-    final (planner, training) = (_ref.read(plannerProvider), _ref.read(trainingProvider));
-    final date = currentDate;
-    await training.restore();
-    final items = planner.loaded ? planner.items : (await kept(plannerItemsKey, PlannerList.fromJson))?.items ?? const <PlannerItem>[];
-    final shown = isGone ? null : _ref.read(todayProvider).day;
-    final today = shown?.date == date ? shown : await kept('today:$date', Today.fromJson);
+    final (planner, training, day) = (_ref.read(plannerProvider), _ref.read(trainingProvider), _ref.read(todayProvider));
+    await (planner.restore(), training.restore(), day.restore()).wait;
+    final today = day.day;
     return KnownDays(
-      items: items,
+      items: planner.items,
+      today: today,
       program: training.activeProgram,
       trained: {
         for (final workout in training.pack?.recent ?? const <WorkoutSummary>[])
           if (workout.finishedAt != null) workout.date,
       },
-      checkedIn: {if (today?.checkin != null) date},
+      checkedIn: {if (today?.checkin != null) today!.date},
     );
   }
 

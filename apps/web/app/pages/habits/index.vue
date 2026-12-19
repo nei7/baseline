@@ -60,10 +60,11 @@ const archived = computed(() => habits.value?.filter(habit => habit.archivedAt) 
           <li
             v-for="habit in active"
             :key="habit.id"
+            class="group/row"
           >
             <NuxtLink
               :to="`/habits/${habit.id}`"
-              class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+              class="flex items-center gap-3 py-3 group-first/row:pt-0 group-last/row:pb-0"
             >
               <span
                 class="size-2 shrink-0 rounded-full"
@@ -71,7 +72,7 @@ const archived = computed(() => habits.value?.filter(habit => habit.archivedAt) 
               />
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-highlighted">{{ habit.name }}</span>
-                <span class="block truncate text-sm text-muted">{{ scheduleLabel(habit.schedule, t) }}<template v-if="habit.cue"> · {{ habit.cue }}</template></span>
+                <span class="block truncate text-sm text-muted">{{ [scheduleLabel(habit.schedule, t), habit.time, habit.cue].filter(Boolean).join(' · ') }}</span>
               </span>
               <UIcon
                 name="i-lucide-chevron-right"
@@ -92,10 +93,11 @@ const archived = computed(() => habits.value?.filter(habit => habit.archivedAt) 
           <li
             v-for="habit in archived"
             :key="habit.id"
+            class="group/row"
           >
             <NuxtLink
               :to="`/habits/${habit.id}`"
-              class="flex items-center justify-between gap-3 py-3 text-muted first:pt-0 last:pb-0"
+              class="flex items-center justify-between gap-3 py-3 text-muted group-first/row:pt-0 group-last/row:pb-0"
             >
               <span class="truncate">{{ habit.name }}</span>
               <UIcon

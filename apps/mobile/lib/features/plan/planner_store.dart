@@ -6,6 +6,7 @@ import '../../api/problem.dart';
 import '../../api/schema.g.dart';
 import '../../app/personal_store.dart';
 import '../../domain/dates.dart';
+import '../../domain/planner.dart';
 import '../today/today_store.dart';
 
 final plannerProvider = personalStore(PlannerStore.new);
@@ -14,8 +15,8 @@ final plannerProvider = personalStore(PlannerStore.new);
 const _backDays = 14;
 const _aheadDays = 84;
 
-const plannerItemsKey = 'planner:items';
-const _noLayers = PlannerLayers(workouts: [], questionnaires: []);
+const _itemsKey = 'planner:items';
+const _noLayers = PlannerLayers(workouts: []);
 
 extension PlanInput on PlannerItem {
   /// What is sent to the server for an item: the item without what the server works out itself.
@@ -65,7 +66,7 @@ class PlannerStore extends PersonalStore {
   /// Items of a month of the calendar that lies outside those days.
   List<PlannerItem> _far = const [];
 
-  /// What training and the questionnaires put on the days the calendar shows.
+  /// What training puts on the days the calendar shows.
   PlannerLayers layers = _noLayers;
   bool loaded = false;
   String? errorKey;
@@ -82,19 +83,22 @@ class PlannerStore extends PersonalStore {
 
   PlannerItem? find(String id) => known.where((item) => item.id == id).firstOrNull;
 
-  Future<void> _keepItems() => keep(plannerItemsKey, PlannerList(items: items).toJson());
+  Future<void> _keepItems() => keep(_itemsKey, PlannerList(items: items).toJson());
+
+  /// What this phone kept from last time, for a start without a connection.
+  Future<void> restore() async {
+    if (loaded) return;
+    final stored = await kept(_itemsKey, PlannerList.fromJson);
+    if (stored == null || loaded) return;
+    items = stored.items;
+    loaded = true;
+    changed();
+  }
 
   /// Loads the plan: what the phone has at once, then what the server says when it answers.
   Future<void> load() async {
     errorKey = null;
-    if (!loaded) {
-      final stored = await kept(plannerItemsKey, PlannerList.fromJson);
-      if (stored != null && !loaded) {
-        items = stored.items;
-        loaded = true;
-        changed();
-      }
-    }
+    await restore();
     try {
       await sendFirst();
       final asked = changes;
@@ -171,6 +175,13 @@ class PlannerStore extends PersonalStore {
 
   /// Ticks a task off for today, or opens it again.
   Future<void> setDone(PlannerItem item, {required bool done}) => save(item.id, item.input.copyWith(doneDate: done ? currentDate : null));
+
+  /// Ticks a task off from outside the screen, for the day it was asked about. Nothing happens
+  /// when it is already done or gone.
+  Future<void> tickOff(String id, LocalDate date) async {
+    final item = find(id);
+    if (item != null && isOpenTask(item)) await save(id, item.input.copyWith(doneDate: date));
+  }
 
   /// Puts a task on another day, or on none. The hour stays with a day; without a day there is none.
   Future<void> moveTo(PlannerItem item, LocalDate? date) =>

@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import type { LocalDate } from '@baseline/shared'
 
-/** What a day of the grid has: how many things of the plan, and whether training or a questionnaire falls on it. */
+/** What a day of the grid has: how many things of the plan, and whether training falls on it. */
 export interface DayMarks {
   plan: number
   workout: boolean
-  questionnaire: boolean
 }
 
 /**
- * A month as a grid of days, Monday first. Each day is a button; under its number are up to
- * three marks, always in the same places: the plan on the left, training in the middle, a
- * questionnaire on the right. Place and colour say the same thing, and the legend names them.
+ * A month as a grid of days, Monday first. Each day is a button; under its number are up to two
+ * marks, always in the same places: the plan on the left, training on the right. Place and colour
+ * say the same thing, and the legend names them.
  */
 const props = defineProps<{
   /** Any day of the month to show. */
@@ -30,14 +29,13 @@ const inMonth = (date: LocalDate) => date.slice(0, 7) === props.month.slice(0, 7
 
 const slots = [
   { key: 'plan', color: areaColor('organisation') },
-  { key: 'workout', color: areaColor('strength') },
-  { key: 'questionnaire', color: areaColor('mind') }
+  { key: 'workout', color: areaColor('strength') }
 ] as const
 
 const has = (date: LocalDate, key: (typeof slots)[number]['key']) => {
   const marks = props.marks.get(date)
   if (!marks) return false
-  return key === 'plan' ? marks.plan > 0 : marks[key]
+  return key === 'plan' ? marks.plan > 0 : marks.workout
 }
 
 /** The day in words, with what is on it: the marks are too small to be the only way to know. */
@@ -47,7 +45,6 @@ function labelOf(date: LocalDate): string {
   const parts: string[] = []
   if (marks && marks.plan > 0) parts.push(t('plan.calendar.inPlan', { n: marks.plan }, marks.plan))
   if (marks?.workout) parts.push(t('plan.calendar.legend.workout'))
-  if (marks?.questionnaire) parts.push(t('plan.calendar.legend.questionnaire'))
   return parts.length > 0 ? `${day}: ${parts.join(', ')}` : day
 }
 </script>

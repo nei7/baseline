@@ -97,6 +97,12 @@ export function createApp() {
     description: 'The same session for an app without cookies: the value of the Set-Auth-Token header of the login'
   })
 
+  app.openAPIRegistry.registerComponent('securitySchemes', 'trackerKey', {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'The key of one tracker (`baseline_…`), made in the settings of the app. It sends the nights of that tracker and opens nothing else.'
+  })
+
   for (const endpoint of endpoints) app.openapi(endpoint.route, endpoint.handler)
 
   app.get('/api/openapi.json', (c) => c.json(buildOpenApiDocument(app)))
@@ -180,7 +186,8 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'checkins', description: 'The daily check-in: mood, energy, stress, sleep' },
       { name: 'training', description: 'Strength training: exercises, plans, workouts and what is read back from them' },
       { name: 'body', description: 'Body weight and circumferences' },
-      { name: 'mind', description: 'The journal, the PHQ-9 and GAD-7 questionnaires, and the safety plan' },
+      { name: 'nights', description: 'Nights measured by straps and watches (sleep, resting heart rate, its variability, breathing), and the trackers that send them' },
+      { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
       { name: 'shopping', description: 'The shopping list' },
       { name: 'planner', description: 'Tasks and events, and what else falls on the days of a calendar' },

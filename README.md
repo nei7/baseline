@@ -2,7 +2,7 @@
 
 Jedna aplikacja do codziennych nawyków, treningu siłowego, żywienia, dziennika i planu dnia, z asystentem AI. Działa w przeglądarce, instaluje się na telefonie jako PWA, a na Androidzie jest też aplikacją we Flutterze. Backend jest osobnym API w TypeScripcie z kontraktem OpenAPI, z którego korzystają oba klienty.
 
-Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Strona „Pomoc w kryzysie" jest dostępna bez logowania i bez połączenia.
+Jest dla osób, które czują się dobrze i chcą się rozwijać: budować nawyki, nabierać siły, dobrze jeść i spać, dobrze wykorzystywać dni. Podpowiedzi opierają się na badaniach zdrowych dorosłych, z podanym źródłem i uczciwą oceną siły dowodów, a asystent pomaga zobaczyć to we własnych danych. Baseline nie leczy i nie zastępuje lekarza ani terapeuty.
 
 ## Stan
 
@@ -13,11 +13,11 @@ Gotowe:
 
 - **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą) i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
 
-- **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), kwestionariusze PHQ-9 i GAD-7 w oficjalnym polskim brzmieniu z wynikiem w czasie, plan bezpieczeństwa dostępny offline i na stronie pomocy, wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
+- **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
 
 - **Jedzenie (etap 4, rdzeń):** katalog 6443 produktów ogólnych z makro- i mikroskładnikami (478 z polską nazwą; wyszukiwanie po polsku i po angielsku, także bez polskich liter i w innej odmianie słowa), własne produkty z etykiety, dziennik posiłków na wagę albo szybkim wpisem samych liczb, także bez połączenia (z ostatnio jedzonych), cele dzienne z kalkulatora, który mówi, na czym się opiera, i nie schodzi poniżej potrzeb spoczynkowych.
 
-- **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami i terminami kwestionariuszy, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
+- **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
 
 - **Asystent AI (etap 6):** rozmowa, w której model sam zagląda do danych (tylko tych, na które jest zgoda, osobno dla każdej części), proponuje zadania, wydarzenia, nawyki i wpisy posiłków jako karty do zatwierdzenia, oraz podsumowania dnia i tygodnia z liczbami policzonymi przez aplikację. Numery pomocy pojawiają się od razu po słowach o śmierci lub samookaleczeniu, bez czekania na model. Miesięczny limit kosztu na osobę.
 
@@ -31,14 +31,18 @@ Gotowe:
 
 - **Przepisy i zakupy:** przepis ze składnikami (gramy i miary: łyżki, sztuki, puszki) i krokami dodawanymi po kolei, każdy z własnym minutnikiem. Ekran gotowania prowadzi krok po kroku, przelicza porcje i nie gasi ekranu, a minutniki widać w całej aplikacji. Do tego 47 gotowych przepisów, które można zmienić po swojemu, i lista zakupów ułożona działami sklepu, działająca bez zasięgu: składniki z kilku przepisów sumują się na niej same.
 
-- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Szczegóły niżej, w „Aplikacja na Androida”.
+- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
+
+- **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
+
+- **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
 
 Na później:
 
-- **Jedzenie:** kody kreskowe z Open Food Facts (wymagają adresu kontaktowego w `.env`) i skaner aparatem, zapisane zestawy posiłków, ocena jakości diety.
+- **Jedzenie:** skaner kodów w przeglądarce, zapisane zestawy posiłków, ocena jakości diety.
 - **Postępy:** zdjęcia sylwetki.
 - **Plan:** podzadania, widok tygodnia z przeciąganiem bloków, nawyki w kalendarzu.
-- **Asystent:** podsumowania tworzone o stałej porze, wpis posiłku ze zdjęcia.
+- **Asystent:** podsumowania tworzone o stałej porze, wpis posiłku ze zdjęcia, wgląd w noce z opaski.
 
 ## Budowa
 
@@ -124,6 +128,7 @@ Flutter, Android SDK i emulator są w osobnym dev-shellu. Jego pierwsze uruchomi
 | `nix develop .#mobile -c pnpm mobile:phone [adres:port]` | to samo na telefonie, przez Wi-Fi (z adresem) albo USB; łączy się z `pnpm dev` przez sieć, pod adresem tego komputera |
 | `nix develop .#mobile -c pnpm mobile:e2e` | scenariusze na emulatorze z prawdziwym API i tymczasową bazą |
 | `nix develop .#mobile -c pnpm mobile:build` | APK do zainstalowania na telefonie |
+| `nix develop .#mobile -c pnpm mobile:release` | buduje APK i publikuje go jako wydanie na GitHubie |
 | `pnpm mobile:sync` | po zmianie kontraktu, tekstów albo treści: typy w Darcie, `pl.json`, treści i przypadki testowe reguł |
 
 `pnpm check` wykrywa nieaktualne pliki z `mobile:sync`, więc aplikacja nie rozjedzie się z serwerem po cichu. Reguły domenowe są napisane w Darcie drugi raz; testy porównują je z wynikami kodu TypeScript.
@@ -132,9 +137,21 @@ Telefon przez Wi-Fi (Android 11+): w opcjach programisty włącz „Debugowanie 
 
 APK z `mobile:build` ma adres serwera do wpisania. `BASELINE_URL=https://baseline.example.com pnpm mobile:build` wpisuje go z góry. Na telefonie trzeba zezwolić na instalację z pliku.
 
+### Wydania
+
+Gotowe APK są w [wydaniach na GitHubie](https://github.com/nei7/baseline/releases). Adres serwera wpisuje się przy logowaniu.
+
+Nowe wydanie:
+
+1. Podnieś `version` w `apps/mobile/pubspec.yaml`, także liczbę po plusie: `0.1.0+1` → `0.2.0+2`. Android nie zainstaluje wersji z niższą liczbą.
+2. Zrób commit, połącz go z `master` i wypchnij.
+3. `nix develop .#mobile -c pnpm mobile:release`. Potrzebne jest logowanie w `gh auth login`.
+
+APK powstaje na tym komputerze, więc klucz podpisu go nie opuszcza. Polecenie nie opublikuje niczego, co nie jest na `master`, ani APK podpisanego innym kluczem niż poprzednie wydania.
+
 ### Klucz podpisu
 
-Bez klucza APK jest podpisany kluczem deweloperskim tego komputera. Telefon przyjmuje aktualizację tylko z tym samym kluczem, a zmiana klucza oznacza odinstalowanie aplikacji razem z niewysłanymi zmianami. Dlatego zrób własny klucz, zanim zaczniesz jej używać na co dzień:
+Bez własnego klucza APK jest podpisany kluczem deweloperskim tego komputera, `.data/android/debug.keystore`. Tak podpisane są dotychczasowe wydania, więc zrób kopię tego pliku. Telefon przyjmuje aktualizację tylko z tym samym kluczem, a zmiana klucza oznacza odinstalowanie aplikacji razem z niewysłanymi zmianami. Dlatego zrób własny klucz, zanim zaczniesz jej używać na co dzień:
 
 ```sh
 keytool -genkey -v -keystore ~/baseline-release.jks -keyalg RSA -keysize 4096 -validity 10000 -alias baseline
@@ -149,7 +166,7 @@ keyAlias=baseline
 keyPassword=…
 ```
 
-Klucz i hasło przechowuj poza repozytorium i zrób ich kopię. Bez nich nie wydasz już aktualizacji tej samej aplikacji.
+Klucz i hasło przechowuj poza repozytorium i zrób ich kopię. Bez nich nie wydasz już aktualizacji tej samej aplikacji. Po zmianie klucza wpisz odcisk nowego certyfikatu w `release_cert` w `scripts/mobile.sh`.
 
 ### Przypomnienia i minutniki
 
@@ -161,9 +178,148 @@ Godziny przypomnień są wspólne z przeglądarką, ale włącza się je osobno 
 
 Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza.
 
+### Powiadomienie „Teraz”
+
+Włącza się je w Ustawieniach, domyślnie jest wyłączone. Pokazuje zadanie, wydarzenie albo nawyk, którego godzina już przyszła, następną rzecz z godziną i listę tego, co zostało na dziś. Godzinę nawyku ustawia się w jego formularzu („Przypomnij o”). Trening stoi o godzinie przypomnienia o treningu. „Zrobione” działa bez otwierania aplikacji i bez zasięgu: zmiana czeka wtedy w kolejce, jak każda inna.
+
+Powiadomienie nie wydaje dźwięku. W odróżnieniu od przypomnień zawiera nazwy zadań i nawyków. Na zablokowanym ekranie Android je ukrywa, jeśli w telefonie włączono ukrywanie poufnych treści.
+
+Ograniczenia:
+
+- Zmiany z przeglądarki uwzględni po otwarciu aplikacji albo po odhaczeniu czegoś w powiadomieniu.
+- Po tygodniu bez jednego i drugiego znika.
+- Od Androida 14 da się je odsunąć palcem. Wraca przy następnej zmianie.
+- Po „Wymuś zatrzymanie” milczy do otwarcia aplikacji, a oszczędzanie baterii u niektórych producentów może je opóźniać.
+- Wersja aplikacji sprzed pola „Przypomnij o” skasuje godzinę nawyku przy jego edycji, więc po wdrożeniu serwera trzeba zaktualizować telefon.
+
+### Noce z opaski
+
+Noce trafiają na Twój serwer czterema drogami:
+
+- **WHOOP 5.0 i MG: przez Bluetooth.** Telefon z Androidem 12 lub nowszym rozmawia z opaską sam. Nie potrzebuje do tego aplikacji WHOOP, żadnej innej aplikacji ani chmury.
+- **Inna opaska albo zegarek: przez Health Connect**, czyli magazyn danych o zdrowiu wbudowany w Androida od wersji 14. Aplikacja opaski zapisuje tam noce, a Baseline je czyta.
+- **Dawne noce z WHOOP: z pliku.** Przeglądarka odczytuje je z kopii danych, którą daje WHOOP.
+- **Cokolwiek innego: przez API.** Program z własnym kluczem wysyła noce sam. Format opisuje „API nocy” niżej.
+
+#### WHOOP 5.0 i MG
+
+1. Zamknij aplikację WHOOP i odbierz jej w ustawieniach telefonu uprawnienie „Urządzenia w pobliżu”, albo ją odinstaluj. To samo zrób z każdą inną aplikacją, która łączy się z opaską.
+2. W Baseline otwórz Ustawienia → „Opaska WHOOP 5.0” → „Połącz opaskę”.
+3. Stukaj palcem w opaskę, aż dioda zacznie migać na niebiesko. Jeśli opaska jest już sparowana z tym telefonem, pomiń ten krok.
+4. Wybierz „Szukaj opaski” i zgódź się na Bluetooth. Przy znalezionej opasce stuknij „Połącz”, a jeśli Android zapyta o parowanie, też się zgódź.
+
+Dalej nic nie trzeba robić. Baseline odwiedza opaskę po otwarciu aplikacji, nie częściej niż co 10 minut, i mniej więcej co godzinę w tle, także gdy jest zamknięty. Pierwsza noc pojawi się, gdy opaska zapisze ją całą, od zaśnięcia do przebudzenia.
+
+Co z tego wynika:
+
+- **Dane dostaje albo Baseline, albo aplikacja WHOOP.** Opaska oddaje każdy zapis raz i potem go zapomina. Tego, co pobierze Baseline, nie będzie w aplikacji WHOOP, a nocy, które ona pobrała wcześniej, nie będzie tutaj. Nieodebrane dane opaska trzyma około 14 dni ([według NOOP](https://github.com/ryanbr/noop#what-to-expect-when-you-start)).
+- **Noc to sen, tętno spoczynkowe i HRV.** Faz snu i oddechów nie ma, bo z tych danych nie umiemy ich uczciwie policzyć. Nie ma też regeneracji, obciążenia ani drzemek.
+- **Długość snu jest oszacowaniem.** Sen to czas, gdy nadgarstek długo się nie obraca: tak liczą go van Hees i inni ([2018](https://doi.org/10.1038/s41598-018-31266-z), [2015](https://doi.org/10.1371/journal.pone.0142533)). U 22 zdrowych osób wynik różnił się od pomiaru w laboratorium średnio o 38 minut, w jedną lub drugą stronę. Na tej opasce nikt tego nie sprawdził, a leżenie bez ruchu liczy się jak sen.
+- **Zapis sekunda po sekundzie nie opuszcza telefonu.** Leży w bazie tej osoby około dwóch dni, czyli tyle, ile może jeszcze zmienić noc. Na serwer idzie sama noc.
+- **Opaska dostaje tylko sześć poleceń:** powitanie, odczyt i ustawienie zegara, pytanie, ile danych czeka, prośbę o nie i potwierdzenie odbioru. Poza zegarem Baseline nie zmienia w niej żadnych ustawień ani oprogramowania.
+
+**Oprogramowanie 50.43.** Nowe wersje mogą nie oddawać historii innym aplikacjom, a bez niej nie ma nocy. Tak opisują to użytkownicy wersji 50.43.1.0 i 50.43.2.0 (stan z 18 grudnia 2026). Na 50.43.1.0 dane wróciły, gdy oficjalna aplikacja wgrała do opaski żeton podpisany przez WHOOP, ważny około 45 dni. Co dzieje się potem i bez abonamentu, nie jest potwierdzone. Takiego żetonu nie zrobi nikt poza WHOOP, więc NOOP i Edge mają to samo ograniczenie. Oficjalna aplikacja sama aktualizuje opaskę, dlatego na starszej wersji lepiej jej nie uruchamiać. Gdy opaska nie oddaje danych, Baseline mówi to wprost i podaje jej wersję. Szczegóły: [opis w Edge](https://github.com/OpenStrap/edge#whoop-firmware-compatibility), [zgłoszenie w NOOP](https://github.com/ryanbr/noop/issues/2890).
+
+WHOOP nie opisuje, jak rozmawiać z opaską. Ustaliły to osoby, które czytają własne: projekty [NOOP](https://github.com/ryanbr/noop), [goose](https://github.com/b-nnett/goose), [my-whoop](https://github.com/johnmiddleton12/my-whoop) i [OpenStrap](https://github.com/OpenStrap/protocol). Baseline korzysta z ich ustaleń i ma własny kod. Nie jest związany z firmą WHOOP.
+
+Połączenie sprawdzono na emulatorze z Androidem 16 i z wirtualną opaską, która mówi protokołem spisanym z tych projektów: parowanie, pobranie 20 godzin zapisu, pobieranie przy zamkniętej aplikacji, wyjście z niej w trakcie, gubione dane, opaska poza zasięgiem i opaska, która nie oddaje historii. Z prawdziwą opaską jeszcze nie.
+
+#### Inne opaski i zegarki
+
+1. W aplikacji opaski włącz zapisywanie snu w Health Connect.
+2. W Baseline otwórz Ustawienia → „Noce z innych opasek” i włącz „Czytaj na tym telefonie”. Android zapyta najpierw o sen, tętno spoczynkowe, HRV i oddechy, a potem osobno o czytanie ich w tle. Na obie rzeczy trzeba się zgodzić, żeby noce pobierały się same.
+
+Według swoich opisów (stan z 18 grudnia 2026) potrafią to:
+
+- [Oura](https://support.ouraring.com/hc/en-us/articles/10786105824531-Health-Connect-by-Android-Integration),
+- [Google Health](https://support.google.com/fitbit/answer/14506680?hl=en), dawniej Fitbit,
+- [Samsung Health](https://developer.samsung.com/health/blog/en/managing-sleep-data-with-samsung-health-and-health-connect) od wersji 6.22.5,
+- [Polar Flow](https://support.polar.com/en/flow-app-health-connect),
+- [Gadgetbridge](https://gadgetbridge.org/basics/integrations/health-connect/), aplikacja o otwartym kodzie dla urządzeń wielu firm: Settings → External Integrations → Health Connect. Włącz tam też „Sync after device sync”, domyślnie wyłączone,
+- [Edge](https://github.com/OpenStrap/edge), aplikacja o otwartym kodzie, także dla WHOOP 4.0, której Baseline sam nie czyta: Settings → Data → Health Connect.
+
+Odczyt i pobieranie w tle sprawdzono na emulatorze z Androidem 16 i prawdziwym Health Connect, z nocami zapisanymi przez aplikację testową: przy zamkniętej aplikacji, po ponownym uruchomieniu telefonu i bez zasięgu. Z prawdziwym urządzeniem jeszcze nie.
+
+#### Kopia danych z WHOOP
+
+Tak wczytasz noce z całego czasu z WHOOP, razem z fazami snu i oddechami, które on policzył.
+
+1. W aplikacji WHOOP wybierz „Data Export” i „Create Export” ([gdzie to jest](https://www.community.whoop.com/t/can-i-download-all-of-my-data/9225)). Link do pliku przyjdzie mailem.
+2. Otwórz Baseline w przeglądarce, na komputerze albo telefonie: Ustawienia → „Opaski i zegarki” → „Noce z kopii danych WHOOP”. Wczytaj plik zip, bez rozpakowywania.
+
+Co z tego wynika:
+
+- **Plik odczytuje przeglądarka.** Na serwer idą z niego tylko noce: godziny, sen, fazy, tętno spoczynkowe, HRV i oddechy. Regeneracja, obciążenie, treningi i dziennik zostają w pliku.
+- **Te noce to osobne urządzenie, „WHOOP (z pliku)”.** Można je usunąć w Ustawieniach, nie ruszając pozostałych. Nowszy plik zastępuje noce z tych samych dni, a ten sam wczytany drugi raz niczego nie zmienia.
+- **Nie porównuj ich z nocami, które Baseline policzył sam z opaski.** Każde z nich liczy po swojemu, dlatego na wykresie mają osobne linie.
+
+#### Noce w arkuszu
+
+Na stronie „Sen” wybierz „Pobierz wszystkie noce (CSV)”, w przeglądarce albo na telefonie. W pliku jest jeden wiersz na noc, z nocami wszystkich urządzeń, także tymi, które się nie liczą, bo ten sam dzień mierzyło kilka. Kolumny dzieli średnik, a liczby mają przecinek, więc arkusz ustawiony na polski otwiera go od razu. Godziny są w strefie czasowej z profilu.
+
+#### Co warto wiedzieć
+
+- Dokładną porę pobierania w tle wybiera Android. Przy oszczędzaniu baterii albo gdy rzadko otwierasz Baseline, przerwy bywają dłuższe niż godzina. „Wymuś zatrzymanie” w ustawieniach Androida wyłącza pobieranie w tle do następnego otwarcia.
+- Gdy sen mierzy kilka urządzeń, każde ma swoje noce, a liczy się noc z głównego. Pozostałe uzupełniają te dni, których ono nie ma. Główne wybiera się w Ustawieniach, na telefonie i w przeglądarce. Bez wyboru jest nim pierwsze, które wysłało noce.
+- Z Health Connect telefon czyta ostatnie 30 dni. Starsze noce zostają na serwerze.
+- Sen krótszy niż 3 godziny to drzemka. Pomija ją i telefon, i wczytywanie pliku.
+- Strona „Sen” pokazuje ostatnie 2 miesiące, rok albo wszystkie noce. Gdy ostatnio żadnej nie było, pokazuje najnowsze, jakie są. Przy dłuższym czasie punkt na wykresie to średnia z tygodnia, jeśli zmierzono w nim co najmniej 3 noce.
+- Noc należy do dnia, w którym się obudzisz.
+- Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego nocami.
+- „Zwykle” porównuje tylko noce z tego samego urządzenia, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
+- Godziny wpisane w check-inie są ważniejsze niż te z opaski.
+- Serwer i aplikację na telefonie trzeba zaktualizować razem. Wersja sprzed pobierania w tle wysyła noce pod adres, którego już nie ma.
+
+### API nocy
+
+Dla opaski, której telefon nie czyta, i dla własnych skryptów. Klucz robi się w przeglądarce: Ustawienia → „Opaski i zegarki” → „Podłącz”. Klucz należy do jednego urządzenia jednej osoby. Pozwala wysyłać jego noce i niczego nie odczyta. W bazie jest tylko jego skrót, więc zgubionego nie da się odzyskać, można za to zrobić nowy w tym samym miejscu.
+
+```sh
+curl --fail-with-body -X PUT https://baseline.example.com/api/v1/nights \
+  -H "Authorization: Bearer $BASELINE_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "nights": [
+      {
+        "date": "2026-12-18",
+        "startedAt": "2026-12-17T22:41:00+01:00",
+        "endedAt": "2026-12-18T06:52:00+01:00",
+        "asleepMin": 443,
+        "deepMin": 82,
+        "remMin": 101,
+        "lightMin": 260,
+        "restingHr": 52,
+        "hrvMs": 61.5,
+        "breathsPerMin": 14.2
+      }
+    ]
+  }'
+```
+
+Odpowiedź mówi, ile nocy się zmieniło: `{"saved":1,"removed":0}`.
+
+| Pole | Wymagane | Co to jest |
+|---|---|---|
+| `date` | tak | dzień przebudzenia według zegara tej osoby, `RRRR-MM-DD` |
+| `startedAt`, `endedAt` | tak | zaśnięcie i przebudzenie, ISO 8601 z przesunięciem strefy albo `Z` |
+| `asleepMin` | tak | minuty snu bez przerw na czuwanie |
+| `deepMin`, `remMin`, `lightMin` | nie | minuty snu głębokiego, REM i lekkiego |
+| `restingHr` | nie | tętno spoczynkowe, od 20 do 200 uderzeń na minutę |
+| `hrvMs` | nie | zmienność tętna w czasie snu jako RMSSD (nie SDNN), od 1 do 400 ms |
+| `breathsPerMin` | nie | oddechy na minutę, od 4 do 60 |
+
+- Urządzenie ma najwyżej jedną noc na dzień. Nowa wersja zastępuje poprzednią, a ta sama wysłana ponownie niczego nie zmienia. Najprościej więc wysyłać za każdym razem ostatnie tygodnie, do 366 nocy naraz.
+- Drzemek nie wysyłaj: drzemka z tą samą datą zastąpiłaby noc.
+- Pominięte tętno, HRV i oddechy nie kasują wysłanych wcześniej. Godziny, sen i fazy zawsze pochodzą z ostatniej wersji.
+- Noc, której urządzenie już nie ma, znika po wysłaniu pełnej listy: `"complete": {"from": "2026-12-01", "to": "2026-12-18"}` obok `nights` znaczy, że w tych dniach są tylko noce z listy.
+- Noc trwa najwyżej dobę i nie może być z przyszłości.
+- `401` znaczy, że klucz nie działa. `422` znaczy, że dane są niepoprawne, a `issues` wskazuje pole. W obu wypadkach nic się nie zapisuje.
+
+Pełny kontrakt serwer wystawia pod `/api/openapi.json`, a w wersji do czytania pod `/api/docs`.
+
 ### Co zostaje na telefonie
 
-Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają na urządzeniu, poza niewysłanymi wpisami. Plan bezpieczeństwa zostaje, żeby był pod ręką bez sieci. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
+Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają w aplikacji, poza niewysłanymi zmianami. Z opaski WHOOP zostaje zapis z około dwóch dni i noce z ostatnich 30, bo opaska drugi raz ich nie odda. Noce z Health Connect nie zostają w aplikacji nigdy: telefon od razu je wysyła, a bez zasięgu czyta ponownie następnym razem. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
 
 Aplikację sprawdzono na emulatorze z Androidem 16, z lokalnym serwerem i atrapą modelu. Na prawdziwym telefonie, z wdrożonym serwerem po HTTPS i z prawdziwym modelem jeszcze jej nie uruchamiano.
 
@@ -178,13 +334,33 @@ Modele (`AI_MODEL_CHAT`, `AI_MODEL_SUMMARY`) i limit kosztu na osobę w miesiąc
 
 ## Zapomniane hasło
 
-Aplikacja nie wysyła maili, więc nowe hasło ustawia osoba, która prowadzi serwer: `pnpm user:password` (w kontenerze `app`: `node_modules/.bin/tsx scripts/set-password.ts`). Wszystkie urządzenia zostaną wylogowane.
+Aplikacja nie wysyła maili z linkiem do zmiany hasła, więc nowe hasło ustawia osoba, która prowadzi serwer: `pnpm user:password` (w kontenerze `app`: `node_modules/.bin/tsx scripts/set-password.ts`). Wszystkie urządzenia zostaną wylogowane.
 
 ## Powiadomienia
 
 Bez kluczy przypomnienia są wyłączone. `pnpm push:keys` drukuje parę kluczy do wklejenia w `.env` (`PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`). Zmiana kluczy oznacza, że każde urządzenie musi zgodzić się ponownie. Powiadomienia wymagają HTTPS (poza localhost), a na iPhonie aplikacji dodanej do ekranu głównego.
 
+Te same przypomnienia mogą przychodzić na maila, na adres konta. Serwer wysyła je ze skrzynki wpisanej w `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, wzór w `.env.example`), a każda osoba włącza je sobie w Ustawieniach. Dla Gmaila `SMTP_PASSWORD` to [hasło do aplikacji](https://myaccount.google.com/apppasswords). Bez skrzynki tej opcji nie widać. Część serwerowni, na przykład Hetzner, blokuje port 465, więc domyślny jest 587.
+
 ## Wdrożenie
+
+### Zwykły serwer
+
+Bez Coolify wystarczy serwer z Dockerem (z wtyczką compose), otwartymi portami 80 i 443 oraz domena, która na niego wskazuje:
+
+```sh
+scripts/deploy.sh root@203.0.113.10 baseline.example.com
+```
+
+Skrypt wysyła ostatni commit bieżącej gałęzi, buduje obrazy na serwerze i uruchamia `compose.yaml` razem z `compose.server.yaml`, czyli z Caddy, które samo załatwia i odnawia certyfikat HTTPS. To samo polecenie wdraża następne wersje. Przed zmianą robi wtedy kopię bazy, a gdy budowanie się nie uda, dalej działa stara wersja. Zmian bez commita ani pliku `.env` nie wysyła.
+
+Na serwerze wszystko jest w `/opt/baseline`. Sekrety powstają przy pierwszym wdrożeniu w `/opt/baseline/.env`. Nie usuwaj tego pliku, dopóki potrzebujesz danych: baza zna tylko to hasło. Klucze asystenta i powiadomień dopisz tam ręcznie, a potem w `/opt/baseline/app` uruchom `docker compose up -d`. W tym samym katalogu działają polecenia z „Kopii zapasowych”, a pierwsze konto tworzy:
+
+```sh
+docker compose exec app node_modules/.bin/tsx scripts/create-user.ts
+```
+
+### Coolify
 
 `compose.yaml` jest przygotowany jako zasób „Docker Compose" w Coolify: usługa `app` (API i aplikacja na porcie 8787), `postgres` oraz `backup`. Wymagane zmienne: `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`. Hasło bazy zrób poleceniem `openssl rand -hex 24`: staje się częścią adresu, a znaki `/` i `+` by go zepsuły. Serwer sam stosuje migracje przy starcie. Pierwsze konto tworzy się w kontenerze `app`:
 
@@ -226,8 +402,8 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 
 | Dane | Źródło | Licencja | Jak używamy |
 |---|---|---|---|
-| Kwestionariusze PHQ-9 i GAD-7 | [phqscreeners.com](https://www.phqscreeners.com/), wersje „Polish for Poland” | domena publiczna, zgoda na powielanie nie jest wymagana | Brzmienie pytań przepisane bez zmian do `packages/shared/src/content/questionnaires.ts`; progi nasilenia z instrukcji autorów. Sprawdzone 2026-12-16. |
 | Produkty spożywcze | [USDA FoodData Central](https://fdc.nal.usda.gov/): Foundation Foods (2026-10-29) i SR Legacy (2018-04) | domena publiczna, CC0 1.0 | Wartości w 100 g w `apps/api/data/food-catalog.json`, zbudowane skryptem `catalog:foods` z plików pobranych ze strony USDA. Bez dań restauracyjnych, żywności dla niemowląt i pozycji z nazwami marek. Polskie nazwy są własne (`food-names-pl.json`). Aplikacja podaje źródło na ekranie jedzenia. |
+| Produkty z kodem kreskowym | [Open Food Facts](https://world.openfoodfacts.org/), API v3.4 | baza: ODbL 1.0, treść: DbCL 1.0 | Serwer pyta o jeden kod naraz i wysyła tylko kod oraz `OPENFOODFACTS_CONTACT`, najwyżej 14 razy na minutę. Odpowiedź trafia do formularza, a do bazy dopiero jako własny produkt osoby, która ją sprawdziła. Formularz podaje źródło i licencję. Zdjęć nie używamy. |
 | Gotowe przepisy | własne teksty, pisane do tej aplikacji | jak reszta kodu | 47 dań w `apps/api/data/recipe-catalog.json`. Wartości liczy serwer ze składników z katalogu USDA; waga gotowego dania jest szacunkiem i aplikacja to mówi. |
 | Wartości referencyjne witamin i minerałów | [EFSA, Dietary Reference Values, raport zbiorczy z 2017 r.](https://doi.org/10.2903/sp.efsa.2017.e15121) | powielanie dozwolone z podaniem źródła | Wartości dla dorosłych w `packages/shared/src/domain/nutrients.ts`. Ekran witamin podaje źródło i nie nazywa niższej średniej niedoborem. |
 | Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |

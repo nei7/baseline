@@ -13,8 +13,11 @@ const moodFaces = [LucideIcons.frown, LucideIcons.annoyed, LucideIcons.meh, Luci
 /// The daily check-in. One tap on a face saves the mood and that is enough; the rest is optional
 /// and opens underneath.
 class CheckinCard extends StatefulWidget {
-  const CheckinCard({super.key, required this.checkin, required this.onSave});
+  const CheckinCard({super.key, required this.checkin, required this.measuredSleep, required this.onSave});
   final Checkin? checkin;
+
+  /// Hours of sleep measured by a strap last night, offered until the person writes their own.
+  final double? measuredSleep;
   final ValueChanged<CheckinInput> onSave;
 
   @override
@@ -33,29 +36,57 @@ class _CheckinCardState extends State<CheckinCard> {
     final known = widget.checkin;
     _energy = known?.energy;
     _stress = known?.stress;
-    _sleepHours = known?.sleepHours;
+    _sleepHours = known?.sleepHours ?? widget.measuredSleep;
     _sleepQuality = known?.sleepQuality;
     _note = known?.note ?? '';
   }
 
-  void _save(int mood) => widget.onSave(
-    CheckinInput(
-      mood: mood,
-      energy: _energy,
-      stress: _stress,
-      sleepHours: _sleepHours,
-      sleepQuality: _sleepQuality,
-      tags: widget.checkin?.tags ?? const [],
-      note: _note.trim().isEmpty ? null : _note.trim(),
-    ),
-  );
+  void _openDetails() => setState(() {
+    _fill();
+    _editing = true;
+  });
 
+  /// A face is the mood and nothing more: what stands in the form below waits for its own button.
   void _pick(int mood) {
-    final first = widget.checkin == null;
-    if (!_editing) _fill();
-    _save(mood);
+    final known = widget.checkin;
+    widget.onSave(
+      CheckinInput(
+        mood: mood,
+        energy: known?.energy,
+        stress: known?.stress,
+        sleepHours: known?.sleepHours,
+        sleepQuality: known?.sleepQuality,
+        tags: known?.tags ?? const [],
+        note: known?.note,
+      ),
+    );
     // The first tap of the day offers the details once; nobody has to fill them in.
-    if (first) setState(() => _editing = true);
+    if (known == null) _openDetails();
+  }
+
+  void _saveDetails(Checkin known) {
+    widget.onSave(
+      CheckinInput(
+        mood: known.mood,
+        energy: _energy,
+        stress: _stress,
+        sleepHours: _sleepHours,
+        sleepQuality: _sleepQuality,
+        tags: known.tags,
+        note: _note.trim().isEmpty ? null : _note.trim(),
+      ),
+    );
+    setState(() => _editing = false);
+  }
+
+  /// The hours in the field are those of the strap, and not a part of the check-in yet.
+  bool get _sleepOffered => widget.measuredSleep != null && widget.checkin?.sleepHours == null && _sleepHours == widget.measuredSleep;
+
+  @override
+  void didUpdateWidget(CheckinCard old) {
+    super.didUpdateWidget(old);
+    // The night may come while the details are already open.
+    if (_editing && widget.measuredSleep != old.measuredSleep && widget.checkin?.sleepHours == null) _sleepHours ??= widget.measuredSleep;
   }
 
   @override
@@ -66,18 +97,7 @@ class _CheckinCardState extends State<CheckinCard> {
       child: Gaps(12, [
         Heading(
           t(checkin == null ? 'checkin.question' : 'checkin.done'),
-          trailing: checkin != null && !_editing
-              ? Btn(
-                  t('checkin.details'),
-                  look: Look.ghost,
-                  tone: Tone.neutral,
-                  small: true,
-                  onPressed: () => setState(() {
-                    _fill();
-                    _editing = true;
-                  }),
-                )
-              : null,
+          trailing: checkin != null && !_editing ? Btn(t('checkin.details'), look: Look.ghost, tone: Tone.neutral, small: true, onPressed: _openDetails) : null,
         ),
         Gaps(4, [
           Row(
@@ -127,13 +147,14 @@ class _CheckinCardState extends State<CheckinCard> {
             ),
             Field(
               t('checkin.sleepHours'),
+              help: _sleepOffered ? t('checkin.sleepMeasured') : null,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
                   width: 140,
                   child: NumberBox(
                     value: _sleepHours,
-                    onChanged: (value) => _sleepHours = value,
+                    onChanged: (value) => setState(() => _sleepHours = value),
                     label: t('checkin.sleepHours'),
                     max: 24,
                     suffix: t('checkin.hours'),
@@ -158,13 +179,7 @@ class _CheckinCardState extends State<CheckinCard> {
               spacing: 8,
               children: [
                 Btn(t('checkin.skipDetails'), look: Look.ghost, tone: Tone.neutral, onPressed: () => setState(() => _editing = false)),
-                Btn(
-                  t('common.save'),
-                  onPressed: () {
-                    _save(checkin.mood);
-                    setState(() => _editing = false);
-                  },
-                ),
+                Btn(t('common.save'), onPressed: () => _saveDetails(checkin)),
               ],
             ),
           ]),

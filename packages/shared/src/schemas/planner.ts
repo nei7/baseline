@@ -1,6 +1,5 @@
 /** Tasks and events of the planner, and what else falls on the days of a calendar. */
 import { z } from 'zod'
-import { QUESTIONNAIRE_IDS } from '../content/questionnaires'
 import { ENERGY_LEVELS, MAX_REPEAT_INTERVAL, PLANNER_KINDS, PRIORITIES, REPEAT_UNITS } from '../domain/planner'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { ProgressSchema } from './progress'
@@ -92,9 +91,7 @@ export const PlannerItemSavedSchema = z
 export const PlannerLayersSchema = z
   .object({
     /** Workouts done, and the days the active plan has a workout for. */
-    workouts: z.array(z.object({ date: LocalDateSchema, name: z.string(), done: z.boolean(), workoutId: IdSchema.nullable() })),
-    /** The day a questionnaire answered before comes round again. */
-    questionnaires: z.array(z.object({ date: LocalDateSchema, questionnaire: z.enum(QUESTIONNAIRE_IDS) }))
+    workouts: z.array(z.object({ date: LocalDateSchema, name: z.string(), done: z.boolean(), workoutId: IdSchema.nullable() }))
   })
   .meta({ id: 'PlannerLayers' })
 export type PlannerLayers = z.infer<typeof PlannerLayersSchema>

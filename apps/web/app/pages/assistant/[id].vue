@@ -212,10 +212,6 @@ async function remove() {
       />
       <p class="mt-2 text-xs text-muted">
         {{ t('assistant.notAPerson') }}
-        <NuxtLink
-          to="/help"
-          class="underline decoration-1 underline-offset-2"
-        >{{ t('assistant.helpLink') }}</NuxtLink>
       </p>
     </div>
     <div ref="end" />

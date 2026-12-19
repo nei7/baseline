@@ -2,8 +2,9 @@
 import { CRISIS_RESOURCES_PL } from '@baseline/shared'
 
 /**
- * The help lines and the emergency number. Built from data that ships with the app, so it is
- * there without a connection, on the help page and wherever else it may be needed.
+ * The help lines and the emergency number, shown in a conversation with the assistant when
+ * somebody writes of suicide or of hurting themselves. Built from data that ships with the app,
+ * so it is there without a connection.
  */
 const { t } = useI18n()
 const resources = CRISIS_RESOURCES_PL

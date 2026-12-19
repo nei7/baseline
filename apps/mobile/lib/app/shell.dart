@@ -22,8 +22,7 @@ final _tabs = [
 
 bool isTab(String path) => _tabs.any((tab) => tab.path == path);
 
-/// The frame around every screen of a logged-in person. Help in a crisis is named in words and is
-/// there on each of them.
+/// The frame around every screen of a logged-in person.
 class Shell extends ConsumerWidget {
   const Shell({super.key, required this.location, required this.canGoBack, required this.child});
   final String location;
@@ -60,15 +59,6 @@ class Shell extends ConsumerWidget {
                   ],
                 ),
           actions: [
-            Btn(
-              t('nav.helpShort'),
-              icon: LucideIcons.lifeBuoy,
-              look: Look.ghost,
-              tone: Tone.neutral,
-              small: true,
-              semanticLabel: t('nav.help'),
-              onPressed: location == '/help' ? null : () => context.push('/help'),
-            ),
             if (assistant)
               IconBtn(LucideIcons.sparkles, label: t('nav.assistant'), onPressed: location.startsWith('/assistant') ? null : () => context.push('/assistant')),
             IconBtn(LucideIcons.settings, label: t('nav.settings'), onPressed: location == '/settings' ? null : () => context.push('/settings')),
@@ -91,7 +81,7 @@ class Shell extends ConsumerWidget {
             border: Border(top: BorderSide(color: context.colors.border)),
           ),
           child: NavigationBarTheme(
-            // On the settings or the help screen no tab is the current one.
+            // On the settings screen no tab is the current one.
             data: NavigationBarTheme.of(context).copyWith(
               indicatorColor: tab < 0 ? Colors.transparent : null,
               iconTheme: tab < 0 ? WidgetStatePropertyAll(IconThemeData(size: 22, color: context.colors.muted)) : null,
@@ -111,25 +101,15 @@ class Shell extends ConsumerWidget {
 
 /// Screens before the app proper: logging in, registering, the first questions.
 class Doorway extends StatelessWidget {
-  const Doorway({super.key, required this.child, this.help = true, this.back = false});
+  const Doorway({super.key, required this.child});
   final Widget child;
-  final bool help;
-  final bool back;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: back
-        ? AppBar(
-            toolbarHeight: 52,
-            automaticallyImplyLeading: false,
-            titleSpacing: 4,
-            title: IconBtn(LucideIcons.arrowLeft, label: t('common.back'), onPressed: () => context.pop(), size: 22),
-          )
-        : null,
     body: SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.fromLTRB(16, back ? 8 : 40, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 40, 16, 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 448),
@@ -149,13 +129,6 @@ class Doorway extends StatelessWidget {
                   child: Text(t('app.tagline'), style: context.smallMuted, textAlign: TextAlign.center),
                 ),
                 child,
-                if (help)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 32),
-                    child: Center(
-                      child: Btn(t('nav.help'), icon: LucideIcons.lifeBuoy, look: Look.link, tone: Tone.neutral, onPressed: () => context.push('/help')),
-                    ),
-                  ),
               ],
             ),
           ),

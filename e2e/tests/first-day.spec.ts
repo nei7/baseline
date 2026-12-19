@@ -28,14 +28,6 @@ test('nobody gets in without logging in, and a wrong password says so', async ({
   await expect(page).toHaveURL(/\/login/)
 })
 
-test('the help page opens for anybody and has the numbers to call', async ({ page }) => {
-  await page.goto('/help')
-  await expect(page.getByRole('heading', { level: 1, name: 'Pomoc w kryzysie' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Zadzwoń 116 123' })).toHaveAttribute('href', 'tel:116123')
-  await expect(page.getByRole('link', { name: 'Zadzwoń 800 70 2222' })).toHaveAttribute('href', 'tel:800702222')
-  await expect(page.getByRole('link', { name: 'Zadzwoń 112' })).toHaveAttribute('href', 'tel:112')
-})
-
 test('the first person logs in, finishes onboarding and sees their day', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
@@ -138,16 +130,22 @@ test('logging out ends the session', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test('the help page still opens without a connection once the app was visited', async ({ page, context }) => {
+test('the app opens without a connection once somebody was logged in', async ({ page, context }) => {
   await page.goto('/login')
+  await logIn(page, OWNER.email, OWNER.password)
+  await expect(page.getByText('20 XP łącznie')).toBeVisible()
   // The service worker finishes installing after the first load and then holds the app shell.
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
   await page.reload()
+  await expect(page.getByText('20 XP łącznie')).toBeVisible()
 
+  // A new page load with nobody to answer it: the app comes from the device, and so does the day.
   await context.setOffline(true)
-  await page.goto('/help')
-  await expect(page.getByRole('link', { name: 'Zadzwoń 116 123' })).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByText('Brak połączenia', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Alicja')
+  await expect(page.getByText('20 XP łącznie')).toBeVisible()
   await context.setOffline(false)
 })

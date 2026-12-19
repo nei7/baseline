@@ -60,6 +60,8 @@
               flutter
               jdk17
               android.androidsdk
+              # Publishes releases (pnpm mobile:release).
+              gh
             ];
 
             ANDROID_HOME = androidHome;

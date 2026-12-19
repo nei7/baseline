@@ -262,6 +262,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reminders/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Send the reminders by e-mail as well, to the address of the account, or stop */
+        put: operations["putReminderMail"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/mail/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send an e-mail right away, to see that it works */
+        post: operations["testReminderMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/today": {
         parameters: {
             query?: never;
@@ -592,6 +626,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The nights that ended between two days, in order of day
+         * @description Of a day measured by several trackers the night of the main one counts, and where it has none, that of the next.
+         */
+        get: operations["listNights"];
+        /**
+         * Send the nights a tracker measured
+         * @description The one route a tracker needs. With the key of a tracker the nights are its own; with a session `tracker` says whose they are.
+         *
+         *     A night that is known already is replaced, and the same nights sent again change nothing, so it is fine to send the last weeks every time.
+         *     A heart rate, its variability or breaths left out do not erase those sent before.
+         */
+        put: operations["syncNights"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nights/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every night as a table for a spreadsheet, as a file
+         * @description Semicolons between the cells and a comma in a number, the way a spreadsheet set to Polish reads it. Of a day measured by several trackers the nights of all of them are there.
+         */
+        get: operations["exportNights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What measures the nights of the person, the main tracker first */
+        get: operations["listTrackers"];
+        put?: never;
+        /** Add a tracker that sends its nights by itself; the key is in this answer only */
+        post: operations["addTracker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers/{id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a tracker a new key; the one before it stops working, and the nights stay */
+        post: operations["renewTrackerKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say which tracker counts on a day measured by several */
+        put: operations["chooseTracker"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a tracker with its nights and its key; answers the same whether or not there was one */
+        delete: operations["removeTracker"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journal": {
         parameters: {
             query?: never;
@@ -628,59 +778,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/questionnaires/{questionnaire}/responses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Every time the person filled in a questionnaire, oldest first, each with its score */
-        get: operations["listQuestionnaireResponses"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questionnaires/{questionnaire}/responses/{date}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Save the answers of a day; sending them again replaces them */
-        put: operations["putQuestionnaireResponse"];
-        post?: never;
-        /** Remove the answers of a day; answers the same whether or not there were any */
-        delete: operations["deleteQuestionnaireResponse"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/safety-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The person's safety plan, or null when they have not written one */
-        get: operations["getSafetyPlan"];
-        /** Write the safety plan, or replace it whole */
-        put: operations["putSafetyPlan"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/foods": {
         parameters: {
             query?: never;
@@ -690,6 +787,23 @@ export interface paths {
         };
         /** Foods matching what was typed; with nothing typed, the foods logged most recently */
         get: operations["searchFoods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/barcode/{barcode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The product behind a barcode: the person's own, or what Open Food Facts says about it */
+        get: operations["lookUpBarcode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -933,7 +1047,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What training and the questionnaires put on the days between two days */
+        /** What training puts on the days between two days */
         get: operations["getPlannerLayers"];
         put?: never;
         post?: never;
@@ -1260,11 +1374,16 @@ export interface components {
             publicKey: string | null;
             settings: components["schemas"]["ReminderSettings"];
             devices: number;
+            mail: components["schemas"]["ReminderMail"] | null;
         };
         ReminderSettings: {
             plan: string | null;
             workout: string | null;
             checkin: string | null;
+        };
+        ReminderMail: {
+            address: string;
+            on: boolean;
         };
         PushSubscription: {
             /** Format: uri */
@@ -1276,6 +1395,9 @@ export interface components {
         };
         SentNotifications: {
             sent: number;
+        };
+        ReminderMailInput: {
+            on: boolean;
         };
         Today: {
             date: string;
@@ -1318,6 +1440,7 @@ export interface components {
                 /** @enum {string|null} */
                 kind: "free" | "morning" | "evening" | "three_good_things" | "thought_record" | "weekly_review" | "woop" | null;
             } | null;
+            time: string | null;
             startDate: string;
             position: number;
             archivedAt: string | null;
@@ -1420,6 +1543,8 @@ export interface components {
                 /** @enum {string|null} */
                 kind: "free" | "morning" | "evening" | "three_good_things" | "thought_record" | "weekly_review" | "woop" | null;
             } | null;
+            /** @default null */
+            time: string | null;
             /** @default false */
             archived: boolean;
             position?: number;
@@ -1671,6 +1796,132 @@ export interface components {
             metric: "weight" | "waist" | "hips" | "chest" | "thigh" | "arm";
             date: string;
         };
+        NightList: {
+            items: components["schemas"]["Night"][];
+        };
+        Night: {
+            date: string;
+            /** @description Which tracker measured it */
+            tracker: string;
+            /** @description When the person fell asleep */
+            startedAt: string;
+            /** @description When they woke up */
+            endedAt: string;
+            /** @description Minutes asleep, without the breaks */
+            asleepMin: number;
+            /** @description Minutes of deep sleep */
+            deepMin: number | null;
+            /** @description Minutes of REM sleep */
+            remMin: number | null;
+            /** @description Minutes of light sleep */
+            lightMin: number | null;
+            /** @description Resting heart rate, beats a minute */
+            restingHr: number | null;
+            /** @description Heart rate variability in sleep, RMSSD in milliseconds */
+            hrvMs: number | null;
+            /** @description Breaths a minute */
+            breathsPerMin: number | null;
+            updatedAt: string;
+        };
+        NightsSaved: {
+            /** @description Nights that were new or different */
+            saved: number;
+            /** @description Nights that were taken away */
+            removed: number;
+        };
+        NightsInput: {
+            /**
+             * @description Which tracker measured them. Left out with a key, because a key belongs to one tracker
+             * @default null
+             */
+            tracker: components["schemas"]["TrackerInput"] | null;
+            /**
+             * @description Days for which the list is complete: a night of this tracker from these days that is not on it is removed. Left out, nothing is
+             * @default null
+             */
+            complete: {
+                from: string;
+                to: string;
+            } | null;
+            nights: components["schemas"]["NightInput"][];
+        };
+        TrackerInput: {
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            id: string;
+            /** @description What the person calls it */
+            name: string;
+        };
+        NightInput: {
+            /** @description The day the person woke up on, by their own clock */
+            date: string;
+            /** @description When the person fell asleep */
+            startedAt: string;
+            /** @description When they woke up */
+            endedAt: string;
+            /** @description Minutes asleep, without the breaks */
+            asleepMin: number;
+            /**
+             * @description Minutes of deep sleep
+             * @default null
+             */
+            deepMin: number | null;
+            /**
+             * @description Minutes of REM sleep
+             * @default null
+             */
+            remMin: number | null;
+            /**
+             * @description Minutes of light sleep
+             * @default null
+             */
+            lightMin: number | null;
+            /**
+             * @description Resting heart rate, beats a minute
+             * @default null
+             */
+            restingHr: number | null;
+            /**
+             * @description Heart rate variability in sleep, RMSSD in milliseconds
+             * @default null
+             */
+            hrvMs: number | null;
+            /**
+             * @description Breaths a minute
+             * @default null
+             */
+            breathsPerMin: number | null;
+        };
+        TrackerList: {
+            items: components["schemas"]["Tracker"][];
+        };
+        Tracker: {
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            id: string;
+            /** @description What the person calls it */
+            name: string;
+            /** @description Whether it has a key to send nights with */
+            hasKey: boolean;
+            /** @description How many nights it has here */
+            nights: number;
+            lastNight: string | null;
+            /** @description When it was last heard of, also with nothing new. null: never */
+            syncedAt: string | null;
+            /** @description Its night counts on a day measured by several trackers. Always one of them */
+            main: boolean;
+        };
+        TrackerKey: {
+            tracker: components["schemas"]["Tracker"];
+            /** @description Sent as `Authorization: Bearer <key>`. Shown only now */
+            key: string;
+        };
+        TrackerChoice: {
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            id: string;
+        };
+        TrackerRemoved: {
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            id: string;
+        };
         JournalEntryList: {
             items: components["schemas"]["JournalEntry"][];
         };
@@ -1702,75 +1953,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        QuestionnaireResponseList: {
-            items: components["schemas"]["QuestionnaireResponse"][];
-        };
-        QuestionnaireResponse: {
-            /** @enum {string} */
-            questionnaire: "phq9" | "gad7";
-            date: string;
-            answers: number[];
-            difficulty: number | null;
-            score: number;
-            /** @enum {string} */
-            severity: "minimal" | "mild" | "moderate" | "moderately_severe" | "severe";
-            followUp: boolean;
-            selfHarm: boolean;
-            updatedAt: string;
-        };
-        QuestionnaireResponseSaved: {
-            response: components["schemas"]["QuestionnaireResponse"];
-            xpGained: number;
-            progress: components["schemas"]["Progress"];
-        };
-        QuestionnaireResponseInput: {
-            answers: number[];
-            difficulty: number | null;
-        };
-        QuestionnaireResponseRemoved: {
-            /** @enum {string} */
-            questionnaire: "phq9" | "gad7";
-            date: string;
-        };
-        SafetyPlanState: {
-            plan: components["schemas"]["SafetyPlan"] | null;
-        };
-        SafetyPlan: {
-            warningSigns: string[];
-            coping: string[];
-            distractions: string[];
-            supporters: {
-                name: string;
-                phone: string | null;
-            }[];
-            professionals: {
-                name: string;
-                phone: string | null;
-            }[];
-            safePlace: string[];
-            reasons: string[];
-            updatedAt: string;
-        };
-        SafetyPlanSaved: {
-            plan: components["schemas"]["SafetyPlan"];
-            xpGained: number;
-            progress: components["schemas"]["Progress"];
-        };
-        SafetyPlanInput: {
-            warningSigns: string[];
-            coping: string[];
-            distractions: string[];
-            supporters: {
-                name: string;
-                phone: string | null;
-            }[];
-            professionals: {
-                name: string;
-                phone: string | null;
-            }[];
-            safePlace: string[];
-            reasons: string[];
-        };
         FoodList: {
             items: components["schemas"]["Food"][];
         };
@@ -1796,9 +1978,30 @@ export interface components {
             };
             servingLabel: string | null;
             servingG: number | null;
+            barcode: string | null;
             custom: boolean;
             archived: boolean;
             lastGrams: number | null;
+        };
+        BarcodeLookup: {
+            barcode: string;
+            /** @enum {string} */
+            outcome: "own" | "found" | "unknown" | "unavailable" | "disabled";
+            food: components["schemas"]["Food"] | null;
+            product: components["schemas"]["BarcodeProduct"] | null;
+        };
+        BarcodeProduct: {
+            name: string | null;
+            brand: string | null;
+            kcal: number | null;
+            proteinG: number | null;
+            fatG: number | null;
+            carbsG: number | null;
+            fiberG: number | null;
+            sugarsG: number | null;
+            satFatG: number | null;
+            saltG: number | null;
+            servingG: number | null;
         };
         FoodInput: {
             name: string;
@@ -1813,6 +2016,7 @@ export interface components {
             saltG: number | null;
             servingLabel: string | null;
             servingG: number | null;
+            barcode?: string | null;
         };
         NutritionDay: {
             date: string;
@@ -2090,11 +2294,6 @@ export interface components {
                 name: string;
                 done: boolean;
                 workoutId: string | null;
-            }[];
-            questionnaires: {
-                date: string;
-                /** @enum {string} */
-                questionnaire: "phq9" | "gad7";
             }[];
         };
         AssistantState: {
@@ -3219,6 +3418,122 @@ export interface operations {
                 };
             };
             /** @description This server has no keys for notifications */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putReminderMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderMailInput"];
+            };
+        };
+        responses: {
+            /** @description The reminders after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminders"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    testReminderMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 1 when the mail server took it, 0 when it did not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentNotifications"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many test messages in the last hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server has no mailbox to send from */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4662,6 +4977,430 @@ export interface operations {
             };
         };
     };
+    listNights: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most one night a day, by the day the person woke up on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NightList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    syncNights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NightsInput"];
+            };
+        };
+        responses: {
+            /** @description How many nights changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NightsSaved"];
+                };
+            };
+            /** @description Not logged in, or the key does not work */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exportNights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTrackers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trackers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addTracker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerInput"];
+            };
+        };
+        responses: {
+            /** @description The tracker and its key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerKey"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A tracker with this id exists already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    renewTrackerKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tracker and its new key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerKey"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such tracker */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    chooseTracker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerChoice"];
+            };
+        };
+        responses: {
+            /** @description The trackers in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such tracker */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeTracker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tracker is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerRemoved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listJournal: {
         parameters: {
             query: {
@@ -4890,259 +5629,6 @@ export interface operations {
             };
         };
     };
-    listQuestionnaireResponses: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                questionnaire: "phq9" | "gad7";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Answers with the score and the severity band worked out from them */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionnaireResponseList"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    putQuestionnaireResponse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                questionnaire: "phq9" | "gad7";
-                date: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuestionnaireResponseInput"];
-            };
-        };
-        responses: {
-            /** @description The answers with their score, and the new level */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionnaireResponseSaved"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    deleteQuestionnaireResponse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                questionnaire: "phq9" | "gad7";
-                date: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The answers are gone */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionnaireResponseRemoved"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getSafetyPlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The plan */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafetyPlanState"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    putSafetyPlan: {
-        parameters: {
-            query: {
-                date: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SafetyPlanInput"];
-            };
-        };
-        responses: {
-            /** @description The plan as saved, and the new level */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafetyPlanSaved"];
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request does not match the contract */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     searchFoods: {
         parameters: {
             query?: {
@@ -5161,6 +5647,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoodList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    lookUpBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is known; nothing is saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeLookup"];
                 };
             };
             /** @description Not logged in */
@@ -6303,7 +6838,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Workouts done and planned, and questionnaires that come round again */
+            /** @description Workouts done and planned */
             200: {
                 headers: {
                     [name: string]: unknown;

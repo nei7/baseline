@@ -14,6 +14,7 @@ import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../nutrition/food_add.dart';
 import '../nutrition/nutrition_store.dart';
+import '../nutrition/scan.dart';
 import 'kitchen_text.dart';
 
 class _Ingredient {
@@ -95,6 +96,11 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
   Future<void> _make() async {
     final made = await makeFood(context, suggestedName: query.trim());
     if (made != null && mounted) _add(made);
+  }
+
+  Future<void> _scan() async {
+    final food = await scanFood(context);
+    if (food != null && mounted) _add(food);
   }
 
   // ---- steps ----
@@ -193,6 +199,10 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
           prefixIcon: LucideIcons.search,
           placeholder: t('recipes.addIngredient'),
           semanticLabel: t('recipes.addIngredient'),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Btn(t('scan.open'), icon: LucideIcons.scanBarcode, look: Look.outline, tone: Tone.neutral, small: true, onPressed: _scan),
         ),
         if (query.trim().length >= 2) ...[
           if (found.isNotEmpty)

@@ -33,6 +33,7 @@ const state = reactive({
   scheduleType: schedule.type,
   days: schedule.type === 'weekdays' ? [...schedule.days] : [1, 3, 5],
   times: schedule.type === 'timesPerWeek' ? schedule.times : 3,
+  time: source?.time ?? '',
   cue: source?.cue ?? '',
   minimalLabel: source?.minimalLabel ?? template?.minimalLabel.pl ?? '',
   // Kept by what is recorded elsewhere in the app, so it is not ticked twice.
@@ -81,6 +82,7 @@ function build(): Omit<HabitInput, 'effectiveFrom'> {
     target: counted.value ? parseDecimal(state.target) : null,
     minimalTarget: hasMinimalTarget.value ? parseDecimal(state.minimalTarget) : null,
     schedule: scheduleValue,
+    time: state.time.slice(0, 5) || null,
     cue: state.cue.trim() || null,
     minimalLabel: state.minimalLabel.trim() || null,
     templateId: source?.templateId ?? template?.id ?? null,
@@ -246,6 +248,19 @@ function onSubmit() {
       <USelect
         v-model="state.times"
         :items="timesItems"
+        class="w-full sm:w-64"
+      />
+    </UFormField>
+
+    <UFormField
+      name="time"
+      :label="t('habits.form.time')"
+      :hint="t('common.optional')"
+      :help="t('habits.form.timeHelp')"
+    >
+      <UInput
+        v-model="state.time"
+        type="time"
         class="w-full sm:w-64"
       />
     </UFormField>

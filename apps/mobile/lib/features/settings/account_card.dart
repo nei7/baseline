@@ -1,12 +1,10 @@
-import 'dart:typed_data';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/problem.dart';
 import '../../api/schema.g.dart';
+import '../../app/files.dart';
 import '../../app/providers.dart';
 import '../../domain/content.dart';
 import '../../i18n/texts.dart';
@@ -29,10 +27,8 @@ class _AccountCardState extends ConsumerState<AccountCard> {
   Future<void> _export() async {
     setState(() => _exporting = true);
     try {
-      final bytes = await ref.read(apiProvider).download(ApiPath.exportAccount());
-      final date = ref.read(sessionProvider).today();
-      final path = await FilePicker.saveFile(fileName: 'baseline-$date.json', bytes: Uint8List.fromList(bytes));
-      if (path != null) toast(t('account.exported'), icon: LucideIcons.check);
+      final saved = await saveFile(ref.read(apiProvider), ApiPath.exportAccount(), 'baseline-${ref.read(sessionProvider).today()}.json');
+      if (saved) toast(t('account.exported'), icon: LucideIcons.check);
     } on Object catch (error) {
       toastProblem(error);
     } finally {

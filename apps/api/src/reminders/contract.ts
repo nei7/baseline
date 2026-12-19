@@ -1,5 +1,5 @@
 /** Routes of the reminders. No logic here. */
-import { PushSubscriptionSchema, ReminderSettingsSchema, RemindersSchema } from '@baseline/shared'
+import { PushSubscriptionSchema, ReminderMailInputSchema, ReminderSettingsSchema, RemindersSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -45,6 +45,30 @@ export const deletePushDeviceRoute = createRoute({
   summary: 'Stop sending notifications to a browser',
   request: { query: z.object({ endpoint: z.string().min(1).max(1000) }) },
   responses: { 200: json(RemindersSchema, 'The reminders, with the devices counted'), ...sessionProblems }
+})
+
+export const putReminderMailRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/reminders/mail',
+  operationId: 'putReminderMail',
+  summary: 'Send the reminders by e-mail as well, to the address of the account, or stop',
+  request: { body: jsonBody(ReminderMailInputSchema) },
+  responses: { 200: json(RemindersSchema, 'The reminders after the change'), ...sessionProblems }
+})
+
+export const testReminderMailRoute = createRoute({
+  ...guarded,
+  method: 'post',
+  path: '/api/v1/reminders/mail/test',
+  operationId: 'testReminderMail',
+  summary: 'Send an e-mail right away, to see that it works',
+  responses: {
+    200: json(SentSchema, '1 when the mail server took it, 0 when it did not'),
+    429: problem('Too many test messages in the last hour'),
+    503: problem('This server has no mailbox to send from'),
+    ...sessionProblems
+  }
 })
 
 export const testPushRoute = createRoute({

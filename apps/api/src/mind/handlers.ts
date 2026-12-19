@@ -1,30 +1,11 @@
-import {
-  JournalEntryListSchema,
-  JournalEntrySavedSchema,
-  JournalEntrySchema,
-  QuestionnaireResponseListSchema,
-  QuestionnaireResponseSavedSchema,
-  SafetyPlanStateSchema
-} from '@baseline/shared'
+import { JournalEntryListSchema, JournalEntrySavedSchema, JournalEntrySchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
 import { RemovedSchema } from '../http/schemas'
 import { getProgress } from '../progress/service'
-import {
-  QuestionnaireResponseRemovedSchema,
-  SafetyPlanSavedSchema,
-  type deleteJournalEntryRoute,
-  type deleteQuestionnaireResponseRoute,
-  type getJournalEntryRoute,
-  type getSafetyPlanRoute,
-  type listJournalRoute,
-  type listQuestionnaireResponsesRoute,
-  type putJournalEntryRoute,
-  type putQuestionnaireResponseRoute,
-  type putSafetyPlanRoute
-} from './contract'
-import { getJournalEntry, getSafetyPlan, listJournal, listResponses, removeJournalEntry, removeResponse, saveJournalEntry, saveResponse, saveSafetyPlan } from './service'
+import type { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJournalEntryRoute } from './contract'
+import { getJournalEntry, listJournal, removeJournalEntry, saveJournalEntry } from './service'
 
 export const listJournalHandler: RouteHandler<typeof listJournalRoute, AppEnv> = async (c) => {
   const { from, to } = c.req.valid('query')
@@ -44,29 +25,4 @@ export const deleteJournalEntryHandler: RouteHandler<typeof deleteJournalEntryRo
   const { id } = c.req.valid('param')
   await removeJournalEntry(c.get('user').id, id)
   return ok(c, RemovedSchema, { id })
-}
-
-export const listQuestionnaireResponsesHandler: RouteHandler<typeof listQuestionnaireResponsesRoute, AppEnv> = async (c) =>
-  ok(c, QuestionnaireResponseListSchema, { items: await listResponses(c.get('user').id, c.req.valid('param').questionnaire) })
-
-export const putQuestionnaireResponseHandler: RouteHandler<typeof putQuestionnaireResponseRoute, AppEnv> = async (c) => {
-  const userId = c.get('user').id
-  const { questionnaire, date } = c.req.valid('param')
-  const saved = await saveResponse(userId, questionnaire, date, c.req.valid('json'))
-  return ok(c, QuestionnaireResponseSavedSchema, { ...saved, progress: await getProgress(userId) })
-}
-
-export const deleteQuestionnaireResponseHandler: RouteHandler<typeof deleteQuestionnaireResponseRoute, AppEnv> = async (c) => {
-  const { questionnaire, date } = c.req.valid('param')
-  await removeResponse(c.get('user').id, questionnaire, date)
-  return ok(c, QuestionnaireResponseRemovedSchema, { questionnaire, date })
-}
-
-export const getSafetyPlanHandler: RouteHandler<typeof getSafetyPlanRoute, AppEnv> = async (c) =>
-  ok(c, SafetyPlanStateSchema, { plan: await getSafetyPlan(c.get('user').id) })
-
-export const putSafetyPlanHandler: RouteHandler<typeof putSafetyPlanRoute, AppEnv> = async (c) => {
-  const userId = c.get('user').id
-  const saved = await saveSafetyPlan(userId, c.req.valid('json'), c.req.valid('query').date)
-  return ok(c, SafetyPlanSavedSchema, { ...saved, progress: await getProgress(userId) })
 }

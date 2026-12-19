@@ -22,8 +22,6 @@
     "progress": "Postępy",
     "assistant": "Asystent",
     "settings": "Ustawienia",
-    "help": "Pomoc w kryzysie",
-    "helpShort": "Pomoc",
     "signOut": "Wyloguj się",
     "main": "Główna nawigacja"
   },
@@ -149,6 +147,7 @@
     "stressHigh": "przytłoczenie",
     "sleepHours": "Sen ostatniej nocy",
     "sleepInvalid": "Podaj liczbę godzin od 0 do 24.",
+    "sleepMeasured": "Tyle zmierzyła opaska. Możesz to poprawić.",
     "hours": "godz.",
     "sleepQuality": "Jakość snu",
     "sleepLow": "fatalna",
@@ -247,6 +246,8 @@
       "daysRequired": "Wybierz co najmniej jeden dzień.",
       "times": "Ile razy w tygodniu",
       "timesOption": "{n} raz w tygodniu | {n} razy w tygodniu | {n} razy w tygodniu",
+      "time": "Przypomnij o",
+      "timeHelp": "O tej godzinie nawyk pojawi się w powiadomieniu „Teraz” w aplikacji na Androida. Bez godziny jest tam tylko na liście do odhaczenia.",
       "plan": "Plan",
       "planHint": "Nawyk przyjmuje się łatwiej, gdy wiadomo, po czym i gdzie się dzieje, i gdy ma wersję na słabszy dzień.",
       "cue": "Po czym i gdzie",
@@ -262,7 +263,7 @@
     "auto": {
       "none": "Nie, zaznaczam ręcznie",
       "workout": "Po ukończonym treningu",
-      "sleep": "Gdy sen z check-inu jest dość długi",
+      "sleep": "Gdy sen z check-inu lub opaski jest dość długi",
       "journal": "Gdy w dzienniku jest wpis"
     }
   },
@@ -288,7 +289,7 @@
     },
     "C": {
       "label": "Dowody: słabe",
-      "description": "Małe albo niejednoznaczne badania. Warto spróbować, ale bez dużych oczekiwań."
+      "description": "Badania małe, niejednoznaczne albo tylko obserwacyjne. Warto spróbować, ale bez dużych oczekiwań."
     }
   },
   "training": {
@@ -620,7 +621,8 @@
     "summary": "{label}, od {from} do {to}",
     "showTable": "Pokaż jako tabelę",
     "hideTable": "Ukryj tabelę",
-    "date": "Dzień"
+    "date": "Dzień",
+    "week": "Tydzień od {date}"
   },
   "nutrition": {
     "title": "Jedzenie",
@@ -1110,12 +1112,10 @@
       "inPlan": "{n} rzecz w planie | {n} rzeczy w planie | {n} rzeczy w planie",
       "legend": {
         "plan": "plan",
-        "workout": "trening",
-        "questionnaire": "kwestionariusz"
+        "workout": "trening"
       },
       "workoutDone": "Trening zrobiony",
-      "workoutPlanned": "Trening z planu",
-      "questionnaireDue": "Pora wypełnić ponownie"
+      "workoutPlanned": "Trening z planu"
     },
     "todayCard": {
       "title": "Plan na dziś",
@@ -1162,7 +1162,7 @@
       },
       "mood": {
         "name": "Samopoczucie",
-        "what": "Nastrój, sen, stres oraz wyniki PHQ-9 i GAD-7."
+        "what": "Nastrój, energia, sen i stres z check-inów."
       },
       "journal": {
         "name": "Dziennik",
@@ -1201,7 +1201,6 @@
     "closed": "Asystent zmienił się od tej rozmowy. Możesz ją czytać, ale dalej rozmawiaj w nowej.",
     "startNew": "Nowa rozmowa",
     "notAPerson": "To model AI, nie człowiek. Może się mylić.",
-    "helpLink": "Pomoc w kryzysie",
     "crisis": {
       "title": "Nie zostawaj z tym bez wsparcia",
       "body": "Pod tymi numerami ktoś odbierze o każdej porze, bezpłatnie."
@@ -1266,7 +1265,7 @@
   },
   "mind": {
     "title": "Głowa",
-    "lead": "Dziennik, samopoczucie i plan na trudniejsze chwile.",
+    "lead": "Dziennik i samopoczucie z ostatnich tygodni.",
     "mood": {
       "title": "Nastrój z ostatnich tygodni",
       "series": "Nastrój",
@@ -1274,6 +1273,124 @@
       "note": "Z codziennych check-inów na ekranie Dziś: 1 to bardzo źle, 5 to bardzo dobrze.",
       "empty": "Wykres pojawi się po dwóch check-inach. Check-in robisz jednym dotknięciem na ekranie Dziś."
     }
+  },
+  "nights": {
+    "title": "Sen",
+    "lead": "Noce zmierzone przez opaskę lub zegarek. Porównujemy je tylko z Twoimi innymi nocami.",
+    "synced": "Ostatnia synchronizacja {when}",
+    "about": "Nosisz opaskę lub zegarek? Zobacz tu swój sen, tętno spoczynkowe i HRV.",
+    "open": "Zobacz",
+    "openLabel": "Zobacz sen",
+    "last": "Ostatnia noc",
+    "usual": "Zwykle {range}",
+    "usualNote": "„Zwykle” to zakres, w którym mieści się około 8 na 10 Twoich nocy z poprzednich 4 tygodni.",
+    "usualLater": "Gdy zbierze się {n} nocy z 4 tygodni, pokażemy też, co jest u Ciebie zwykłe.",
+    "previous": "Poprzednia noc",
+    "next": "Następna noc",
+    "metrics": {
+      "asleep": "Sen",
+      "hrv": "Zmienność tętna (HRV)",
+      "restingHr": "Tętno spoczynkowe",
+      "breaths": "Oddechy"
+    },
+    "short": {
+      "asleep": "Sen",
+      "hrv": "HRV",
+      "restingHr": "Tętno",
+      "breaths": "Oddechy"
+    },
+    "stagesTitle": "Fazy snu (szacunek)",
+    "stages": {
+      "deep": "Głęboki",
+      "rem": "REM",
+      "light": "Lekki"
+    },
+    "goTo": "Przejdź do dnia",
+    "many": "Noce na wykresie",
+    "periods": {
+      "months": "2 miesiące",
+      "year": "Rok",
+      "all": "Wszystkie"
+    },
+    "periodFailed": "Nie udało się wczytać starszych nocy",
+    "weekly": "Każdy punkt to średnia z jednego tygodnia.",
+    "severalLines": "Każde urządzenie ma swoją linię, bo każde mierzy trochę inaczej.",
+    "chartEmpty": "Wykres pojawi się po dwóch nocach.",
+    "download": "Pobierz wszystkie noce (CSV)",
+    "emptyTitle": "Nie ma tu jeszcze żadnej nocy",
+    "emptyBody": "Baseline na Androidzie sam czyta opaskę WHOOP 5.0 przez Bluetooth, a noce z innych opasek z ich aplikacji. Włącz to w telefonie, w Ustawieniach. Tutaj w Ustawieniach wczytasz kopię danych z WHOOP, a wszystko inne podłączysz kluczem.",
+    "evidence": {
+      "title": "Na ile ufać tym liczbom",
+      "sleep": "W badaniach zdrowych dorosłych takie urządzenia dobrze wykrywały sen, a gorzej to, że ktoś leży i nie śpi.",
+      "stages": "Fazy snu są najmniej pewne. W jednym badaniu sześć urządzeń zgadzało się z pomiarem w laboratorium przez 50–65% czasu. Zespół, który je zrobił, dostaje wsparcie od firmy WHOOP; firma nie brała w nim udziału.",
+      "own": "Noce z opaski, z którą telefon łączy się sam przez Bluetooth, liczy Baseline. Sen to dla niego czas, gdy nadgarstek długo się nie obraca. U 22 zdrowych osób tak wyliczona długość nocy różniła się od pomiaru w laboratorium średnio o 38 minut, w jedną lub drugą stronę. Na opasce WHOOP nikt tego nie sprawdził, a leżenie bez ruchu liczy się jak sen. Faz snu Baseline nie zgaduje.",
+      "hrv": "HRV mocno różni się między zdrowymi ludźmi. Dlatego porównuj je ze swoimi nocami, a nie z cudzymi.",
+      "limits": "Te badania sprawdzały konkretne, starsze urządzenia. Twoja opaska i jej aplikacja mogą mierzyć inaczej. Traktuj liczby jako przybliżenie, a nie wynik badania lekarskiego."
+    }
+  },
+  "trackers": {
+    "title": "Opaski i zegarki",
+    "lead": "Skąd biorą się Twoje noce.",
+    "empty": "Jeszcze nic tu nie wysyła nocy. Baseline na Androidzie sam czyta opaskę WHOOP 5.0 przez Bluetooth, a noce z innych opasek z ich aplikacji: włącz to w telefonie, w Ustawieniach. Wszystko inne podłączysz kluczem.",
+    "nights": "{n} noc | {n} noce | {n} nocy",
+    "synced": "ostatnio {when}",
+    "never": "jeszcze nic nie przyszło",
+    "main": "Główne",
+    "choose": "Ustaw jako główne",
+    "chooseLabel": "Ustaw jako główne: {name}",
+    "several": "Gdy tę samą noc zmierzy kilka urządzeń, liczy się ta z głównego. Pozostałe uzupełniają noce, których ono nie ma.",
+    "add": {
+      "open": "Podłącz",
+      "title": "Podłącz inną opaskę",
+      "lead": "Dla urządzenia, którego telefon nie czyta. Program, który zna jego noce, dostanie klucz i będzie je tu wysyłać.",
+      "name": "Nazwa",
+      "placeholder": "Np. zegarek",
+      "submit": "Utwórz klucz"
+    },
+    "key": {
+      "title": "Klucz: {name}",
+      "lead": "Skopiuj go teraz, bo pokazujemy go tylko raz. Pozwala wysyłać noce i nic więcej.",
+      "key": "Klucz",
+      "address": "Adres",
+      "how": "Program wysyła noce na ten adres metodą PUT, z kluczem w nagłówku „Authorization: Bearer”.",
+      "example": "Przykład treści",
+      "copy": "Skopiuj klucz"
+    },
+    "renew": {
+      "open": "Nowy klucz: {name}",
+      "title": "Nowy klucz: {name}",
+      "lead": "Dotychczasowy od razu przestanie działać. Noce zostaną.",
+      "submit": "Utwórz nowy klucz"
+    },
+    "remove": {
+      "open": "Usuń: {name}",
+      "title": "Usunąć „{name}”?",
+      "lead": "Znikną też wszystkie noce z tego urządzenia, a jego klucz przestanie działać.",
+      "leadPhone": "Znikną też wszystkie noce z tego urządzenia. Jeśli telefon nadal je czyta, wyśle je ponownie. Wtedy usuń je w telefonie, w Ustawieniach.",
+      "leadFile": "Znikną też wszystkie noce z tego pliku. Możesz go potem wczytać ponownie.",
+      "submit": "Usuń",
+      "done": "Usunięto"
+    }
+  },
+  "whoopImport": {
+    "title": "Noce z kopii danych WHOOP",
+    "lead": "WHOOP daje kopię Twoich danych z całego czasu. W jego aplikacji wybierz „Data Export”, a link do pliku przyjdzie mailem. Baseline wczyta z niego noce.",
+    "choose": "Wczytaj plik",
+    "unknown": "To nie wygląda na kopię danych z WHOOP. Wybierz plik zip, do którego prowadzi mail od WHOOP, albo tabelę sleeps.csv z jego środka.",
+    "none": "W tym pliku nie ma żadnej nocy.",
+    "check": "Wczytać te noce?",
+    "found": "{n} noc, od {from} do {to} | {n} noce, od {from} do {to} | {n} nocy, od {from} do {to}",
+    "what": "Plik czyta Twoja przeglądarka. Na Twój serwer trafi z niego tylko sen: godziny, fazy, tętno spoczynkowe, HRV i oddechy. Regeneracja, treningi i dziennik zostaną w pliku.",
+    "naps": "Pomijamy drzemki krótsze niż 3 godziny i drugi sen tego samego dnia: {n}.",
+    "unreadable": "Wiersze, których nie udało się odczytać: {n}.",
+    "save": "Wczytaj noce",
+    "saved": "Noce wczytane",
+    "tracker": "WHOOP (z pliku)"
+  },
+  "moment": {
+    "today": "dziś o {time}",
+    "yesterday": "wczoraj o {time}",
+    "day": "{day} o {time}"
   },
   "journal": {
     "title": "Dziennik",
@@ -1292,99 +1409,6 @@
       "date": "Dzień",
       "empty": "Napisz choć jedno zdanie.",
       "dateInvalid": "Wybierz dzień, który już był."
-    }
-  },
-  "questionnaires": {
-    "title": "Kwestionariusze",
-    "lead": "Krótkie pytania o ostatnie dwa tygodnie. Wypełniane co dwa tygodnie pokazują, w którą stronę idą objawy.",
-    "names": {
-      "phq9": "PHQ-9 · objawy depresji",
-      "gad7": "GAD-7 · objawy lęku"
-    },
-    "what": "Pytań: {n}. Wynik opisuje nasilenie objawów z ostatnich dwóch tygodni. To nie jest diagnoza.",
-    "last": "{date} · {score} z {max} pkt",
-    "never": "Jeszcze nie wypełniony",
-    "due": "pora wypełnić",
-    "notFound": "Nie ma takiego kwestionariusza.",
-    "resultOf": "Wynik z {date}",
-    "outOf": "z {max}",
-    "score": "Wynik",
-    "points": "pkt",
-    "severityLine": "Nasilenie objawów: {severity}",
-    "severity": {
-      "minimal": "minimalne",
-      "mild": "łagodne",
-      "moderate": "umiarkowane",
-      "moderately_severe": "umiarkowanie ciężkie",
-      "severe": "ciężkie"
-    },
-    "guidance": {
-      "minimal": "To najniższy przedział wyniku.",
-      "mild": "Wróć do kwestionariusza za dwa tygodnie i zobacz, w którą stronę to idzie.",
-      "moderate": "Przy wyniku 10 lub więcej autorzy kwestionariusza zalecają przyjrzeć się temu ze specjalistą: lekarzem rodzinnym, psychologiem albo psychiatrą. To sygnał, żeby porozmawiać.",
-      "high": "Przy wyniku 15 lub więcej autorzy kwestionariusza piszą, że leczenie jest zwykle wskazane. Jeśli nie masz opieki specjalisty, umów wizytę u lekarza rodzinnego albo psychiatry. Jeśli masz, pokaż ten wynik."
-    },
-    "notDiagnosis": "Kwestionariusz mierzy nasilenie objawów. Diagnozę stawia lekarz po rozmowie.",
-    "fill": "Wypełnij ponownie",
-    "correct": "Popraw dzisiejsze odpowiedzi",
-    "notDueYet": "Kwestionariusz pyta o dwa tygodnie, więc częściej niż co {days} dni nie ma potrzeby.",
-    "selfHarmTitle": "Nie musisz zostawać z tym w pojedynkę",
-    "selfHarmBody": "W odpowiedziach są myśli o śmierci albo o zrobieniu sobie krzywdy. Porozmawiaj o nich z kimś, kto pomoże. Te linie są bezpłatne i czynne całą dobę.",
-    "submit": "Pokaż wynik",
-    "answered": "Odpowiedzi: {done} z {all}",
-    "history": "Wyniki w czasie",
-    "remove": "Usuń wynik z {date}",
-    "wording": "Pytania mają oficjalne polskie brzmienie, dlatego zwracają się per „Pan/Pani”. Autorzy zaznaczają, że większości tłumaczeń nie sprawdzano tak dokładnie jak wersji angielskiej."
-  },
-  "safetyPlan": {
-    "title": "Plan bezpieczeństwa",
-    "lead": "Plan na najtrudniejszy moment, ułożony zawczasu. Czyta się go po kolei: od tego, co możesz zrobić na własną rękę, do telefonu po pomoc.",
-    "yours": "Twój plan bezpieczeństwa",
-    "ready": "Masz zapisany plan. Otworzy się też bez połączenia.",
-    "missing": "Kilka minut w spokojniejszej chwili: co pomaga, do kogo zadzwonić.",
-    "open": "Otwórz",
-    "write": "Ułóż plan bezpieczeństwa",
-    "edit": "Zmień",
-    "save": "Zapisz plan",
-    "saved": "Plan zapisany.",
-    "name": "Kto",
-    "phone": "Telefon",
-    "addRow": "Dodaj",
-    "removeRow": "Usuń ten wiersz",
-    "lineOf": "{section}, pozycja {n}",
-    "nameOf": "{section}, osoba {n}",
-    "phoneOf": "{section}, telefon {n}",
-    "call": "Zadzwoń: {name}, {phone}",
-    "about": "Układ planu pochodzi z interwencji planowania bezpieczeństwa. W gabinecie układa się go razem ze specjalistą. Jeśli masz terapeutę albo lekarza, pokaż mu swój.",
-    "sections": {
-      "warningSigns": {
-        "title": "Sygnały ostrzegawcze",
-        "hint": "Myśli, nastroje albo sytuacje, po których poznaję, że robi się źle."
-      },
-      "coping": {
-        "title": "Co mogę zrobić na własną rękę",
-        "hint": "Rzeczy, które odciągają uwagę bez niczyjej pomocy: spacer, prysznic, muzyka."
-      },
-      "distractions": {
-        "title": "Ludzie i miejsca, które odciągają uwagę",
-        "hint": "Dokąd mogę pójść i z kim pobyć, nawet bez rozmowy o tym, co się dzieje."
-      },
-      "supporters": {
-        "title": "Kogo mogę poprosić o pomoc",
-        "hint": "Bliscy, którym mogę powiedzieć, że jest źle."
-      },
-      "professionals": {
-        "title": "Specjaliści i telefony pomocowe",
-        "hint": "Lekarz, terapeuta, poradnia. Numery 116 123 i 800 70 2222 są zawsze na stronie Pomoc."
-      },
-      "safePlace": {
-        "title": "Jak uczynię otoczenie bezpieczniejszym",
-        "hint": "Co mogę odsunąć albo komu oddać na przechowanie."
-      },
-      "reasons": {
-        "title": "Dla czego warto przetrwać ten moment",
-        "hint": "Ludzie, zwierzęta, plany. To, co jest dla mnie ważne."
-      }
     }
   },
   "progress": {
@@ -1521,7 +1545,15 @@
     "denied": "Przeglądarka nie pozwala na powiadomienia",
     "deniedBody": "Możesz to zmienić w ustawieniach przeglądarki albo telefonu.",
     "unsupported": "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie działają po dodaniu aplikacji do ekranu głównego.",
-    "failed": "Powiadomienie nie poszło. Spróbuj ponownie za chwilę."
+    "failed": "Powiadomienie nie poszło. Spróbuj ponownie za chwilę.",
+    "mail": {
+      "name": "Na maila",
+      "what": "O tych samych godzinach, na adres {address}.",
+      "test": "Wyślij próbny mail",
+      "sent": "Mail wysłany",
+      "sentBody": "Jeśli go nie widać, zajrzyj do spamu.",
+      "failed": "Mail nie poszedł. Spróbuj ponownie za chwilę."
+    }
   },
   "account": {
     "title": "Twoje dane",
@@ -1573,8 +1605,6 @@
     "revoked": "Zaproszenie usunięte."
   },
   "help": {
-    "title": "Pomoc w kryzysie",
-    "lead": "Jeśli jest Ci teraz bardzo ciężko, nie musisz mierzyć się z tym w pojedynkę. Te linie są bezpłatne i działają całą dobę.",
     "emergencyTitle": "Zagrożenie życia",
     "emergencyBody": "Jeśli Ty albo ktoś obok jest w bezpośrednim niebezpieczeństwie, zadzwoń pod numer alarmowy.",
     "call": "Zadzwoń {number}",
@@ -1589,9 +1619,7 @@
         "description": "Rozmowa z psychologiem, także czat i e-mail."
       }
     },
-    "alwaysOn": "Całą dobę, bezpłatnie",
-    "note": "Baseline wspiera codzienne nawyki, ale nie zastępuje lekarza ani terapeuty. Jeśli gorszy czas trwa dłużej, porozmawiaj ze specjalistą.",
-    "verified": "Numery sprawdzone {date}."
+    "alwaysOn": "Całą dobę, bezpłatnie"
   },
   "pwa": {
     "updateTitle": "Jest nowa wersja",

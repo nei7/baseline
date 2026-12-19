@@ -4,9 +4,31 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- The rest between sets and the timers of the kitchen ring on the second. Reminders do not use this. -->
+    <!-- The rest between sets and the timers of the kitchen ring on the second, and the notification
+         "now" changes on the minute. Reminders do not use this. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <!-- Scanning barcodes. Asked for when somebody opens the scanner; a phone without a camera is fine. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- Nights measured by a strap or a watch, from Health Connect (HealthReader.kt). Asked for when
+         somebody switches them on in the settings. -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+    <uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
+    <!-- The same while the app is closed, about every hour and when there is a connection (NightsJob.kt). -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- A WHOOP 5.0 strap, read directly over Bluetooth (StrapLink.kt). Asked for when somebody pairs
+         one. The strap is the only thing looked for, so this says nothing about where the person is. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <application
         android:label="Baseline"
@@ -34,6 +56,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Why the app reads health data, for somebody who asks Android about it (WhyHealth.kt).
+             Without it Android refuses to ask for those permissions. -->
+        <activity
+            android:name=".WhyHealth"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:theme="@style/WhyHealth">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
             android:exported="false" />
@@ -48,14 +84,37 @@
             </intent-filter>
         </receiver>
 
+        <!-- The notification "now" (NowNotice.kt). -->
+        <receiver
+            android:name=".NowReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Passes on the nights of straps and watches while the app is closed. -->
+        <service
+            android:name=".NightsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Used by the Flutter tool to generate GeneratedPluginRegistrant.java. -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
 
-    <!-- What the app opens outside itself: the dialler for the help lines, and the browser for sources. -->
+    <!-- What the app opens outside itself: the dialler for the help lines, and the browser for sources.
+         And the apps that use Health Connect, to say by name which one a night comes from. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
             <data android:scheme="tel" />

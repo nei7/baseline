@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -7,9 +9,14 @@ import 'package:timezone/data/latest_all.dart' as zones;
 import 'api/api_client.dart';
 import 'app/alarms.dart';
 import 'app/app.dart';
+import 'app/camera.dart';
+import 'app/health.dart';
 import 'app/providers.dart';
 import 'app/session.dart';
+import 'app/strap.dart';
 import 'domain/content.dart';
+import 'features/nights/night_sync.dart';
+import 'features/reminders/reminder_keeper.dart';
 import 'i18n/texts.dart';
 import 'offline/local_db.dart';
 
@@ -18,12 +25,100 @@ const _server = String.fromEnvironment('BASELINE_URL');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(await baseline(http.Client(), KeystoreSecrets(), LocalDb('baseline-device.db'), alarms: PhoneAlarms()));
+  runApp(
+    await baseline(
+      http.Client(),
+      KeystoreSecrets(),
+      LocalDb('baseline-device.db'),
+      alarms: PhoneAlarms(),
+      camera: const PhoneCamera(),
+      health: const PhoneHealth(),
+      strap: PhoneStrap(),
+    ),
+  );
+}
+
+/// Runs without a screen, when something was ticked off in the notification "now" and the app is
+/// closed (NowReceiver.kt). It has a few seconds: the change goes into the outbox first, then to
+/// the server, and what changed elsewhere is taken in on the way.
+@pragma('vm:entry-point')
+Future<void> tickedOff() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  final alarms = PhoneAlarms();
+  ProviderContainer? running;
+  var ticks = 0;
+  // Another tick may come while the one before is still being sent: they share the stores.
+  Future<ProviderContainer>? starting;
+  await alarms.startWithoutScreen(() async {
+    ticks++;
+    starting ??= prepared(
+      http.Client(),
+      KeystoreSecrets(),
+      LocalDb('baseline-device.db'),
+      alarms: alarms,
+    ).then((overrides) => ProviderContainer(overrides: overrides));
+    try {
+      final container = running = await starting!;
+      if (container.read(userIdProvider) != null) await container.read(reminderKeeperProvider).refresh();
+      // The session may have ended meanwhile: nothing of the person stays in sight.
+      if (container.read(userIdProvider) == null) await alarms.keepNow(const []);
+    } finally {
+      if (--ticks == 0) {
+        starting = null;
+        running?.dispose();
+      }
+    }
+  });
+}
+
+/// Runs without a screen, about every hour, when nights are read on this phone and the app is closed
+/// (NightsJob.kt): the strap is visited, and what it and other apps have since goes to the server.
+@pragma('vm:entry-point')
+Future<void> nightsWhileClosed() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  zones.initializeTimeZones();
+  const health = PhoneHealth();
+  final strap = PhoneStrap();
+  await health.startWithoutScreen(() async {
+    final (client, device) = (http.Client(), LocalDb('baseline-device.db'));
+    try {
+      await syncWhileClosed(client, KeystoreSecrets(), device, health, strap, PhoneAlarms());
+    } finally {
+      client.close();
+      await device.close();
+    }
+  });
 }
 
 /// The app, ready to show its first screen. What it reaches for outside itself is passed in, which
 /// is what makes it testable.
-Future<Widget> baseline(http.Client client, SecretStore secrets, LocalDb deviceDb, {String server = _server, Alarms alarms = const NoAlarms()}) async {
+Future<Widget> baseline(
+  http.Client client,
+  SecretStore secrets,
+  LocalDb deviceDb, {
+  String server = _server,
+  Alarms alarms = const NoAlarms(),
+  BarcodeCamera camera = const NoCamera(),
+  HealthStore health = const NoHealth(),
+  StrapRadio strap = const NoStrap(),
+}) async => ProviderScope(
+  overrides: await prepared(client, secrets, deviceDb, server: server, alarms: alarms, camera: camera, health: health, strap: strap),
+  child: const BaselineApp(),
+);
+
+/// What has to be read before anything else can work: the texts, who is logged in, the choices of this phone.
+Future<List<Override>> prepared(
+  http.Client client,
+  SecretStore secrets,
+  LocalDb deviceDb, {
+  String server = _server,
+  Alarms alarms = const NoAlarms(),
+  BarcodeCamera camera = const NoCamera(),
+  HealthStore health = const NoHealth(),
+  StrapRadio strap = const NoStrap(),
+}) async {
   zones.initializeTimeZones();
   await initializeDateFormatting('pl');
   texts = await Texts.load();
@@ -31,13 +126,13 @@ Future<Widget> baseline(http.Client client, SecretStore secrets, LocalDb deviceD
   final session = Session(Api(client), secrets, firstServer: serverAddress(server) ?? '');
   final device = DeviceSettings(deviceDb);
   await (session.restore(), device.load()).wait;
-  return ProviderScope(
-    overrides: [
-      sessionProvider.overrideWith((_) => session),
-      contentProvider.overrideWithValue(content),
-      deviceProvider.overrideWith((_) => device),
-      alarmsProvider.overrideWithValue(alarms),
-    ],
-    child: const BaselineApp(),
-  );
+  return [
+    sessionProvider.overrideWith((_) => session),
+    contentProvider.overrideWithValue(content),
+    deviceProvider.overrideWith((_) => device),
+    alarmsProvider.overrideWithValue(alarms),
+    cameraProvider.overrideWithValue(camera),
+    healthProvider.overrideWithValue(health),
+    strapRadioProvider.overrideWithValue(strap),
+  ];
 }

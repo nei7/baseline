@@ -1,6 +1,10 @@
 # Baseline
 
-Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z asystentem AI. Monorepo pnpm:
+Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z asystentem AI.
+
+Jest głównie dla osób bez depresji, które chcą budować nawyki i rozwijać się na podstawie wiedzy naukowej i analizy AI. Nie dodawaj narzędzi klinicznych: kwestionariuszy objawów, planu bezpieczeństwa ani strony pomocy (były i zostały usunięte). Numery pomocy zostają tylko w asystencie, po słowach o śmierci lub samookaleczeniu.
+
+Monorepo pnpm:
 
 - `apps/api` — API (Hono + zod-openapi, PostgreSQL przez Drizzle, Better Auth), uruchamiane przez `tsx`.
 - `apps/web` — Nuxt 4 jako aplikacja kliencka (`ssr: false`) i PWA; rozmawia z API na własnym originie.
@@ -19,6 +23,7 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 
 ## Commits
 
+- Commity mają być w języku angielskim
 - NIE dodawaj linii `Co-Authored-By` (ani żadnej innej atrybucji Claude) do wiadomości commitów.
 - Dotyczy to też opisów pull requestów: bez stopki "Generated with Claude Code".
 - Po zakończeniu pracy nad zadaniem zrób commit ze zmianami, bez czekania na osobną prośbę.
@@ -44,11 +49,16 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Migracje: zmień schemat w `src/db/schema`, potem `pnpm db:generate` z nazwą; SQL przeczytaj przed commitem. Własny SQL: `drizzle-kit generate --custom`.
 - XP i poziomy liczone są z księgi `activity_events` (`recordActivity`), w której fakt zapisuje się raz. Poziomu nie przechowujemy.
 - Osiągnięcia i mapa roku nie mają tabel: liczy je z księgi `domain/milestones.ts`. Nagradzamy pojawianie się, nigdy wynik, wagę ani nieprzerwaną serię. Nieudane wyzwanie nic nie kosztuje i nic o nim nie mówimy.
-- Treść powiadomień (`content/reminders.ts`) widać na zablokowanym ekranie: żadnych danych użytkownika i żadnego „opuszczono”. Adres urządzenia musi należeć do znanej usługi push (`isPushService`), inaczej serwer dałoby się skłonić do wywołania dowolnego adresu.
+- Treść powiadomień (`content/reminders.ts`) widać na zablokowanym ekranie: żadnych danych użytkownika i żadnego „opuszczono”. Wyjątkiem jest powiadomienie „Teraz” na Androidzie: ma nazwy, bo po to jest, więc domyślnie jest wyłączone, a na blokadę ma osobny tekst bez danych. Adres urządzenia musi należeć do znanej usługi push (`isPushService`), inaczej serwer dałoby się skłonić do wywołania dowolnego adresu.
 - Wyjątek od `user_id not null`: wspólne katalogi (`exercises`, `foods`, `recipes`). Wiersz bez `user_id` jest katalogowy, czyta go każdy, a zapisuje wyłącznie ładowanie pliku z `apps/api/data` przy starcie serwera (`src/training/catalog.ts`, `src/nutrition/catalog.ts`, `src/nutrition/recipe-catalog.ts`). Id katalogowe wynika z klucza źródła, więc ponowne ładowanie go nie zmienia.
+- Kod kreskowy zapisujemy w postaci z `barcodeOf` (8 albo 13 cyfr, z poprawną cyfrą kontrolną). Open Food Facts pyta wyłącznie serwer (`src/nutrition/open-food-facts.ts`) i wysyła tylko kod. Odpowiedzi nie zapisujemy sami: produkt powstaje, gdy osoba sprawdzi wartości i je zapisze. W testach zawsze atrapa (`test/setup/open-food-facts.ts`).
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
 - Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
 - Godzina w planie to `HH:MM` dnia użytkownika, nigdy chwila: 7:30 zostaje 7:30 po zmianie czasu.
+- Noc (`nights`) jest jedna na dzień przebudzenia i urządzenie (`trackers`: opaska, z którą telefon łączy się sam, aplikacja, którą czyta, plik z WHOOP albo program z kluczem), a nowy zapis ją zastępuje. Gdy ten sam dzień zmierzyło kilka urządzeń, o tym, która noc się liczy, rozstrzyga wyłącznie `src/nights/counted.ts`. Sama nie daje XP i nie dostaje oceny. Porównujemy ją tylko z nocami tej samej osoby z tego samego urządzenia (`usualRange`), a na wykresie każde urządzenie ma własną linię (`nightLines`). Do nawyku snu liczą się najpierw godziny z check-inu, dopiero potem z opaski.
+- Kopię danych z WHOOP czyta przeglądarka (`domain/whoop-export.ts`, `apps/web/app/utils/zip.ts`). Na serwer idą z niej tylko noce, zwykłą trasą `PUT /api/v1/nights` pod `whoop.export`. Regeneracja, treningi i dziennik nie opuszczają przeglądarki: wzięcie z pliku czegoś więcej to decyzja. Co jest nocą, rozstrzyga ta sama reguła co w `lib/domain/nights.dart` (od 3 godzin, najdłuższy sen dnia). Prawdziwych plików nie commituj ani nie używaj w testach.
+- Klucz urządzenia otwiera tylko `PUT /api/v1/nights` (`requireSender`), a w bazie jest wyłącznie jego skrót. Kolejna trasa dla kluczy to decyzja: pilnuje tego lista w `apps/api/test/contract.test.ts`. Opisy pól w `schemas/nights.ts` są dokumentacją dla autorów programów, a przykład w README ma działać po wklejeniu.
+- Tabele `questionnaire_responses` i `safety_plans` są nieużywane, ale celowo zostają w schemacie: mogą mieć dane, które obejmuje eksport konta. Usunięcie ich ze schematu skasuje te dane przy następnej migracji.
 - Wiersz, który serwer tworzy sam (kolejna runda zadania powtarzalnego), dostaje id wynikające z danych (`derivedId` w `src/db/catalog-id.ts`), żeby powtórzone żądanie nie zrobiło drugiego. Klient takich wierszy nie tworzy: pojawiają się po synchronizacji.
 
 ## Teksty w interfejsie
@@ -61,15 +71,13 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 ## Dowody i bezpieczeństwo
 
 - Każde twierdzenie „naukowe" w treści aplikacji ma źródło sprawdzone u źródła (DOI lub PMID) i uczciwą ocenę siły dowodów. Słabe dowody opisujemy jako słabe.
+- Uzasadnienia opieraj na badaniach zdrowych dorosłych. Wynik terapii albo badania pacjentów nie mówi, co nawyk daje osobie zdrowej.
 - Aplikacja wspiera, nie leczy: bez diagnoz, bez obietnic, bez skrajnych zaleceń dietetycznych.
 - Numery pomocowe są w `packages/shared/src/content/crisis-resources.ts` z datą weryfikacji. Zanim je zmienisz, sprawdź u operatora.
-- Pytań PHQ-9 i GAD-7 (`content/questionnaires.ts`) nie wolno przeredagowywać, także pod ton aplikacji: to oficjalne brzmienie, a inne słowa to inne narzędzie. Wynik liczy serwer z odpowiedzi, nie przechowujemy go.
-- Gdy w odpowiedziach pojawią się myśli o śmierci lub samookaleczeniu, ekran pokazuje numery pomocy niezależnie od wyniku i bez udziału AI. Przy wynikach kwestionariuszy nie świętujemy (żadnych „+XP”).
-- Wyniki opisujemy słowami autorów narzędzia i jako nasilenie objawów, nigdy jako diagnozę.
 - Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
 
 - Strony mają ścisłą politykę bezpieczeństwa (`src/http/web-headers.ts`): skrypty tylko z builda, żadnych obcych adresów. Nowe źródło (np. mapa, obcy obrazek) to decyzja, a nie poprawka. Fixture E2E wykrywa naruszenia na każdym ekranie.
-- Tabela z `user_id` sama trafia do eksportu danych i znika z kontem. Tabelę z sekretami dopisz do `LEFT_OUT` w `src/account/data.ts`.
+- Tabela z `user_id` sama trafia do eksportu danych i znika z kontem. Tabelę z sekretami dopisz do `LEFT_OUT` w `src/account/data.ts`, a pojedynczą kolumnę ze skrótem klucza pomija się w `exportAccount`.
 
 ## Asystent AI
 
@@ -87,9 +95,21 @@ Aplikacja do nawyków, treningu siłowego, żywienia, dziennika, planu dnia i z 
 - Teksty tylko mobilne i zamienniki (np. zamiast „Odśwież stronę”) są w `assets/i18n/pl.mobile.json`. Kopii `pl.json` nie poprawiaj, tylko źródło w `apps/web`. Te same zasady języka co wyżej.
 - Reguły z `packages/shared/src/domain` mają drugą wersję w `lib/domain`. Zmiana reguły to zmiana po obu stronach i nowe przypadki w eksporcie: test porównuje wyniki Dartu z wynikami TypeScriptu.
 - Zapisy idą przez kolejkę (`PersonalStore.queue`, port `outbox-core.ts`) z tymi samymi kluczami zmian co w `apps/web/app/stores`. Dane trzymane na telefonie to decyzja (`keep`), jak w service workerze. Dziennik i rozmowy z asystentem tam nie trafiają.
+- Powiadomienie „Teraz”: co i kiedy pokazać, liczy wyłącznie Dart (`lib/domain/now.dart`) i oddaje Androidowi gotowy rozkład na tydzień. Kotlin (`NowNotice.kt`, `NowReceiver.kt`) tylko go rysuje i zmienia o czasie, bez własnych reguł i tekstów.
+- Dart bez ekranu uruchamia wyłącznie `QuietDart.kt`, a gdy aplikacja jest otwarta, pyta ją. Działa tylko jeden naraz: otwarcie aplikacji kończy ten bez ekranu, bo ona i tak robi to samo przy starcie. Funkcje startowe są w `lib/main.dart`: `tickedOff` i `nightsWhileClosed`.
+- „Zrobione” przy zamkniętej aplikacji uruchamia `tickedOff`, najwyżej na 9 sekund. Odhaczenie jest najpierw zapisane, a znika dopiero, gdy zmiana jest w kolejce (`takeTicks`). Nie zmieniaj tej kolejności. Istniejącemu kanałowi powiadomień Android nie pozwala zmienić ważności ani dźwięku.
 - Aplikacja rozmawia wyłącznie z serwerem, który wpisała osoba: bez Firebase, analityki i obcych adresów. Scenariusz `mobile:e2e` to sprawdza.
+- Aparat czyta kody przez ZXing w `ScannerView.kt`, a w Darcie przez `BarcodeCamera` (`lib/app/camera.dart`). Nie zamieniaj go na ML Kit ani wtyczkę, która z niego korzysta: to usługi Google. Aparat na emulatorze pokazuje wirtualny pokój, więc testy używają `FakeCamera` albo wpisanych cyfr.
+- Opaskę WHOOP 5.0 telefon czyta sam przez Bluetooth. `StrapLink.kt` to tylko radio: znajduje, łączy, paruje i przenosi bajty. Język opaski (`lib/domain/strap_frames.dart`), rozmowa (`lib/features/nights/strap_talk.dart`) i liczenie nocy (`lib/domain/strap_sleep.dart`) są w Darcie.
+- Opaska zapomina to, co jej potwierdzimy. Potwierdzenie idzie dopiero, gdy sekundy są na dysku (`LocalDb.keepSeconds`), a rekordu w nieznanym układzie nie potwierdzamy wcale. Nie zmieniaj tej kolejności.
+- Poleceń dla opaski jest sześć (`StrapOrder`) i pilnuje ich test. Inne potrafią skasować jej pamięć albo zmienić oprogramowanie: nie dodawaj ich.
+- Protokół znamy z cudzych projektów (lista w `strap_frames.dart`). Ich licencje nie pozwalają na kopiowanie: bierzemy z nich fakty, nigdy kod ani teksty.
+- Z opaski zostają w bazie osoby sekundy z około dwóch dni (`strap_seconds`) i noce z 30 (`strap-nights`), bo drugi raz jej nie odda. Na serwer idą tylko noce, pod `baseline.strap.<numer seryjny>`. Progi snu są z prac van Heesa (DOI w kodzie): zmiana progu wymaga źródła. Faz snu nie zgadujemy.
+- Noce z innych opasek czyta `HealthReader.kt` przez Health Connect wbudowany w Androida (od wersji 14), bez biblioteki i bez usług Google, i oddaje je Dartowi bez zmian. Co jest nocą i z którego dnia, rozstrzyga wyłącznie `lib/domain/nights.dart`. Odczyt jest domyślnie wyłączony, a tych nocy nie trzymamy w bazie telefonu.
+- Noce nie idą przez kolejkę, tylko prosto na serwer (`lib/features/nights/night_sync.dart`), wszystkie z ostatnich 30 dni za każdym razem. Co się zmieniło, wie serwer. `NightsJob.kt` prosi o to mniej więcej co godzinę, gdy jest sparowana opaska albo włączony odczyt w tle. Drugie, jednorazowe zadanie pozwala dokończyć wizytę u opaski, gdy osoba wyjdzie z aplikacji: inaczej Android zamraża ją po kilku sekundach. Wylogowanie i koniec sesji odwołują zadanie co godzinę.
+- `WhyHealth.kt` mówi Androidowi, po co te dane: działa bez Fluttera, a słowa bierze z `pl.mobile.json`.
 - Nie zmieniaj `applicationId` (`io.github.nei7.baseline`): dla telefonu inny identyfikator to inna aplikacja, bez danych tej. Klucza podpisu nie ma w repozytorium (`android/key.properties`, opis w README).
-- Ekran, który dotyka bazy w teście widgetu, startuje w `tester.runAsync`. Wspólne pomocniki są w `test/support/app.dart`.
+- Ekran, który dotyka bazy w teście widgetu, startuje w `tester.runAsync`. Wspólne pomocniki są w `test/support/app.dart`. Opaskę udaje `FakeStrap` (`test/support/fake_strap.dart`), która mówi jej językiem bajt po bajcie. `StrapLink.kt` nie ma testu automatycznego: po zmianie sprawdź go na telefonie z opaską.
 
 ## Wykresy i kolory
 

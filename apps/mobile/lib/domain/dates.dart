@@ -7,6 +7,9 @@ import 'package:timezone/timezone.dart' as tz;
 
 typedef LocalDate = String;
 
+/// One number of a day.
+typedef DayValue = ({LocalDate date, double value});
+
 DateTime toUtc(LocalDate date) => DateTime.utc(int.parse(date.substring(0, 4)), int.parse(date.substring(5, 7)), int.parse(date.substring(8, 10)));
 
 String _two(int value) => value.toString().padLeft(2, '0');
@@ -43,6 +46,16 @@ tz.Location zoneNamed(String name) {
 /// The day a moment belongs to for a person in [timeZone] whose day starts at [dayStartHour].
 LocalDate localDateAt(DateTime instant, String timeZone, [int dayStartHour = 0]) =>
     dateOf(tz.TZDateTime.from(instant.toUtc().subtract(Duration(hours: dayStartHour)), zoneNamed(timeZone)));
+
+/// The moment [time] (`HH:MM`) comes on a calendar day in [zone].
+DateTime momentOf(LocalDate date, String time, tz.Location zone) =>
+    tz.TZDateTime(zone, toUtc(date).year, toUtc(date).month, toUtc(date).day, int.parse(time.substring(0, 2)), int.parse(time.substring(3, 5))).toUtc();
+
+/// The hour and minute a clock in [zone] shows at [moment], `HH:MM`.
+String clockIn(tz.Location zone, DateTime moment) {
+  final there = tz.TZDateTime.from(moment, zone);
+  return '${_two(there.hour)}:${_two(there.minute)}';
+}
 
 int daysInMonth(int year, int month) => DateTime.utc(year, month + 1, 0).day;
 

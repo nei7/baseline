@@ -42,6 +42,23 @@ export const config = {
     /** The most one person's use may cost in a calendar month, in US dollars. */
     monthlyBudgetUsd: Math.max(0, Number(env.AI_MONTHLY_BUDGET_USD || 10) || 0)
   },
+  /**
+   * Barcodes are looked up in Open Food Facts, which asks every app to say who runs it. Without an
+   * address to write to nothing is asked, and a scan finds only the person's own products.
+   */
+  openFoodFacts: { contact: env.OPENFOODFACTS_CONTACT?.trim() || null },
+  /**
+   * Reminders by e-mail, sent from a mailbox of whoever runs this server. Without the host, the
+   * user and the password the app offers none.
+   */
+  mail: {
+    host: env.SMTP_HOST || null,
+    port: Number(env.SMTP_PORT || 587),
+    user: env.SMTP_USER || null,
+    password: env.SMTP_PASSWORD || null,
+    /** Usually the mailbox itself; most providers refuse any other. */
+    from: env.SMTP_FROM || env.SMTP_USER || null
+  },
   /** Notifications. Without both keys (`pnpm push:keys`) the app offers none. */
   push: {
     publicKey: env.PUSH_PUBLIC_KEY || null,

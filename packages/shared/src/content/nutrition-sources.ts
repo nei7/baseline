@@ -28,3 +28,9 @@ export const FOOD_DATA_SOURCE: Source = {
   citation: 'U.S. Department of Agriculture, Agricultural Research Service. FoodData Central (Foundation Foods, SR Legacy). Domena publiczna, CC0 1.0.',
   url: 'https://fdc.nal.usda.gov/'
 }
+
+/** Where the products behind barcodes come from. Its terms ask to be named with a link, and the licence too. */
+export const OPEN_FOOD_FACTS_SOURCE: Source = {
+  citation: 'Open Food Facts, otwarta baza produktów tworzona przez wolontariuszy. Licencja Open Database License (ODbL).',
+  url: 'https://world.openfoodfacts.org/'
+}

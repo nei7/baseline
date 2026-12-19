@@ -9,14 +9,13 @@ import '../features/auth/login_page.dart';
 import '../features/auth/onboarding_page.dart';
 import '../features/auth/register_page.dart';
 import '../features/habits/habit_pages.dart';
-import '../features/help/help_page.dart';
 import '../features/kitchen/cook_page.dart';
 import '../features/kitchen/recipe_pages.dart';
 import '../features/kitchen/shopping_page.dart';
 import '../features/mind/journal_pages.dart';
 import '../features/mind/mind_page.dart';
-import '../features/mind/questionnaire_page.dart';
-import '../features/mind/safety_plan_page.dart';
+import '../features/nights/sleep_page.dart';
+import '../features/nights/strap_page.dart';
 import '../features/nutrition/nutrients_page.dart';
 import '../features/nutrition/nutrition_page.dart';
 import '../features/nutrition/targets_page.dart';
@@ -30,10 +29,10 @@ import '../features/training/exercise_pages.dart';
 import '../features/training/program_pages.dart';
 import '../features/training/training_page.dart';
 import '../features/training/workout_page.dart';
-import '../widgets/basics.dart';
 import 'providers.dart';
 import 'session.dart';
 import 'shell.dart';
+import 'transitions.dart';
 import 'unsaved.dart';
 
 final _root = GlobalKey<NavigatorState>();
@@ -65,13 +64,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       ShellRoute(
-        // Help is open to everybody; the tabs are not. Without the tabs [child] stays in place
-        // all the same: it is what going back closes.
-        builder: (context, state, child) => session.profile == null ? child : Shell(location: state.uri.path, canGoBack: _canGoBack(context), child: child),
+        builder: (context, state, child) => Shell(location: state.uri.path, canGoBack: _canGoBack(context), child: child),
         routes: [
           GoRoute(
             path: '/',
-            pageBuilder: (_, _) => const NoTransitionPage(child: TodayPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: TodayPage())),
           ),
           GoRoute(path: '/habits', builder: (_, _) => const HabitsPage()),
           GoRoute(path: '/habits/library', builder: (_, _) => const HabitLibraryPage()),
@@ -82,12 +79,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/habits/:id', builder: (_, state) => HabitPage(state.pathParameters['id']!)),
           GoRoute(
             path: '/plan',
-            pageBuilder: (_, _) => const NoTransitionPage(child: PlanPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: PlanPage())),
           ),
           GoRoute(path: '/plan/calendar', builder: (_, _) => const CalendarPage()),
           GoRoute(
             path: '/training',
-            pageBuilder: (_, _) => const NoTransitionPage(child: TrainingPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: TrainingPage())),
           ),
           GoRoute(path: '/training/workout/:id', builder: (_, state) => WorkoutPage(state.pathParameters['id']!)),
           GoRoute(path: '/training/programs', builder: (_, _) => const ProgramsPage()),
@@ -102,7 +99,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/training/body', builder: (_, _) => const BodyPage()),
           GoRoute(
             path: '/nutrition',
-            pageBuilder: (_, _) => const NoTransitionPage(child: NutritionPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: NutritionPage())),
           ),
           GoRoute(path: '/nutrition/targets', builder: (_, _) => const TargetsPage()),
           GoRoute(path: '/nutrition/nutrients', builder: (_, _) => const NutrientsPage()),
@@ -129,27 +126,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/mind',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MindPage()),
+            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: MindPage())),
           ),
+          GoRoute(path: '/mind/sleep', builder: (_, _) => const SleepPage()),
           GoRoute(
             path: '/mind/journal/new',
             onExit: (context, _) => mayLeave(context),
             builder: (_, state) => NewJournalEntryPage(kind: state.uri.queryParameters['kind']),
           ),
           GoRoute(path: '/mind/journal/:id', onExit: (context, _) => mayLeave(context), builder: (_, state) => JournalEntryPage(state.pathParameters['id']!)),
-          GoRoute(path: '/mind/questionnaires/:id', builder: (_, state) => QuestionnairePage(state.pathParameters['id']!)),
-          GoRoute(path: '/mind/safety-plan', onExit: (context, _) => mayLeave(context), builder: (_, _) => const SafetyPlanPage()),
           GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
           GoRoute(path: '/assistant/settings', builder: (_, _) => const AssistantSettingsPage()),
           GoRoute(path: '/assistant/:id', builder: (_, state) => ConversationPage(state.pathParameters['id']!)),
           GoRoute(path: '/progress', builder: (_, _) => const ProgressPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
-          GoRoute(
-            path: '/help',
-            builder: (context, _) => session.profile == null
-                ? Doorway(back: _canGoBack(context), help: false, child: const HelpContent())
-                : const PageBody(children: [HelpContent()]),
-          ),
+          GoRoute(path: '/settings/strap', builder: (_, _) => const StrapPage()),
         ],
       ),
     ],
@@ -163,11 +154,10 @@ bool _canGoBack(BuildContext context) => _depth(GoRouter.of(context).routerDeleg
 
 int _depth(List<RouteMatchBase> matches) => matches.fold(0, (sum, match) => sum + (match is ShellRouteMatch ? _depth(match.matches) : 1));
 
-/// Who may be where: nobody logged in sees logging in, registering and the help; somebody without
-/// a profile answers the first questions first.
+/// Who may be where: somebody not logged in sees logging in and registering; somebody without a
+/// profile answers the first questions first.
 String? _whereTo(Session session, Uri uri) {
   final path = uri.path;
-  if (path == '/help') return null;
   final outside = path == '/login' || path == '/register';
   if (session.me == null) return outside ? null : '/login';
   if (session.profile == null) return path == '/onboarding' ? null : '/onboarding';

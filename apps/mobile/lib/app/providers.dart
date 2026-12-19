@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -43,9 +44,25 @@ class DeviceSettings extends Store {
   /// Whether this phone shows reminders.
   bool reminders = false;
 
+  /// Whether it shows the notification "now".
+  bool now = false;
+
+  /// Whether it reads nights from Health Connect, and the apps among them it leaves out, because
+  /// the person removed them here.
+  bool health = false;
+  Set<String> healthLeftOut = const {};
+
+  /// What measures the nights of the person, by id and the main one first, as the server last said:
+  /// without a connection it tells which night of a day counts.
+  List<String> trackers = const [];
+
   Future<void> load() async {
     theme = await _db.read('theme', (json) => ThemeMode.values.byName(json! as String)) ?? theme;
     reminders = await _db.read('reminders', (json) => json! as bool) ?? reminders;
+    now = await _db.read('now', (json) => json! as bool) ?? now;
+    health = await _db.read('health', (json) => json! as bool) ?? health;
+    healthLeftOut = await _db.read('healthLeftOut', (json) => {...(json! as List).cast<String>()}) ?? healthLeftOut;
+    trackers = await _db.read('trackers', (json) => [...(json! as List).cast<String>()]) ?? trackers;
   }
 
   Future<void> setTheme(ThemeMode mode) async {
@@ -58,5 +75,34 @@ class DeviceSettings extends Store {
     reminders = on;
     changed();
     await _db.write('reminders', on);
+  }
+
+  Future<void> setNow({required bool on}) async {
+    now = on;
+    changed();
+    await _db.write('now', on);
+  }
+
+  /// Switched off, it forgets the apps too: whoever switches it on again starts anew.
+  Future<void> setHealth({required bool on}) async {
+    health = on;
+    changed();
+    await _db.write('health', on);
+    if (on) return;
+    await setHealthLeftOut(const {});
+    await setTrackers(const []);
+  }
+
+  Future<void> setHealthLeftOut(Set<String> apps) async {
+    healthLeftOut = apps;
+    changed();
+    await _db.write('healthLeftOut', [...apps]);
+  }
+
+  Future<void> setTrackers(List<String> ids) async {
+    if (listEquals(ids, trackers)) return;
+    trackers = ids;
+    changed();
+    await _db.write('trackers', ids);
   }
 }

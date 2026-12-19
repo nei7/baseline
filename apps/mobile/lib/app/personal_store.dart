@@ -64,10 +64,13 @@ abstract class PersonalStore extends Store {
     }
   }
 
-  Future<T?> kept<T>(String key, T Function(Json json) make) async {
+  Future<T?> kept<T>(String key, T Function(Json json) make) => fromPhone(() => db.read(key, (value) => make(value! as Json)));
+
+  /// What [read] finds on the phone. null also when it cannot be read: most often the person has logged out meanwhile.
+  Future<T?> fromPhone<T>(Future<T?> Function() read) async {
     if (isGone) return null;
     try {
-      return await db.read(key, (value) => make(value! as Json));
+      return await read();
     } on Exception {
       return null;
     }

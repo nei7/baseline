@@ -5,9 +5,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/assistant/assistant_store.dart';
+import '../features/nights/nights_store.dart';
+import '../features/nights/strap_store.dart';
 import '../features/reminders/reminder_keeper.dart';
 import '../widgets/overlays.dart';
 import 'alarms.dart';
+import 'health.dart';
 import 'providers.dart';
 import 'reloading.dart';
 import 'router.dart';
@@ -29,7 +32,8 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     // Opening the app, coming back to it and hearing from the server again are the moments worth
     // trying to send what waits.
     _lifecycle = AppLifecycleListener(onResume: _comeBack, onHide: _leaveScreen);
-    unawaited(ref.read(alarmsProvider).start(openPath));
+    unawaited(ref.read(alarmsProvider).start(openPath, onTicked: _takeTicks));
+    ref.read(healthProvider).start(_syncNights);
     ref.read(apiProvider).onBackOnline = () {
       unawaited(_askWhoIsIn());
       unawaited(ref.read(outboxProvider).retryNow());
@@ -38,18 +42,42 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     ref.listenManual(userIdProvider, (before, now) {
       if (now != null) unawaited(Future(_refreshReminders));
       if (now != null) unawaited(Future(() => mounted ? ref.read(assistantProvider).loadState() : null));
-      if (before != null && now == null) unawaited(cancelReminders(ref.read(alarmsProvider)));
+      if (now != null) unawaited(Future(_visitStrap));
+      if (before != null && now == null) {
+        unawaited(cancelReminders(ref.read(alarmsProvider)));
+        unawaited(ref.read(alarmsProvider).keepNow(const []));
+        unawaited(ref.read(healthProvider).syncHourly(on: false));
+      }
     }, fireImmediately: true);
   }
 
+  /// Nothing to do for a person who is not logged in: what was ticked off goes with the notification.
+  Future<void> _takeTicks() async {
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).takeTicks();
+  }
+
+  /// Opening the app is when somebody wants to see how they slept.
+  Future<void> _visitStrap() async {
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(strapProvider).visit();
+  }
+
+  /// The app may lie behind others for days without being closed.
+  Future<void> _syncNights() async {
+    await _visitStrap();
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(nightsProvider).loadAnew();
+  }
+
   Future<void> _refreshReminders() async {
-    if (!mounted || ref.read(userIdProvider) == null || !ref.read(deviceProvider).reminders) return;
+    if (!mounted || ref.read(userIdProvider) == null) return;
+    final device = ref.read(deviceProvider);
+    if (!device.reminders && !device.now) return;
     await ref.read(reminderKeeperProvider).refresh();
   }
 
   void _leaveScreen() {
     unawaited(ref.read(timerBookProvider).handOver());
     if (ref.exists(reminderKeeperProvider)) unawaited(ref.read(reminderKeeperProvider).planNow());
+    if (ref.exists(strapProvider) && ref.read(strapProvider).visiting) unawaited(ref.read(healthProvider).syncOn());
   }
 
   Future<void> _askWhoIsIn() async {
@@ -66,6 +94,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     unawaited(_askWhoIsIn());
     unawaited(ref.read(outboxProvider).retryNow());
     unawaited(_refreshReminders());
+    unawaited(_visitStrap());
     ref.read(resumedProvider.notifier).state++;
   }
 

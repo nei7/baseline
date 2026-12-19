@@ -28,6 +28,7 @@ const outbox = useOutbox()
 const today = useTodayStore()
 const training = useTrainingStore()
 const mind = useMindStore()
+const nights = useNightsStore()
 const nutrition = useNutritionStore()
 const planner = usePlannerStore()
 const recipes = useRecipesStore()
@@ -42,6 +43,7 @@ async function leaveNothing(userId: string | undefined) {
   today.reset()
   training.reset()
   mind.reset()
+  nights.reset()
   nutrition.reset()
   planner.reset()
   recipes.reset()
@@ -125,6 +127,8 @@ const version = useRuntimeConfig().public.version
       </UCard>
 
       <RemindersCard />
+
+      <TrackersCard />
 
       <InvitesCard />
 

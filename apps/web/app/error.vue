@@ -27,22 +27,13 @@ const retry = () => reloadNuxtApp({ path: '/', force: true })
       <p class="mt-2 max-w-sm text-muted">
         {{ body }}
       </p>
-      <div class="mt-6 flex flex-wrap justify-center gap-2">
-        <UButton
-          :label="kind === 'notFound' ? t('errors.goHome') : t('common.retry')"
-          :icon="kind === 'notFound' ? 'i-lucide-house' : 'i-lucide-rotate-cw'"
-          size="lg"
-          @click="retry"
-        />
-        <UButton
-          href="/help"
-          :label="t('nav.help')"
-          icon="i-lucide-life-buoy"
-          color="neutral"
-          variant="outline"
-          size="lg"
-        />
-      </div>
+      <UButton
+        :label="kind === 'notFound' ? t('errors.goHome') : t('common.retry')"
+        :icon="kind === 'notFound' ? 'i-lucide-house' : 'i-lucide-rotate-cw'"
+        size="lg"
+        class="mt-6"
+        @click="retry"
+      />
     </div>
   </UApp>
 </template>

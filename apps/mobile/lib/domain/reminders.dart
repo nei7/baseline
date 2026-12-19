@@ -2,8 +2,6 @@
 /// server has for the browsers (isWorthIt in apps/api/src/reminders/service.ts).
 library;
 
-import 'package:timezone/timezone.dart' as tz;
-
 import '../api/schema.g.dart';
 import 'dates.dart';
 import 'planner.dart';
@@ -32,18 +30,24 @@ extension ReminderTimes on ReminderSettings {
 
 /// What the phone knows about the days a reminder may be about.
 class KnownDays {
-  const KnownDays({this.items = const [], this.program, this.trained = const {}, this.checkedIn = const {}});
+  const KnownDays({this.items = const [], this.program, this.trained = const {}, this.checkedIn = const {}, this.today});
   final List<PlannerItem> items;
   final Program? program;
+
+  /// The day it is now, with the habits. The days after it have the same ones.
+  final Today? today;
 
   /// Days with a finished workout, and days with a check-in.
   final Set<LocalDate> trained;
   final Set<LocalDate> checkedIn;
 
+  /// The workout the active plan has for a day, when none was done on it.
+  ProgramDay? workoutOn(LocalDate date) => trained.contains(date) ? null : program?.days.where((day) => day.weekdays.contains(isoWeekday(date))).firstOrNull;
+
   /// Whether there is anything to be reminded of. An empty plan or a check-in already done stays quiet.
   bool isWorthIt(ReminderKind kind, LocalDate date) => switch (kind) {
     ReminderKind.checkin => !checkedIn.contains(date),
-    ReminderKind.workout => !trained.contains(date) && (program?.days.any((day) => day.weekdays.contains(isoWeekday(date))) ?? false),
+    ReminderKind.workout => workoutOn(date) != null,
     ReminderKind.plan => dayPlan(items, date).any((found) => found.item.kind == PlannerKind.event || isOpenTask(found.item)),
   };
 }
@@ -60,13 +64,7 @@ List<DueReminder> dueReminders(ReminderSettings settings, KnownDays known, {requ
     for (final kind in ReminderKind.values)
       if (settings.timeOf(kind) case final time?)
         for (var ahead = 0; ahead <= reminderDays; ahead++)
-          if (_moment(addDays(today, ahead), time, zone) case final at when at.isAfter(now) && !at.isAfter(until))
+          if (momentOf(addDays(today, ahead), time, zone) case final at when at.isAfter(now) && !at.isAfter(until))
             if (localDateAt(at, timeZone, dayStartHour) case final date when known.isWorthIt(kind, date)) (kind: kind, date: date, at: at),
   ];
-}
-
-DateTime _moment(LocalDate date, String time, tz.Location zone) {
-  final day = toUtc(date);
-  final minutes = minutesOf(time);
-  return tz.TZDateTime(zone, day.year, day.month, day.day, minutes ~/ 60, minutes % 60).toUtc();
 }

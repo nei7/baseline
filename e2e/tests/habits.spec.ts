@@ -2,7 +2,7 @@
  * A day with habits: adding one from the library, keeping it, the check-in, a hard day, and
  * changes made without a connection. Runs after first-day.spec.ts, as the account it set up.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -23,9 +23,9 @@ test('a habit from the library shows what the research says and lands on today',
   await expect(page).toHaveURL(/\/habits\/library$/)
 
   // Every entry says how strong the evidence is and names its source.
-  const walk = page.getByRole('listitem').filter({ hasText: 'Chodzenie i bieganie' })
+  const walk = page.getByRole('listitem').filter({ hasText: 'regularne chodzenie' })
   await expect(walk.getByText('Dowody: mocne')).toBeVisible()
-  await expect(walk.getByRole('link', { name: /Noetel M\. i in\. \(2024\)/ })).toHaveAttribute('href', 'https://doi.org/10.1136/bmj-2023-075847')
+  await expect(walk.getByRole('link', { name: /Oja P\. i in\. \(2018\)/ })).toHaveAttribute('href', 'https://doi.org/10.1136/bjsports-2017-098558')
   await page.screenshot({ path: 'test-results/screens/library.png', fullPage: true })
 
   await walk.getByRole('link', { name: 'Dodaj' }).click()
@@ -53,8 +53,10 @@ test('an amount grows with taps, and reaching the minimum already keeps the day'
 
   await more.click()
   await more.click()
+  const kept = confirmed(page, 'PUT', '/logs/', '"value":20')
   await more.click()
   await expect(page.getByText('20 / 20 min')).toBeVisible()
+  await kept
 
   // The day earned its points once; the server has it after a reload.
   await page.reload()
@@ -95,6 +97,12 @@ test('the check-in takes one tap, and the details are optional', async ({ page }
   await page.getByRole('button', { name: 'Szczegóły' }).click()
   await expect(page.getByRole('radio', { name: 'Energia: 2' })).toBeChecked()
   await expect(page.getByLabel('Sen ostatniej nocy')).toHaveValue('6,5')
+
+  // Later in the day another face changes the mood and leaves the details as they were.
+  await page.reload()
+  const changed = confirmed(page, 'PUT', '/api/v1/checkins/', '"mood":3')
+  await page.getByRole('radio', { name: 'Tak sobie' }).click()
+  expect((await changed).request().postDataJSON()).toMatchObject({ mood: 3, energy: 2, sleepHours: 6.5 })
 })
 
 test('on a hard day one tap records the smallest version', async ({ page }) => {
@@ -104,6 +112,7 @@ test('on a hard day one tap records the smallest version', async ({ page }) => {
   await page.getByRole('link', { name: 'Własny nawyk' }).click()
   await page.getByLabel('Nazwa').fill('Rozciąganie')
   await page.getByLabel('Wersja minimum').fill('Trzy skłony')
+  await page.getByLabel('Przypomnij o').fill('18:30')
   await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
   await expect(page).toHaveURL(/\/$/)
 
@@ -151,6 +160,14 @@ test('a change made without a connection waits on the device and is sent when th
 test('a habit can be archived, restored and removed', async ({ page }) => {
   await logIn(page)
   await page.getByRole('link', { name: 'Nawyki' }).click()
+  // Two habits: the line between them has room on both sides, not only at the edges of the card.
+  const rows = page.getByRole('link', { name: /Codziennie/ })
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toHaveCSS('padding-top', '0px')
+  await expect(rows.first()).toHaveCSS('padding-bottom', '12px')
+  await expect(rows.last()).toHaveCSS('padding-top', '12px')
+  await expect(rows.last()).toHaveCSS('padding-bottom', '0px')
+  await page.screenshot({ path: 'test-results/screens/habits.png', fullPage: true })
   await page.getByRole('link', { name: /Rozciąganie/ }).click()
 
   await page.getByRole('button', { name: 'Archiwizuj' }).click()
@@ -162,6 +179,8 @@ test('a habit can be archived, restored and removed', async ({ page }) => {
   await page.getByRole('link', { name: 'Rozciąganie' }).click()
   await page.getByRole('button', { name: 'Przywróć' }).click()
   await expect(page.getByText('Ten nawyk jest w archiwum')).toBeHidden()
+  // The hour to be reminded at came back with it.
+  await expect(page.getByText('Codziennie · 18:30')).toBeVisible()
 
   await page.getByRole('button', { name: 'Usuń' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Usuń' }).click()

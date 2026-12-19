@@ -1,5 +1,6 @@
 /** Routes of foods, the meal diary and daily targets. No logic here. */
 import {
+  BarcodeLookupSchema,
   DiaryEntryInputSchema,
   DiaryEntrySavedSchema,
   FoodInputSchema,
@@ -36,6 +37,16 @@ export const searchFoodsRoute = createRoute({
   summary: 'Foods matching what was typed; with nothing typed, the foods logged most recently',
   request: { query: z.object({ q: z.string().max(80).default('') }) },
   responses: { 200: json(FoodListSchema, 'At most 30 foods, the likeliest first, each with its values per 100 g'), ...sessionProblems }
+})
+
+export const lookUpBarcodeRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/foods/barcode/{barcode}',
+  operationId: 'lookUpBarcode',
+  summary: "The product behind a barcode: the person's own, or what Open Food Facts says about it",
+  request: { params: z.object({ barcode: z.string().regex(/^\d{8,14}$/) }) },
+  responses: { 200: json(BarcodeLookupSchema, 'What is known; nothing is saved'), ...sessionProblems }
 })
 
 export const getFoodRoute = createRoute({

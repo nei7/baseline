@@ -1,5 +1,6 @@
 /** Foods, the meal diary and daily targets. */
 import { z } from 'zod'
+import { barcodeOf } from '../domain/barcode'
 import { REFERENCE_KEYS } from '../domain/nutrients'
 import { ACTIVITY_LEVELS, FOOD_CATEGORIES, GOALS, MEAL_SLOTS } from '../domain/nutrition'
 import { MAX_STEPS, MAX_STEP_LENGTH, MEASURE_UNITS } from '../domain/recipes'
@@ -43,6 +44,8 @@ export const FoodSchema = z
     /** A serving the person named for their own product ("kromka"), with its weight. */
     servingLabel: z.string().nullable(),
     servingG: z.number().nullable(),
+    /** On the packaging of the person's own product, to find it again by scanning. */
+    barcode: z.string().nullable(),
     custom: z.boolean(),
     /** Removed by the person: old diary entries keep their numbers, the search no longer offers it. */
     archived: z.boolean(),
@@ -68,13 +71,53 @@ export const FoodInputSchema = z
     satFatG: amount(100).nullable(),
     saltG: amount(100).nullable(),
     servingLabel: z.string().trim().min(1).max(40).nullable(),
-    servingG: z.number().min(1).max(5000).nullable()
+    servingG: z.number().min(1).max(5000).nullable(),
+    /** 8 or 13 digits. Left out, it stays as it is: an app from before barcodes must not erase it. */
+    barcode: z.string().regex(/^(\d{8}|\d{13})$/).refine((code) => barcodeOf(code) === code, 'Not a barcode: the check digit is wrong').nullable().optional()
   })
   // A hundred grams cannot hold more than a hundred grams; a little room for rounding on labels.
   .refine((food) => food.proteinG + food.fatG + food.carbsG <= 101, { path: ['carbsG'], message: 'Protein, fat and carbohydrate add up to more than 100 g' })
   .refine((food) => (food.servingLabel === null) === (food.servingG === null), { path: ['servingG'], message: 'A serving needs both a name and a weight' })
   .meta({ id: 'FoodInput' })
 export type FoodInput = z.infer<typeof FoodInputSchema>
+
+/**
+ * What Open Food Facts knows about a product, per 100 g: a beginning for the person's own one, to
+ * be compared with the label. Volunteers type it in, so anything may be missing.
+ */
+export const BarcodeProductSchema = z
+  .object({
+    name: z.string().nullable(),
+    brand: z.string().nullable(),
+    kcal: z.number().nullable(),
+    proteinG: z.number().nullable(),
+    fatG: z.number().nullable(),
+    carbsG: z.number().nullable(),
+    fiberG: z.number().nullable(),
+    sugarsG: z.number().nullable(),
+    satFatG: z.number().nullable(),
+    saltG: z.number().nullable(),
+    servingG: z.number().nullable()
+  })
+  .meta({ id: 'BarcodeProduct' })
+export type BarcodeProduct = z.infer<typeof BarcodeProductSchema>
+
+/**
+ * own: the person has this product already. found: Open Food Facts knows it. unknown: it does not.
+ * unavailable: it did not answer. disabled: this server does not ask it.
+ */
+export const BARCODE_OUTCOMES = ['own', 'found', 'unknown', 'unavailable', 'disabled'] as const
+
+export const BarcodeLookupSchema = z
+  .object({
+    /** In the form it is kept in: pass it on when saving the product. */
+    barcode: z.string(),
+    outcome: z.enum(BARCODE_OUTCOMES),
+    food: orNull(FoodSchema),
+    product: orNull(BarcodeProductSchema)
+  })
+  .meta({ id: 'BarcodeLookup' })
+export type BarcodeLookup = z.infer<typeof BarcodeLookupSchema>
 
 // ---- the meal diary ---------------------------------------------------------------------------
 

@@ -41,6 +41,132 @@
     "deniedBody": "Możesz to zmienić w ustawieniach telefonu, w powiadomieniach aplikacji Baseline.",
     "onPhone": "Planuje je sam telefon. Zmiany z przeglądarki uwzględni, gdy otworzysz tu aplikację, a po tygodniu bez otwierania przypomnienia milkną."
   },
+  "now": {
+    "title": "Teraz",
+    "card": "Powiadomienie „Teraz”",
+    "lead": "Ciche powiadomienie, które przez cały dzień pokazuje, co jest teraz, co potem i co zostało do odhaczenia.",
+    "here": "Pokazuj na tym telefonie",
+    "names": "Widać w nim nazwy Twoich zadań i nawyków. Na zablokowanym ekranie Android je ukrywa, jeśli masz to włączone w ustawieniach telefonu.",
+    "onPhone": "Zmiany z przeglądarki uwzględni, gdy otworzysz tu aplikację.",
+    "current": "Teraz: {name}",
+    "next": "Potem, {time}: {name}",
+    "open": "Do odhaczenia dziś: {n}",
+    "workout": "Trening: {name}",
+    "done": "Zrobione",
+    "locked": "Odblokuj telefon, żeby zobaczyć, co teraz."
+  },
+  "strap": {
+    "card": "Opaska WHOOP 5.0",
+    "lead": "Baseline łączy się z nią sam, przez Bluetooth. Pobiera tętno i ruch, liczy z nich noc i wysyła ją tylko na Twój serwer.",
+    "unavailable": "Ten telefon tego nie potrafi. Potrzebny jest Bluetooth i Android 12 lub nowszy.",
+    "connect": "Połącz opaskę",
+    "before": "Zanim zaczniesz",
+    "steps": {
+      "free": "Zamknij aplikację WHOOP i odbierz jej w ustawieniach telefonu uprawnienie „Urządzenia w pobliżu”. Opaska ma rozmawiać tylko z jedną aplikacją.",
+      "blue": "Stukaj palcem w opaskę, aż dioda zacznie migać na niebiesko. Jeśli opaska jest już sparowana z tym telefonem, pomiń ten krok.",
+      "near": "Trzymaj ją blisko telefonu i wybierz „Szukaj opaski”. Android zapyta o zgodę."
+    },
+    "once": "Opaska oddaje dane tylko raz",
+    "onceBody": "Tego, co pobierze Baseline, nie zobaczysz już w aplikacji WHOOP. Nocy, które tam trafiły wcześniej, nie będzie tutaj.",
+    "firmware": "Z oprogramowaniem 50.43 lub nowszym opaska może nie oddawać danych innym aplikacjom. Użytkownicy piszą, że potrzebuje wtedy zgody od WHOOP. Wgrywa ją aplikacja WHOOP, przy aktywnym abonamencie, na około 45 dni.",
+    "look": "Szukaj opaski",
+    "looking": "Szukam opaski",
+    "choose": "Połącz",
+    "chooseLabel": "Połącz: {name}",
+    "connecting": "Łączę się z opaską",
+    "mayAsk": "Jeśli Android zapyta o parowanie, zgódź się.",
+    "fetching": "Pobieram dane z opaski. Są już do: {when}",
+    "today": "Pobieram noc z opaski",
+    "battery": "Bateria {n}%",
+    "visited": "pobrano {when}",
+    "never": "jeszcze nic nie pobrano",
+    "more": "Reszta danych czeka w opasce. Baseline pobierze ją następnym razem.",
+    "first": "Pierwsza noc pojawi się, gdy opaska zapisze ją całą, od zaśnięcia do przebudzenia.",
+    "byItself": "Nowe dane pobierają się same: gdy otworzysz Baseline i mniej więcej co godzinę w tle.",
+    "now": "Pobierz teraz",
+    "leave": {
+      "open": "Odłącz",
+      "title": "Odłączyć opaskę?",
+      "body": "Baseline przestanie się z nią łączyć i skasuje to, co ma z niej na telefonie. Noce, które są już na serwerze, zostaną.",
+      "submit": "Odłącz",
+      "done": "Odłączono"
+    },
+    "removeHere": "Znikną też wszystkie noce z tej opaski, a Baseline przestanie się z nią łączyć.",
+    "settings": {
+      "app": "Ustawienia aplikacji",
+      "bluetooth": "Ustawienia Bluetooth"
+    },
+    "troubles": {
+      "denied": {
+        "title": "Android nie pozwala używać Bluetooth",
+        "body": "Włącz „Urządzenia w pobliżu” w uprawnieniach aplikacji Baseline."
+      },
+      "off": {
+        "title": "Bluetooth jest wyłączony",
+        "body": "Włącz go i spróbuj ponownie."
+      },
+      "away": {
+        "title": "Nie widać opaski",
+        "body": "Sprawdź, czy jest blisko i czy nie jest rozładowana. Połączona z innym telefonem też się nie odezwie."
+      },
+      "refused": {
+        "title": "Opaska odmówiła połączenia",
+        "body": "Stukaj w nią, aż dioda zacznie migać na niebiesko, i spróbuj ponownie. Jeśli to nie pomoże, usuń ją w ustawieniach Bluetooth telefonu i spróbuj jeszcze raz."
+      },
+      "foreign": {
+        "title": "To nie jest WHOOP 5.0",
+        "body": "Przez Bluetooth Baseline czyta tylko WHOOP 5.0 i WHOOP MG."
+      },
+      "lost": {
+        "title": "Połączenie z opaską się urwało",
+        "body": "To, co przyszło, jest zapisane. Reszta czeka w opasce."
+      },
+      "silent": {
+        "title": "Opaska nie odpowiada",
+        "body": "Zamknij aplikację WHOOP, jeśli jest na tym telefonie, i spróbuj ponownie."
+      },
+      "locked": {
+        "title": "Opaska nie oddaje danych",
+        "body": "Odpowiada, ale nie oddaje tego, co zapisała. Jej oprogramowanie to {firmware}. Od wersji 50.43 może potrzebować zgody od WHOOP. Wgrywa ją aplikacja WHOOP, przy aktywnym abonamencie: połącz z nią opaskę na chwilę i spróbuj ponownie."
+      },
+      "unreadable": {
+        "title": "Opaska zapisuje dane w nowy sposób",
+        "body": "Ta wersja Baseline go nie zna, więc niczego nie pobrała. Dane dalej są w opasce."
+      }
+    }
+  },
+  "health": {
+    "card": "Noce z innych opasek",
+    "lead": "Aplikacje opasek i zegarków zapisują sen, tętno spoczynkowe, HRV i oddechy w Health Connect, czyli w jednym miejscu w Androidzie. Baseline może je stamtąd czytać.",
+    "here": "Czytaj na tym telefonie",
+    "privacy": "Baseline niczego tam nie zapisuje. Noce wysyła tylko na Twój serwer, także w tle, jeśli na to pozwolisz.",
+    "howTo": "Najpierw włącz zapisywanie do Health Connect w aplikacji opaski lub zegarka. Urządzenie, którego aplikacja tego nie potrafi, podłączysz w przeglądarce: Ustawienia, „Opaski i zegarki”. Tam też wczytasz noce z kopii danych WHOOP.",
+    "unavailable": "Ten telefon tego nie potrafi. Potrzebny jest Android 14 lub nowszy.",
+    "none": "Nie ma tam jeszcze żadnej nocy z ostatnich {n} dni.",
+    "closed": {
+      "on": "Nowe noce pobierają się same, mniej więcej co godzinę, także gdy Baseline jest zamknięty.",
+      "off": "Nowe noce pobierają się tylko, gdy otworzysz Baseline",
+      "never": "Nowe noce pobierają się, gdy otworzysz Baseline. Ten telefon nie pozwala czytać ich w tle.",
+      "allow": "Pobieraj też w tle",
+      "denied": "Android nie pozwala czytać nocy w tle"
+    },
+    "removeHere": "Znikną też wszystkie noce z tej aplikacji, a ten telefon przestanie je czytać.",
+    "denied": "Android nie pozwala czytać snu",
+    "deniedBody": "Możesz to zmienić w Health Connect, w uprawnieniach aplikacji Baseline.",
+    "settings": "Otwórz",
+    "unreadable": "Nie udało się odczytać nocy z tego telefonu"
+  },
+  "nights": {
+    "emptyBody": "Połącz opaskę WHOOP 5.0 albo włącz czytanie nocy z innych opasek. Jedno i drugie jest w ustawieniach.",
+    "period": "Z jakiego czasu",
+    "downloaded": "Noce zapisane"
+  },
+  "trackers": {
+    "unsent": "Nie wszystkie noce dotarły na serwer",
+    "remove": {
+      "leadPhone": "Znikną też wszystkie noce z tego urządzenia. Jeśli czyta je inny telefon, wyśle je ponownie."
+    }
+  },
   "unsaved": {
     "title": "Wyjść bez zapisywania?",
     "body": "To, co tu jest wpisane, zniknie.",
@@ -49,5 +175,36 @@
   "alarms": {
     "timers": "Minutniki",
     "reminders": "Przypomnienia"
+  },
+  "scan": {
+    "open": "Zeskanuj kod kreskowy",
+    "title": "Skanowanie kodu",
+    "lead": "Skieruj aparat na kod kreskowy na opakowaniu.",
+    "again": "Skanuj ponownie",
+    "light": "Doświetl",
+    "lightOff": "Wyłącz światło",
+    "looking": "Szukam produktu",
+    "type": "Albo wpisz cyfry spod kodu",
+    "find": "Szukaj",
+    "invalid": "To nie jest poprawny kod. Przepisz wszystkie cyfry spod kresek.",
+    "denied": "Aplikacja nie ma dostępu do aparatu",
+    "deniedBody": "Możesz go włączyć w ustawieniach telefonu albo wpisać cyfry spod kodu.",
+    "settings": "Ustawienia telefonu",
+    "failed": "Aparat się nie uruchomił",
+    "failedBody": "Może używa go teraz inna aplikacja. Spróbuj ponownie albo wpisz cyfry spod kodu.",
+    "offline": "Bez połączenia skaner zna tylko ostatnio jedzone produkty",
+    "fromLabel": "Przepisz z etykiety",
+    "outcomes": {
+      "unknown": "Tego produktu nie ma w Open Food Facts",
+      "unknownBody": "Przepisz wartości z etykiety. Następnym razem skaner od razu znajdzie ten produkt.",
+      "unavailable": "Open Food Facts teraz nie odpowiada",
+      "unavailableBody": "Spróbuj za chwilę albo przepisz wartości z etykiety.",
+      "disabled": "Ten serwer nie szuka produktów w Open Food Facts",
+      "disabledBody": "Może to włączyć osoba, która prowadzi serwer. Przepisz wartości z etykiety, a następnym razem skaner znajdzie ten produkt."
+    },
+    "check": "Sprawdź produkt",
+    "checkLead": "Te wartości wpisują wolontariusze i bywają w nich błędy. Porównaj je z etykietą i popraw, jeśli trzeba.",
+    "serving": "porcja",
+    "kept": "Kod kreskowy: {barcode}. Następnym razem skaner od razu znajdzie ten produkt."
   }
 }

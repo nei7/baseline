@@ -41,7 +41,7 @@ export function isDueOn(schedule: HabitSchedule, date: LocalDate): boolean {
 export interface DayFacts {
   /** Workouts finished with at least one set done. */
   workouts: number
-  /** Sleep reported in the check-in of the day. */
+  /** Sleep reported in the check-in of the day; without it, the night measured by a strap. */
   sleepHours: number | null
   /** The kinds of the journal entries written that day. */
   journalKinds: readonly string[]

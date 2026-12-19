@@ -55,7 +55,7 @@ export const getPlannerLayersRoute = createRoute({
   method: 'get',
   path: '/api/v1/planner/layers',
   operationId: 'getPlannerLayers',
-  summary: 'What training and the questionnaires put on the days between two days',
+  summary: 'What training puts on the days between two days',
   request: {
     query: z.object({
       from: LocalDateSchema,
@@ -64,5 +64,5 @@ export const getPlannerLayersRoute = createRoute({
       date: LocalDateSchema
     })
   },
-  responses: { 200: json(PlannerLayersSchema, 'Workouts done and planned, and questionnaires that come round again'), ...sessionProblems }
+  responses: { 200: json(PlannerLayersSchema, 'Workouts done and planned'), ...sessionProblems }
 })

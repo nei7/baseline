@@ -4,7 +4,7 @@ import type { DayMarks } from '~/components/MonthGrid.vue'
 
 /**
  * A month of the plan. The grid shows which days have something; the day chosen is listed under
- * it with everything on it: tasks and events, and what training and the questionnaires put there.
+ * it with everything on it: tasks and events, and what training puts there.
  */
 const { t, d } = useI18n()
 const store = usePlannerStore()
@@ -44,19 +44,17 @@ const marks = computed(() => {
   const days = new Map<LocalDate, DayMarks>()
   const at = (date: LocalDate) => {
     let day = days.get(date)
-    if (!day) days.set(date, (day = { plan: 0, workout: false, questionnaire: false }))
+    if (!day) days.set(date, (day = { plan: 0, workout: false }))
     return day
   }
   for (const [date, occurrences] of plan.value) at(date).plan = occurrences.length
   for (const workout of store.layers.workouts) at(workout.date).workout = true
-  for (const questionnaire of store.layers.questionnaires) at(questionnaire.date).questionnaire = true
   return days
 })
 
 const dayItems = computed(() => plan.value.get(selected.value) ?? [])
 const dayWorkouts = computed(() => store.layers.workouts.filter(workout => workout.date === selected.value))
-const dayQuestionnaires = computed(() => store.layers.questionnaires.filter(questionnaire => questionnaire.date === selected.value))
-const nothing = computed(() => dayItems.value.length === 0 && dayWorkouts.value.length === 0 && dayQuestionnaires.value.length === 0)
+const nothing = computed(() => dayItems.value.length === 0 && dayWorkouts.value.length === 0)
 
 function show(date: LocalDate) {
   selected.value = date
@@ -158,7 +156,7 @@ function addQuick() {
             :item="occurrence.item"
             :date="occurrence.date"
           />
-          <!-- What other parts of the app put on the day. Each is changed where it lives. -->
+          <!-- What training puts on the day. It is changed where it lives. -->
           <li
             v-for="workout in dayWorkouts"
             :key="`workout-${workout.workoutId ?? workout.name}`"
@@ -176,30 +174,6 @@ function addQuick() {
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-highlighted">{{ workout.name }}</span>
                 <span class="block text-sm text-muted">{{ workout.done ? t('plan.calendar.workoutDone') : t('plan.calendar.workoutPlanned') }}</span>
-              </span>
-              <UIcon
-                name="i-lucide-chevron-right"
-                class="size-5 shrink-0 text-dimmed"
-              />
-            </NuxtLink>
-          </li>
-          <li
-            v-for="questionnaire in dayQuestionnaires"
-            :key="`questionnaire-${questionnaire.questionnaire}`"
-          >
-            <NuxtLink
-              :to="`/mind/questionnaires/${questionnaire.questionnaire}`"
-              class="flex items-center gap-3 py-2.5 focus-visible:outline-3 focus-visible:outline-primary/40"
-            >
-              <span class="flex size-11 shrink-0 items-center justify-center text-muted">
-                <UIcon
-                  name="i-lucide-clipboard-list"
-                  class="size-5"
-                />
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium text-highlighted">{{ t(`questionnaires.names.${questionnaire.questionnaire}`) }}</span>
-                <span class="block text-sm text-muted">{{ t('plan.calendar.questionnaireDue') }}</span>
               </span>
               <UIcon
                 name="i-lucide-chevron-right"

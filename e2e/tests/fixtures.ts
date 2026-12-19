@@ -8,7 +8,7 @@
  * And no screen does anything its own security policy forbids: the browser would leave that part
  * out without a word to the person.
  */
-import { test as base, expect } from '@playwright/test'
+import { type Page, test as base, expect } from '@playwright/test'
 
 export const test = base.extend<{ breaksPolicyOnPurpose: boolean, ownAddressOnly: void }>({
   breaksPolicyOnPurpose: [false, { option: true }],
@@ -32,6 +32,17 @@ export const test = base.extend<{ breaksPolicyOnPurpose: boolean, ownAddressOnly
     { auto: true }
   ]
 })
+
+/**
+ * The server's answer to one change. Start waiting before the click that makes the change and
+ * await it before a reload: a change is on the screen at once, a moment before it is stored, and a
+ * reload in that moment would lose it. No person is that quick, but a test is.
+ */
+export const confirmed = (page: Page, method: 'PUT' | 'DELETE', path: string, body = '') =>
+  page.waitForResponse(response => response.ok()
+    && response.request().method() === method
+    && response.url().includes(path)
+    && (response.request().postData() ?? '').includes(body))
 
 export { expect }
 export type { Page } from '@playwright/test'

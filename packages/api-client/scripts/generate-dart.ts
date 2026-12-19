@@ -71,11 +71,10 @@ const ENUM_NAMES: Record<string, string> = {
   'double|linear|none': 'ProgressionType',
   'weight|e1rm|volume|reps': 'RecordKind',
   'weight|waist|hips|chest|thigh|arm': 'MeasurementMetric',
-  'phq9|gad7': 'QuestionnaireId',
-  'minimal|mild|moderate|moderately_severe|severe': 'Severity',
   'usda_foundation|usda_sr|custom|recipe': 'FoodSource',
   'vegetables|fruits|dairy_eggs|poultry|beef|pork|lamb_game|sausages|fish|legumes|nuts_seeds|grains|baked|fats_oils|sweets|snacks|beverages|soups_sauces|spices|meals': 'FoodCategory',
   'breakfast|lunch|dinner|snack': 'MealSlot',
+  'own|found|unknown|unavailable|disabled': 'BarcodeOutcome',
   'food|quick': 'DiaryEntryKind',
   'sedentary|light|moderate|high|very_high': 'ActivityLevel',
   'lose|maintain|gain': 'WeightAim',
@@ -101,20 +100,19 @@ const OBJECT_NAMES: Record<string, string> = {
   'Achievement.tiers[]': 'AchievementTier',
   'PushSubscription.keys': 'PushKeys',
   'TrainingWeek.muscles[]': 'MuscleSets',
-  'SafetyPlan.supporters[]': 'SafetyPlanContact',
   'NutrientReport.nutrients[]': 'NutrientLine',
   'NutrientReport.nutrients[].from[]': 'NutrientFrom',
   'NutrientReport.nutrients[].richIn[]': 'NutrientRichIn',
   'RecipeInput.ingredients[]': 'RecipeIngredientInput',
   'PlannerLayers.workouts[]': 'PlannedWorkout',
-  'PlannerLayers.questionnaires[]': 'PlannedQuestionnaire',
   'PeriodFacts.habits': 'HabitFacts',
   'PeriodFacts.tasks': 'TaskFacts',
   'PeriodFacts.training': 'TrainingFacts',
   'PeriodFacts.weight': 'WeightFacts',
   'PeriodFacts.nutrition': 'NutritionFacts',
   'PeriodFacts.mood': 'MoodFacts',
-  'PeriodFacts.journal': 'JournalFacts'
+  'PeriodFacts.journal': 'JournalFacts',
+  'NightsInput.complete': 'DaySpan'
 }
 
 /** Unions written in place. */

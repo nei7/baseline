@@ -34,7 +34,7 @@ class HabitsPage extends ConsumerWidget {
     );
     Widget row(Habit habit, {bool archived = false}) => LinkRow(
       title: habit.name,
-      subtitle: archived ? null : [scheduleLabel(habit.schedule), ?habit.cue].join(' · '),
+      subtitle: archived ? null : [scheduleLabel(habit.schedule), ?habit.time, ?habit.cue].join(' · '),
       leading: archived ? null : Dot(context.colors.area(habit.area)),
       onTap: () => context.push('/habits/${habit.id}'),
     );
@@ -227,6 +227,7 @@ class _HabitPageState extends ConsumerState<HabitPage> {
         schedule: habit.schedule,
         templateId: habit.templateId,
         auto: habit.auto,
+        time: habit.time,
         archived: archived,
         position: null,
         effectiveFrom: from,
@@ -262,7 +263,7 @@ class _HabitPageState extends ConsumerState<HabitPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Semantics(header: true, child: Text(habit.name, style: context.title)),
-          Text([scheduleLabel(habit.schedule), ?habit.cue].join(' · '), style: context.smallMuted),
+          Text([scheduleLabel(habit.schedule), ?habit.time, ?habit.cue].join(' · '), style: context.smallMuted),
         ],
       ),
       if (habit.archivedAt != null) Notice(t('habits.archivedNote'), icon: LucideIcons.archive),

@@ -26,5 +26,8 @@ export const REMINDER_TEXTS: Record<ReminderKind, ReminderText> = {
   checkin: { title: { pl: 'Jak minął dzień?' }, body: { pl: 'Jedno dotknięcie wystarczy.' }, url: '/' }
 }
 
+/** Under every reminder sent by e-mail, before the address of the settings. */
+export const MAIL_FOOTER: Localised = { pl: 'Ten mail przychodzi, bo w Baseline są włączone przypomnienia na maila. Wyłączysz je w Ustawieniach:' }
+
 /** Sent by hand from the settings, to see that it works. */
 export const TEST_TEXT: ReminderText = { title: { pl: 'Powiadomienia działają' }, body: { pl: 'Tak będą wyglądać przypomnienia.' }, url: '/settings' }

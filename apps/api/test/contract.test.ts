@@ -59,6 +59,11 @@ describe('openapi document', () => {
 })
 
 describe('sessions', () => {
+  it('lets only the sending of nights in with the key of a tracker', () => {
+    const byKey = endpoints.filter((endpoint) => endpoint.route.security?.some((scheme) => 'trackerKey' in scheme)).map(endpointId)
+    expect(byKey).toEqual(['syncNights'])
+  })
+
   it('keeps every route under /api/v1 behind a session, except the ones listed here', () => {
     const open = endpoints.filter((endpoint) => endpoint.route.path.startsWith('/api/v1/') && !needsSession(endpoint)).map(endpointId)
     // Adding a route to this list is a decision: it will answer anybody on the internet.

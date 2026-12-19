@@ -358,29 +358,6 @@ enum MeasurementMetric implements Wire {
   static MeasurementMetric of(Object? value) => _enumOf(values, value, 'MeasurementMetric');
 }
 
-enum QuestionnaireId implements Wire {
-  phq9('phq9'),
-  gad7('gad7');
-
-  const QuestionnaireId(this.wire);
-  @override
-  final String wire;
-  static QuestionnaireId of(Object? value) => _enumOf(values, value, 'QuestionnaireId');
-}
-
-enum Severity implements Wire {
-  minimal('minimal'),
-  mild('mild'),
-  moderate('moderate'),
-  moderatelySevere('moderately_severe'),
-  severe('severe');
-
-  const Severity(this.wire);
-  @override
-  final String wire;
-  static Severity of(Object? value) => _enumOf(values, value, 'Severity');
-}
-
 enum FoodSource implements Wire {
   usdaFoundation('usda_foundation'),
   usdaSr('usda_sr'),
@@ -419,6 +396,19 @@ enum FoodCategory implements Wire {
   @override
   final String wire;
   static FoodCategory of(Object? value) => _enumOf(values, value, 'FoodCategory');
+}
+
+enum BarcodeOutcome implements Wire {
+  own('own'),
+  found('found'),
+  unknown('unknown'),
+  unavailable('unavailable'),
+  disabled('disabled');
+
+  const BarcodeOutcome(this.wire);
+  @override
+  final String wire;
+  static BarcodeOutcome of(Object? value) => _enumOf(values, value, 'BarcodeOutcome');
 }
 
 enum MealSlot implements Wire {
@@ -964,13 +954,14 @@ final class GoalInput {
 }
 
 final class Reminders {
-  const Reminders({required this.publicKey, required this.settings, required this.devices});
-  factory Reminders.fromJson(Json json) => Reminders(publicKey: json['publicKey'] == null ? null : json['publicKey'] as String, settings: ReminderSettings.fromJson(json['settings'] as Json), devices: (json['devices'] as num).toInt());
+  const Reminders({required this.publicKey, required this.settings, required this.devices, required this.mail});
+  factory Reminders.fromJson(Json json) => Reminders(publicKey: json['publicKey'] == null ? null : json['publicKey'] as String, settings: ReminderSettings.fromJson(json['settings'] as Json), devices: (json['devices'] as num).toInt(), mail: json['mail'] == null ? null : ReminderMail.fromJson(json['mail'] as Json));
   final String? publicKey;
   final ReminderSettings settings;
   final int devices;
-  Json toJson() => {'publicKey': publicKey, 'settings': settings.toJson(), 'devices': devices};
-  Reminders copyWith({Object? publicKey = _keep, ReminderSettings? settings, int? devices}) => Reminders(publicKey: identical(publicKey, _keep) ? this.publicKey : publicKey as String?, settings: settings ?? this.settings, devices: devices ?? this.devices);
+  final ReminderMail? mail;
+  Json toJson() => {'publicKey': publicKey, 'settings': settings.toJson(), 'devices': devices, 'mail': mail == null ? null : mail!.toJson()};
+  Reminders copyWith({Object? publicKey = _keep, ReminderSettings? settings, int? devices, Object? mail = _keep}) => Reminders(publicKey: identical(publicKey, _keep) ? this.publicKey : publicKey as String?, settings: settings ?? this.settings, devices: devices ?? this.devices, mail: identical(mail, _keep) ? this.mail : mail as ReminderMail?);
 }
 
 final class ReminderSettings {
@@ -981,6 +972,15 @@ final class ReminderSettings {
   final String? checkin;
   Json toJson() => {'plan': plan, 'workout': workout, 'checkin': checkin};
   ReminderSettings copyWith({Object? plan = _keep, Object? workout = _keep, Object? checkin = _keep}) => ReminderSettings(plan: identical(plan, _keep) ? this.plan : plan as String?, workout: identical(workout, _keep) ? this.workout : workout as String?, checkin: identical(checkin, _keep) ? this.checkin : checkin as String?);
+}
+
+final class ReminderMail {
+  const ReminderMail({required this.address, required this.on});
+  factory ReminderMail.fromJson(Json json) => ReminderMail(address: json['address'] as String, on: json['on'] as bool);
+  final String address;
+  final bool on;
+  Json toJson() => {'address': address, 'on': on};
+  ReminderMail copyWith({String? address, bool? on}) => ReminderMail(address: address ?? this.address, on: on ?? this.on);
 }
 
 final class PushSubscription {
@@ -1009,6 +1009,14 @@ final class SentNotifications {
   SentNotifications copyWith({int? sent}) => SentNotifications(sent: sent ?? this.sent);
 }
 
+final class ReminderMailInput {
+  const ReminderMailInput({required this.on});
+  factory ReminderMailInput.fromJson(Json json) => ReminderMailInput(on: json['on'] as bool);
+  final bool on;
+  Json toJson() => {'on': on};
+  ReminderMailInput copyWith({bool? on}) => ReminderMailInput(on: on ?? this.on);
+}
+
 final class Today {
   const Today({required this.date, required this.mode, required this.habits, required this.checkin, required this.progress});
   factory Today.fromJson(Json json) => Today(date: json['date'] as String, mode: DayMode.of(json['mode']), habits: [for (final item in json['habits'] as List) TodayHabit.fromJson(item as Json)], checkin: json['checkin'] == null ? null : Checkin.fromJson(json['checkin'] as Json), progress: Progress.fromJson(json['progress'] as Json));
@@ -1033,8 +1041,8 @@ final class TodayHabit {
 }
 
 final class Habit {
-  const Habit({required this.id, required this.name, required this.kind, required this.area, required this.unit, required this.target, required this.minimalTarget, required this.cue, required this.minimalLabel, required this.schedule, required this.templateId, required this.auto, required this.startDate, required this.position, required this.archivedAt, required this.createdAt});
-  factory Habit.fromJson(Json json) => Habit(id: json['id'] as String, name: json['name'] as String, kind: HabitKind.of(json['kind']), area: Area.of(json['area']), unit: json['unit'] == null ? null : json['unit'] as String, target: json['target'] == null ? null : (json['target'] as num).toDouble(), minimalTarget: json['minimalTarget'] == null ? null : (json['minimalTarget'] as num).toDouble(), cue: json['cue'] == null ? null : json['cue'] as String, minimalLabel: json['minimalLabel'] == null ? null : json['minimalLabel'] as String, schedule: HabitSchedule.fromJson(json['schedule'] as Json), templateId: json['templateId'] == null ? null : json['templateId'] as String, auto: json['auto'] == null ? null : HabitAuto.fromJson(json['auto'] as Json), startDate: json['startDate'] as String, position: (json['position'] as num).toInt(), archivedAt: json['archivedAt'] == null ? null : json['archivedAt'] as String, createdAt: json['createdAt'] as String);
+  const Habit({required this.id, required this.name, required this.kind, required this.area, required this.unit, required this.target, required this.minimalTarget, required this.cue, required this.minimalLabel, required this.schedule, required this.templateId, required this.auto, required this.time, required this.startDate, required this.position, required this.archivedAt, required this.createdAt});
+  factory Habit.fromJson(Json json) => Habit(id: json['id'] as String, name: json['name'] as String, kind: HabitKind.of(json['kind']), area: Area.of(json['area']), unit: json['unit'] == null ? null : json['unit'] as String, target: json['target'] == null ? null : (json['target'] as num).toDouble(), minimalTarget: json['minimalTarget'] == null ? null : (json['minimalTarget'] as num).toDouble(), cue: json['cue'] == null ? null : json['cue'] as String, minimalLabel: json['minimalLabel'] == null ? null : json['minimalLabel'] as String, schedule: HabitSchedule.fromJson(json['schedule'] as Json), templateId: json['templateId'] == null ? null : json['templateId'] as String, auto: json['auto'] == null ? null : HabitAuto.fromJson(json['auto'] as Json), time: json['time'] == null ? null : json['time'] as String, startDate: json['startDate'] as String, position: (json['position'] as num).toInt(), archivedAt: json['archivedAt'] == null ? null : json['archivedAt'] as String, createdAt: json['createdAt'] as String);
   final String id;
   final String name;
   final HabitKind kind;
@@ -1047,12 +1055,13 @@ final class Habit {
   final HabitSchedule schedule;
   final String? templateId;
   final HabitAuto? auto;
+  final String? time;
   final String startDate;
   final int position;
   final String? archivedAt;
   final String createdAt;
-  Json toJson() => {'id': id, 'name': name, 'kind': kind.wire, 'area': area.wire, 'unit': unit, 'target': target == null ? null : _number(target!), 'minimalTarget': minimalTarget == null ? null : _number(minimalTarget!), 'cue': cue, 'minimalLabel': minimalLabel, 'schedule': schedule.toJson(), 'templateId': templateId, 'auto': auto == null ? null : auto!.toJson(), 'startDate': startDate, 'position': position, 'archivedAt': archivedAt, 'createdAt': createdAt};
-  Habit copyWith({String? id, String? name, HabitKind? kind, Area? area, Object? unit = _keep, Object? target = _keep, Object? minimalTarget = _keep, Object? cue = _keep, Object? minimalLabel = _keep, HabitSchedule? schedule, Object? templateId = _keep, Object? auto = _keep, String? startDate, int? position, Object? archivedAt = _keep, String? createdAt}) => Habit(id: id ?? this.id, name: name ?? this.name, kind: kind ?? this.kind, area: area ?? this.area, unit: identical(unit, _keep) ? this.unit : unit as String?, target: identical(target, _keep) ? this.target : (target as num?)?.toDouble(), minimalTarget: identical(minimalTarget, _keep) ? this.minimalTarget : (minimalTarget as num?)?.toDouble(), cue: identical(cue, _keep) ? this.cue : cue as String?, minimalLabel: identical(minimalLabel, _keep) ? this.minimalLabel : minimalLabel as String?, schedule: schedule ?? this.schedule, templateId: identical(templateId, _keep) ? this.templateId : templateId as String?, auto: identical(auto, _keep) ? this.auto : auto as HabitAuto?, startDate: startDate ?? this.startDate, position: position ?? this.position, archivedAt: identical(archivedAt, _keep) ? this.archivedAt : archivedAt as String?, createdAt: createdAt ?? this.createdAt);
+  Json toJson() => {'id': id, 'name': name, 'kind': kind.wire, 'area': area.wire, 'unit': unit, 'target': target == null ? null : _number(target!), 'minimalTarget': minimalTarget == null ? null : _number(minimalTarget!), 'cue': cue, 'minimalLabel': minimalLabel, 'schedule': schedule.toJson(), 'templateId': templateId, 'auto': auto == null ? null : auto!.toJson(), 'time': time, 'startDate': startDate, 'position': position, 'archivedAt': archivedAt, 'createdAt': createdAt};
+  Habit copyWith({String? id, String? name, HabitKind? kind, Area? area, Object? unit = _keep, Object? target = _keep, Object? minimalTarget = _keep, Object? cue = _keep, Object? minimalLabel = _keep, HabitSchedule? schedule, Object? templateId = _keep, Object? auto = _keep, Object? time = _keep, String? startDate, int? position, Object? archivedAt = _keep, String? createdAt}) => Habit(id: id ?? this.id, name: name ?? this.name, kind: kind ?? this.kind, area: area ?? this.area, unit: identical(unit, _keep) ? this.unit : unit as String?, target: identical(target, _keep) ? this.target : (target as num?)?.toDouble(), minimalTarget: identical(minimalTarget, _keep) ? this.minimalTarget : (minimalTarget as num?)?.toDouble(), cue: identical(cue, _keep) ? this.cue : cue as String?, minimalLabel: identical(minimalLabel, _keep) ? this.minimalLabel : minimalLabel as String?, schedule: schedule ?? this.schedule, templateId: identical(templateId, _keep) ? this.templateId : templateId as String?, auto: identical(auto, _keep) ? this.auto : auto as HabitAuto?, time: identical(time, _keep) ? this.time : time as String?, startDate: startDate ?? this.startDate, position: position ?? this.position, archivedAt: identical(archivedAt, _keep) ? this.archivedAt : archivedAt as String?, createdAt: createdAt ?? this.createdAt);
 }
 
 final class HabitAutoWorkout extends HabitAuto {
@@ -1205,8 +1214,8 @@ final class HabitList {
 }
 
 final class HabitInput {
-  const HabitInput({required this.name, required this.kind, required this.area, required this.unit, required this.target, required this.minimalTarget, required this.cue, required this.minimalLabel, required this.schedule, required this.templateId, this.auto, this.archived, this.position, required this.effectiveFrom});
-  factory HabitInput.fromJson(Json json) => HabitInput(name: json['name'] as String, kind: HabitKind.of(json['kind']), area: Area.of(json['area']), unit: json['unit'] == null ? null : json['unit'] as String, target: json['target'] == null ? null : (json['target'] as num).toDouble(), minimalTarget: json['minimalTarget'] == null ? null : (json['minimalTarget'] as num).toDouble(), cue: json['cue'] == null ? null : json['cue'] as String, minimalLabel: json['minimalLabel'] == null ? null : json['minimalLabel'] as String, schedule: HabitSchedule.fromJson(json['schedule'] as Json), templateId: json['templateId'] == null ? null : json['templateId'] as String, auto: json['auto'] == null ? null : HabitAuto.fromJson(json['auto'] as Json), archived: json['archived'] == null ? null : json['archived'] as bool, position: json['position'] == null ? null : (json['position'] as num).toInt(), effectiveFrom: json['effectiveFrom'] as String);
+  const HabitInput({required this.name, required this.kind, required this.area, required this.unit, required this.target, required this.minimalTarget, required this.cue, required this.minimalLabel, required this.schedule, required this.templateId, this.auto, this.time, this.archived, this.position, required this.effectiveFrom});
+  factory HabitInput.fromJson(Json json) => HabitInput(name: json['name'] as String, kind: HabitKind.of(json['kind']), area: Area.of(json['area']), unit: json['unit'] == null ? null : json['unit'] as String, target: json['target'] == null ? null : (json['target'] as num).toDouble(), minimalTarget: json['minimalTarget'] == null ? null : (json['minimalTarget'] as num).toDouble(), cue: json['cue'] == null ? null : json['cue'] as String, minimalLabel: json['minimalLabel'] == null ? null : json['minimalLabel'] as String, schedule: HabitSchedule.fromJson(json['schedule'] as Json), templateId: json['templateId'] == null ? null : json['templateId'] as String, auto: json['auto'] == null ? null : HabitAuto.fromJson(json['auto'] as Json), time: json['time'] == null ? null : json['time'] as String, archived: json['archived'] == null ? null : json['archived'] as bool, position: json['position'] == null ? null : (json['position'] as num).toInt(), effectiveFrom: json['effectiveFrom'] as String);
   final String name;
   final HabitKind kind;
   final Area area;
@@ -1218,11 +1227,12 @@ final class HabitInput {
   final HabitSchedule schedule;
   final String? templateId;
   final HabitAuto? auto;
+  final String? time;
   final bool? archived;
   final int? position;
   final String effectiveFrom;
-  Json toJson() => {'name': name, 'kind': kind.wire, 'area': area.wire, 'unit': unit, 'target': target == null ? null : _number(target!), 'minimalTarget': minimalTarget == null ? null : _number(minimalTarget!), 'cue': cue, 'minimalLabel': minimalLabel, 'schedule': schedule.toJson(), 'templateId': templateId, if (auto != null) 'auto': auto == null ? null : auto!.toJson(), if (archived != null) 'archived': archived, if (position != null) 'position': position, 'effectiveFrom': effectiveFrom};
-  HabitInput copyWith({String? name, HabitKind? kind, Area? area, Object? unit = _keep, Object? target = _keep, Object? minimalTarget = _keep, Object? cue = _keep, Object? minimalLabel = _keep, HabitSchedule? schedule, Object? templateId = _keep, Object? auto = _keep, Object? archived = _keep, Object? position = _keep, String? effectiveFrom}) => HabitInput(name: name ?? this.name, kind: kind ?? this.kind, area: area ?? this.area, unit: identical(unit, _keep) ? this.unit : unit as String?, target: identical(target, _keep) ? this.target : (target as num?)?.toDouble(), minimalTarget: identical(minimalTarget, _keep) ? this.minimalTarget : (minimalTarget as num?)?.toDouble(), cue: identical(cue, _keep) ? this.cue : cue as String?, minimalLabel: identical(minimalLabel, _keep) ? this.minimalLabel : minimalLabel as String?, schedule: schedule ?? this.schedule, templateId: identical(templateId, _keep) ? this.templateId : templateId as String?, auto: identical(auto, _keep) ? this.auto : auto as HabitAuto?, archived: identical(archived, _keep) ? this.archived : archived as bool?, position: identical(position, _keep) ? this.position : position as int?, effectiveFrom: effectiveFrom ?? this.effectiveFrom);
+  Json toJson() => {'name': name, 'kind': kind.wire, 'area': area.wire, 'unit': unit, 'target': target == null ? null : _number(target!), 'minimalTarget': minimalTarget == null ? null : _number(minimalTarget!), 'cue': cue, 'minimalLabel': minimalLabel, 'schedule': schedule.toJson(), 'templateId': templateId, if (auto != null) 'auto': auto == null ? null : auto!.toJson(), if (time != null) 'time': time, if (archived != null) 'archived': archived, if (position != null) 'position': position, 'effectiveFrom': effectiveFrom};
+  HabitInput copyWith({String? name, HabitKind? kind, Area? area, Object? unit = _keep, Object? target = _keep, Object? minimalTarget = _keep, Object? cue = _keep, Object? minimalLabel = _keep, HabitSchedule? schedule, Object? templateId = _keep, Object? auto = _keep, Object? time = _keep, Object? archived = _keep, Object? position = _keep, String? effectiveFrom}) => HabitInput(name: name ?? this.name, kind: kind ?? this.kind, area: area ?? this.area, unit: identical(unit, _keep) ? this.unit : unit as String?, target: identical(target, _keep) ? this.target : (target as num?)?.toDouble(), minimalTarget: identical(minimalTarget, _keep) ? this.minimalTarget : (minimalTarget as num?)?.toDouble(), cue: identical(cue, _keep) ? this.cue : cue as String?, minimalLabel: identical(minimalLabel, _keep) ? this.minimalLabel : minimalLabel as String?, schedule: schedule ?? this.schedule, templateId: identical(templateId, _keep) ? this.templateId : templateId as String?, auto: identical(auto, _keep) ? this.auto : auto as HabitAuto?, time: identical(time, _keep) ? this.time : time as String?, archived: identical(archived, _keep) ? this.archived : archived as bool?, position: identical(position, _keep) ? this.position : position as int?, effectiveFrom: effectiveFrom ?? this.effectiveFrom);
 }
 
 final class HabitRemoved {
@@ -1648,6 +1658,134 @@ final class MeasurementRemoved {
   MeasurementRemoved copyWith({MeasurementMetric? metric, String? date}) => MeasurementRemoved(metric: metric ?? this.metric, date: date ?? this.date);
 }
 
+final class NightList {
+  const NightList({required this.items});
+  factory NightList.fromJson(Json json) => NightList(items: [for (final item in json['items'] as List) Night.fromJson(item as Json)]);
+  final List<Night> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  NightList copyWith({List<Night>? items}) => NightList(items: items ?? this.items);
+}
+
+final class Night {
+  const Night({required this.date, required this.tracker, required this.startedAt, required this.endedAt, required this.asleepMin, required this.deepMin, required this.remMin, required this.lightMin, required this.restingHr, required this.hrvMs, required this.breathsPerMin, required this.updatedAt});
+  factory Night.fromJson(Json json) => Night(date: json['date'] as String, tracker: json['tracker'] as String, startedAt: json['startedAt'] as String, endedAt: json['endedAt'] as String, asleepMin: (json['asleepMin'] as num).toInt(), deepMin: json['deepMin'] == null ? null : (json['deepMin'] as num).toInt(), remMin: json['remMin'] == null ? null : (json['remMin'] as num).toInt(), lightMin: json['lightMin'] == null ? null : (json['lightMin'] as num).toInt(), restingHr: json['restingHr'] == null ? null : (json['restingHr'] as num).toDouble(), hrvMs: json['hrvMs'] == null ? null : (json['hrvMs'] as num).toDouble(), breathsPerMin: json['breathsPerMin'] == null ? null : (json['breathsPerMin'] as num).toDouble(), updatedAt: json['updatedAt'] as String);
+  final String date;
+  final String tracker;
+  final String startedAt;
+  final String endedAt;
+  final int asleepMin;
+  final int? deepMin;
+  final int? remMin;
+  final int? lightMin;
+  final double? restingHr;
+  final double? hrvMs;
+  final double? breathsPerMin;
+  final String updatedAt;
+  Json toJson() => {'date': date, 'tracker': tracker, 'startedAt': startedAt, 'endedAt': endedAt, 'asleepMin': asleepMin, 'deepMin': deepMin, 'remMin': remMin, 'lightMin': lightMin, 'restingHr': restingHr == null ? null : _number(restingHr!), 'hrvMs': hrvMs == null ? null : _number(hrvMs!), 'breathsPerMin': breathsPerMin == null ? null : _number(breathsPerMin!), 'updatedAt': updatedAt};
+  Night copyWith({String? date, String? tracker, String? startedAt, String? endedAt, int? asleepMin, Object? deepMin = _keep, Object? remMin = _keep, Object? lightMin = _keep, Object? restingHr = _keep, Object? hrvMs = _keep, Object? breathsPerMin = _keep, String? updatedAt}) => Night(date: date ?? this.date, tracker: tracker ?? this.tracker, startedAt: startedAt ?? this.startedAt, endedAt: endedAt ?? this.endedAt, asleepMin: asleepMin ?? this.asleepMin, deepMin: identical(deepMin, _keep) ? this.deepMin : deepMin as int?, remMin: identical(remMin, _keep) ? this.remMin : remMin as int?, lightMin: identical(lightMin, _keep) ? this.lightMin : lightMin as int?, restingHr: identical(restingHr, _keep) ? this.restingHr : (restingHr as num?)?.toDouble(), hrvMs: identical(hrvMs, _keep) ? this.hrvMs : (hrvMs as num?)?.toDouble(), breathsPerMin: identical(breathsPerMin, _keep) ? this.breathsPerMin : (breathsPerMin as num?)?.toDouble(), updatedAt: updatedAt ?? this.updatedAt);
+}
+
+final class NightsSaved {
+  const NightsSaved({required this.saved, required this.removed});
+  factory NightsSaved.fromJson(Json json) => NightsSaved(saved: (json['saved'] as num).toInt(), removed: (json['removed'] as num).toInt());
+  final int saved;
+  final int removed;
+  Json toJson() => {'saved': saved, 'removed': removed};
+  NightsSaved copyWith({int? saved, int? removed}) => NightsSaved(saved: saved ?? this.saved, removed: removed ?? this.removed);
+}
+
+final class NightsInput {
+  const NightsInput({this.tracker, this.complete, required this.nights});
+  factory NightsInput.fromJson(Json json) => NightsInput(tracker: json['tracker'] == null ? null : TrackerInput.fromJson(json['tracker'] as Json), complete: json['complete'] == null ? null : DaySpan.fromJson(json['complete'] as Json), nights: [for (final item in json['nights'] as List) NightInput.fromJson(item as Json)]);
+  final TrackerInput? tracker;
+  final DaySpan? complete;
+  final List<NightInput> nights;
+  Json toJson() => {if (tracker != null) 'tracker': tracker == null ? null : tracker!.toJson(), if (complete != null) 'complete': complete == null ? null : complete!.toJson(), 'nights': [for (final item in nights) item.toJson()]};
+  NightsInput copyWith({Object? tracker = _keep, Object? complete = _keep, List<NightInput>? nights}) => NightsInput(tracker: identical(tracker, _keep) ? this.tracker : tracker as TrackerInput?, complete: identical(complete, _keep) ? this.complete : complete as DaySpan?, nights: nights ?? this.nights);
+}
+
+final class DaySpan {
+  const DaySpan({required this.from, required this.to});
+  factory DaySpan.fromJson(Json json) => DaySpan(from: json['from'] as String, to: json['to'] as String);
+  final String from;
+  final String to;
+  Json toJson() => {'from': from, 'to': to};
+  DaySpan copyWith({String? from, String? to}) => DaySpan(from: from ?? this.from, to: to ?? this.to);
+}
+
+final class TrackerInput {
+  const TrackerInput({required this.id, required this.name});
+  factory TrackerInput.fromJson(Json json) => TrackerInput(id: json['id'] as String, name: json['name'] as String);
+  final String id;
+  final String name;
+  Json toJson() => {'id': id, 'name': name};
+  TrackerInput copyWith({String? id, String? name}) => TrackerInput(id: id ?? this.id, name: name ?? this.name);
+}
+
+final class NightInput {
+  const NightInput({required this.date, required this.startedAt, required this.endedAt, required this.asleepMin, this.deepMin, this.remMin, this.lightMin, this.restingHr, this.hrvMs, this.breathsPerMin});
+  factory NightInput.fromJson(Json json) => NightInput(date: json['date'] as String, startedAt: json['startedAt'] as String, endedAt: json['endedAt'] as String, asleepMin: (json['asleepMin'] as num).toInt(), deepMin: json['deepMin'] == null ? null : (json['deepMin'] as num).toInt(), remMin: json['remMin'] == null ? null : (json['remMin'] as num).toInt(), lightMin: json['lightMin'] == null ? null : (json['lightMin'] as num).toInt(), restingHr: json['restingHr'] == null ? null : (json['restingHr'] as num).toDouble(), hrvMs: json['hrvMs'] == null ? null : (json['hrvMs'] as num).toDouble(), breathsPerMin: json['breathsPerMin'] == null ? null : (json['breathsPerMin'] as num).toDouble());
+  final String date;
+  final String startedAt;
+  final String endedAt;
+  final int asleepMin;
+  final int? deepMin;
+  final int? remMin;
+  final int? lightMin;
+  final double? restingHr;
+  final double? hrvMs;
+  final double? breathsPerMin;
+  Json toJson() => {'date': date, 'startedAt': startedAt, 'endedAt': endedAt, 'asleepMin': asleepMin, if (deepMin != null) 'deepMin': deepMin, if (remMin != null) 'remMin': remMin, if (lightMin != null) 'lightMin': lightMin, if (restingHr != null) 'restingHr': restingHr == null ? null : _number(restingHr!), if (hrvMs != null) 'hrvMs': hrvMs == null ? null : _number(hrvMs!), if (breathsPerMin != null) 'breathsPerMin': breathsPerMin == null ? null : _number(breathsPerMin!)};
+  NightInput copyWith({String? date, String? startedAt, String? endedAt, int? asleepMin, Object? deepMin = _keep, Object? remMin = _keep, Object? lightMin = _keep, Object? restingHr = _keep, Object? hrvMs = _keep, Object? breathsPerMin = _keep}) => NightInput(date: date ?? this.date, startedAt: startedAt ?? this.startedAt, endedAt: endedAt ?? this.endedAt, asleepMin: asleepMin ?? this.asleepMin, deepMin: identical(deepMin, _keep) ? this.deepMin : deepMin as int?, remMin: identical(remMin, _keep) ? this.remMin : remMin as int?, lightMin: identical(lightMin, _keep) ? this.lightMin : lightMin as int?, restingHr: identical(restingHr, _keep) ? this.restingHr : (restingHr as num?)?.toDouble(), hrvMs: identical(hrvMs, _keep) ? this.hrvMs : (hrvMs as num?)?.toDouble(), breathsPerMin: identical(breathsPerMin, _keep) ? this.breathsPerMin : (breathsPerMin as num?)?.toDouble());
+}
+
+final class TrackerList {
+  const TrackerList({required this.items});
+  factory TrackerList.fromJson(Json json) => TrackerList(items: [for (final item in json['items'] as List) Tracker.fromJson(item as Json)]);
+  final List<Tracker> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  TrackerList copyWith({List<Tracker>? items}) => TrackerList(items: items ?? this.items);
+}
+
+final class Tracker {
+  const Tracker({required this.id, required this.name, required this.hasKey, required this.nights, required this.lastNight, required this.syncedAt, required this.main});
+  factory Tracker.fromJson(Json json) => Tracker(id: json['id'] as String, name: json['name'] as String, hasKey: json['hasKey'] as bool, nights: (json['nights'] as num).toInt(), lastNight: json['lastNight'] == null ? null : json['lastNight'] as String, syncedAt: json['syncedAt'] == null ? null : json['syncedAt'] as String, main: json['main'] as bool);
+  final String id;
+  final String name;
+  final bool hasKey;
+  final int nights;
+  final String? lastNight;
+  final String? syncedAt;
+  final bool main;
+  Json toJson() => {'id': id, 'name': name, 'hasKey': hasKey, 'nights': nights, 'lastNight': lastNight, 'syncedAt': syncedAt, 'main': main};
+  Tracker copyWith({String? id, String? name, bool? hasKey, int? nights, Object? lastNight = _keep, Object? syncedAt = _keep, bool? main}) => Tracker(id: id ?? this.id, name: name ?? this.name, hasKey: hasKey ?? this.hasKey, nights: nights ?? this.nights, lastNight: identical(lastNight, _keep) ? this.lastNight : lastNight as String?, syncedAt: identical(syncedAt, _keep) ? this.syncedAt : syncedAt as String?, main: main ?? this.main);
+}
+
+final class TrackerKey {
+  const TrackerKey({required this.tracker, required this.key});
+  factory TrackerKey.fromJson(Json json) => TrackerKey(tracker: Tracker.fromJson(json['tracker'] as Json), key: json['key'] as String);
+  final Tracker tracker;
+  final String key;
+  Json toJson() => {'tracker': tracker.toJson(), 'key': key};
+  TrackerKey copyWith({Tracker? tracker, String? key}) => TrackerKey(tracker: tracker ?? this.tracker, key: key ?? this.key);
+}
+
+final class TrackerChoice {
+  const TrackerChoice({required this.id});
+  factory TrackerChoice.fromJson(Json json) => TrackerChoice(id: json['id'] as String);
+  final String id;
+  Json toJson() => {'id': id};
+  TrackerChoice copyWith({String? id}) => TrackerChoice(id: id ?? this.id);
+}
+
+final class TrackerRemoved {
+  const TrackerRemoved({required this.id});
+  factory TrackerRemoved.fromJson(Json json) => TrackerRemoved(id: json['id'] as String);
+  final String id;
+  Json toJson() => {'id': id};
+  TrackerRemoved copyWith({String? id}) => TrackerRemoved(id: id ?? this.id);
+}
+
 final class JournalEntryList {
   const JournalEntryList({required this.items});
   factory JournalEntryList.fromJson(Json json) => JournalEntryList(items: [for (final item in json['items'] as List) JournalEntry.fromJson(item as Json)]);
@@ -1693,114 +1831,6 @@ final class JournalEntryInput {
   JournalEntryInput copyWith({String? date, JournalKind? kind, Object? title = _keep, String? body, Map<String, String>? answers}) => JournalEntryInput(date: date ?? this.date, kind: kind ?? this.kind, title: identical(title, _keep) ? this.title : title as String?, body: body ?? this.body, answers: answers ?? this.answers);
 }
 
-final class QuestionnaireResponseList {
-  const QuestionnaireResponseList({required this.items});
-  factory QuestionnaireResponseList.fromJson(Json json) => QuestionnaireResponseList(items: [for (final item in json['items'] as List) QuestionnaireResponse.fromJson(item as Json)]);
-  final List<QuestionnaireResponse> items;
-  Json toJson() => {'items': [for (final item in items) item.toJson()]};
-  QuestionnaireResponseList copyWith({List<QuestionnaireResponse>? items}) => QuestionnaireResponseList(items: items ?? this.items);
-}
-
-final class QuestionnaireResponse {
-  const QuestionnaireResponse({required this.questionnaire, required this.date, required this.answers, required this.difficulty, required this.score, required this.severity, required this.followUp, required this.selfHarm, required this.updatedAt});
-  factory QuestionnaireResponse.fromJson(Json json) => QuestionnaireResponse(questionnaire: QuestionnaireId.of(json['questionnaire']), date: json['date'] as String, answers: [for (final item in json['answers'] as List) (item as num).toInt()], difficulty: json['difficulty'] == null ? null : (json['difficulty'] as num).toInt(), score: (json['score'] as num).toInt(), severity: Severity.of(json['severity']), followUp: json['followUp'] as bool, selfHarm: json['selfHarm'] as bool, updatedAt: json['updatedAt'] as String);
-  final QuestionnaireId questionnaire;
-  final String date;
-  final List<int> answers;
-  final int? difficulty;
-  final int score;
-  final Severity severity;
-  final bool followUp;
-  final bool selfHarm;
-  final String updatedAt;
-  Json toJson() => {'questionnaire': questionnaire.wire, 'date': date, 'answers': answers, 'difficulty': difficulty, 'score': score, 'severity': severity.wire, 'followUp': followUp, 'selfHarm': selfHarm, 'updatedAt': updatedAt};
-  QuestionnaireResponse copyWith({QuestionnaireId? questionnaire, String? date, List<int>? answers, Object? difficulty = _keep, int? score, Severity? severity, bool? followUp, bool? selfHarm, String? updatedAt}) => QuestionnaireResponse(questionnaire: questionnaire ?? this.questionnaire, date: date ?? this.date, answers: answers ?? this.answers, difficulty: identical(difficulty, _keep) ? this.difficulty : difficulty as int?, score: score ?? this.score, severity: severity ?? this.severity, followUp: followUp ?? this.followUp, selfHarm: selfHarm ?? this.selfHarm, updatedAt: updatedAt ?? this.updatedAt);
-}
-
-final class QuestionnaireResponseSaved {
-  const QuestionnaireResponseSaved({required this.response, required this.xpGained, required this.progress});
-  factory QuestionnaireResponseSaved.fromJson(Json json) => QuestionnaireResponseSaved(response: QuestionnaireResponse.fromJson(json['response'] as Json), xpGained: (json['xpGained'] as num).toInt(), progress: Progress.fromJson(json['progress'] as Json));
-  final QuestionnaireResponse response;
-  final int xpGained;
-  final Progress progress;
-  Json toJson() => {'response': response.toJson(), 'xpGained': xpGained, 'progress': progress.toJson()};
-  QuestionnaireResponseSaved copyWith({QuestionnaireResponse? response, int? xpGained, Progress? progress}) => QuestionnaireResponseSaved(response: response ?? this.response, xpGained: xpGained ?? this.xpGained, progress: progress ?? this.progress);
-}
-
-final class QuestionnaireResponseInput {
-  const QuestionnaireResponseInput({required this.answers, required this.difficulty});
-  factory QuestionnaireResponseInput.fromJson(Json json) => QuestionnaireResponseInput(answers: [for (final item in json['answers'] as List) (item as num).toInt()], difficulty: json['difficulty'] == null ? null : (json['difficulty'] as num).toInt());
-  final List<int> answers;
-  final int? difficulty;
-  Json toJson() => {'answers': answers, 'difficulty': difficulty};
-  QuestionnaireResponseInput copyWith({List<int>? answers, Object? difficulty = _keep}) => QuestionnaireResponseInput(answers: answers ?? this.answers, difficulty: identical(difficulty, _keep) ? this.difficulty : difficulty as int?);
-}
-
-final class QuestionnaireResponseRemoved {
-  const QuestionnaireResponseRemoved({required this.questionnaire, required this.date});
-  factory QuestionnaireResponseRemoved.fromJson(Json json) => QuestionnaireResponseRemoved(questionnaire: QuestionnaireId.of(json['questionnaire']), date: json['date'] as String);
-  final QuestionnaireId questionnaire;
-  final String date;
-  Json toJson() => {'questionnaire': questionnaire.wire, 'date': date};
-  QuestionnaireResponseRemoved copyWith({QuestionnaireId? questionnaire, String? date}) => QuestionnaireResponseRemoved(questionnaire: questionnaire ?? this.questionnaire, date: date ?? this.date);
-}
-
-final class SafetyPlanState {
-  const SafetyPlanState({required this.plan});
-  factory SafetyPlanState.fromJson(Json json) => SafetyPlanState(plan: json['plan'] == null ? null : SafetyPlan.fromJson(json['plan'] as Json));
-  final SafetyPlan? plan;
-  Json toJson() => {'plan': plan == null ? null : plan!.toJson()};
-  SafetyPlanState copyWith({Object? plan = _keep}) => SafetyPlanState(plan: identical(plan, _keep) ? this.plan : plan as SafetyPlan?);
-}
-
-final class SafetyPlan {
-  const SafetyPlan({required this.warningSigns, required this.coping, required this.distractions, required this.supporters, required this.professionals, required this.safePlace, required this.reasons, required this.updatedAt});
-  factory SafetyPlan.fromJson(Json json) => SafetyPlan(warningSigns: [for (final item in json['warningSigns'] as List) item as String], coping: [for (final item in json['coping'] as List) item as String], distractions: [for (final item in json['distractions'] as List) item as String], supporters: [for (final item in json['supporters'] as List) SafetyPlanContact.fromJson(item as Json)], professionals: [for (final item in json['professionals'] as List) SafetyPlanContact.fromJson(item as Json)], safePlace: [for (final item in json['safePlace'] as List) item as String], reasons: [for (final item in json['reasons'] as List) item as String], updatedAt: json['updatedAt'] as String);
-  final List<String> warningSigns;
-  final List<String> coping;
-  final List<String> distractions;
-  final List<SafetyPlanContact> supporters;
-  final List<SafetyPlanContact> professionals;
-  final List<String> safePlace;
-  final List<String> reasons;
-  final String updatedAt;
-  Json toJson() => {'warningSigns': warningSigns, 'coping': coping, 'distractions': distractions, 'supporters': [for (final item in supporters) item.toJson()], 'professionals': [for (final item in professionals) item.toJson()], 'safePlace': safePlace, 'reasons': reasons, 'updatedAt': updatedAt};
-  SafetyPlan copyWith({List<String>? warningSigns, List<String>? coping, List<String>? distractions, List<SafetyPlanContact>? supporters, List<SafetyPlanContact>? professionals, List<String>? safePlace, List<String>? reasons, String? updatedAt}) => SafetyPlan(warningSigns: warningSigns ?? this.warningSigns, coping: coping ?? this.coping, distractions: distractions ?? this.distractions, supporters: supporters ?? this.supporters, professionals: professionals ?? this.professionals, safePlace: safePlace ?? this.safePlace, reasons: reasons ?? this.reasons, updatedAt: updatedAt ?? this.updatedAt);
-}
-
-final class SafetyPlanContact {
-  const SafetyPlanContact({required this.name, required this.phone});
-  factory SafetyPlanContact.fromJson(Json json) => SafetyPlanContact(name: json['name'] as String, phone: json['phone'] == null ? null : json['phone'] as String);
-  final String name;
-  final String? phone;
-  Json toJson() => {'name': name, 'phone': phone};
-  SafetyPlanContact copyWith({String? name, Object? phone = _keep}) => SafetyPlanContact(name: name ?? this.name, phone: identical(phone, _keep) ? this.phone : phone as String?);
-}
-
-final class SafetyPlanSaved {
-  const SafetyPlanSaved({required this.plan, required this.xpGained, required this.progress});
-  factory SafetyPlanSaved.fromJson(Json json) => SafetyPlanSaved(plan: SafetyPlan.fromJson(json['plan'] as Json), xpGained: (json['xpGained'] as num).toInt(), progress: Progress.fromJson(json['progress'] as Json));
-  final SafetyPlan plan;
-  final int xpGained;
-  final Progress progress;
-  Json toJson() => {'plan': plan.toJson(), 'xpGained': xpGained, 'progress': progress.toJson()};
-  SafetyPlanSaved copyWith({SafetyPlan? plan, int? xpGained, Progress? progress}) => SafetyPlanSaved(plan: plan ?? this.plan, xpGained: xpGained ?? this.xpGained, progress: progress ?? this.progress);
-}
-
-final class SafetyPlanInput {
-  const SafetyPlanInput({required this.warningSigns, required this.coping, required this.distractions, required this.supporters, required this.professionals, required this.safePlace, required this.reasons});
-  factory SafetyPlanInput.fromJson(Json json) => SafetyPlanInput(warningSigns: [for (final item in json['warningSigns'] as List) item as String], coping: [for (final item in json['coping'] as List) item as String], distractions: [for (final item in json['distractions'] as List) item as String], supporters: [for (final item in json['supporters'] as List) SafetyPlanContact.fromJson(item as Json)], professionals: [for (final item in json['professionals'] as List) SafetyPlanContact.fromJson(item as Json)], safePlace: [for (final item in json['safePlace'] as List) item as String], reasons: [for (final item in json['reasons'] as List) item as String]);
-  final List<String> warningSigns;
-  final List<String> coping;
-  final List<String> distractions;
-  final List<SafetyPlanContact> supporters;
-  final List<SafetyPlanContact> professionals;
-  final List<String> safePlace;
-  final List<String> reasons;
-  Json toJson() => {'warningSigns': warningSigns, 'coping': coping, 'distractions': distractions, 'supporters': [for (final item in supporters) item.toJson()], 'professionals': [for (final item in professionals) item.toJson()], 'safePlace': safePlace, 'reasons': reasons};
-  SafetyPlanInput copyWith({List<String>? warningSigns, List<String>? coping, List<String>? distractions, List<SafetyPlanContact>? supporters, List<SafetyPlanContact>? professionals, List<String>? safePlace, List<String>? reasons}) => SafetyPlanInput(warningSigns: warningSigns ?? this.warningSigns, coping: coping ?? this.coping, distractions: distractions ?? this.distractions, supporters: supporters ?? this.supporters, professionals: professionals ?? this.professionals, safePlace: safePlace ?? this.safePlace, reasons: reasons ?? this.reasons);
-}
-
 final class FoodList {
   const FoodList({required this.items});
   factory FoodList.fromJson(Json json) => FoodList(items: [for (final item in json['items'] as List) Food.fromJson(item as Json)]);
@@ -1810,8 +1840,8 @@ final class FoodList {
 }
 
 final class Food implements MacroValues {
-  const Food({required this.id, required this.source, required this.name, required this.namePl, required this.brand, required this.category, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.nutrients, required this.servingLabel, required this.servingG, required this.custom, required this.archived, required this.lastGrams});
-  factory Food.fromJson(Json json) => Food(id: json['id'] as String, source: FoodSource.of(json['source']), name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, brand: json['brand'] == null ? null : json['brand'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), nutrients: {for (final entry in (json['nutrients'] as Json).entries) entry.key: (entry.value as num).toDouble()}, servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble(), custom: json['custom'] as bool, archived: json['archived'] as bool, lastGrams: json['lastGrams'] == null ? null : (json['lastGrams'] as num).toDouble());
+  const Food({required this.id, required this.source, required this.name, required this.namePl, required this.brand, required this.category, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.nutrients, required this.servingLabel, required this.servingG, required this.barcode, required this.custom, required this.archived, required this.lastGrams});
+  factory Food.fromJson(Json json) => Food(id: json['id'] as String, source: FoodSource.of(json['source']), name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, brand: json['brand'] == null ? null : json['brand'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), nutrients: {for (final entry in (json['nutrients'] as Json).entries) entry.key: (entry.value as num).toDouble()}, servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble(), barcode: json['barcode'] == null ? null : json['barcode'] as String, custom: json['custom'] as bool, archived: json['archived'] as bool, lastGrams: json['lastGrams'] == null ? null : (json['lastGrams'] as num).toDouble());
   final String id;
   final FoodSource source;
   final String name;
@@ -1837,16 +1867,46 @@ final class Food implements MacroValues {
   final Map<String, double> nutrients;
   final String? servingLabel;
   final double? servingG;
+  final String? barcode;
   final bool custom;
   final bool archived;
   final double? lastGrams;
-  Json toJson() => {'id': id, 'source': source.wire, 'name': name, 'namePl': namePl, 'brand': brand, 'category': category == null ? null : category!.wire, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'nutrients': {for (final entry in nutrients.entries) entry.key: _number(entry.value)}, 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!), 'custom': custom, 'archived': archived, 'lastGrams': lastGrams == null ? null : _number(lastGrams!)};
-  Food copyWith({String? id, FoodSource? source, String? name, Object? namePl = _keep, Object? brand = _keep, Object? category = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Map<String, double>? nutrients, Object? servingLabel = _keep, Object? servingG = _keep, bool? custom, bool? archived, Object? lastGrams = _keep}) => Food(id: id ?? this.id, source: source ?? this.source, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, brand: identical(brand, _keep) ? this.brand : brand as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), nutrients: nutrients ?? this.nutrients, servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble(), custom: custom ?? this.custom, archived: archived ?? this.archived, lastGrams: identical(lastGrams, _keep) ? this.lastGrams : (lastGrams as num?)?.toDouble());
+  Json toJson() => {'id': id, 'source': source.wire, 'name': name, 'namePl': namePl, 'brand': brand, 'category': category == null ? null : category!.wire, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'nutrients': {for (final entry in nutrients.entries) entry.key: _number(entry.value)}, 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!), 'barcode': barcode, 'custom': custom, 'archived': archived, 'lastGrams': lastGrams == null ? null : _number(lastGrams!)};
+  Food copyWith({String? id, FoodSource? source, String? name, Object? namePl = _keep, Object? brand = _keep, Object? category = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Map<String, double>? nutrients, Object? servingLabel = _keep, Object? servingG = _keep, Object? barcode = _keep, bool? custom, bool? archived, Object? lastGrams = _keep}) => Food(id: id ?? this.id, source: source ?? this.source, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, brand: identical(brand, _keep) ? this.brand : brand as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), nutrients: nutrients ?? this.nutrients, servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble(), barcode: identical(barcode, _keep) ? this.barcode : barcode as String?, custom: custom ?? this.custom, archived: archived ?? this.archived, lastGrams: identical(lastGrams, _keep) ? this.lastGrams : (lastGrams as num?)?.toDouble());
+}
+
+final class BarcodeLookup {
+  const BarcodeLookup({required this.barcode, required this.outcome, required this.food, required this.product});
+  factory BarcodeLookup.fromJson(Json json) => BarcodeLookup(barcode: json['barcode'] as String, outcome: BarcodeOutcome.of(json['outcome']), food: json['food'] == null ? null : Food.fromJson(json['food'] as Json), product: json['product'] == null ? null : BarcodeProduct.fromJson(json['product'] as Json));
+  final String barcode;
+  final BarcodeOutcome outcome;
+  final Food? food;
+  final BarcodeProduct? product;
+  Json toJson() => {'barcode': barcode, 'outcome': outcome.wire, 'food': food == null ? null : food!.toJson(), 'product': product == null ? null : product!.toJson()};
+  BarcodeLookup copyWith({String? barcode, BarcodeOutcome? outcome, Object? food = _keep, Object? product = _keep}) => BarcodeLookup(barcode: barcode ?? this.barcode, outcome: outcome ?? this.outcome, food: identical(food, _keep) ? this.food : food as Food?, product: identical(product, _keep) ? this.product : product as BarcodeProduct?);
+}
+
+final class BarcodeProduct {
+  const BarcodeProduct({required this.name, required this.brand, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.servingG});
+  factory BarcodeProduct.fromJson(Json json) => BarcodeProduct(name: json['name'] == null ? null : json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, kcal: json['kcal'] == null ? null : (json['kcal'] as num).toDouble(), proteinG: json['proteinG'] == null ? null : (json['proteinG'] as num).toDouble(), fatG: json['fatG'] == null ? null : (json['fatG'] as num).toDouble(), carbsG: json['carbsG'] == null ? null : (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble());
+  final String? name;
+  final String? brand;
+  final double? kcal;
+  final double? proteinG;
+  final double? fatG;
+  final double? carbsG;
+  final double? fiberG;
+  final double? sugarsG;
+  final double? satFatG;
+  final double? saltG;
+  final double? servingG;
+  Json toJson() => {'name': name, 'brand': brand, 'kcal': kcal == null ? null : _number(kcal!), 'proteinG': proteinG == null ? null : _number(proteinG!), 'fatG': fatG == null ? null : _number(fatG!), 'carbsG': carbsG == null ? null : _number(carbsG!), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'servingG': servingG == null ? null : _number(servingG!)};
+  BarcodeProduct copyWith({Object? name = _keep, Object? brand = _keep, Object? kcal = _keep, Object? proteinG = _keep, Object? fatG = _keep, Object? carbsG = _keep, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Object? servingG = _keep}) => BarcodeProduct(name: identical(name, _keep) ? this.name : name as String?, brand: identical(brand, _keep) ? this.brand : brand as String?, kcal: identical(kcal, _keep) ? this.kcal : (kcal as num?)?.toDouble(), proteinG: identical(proteinG, _keep) ? this.proteinG : (proteinG as num?)?.toDouble(), fatG: identical(fatG, _keep) ? this.fatG : (fatG as num?)?.toDouble(), carbsG: identical(carbsG, _keep) ? this.carbsG : (carbsG as num?)?.toDouble(), fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble());
 }
 
 final class FoodInput implements MacroValues {
-  const FoodInput({required this.name, required this.brand, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.servingLabel, required this.servingG});
-  factory FoodInput.fromJson(Json json) => FoodInput(name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble());
+  const FoodInput({required this.name, required this.brand, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.servingLabel, required this.servingG, this.barcode});
+  factory FoodInput.fromJson(Json json) => FoodInput(name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble(), barcode: json['barcode'] == null ? null : json['barcode'] as String);
   final String name;
   final String? brand;
   @override
@@ -1867,8 +1927,9 @@ final class FoodInput implements MacroValues {
   final double? saltG;
   final String? servingLabel;
   final double? servingG;
-  Json toJson() => {'name': name, 'brand': brand, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!)};
-  FoodInput copyWith({String? name, Object? brand = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Object? servingLabel = _keep, Object? servingG = _keep}) => FoodInput(name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble());
+  final String? barcode;
+  Json toJson() => {'name': name, 'brand': brand, 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG), 'fiberG': fiberG == null ? null : _number(fiberG!), 'sugarsG': sugarsG == null ? null : _number(sugarsG!), 'satFatG': satFatG == null ? null : _number(satFatG!), 'saltG': saltG == null ? null : _number(saltG!), 'servingLabel': servingLabel, 'servingG': servingG == null ? null : _number(servingG!), if (barcode != null) 'barcode': barcode};
+  FoodInput copyWith({String? name, Object? brand = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Object? servingLabel = _keep, Object? servingG = _keep, Object? barcode = _keep}) => FoodInput(name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), servingLabel: identical(servingLabel, _keep) ? this.servingLabel : servingLabel as String?, servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble(), barcode: identical(barcode, _keep) ? this.barcode : barcode as String?);
 }
 
 final class NutritionDay {
@@ -2307,12 +2368,11 @@ final class PlannerItemInput {
 }
 
 final class PlannerLayers {
-  const PlannerLayers({required this.workouts, required this.questionnaires});
-  factory PlannerLayers.fromJson(Json json) => PlannerLayers(workouts: [for (final item in json['workouts'] as List) PlannedWorkout.fromJson(item as Json)], questionnaires: [for (final item in json['questionnaires'] as List) PlannedQuestionnaire.fromJson(item as Json)]);
+  const PlannerLayers({required this.workouts});
+  factory PlannerLayers.fromJson(Json json) => PlannerLayers(workouts: [for (final item in json['workouts'] as List) PlannedWorkout.fromJson(item as Json)]);
   final List<PlannedWorkout> workouts;
-  final List<PlannedQuestionnaire> questionnaires;
-  Json toJson() => {'workouts': [for (final item in workouts) item.toJson()], 'questionnaires': [for (final item in questionnaires) item.toJson()]};
-  PlannerLayers copyWith({List<PlannedWorkout>? workouts, List<PlannedQuestionnaire>? questionnaires}) => PlannerLayers(workouts: workouts ?? this.workouts, questionnaires: questionnaires ?? this.questionnaires);
+  Json toJson() => {'workouts': [for (final item in workouts) item.toJson()]};
+  PlannerLayers copyWith({List<PlannedWorkout>? workouts}) => PlannerLayers(workouts: workouts ?? this.workouts);
 }
 
 final class PlannedWorkout {
@@ -2324,15 +2384,6 @@ final class PlannedWorkout {
   final String? workoutId;
   Json toJson() => {'date': date, 'name': name, 'done': done, 'workoutId': workoutId};
   PlannedWorkout copyWith({String? date, String? name, bool? done, Object? workoutId = _keep}) => PlannedWorkout(date: date ?? this.date, name: name ?? this.name, done: done ?? this.done, workoutId: identical(workoutId, _keep) ? this.workoutId : workoutId as String?);
-}
-
-final class PlannedQuestionnaire {
-  const PlannedQuestionnaire({required this.date, required this.questionnaire});
-  factory PlannedQuestionnaire.fromJson(Json json) => PlannedQuestionnaire(date: json['date'] as String, questionnaire: QuestionnaireId.of(json['questionnaire']));
-  final String date;
-  final QuestionnaireId questionnaire;
-  Json toJson() => {'date': date, 'questionnaire': questionnaire.wire};
-  PlannedQuestionnaire copyWith({String? date, QuestionnaireId? questionnaire}) => PlannedQuestionnaire(date: date ?? this.date, questionnaire: questionnaire ?? this.questionnaire);
 }
 
 final class AssistantState {
@@ -2685,6 +2736,8 @@ abstract final class ApiPath {
   static String putPushDevice() => '/api/v1/reminders/devices';
   static String deletePushDevice({required String endpoint}) => _withQuery('/api/v1/reminders/devices', {'endpoint': endpoint});
   static String testPush() => '/api/v1/reminders/test';
+  static String putReminderMail() => '/api/v1/reminders/mail';
+  static String testReminderMail() => '/api/v1/reminders/mail/test';
   static String getToday({required String date}) => _withQuery('/api/v1/today', {'date': date});
   static String putDayMode({required String date}) => '/api/v1/days/${_segment(date)}/mode';
   static String putCheckin({required String date}) => '/api/v1/checkins/${_segment(date)}';
@@ -2711,16 +2764,20 @@ abstract final class ApiPath {
   static String listMeasurements({required MeasurementMetric metric, required String from, required String to}) => _withQuery('/api/v1/measurements', {'metric': metric.wire, 'from': from, 'to': to});
   static String putMeasurement({required MeasurementMetric metric, required String date}) => '/api/v1/measurements/${metric.wire}/${_segment(date)}';
   static String deleteMeasurement({required MeasurementMetric metric, required String date}) => '/api/v1/measurements/${metric.wire}/${_segment(date)}';
+  static String listNights({required String from, required String to}) => _withQuery('/api/v1/nights', {'from': from, 'to': to});
+  static String syncNights() => '/api/v1/nights';
+  static String exportNights() => '/api/v1/nights/export';
+  static String listTrackers() => '/api/v1/trackers';
+  static String addTracker() => '/api/v1/trackers';
+  static String renewTrackerKey({required String id}) => '/api/v1/trackers/${_segment(id)}/key';
+  static String chooseTracker() => '/api/v1/trackers/main';
+  static String removeTracker({required String id}) => '/api/v1/trackers/${_segment(id)}';
   static String listJournal({required String from, required String to}) => _withQuery('/api/v1/journal', {'from': from, 'to': to});
   static String getJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
   static String putJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
   static String deleteJournalEntry({required String id}) => '/api/v1/journal/${_segment(id)}';
-  static String listQuestionnaireResponses({required QuestionnaireId questionnaire}) => '/api/v1/questionnaires/${questionnaire.wire}/responses';
-  static String putQuestionnaireResponse({required QuestionnaireId questionnaire, required String date}) => '/api/v1/questionnaires/${questionnaire.wire}/responses/${_segment(date)}';
-  static String deleteQuestionnaireResponse({required QuestionnaireId questionnaire, required String date}) => '/api/v1/questionnaires/${questionnaire.wire}/responses/${_segment(date)}';
-  static String getSafetyPlan() => '/api/v1/safety-plan';
-  static String putSafetyPlan({required String date}) => _withQuery('/api/v1/safety-plan', {'date': date});
   static String searchFoods({String? q}) => _withQuery('/api/v1/foods', {if (q != null) 'q': q});
+  static String lookUpBarcode({required String barcode}) => '/api/v1/foods/barcode/${_segment(barcode)}';
   static String getFood({required String id}) => '/api/v1/foods/${_segment(id)}';
   static String putFood({required String id}) => '/api/v1/foods/${_segment(id)}';
   static String deleteFood({required String id}) => '/api/v1/foods/${_segment(id)}';
@@ -2798,6 +2855,10 @@ abstract class ApiCalls {
   Future<Reminders> deletePushDevice({required String endpoint}) async => Reminders.fromJson(await send('DELETE', ApiPath.deletePushDevice(endpoint: endpoint)) as Json);
   /// Send a notification right away, to see that it works.
   Future<SentNotifications> testPush() async => SentNotifications.fromJson(await send('POST', ApiPath.testPush()) as Json);
+  /// Send the reminders by e-mail as well, to the address of the account, or stop.
+  Future<Reminders> putReminderMail({required ReminderMailInput body}) async => Reminders.fromJson(await send('PUT', ApiPath.putReminderMail(), body.toJson()) as Json);
+  /// Send an e-mail right away, to see that it works.
+  Future<SentNotifications> testReminderMail() async => SentNotifications.fromJson(await send('POST', ApiPath.testReminderMail()) as Json);
   /// Everything the first screen shows for a day: habits with logs, the check-in, the level.
   Future<Today> getToday({required String date}) async => Today.fromJson(await send('GET', ApiPath.getToday(date: date)) as Json);
   /// Mark a day as hard (only the minimal versions are asked for), or back to normal.
@@ -2850,6 +2911,20 @@ abstract class ApiCalls {
   Future<MeasurementSaved> putMeasurement({required MeasurementMetric metric, required String date, required MeasurementInput body}) async => MeasurementSaved.fromJson(await send('PUT', ApiPath.putMeasurement(metric: metric, date: date), body.toJson()) as Json);
   /// Take back the measurement of a day; answers the same whether or not there was one.
   Future<MeasurementRemoved> deleteMeasurement({required MeasurementMetric metric, required String date}) async => MeasurementRemoved.fromJson(await send('DELETE', ApiPath.deleteMeasurement(metric: metric, date: date)) as Json);
+  /// The nights that ended between two days, in order of day.
+  Future<NightList> listNights({required String from, required String to}) async => NightList.fromJson(await send('GET', ApiPath.listNights(from: from, to: to)) as Json);
+  /// Send the nights a tracker measured.
+  Future<NightsSaved> syncNights({required NightsInput body}) async => NightsSaved.fromJson(await send('PUT', ApiPath.syncNights(), body.toJson()) as Json);
+  /// What measures the nights of the person, the main tracker first.
+  Future<TrackerList> listTrackers() async => TrackerList.fromJson(await send('GET', ApiPath.listTrackers()) as Json);
+  /// Add a tracker that sends its nights by itself; the key is in this answer only.
+  Future<TrackerKey> addTracker({required TrackerInput body}) async => TrackerKey.fromJson(await send('POST', ApiPath.addTracker(), body.toJson()) as Json);
+  /// Give a tracker a new key; the one before it stops working, and the nights stay.
+  Future<TrackerKey> renewTrackerKey({required String id}) async => TrackerKey.fromJson(await send('POST', ApiPath.renewTrackerKey(id: id)) as Json);
+  /// Say which tracker counts on a day measured by several.
+  Future<TrackerList> chooseTracker({required TrackerChoice body}) async => TrackerList.fromJson(await send('PUT', ApiPath.chooseTracker(), body.toJson()) as Json);
+  /// Remove a tracker with its nights and its key; answers the same whether or not there was one.
+  Future<TrackerRemoved> removeTracker({required String id}) async => TrackerRemoved.fromJson(await send('DELETE', ApiPath.removeTracker(id: id)) as Json);
   /// Journal entries between two days, newest first.
   Future<JournalEntryList> listJournal({required String from, required String to}) async => JournalEntryList.fromJson(await send('GET', ApiPath.listJournal(from: from, to: to)) as Json);
   /// One journal entry.
@@ -2858,18 +2933,10 @@ abstract class ApiCalls {
   Future<JournalEntrySaved> putJournalEntry({required String id, required JournalEntryInput body}) async => JournalEntrySaved.fromJson(await send('PUT', ApiPath.putJournalEntry(id: id), body.toJson()) as Json);
   /// Remove a journal entry; answers the same whether or not there was one.
   Future<Removed> deleteJournalEntry({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deleteJournalEntry(id: id)) as Json);
-  /// Every time the person filled in a questionnaire, oldest first, each with its score.
-  Future<QuestionnaireResponseList> listQuestionnaireResponses({required QuestionnaireId questionnaire}) async => QuestionnaireResponseList.fromJson(await send('GET', ApiPath.listQuestionnaireResponses(questionnaire: questionnaire)) as Json);
-  /// Save the answers of a day; sending them again replaces them.
-  Future<QuestionnaireResponseSaved> putQuestionnaireResponse({required QuestionnaireId questionnaire, required String date, required QuestionnaireResponseInput body}) async => QuestionnaireResponseSaved.fromJson(await send('PUT', ApiPath.putQuestionnaireResponse(questionnaire: questionnaire, date: date), body.toJson()) as Json);
-  /// Remove the answers of a day; answers the same whether or not there were any.
-  Future<QuestionnaireResponseRemoved> deleteQuestionnaireResponse({required QuestionnaireId questionnaire, required String date}) async => QuestionnaireResponseRemoved.fromJson(await send('DELETE', ApiPath.deleteQuestionnaireResponse(questionnaire: questionnaire, date: date)) as Json);
-  /// The person's safety plan, or null when they have not written one.
-  Future<SafetyPlanState> getSafetyPlan() async => SafetyPlanState.fromJson(await send('GET', ApiPath.getSafetyPlan()) as Json);
-  /// Write the safety plan, or replace it whole.
-  Future<SafetyPlanSaved> putSafetyPlan({required String date, required SafetyPlanInput body}) async => SafetyPlanSaved.fromJson(await send('PUT', ApiPath.putSafetyPlan(date: date), body.toJson()) as Json);
   /// Foods matching what was typed; with nothing typed, the foods logged most recently.
   Future<FoodList> searchFoods({String? q}) async => FoodList.fromJson(await send('GET', ApiPath.searchFoods(q: q)) as Json);
+  /// The product behind a barcode: the person's own, or what Open Food Facts says about it.
+  Future<BarcodeLookup> lookUpBarcode({required String barcode}) async => BarcodeLookup.fromJson(await send('GET', ApiPath.lookUpBarcode(barcode: barcode)) as Json);
   /// One food with everything known about 100 g of it.
   Future<Food> getFood({required String id}) async => Food.fromJson(await send('GET', ApiPath.getFood(id: id)) as Json);
   /// Create one of the person's own products or change it; the id is chosen by the client.
@@ -2910,7 +2977,7 @@ abstract class ApiCalls {
   Future<PlannerItemSaved> putPlannerItem({required String id, required PlannerItemInput body}) async => PlannerItemSaved.fromJson(await send('PUT', ApiPath.putPlannerItem(id: id), body.toJson()) as Json);
   /// Remove a task or an event.
   Future<Removed> deletePlannerItem({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deletePlannerItem(id: id)) as Json);
-  /// What training and the questionnaires put on the days between two days.
+  /// What training puts on the days between two days.
   Future<PlannerLayers> getPlannerLayers({required String from, required String to, required String date}) async => PlannerLayers.fromJson(await send('GET', ApiPath.getPlannerLayers(from: from, to: to, date: date)) as Json);
   /// Whether the assistant is there, what it may read, and what it cost this month.
   Future<AssistantState> getAssistant() async => AssistantState.fromJson(await send('GET', ApiPath.getAssistant()) as Json);

@@ -117,7 +117,7 @@ const weekdayLabels = [1, 2, 3, 4, 5, 6, 7].map(day => weekdayShort(day))
     <template v-else-if="habit && stats">
       <PageHeader
         :title="habit.name"
-        :description="[scheduleLabel(habit.schedule, t), habit.cue].filter(Boolean).join(' · ')"
+        :description="[scheduleLabel(habit.schedule, t), habit.time, habit.cue].filter(Boolean).join(' · ')"
       />
 
       <div class="grid gap-6">

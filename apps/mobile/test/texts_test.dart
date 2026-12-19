@@ -41,6 +41,13 @@ void main() {
     expect(phone.keys.where((key) => !web.has(key) && !code.contains("'$key'") && !beginnings.any(key.startsWith)), isEmpty);
   });
 
+  test('the window that tells Android why health data is read finds its texts', () {
+    final kotlin = File('android/app/src/main/kotlin/io/github/nei7/baseline/WhyHealth.kt').readAsStringSync();
+    final named = [for (final match in RegExp(r'health\.getString\("(\w+)"\)').allMatches(kotlin)) 'health.${match[1]}'];
+    expect(named, isNotEmpty);
+    expect(named.where((key) => !phone.has(key)), isEmpty);
+  });
+
   test('every crisis line has a name and a description', () async {
     final content = await Content.load();
     for (final line in content.crisis.lines) {
