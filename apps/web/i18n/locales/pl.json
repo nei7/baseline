@@ -501,6 +501,15 @@
       "removeTitle": "Usunąć „{name}”?",
       "removeBody": "Zniknie z list wyboru. Zapisane treningi zostają."
     },
+    "guide": {
+      "title": "Jak to zrobić",
+      "start": "Początek",
+      "end": "Koniec ruchu",
+      "hold": "Pozycja",
+      "none": "Tego ćwiczenia jeszcze nie opisaliśmy. Możesz poszukać filmu.",
+      "film": "Szukaj filmu na YouTube",
+      "drawings": "Rysunki (zmienione):"
+    },
     "programs": {
       "title": "Plany treningowe",
       "lead": "Jeden plan jest aktywny: z niego podpowiadamy następny trening.",

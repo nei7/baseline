@@ -154,7 +154,14 @@ export default defineNuxtConfig({
       runtimeCaching: [
         // Health data is never kept in the browser's HTTP cache storage. What must be available
         // offline is stored deliberately, in the app's own database.
-        { urlPattern: /^\/api\//, handler: 'NetworkOnly' }
+        { urlPattern: /^\/api\//, handler: 'NetworkOnly' },
+        // Drawings of exercises: kept once seen, for a gym without a signal. Not part of the shell,
+        // because few people need all of them.
+        {
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/exercises/'),
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'exercise-drawings', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } }
+        }
       ]
     },
     client: {

@@ -1,4 +1,4 @@
-import { PROGRAM_TEMPLATES, SESSIONS_AT_HAND, addDays, newId } from '@baseline/shared'
+import { EXERCISE_GUIDES, PROGRAM_TEMPLATES, SESSIONS_AT_HAND, addDays, newId } from '@baseline/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
@@ -116,6 +116,11 @@ describe('the exercise catalogue', () => {
     const keys = new Set(catalog.exercises.map((exercise) => exercise.key))
     const missing = PROGRAM_TEMPLATES.flatMap((template) => template.days.flatMap((day) => day.exercises.map((exercise) => exercise.exercise))).filter((key) => !keys.has(key))
     expect(missing).toEqual([])
+  })
+
+  it('has a guide for every exercise with a Polish name, and none for an exercise it does not know', () => {
+    const named = catalog.exercises.filter((exercise) => exercise.namePl !== null).map((exercise) => exercise.key)
+    expect(Object.keys(EXERCISE_GUIDES).sort()).toEqual(named.sort())
   })
 
   it('has ids that are valid for the contract and do not repeat', () => {
