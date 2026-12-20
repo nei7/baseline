@@ -107,15 +107,32 @@ const _piece = 300;
 /// In how much of the night the pulse has to be known for its stages to be told.
 const _seenShare = 0.6;
 
-/// The night that ended on [day], from [packed] seconds in any order and possibly repeated. null when
-/// there was none, or when the strap did not see the whole of it. Without [model] it has no stages.
-NightInput? strapNight(Iterable<Uint8List> packed, {required LocalDate day, required tz.Location zone, StageModel? model}) {
+/// What the strap saw of the night that ended on a day. There is no [night] when nobody slept, and when
+/// the record breaks off in the sleep or next to it, so that nobody can say when it began or ended. Then
+/// [holes] are the times, from and to, in which nothing was written down.
+typedef SeenNight = ({NightInput? night, List<(DateTime, DateTime)> holes});
+
+/// The night that ended on [day], from [packed] seconds in any order and possibly repeated. [told] is
+/// when the strap last had no more to tell: what is missing up to then it did not write down. Without
+/// [model] the night has no stages.
+SeenNight strapNight(Iterable<Uint8List> packed, {required LocalDate day, required tz.Location zone, DateTime? told, StageModel? model}) {
   final (from, to) = strapWindow(day, zone);
   final record = StrapRecord(from, to - from, packed);
-  final night = _nightIn(record, notBefore: _seconds(momentOf(day, '00:00', zone)));
-  if (night == null) return null;
-  final (:start, :end, :asleep) = night;
-  DateTime moment(int step) => DateTime.fromMillisecondsSinceEpoch((from + step * _step) * 1000, isUtc: true);
+  final found = _nightIn(record, notBefore: _seconds(momentOf(day, '00:00', zone)) - from, told: told == null ? 0 : _seconds(told) - from);
+  if (found == null) return (night: null, holes: const []);
+  final (:start, :end, :asleep, :holes) = found;
+  DateTime second(int at) => DateTime.fromMillisecondsSinceEpoch((from + at) * 1000, isUtc: true);
+  if (holes.isNotEmpty) {
+    return (
+      night: null,
+      // One that had begun before the window has no length, and nothing can be said about it.
+      holes: [
+        for (final (from, to) in holes)
+          if (to > from) (second(from), second(to)),
+      ],
+    );
+  }
+  DateTime moment(int step) => second(step * _step);
   final offset = tz.TZDateTime.from(moment(end), zone).timeZoneOffset;
   Sample sample(int at, double value) => Sample(source: _strap, at: DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true), offset: offset, value: value);
   final hearts = <double>[];
@@ -140,9 +157,9 @@ NightInput? strapNight(Iterable<Uint8List> packed, {required LocalDate day, requ
     hrv: variations,
   );
   final result = nightsFrom(records, _strap)[day];
-  if (result == null || model == null) return result;
+  if (result == null || model == null) return (night: result, holes: const []);
   final inputs = stageInputs(record.between(start * _step, (end - start) * _step ~/ epochSeconds * epochSeconds));
-  return pulseKnown(inputs) < _seenShare ? result : _withStages(result, model.tell(inputs));
+  return (night: pulseKnown(inputs) < _seenShare ? result : _withStages(result, model.tell(inputs)), holes: const []);
 }
 
 /// What the network expects of each stage, in minutes. Adding up how likely a stage was in each half
@@ -242,6 +259,24 @@ class StrapRecord {
     gravity: _gravity,
   );
 
+  /// The hole in the record that is the nearest going [by] one second, back or on, from a second next
+  /// to it: from the first missing one to the first that is there again.
+  (int, int) holeFrom(int second, int by) {
+    bool within(int at) => at >= 0 && at < length;
+    var near = second;
+    while (!within(near) || !has(near)) {
+      near -= by;
+    }
+    var at = near + by;
+    for (; within(at) && (at - near).abs() <= _shortestHole * _step; at += by) {
+      if (has(at)) near = at;
+    }
+    while (within(at) && !has(at)) {
+      at += by;
+    }
+    return by > 0 ? (near + 1, at) : (at + 1, near);
+  }
+
   /// How many seconds of a step were written down, and in how many of them there was a pulse.
   (int, int) at(int step) {
     var (written, beating) = (0, 0);
@@ -303,9 +338,10 @@ class StrapRecord {
   ];
 }
 
-/// The longest night in a record that ended in it, not before a moment: from step to step, and in
-/// which steps the person was asleep.
-({int start, int end, List<bool> asleep})? _nightIn(StrapRecord record, {required int notBefore}) {
+/// The longest night in a record that ended in it, not before a second: from step to step, in which
+/// steps the person was asleep, and the holes in and next to it, from second to second. With a hole it is
+/// only what was seen of a night. Up to the second [told] the strap has told all that it wrote down.
+({int start, int end, List<bool> asleep, List<(int, int)> holes})? _nightIn(StrapRecord record, {required int notBefore, required int told}) {
   final steps = record.steps;
   final written = Int32List(steps + 1);
   final beating = Int32List(steps + 1);
@@ -341,26 +377,75 @@ class StrapRecord {
   if (wornTurns.isEmpty) return null;
   final limit = clampNum(_times * quantile(wornTurns, _stillest), _threshold.$1, _threshold.$2);
 
-  final nights = <(int, int)>[];
-  for (final (start, end) in _runs([for (var step = 0; step < steps; step++) worn[step] && usual[step] < limit])) {
-    if (end - start <= _shortestStill) continue;
-    if (nights.isNotEmpty && start - nights.last.$2 < _longestStir) {
-      nights.last = (nights.last.$1, end);
+  bool seenBefore(int step) => inside(written, step - _before, step) * 2 >= _before * _step;
+  bool seenAfter(int step) => inside(written, step, step + _after) * 2 > _after * _step;
+
+  final still = _runs([for (var step = 0; step < steps; step++) worn[step] && usual[step] < limit]).toList();
+  // Where the record breaks off next to a shorter stillness, nobody knows how long that really was. It
+  // is a part of the night when they had been lying for longer than they were up before it. Otherwise a
+  // stir half an hour before a hole would pass for the end of the night.
+  bool isPart((int, int) piece) {
+    final (start, end) = piece;
+    final length = end - start;
+    if (length > _shortestStill) return true;
+    if (length < _shortestSleep || (seenBefore(start) && seenAfter(end))) return false;
+    return still.any((other) => other.$2 - other.$1 > _shortestStill && max(start - other.$2, other.$1 - end) < length);
+  }
+
+  // The holes between two stretches of one night. null when they belong to different ones.
+  List<(int, int)>? between(int end, int start) {
+    if (start - end < _longestStir) return const [];
+    final (before, after) = (seenAfter(end), seenBefore(start));
+    // Lying still right up to a longer hole, or from the very end of it, they may have slept through it.
+    // Not when they were seen up for half an hour. That is a choice of ours: it changes no time of a
+    // night, only whether one is told.
+    if (before && after || inside(written, end, start) >= _shortestStill * _step) return null;
+    return {if (!before) record.holeFrom(end * _step, 1), if (!after) record.holeFrom(start * _step, -1)}.toList();
+  }
+
+  final nights = <({int start, int end, List<(int, int)> holes})>[];
+  for (final (start, end) in still.where(isPart)) {
+    final last = nights.lastOrNull;
+    final holes = last == null ? null : between(last.end, start);
+    if (last == null || holes == null) {
+      nights.add((start: start, end: end, holes: const []));
     } else {
-      nights.add((start, end));
+      nights.last = (start: last.start, end: end, holes: [...last.holes, ...holes]);
     }
   }
-  // One that has not ended yet, or ended unseen, is not over: it may be the beginning of the next.
-  final ended = nights.where((night) => record.from + night.$2 * _step >= notBefore && inside(written, night.$2, night.$2 + _after) * 2 > _after * _step);
-  if (ended.isEmpty) return null;
-  final (start, end) = ended.reduce((a, b) => b.$2 - b.$1 > a.$2 - a.$1 ? b : a);
-  if (inside(written, start - _before, start) * 2 < _before * _step) return null;
+  final all = min(told, record.length);
+  final seen = [
+    for (final (:start, :end, :holes) in nights)
+      // One the record ends in is not over: it may be the beginning of the next. Unless the strap has
+      // been asked since, and wrote nothing more down.
+      if (inside(written, end, steps) * 2 > _after * _step || all - end * _step >= _shortestStill * _step)
+        (
+          start: start,
+          end: end,
+          holes: [
+            if (!seenBefore(start)) record.holeFrom(start * _step, -1),
+            ...holes,
+            if (!seenAfter(end))
+              switch (record.holeFrom(end * _step, 1)) {
+                (final from, final to) => (from, to < record.length ? to : all),
+              },
+          ],
+        ),
+  ].where((night) => max(night.end * _step, night.holes.lastOrNull?.$2 ?? 0) >= notBefore);
+  if (seen.isEmpty) return null;
+  // Two naps with the strap put away in between must not pass for the longest.
+  final (:start, :end, :holes) = seen.reduce((a, b) => inside(written, b.start, b.end) > inside(written, a.start, a.end) ? b : a);
+  if (holes.isNotEmpty) {
+    // Even with all that is missing it would be too short for a night.
+    final longest = max(end * _step, holes.last.$2) - min(start * _step, holes.first.$1);
+    return longest < shortestNightMin * 60 ? null : (start: start, end: end, asleep: const [], holes: holes);
+  }
 
   final asleep = List.filled(steps, false);
   for (final (from, to) in _runs([for (var step = 0; step < steps; step++) step >= start && step < end && worn[step] && turns[step] <= _turn])) {
     if (to - from >= _shortestSleep) asleep.fillRange(from, to, true);
   }
-  return (start: start, end: end, asleep: asleep);
+  return (start: start, end: end, asleep: asleep, holes: holes);
 }
 
 /// Where [marks] are set without a break, from and to (not including the last).

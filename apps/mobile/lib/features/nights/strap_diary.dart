@@ -60,6 +60,9 @@ class PairedStrap {
 /// of days that begin before [since] can no longer be worked out anew.
 typedef _Nights = ({LocalDate from, LocalDate to, int since, List<NightInput> nights});
 
+/// Hours next to a night in which the strap wrote nothing down, and what had happened to it, when it said so.
+typedef MissingHours = ({DateTime from, DateTime to, StrapEvent? why});
+
 /// A day worked out of the seconds, and whether the server has it as it is.
 typedef KeptDay = ({StrapDay day, bool sent});
 
@@ -74,17 +77,22 @@ class StrapDiary {
 
   static const _strapKey = 'strap';
   static const _nightsKey = 'strap-nights';
+  static const _missingKey = 'strap-missing';
   static const _daysKept = 30;
 
   /// Days with their steps and their pulse, one by one. Every five seconds of the pulse are kept with
   /// them for two weeks: a workout may be written down, or reach the server, long after it was.
   static const _dayKey = 'strap-day-';
   static const _workoutsKey = 'strap-workouts';
+  static const _notesKey = 'strap-notes';
   static const _wholeDaysKept = 14;
 
   /// A second dated outside of this is a slip of the clock in the strap, and belongs to no day.
   static const _longestAgo = Duration(days: 60);
   static const _ahead = Duration(days: 1);
+
+  /// So close to the beginning of a hole, in seconds, what happened to the strap is why there is one.
+  static const _aroundHole = 300;
 
   Future<PairedStrap?> strap() => _db.read(_strapKey, (json) => PairedStrap.fromJson(json! as Json));
 
@@ -94,15 +102,18 @@ class StrapDiary {
   Future<void> forget() async {
     await _db.forget(_strapKey);
     await _db.forget(_nightsKey);
+    await _db.forget(_missingKey);
     await _db.forget(_workoutsKey);
+    await _db.forget(_notesKey);
     await _db.forgetOthers(_dayKey, const []);
     await _db.forgetSeconds();
   }
 
   /// Stores a burst; done when it is on the disk for good. The moment of its last second, when it has any.
-  Future<DateTime?> keep(List<StrapSecond> seconds) async {
+  Future<DateTime?> keep(List<StrapSecond> seconds, [List<StrapNote> notes = const []]) async {
     final now = DateTime.now();
     final (from, to) = (_at(now.subtract(_longestAgo)), _at(now.add(_ahead)));
+    if (notes.isNotEmpty) await _keepNotes([...await _notes(), ...notes.where((note) => note.at >= from && note.at < to)]);
     final dated = seconds.where((second) => second.at >= from && second.at < to);
     if (dated.isEmpty) return null;
     final moments = dated.map((second) => second.at);
@@ -119,11 +130,21 @@ class StrapDiary {
 
   LocalDate dayOf(DateTime moment) => dateOf(tz.TZDateTime.from(moment, _zone));
 
+  Future<List<StrapNote>> _notes() async =>
+      await _db.read(
+        _notesKey,
+        (json) => [for (final [at as int, event as String] in (json! as List).cast<List<Object?>>()) StrapNote(at, StrapEvent.values.byName(event))],
+      ) ??
+      const [];
+  Future<void> _keepNotes(Iterable<StrapNote> notes) => _db.write(_notesKey, [
+    for (final StrapNote(:at, :event) in notes) [at, event.name],
+  ]);
+
   /// Works out the nights of the last days anew, and lets go of the seconds that can no longer
   /// change any. A day of which the strap did not see the whole is left out, unless its night was
   /// there from beginning to end: the server may know better (another phone, or this one before the
-  /// app was installed anew).
-  Future<void> workOut() async {
+  /// app was installed anew). [told] is when the strap had no more to tell, if it got as far as that.
+  Future<void> workOut({DateTime? told}) async {
     final span = await _db.secondsSpan();
     if (span == null) return;
     final known = await _read();
@@ -139,11 +160,19 @@ class StrapDiary {
     await _workOutDays(first, last, known?.since);
     final model = await rootBundle.load('assets/sleep/stages.bin');
     final nights = {for (final night in known?.nights ?? const <NightInput>[]) night.date: night};
+    final (missing, notes) = (<LocalDate, List<MissingHours>>{}, await _notes());
     for (var day = known == null ? first : wholeSince(known.since); day <= last; day = addDays(day, 1)) {
       final (from, to) = strapWindow(day, _zone);
-      final night = await _apart(await _seconds(from, to), day, _zone, model);
+      final (:night, :holes) = await _apart(await _seconds(from, to), day, _zone, told, model);
       night == null ? nights.remove(day) : nights[day] = night;
+      if (holes.isNotEmpty) missing[day] = [for (final (from, to) in holes) (from: from, to: to, why: _why(from, notes))];
     }
+    await _db.write(_missingKey, {
+      for (final MapEntry(key: day, value: holes) in missing.entries)
+        day: [
+          for (final (:from, :to, :why) in holes) [_at(from), _at(to), why?.name],
+        ],
+    });
     final days = nights.keys.sorted((a, b) => a.compareTo(b));
     final from = known?.from ?? [wholeSince(span.$1), ?days.firstOrNull].min;
     if (from > last) return;
@@ -159,6 +188,16 @@ class StrapDiary {
       ],
     });
     await _db.forgetSeconds(before: since);
+    if (notes.isNotEmpty) await _keepNotes(notes.where((note) => note.at >= since));
+  }
+
+  /// One that was taken off to be charged was both unworn and charging, and the charger says more.
+  static StrapEvent? _why(DateTime hole, List<StrapNote> notes) {
+    final then = {
+      for (final StrapNote(:at, :event) in notes)
+        if ((at - _at(hole)).abs() <= _aroundHole) event,
+    };
+    return StrapEvent.values.firstWhereOrNull(then.contains);
   }
 
   /// The same for the steps and the pulse of each day. One that began before [since] has lost a part
@@ -202,8 +241,8 @@ class StrapDiary {
 
   /// Away from the screen: there are over a hundred thousand seconds in a day and a half. What the
   /// work can see goes there with it, and a database cannot, so this stands by itself.
-  static Future<NightInput?> _apart(List<Uint8List> packed, LocalDate day, tz.Location zone, ByteData model) =>
-      Isolate.run(() => strapNight(packed, day: day, zone: zone, model: StageModel.read(model)));
+  static Future<SeenNight> _apart(List<Uint8List> packed, LocalDate day, tz.Location zone, DateTime? told, ByteData model) =>
+      Isolate.run(() => strapNight(packed, day: day, zone: zone, told: told, model: StageModel.read(model)));
 
   /// What the server is told of [strap]. null until there is something to tell.
   Future<NightsInput?> nightsOf(PairedStrap strap) async {
@@ -215,6 +254,20 @@ class StrapDiary {
       nights: known.nights,
     );
   }
+
+  /// What is missing next to the nights of the last days, by the day: there is no night then.
+  Future<Map<LocalDate, List<MissingHours>>> missing() async =>
+      await _db.read(
+        _missingKey,
+        (json) => {
+          for (final MapEntry(key: day, value: holes) in (json! as Json).entries)
+            day: [
+              for (final [from as int, to as int, why as String?] in (holes! as List).cast<List<Object?>>())
+                (from: _moment(from), to: _moment(to), why: why == null ? null : StrapEvent.values.byName(why)),
+            ],
+        },
+      ) ??
+      const {};
 
   Future<_Nights?> _read() => _db.read(_nightsKey, (json) {
     final kept = json! as Json;

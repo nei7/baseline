@@ -38,9 +38,10 @@ const _request = 35;
 const _replies = {36, 38};
 const _boundaries = {49, 56};
 const _record = 47;
+const _event = 48;
 
 /// Everything that counts towards the number of parts a burst should have.
-const _parts = {_record, 48, 50, 53, 54, 55};
+const _parts = {_record, _event, 50, 53, 54, 55};
 
 /// Records that hold something else than the seconds of the day (raw signals, summaries). They are
 /// known, and nothing is lost for the nights when the strap forgets them.
@@ -171,6 +172,17 @@ const _pulse = (25, 230);
 /// What the strap takes a movement for. It says [unknown] also before it has made up its mind.
 enum Gait { unknown, walk, run }
 
+/// What may happen to the strap so that it writes no seconds down, by the numbers it has for it.
+enum StrapEvent {
+  charging(7),
+
+  /// It found that it is on nobody's wrist. That may also be one it lies too loosely on.
+  unworn(10);
+
+  const StrapEvent(this.number);
+  final int number;
+}
+
 /// Something the strap said.
 sealed class StrapMessage {
   const StrapMessage();
@@ -194,6 +206,12 @@ sealed class StrapMessage {
     }
     if (kind == _record && content[1] == _secondLayout && content.length >= 49) return StrapSecond._read(content, fields);
     if (kind == _record && !_otherLayouts.contains(content[1])) return UnknownRecord(content[1]);
+    if (kind == _event && content.length >= 8) {
+      final number = fields.getUint16(2, Endian.little);
+      for (final event in StrapEvent.values) {
+        if (event.number == number) return StrapNote(wide(4), event);
+      }
+    }
     return _parts.contains(kind) ? const OtherPart() : null;
   }
 }
@@ -241,6 +259,15 @@ class BurstEnds extends StrapMessage {
 /// Nothing more for now.
 class HistoryEnds extends StrapMessage {
   const HistoryEnds();
+}
+
+/// What happened to the strap, written down among the seconds.
+class StrapNote extends StrapMessage {
+  const StrapNote(this.at, this.event);
+
+  /// Seconds since 1970.
+  final int at;
+  final StrapEvent event;
 }
 
 /// A part of a burst that is of no use here.
