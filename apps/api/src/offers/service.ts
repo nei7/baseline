@@ -29,7 +29,8 @@ export async function saveOffers(userId: string, { items }: OffersInput): Promis
     const ids = items.map(({ id }) => id)
     const rows = await tx
       .insert(offers)
-      .values(items.map(({ id, offer }) => ({ id, userId, ...offer })))
+      // Saved by a person is checked by a person, also when the server read it first.
+      .values(items.map(({ id, offer }) => ({ id, userId, ...offer, leafletUrl: null })))
       .onConflictDoUpdate({
         target: offers.id,
         set: {
@@ -43,7 +44,8 @@ export async function saveOffers(userId: string, { items }: OffersInput): Promis
           regularPriceGr: incoming('regular_price_gr'),
           condition: incoming('condition'),
           validFrom: incoming('valid_from'),
-          validTo: incoming('valid_to')
+          validTo: incoming('valid_to'),
+          leafletUrl: incoming('leaflet_url')
         },
         setWhere: own(userId)
       })

@@ -127,6 +127,13 @@
       "when": 1797786010024,
       "tag": "0017_shops_and_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797788831470,
+      "tag": "0018_leaflets",
+      "breakpoints": true
     }
   ]
 }

@@ -1126,6 +1126,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leaflets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the server loads leaflets by itself, whose and how often, and what came of it */
+        get: operations["getLeaflets"];
+        /** Have the server load leaflets by itself, or stop it; switched on, it begins at once */
+        put: operations["putLeaflets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planner/items": {
         parameters: {
             query?: never;
@@ -2437,6 +2455,7 @@ export interface components {
             condition: string | null;
             validFrom: string;
             validTo: string;
+            leafletUrl: string | null;
             createdAt: string;
         };
         OffersInput: {
@@ -2460,6 +2479,36 @@ export interface components {
             condition: string | null;
             validFrom: string;
             validTo: string;
+        };
+        Leaflets: {
+            available: boolean;
+            settings: components["schemas"]["LeafletSettings"];
+            working: boolean;
+            lastAt: string | null;
+            nextAt: string | null;
+            /** @enum {string|null} */
+            problem: "budget" | "model" | null;
+            unreachable: string[];
+            spentUsd: number;
+            limitUsd: number;
+            items: components["schemas"]["LoadedLeaflet"][];
+        };
+        LeafletSettings: {
+            on: boolean;
+            everyDays: number;
+            chains: ("Biedronka" | "Dino" | "Netto" | "Stokrotka" | "Aldi" | "POLOmarket")[];
+        };
+        LoadedLeaflet: {
+            id: string;
+            chain: string;
+            title: string;
+            url: string;
+            validFrom: string | null;
+            validTo: string | null;
+            pages: number;
+            pagesDone: number;
+            pagesFailed: number;
+            offers: number;
         };
         PlannerList: {
             items: components["schemas"]["PlannerItem"][];
@@ -7383,6 +7432,113 @@ export interface operations {
             };
             /** @description Unexpected error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLeaflets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and the leaflets that have not ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leaflets"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putLeaflets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeafletSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leaflets"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server has no key to the model */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -6,6 +6,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
+import { db } from '../src/db/client'
+import { leafletSettings, leaflets } from '../src/db/schema'
 import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
 import { replaceShopCatalog } from '../src/shops/catalog'
@@ -373,6 +375,13 @@ describe('shops and offers', () => {
       expect((await as(b).delete(`/api/v1/offers/${offerId}`)).status).toBe(200)
       // The same shop is B's own when B adds it.
       expect((await as(b).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })).status).toBe(200)
+
+      // Leaflets loaded by themselves: what A chose, and what was read for A, says nothing to B.
+      await db.insert(leafletSettings).values({ userId: a.id, on: true, everyDays: 3, chains: ['Dino'] })
+      await db.insert(leaflets).values({ id: newId(), userId: a.id, chain: 'Dino', title: 'Gazetka tylko A', url: 'https://marketdino.pl/', validFrom: '2026-01-01', validTo: '2099-12-31', pages: 1 })
+      expect(await (await as(b).get('/api/v1/leaflets')).json()).toMatchObject({ settings: { on: false, chains: [] }, items: [] })
+      expect((await as(b).put('/api/v1/leaflets', { on: false, everyDays: 7, chains: [] })).status).toBe(200)
+      expect(await (await as(a).get('/api/v1/leaflets')).json()).toMatchObject({ settings: { on: true, everyDays: 3, chains: ['Dino'] }, items: [{ title: 'Gazetka tylko A' }] })
 
       expect(await (await as(a).get('/api/v1/shops')).json()).toMatchObject({ items: [{ id: shopId, name: 'Lidl' }] })
       expect(await (await as(a).get(`/api/v1/offers?date=${DAY}`)).json()).toMatchObject({ items: [{ id: offerId, name: 'Promocja tylko A' }] })

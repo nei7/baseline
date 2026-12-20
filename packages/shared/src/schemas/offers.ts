@@ -1,4 +1,4 @@
-/** Offers of shops, typed in by a person or read from a page of a leaflet they have. */
+/** Offers of shops: typed in by a person, read from a page of a leaflet they have, or from leaflets the server loads for them. */
 import { z } from 'zod'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
@@ -42,7 +42,16 @@ export const OffersInputSchema = z
 export type OffersInput = z.infer<typeof OffersInputSchema>
 
 export const OfferSchema = z
-  .object({ id: IdSchema, chain: z.string(), ...offerFields, validFrom: LocalDateSchema, validTo: LocalDateSchema, createdAt: InstantSchema })
+  .object({
+    id: IdSchema,
+    chain: z.string(),
+    ...offerFields,
+    validFrom: LocalDateSchema,
+    validTo: LocalDateSchema,
+    /** The leaflet the server read it from on its own, which nobody has checked. null once the person saved it. */
+    leafletUrl: z.string().nullable(),
+    createdAt: InstantSchema
+  })
   .meta({ id: 'Offer' })
 export type Offer = z.infer<typeof OfferSchema>
 
@@ -69,3 +78,64 @@ export type OfferDraft = z.infer<typeof OfferDraftSchema>
 
 export const LeafletPageSchema = z.object({ offers: z.array(OfferDraftSchema) }).meta({ id: 'LeafletPage' })
 export type LeafletPage = z.infer<typeof LeafletPageSchema>
+
+// ---- leaflets the server loads by itself ------------------------------------------------------
+
+/** The chains whose leaflets the server can load, named as in the list of shops. */
+export const LEAFLET_CHAINS = ['Biedronka', 'Dino', 'Netto', 'Stokrotka', 'Aldi', 'POLOmarket'] as const
+export const LeafletChainSchema = z.enum(LEAFLET_CHAINS)
+export type LeafletChain = z.infer<typeof LeafletChainSchema>
+
+export const LeafletSettingsSchema = z
+  .object({
+    on: z.boolean(),
+    /** How many days from one look at the shops to the next. */
+    everyDays: z.number().int().min(1).max(14),
+    chains: z.array(LeafletChainSchema).max(LEAFLET_CHAINS.length)
+  })
+  .refine(({ chains }) => new Set(chains).size === chains.length, { path: ['chains'], message: 'A chain is there twice' })
+  .refine(({ on, chains }) => !on || chains.length > 0, { path: ['chains'], message: 'Choose a chain' })
+  .meta({ id: 'LeafletSettings' })
+export type LeafletSettings = z.infer<typeof LeafletSettingsSchema>
+
+/** Why a round ended early: the share of the budget is used up, or the model did not answer. */
+export const LeafletProblemSchema = z.enum(['budget', 'model'])
+export type LeafletProblem = z.infer<typeof LeafletProblemSchema>
+
+export const LoadedLeafletSchema = z
+  .object({
+    id: IdSchema,
+    chain: z.string(),
+    title: z.string(),
+    url: z.string(),
+    validFrom: LocalDateSchema.nullable(),
+    validTo: LocalDateSchema.nullable(),
+    pages: z.number().int(),
+    /** Pages dealt with, those the model could not read included. */
+    pagesDone: z.number().int(),
+    pagesFailed: z.number().int(),
+    offers: z.number().int()
+  })
+  .meta({ id: 'LoadedLeaflet' })
+export type LoadedLeaflet = z.infer<typeof LoadedLeafletSchema>
+
+export const LeafletsSchema = z
+  .object({
+    /** false when this server has no key to the model. */
+    available: z.boolean(),
+    settings: LeafletSettingsSchema,
+    /** A round is going on right now. */
+    working: z.boolean(),
+    lastAt: InstantSchema.nullable(),
+    nextAt: InstantSchema.nullable(),
+    problem: LeafletProblemSchema.nullable(),
+    /** Chains whose page did not answer, or looks different than it used to. */
+    unreachable: z.array(z.string()),
+    /** What reading by itself cost this month, and the most it may, in US dollars. */
+    spentUsd: z.number(),
+    limitUsd: z.number(),
+    /** Those that have not ended, with what was read from them. */
+    items: z.array(LoadedLeafletSchema)
+  })
+  .meta({ id: 'Leaflets' })
+export type Leaflets = z.infer<typeof LeafletsSchema>

@@ -89,7 +89,9 @@ const ENUM_NAMES: Record<string, string> = {
   'pending|accepted|rejected': 'ActionStatus',
   'day|week': 'SummaryKind',
   'supermarket|convenience': 'ShopKind',
-  'g|ml|piece': 'OfferUnit'
+  'g|ml|piece': 'OfferUnit',
+  'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket': 'LeafletChain',
+  'budget|model': 'LeafletProblem'
 }
 
 /** Objects written in place, by where they are first met. Equal ones elsewhere share the class. */

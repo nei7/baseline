@@ -27,7 +27,9 @@ services:
       AI_MODEL_CHAT: ${AI_MODEL_CHAT:-}
       AI_MODEL_SUMMARY: ${AI_MODEL_SUMMARY:-}
       AI_MODEL_LEAFLET: ${AI_MODEL_LEAFLET:-}
+      AI_MODEL_LEAFLETS_AUTO: ${AI_MODEL_LEAFLETS_AUTO:-}
       AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-}
+      AI_MONTHLY_BUDGET_LEAFLETS_USD: ${AI_MONTHLY_BUDGET_LEAFLETS_USD:-}
       # Barcodes: an address for Open Food Facts to write to. Without it nothing is looked up there.
       OPENFOODFACTS_CONTACT: ${OPENFOODFACTS_CONTACT:-}
       # Notifications. Without both keys (pnpm push:keys) the app offers none.

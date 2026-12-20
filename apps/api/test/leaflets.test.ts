@@ -1,0 +1,323 @@
+/** Leaflets the server loads by itself, from stand-ins for the sites of the chains and for the Claude API. */
+import Anthropic from '@anthropic-ai/sdk'
+import { type LeafletChain, type Leaflets, type Offer, newId } from '@baseline/shared'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { replaceClaude } from '../src/assistant/claude'
+import { config } from '../src/config'
+import { db } from '../src/db/client'
+import { assistantUsage, leafletSettings } from '../src/db/schema'
+import { loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
+import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites } from '../src/leaflets/sources'
+import { type Person, as, createPerson, validProfile } from './helpers'
+import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
+import { DINO, type DinoLeaflet, PICTURE, dinoList, dinoPage, leafletSites } from './setup/leaflets'
+
+const TODAY = '2026-12-20'
+const NOON = new Date('2026-12-20T11:00:00Z')
+const later = (days: number, hours = 0) => new Date(NOON.getTime() + (days * 24 + hours) * 3_600_000)
+
+beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined))
+afterEach(() => {
+  vi.restoreAllMocks()
+  replaceLeafletSites(null)
+})
+
+describe('the sites of the chains', () => {
+  const listed = (chain: LeafletChain, sites: Record<string, string>) => {
+    replaceLeafletSites(leafletSites(sites))
+    return leafletsOf(chain, TODAY)
+  }
+
+  it('Biedronka: the groceries, with the pictures from its viewer', async () => {
+    const url = 'https://www.biedronka.pl/pl/press,id,j49,title,codziennie-niskie-ceny-p-oferta-od-20-12'
+    const image = (name: string) => `https://images.biedronka.cloud/leaflet-prod/${name}.png`
+    const viewer = 'd6eadabd-19c9-47b8-a1ba-9146c0029d13'
+    expect(
+      await listed('Biedronka', {
+        'https://www.biedronka.pl/pl/gazetki': `<a href="${url}#page=1"><a href="${url}"><a href="https://www.biedronka.pl/pl/press,id,j40,title,home-od-5-12">`,
+        [url]: `<script>window.galleryLeaflet.init("${viewer}");</script>`,
+        [`https://leaflet-api.prod.biedronka.cloud/api/leaflets/${viewer}?ctx=web`]: JSON.stringify({ images_mobile: ['FOOD_P01', 'GODZINY_OTWARCIA_21', 'FOOD_P02', 'T51C_NONFOOD'].map((name, page) => ({ page, image: image(name) })) })
+      })
+    ).toEqual([{ key: 'j49', title: 'Codziennie niskie ceny', url, validFrom: '2026-12-20', validTo: null, pages: [image('FOOD_P01'), image('FOOD_P02')] }])
+  })
+
+  it('Dino: without the pages with alcohol, and without what has ended or ends today', async () => {
+    const week = { from: '2026-12-16', to: '2026-12-22' }
+    const html = dinoList(
+      { id: 383, name: 'Gazetka 51 / 2026', ...week, pages: ['a1', 'alcohol1', 'a2'] },
+      { id: 385, name: 'Weekendowe okazje', from: '2026-12-18', to: TODAY, pages: ['w1'] },
+      { id: 384, name: 'Wystrzałowo Nowy Rok', ...week, pages: ['f1'] },
+      { id: 381, name: 'Katalog', ...week, pages: ['k1'], type: 'alcohol_catalog' }
+    )
+    expect(await listed('Dino', { [DINO]: html })).toEqual([{ key: '383', title: 'Gazetka 51 / 2026', url: DINO, validFrom: week.from, validTo: week.to, pages: [dinoPage('a1'), dinoPage('a2')] }])
+  })
+
+  it('Netto: the food part in place of the whole, in the days of Poland', async () => {
+    const leaflet = (id: string, label: string, tags: string[] = []) => ({ catalog: { id, label, run_from: '2026-12-19T23:00:00+0000', run_till: '2026-12-23T22:59:59+0000', tags }, pages: [{ zoom: `https://image-transformer-api.tjek.com/?u=${id}&s=1` }] })
+    const all = [leaflet('a', 'Netto Gazetka T51B 2026'), leaflet('b', 'Netto Gazetka T51B Food 2026'), leaflet('c', 'Netto Gazetka T51B NonFood 2026'), leaflet('d', 'Netto "Gazetka" [1]', ['trade']), leaflet('e', 'Netto oferta', ['restricted'])]
+    const data = `1:{"x":"[","leaflets":${JSON.stringify(all)},"more":[]}`
+    const html = [data.slice(0, 90), data.slice(90)].map((part) => `<script>self.__next_f.push([1,${JSON.stringify(part)}])</script>`).join('')
+    const found = await listed('Netto', { 'https://netto.pl/gazetka-netto/': html })
+    expect(found.map(({ key, validFrom, validTo }) => [key, validFrom, validTo])).toEqual([['b', '2026-12-20', '2026-12-23'], ['d', '2026-12-20', '2026-12-23']])
+    expect(found[0]!.pages).toEqual(['https://image-transformer-api.tjek.com/?u=b&s=1'])
+  })
+
+  it('Stokrotka: the supermarkets, with the days under each name', async () => {
+    const at = (name: string) => `https://stokrotka.pl/oferta/gazetki-promocyjne/${name}.html`
+    const box = (name: string, days: string) => `<div class="CGP_IMAGE_LIST"><a href="${at(name)}">x</a><p>${days}</p></div>`
+    const folder = '/data/domains/1/pl/c_browser_press_online/214/1512/images'
+    const pictures = ['0-pustka.jpg', '1-online.jpg', 'm_1-online.jpg', '2-online.jpg'].map((name) => `<img data-src="${folder}/${name}">`).join('')
+    expect(
+      await listed('Stokrotka', {
+        'https://stokrotka.pl/oferta/gazetki-promocyjne/': box('express-1510', 'OD 21-12-2026 DO 28-12-2026') + box('supermarket-1512', 'OD 21-12-2026 DO 28-12-2026') + box('supermarket-1505', 'OD 17-12-2026 DO 19-12-2026'),
+        [at('supermarket-1512')]: pictures,
+        [at('supermarket-1505')]: pictures
+      })
+    ).toEqual([{ key: 'supermarket-1512', title: 'Supermarket', url: at('supermarket-1512'), validFrom: '2026-12-21', validTo: '2026-12-28', pages: [`https://stokrotka.pl${folder}/1-online.jpg`, `https://stokrotka.pl${folder}/2-online.jpg`] }])
+  })
+
+  it('Aldi: the days from the name of the leaflet, and the large pictures', async () => {
+    const tile = (slug: string, title: string) => `{"reference":{"type":"pages","path":"/gazetki/${slug}"},"description":"x","title":"${title}"}`
+    const image = 'https://ipaper.ipapercms.dk/aldi-poland/2026/kw52/x_hd65/Image.ashx?PageNumber='
+    expect(
+      await listed('Aldi', {
+        'https://www.aldi.pl/gazetki.html': [tile('2026_cw52_mo_promotion_26k52g01', '21-23.12 Pełna oferta'), tile('2026_cw51_mo_promotion_26k51g01', 'Pełna oferta'), tile('2026_cw52_we_promotion_non-food_26k52g02', 'Tekstylia'), tile('24k32g07', 'Przepisy')].join(','),
+        'https://www.aldi.pl/gazetki/2026_cw52_mo_promotion_26k52g01.html': `"${image}1" "${image}2" "${image}1"`
+      })
+    ).toEqual([{ key: '2026_cw52_mo_promotion_26k52g01', title: 'Pełna oferta', url: 'https://www.aldi.pl/gazetki/2026_cw52_mo_promotion_26k52g01.html', validFrom: '2026-12-21', validTo: '2026-12-23', pages: [`${image}1&ImageType=Zoom`, `${image}2&ImageType=Zoom`] }])
+  })
+
+  it('POLOmarket: as many pages as its viewer links to', async () => {
+    const url = 'https://gazetki.polomarket.pl/gazetki/oferta-od-16-12-id-143594/'
+    const entry = (name: string, link: string, days: string) => `{id:1,name:"${name}",image:"x",imageAlt:b,link:"${link.replaceAll('/', '\\u002F')}",availabilityDateRange:${days},alcohol:a}`
+    const found = await listed('POLOmarket', {
+      'https://polomarket.pl/gazetka': entry('Gazetka POLOmarket', url, '"16.12 - 22.12"') + entry('Katalog alkoholi', 'https://gazetki.polomarket.pl/gazetki/katalog-alkoholi-24-2026/', 'an'),
+      [url]: '<a href="./2/">2</a><a href="./3/">3</a>'
+    })
+    expect(found).toMatchObject([{ title: 'Gazetka POLOmarket', validFrom: '2026-12-16', validTo: '2026-12-22' }])
+    expect(found[0]!.pages).toHaveLength(3)
+    expect(found[0]!.pages[2]).toBe(`${url}files/assets/common/page-html5-substrates/page0003_4.jpg`)
+  })
+
+  it('are reported when nothing is found on them', async () => {
+    await expect(listed('Dino', { [DINO]: '<html>Nowa strona</html>' })).rejects.toThrow('no data')
+    await expect(listed('Stokrotka', { 'https://stokrotka.pl/oferta/gazetki-promocyjne/': '<html></html>' })).rejects.toThrow('no leaflets')
+  })
+
+  it('never send the server anywhere else', async () => {
+    const away = 'https://169.254.169.254/latest/meta-data'
+    const site = leafletSites({ [dinoPage('a')]: () => new Response(null, { status: 302, headers: { location: away } }), [dinoPage('b')]: '<html>', [dinoPage('c')]: () => new Response(null, { status: 302, headers: { location: dinoPage('d') } }), [dinoPage('d')]: PICTURE })
+    replaceLeafletSites(site)
+    await expect(fetchPage('Dino', away)).rejects.toThrow('not a host')
+    await expect(fetchPage('Dino', 'http://marketdino.pl/')).rejects.toThrow('not a host')
+    await expect(fetchPage('Dino', dinoPage('a'))).rejects.toThrow('not a host')
+    await expect(fetchPage('Dino', dinoPage('b'))).rejects.toThrow('not a picture')
+    expect(await fetchPage('Dino', dinoPage('c'))).toEqual({ type: 'image/png', data: PICTURE.toString('base64') })
+    expect(site.asked).not.toContain(away)
+  })
+
+  it('give days without a year, and weeks', () => {
+    expect([nearest(TODAY, '2', '1'), nearest('2027-01-02', '28', '12'), nearest(TODAY, '31', '2')]).toEqual(['2027-01-02', '2026-12-28', null])
+    expect([dayOfWeek('2026', '52', 'mo'), dayOfWeek('2026', '01', 'th'), dayOfWeek('2027', '01', 'mo')]).toEqual(['2026-12-21', '2026-01-01', '2027-01-04'])
+  })
+})
+
+// ---- rounds -----------------------------------------------------------------------------------
+
+const printed = { name: 'Masło ekstra Łąka', product: 'masło', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 499, regularPriceGr: null, condition: null, validFrom: null, validTo: null }
+const answer = (...read: unknown[]): Reply => ({ content: [text(JSON.stringify({ offers: read }))] })
+
+describe('a round', () => {
+  let requests: SentRequest[] = []
+  let replies: ((request: SentRequest) => Reply | Promise<Reply>) = () => answer(printed)
+  let person: Person
+
+  beforeEach(async () => {
+    requests = []
+    replies = () => answer(printed)
+    const stand: typeof fetch = async (_, init) => {
+      const request = JSON.parse(String(init?.body)) as SentRequest
+      requests.push(request)
+      return respond(request, await replies(request))
+    }
+    replaceClaude(new Anthropic({ apiKey: 'stand-in', fetch: stand, maxRetries: 0 }))
+    await db.delete(leafletSettings)
+    person = await createPerson()
+  })
+  afterEach(() => replaceClaude(null))
+
+  const WEEK: DinoLeaflet = { id: 383, name: 'Gazetka 51', from: '2026-12-16', to: '2026-12-22', pages: ['p1', 'p2'] }
+  const serve = (leaflets: DinoLeaflet[], more: Parameters<typeof leafletSites>[0] = {}) => {
+    const pages = Object.fromEntries(leaflets.flatMap(({ pages }) => pages.map((page) => [dinoPage(page), PICTURE])))
+    const site = leafletSites({ [DINO]: dinoList(...leaflets), ...pages, ...more })
+    replaceLeafletSites(site)
+    return site
+  }
+  const switchOn = (chains: LeafletChain[] = ['Dino'], everyDays = 2, now = NOON) => saveLeafletSettings(person.id, { on: true, everyDays, chains }, now)
+  const state = async () => (await db.select().from(leafletSettings).where(eq(leafletSettings.userId, person.id)))[0]!
+  const saved = async () => ((await (await as(person).get(`/api/v1/offers?date=${TODAY}`)).json()) as { items: Offer[] }).items
+  const run = (now = NOON) => loadDueLeaflets(() => now)
+
+  it('reads what is new, marks it as not checked, and comes back after the chosen days', async () => {
+    serve([WEEK])
+    expect(await run()).toBe(0)
+    await switchOn()
+    expect(await run()).toBe(1)
+    expect(await saved()).toMatchObject([1, 2].map(() => ({ chain: 'Dino', product: 'masło', validFrom: WEEK.from, validTo: WEEK.to, leafletUrl: DINO })))
+    expect(await state()).toMatchObject({ lastAt: NOON, nextAt: later(2), leaseUntil: null, problem: null, unreachable: [] })
+
+    // The model gets the page and the date, and nothing about the person.
+    const [image, words] = requests[0]!.messages[0]!.content as Block[]
+    expect(image).toMatchObject({ source: { media_type: 'image/png', data: PICTURE.toString('base64') } })
+    expect(words).toEqual(text(`Today is ${TODAY}. List the offers on this page.`))
+    for (const secret of [person.id, person.email, person.name]) expect(JSON.stringify(requests)).not.toContain(secret)
+
+    // Not yet, and then only the page that was added.
+    expect(await run(later(1, 23))).toBe(0)
+    serve([{ ...WEEK, to: '2026-12-29', pages: ['p1', 'p2', 'p3'] }])
+    expect(await run(later(2))).toBe(1)
+    expect(requests).toHaveLength(3)
+    expect(await saved()).toHaveLength(3)
+    expect((await db.select().from(assistantUsage).where(eq(assistantUsage.userId, person.id))).map(({ feature }) => feature)).toEqual(Array(3).fill('leaflets_auto'))
+  })
+
+  it('leaves alone what the person changed or removed', async () => {
+    serve([WEEK])
+    await switchOn()
+    await run()
+    const [first, second] = await saved()
+    const { id, leafletUrl: _, createdAt: __, ...offer } = first!
+    expect((await as(person).put('/api/v1/offers', { items: [{ id, offer: { ...offer, priceGr: 599 } }] })).status).toBe(200)
+    await as(person).delete(`/api/v1/offers/${second!.id}`)
+    expect(await saved()).toMatchObject([{ id, priceGr: 599, leafletUrl: null }])
+  })
+
+  it('takes the days from the page, and leaves out an offer whose end nobody knows', async () => {
+    const url = 'https://gazetki.polomarket.pl/gazetki/oferta-od-16-12/'
+    const picture = (page: number) => `${url}files/assets/common/page-html5-substrates/page000${page}_4.jpg`
+    replaceLeafletSites(leafletSites({ 'https://polomarket.pl/gazetka': `{name:"Gazetka",link:"${url}",availabilityDateRange:an}`, [url]: '<a href="./2/"><a href="./3/">', [picture(1)]: PICTURE, [picture(2)]: PICTURE, [picture(3)]: PICTURE }))
+    const pages = [
+      answer({ ...printed, name: 'Bez dat' }),
+      answer({ ...printed, name: 'Z datami', validFrom: '2026-12-20', validTo: '2026-12-21' }, { ...printed, name: 'Skończona', validTo: '2026-12-18' }, { ...printed, name: 'Bez ceny', priceGr: null, validTo: '2026-12-21' }),
+      answer({ ...printed, name: 'Jak reszta' }, { ...printed, name: 'Zły rok', validTo: '2028-12-21' })
+    ]
+    replies = () => pages.shift()!
+    await switchOn(['POLOmarket'])
+    await run()
+    expect((await saved()).map(({ name, validFrom, validTo }) => [name, validFrom, validTo]).sort()).toEqual([
+      ['Jak reszta', '2026-12-16', '2026-12-21'],
+      ['Z datami', '2026-12-20', '2026-12-21'],
+      ['Zły rok', '2026-12-16', '2026-12-21']
+    ])
+  })
+
+  it('stops at its share of the budget, and leaves the rest to the person', async () => {
+    serve([WEEK])
+    await switchOn()
+    await db.insert(assistantUsage).values({ messageId: newId(), userId: person.id, feature: 'leaflets_auto', model: 'x', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costMicroUsd: config.assistant.leafletsBudgetUsd * 1_000_000 - 1, createdAt: NOON })
+    await run()
+    expect(requests).toHaveLength(1)
+    expect(await state()).toMatchObject({ problem: 'budget', nextAt: later(2) })
+    expect((await as(person).post('/api/v1/offers/read', { jpeg: `/9j/${'A'.repeat(400)}`, date: TODAY })).status).toBe(200)
+    expect(config.assistant.leafletsBudgetUsd).toBe(config.assistant.monthlyBudgetUsd / 2)
+  })
+
+  it('asks again in an hour when the model is down, and does not pay twice for a page it could not read', async () => {
+    serve([WEEK])
+    await switchOn()
+    const script: Reply[] = [{ content: [text('{"offers":[{"na')], stop: 'max_tokens' }, { content: [], status: 529 }, answer(printed)]
+    replies = () => script.shift()!
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await run()
+    expect(await state()).toMatchObject({ problem: 'model', nextAt: later(0, 1) })
+    await run(later(0, 1))
+    expect(script).toEqual([])
+    expect(await state()).toMatchObject({ problem: null, nextAt: later(2, 1) })
+    expect(await saved()).toHaveLength(1)
+  })
+
+  it('goes on without a chain that does not answer, and says which', async () => {
+    serve([WEEK], { [dinoPage('p2')]: () => new Response(null, { status: 500 }) })
+    await switchOn(['Netto', 'Dino'])
+    await run()
+    expect(await state()).toMatchObject({ unreachable: ['Netto', 'Dino'], problem: null })
+    expect(await saved()).toHaveLength(1)
+  })
+
+  it('gives every leaflet its turn', async () => {
+    const { asked } = serve([WEEK, { ...WEEK, id: 390, name: 'Gazetka 52', to: '2026-12-29', pages: ['q1', 'q2'] }])
+    await switchOn()
+    await run()
+    expect(asked.slice(1)).toEqual(['p1', 'q1', 'p2', 'q2'].map(dinoPage))
+  })
+
+  it('stops when it is switched off, and keeps the new time when the person chose another chain meanwhile', async () => {
+    serve([WEEK])
+    await switchOn()
+    replies = async () => {
+      await saveLeafletSettings(person.id, { on: false, everyDays: 2, chains: ['Dino'] }, NOON)
+      return answer(printed)
+    }
+    await run()
+    expect(requests).toHaveLength(1)
+    expect(await state()).toMatchObject({ on: false, nextAt: null, leaseUntil: null })
+
+    await switchOn()
+    replies = async () => {
+      await switchOn(['Dino', 'Netto'], 2, later(0, 1))
+      return answer(printed)
+    }
+    await run()
+    expect((await state()).nextAt).toEqual(later(0, 1))
+  })
+
+  it('belongs to one server at a time, until that one is gone', async () => {
+    serve([WEEK])
+    await switchOn()
+    replies = async () => {
+      expect(await run()).toBe(0)
+      return answer(printed)
+    }
+    expect(await run()).toBe(1)
+    await db.update(leafletSettings).set({ nextAt: NOON, leaseUntil: later(0, 1) })
+    expect(await run()).toBe(0)
+    expect(await run(later(0, 1))).toBe(1)
+  })
+
+  it('uses the day of the person', async () => {
+    serve([WEEK])
+    expect((await as(person).put('/api/v1/me/profile', { ...validProfile, timeZone: 'Pacific/Auckland', dayStartHour: 0 })).status).toBe(200)
+    await switchOn()
+    await run()
+    expect(JSON.stringify(requests[0]!.messages)).toContain('Today is 2026-12-21')
+  })
+})
+
+describe('the settings', () => {
+  const get = async (who: Person) => (await (await as(who).get('/api/v1/leaflets')).json()) as Leaflets
+  afterEach(() => replaceClaude(null))
+
+  it('are off until switched on, and need a key and a chain', async () => {
+    const person = await createPerson()
+    expect(await get(person)).toEqual({ available: false, settings: { on: false, everyDays: 2, chains: [] }, working: false, lastAt: null, nextAt: null, problem: null, unreachable: [], spentUsd: 0, limitUsd: 5, items: [] })
+    const dino = { on: true, everyDays: 2, chains: ['Dino'] }
+    expect((await as(person).put('/api/v1/leaflets', dino)).status).toBe(503)
+    replaceClaude(new Anthropic({ apiKey: 'stand-in' }))
+    for (const wrong of [{ ...dino, chains: [] }, { ...dino, chains: ['Lidl'] }, { ...dino, chains: ['Dino', 'Dino'] }, { ...dino, everyDays: 0 }]) expect((await as(person).put('/api/v1/leaflets', wrong)).status).toBe(422)
+    expect((await as(person).put('/api/v1/leaflets', dino)).status).toBe(200)
+    expect(await get(person)).toMatchObject({ available: true, settings: dino, working: false })
+  })
+
+  it('move the next time when the number of days changes, and only then', async () => {
+    const person = await createPerson()
+    replaceClaude(new Anthropic({ apiKey: 'stand-in' }))
+    await db.insert(leafletSettings).values({ userId: person.id, on: true, everyDays: 2, chains: ['Dino', 'Netto'], lastAt: NOON, nextAt: later(2) })
+    const next = async (everyDays: number, chains: LeafletChain[]) => (await saveLeafletSettings(person.id, { on: true, everyDays, chains }, later(1))).nextAt
+    expect(await next(2, ['Dino'])).toBe(later(2).toISOString())
+    expect(await next(7, ['Dino'])).toBe(later(7).toISOString())
+    expect(await next(1, ['Dino'])).toBe(later(1).toISOString())
+    expect(await next(1, ['Dino', 'Aldi'])).toBe(later(1).toISOString())
+    expect((await saveLeafletSettings(person.id, { on: false, everyDays: 1, chains: [] }, later(1))).nextAt).toBeNull()
+  })
+})

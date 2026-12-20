@@ -75,6 +75,8 @@ import {
   lookUpBarcodeHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
+import { getLeafletsRoute, putLeafletsRoute } from './leaflets/contract'
+import { getLeafletsHandler, putLeafletsHandler } from './leaflets/handlers'
 import { deleteOfferRoute, listOffersRoute, putOffersRoute, readLeafletRoute } from './offers/contract'
 import { deleteOfferHandler, listOffersHandler, putOffersHandler, readLeafletHandler } from './offers/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
@@ -234,6 +236,8 @@ export const endpoints: Endpoint[] = [
   endpoint(listOffersRoute, listOffersHandler),
   endpoint(putOffersRoute, putOffersHandler),
   endpoint(deleteOfferRoute, deleteOfferHandler),
+  endpoint(getLeafletsRoute, getLeafletsHandler),
+  endpoint(putLeafletsRoute, putLeafletsHandler),
 
   endpoint(listPlannerRoute, listPlannerHandler),
   endpoint(putPlannerItemRoute, putPlannerItemHandler),

@@ -5924,6 +5924,12 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
+          "leafletUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
@@ -5942,6 +5948,7 @@
           "condition",
           "validFrom",
           "validTo",
+          "leafletUrl",
           "createdAt"
         ]
       },
@@ -6089,6 +6096,164 @@
           "condition",
           "validFrom",
           "validTo"
+        ]
+      },
+      "Leaflets": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LeafletSettings"
+          },
+          "working": {
+            "type": "boolean"
+          },
+          "lastAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "budget",
+              "model",
+              null
+            ]
+          },
+          "unreachable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "spentUsd": {
+            "type": "number"
+          },
+          "limitUsd": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoadedLeaflet"
+            }
+          }
+        },
+        "required": [
+          "available",
+          "settings",
+          "working",
+          "lastAt",
+          "nextAt",
+          "problem",
+          "unreachable",
+          "spentUsd",
+          "limitUsd",
+          "items"
+        ]
+      },
+      "LeafletSettings": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "everyDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14
+          },
+          "chains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Biedronka",
+                "Dino",
+                "Netto",
+                "Stokrotka",
+                "Aldi",
+                "POLOmarket"
+              ]
+            },
+            "maxItems": 6
+          }
+        },
+        "required": [
+          "on",
+          "everyDays",
+          "chains"
+        ]
+      },
+      "LoadedLeaflet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "validTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "pagesDone": {
+            "type": "integer"
+          },
+          "pagesFailed": {
+            "type": "integer"
+          },
+          "offers": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "chain",
+          "title",
+          "url",
+          "validFrom",
+          "validTo",
+          "pages",
+          "pagesDone",
+          "pagesFailed",
+          "offers"
         ]
       },
       "PlannerList": {
@@ -13927,6 +14092,142 @@
           },
           "500": {
             "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leaflets": {
+      "get": {
+        "tags": [
+          "offers"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getLeaflets",
+        "summary": "Whether the server loads leaflets by itself, whose and how often, and what came of it",
+        "responses": {
+          "200": {
+            "description": "The settings and the leaflets that have not ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leaflets"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "offers"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putLeaflets",
+        "summary": "Have the server load leaflets by itself, or stop it; switched on, it begins at once",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeafletSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leaflets"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This server has no key to the model",
             "content": {
               "application/problem+json": {
                 "schema": {

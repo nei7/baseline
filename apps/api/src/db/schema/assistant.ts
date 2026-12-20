@@ -102,7 +102,7 @@ export const assistantUsage = pgTable(
     /** The id the API gave the message. */
     messageId: text().primaryKey(),
     userId: owner(),
-    /** chat or summary. */
+    /** chat, summary, leaflet or leaflets_auto. */
     feature: text().notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull(),

@@ -1,14 +1,14 @@
 /**
- * Reads the offers on one page of a leaflet. The person has the leaflet and chooses its pages; the
- * app fetches none from the shops. The picture goes to the model and is kept nowhere, nothing about
- * the person goes with it, and nothing is saved: what comes back is checked by the person first.
+ * Reads the offers on one page of a leaflet. The picture goes to the model and is kept nowhere, and
+ * nothing about the person goes with it. Nothing is saved here: a page the person chose comes back
+ * to be checked, and what to do with a page the server loaded is up to src/leaflets.
  */
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages'
-import { FOOD_CATEGORIES, type LeafletPageInput, OFFER_UNITS, type OfferDraft, OfferDraftSchema, isLocalDate } from '@baseline/shared'
+import { FOOD_CATEGORIES, type LeafletPageInput, type LocalDate, OFFER_UNITS, type OfferDraft, OfferDraftSchema, isLocalDate } from '@baseline/shared'
 import { z } from 'zod'
 import { FALLBACK, claude } from '../assistant/claude'
-import { assertBudget, modelProblem, recordUsage } from '../assistant/usage'
+import { type Feature, assertBudget, modelProblem, recordUsage } from '../assistant/usage'
 import { config } from '../config'
 import { ApiError } from '../http/errors'
 
@@ -93,8 +93,20 @@ function offersIn(message: BetaMessage): unknown[] | null {
 /** The first bytes of every JPEG, in base64. */
 const JPEG = '/9j/'
 
-export async function readLeafletPage(userId: string, { jpeg, date }: LeafletPageInput, now: Date = new Date()): Promise<OfferDraft[]> {
-  if (!jpeg.startsWith(JPEG) || !/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)) throw new ApiError(422, 'validation_error', 'The page is not a JPEG.', [{ path: 'jpeg', message: 'Not a JPEG in base64' }])
+export interface PageImage {
+  type: 'image/jpeg' | 'image/png' | 'image/webp'
+  /** In base64. */
+  data: string
+}
+
+interface Reading {
+  model: string
+  feature: Feature
+  now: Date
+}
+
+/** What stands on one page. null when the model answered without reading it, which costs as much. */
+export async function readPage(userId: string, image: PageImage, date: LocalDate, { model: name, feature, now }: Reading): Promise<OfferDraft[] | null> {
   const model = claude()
   await assertBudget(userId, now)
 
@@ -105,7 +117,7 @@ export async function readLeafletPage(userId: string, { jpeg, date }: LeafletPag
     message = await model.beta.messages.create({
       ...FALLBACK,
       betas: [...FALLBACK.betas],
-      model: config.assistant.leafletModel,
+      model: name,
       max_tokens: MAX_TOKENS,
       output_config: { effort: 'low', format: betaZodOutputFormat(AnswerSchema) },
       system: INSTRUCTIONS,
@@ -113,7 +125,7 @@ export async function readLeafletPage(userId: string, { jpeg, date }: LeafletPag
         {
           role: 'user',
           content: [
-            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } },
+            { type: 'image', source: { type: 'base64', media_type: image.type, data: image.data } },
             { type: 'text', text: `Today is ${date}. List the offers on this page.` }
           ]
         }
@@ -122,8 +134,16 @@ export async function readLeafletPage(userId: string, { jpeg, date }: LeafletPag
   } catch (error) {
     throw modelProblem(error)
   }
-  await recordUsage(userId, 'leaflet', message)
+  await recordUsage(userId, feature, message)
   const read = message.stop_reason === 'end_turn' ? offersIn(message) : null
-  if (!read) throw new ApiError(503, 'unavailable', `The model did not read the page (${message.stop_reason ?? 'no reason given'}).`)
-  return read.map(toDraft).filter((draft) => draft !== null)
+  if (!read) console.warn(`[leaflets] the model did not read a page (${message.stop_reason ?? 'no reason given'})`)
+  return read?.map(toDraft).filter((draft) => draft !== null) ?? null
+}
+
+/** A page the person chose. */
+export async function readLeafletPage(userId: string, { jpeg, date }: LeafletPageInput, now: Date = new Date()): Promise<OfferDraft[]> {
+  if (!jpeg.startsWith(JPEG) || !/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)) throw new ApiError(422, 'validation_error', 'The page is not a JPEG.', [{ path: 'jpeg', message: 'Not a JPEG in base64' }])
+  const read = await readPage(userId, { type: 'image/jpeg', data: jpeg }, date, { model: config.assistant.leafletModel, feature: 'leaflet', now })
+  if (!read) throw new ApiError(503, 'unavailable', 'The model did not read the page.')
+  return read
 }

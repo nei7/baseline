@@ -1,7 +1,7 @@
-/** The shops a person goes to, and the offers they noted down. */
-import { date, doublePrecision, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+/** The shops a person goes to, the offers they noted down, and the leaflets the server loads for them. */
+import { boolean, date, doublePrecision, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import type { FoodCategory, OfferUnit } from '@baseline/shared'
+import type { FoodCategory, LeafletChain, LeafletProblem, OfferUnit } from '@baseline/shared'
 import { users } from './auth'
 
 const owner = () =>
@@ -33,7 +33,7 @@ export const followedShops = pgTable(
   (table) => [uniqueIndex('followed_shops_user_id_source_id_unique').on(table.userId, table.sourceId).where(sql`deleted_at is null`)]
 )
 
-/** Offers of shops. Each is seen only by the person who typed it in or read it from a leaflet. */
+/** Offers of shops. Each is seen only by the person who typed it in, read it from a leaflet, or had the server do so. */
 export const offers = pgTable(
   'offers',
   {
@@ -53,9 +53,50 @@ export const offers = pgTable(
     condition: text(),
     validFrom: date({ mode: 'string' }).notNull(),
     validTo: date({ mode: 'string' }).notNull(),
+    /** The leaflet the server read it from on its own. Empty once the person saved it: they have checked it. */
+    leafletUrl: text(),
     deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },
   (table) => [index().on(table.userId, table.validTo)]
+)
+
+/** Whether the server loads leaflets for a person, whose, and how often. */
+export const leafletSettings = pgTable('leaflet_settings', {
+  userId: owner().primaryKey(),
+  on: boolean().notNull().default(false),
+  everyDays: integer().notNull(),
+  chains: text().array().$type<LeafletChain[]>().notNull(),
+  nextAt: timestamp({ withTimezone: true }),
+  lastAt: timestamp({ withTimezone: true }),
+  /** A round is going on until then. Renewed at every page, so one cut short by a restart is soon taken up again. */
+  leaseUntil: timestamp({ withTimezone: true }),
+  problem: text().$type<LeafletProblem>(),
+  unreachable: text().array().notNull().default(sql`'{}'`),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+})
+
+/** Leaflets the server has begun to read for a person: no page is paid for twice. */
+export const leaflets = pgTable(
+  'leaflets',
+  {
+    /** Follows from the person and the leaflet. */
+    id: uuid().primaryKey(),
+    userId: owner(),
+    chain: text().notNull(),
+    title: text().notNull(),
+    url: text().notNull(),
+    validFrom: date({ mode: 'string' }),
+    validTo: date({ mode: 'string' }),
+    pages: integer().notNull(),
+    /** The keys of the pages dealt with. */
+    pagesDone: text().array().notNull().default(sql`'{}'`),
+    pagesFailed: integer().notNull().default(0),
+    offers: integer().notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [index().on(table.userId)]
 )

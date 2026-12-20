@@ -4,6 +4,7 @@ import { config } from './config'
 import { closeDb } from './db/client'
 import { runMigrations } from './db/migrate'
 import { endpoints } from './endpoints'
+import { startLeaflets } from './leaflets/service'
 import { startReminders } from './reminders/service'
 
 if (config.authSecret === '') {
@@ -36,11 +37,13 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 })
 
 const stopReminders = startReminders()
+const stopLeaflets = startLeaflets()
 
 // Let requests in flight finish and give the connections back before the container stops.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     stopReminders()
+    stopLeaflets()
     server.close(() => {
       void closeDb().finally(() => process.exit(0))
     })

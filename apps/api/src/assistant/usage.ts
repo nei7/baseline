@@ -9,13 +9,15 @@ import { assistantUsage } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { costOf } from './prices'
 
-/** What this person's use cost since the first of the month, in millionths of a dollar. */
-export async function spentThisMonth(userId: string, now: Date): Promise<number> {
+export type Feature = 'chat' | 'summary' | 'leaflet' | 'leaflets_auto'
+
+/** What this person's use cost since the first of the month, in millionths of a dollar: all of it, or that of one feature. */
+export async function spentThisMonth(userId: string, now: Date, feature?: Feature): Promise<number> {
   const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
   const [row] = await db
     .select({ total: sql<number>`coalesce(sum(${assistantUsage.costMicroUsd}), 0)::float` })
     .from(assistantUsage)
-    .where(and(eq(assistantUsage.userId, userId), gte(assistantUsage.createdAt, first)))
+    .where(and(eq(assistantUsage.userId, userId), gte(assistantUsage.createdAt, first), feature && eq(assistantUsage.feature, feature)))
   return row?.total ?? 0
 }
 
@@ -23,7 +25,7 @@ export async function assertBudget(userId: string, now: Date): Promise<void> {
   if ((await spentThisMonth(userId, now)) >= config.assistant.monthlyBudgetUsd * 1_000_000) throw new ApiError(429, 'budget_exceeded', 'The budget of this month is used up.')
 }
 
-export async function recordUsage(userId: string, feature: 'chat' | 'summary' | 'leaflet', message: BetaMessage): Promise<void> {
+export async function recordUsage(userId: string, feature: Feature, message: BetaMessage): Promise<void> {
   await db
     .insert(assistantUsage)
     .values({ messageId: message.id, userId, feature, model: message.model, ...costOf(message.model, message.usage) })
