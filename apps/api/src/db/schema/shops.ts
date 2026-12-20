@@ -1,8 +1,9 @@
 /** The shops a person goes to, the offers they noted down, and the leaflets the server loads for them. */
 import { boolean, customType, date, doublePrecision, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import type { FoodCategory, LeafletChain, LeafletProblem, OfferUnit } from '@baseline/shared'
+import type { FoodCategory, LeafletChain, LeafletProblem, OfferProductSource, OfferUnit } from '@baseline/shared'
 import { users } from './auth'
+import { foods } from './nutrition'
 
 const owner = () =>
   uuid()
@@ -55,6 +56,13 @@ export const offers = pgTable(
     validTo: date({ mode: 'string' }).notNull(),
     /** The leaflet the server read it from on its own. Empty once the person saved it: they have checked it. */
     leafletUrl: text(),
+    /** The product of the copy of Open Food Facts it is about. Another size of the same product counts: what 100 g of it has is the same. */
+    productBarcode: text(),
+    /** Or a food of the catalogue, or the person's own: fruit, vegetables and meat have no barcode. */
+    productFoodId: uuid().references(() => foods.id, { onDelete: 'set null' }),
+    productBy: text().$type<OfferProductSource>(),
+    /** When it was looked for, found or not: the model is asked once. */
+    productTriedAt: timestamp({ withTimezone: true }),
     deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt()

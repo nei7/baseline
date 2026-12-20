@@ -1,13 +1,20 @@
 /** Products an offer may be about, from the copy of Open Food Facts. */
 import { type SimilarProductList, barcodeOf, newId } from '@baseline/shared'
+import { replaceGenericFoods } from '../src/offers/products'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
 import { type ProductRow, type Wanted, amountOf, pictureAddress, replaceProductCatalog, similarProducts } from '../src/nutrition/product-catalog'
 import { type Person, as, createPerson } from './helpers'
 import { PHOTO, PRODUCTS } from './setup/products'
 
-beforeAll(() => replaceProductCatalog(PRODUCTS))
-afterAll(() => replaceProductCatalog(null))
+beforeAll(() => {
+  replaceProductCatalog(PRODUCTS)
+  replaceGenericFoods([])
+})
+afterAll(() => {
+  replaceProductCatalog(null)
+  replaceGenericFoods(null)
+})
 
 const wanted = (name: string, product: string, amount: number | null = null, unit: Wanted['unit'] = null): Wanted => ({ name, product, amount, unit })
 const found = (...offer: Parameters<typeof wanted>) => similarProducts(wanted(...offer)).map(([barcode, name, , quantity]) => [barcode.slice(-2), name, quantity])
@@ -79,11 +86,11 @@ describe('the routes', () => {
     const { items, asOf } = await productsOf(person, id)
     expect(asOf).toBe('2026-12-20')
     expect(items).toHaveLength(2)
-    expect(items[0]).toEqual({ barcode: '5900000000015', name: 'Masło ekstra', brand: 'Łąka', quantity: '200 g', kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02, foodId: null })
+    expect(items[0]).toEqual({ barcode: '5900000000015', foodId: null, name: 'Masło ekstra', brand: 'Łąka', quantity: '200 g', hasPicture: true, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 } })
 
-    const { barcode, quantity: _, foodId: __, ...values } = items[0]!
+    const { barcode, name, brand, per100 } = items[0]!
     const foodId = newId()
-    expect((await as(person).put(`/api/v1/foods/${foodId}`, { ...values, servingLabel: null, servingG: null, barcode })).status).toBe(200)
+    expect((await as(person).put(`/api/v1/foods/${foodId}`, { name, brand, ...per100, servingLabel: null, servingG: null, barcode })).status).toBe(200)
     expect((await productsOf(person, id)).items.map((item) => item.foodId)).toEqual([foodId, null])
     expect((await productsOf(await createPerson(), await note(person))).items).toBeUndefined()
     expect((await as(person).get(`/api/v1/offers/${newId()}/products`)).status).toBe(404)

@@ -14,8 +14,9 @@ import { db } from '../db/client'
 import { leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
+import { type ToMatch, chainProductsOf, matchOffers, waitingOffers } from '../offers/link'
 import { cut } from './picture'
-import { type Leaflet, fetchPage, leafletsOf } from './sources'
+import { type ChainProduct, type Leaflet, fetchPage, leafletsOf } from './sources'
 
 const EVERY_DAYS = 2
 
@@ -75,6 +76,8 @@ const AGAIN_MS = 60 * 60_000
 const FARTHEST_DAYS = 120
 /** Pages of one chain that did not come, one after another, before the chain is left for this round. One alone is only skipped: it is asked for again next time. */
 const MOST_MISSED = 3
+/** Of offers waiting to be matched, in one round: what is left waits for the next. */
+const MOST_BATCHES = 25
 
 const keyOf = (page: string) => createHash('sha256').update(page).digest('hex').slice(0, 24)
 
@@ -120,8 +123,12 @@ async function usualEnd(userId: string, { url, chain }: Begun): Promise<LocalDat
   return row?.validTo ?? null
 }
 
-/** Saves what stood on a page together with the note that it was read. An offer whose end nobody knows is left out: it would stay forever. */
-async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate): Promise<void> {
+/**
+ * Saves what stood on a page together with the note that it was read. An offer whose end nobody
+ * knows is left out: it would stay forever. Answers with the offers saved now, to be matched with
+ * products, and what the chain says each of them is.
+ */
+async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate, products: ChainProduct[]): Promise<ToMatch[]> {
   const key = keyOf(page)
   const idOf = (index: number) => derivedId(`leaflet-offer:${userId}:${key}:${index}`)
   const near = (date: LocalDate | null) => (date !== null && date >= addDays(today, -FARTHEST_DAYS) && date <= addDays(today, FARTHEST_DAYS) ? date : null)
@@ -140,7 +147,8 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
     const webp = await cut(image, box).catch(() => null)
     if (webp) pictures.set(idOf(index), webp)
   }
-  await db.transaction(async (tx) => {
+  const given = chainProductsOf(read ?? [], products, image.size)
+  const savedIds = await db.transaction(async (tx) => {
     // One the person has changed or removed stays as they left it.
     const saved = rows.length > 0 ? await tx.insert(offers).values(rows).onConflictDoNothing().returning({ id: offers.id }) : []
     const shown = saved.flatMap(({ id }) => (pictures.has(id) ? [{ offerId: id, userId, webp: pictures.get(id)! }] : []))
@@ -149,8 +157,10 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
       .update(leaflets)
       .set({ pagesDone: sql`array_append(${leaflets.pagesDone}, ${key})`, offers: sql`${leaflets.offers} + ${saved.length}`, pagesFailed: sql`${leaflets.pagesFailed} + ${read === null ? 1 : 0}` })
       .where(and(eq(leaflets.id, leaflet.id), eq(leaflets.userId, userId)))
+    return new Set(saved.map(({ id }) => id))
   })
   leaflet.done.add(key)
+  return (read ?? []).flatMap(({ draft, brand, pack }, index) => (savedIds.has(idOf(index)) ? [{ id: idOf(index), draft, brand, pack, chain: given[index]! }] : []))
 }
 
 interface Outcome {
@@ -168,6 +178,23 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
   }
   const end = (problem: LeafletProblem | null): Outcome => ({ problem, unreachable: [...unreachable] })
   const missed = new Map<LeafletChain, number>()
+  const within = async (now: Date) => (await spentThisMonth(userId, now, 'leaflets_auto')) < config.assistant.leafletsBudgetUsd * 1_000_000
+  const problemOf = (error: unknown): LeafletProblem => {
+    if (!(error instanceof ApiError)) throw error
+    return error.code === 'budget_exceeded' ? 'budget' : 'model'
+  }
+  /** Which products the offers are about: from the chain's barcodes, or chosen by the model. */
+  const match = async (toMatch: ToMatch[]): Promise<LeafletProblem | null> => {
+    if (toMatch.length === 0) return null
+    const now = clock()
+    if (!(await within(now))) return 'budget'
+    try {
+      await matchOffers(userId, toMatch, { model: config.assistant.matchModel, feature: 'leaflets_auto', now })
+      return null
+    } catch (error) {
+      return problemOf(error)
+    }
+  }
 
   const begun: Begun[] = []
   for (const chain of chains) {
@@ -183,7 +210,7 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     if (leaflet.done.has(keyOf(page)) || unreachable.has(leaflet.chain)) continue
     const now = clock()
     if (!(await renew(userId, now))) return end(null)
-    if ((await spentThisMonth(userId, now, 'leaflets_auto')) >= config.assistant.leafletsBudgetUsd * 1_000_000) return end('budget')
+    if (!(await within(now))) return end('budget')
     let image: Required<PageImage>
     try {
       image = await fetchPage(leaflet.chain, page)
@@ -199,10 +226,19 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     try {
       read = await readPage(userId, image, today, { model: config.assistant.leafletsModel, feature: 'leaflets_auto', now })
     } catch (error) {
-      if (!(error instanceof ApiError)) throw error
-      return end(error.code === 'budget_exceeded' ? 'budget' : 'model')
+      return end(problemOf(error))
     }
-    await keep(userId, leaflet, page, image, read, today)
+    const problem = await match(await keep(userId, leaflet, page, image, read, today, leaflet.products?.[page] ?? []))
+    if (problem) return end(problem)
+  }
+
+  // Offers typed in, read by hand, or saved before: a few at a time, while there is money.
+  for (let batch = 0; batch < MOST_BATCHES; batch++) {
+    if (!(await renew(userId, clock()))) return end(null)
+    const waiting = await waitingOffers(userId, today)
+    if (waiting.length === 0) break
+    const problem = await match(waiting)
+    if (problem) return end(problem)
   }
   return end(null)
 }

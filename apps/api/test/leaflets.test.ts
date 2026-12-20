@@ -1,7 +1,7 @@
 /** Leaflets the server loads by itself, from stand-ins for the sites of the chains and for the Claude API. */
 import Anthropic from '@anthropic-ai/sdk'
 import { type LeafletChain, type Leaflets, type Offer, newId } from '@baseline/shared'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
@@ -11,9 +11,14 @@ import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
 import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites } from '../src/leaflets/sources'
+import { replaceProductCatalog } from '../src/nutrition/product-catalog'
+import { chainProductsOf } from '../src/offers/link'
+import { replaceGenericFoods } from '../src/offers/products'
+import { foods, offers } from '../src/db/schema'
 import { type Person, as, createPerson, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
 import { DINO, type DinoLeaflet, PICTURE, dinoList, dinoPage, leafletSites } from './setup/leaflets'
+import { PRODUCTS } from './setup/products'
 
 const TODAY = '2026-12-20'
 const NOON = new Date('2026-12-20T11:00:00Z')
@@ -223,24 +228,43 @@ describe('a picture of an offer', () => {
 const printed = { name: 'Masło ekstra Łąka', product: 'masło', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 499, regularPriceGr: null, condition: null, validFrom: null, validTo: null }
 const answer = (...read: unknown[]): Reply => ({ content: [text(JSON.stringify({ offers: read }))] })
 
+const isMatching = (request: SentRequest) => JSON.stringify(request.system).includes('You match offers')
+const chose = (...matches: { offer: number, candidate: string | null }[]): Reply => ({ content: [text(JSON.stringify({ matches }))] })
+
 describe('a round', () => {
+  /** Of pages; the questions which product an offer is go to `matchRequests`. */
   let requests: SentRequest[] = []
   let replies: ((request: SentRequest) => Reply | Promise<Reply>) = () => answer(printed)
+  let matchRequests: SentRequest[] = []
+  let matching: ((request: SentRequest) => Reply) = () => chose()
   let person: Person
 
   beforeEach(async () => {
     requests = []
+    matchRequests = []
     replies = () => answer(printed)
+    matching = () => chose()
     const stand: typeof fetch = async (_, init) => {
       const request = JSON.parse(String(init?.body)) as SentRequest
+      if (isMatching(request)) {
+        matchRequests.push(request)
+        return respond(request, matching(request))
+      }
       requests.push(request)
       return respond(request, await replies(request))
     }
     replaceClaude(new Anthropic({ apiKey: 'stand-in', fetch: stand, maxRetries: 0 }))
+    // Nothing to choose from, unless a test says otherwise: then the model is asked only for pages.
+    replaceProductCatalog({ ...PRODUCTS, products: [] })
+    replaceGenericFoods([])
     await db.delete(leafletSettings)
     person = await createPerson()
   })
-  afterEach(() => replaceClaude(null))
+  afterEach(() => {
+    replaceClaude(null)
+    replaceProductCatalog(null)
+    replaceGenericFoods(null)
+  })
 
   const WEEK: DinoLeaflet = { id: 383, name: 'Gazetka 51', from: '2026-12-16', to: '2026-12-22', pages: ['p1', 'p2'] }
   const serve = (leaflets: DinoLeaflet[], more: Parameters<typeof leafletSites>[0] = {}) => {
@@ -282,7 +306,7 @@ describe('a round', () => {
     await switchOn()
     await run()
     const [first, second] = await saved()
-    const { id, leafletUrl: _, createdAt: __, hasPicture: ___, ...offer } = first!
+    const { id, leafletUrl: _, createdAt: __, hasPicture: ___, matched: ____, ...offer } = first!
     expect((await as(person).put('/api/v1/offers', { items: [{ id, offer: { ...offer, priceGr: 599 } }] })).status).toBe(200)
     await as(person).delete(`/api/v1/offers/${second!.id}`)
     expect(await saved()).toMatchObject([{ id, priceGr: 599, leafletUrl: null }])
@@ -306,7 +330,7 @@ describe('a round', () => {
     expect((await look(offers.find(({ name }) => name === 'Bez zdjęcia')!.id)).status).toBe(404)
 
     // Corrected by the person it is the same product, and looks the same. It belongs to the shop, so it is not in the copy of their data.
-    const { id, leafletUrl: _, createdAt: __, hasPicture: ___, ...offer } = shown
+    const { id, leafletUrl: _, createdAt: __, hasPicture: ___, matched: ____, ...offer } = shown
     expect(await (await as(person).put('/api/v1/offers', { items: [{ id, offer: { ...offer, priceGr: 599 } }] })).json()).toMatchObject({ items: [{ id, hasPicture: true, leafletUrl: null }] })
     expect(((await (await as(person).get('/api/v1/me/export')).json()) as { tables: object }).tables).not.toHaveProperty('offer_pictures')
 
@@ -433,12 +457,107 @@ describe('a round', () => {
     expect(await run(later(0, 1))).toBe(1)
   })
 
+  describe('matches offers with products', () => {
+    const CARROT = { id: newId(), name: 'Marchew, surowa' }
+    beforeEach(async () => {
+      replaceProductCatalog(PRODUCTS)
+      await db.insert(foods).values({ id: CARROT.id, source: 'usda_sr', sourceId: CARROT.id, name: 'Carrots, raw', namePl: CARROT.name, category: 'vegetables', kcal: 41, proteinG: 0.93, fatG: 0.24, carbsG: 9.6, fiberG: 2.8, sugarsG: 4.7, satFatG: 0.04, saltG: 0.17, nutrients: {} }).onConflictDoNothing()
+      replaceGenericFoods([{ id: CARROT.id, name: CARROT.name, category: 'vegetables' }])
+    })
+    const productOf = async (name: string) => (await saved()).find((offer) => offer.name === name)?.matched ?? null
+    const curd = { ...printed, name: 'Twaróg półtłusty Mleczarnia Testowa', product: 'twaróg', brand: 'Mleczarnia Testowa', pack: '250 g' }
+    const carrot = { ...printed, name: 'Marchew luz', product: 'marchew', category: 'vegetables', amount: 1000, brand: null, pack: null }
+
+    it('by the barcode of the chain, or as the model chooses among those found', async () => {
+      const spots = { p1: [{ name: 'Masło ekstra Łąka 200g', ean: '5900000000015', x: 50, y: 50 }] }
+      serve([{ ...WEEK, pages: ['p1'], spots }])
+      replies = () => answer(printed, curd, carrot)
+      matching = () => chose({ offer: 1, candidate: 'a' }, { offer: 2, candidate: 'a' }, { offer: 2, candidate: 'b' }, { offer: 9, candidate: 'a' })
+      await switchOn()
+      await run()
+      expect(await state()).toMatchObject({ problem: null })
+      expect(await productOf(printed.name)).toMatchObject({ by: 'chain', barcode: '5900000000015', name: 'Masło ekstra', hasPicture: true, liquid: false, per100: { kcal: 748, fatG: 82 } })
+      expect(await productOf(curd.name)).toMatchObject({ by: 'model', barcode: '5900000000046', foodId: null, name: 'Twaróg półtłusty' })
+      expect(await productOf(carrot.name)).toMatchObject({ by: 'model', barcode: null, foodId: CARROT.id, name: CARROT.name, brand: null, hasPicture: false, per100: { kcal: 41 } })
+
+      // One question for the page, only about what the chain did not say, with nothing about the person.
+      expect(matchRequests).toHaveLength(1)
+      const asked = JSON.stringify(matchRequests[0]!.messages)
+      expect(asked).not.toContain('Masło ekstra Łąka')
+      expect(asked).toContain('1. \\"Twaróg półtłusty Mleczarnia Testowa\\": twaróg; brand Mleczarnia Testowa; one pack 250 g')
+      expect(asked).toContain('Marchew, surowa (bez marki)')
+      for (const secret of [person.id, person.email, person.name]) expect(asked).not.toContain(secret)
+      expect((await db.select().from(assistantUsage).where(eq(assistantUsage.userId, person.id))).map(({ feature }) => feature)).toEqual(['leaflets_auto', 'leaflets_auto'])
+    })
+
+    it('leaves what the person chose, and asks again only about what it has not looked for', async () => {
+      serve([{ ...WEEK, pages: ['p1'] }])
+      replies = () => answer(curd)
+      await switchOn()
+      await run()
+      expect(await productOf(curd.name)).toBeNull()
+      const { id } = (await saved())[0]!
+
+      const choose = (body: object, who = person) => as(who).put(`/api/v1/offers/${id}/product`, body)
+      expect(await (await choose({ barcode: '5900000000053', foodId: null })).json()).toMatchObject({ id, matched: { by: 'person', barcode: '5900000000053', name: 'Twaróg chudy' } })
+      // A hand-typed one waits for the next round.
+      const typed = newId()
+      expect((await as(person).put('/api/v1/offers', { items: [{ id: typed, offer: { ...carrot, chain: 'Dino', brand: undefined, pack: undefined, validFrom: TODAY, validTo: '2026-12-22' } }] })).status).toBe(200)
+      matching = () => chose({ offer: 1, candidate: 'a' })
+      replies = () => answer()
+      serve([{ ...WEEK, pages: ['p1', 'p2'] }])
+      await run(later(2))
+      expect(await productOf(curd.name)).toMatchObject({ by: 'person', barcode: '5900000000053' })
+      expect(await productOf(carrot.name)).toMatchObject({ by: 'model', foodId: CARROT.id })
+      expect(matchRequests.map((request) => JSON.stringify(request.messages))).toEqual([expect.stringContaining('Twaróg'), expect.stringContaining('Marchew luz')])
+
+      // None of those found; both at once is not an answer; and only of what this server has.
+      expect(await (await choose({ barcode: null, foodId: null })).json()).toMatchObject({ matched: null })
+      expect((await choose({ barcode: '5900000000053', foodId: CARROT.id })).status).toBe(422)
+      expect((await choose({ barcode: '5902057001748', foodId: null })).status).toBe(404)
+      expect((await choose({ barcode: '5900000000054', foodId: null })).status).toBe(422)
+      expect((await choose({ barcode: null, foodId: CARROT.id })).status).toBe(200)
+      expect(await productOf(curd.name)).toMatchObject({ by: 'person', foodId: CARROT.id })
+    })
+
+    it('asks again next time when the model did not choose', async () => {
+      serve([{ ...WEEK, pages: ['p1'] }])
+      replies = () => answer(curd)
+      matching = () => ({ content: [text('{"matches":[{"off')], stop: 'max_tokens' })
+      await switchOn()
+      await run()
+      expect(await state()).toMatchObject({ problem: 'model', nextAt: later(0, 1) })
+      expect(await productOf(curd.name)).toBeNull()
+      expect(await db.$count(offers, and(eq(offers.userId, person.id), isNotNull(offers.productTriedAt)))).toBe(0)
+
+      matching = () => chose({ offer: 1, candidate: null })
+      await run(later(0, 1))
+      expect(await state()).toMatchObject({ problem: null })
+      expect(await productOf(curd.name)).toBeNull()
+      expect(await db.$count(offers, and(eq(offers.userId, person.id), isNotNull(offers.productTriedAt)))).toBe(1)
+      expect(requests).toHaveLength(1)
+      expect(matchRequests).toHaveLength(2)
+    })
+  })
+
   it('uses the day of the person', async () => {
     serve([WEEK])
     expect((await as(person).put('/api/v1/me/profile', { ...validProfile, timeZone: 'Pacific/Auckland', dayStartHour: 0 })).status).toBe(200)
     await switchOn()
     await run()
     expect(JSON.stringify(requests[0]!.messages)).toContain('Today is 2026-12-21')
+  })
+})
+
+describe('the products a chain names on a page', () => {
+  const size = { width: 1000, height: 1000 }
+  const offer = (name: string, product: string, box: { left: number, top: number, right: number, bottom: number } | null = null) => ({ draft: { name, product }, box, brand: null })
+  const spot = (name: string, x: number, y: number) => ({ barcode: null, name, x, y })
+
+  it('go to the offer with most of their words, and of two alike to the one around them', () => {
+    const read = [offer('Majonez Winiary', 'majonez', { left: 0, top: 0, right: 400, bottom: 400 }), offer('Majonez Kielecki', 'majonez', { left: 500, top: 0, right: 900, bottom: 400 }), offer('Ketchup łagodny Pudliszki', 'ketchup')]
+    const given = chainProductsOf(read, [spot('Majonez dekoracyjny Winiary 0,7l', 0.7, 0.2), spot('Majonez Kielecki 500ml', 0.1, 0.1), spot('Majonez lekki 300ml', 0.7, 0.2), spot('Ketchup łagodny Pudliszki 480g', 0.5, 0.9), spot('Ręcznik papierowy', 0.2, 0.2)], size)
+    expect(given.map((products) => products.map(({ name }) => name))).toEqual([['Majonez dekoracyjny Winiary 0,7l'], ['Majonez Kielecki 500ml', 'Majonez lekki 300ml'], ['Ketchup łagodny Pudliszki 480g']])
   })
 })
 

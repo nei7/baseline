@@ -1,5 +1,5 @@
 /** Routes of the offers. No logic here. */
-import { IdSchema, LeafletPageInputSchema, LeafletPageSchema, LocalDateSchema, OfferListSchema, OffersInputSchema, SimilarProductListSchema } from '@baseline/shared'
+import { IdSchema, LeafletPageInputSchema, LeafletPageSchema, LocalDateSchema, OfferListSchema, OfferProductInputSchema, OfferSchema, OffersInputSchema, SimilarProductListSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -50,9 +50,23 @@ export const similarProductsRoute = createRoute({
   method: 'get',
   path: '/api/v1/offers/{id}/products',
   operationId: 'listSimilarProducts',
-  summary: 'Products an offer may be about, from Open Food Facts, found by the name',
+  summary: 'Products an offer may be about, from Open Food Facts and the catalogue of foods, found by the name',
   request: { params: z.object({ id: IdSchema }) },
   responses: { 200: json(SimilarProductListSchema, 'A few at most, or none'), 404: problem('No offer with this id'), ...sessionProblems }
+})
+
+export const chooseProductRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/offers/{id}/product',
+  operationId: 'chooseOfferProduct',
+  summary: 'Say which product an offer is about, or that it is none of those found; the server does not change it afterwards',
+  request: { params: z.object({ id: IdSchema }), body: jsonBody(OfferProductInputSchema) },
+  responses: {
+    200: json(OfferSchema, 'The offer with its product'),
+    404: problem('No offer with this id, or no such product or food'),
+    ...sessionProblems
+  }
 })
 
 export const putOffersRoute = createRoute({

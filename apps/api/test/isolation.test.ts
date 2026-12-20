@@ -373,6 +373,12 @@ describe('shops and offers', () => {
       // B cannot change either or take over an id, also not next to an offer of their own; removing does nothing.
       await db.insert(offerPictures).values({ offerId, userId: a.id, webp: Buffer.from('picture') })
       for (const [person, status] of [[a, 200], [b, 404]] as const) for (const part of ['picture', 'products']) expect((await as(person).get(`/api/v1/offers/${offerId}/${part}`)).status).toBe(status)
+      expect((await as(b).put(`/api/v1/offers/${offerId}/product`, { barcode: '5900000000015', foodId: null })).status).toBe(404)
+      // Nor can A give it a product of B's.
+      const ofB = newId()
+      expect((await as(b).put(`/api/v1/foods/${ofB}`, { name: 'Masło B', brand: null, kcal: 740, proteinG: 1, fatG: 82, carbsG: 1, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })).status).toBe(200)
+      expect((await as(a).put(`/api/v1/offers/${offerId}/product`, { barcode: null, foodId: ofB })).status).toBe(404)
+      expect((await as(a).put(`/api/v1/offers/${offerId}/product`, { barcode: '5900000000015', foodId: null })).status).toBe(200)
       expect((await as(b).put(`/api/v1/shops/${shopId}`, { sourceId: 'way/2' })).status).toBe(404)
       expect((await as(b).put('/api/v1/offers', { items: [{ id: newId(), offer }, { id: offerId, offer: { ...offer, name: 'Przejęta' } }] })).status).toBe(404)
       expect(await (await as(b).get(`/api/v1/offers?date=${DAY}`)).json()).toEqual({ items: [] })

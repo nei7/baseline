@@ -21,7 +21,7 @@ export async function lookUpBarcode(userId: string, digits: string): Promise<Bar
 /** Only of a product in the copy this server has, so that nobody can have it ask for anything else. */
 export async function pictureOfProduct(barcode: string): Promise<Uint8Array<ArrayBuffer>> {
   const product = productOf(barcode)
-  if (!product) throw new ApiError(404, 'not_found', 'No product with this barcode.')
+  if (!product?.[12]) throw new ApiError(404, 'not_found', 'No product with this barcode, or no picture of it.')
   const picture = await fetchProductPicture(pictureAddress(barcode, product[12], 200))
   if (!picture) throw new ApiError(503, 'unavailable', 'Open Food Facts did not answer.')
   return picture

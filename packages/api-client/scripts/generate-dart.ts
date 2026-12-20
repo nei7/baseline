@@ -91,7 +91,8 @@ const ENUM_NAMES: Record<string, string> = {
   'supermarket|convenience': 'ShopKind',
   'g|ml|piece': 'OfferUnit',
   'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket|Lidl': 'LeafletChain',
-  'budget|model': 'LeafletProblem'
+  'budget|model': 'LeafletProblem',
+  'chain|model|person': 'OfferProductSource'
 }
 
 /** Objects written in place, by where they are first met. Equal ones elsewhere share the class. */

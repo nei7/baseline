@@ -1,8 +1,10 @@
 /** Offers of shops: typed in by a person, read from a page of a leaflet they have, or from leaflets the server loads for them. */
 import { z } from 'zod'
+import { barcodeOf } from '../domain/barcode'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
-import { IdSchema, InstantSchema, LocalDateSchema } from './common'
+import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
+import { MacrosSchema } from './nutrition'
 
 const price = z.number().int().min(1).max(1_000_000)
 
@@ -41,6 +43,43 @@ export const OffersInputSchema = z
   .meta({ id: 'OffersInput' })
 export type OffersInput = z.infer<typeof OffersInputSchema>
 
+/** A product with what 100 g of it has: of Open Food Facts, from the copy this server has, of the catalogue, or the person's own. */
+export const ProductFactsSchema = z
+  .object({
+    /** Of Open Food Facts. null for a food without a barcode, as the catalogue's are. */
+    barcode: z.string().nullable(),
+    /** The food in the app that is this product: one of the catalogue, or the person's own product with this barcode. */
+    foodId: IdSchema.nullable(),
+    name: z.string(),
+    brand: z.string().nullable(),
+    /** As printed: "200 g". */
+    quantity: z.string().nullable(),
+    /** GET /products/{barcode}/picture. */
+    hasPicture: z.boolean(),
+    /** A drink: its values are for 100 ml, and so are the conditions of the claims (domain/claims.ts). */
+    liquid: z.boolean(),
+    per100: MacrosSchema
+  })
+  .meta({ id: 'ProductFacts' })
+export type ProductFacts = z.infer<typeof ProductFactsSchema>
+
+/** Who said which product an offer is about: the chain in its own data, the model among a few found by the name, or the person. */
+export const OFFER_PRODUCT_SOURCES = ['chain', 'model', 'person'] as const
+export type OfferProductSource = (typeof OFFER_PRODUCT_SOURCES)[number]
+
+/** Another size of the same product counts as the same: what 100 g of it has does not change. */
+export const OfferProductSchema = ProductFactsSchema.extend({ by: z.enum(OFFER_PRODUCT_SOURCES) }).meta({ id: 'OfferProduct' })
+export type OfferProduct = z.infer<typeof OfferProductSchema>
+
+/** One of the products GET /offers/{id}/products gave: a barcode of Open Food Facts or a food of the app. Both null: none of them. */
+export const OfferProductInputSchema = z
+  .object({
+    barcode: z.string().refine((code) => barcodeOf(code) === code, 'Not a barcode').nullable(),
+    foodId: IdSchema.nullable()
+  })
+  .meta({ id: 'OfferProductInput' })
+export type OfferProductInput = z.infer<typeof OfferProductInputSchema>
+
 export const OfferSchema = z
   .object({
     id: IdSchema,
@@ -52,6 +91,8 @@ export const OfferSchema = z
     leafletUrl: z.string().nullable(),
     /** The place on the page of the leaflet where it stood: GET /offers/{id}/picture. */
     hasPicture: z.boolean(),
+    /** The product it is about with what 100 g of it has, when that is known. */
+    matched: orNull(OfferProductSchema),
     createdAt: InstantSchema
   })
   .meta({ id: 'Offer' })
@@ -59,33 +100,10 @@ export type Offer = z.infer<typeof OfferSchema>
 
 export const OfferListSchema = z.object({ items: z.array(OfferSchema) }).meta({ id: 'OfferList' })
 
-/** A product Open Food Facts knows, with what 100 g of it has. Volunteers type it in: it is to be compared with the label. */
-export const SimilarProductSchema = z
-  .object({
-    /** Its picture: GET /products/{barcode}/picture. */
-    barcode: z.string(),
-    name: z.string(),
-    brand: z.string().nullable(),
-    /** As printed: "200 g". */
-    quantity: z.string().nullable(),
-    kcal: z.number(),
-    proteinG: z.number(),
-    fatG: z.number(),
-    carbsG: z.number(),
-    fiberG: z.number().nullable(),
-    sugarsG: z.number().nullable(),
-    satFatG: z.number().nullable(),
-    saltG: z.number().nullable(),
-    /** The person's own product with this barcode. */
-    foodId: IdSchema.nullable()
-  })
-  .meta({ id: 'SimilarProduct' })
-export type SimilarProduct = z.infer<typeof SimilarProductSchema>
-
 export const SimilarProductListSchema = z
   .object({
-    /** The most alike first. They are found by the name, so none of them has to be the one on offer. */
-    items: z.array(SimilarProductSchema),
+    /** The most alike first: of Open Food Facts, then foods of the catalogue. They are found by the name, so none of them has to be the one on offer. Volunteers type in those of Open Food Facts: they are to be compared with the label. */
+    items: z.array(ProductFactsSchema),
     /** The day of the copy of Open Food Facts they come from. */
     asOf: LocalDateSchema
   })

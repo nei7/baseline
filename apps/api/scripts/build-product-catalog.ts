@@ -11,8 +11,10 @@
  * Open Database License (ODbL) 1.0. The file made here is a database derived from theirs and is
  * under the same licence. The pictures are not in it, only where they are (CC BY-SA 3.0).
  *
- * What is kept: products marked as sold in Poland, with a name, a picture of the front, and the
- * energy, protein, fat and carbohydrate of 100 g, for that is what the app shows of them.
+ * What is kept: products marked as sold in Poland or with a Polish barcode (590), with a name and
+ * the energy, protein, fat and carbohydrate of 100 g, for that is what the app shows of them. The
+ * picture of the front is kept where there is one. On 2026-12-20 the copy without the barcodes
+ * and with pictures only knew 65 of the 229 barcodes of food in a leaflet of Dino.
  *
  * The result is committed. The server reads it into memory when somebody looks at an offer
  * (src/nutrition/product-catalog.ts).
@@ -36,7 +38,8 @@ const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'countries_tags',
 type Column = (typeof COLUMNS)[number]
 
 const rows = new Map<string, ProductRow>()
-const left = { noBarcode: 0, noName: 0, noPicture: 0, noValues: 0 }
+/** noPicture are kept, without one. */
+const left = { noBarcode: 0, noName: 0, noValues: 0, noPicture: 0 }
 let places: Record<Column, number> | null = null
 let newest = ''
 
@@ -49,10 +52,12 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
     continue
   }
   const cell = (name: Column) => cells[places![name]] ?? ''
-  if (!cell('countries_tags').split(',').includes('en:poland')) continue
+  const code = cell('code')
+  const polish = cell('countries_tags').split(',').includes('en:poland') || /^0?590\d{10}$/.test(code)
+  if (!polish) continue
   if (cell('last_modified_datetime') > newest) newest = cell('last_modified_datetime')
 
-  const barcode = barcodeOf(cell('code'))
+  const barcode = barcodeOf(code)
   if (!barcode) {
     left.noBarcode++
     continue
@@ -63,11 +68,9 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
     left.noName++
     continue
   }
-  const picture = /\/(front_[a-z]{2}\.\d+)\.\d+\.jpg$/.exec(cell('image_url'))?.[1]
-  if (!picture || pictureAddress(barcode, picture, 400) !== cell('image_url')) {
-    left.noPicture++
-    continue
-  }
+  const found = /\/(front_[a-z]{2}\.\d+)\.\d+\.jpg$/.exec(cell('image_url'))?.[1]
+  const picture = found && pictureAddress(barcode, found, 400) === cell('image_url') ? found : null
+  if (!picture) left.noPicture++
   const { kcal, proteinG, fatG, carbsG } = product
   if (kcal === null || proteinG === null || fatG === null || carbsG === null || proteinG + fatG + carbsG > 101) {
     left.noValues++

@@ -53,9 +53,17 @@ function leafletPage(image: Block): Reply {
   return { content: [text(JSON.stringify({ offers: upright ? PAGES.upright : PAGES.onItsSide }))] }
 }
 
+/** Which product each offer of a loaded leaflet is: always the first that was found. */
+function matched(request: SentRequest): Reply {
+  const asked = String(blocksOf(request.messages[0]!.content)[0]?.text ?? '')
+  const offers = [...asked.matchAll(/^(\d+)\. .*\n {3}a: /gm)].map(([, number]) => ({ offer: Number(number), candidate: 'a' }))
+  return { content: [text(JSON.stringify({ matches: offers }))] }
+}
+
 function reply(request: SentRequest): Reply {
   const image = request.messages.flatMap((message) => blocksOf(message.content)).find((block) => block.type === 'image')
   if (image) return (image.source as { media_type: string }).media_type === 'image/png' ? loadedPage() : leafletPage(image)
+  if (JSON.stringify(request.system ?? '').includes('You match offers')) return matched(request)
   if (!request.stream) {
     return {
       content: [text(JSON.stringify({ headline: 'Dzień z kilkoma zrobionymi rzeczami.', good: ['Udało się odhaczyć zadania.'], noticed: ['Najwięcej działo się po południu.'], suggestions: ['Jutro zacznij od jednej małej rzeczy.'] }))]

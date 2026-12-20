@@ -5933,6 +5933,16 @@
           "hasPicture": {
             "type": "boolean"
           },
+          "matched": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferProduct"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
@@ -5953,33 +5963,25 @@
           "validTo",
           "leafletUrl",
           "hasPicture",
+          "matched",
           "createdAt"
         ]
       },
-      "SimilarProductList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SimilarProduct"
-            }
-          },
-          "asOf": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          }
-        },
-        "required": [
-          "items",
-          "asOf"
-        ]
-      },
-      "SimilarProduct": {
+      "OfferProduct": {
         "type": "object",
         "properties": {
           "barcode": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
           },
           "name": {
             "type": "string"
@@ -5996,39 +5998,113 @@
               "null"
             ]
           },
-          "kcal": {
-            "type": "number"
+          "hasPicture": {
+            "type": "boolean"
           },
-          "proteinG": {
-            "type": "number"
+          "liquid": {
+            "type": "boolean"
           },
-          "fatG": {
-            "type": "number"
+          "per100": {
+            "$ref": "#/components/schemas/Macros"
           },
-          "carbsG": {
-            "type": "number"
+          "by": {
+            "type": "string",
+            "enum": [
+              "chain",
+              "model",
+              "person"
+            ]
+          }
+        },
+        "required": [
+          "barcode",
+          "foodId",
+          "name",
+          "brand",
+          "quantity",
+          "hasPicture",
+          "liquid",
+          "per100",
+          "by"
+        ]
+      },
+      "SimilarProductList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductFacts"
+            }
           },
-          "fiberG": {
+          "asOf": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "items",
+          "asOf"
+        ]
+      },
+      "ProductFacts": {
+        "type": "object",
+        "properties": {
+          "barcode": {
             "type": [
-              "number",
+              "string",
               "null"
             ]
           },
-          "sugarsG": {
+          "foodId": {
             "type": [
-              "number",
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
               "null"
             ]
           },
-          "satFatG": {
+          "quantity": {
             "type": [
-              "number",
+              "string",
               "null"
             ]
           },
-          "saltG": {
+          "hasPicture": {
+            "type": "boolean"
+          },
+          "liquid": {
+            "type": "boolean"
+          },
+          "per100": {
+            "$ref": "#/components/schemas/Macros"
+          }
+        },
+        "required": [
+          "barcode",
+          "foodId",
+          "name",
+          "brand",
+          "quantity",
+          "hasPicture",
+          "liquid",
+          "per100"
+        ]
+      },
+      "OfferProductInput": {
+        "type": "object",
+        "properties": {
+          "barcode": {
             "type": [
-              "number",
+              "string",
               "null"
             ]
           },
@@ -6042,17 +6118,6 @@
         },
         "required": [
           "barcode",
-          "name",
-          "brand",
-          "quantity",
-          "kcal",
-          "proteinG",
-          "fatG",
-          "carbsG",
-          "fiberG",
-          "sugarsG",
-          "satFatG",
-          "saltG",
           "foodId"
         ]
       },
@@ -14324,7 +14389,7 @@
           }
         ],
         "operationId": "listSimilarProducts",
-        "summary": "Products an offer may be about, from Open Food Facts, found by the name",
+        "summary": "Products an offer may be about, from Open Food Facts and the catalogue of foods, found by the name",
         "parameters": [
           {
             "schema": {
@@ -14359,6 +14424,96 @@
           },
           "404": {
             "description": "No offer with this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offers/{id}/product": {
+      "put": {
+        "tags": [
+          "offers"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "chooseOfferProduct",
+        "summary": "Say which product an offer is about, or that it is none of those found; the server does not change it afterwards",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferProductInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The offer with its product",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Offer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No offer with this id, or no such product or food",
             "content": {
               "application/problem+json": {
                 "schema": {

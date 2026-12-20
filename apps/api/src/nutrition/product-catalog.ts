@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type LocalDate, type OfferUnit, nameStems } from '@baseline/shared'
 
-/** barcode, name, brand, quantity as printed, then per 100 g: kcal, protein, fat, carbohydrate, fibre, sugars, saturated fat, salt; and the name of the picture of the front. */
-export type ProductRow = [barcode: string, name: string, brand: string | null, quantity: string | null, kcal: number, proteinG: number, fatG: number, carbsG: number, fiberG: number | null, sugarsG: number | null, satFatG: number | null, saltG: number | null, picture: string]
+/** barcode, name, brand, quantity as printed, then per 100 g: kcal, protein, fat, carbohydrate, fibre, sugars, saturated fat, salt; and the name of the picture of the front, where there is one. */
+export type ProductRow = [barcode: string, name: string, brand: string | null, quantity: string | null, kcal: number, proteinG: number, fatG: number, carbsG: number, fiberG: number | null, sugarsG: number | null, satFatG: number | null, saltG: number | null, picture: string | null]
 
 export interface ProductFile {
   meta: { source: string, attribution: string, license: string, url: string, asOf: LocalDate }
@@ -80,6 +80,8 @@ export interface Wanted {
   product: string
   amount: number | null
   unit: OfferUnit | null
+  /** One pack as printed, "4 x 100 g": the price may be for several. */
+  pack?: string | null
 }
 
 /**
@@ -92,9 +94,12 @@ const ALIKE = 0.45
 const ALIKE_UNNAMED = 0.6
 /** The same size of pack decides between two that are equally alike. */
 const SAME_SIZE = 0.08
+/** For the model, which looks at every one of them, a few less alike are shown too. */
+const LOOSER = 0.12
 
-/** Products an offer may be about, the most alike first. */
-export function similarProducts({ name, product, amount, unit }: Wanted, most = 4): ProductRow[] {
+/** Products an offer may be about, the most alike first. `loose`: a few less alike too, for somebody who will look at each. */
+export function similarProducts({ name, product, amount, unit, pack = null }: Wanted, most = 4, loose = false): ProductRow[] {
+  const packed = amountOf(pack) ?? (amount !== null && unit !== null && unit !== 'piece' ? { amount, unit } : null)
   const { rows, holders, weights } = catalog()
   const words = nameStems(`${name} ${product}`)
   const what = nameStems(product)
@@ -115,9 +120,9 @@ export function similarProducts({ name, product, amount, unit }: Wanted, most = 
     .map((at) => {
       const row = rows[at]!
       const size = amountOf(row[3])
-      const same = size !== null && size.unit === unit && size.amount === amount
+      const same = size !== null && packed !== null && size.unit === packed.unit && size.amount === packed.amount
       const alike = shared.get(at)! / Math.sqrt(whole * weights[at]!)
-      return { row, alike, enough: named.has(at) ? ALIKE : ALIKE_UNNAMED, score: alike + (same ? SAME_SIZE : 0) }
+      return { row, alike, enough: (named.has(at) ? ALIKE : ALIKE_UNNAMED) - (loose ? LOOSER : 0), score: alike + (same ? SAME_SIZE : 0) }
     })
     .filter(({ alike, enough }) => alike >= enough)
     .sort((a, b) => b.score - a.score || a.row[0].localeCompare(b.row[0]))

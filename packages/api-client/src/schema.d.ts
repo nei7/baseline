@@ -1150,9 +1150,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Products an offer may be about, from Open Food Facts, found by the name */
+        /** Products an offer may be about, from Open Food Facts and the catalogue of foods, found by the name */
         get: operations["listSimilarProducts"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers/{id}/product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say which product an offer is about, or that it is none of those found; the server does not change it afterwards */
+        put: operations["chooseOfferProduct"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2508,25 +2525,37 @@ export interface components {
             validTo: string;
             leafletUrl: string | null;
             hasPicture: boolean;
+            matched: components["schemas"]["OfferProduct"] | null;
             createdAt: string;
         };
-        SimilarProductList: {
-            items: components["schemas"]["SimilarProduct"][];
-            asOf: string;
-        };
-        SimilarProduct: {
-            barcode: string;
+        OfferProduct: {
+            barcode: string | null;
+            foodId: string | null;
             name: string;
             brand: string | null;
             quantity: string | null;
-            kcal: number;
-            proteinG: number;
-            fatG: number;
-            carbsG: number;
-            fiberG: number | null;
-            sugarsG: number | null;
-            satFatG: number | null;
-            saltG: number | null;
+            hasPicture: boolean;
+            liquid: boolean;
+            per100: components["schemas"]["Macros"];
+            /** @enum {string} */
+            by: "chain" | "model" | "person";
+        };
+        SimilarProductList: {
+            items: components["schemas"]["ProductFacts"][];
+            asOf: string;
+        };
+        ProductFacts: {
+            barcode: string | null;
+            foodId: string | null;
+            name: string;
+            brand: string | null;
+            quantity: string | null;
+            hasPicture: boolean;
+            liquid: boolean;
+            per100: components["schemas"]["Macros"];
+        };
+        OfferProductInput: {
+            barcode: string | null;
             foodId: string | null;
         };
         OffersInput: {
@@ -7618,6 +7647,68 @@ export interface operations {
                 };
             };
             /** @description No offer with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    chooseOfferProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferProductInput"];
+            };
+        };
+        responses: {
+            /** @description The offer with its product */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Offer"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No offer with this id, or no such product or food */
             404: {
                 headers: {
                     [name: string]: unknown;

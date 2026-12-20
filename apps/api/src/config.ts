@@ -43,6 +43,8 @@ export const config = {
     leafletModel: env.AI_MODEL_LEAFLET || env.AI_MODEL_CHAT || 'claude-opus-5-5',
     /** Reads the leaflets the server loads by itself: hundreds of pages a week, so a cheaper model may be wanted here. */
     leafletsModel: env.AI_MODEL_LEAFLETS_AUTO || env.AI_MODEL_LEAFLET || env.AI_MODEL_CHAT || 'claude-opus-5-5',
+    /** Chooses which product an offer of those leaflets is about, among a few found by the name: text only, a short answer. */
+    matchModel: env.AI_MODEL_LEAFLETS_MATCH || env.AI_MODEL_LEAFLETS_AUTO || env.AI_MODEL_LEAFLET || env.AI_MODEL_CHAT || 'claude-opus-5-5',
     /** The most one person's use may cost in a calendar month, in US dollars. */
     monthlyBudgetUsd: Math.max(0, Number(env.AI_MONTHLY_BUDGET_USD || 10) || 0),
     /** How much of it may go on leaflets loaded by themselves, so that something is left for the rest. */
