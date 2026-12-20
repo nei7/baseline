@@ -9,6 +9,10 @@ const emit = defineEmits<{ submit: [recipe: RecipeInput] }>()
 const { t } = useI18n()
 const toast = useToast()
 const store = useNutritionStore()
+const offers = useOffersStore()
+
+// What is on offer stands next to the ingredients, those added and those found.
+onMounted(() => void offers.load())
 
 interface Row { foodId: string, name: string, grams: number | null, measure: { count: number | null, unit: MeasureUnit } | null, food: Food | null }
 
@@ -185,6 +189,7 @@ function submit() {
               @click="setUnit(row, 'piece')"
             />
           </div>
+          <OfferMatches :name="row.name" />
         </li>
       </ul>
       <UInput
@@ -212,6 +217,10 @@ function submit() {
             <span class="block text-highlighted">{{ nameOf(food) }}</span>
             <span class="block text-sm text-muted tabular-nums">{{ t('nutrition.add.per100', { kcal: formatDecimal(food.kcal, 0), protein: formatDecimal(food.proteinG, 1) }) }}</span>
           </button>
+          <OfferMatches
+            :name="nameOf(food)"
+            class="pb-2.5"
+          />
         </li>
       </ul>
       <div

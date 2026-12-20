@@ -113,6 +113,12 @@ const logging = ref(false)
           :factor="factor"
           class="mt-3"
         />
+        <RecipeCost
+          :ingredients="recipe.ingredients"
+          :factor="factor"
+          :portions="portions"
+          class="mt-3 border-t border-default pt-3"
+        />
       </UCard>
 
       <UCard

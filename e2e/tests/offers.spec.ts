@@ -341,3 +341,67 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await page.getByRole('button', { name: 'Zapisz' }).click()
   await expect(page.getByText('Następnym razem:')).toHaveCount(0)
 })
+
+test('the list costs what the shops ask, and a price paid counts next time', async ({ page }) => {
+  await logIn(page)
+  // A second shop to compare with.
+  await page.goto('/nutrition/shops')
+  const place = page.getByLabel('Miejscowość, ulica albo kod')
+  await place.fill('Lublin, ul. Długa')
+  await place.press('Enter')
+  await page.getByRole('button', { name: 'Dodaj do Twoich sklepów: Biedronka' }).click()
+  await expect(page.getByRole('region', { name: 'Twoje sklepy' }).getByText('Długa 12a, Lublin')).toBeVisible()
+
+  await page.goto('/nutrition/shopping')
+  for (const name of ['Mleko', 'Chleb']) {
+    await page.getByLabel('Co kupić?').fill(name)
+    await page.getByLabel('Co kupić?').press('Enter')
+  }
+  const costs = page.getByRole('region', { name: 'Koszt w sklepach' })
+  // Prices are written with a space that does not break before "zł".
+  await expect(costs.getByText(/^Lidl: ok\. [\d,]+\szł za \d+ z \d+ pozycji$/)).toBeVisible()
+  await expect(costs.getByText(/^Biedronka: ok\. 4,29\szł za 1 z \d+ pozycji$/)).toBeVisible()
+  await expect(costs.getByText(/^Najtaniej: ok\. [\d,]+\szł w 2 sklepach$/)).toBeVisible()
+  await expect(costs.getByText(/Open Prices: © autorzy Open Food Facts, licencja ODbL, stan na 15\.12\.2026\./)).toBeVisible()
+  // Prices outside offers say where they come from.
+  await expect(page.getByText('Lidl · 3,89 zł · Open Prices, 10.12')).toBeVisible()
+  await expect(page.getByText('Biedronka · 4,29 zł · Open Prices, 28.11')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/shopping-costs.png', fullPage: true })
+
+  await page.getByRole('tab', { name: 'Według sklepów' }).click()
+  await expect(page.getByRole('region', { name: 'Biedronka', exact: true }).getByText('Chleb')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Lidl', exact: true }).getByText('Mleko', { exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Według działów' }).click()
+
+  // A chain can be left out of the comparison.
+  await costs.getByRole('button', { name: 'Biedronka' }).click()
+  await expect(costs.getByText(/^Biedronka:/)).toHaveCount(0)
+  await expect(costs.getByText(/^Najtaniej/)).toHaveCount(0)
+  await costs.getByRole('button', { name: 'Biedronka' }).click()
+  await expect(costs.getByText(/^Najtaniej/)).toBeVisible()
+
+  // What it cost in the end is the price next time.
+  await page.getByRole('button', { name: 'W koszyku: Mleko', exact: true }).click()
+  await page.getByRole('button', { name: 'Ile kosztowało: Mleko?', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Zapisz cenę' }).click()
+  await expect(dialog.getByText('Wpisz cenę.')).toBeVisible()
+  await dialog.getByLabel('Cena (zł)').fill('3,49')
+  const saved = confirmed(page, 'PUT', '/api/v1/prices/', 'Mleko')
+  await dialog.getByRole('button', { name: 'Zapisz cenę' }).click()
+  await saved
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: 'Jeszcze do kupienia: Mleko', exact: true }).click()
+  await expect(page.getByText(`Lidl · 3,49 zł · Twoja cena z ${said(day(0))}`)).toBeVisible()
+
+  // A recipe says what its ingredients cost, and the form what is on offer.
+  await page.goto('/nutrition/recipes?tab=ready')
+  await page.getByRole('link', { name: /^Krem z dyni/ }).click()
+  const ingredients = page.getByRole('region', { name: 'Składniki' })
+  await expect(ingredients.getByText(/^Składniki: ok\. [\d,]+\szł, [\d,]+\szł na porcję\.$/)).toBeVisible()
+  await expect(ingredients.getByText(/^Z ceną: \d+ z \d+ składników · W promocji: [1-9]\d*$/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/recipe-cost.png', fullPage: true })
+  await page.goto('/nutrition/recipes/new')
+  await page.getByLabel('Dodaj składnik').fill('marchew')
+  await expect(page.getByText(`Lidl: 2,49 zł/kg, do ${said(day(3))}`).first()).toBeVisible()
+})

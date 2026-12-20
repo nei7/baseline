@@ -970,6 +970,53 @@
       "other": "Pozostałe"
     }
   },
+  "costs": {
+    "title": "Koszt w sklepach",
+    "noShops": "Wybierz sklepy, do których chodzisz, a zobaczysz, ile kosztuje lista.",
+    "toShops": "Wybierz sklepy",
+    "chains": "Sklepy do porównania",
+    "about": "ok. {price}",
+    "inChain": "{chain}: {price} za {n} z {all} pozycji",
+    "noneIn": "{chain}: brak cen",
+    "cheapest": "Najtaniej: {price} w {n} sklepie | Najtaniej: {price} w {n} sklepach | Najtaniej: {price} w {n} sklepach",
+    "part": "{chain} {price} ({n} pozycja) | {chain} {price} ({n} pozycje) | {chain} {price} ({n} pozycji)",
+    "missing": "{n} pozycja nie ma ceny w tych sklepach. Po zakupach możesz ją wpisać przy pozycji w koszyku. | {n} pozycje nie mają ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku. | {n} pozycji nie ma ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku.",
+    "sources": "Ceny pochodzą z promocji, Twoich wpisów, cen sprzed promocji w gazetkach i Open Prices. Mogą być nieaktualne.",
+    "openPrices": "Open Prices: © autorzy Open Food Facts, licencja ODbL, stan na {date}.",
+    "order": "Układ listy",
+    "byAisle": "Według działów",
+    "byShop": "Według sklepów",
+    "unpriced": "Bez ceny",
+    "line": {
+      "offer": "promocja do {date}",
+      "paid": "Twoja cena z {date}",
+      "leaflet": "cena sprzed promocji, {date}",
+      "open_prices": "Open Prices, {date}",
+      "otherShop": "inny sklep tej sieci"
+    },
+    "recipe": "Składniki: {price}, {portion} na porcję.",
+    "recipePriced": "Z ceną: {n} z {all} składników",
+    "recipeOnOffer": "W promocji: {n}",
+    "recipeNone": "Twoje sklepy nie mają jeszcze cen tych składników."
+  },
+  "price": {
+    "ask": "Ile kosztowało: {name}?",
+    "title": "Ile kosztowało: {name}?",
+    "lead": "Cena trafi do Twojego cennika i pomoże policzyć następną listę.",
+    "price": "Cena (zł)",
+    "chain": "Sklep",
+    "perLabel": "Cena za",
+    "per": {
+      "pack": "opakowanie",
+      "kg": "kilogram (na wagę)",
+      "piece": "sztukę"
+    },
+    "packSize": "Wielkość opakowania",
+    "save": "Zapisz cenę",
+    "saved": "Zapisano cenę",
+    "priceRequired": "Wpisz cenę.",
+    "chainRequired": "Wybierz sklep."
+  },
   "offers": {
     "title": "Promocje",
     "lead": "Pokażą się przy liście zakupów i przepisach, dopóki trwają.",
@@ -1387,6 +1434,10 @@
         "name": "Jedzenie",
         "what": "Posiłki, cele i waga."
       },
+      "shopping": {
+        "name": "Promocje i lista zakupów",
+        "what": "Promocje z Twoich sklepów i to, co jest na liście zakupów."
+      },
       "mood": {
         "name": "Samopoczucie",
         "what": "Nastrój, energia, sen i stres z check-inów."
@@ -1435,6 +1486,10 @@
     "action": {
       "plan": "Do planu",
       "habit": "Nowy nawyk",
+      "shopping": "Na listę zakupów",
+      "recipe": "Nowy przepis: {name}",
+      "portions": "{n} porcja | {n} porcje | {n} porcji",
+      "perServing": "Porcja: {kcal} kcal · {macros}",
       "noDay": "bez dnia",
       "estimate": "szacunek",
       "accept": "Dodaj",

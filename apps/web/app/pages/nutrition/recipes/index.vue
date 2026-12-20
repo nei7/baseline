@@ -63,19 +63,23 @@ function rowOf({ id, name }: { id: string, name: string }, ingredients: string[]
 
 /** Both lists as the same rows. */
 const rows = computed(() =>
-  tab.value === 'own'
+  (tab.value === 'own'
     ? own.value.map(recipe => rowOf(recipe, recipe.ingredients.map(ingredient => ingredient.name), perPortion(recipe)))
-    : ready.value
-        .map(recipe => rowOf(recipe, recipe.ingredients, t('recipes.readyLine', { time: timeText(recipe.minutes), kcal: formatDecimal(recipe.kcal, 0), protein: formatDecimal(recipe.proteinG, 0) })))
-        .filter(row => !filters.onOffer || row.offers > 0)
-        // With the filter on, those with the most on offer come first; without it the order stays.
-        .sort((a, b) => (filters.onOffer ? b.offers - a.offers : 0))
+    : ready.value.map(recipe => rowOf(recipe, recipe.ingredients, t('recipes.readyLine', { time: timeText(recipe.minutes), kcal: formatDecimal(recipe.kcal, 0), protein: formatDecimal(recipe.proteinG, 0) }))))
+    .filter(row => !filters.onOffer || row.offers > 0)
+    // With the filter on, those with the most on offer come first; without it the order stays.
+    .sort((a, b) => (filters.onOffer ? b.offers - a.offers : 0))
 )
 
 const chips = computed(() => [
-  ...MEAL_SLOTS.map(meal => ({ key: meal, label: t(`meals.${meal}`), on: filters.meal === meal, toggle: () => (filters.meal = filters.meal === meal ? null : meal) })),
-  { key: 'quick', label: t('recipes.filter.quick'), on: filters.quick, toggle: () => (filters.quick = !filters.quick) },
-  { key: 'meatless', label: t('recipes.filter.meatless'), on: filters.meatless, toggle: () => (filters.meatless = !filters.meatless) },
+  // Recipes of one's own have no meals of their own, and their time is often not given.
+  ...(tab.value === 'ready'
+    ? [
+        ...MEAL_SLOTS.map(meal => ({ key: meal, label: t(`meals.${meal}`), on: filters.meal === meal, toggle: () => (filters.meal = filters.meal === meal ? null : meal) })),
+        { key: 'quick', label: t('recipes.filter.quick'), on: filters.quick, toggle: () => (filters.quick = !filters.quick) },
+        { key: 'meatless', label: t('recipes.filter.meatless'), on: filters.meatless, toggle: () => (filters.meatless = !filters.meatless) }
+      ]
+    : []),
   // Without any offers it would only empty the list.
   ...(offers.current.length > 0 || filters.onOffer ? [{ key: 'onOffer', label: t('recipes.filter.onOffer'), on: filters.onOffer, toggle: () => (filters.onOffer = !filters.onOffer) }] : [])
 ])
@@ -135,7 +139,7 @@ const chips = computed(() => [
           class="w-full"
         />
         <div
-          v-if="tab === 'ready'"
+          v-if="chips.length > 0"
           role="group"
           :aria-label="t('recipes.filters')"
           class="flex flex-wrap gap-2"
