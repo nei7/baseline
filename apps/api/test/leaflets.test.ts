@@ -52,7 +52,35 @@ describe('the sites of the chains', () => {
       { id: 384, name: 'Wystrzałowo Nowy Rok', ...week, pages: ['f1'] },
       { id: 381, name: 'Katalog', ...week, pages: ['k1'], type: 'alcohol_catalog' }
     )
-    expect(await listed('Dino', { [DINO]: html })).toEqual([{ key: '383', title: 'Gazetka 51 / 2026', url: DINO, validFrom: week.from, validTo: week.to, pages: [dinoPage('a1'), dinoPage('a2')] }])
+    expect(await listed('Dino', { [DINO]: html })).toEqual([{ key: '383', title: 'Gazetka 51 / 2026', url: DINO, validFrom: week.from, validTo: week.to, pages: [dinoPage('a1'), dinoPage('a2')], products: {} }])
+  })
+
+  it('Dino: what it says is on a page, and without the pages that have no food', async () => {
+    const week = { from: '2026-12-16', to: '2026-12-22' }
+    const spots = {
+      food: [
+        { name: 'Majonez dekoracyjny Winiary 0,7l', ean: '5900085011029', x: 11.3, y: 75.95 },
+        { name: 'Kiełbasa biała parzona', ean: '270604', x: 64.6, y: 72.1 }
+      ],
+      mixed: [
+        { name: 'Zawieszki lizaki na choinkę 4szt BN26', ean: '5902918292155', x: 50, y: 50 },
+        { name: 'Bombka choinkowa 8cm BN26', ean: '5902918293213', x: 20, y: 20 }
+      ],
+      toys: [
+        { name: 'Zabawka pojazd Hot Wheels szt', ean: '74299057854', x: 10, y: 10 },
+        { name: 'Proszek do prania Vizir kolor 63p 3,465kg', ean: '8006540449456', x: 40, y: 40 }
+      ]
+    }
+    const html = dinoList({ id: 383, name: 'Gazetka 51 / 2026', ...week, pages: ['food', 'mixed', 'toys', 'cover'], spots })
+    const [found] = await listed('Dino', { [DINO]: html })
+    expect(found!.pages).toEqual(['food', 'mixed', 'cover'].map(dinoPage))
+    expect(found!.products).toEqual({
+      [dinoPage('food')]: [
+        { barcode: '5900085011029', name: 'Majonez dekoracyjny Winiary 0,7l', x: expect.closeTo(0.113), y: expect.closeTo(0.7595) },
+        { barcode: null, name: 'Kiełbasa biała parzona', x: expect.closeTo(0.646), y: expect.closeTo(0.721) }
+      ],
+      [dinoPage('mixed')]: [expect.objectContaining({ name: 'Zawieszki lizaki na choinkę 4szt BN26' }), expect.objectContaining({ name: 'Bombka choinkowa 8cm BN26' })]
+    })
   })
 
   it('Netto: the food part in place of the whole, in the days of Poland', async () => {
@@ -179,6 +207,14 @@ describe('a picture of an offer', () => {
     expect(size.width).toBeGreaterThan(1550)
     expect(await sharp(Buffer.from(data, 'base64')).metadata()).toMatchObject({ format: 'jpeg', ...size })
     expect((await fitted(await drawn(400, 4000), 'image/png')).size.height).toBeLessThanOrEqual(2576)
+  })
+
+  it('is made lighter when it is too heavy for the API, at the same size', async () => {
+    const noise = await sharp(Buffer.from(Array.from({ length: 1146 * 1800 * 3 }, (_, at) => (at * 2654435761) % 251)), { raw: { width: 1146, height: 1800, channels: 3 } }).png({ compressionLevel: 0 }).toBuffer()
+    expect(noise.length).toBeGreaterThan(3_700_000)
+    const { type, size, data } = await fitted(noise, 'image/png')
+    expect([type, size]).toEqual(['image/jpeg', { width: 1146, height: 1800 }])
+    expect(Buffer.from(data, 'base64').length).toBeLessThan(3_700_000)
   })
 })
 
@@ -340,11 +376,21 @@ describe('a round', () => {
   })
 
   it('goes on without a chain that does not answer, and says which', async () => {
-    serve([WEEK], { [dinoPage('p2')]: () => new Response(null, { status: 500 }) })
+    const broken = () => new Response(null, { status: 500 })
+    serve([{ ...WEEK, pages: ['p1', 'p2', 'p3', 'p4', 'p5'] }], { [dinoPage('p2')]: broken, [dinoPage('p3')]: broken, [dinoPage('p4')]: broken })
     await switchOn(['Netto', 'Dino'])
     await run()
     expect(await state()).toMatchObject({ unreachable: ['Netto', 'Dino'], problem: null })
     expect(await saved()).toHaveLength(1)
+  })
+
+  it('skips a page that does not come, and asks for it next time', async () => {
+    const site = serve([{ ...WEEK, pages: ['p1', 'p2', 'p3'] }], { [dinoPage('p2')]: () => new Response(null, { status: 500 }) })
+    await switchOn()
+    await run()
+    expect(await state()).toMatchObject({ unreachable: [], problem: null })
+    expect(await saved()).toHaveLength(2)
+    expect(site.asked.filter((url) => url === dinoPage('p2'))).toHaveLength(1)
   })
 
   it('gives every leaflet its turn', async () => {

@@ -73,6 +73,8 @@ const LEASE_MS = 10 * 60_000
 const AGAIN_MS = 60 * 60_000
 /** A date further away than this was misread. */
 const FARTHEST_DAYS = 120
+/** Pages of one chain that did not come, one after another, before the chain is left for this round. One alone is only skipped: it is asked for again next time. */
+const MOST_MISSED = 3
 
 const keyOf = (page: string) => createHash('sha256').update(page).digest('hex').slice(0, 24)
 
@@ -165,6 +167,7 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     console.warn(`[leaflets] ${chain}: ${error instanceof Error ? error.message : String(error)}`)
   }
   const end = (problem: LeafletProblem | null): Outcome => ({ problem, unreachable: [...unreachable] })
+  const missed = new Map<LeafletChain, number>()
 
   const begun: Begun[] = []
   for (const chain of chains) {
@@ -184,8 +187,12 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     let image: Required<PageImage>
     try {
       image = await fetchPage(leaflet.chain, page)
+      missed.delete(leaflet.chain)
     } catch (error) {
-      lost(leaflet.chain, error)
+      const times = (missed.get(leaflet.chain) ?? 0) + 1
+      missed.set(leaflet.chain, times)
+      if (times >= MOST_MISSED) lost(leaflet.chain, error)
+      else console.warn(`[leaflets] ${leaflet.chain}: a page is skipped: ${error instanceof Error ? error.message : String(error)}`)
       continue
     }
     let read: ReadOffer[] | null

@@ -104,22 +104,25 @@ describe('a page of a leaflet', () => {
     expect(await (await read(person)).json()).toEqual({ offers: [] })
   })
 
-  it('loses only what the model got wrong', async () => {
+  it('loses only what the model got wrong, and what is not food', async () => {
     const person = await createPerson()
     script = [
       answer(
         { ...printed, priceGr: -5, amount: 200, unit: null, validFrom: '2026-13-40', validTo: 'sobota' },
         { ...printed, name: '  ' },
         { ...printed, name: 'Mleko\n UHT', product: '', priceGr: 4.5, regularPriceGr: 300, validFrom: '2026-12-24', validTo: '2026-12-21' },
-        { ...printed, category: 'alcohol', regularPriceGr: 100 }
+        { ...printed, category: 'alcohol', regularPriceGr: 100 },
+        { ...printed, name: 'Proszek do prania', category: null },
+        { ...printed, name: 'Ser gouda', brand: 'Światowid', pack: '500 g' }
       )
     ]
     const { offers: drafts } = (await (await read(person)).json()) as { offers: OfferDraft[] }
     expect(drafts).toEqual([
       { ...printed, priceGr: null, regularPriceGr: null, amount: null, unit: null, validFrom: null, validTo: null },
       { ...printed, name: 'Mleko UHT', product: 'Mleko UHT', priceGr: null, regularPriceGr: null, validFrom: null, validTo: null },
-      { ...printed, category: null, regularPriceGr: null }
+      { ...printed, name: 'Ser gouda' }
     ])
+    expect(JSON.stringify(requests[0]!.system)).toContain('Leave out everything else')
   })
 
   it('that the model did not finish, or would not read, is paid for and can be tried again', async () => {

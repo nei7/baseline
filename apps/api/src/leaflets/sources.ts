@@ -10,10 +10,20 @@
  */
 import { request } from 'node:https'
 import { Readable } from 'node:stream'
-import { type LeafletChain, type LocalDate, addDays, isLocalDate, localDateAt } from '@baseline/shared'
+import { type LeafletChain, type LocalDate, addDays, barcodeOf, isLocalDate, localDateAt } from '@baseline/shared'
 import { config } from '../config'
 import type { PageImage } from '../offers/leaflet'
 import { fitted } from './picture'
+
+/** A product the chain itself says is on a page, with the place on it. Only Dino says so. */
+export interface ChainProduct {
+  /** Checked: 8 or 13 digits. The chain's own numbers for goods sold by weight are not barcodes. */
+  barcode: string | null
+  name: string
+  /** As a share of the width and the height of the page, from its top left corner. */
+  x: number
+  y: number
+}
 
 export interface Leaflet {
   /** The same for as long as the leaflet is the same. */
@@ -25,6 +35,8 @@ export interface Leaflet {
   validTo: LocalDate | null
   /** Addresses of the pictures, in order. */
   pages: string[]
+  /** What the chain says is on them, by the address of the page. */
+  products?: Record<string, ChainProduct[]>
 }
 
 interface Source {
@@ -64,8 +76,8 @@ export function replaceLeafletSites(stand: Connection | null): void {
 const PATIENCE_MS = 20_000
 const MOST_REDIRECTS = 3
 const LARGEST_PAGE = 8_000_000
-/** In base64 it stays under what the Claude API takes. */
-const LARGEST_PICTURE = 3_700_000
+/** Made lighter before it goes to the model, when it has to be. */
+const LARGEST_PICTURE = 16_000_000
 
 async function ask(address: string, hosts: string[], largest: number): Promise<Buffer> {
   let url = new URL(address)
@@ -157,6 +169,22 @@ const biedronka: Source = {
   }
 }
 
+/**
+ * Goods that are not food, by the first words of the names Dino gives them. A page with nothing
+ * but these is not read: as of 2026-12-20 that was a quarter of its leaflet. A name missing here
+ * costs only the reading of a page; food named here would be lost, so the list is of whole kinds.
+ */
+const NOT_FOOD = /^(zabawk|kwiat|drzewko|jodła|świerk|choink[ai] sztuczn|lampki|girlanda|bombka choinkow|długopis|kolorowank|naklejki|ozdoby do włosów|dekoracja (ceramiczn|z filcu)|czapka|świec|latarenk|czubek na choink|rękawiczki|termofor|bateri|zimne ognie|petard|rzymskie ognie|bieżnik|ręcznik|rajstopy|skarpet|uchwyt|torba|znicz|wkład|płyn|proszek do prania|kapsułki do (prania|zmyw)|żel do (prania|mycia)|mydło|szampon|pasta do zębów|papier|serwetki|worki|zmywak|gąbk|pierogownica|rękaw do pieczenia|folia|karma|żwirek|przekąska dla (psa|kota)|pieluch|chusteczki|wkładki|podpaski|maszynk|dezodorant|krem do (rąk|twarzy)|balsam)/i
+
+const products = (flat: unknown[], read: (holder: unknown, key: string) => unknown, page: unknown): ChainProduct[] =>
+  ((read(page, 'hotspots') as number[] | undefined) ?? []).flatMap((at) => {
+    const spot = flat[at]
+    const product = read(spot, 'product')
+    const [x, y] = [Number(read(spot, 'xPosition')), Number(read(spot, 'yPosition'))]
+    if (!product || read(spot, 'isAlcohol') === true || !(x >= 0 && x <= 100 && y >= 0 && y <= 100)) return []
+    return [{ barcode: barcodeOf(String(read(spot, 'ean'))), name: String(read(product, 'name')).trim().slice(0, 160), x: x / 100, y: y / 100 }]
+  })
+
 const dino: Source = {
   hosts: ['marketdino.pl', 'api.marketdino.pl'],
   async list(get) {
@@ -165,21 +193,26 @@ const dino: Source = {
     if (!payload) throw new Error('no data on the page')
     // One flat list: a number inside an object is the place of the value in that list.
     const flat = JSON.parse(payload) as unknown[]
-    const read = (holder: unknown, key: string): unknown => flat[(holder as Record<string, number>)[key]!]
+    const read = (holder: unknown, key: string): unknown => (holder && typeof holder === 'object' ? flat[(holder as Record<string, number>)[key]!] : undefined)
     return flat
       .filter((entry) => typeof entry === 'object' && entry !== null && 'promoNewsType' in entry && 'pages' in entry)
       .filter((entry) => read(entry, 'promoNewsType') !== 'alcohol_catalog')
-      .map((entry) => ({
-        key: String(read(entry, 'id')),
-        title: String(read(entry, 'name')),
-        url,
-        validFrom: String(read(entry, 'activeFrom')).slice(0, 10),
-        validTo: String(read(entry, 'activeTo')).slice(0, 10),
-        pages: (read(entry, 'pages') as number[])
+      .map((entry) => {
+        const pages = (read(entry, 'pages') as number[])
           .map((at) => flat[at])
           .filter((page) => read(page, 'isAlcohol') !== true)
-          .map((page) => String(read(read(page, 'file'), 'file')))
-      }))
+          .map((page) => ({ url: String(read(read(page, 'file'), 'file')), products: products(flat, read, page) }))
+          .filter(({ products: on }) => on.length === 0 || !on.every(({ name }) => NOT_FOOD.test(name)))
+        return {
+          key: String(read(entry, 'id')),
+          title: String(read(entry, 'name')),
+          url,
+          validFrom: String(read(entry, 'activeFrom')).slice(0, 10),
+          validTo: String(read(entry, 'activeTo')).slice(0, 10),
+          pages: pages.map(({ url: page }) => page),
+          products: Object.fromEntries(pages.filter(({ products: on }) => on.length > 0).map(({ url: page, products: on }) => [page, on]))
+        }
+      })
   }
 }
 

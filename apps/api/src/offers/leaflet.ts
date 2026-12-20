@@ -13,17 +13,20 @@ import { type Feature, assertBudget, modelProblem, recordUsage } from '../assist
 import { config } from '../config'
 import { ApiError } from '../http/errors'
 
-const INSTRUCTIONS = `You read one page of a leaflet of a Polish shop and list the offers printed on it, for an app that matches them with a person's shopping list.
+const INSTRUCTIONS = `You read one page of a leaflet of a Polish shop and list the food on offer, for an app about eating: it matches offers with a person's shopping list and recipes, and with what Open Food Facts knows of the products.
 
-List every product that has a price or a condition of its own: food, drinks and household goods. Leave out clothes, tools, electronics, toys and other things that are not bought week by week, and everything that is only an advertisement. If the page has no offers, the list is empty.
+List every food and drink that has a price or a condition of its own. Leave out everything else, also when it stands among the food: cleaning and washing, cosmetics and hygiene, medicines and supplements, food for animals, flowers and plants, candles, kitchen utensils, paper and foil, clothes, tools, electronics, toys and decorations, and everything that is only an advertisement. If the page has no food, the list is empty.
 
 For each offer:
 - name: the product as it is printed, with its brand and kind, without the price.
+- brand: the brand as printed ("Winiary", "Kinder"), or null when there is none, as with most fruit, vegetables and meat.
+- pack: how much one pack holds, as printed: "700 ml", "4 x 100 g", "10 szt.". null for what is sold by weight, or when the page does not say.
 - product: what it is, the way an ingredient is called in a recipe: in Polish, lower case, nominative, the noun first, without the brand, the size or words of praise. Keep what makes it a different product: "masło", "masło orzechowe", "pomidory krojone z puszki", "pierś z kurczaka", "ser gouda", "mąka pszenna", "papier toaletowy".
-- category: the kind of food, or null for what is not food.
+- category: the kind of food. null only for what is not food at all.
 - amount and unit: how much the price is for. 1 kg is 1000 g, 0,5 l is 500 ml, a pack of ten eggs is 10 piece. Priced by the kilogram: 1000 g. When several packs have to be bought for the price, it is all of them together. null and null when the page does not say.
 - priceGr: the price to pay, in grosze: 4,99 zł is 499. The price of one pack when it is given for one. null when there is only a condition.
 - regularPriceGr: the price before, in grosze, when it is printed. The lowest price of the last 30 days is not the price before.
+- Many leaflets print the price of one piece large, marked as the price without the offer ("cena bez promocji", "cena regularna"), and in smaller print a lower price of a piece when more are bought ("cena za szt. przy zakupie 3 szt. 1,79 zł", "2+1 gratis"). Then priceGr is that lower price of one piece, regularPriceGr the price without the offer, condition says how many have to be bought ("przy zakupie 3"), and amount and unit are those of one piece.
 - condition: what has to be done to get the price, in a few words of Polish: "z aplikacją", "przy zakupie 2", "2 + 1 gratis", "limit 3 sztuki". null when nothing does.
 - validFrom and validTo: the days printed for this offer or for the page, as YYYY-MM-DD. You are told today's date, to know the year. null when no day is printed.
 
@@ -38,6 +41,8 @@ For each offer also:
 /** Without limits on lengths and numbers: they are checked offer by offer below, so that one wrong number does not cost the whole page. */
 const ReadOfferSchema = z.object({
   name: z.string(),
+  brand: z.string().nullable(),
+  pack: z.string().nullable(),
   product: z.string(),
   category: z.enum(FOOD_CATEGORIES).nullable(),
   amount: z.number().nullable(),
@@ -110,6 +115,9 @@ export interface PageImage {
 export interface ReadOffer {
   draft: OfferDraft
   box: Box | null
+  /** As printed, to find the product in Open Food Facts. They are not kept. */
+  brand: string | null
+  pack: string | null
 }
 
 interface Reading {
@@ -118,7 +126,7 @@ interface Reading {
   now: Date
 }
 
-/** What stands on one page. null when the model answered without reading it, which costs as much. */
+/** The food on one page; what is not food is left out, should the model list it all the same. null when the model answered without reading it, which costs as much. */
 export async function readPage(userId: string, image: PageImage, date: LocalDate, { model: name, feature, now }: Reading): Promise<ReadOffer[] | null> {
   const model = claude()
   await assertBudget(userId, now)
@@ -153,7 +161,9 @@ export async function readPage(userId: string, image: PageImage, date: LocalDate
   return (
     read?.flatMap((offer) => {
       const draft = toDraft(offer)
-      return draft ? [{ draft, box: orNothing(BoxSchema, (offer as { box?: unknown }).box) }] : []
+      if (!draft || draft.category === null) return []
+      const { box, brand, pack } = offer as { box?: unknown, brand?: unknown, pack?: unknown }
+      return [{ draft, box: orNothing(BoxSchema, box), brand: words(brand, 60), pack: words(pack, 40) }]
     }) ?? null
   )
 }

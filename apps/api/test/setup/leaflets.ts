@@ -35,6 +35,14 @@ function flat(value: unknown): string {
   return JSON.stringify(list)
 }
 
+/** What Dino says is on a page: the name, the barcode and the place, in percent of the page. */
+export interface DinoSpot {
+  name: string
+  ean: string
+  x: number
+  y: number
+}
+
 export interface DinoLeaflet {
   id: number
   name: string
@@ -42,19 +50,25 @@ export interface DinoLeaflet {
   to: string
   pages: string[]
   type?: string
+  /** By the name of the page. */
+  spots?: Record<string, DinoSpot[]>
 }
 
 export const DINO = 'https://marketdino.pl/gazetki/lista/standard'
 export const dinoPage = (name: string) => `https://api.marketdino.pl/media/pdf/promo_news_pages/${name}.webp`
 
 export function dinoList(...leaflets: DinoLeaflet[]): string {
-  const data = leaflets.map(({ id, name, from, to, pages, type = 'in_store' }) => ({
+  const data = leaflets.map(({ id, name, from, to, pages, type = 'in_store', spots = {} }) => ({
     id,
     name,
     activeFrom: `${from} 00:00:00`,
     activeTo: `${to} 23:00:00`,
     promoNewsType: type,
-    pages: pages.map((page) => ({ file: { file: dinoPage(page) }, isAlcohol: page.startsWith('alcohol') }))
+    pages: pages.map((page) => ({
+      file: { file: dinoPage(page) },
+      isAlcohol: page.startsWith('alcohol'),
+      hotspots: (spots[page] ?? []).map((spot) => ({ ean: spot.ean, product: { name: spot.name, price: '9.99' }, xPosition: spot.x, yPosition: spot.y, isAlcohol: false }))
+    }))
   }))
   return `<html><script type="application/json" id="__NUXT_DATA__">${flat({ data })}</script></html>`
 }

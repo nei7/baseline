@@ -26,10 +26,21 @@ const MOST_TILES = 4784
 const tiles = (pixels: number) => Math.ceil(pixels / 28)
 const fits = (width: number, height: number) => tiles(Math.max(width, height)) * 28 <= LONGEST_EDGE && tiles(width) * tiles(height) <= MOST_TILES
 
-/** The page as it is or, when the model would make it smaller itself, made smaller here: then both sides count the same pixels. */
+/** In base64 it stays under the 5 MB a picture may have in the Claude API. */
+export const HEAVIEST = 3_700_000
+
+/**
+ * The page as it is or, when the model would make it smaller itself, made smaller here: then both
+ * sides count the same pixels. A page that is too heavy for the API, as the PNG pages of Biedronka
+ * can be, is sent as a JPEG of the same size.
+ */
 export async function fitted(picture: Buffer, type: PageImage['type']): Promise<Required<PageImage>> {
   const { width, height } = await (await open(picture)).metadata()
-  if (fits(width, height)) return { type, data: picture.toString('base64'), size: { width, height } }
+  if (fits(width, height)) {
+    if (picture.length <= HEAVIEST) return { type, data: picture.toString('base64'), size: { width, height } }
+    const lighter = await (await open(picture)).jpeg({ quality: 88 }).toBuffer()
+    return { type: 'image/jpeg', data: lighter.toString('base64'), size: { width, height } }
+  }
   let scale = Math.min(LONGEST_EDGE / Math.max(width, height), Math.sqrt((MOST_TILES * 28 * 28) / (width * height)))
   while (!fits(Math.round(width * scale), Math.round(height * scale))) scale *= 0.99
   const { data, info } = await (await open(picture)).resize(Math.round(width * scale), Math.round(height * scale)).jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true })
