@@ -38,9 +38,9 @@ import { saveEntry } from '../nutrition/service'
 import { savePlannerItem } from '../planner/service'
 import { FALLBACK, claude, hasClaude } from './claude'
 import { hasFacts, readPeriod } from './facts'
-import { costOf } from './prices'
 import { CHAT_INSTRUCTIONS, SUMMARY_INSTRUCTIONS } from './prompt'
 import { TOOL_DEFINITIONS, type ToolAnswer, runTool } from './tools'
+import { assertBudget, failureOf, modelProblem, recordUsage, spentThisMonth } from './usage'
 
 type ConversationRow = typeof assistantConversations.$inferSelect
 type MessageRow = typeof assistantMessages.$inferSelect
@@ -55,16 +55,6 @@ async function getSettings(userId: string): Promise<{ enabled: boolean, allow: A
   const [row] = await db.select().from(assistantSettings).where(eq(assistantSettings.userId, userId))
   // A part added to the app later is not covered by an older consent.
   return row ? { enabled: row.enabled, allow: { ...NOTHING, ...row.allow } } : { enabled: false, allow: DEFAULT_ALLOW }
-}
-
-/** What this person's use cost since the first of the month, in millionths of a dollar. */
-async function spentThisMonth(userId: string, now: Date): Promise<number> {
-  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const [row] = await db
-    .select({ total: sql<number>`coalesce(sum(${assistantUsage.costMicroUsd}), 0)::float` })
-    .from(assistantUsage)
-    .where(and(eq(assistantUsage.userId, userId), gte(assistantUsage.createdAt, first)))
-  return row?.total ?? 0
 }
 
 export async function getState(userId: string, now: Date = new Date()): Promise<AssistantState> {
@@ -84,15 +74,8 @@ async function assertReady(userId: string, now: Date): Promise<AssistantAllow> {
   claude()
   const { enabled, allow } = await getSettings(userId)
   if (!enabled) throw new ApiError(403, 'forbidden', 'The person has not switched the assistant on.')
-  if ((await spentThisMonth(userId, now)) >= config.assistant.monthlyBudgetUsd * 1_000_000) throw new ApiError(429, 'budget_exceeded', 'The budget of this month is used up.')
+  await assertBudget(userId, now)
   return allow
-}
-
-async function recordUsage(userId: string, feature: 'chat' | 'summary', message: BetaMessage): Promise<void> {
-  await db
-    .insert(assistantUsage)
-    .values({ messageId: message.id, userId, feature, model: message.model, ...costOf(message.model, message.usage) })
-    .onConflictDoNothing()
 }
 
 // ---- conversations ----------------------------------------------------------------------------
@@ -400,18 +383,6 @@ export async function answer(turn: Turn, emit: (event: AssistantEvent) => void):
 
 const release = (conversationId: string) => db.update(assistantConversations).set({ runningSince: null, lastMessageAt: new Date() }).where(eq(assistantConversations.id, conversationId))
 
-/** What to tell the person. The details are for the log, without a word of the conversation. */
-function failureOf(error: unknown): ErrorCode {
-  if (error instanceof ApiError) return error.code
-  if (error instanceof Anthropic.APIError) {
-    console.error(`[assistant] the model answered ${error.status ?? 'nothing'}: ${error.name} (request ${error.requestID ?? 'unknown'})`)
-    if (error instanceof Anthropic.BadRequestError) console.error(`[assistant] ${error.message}`)
-    return error instanceof Anthropic.RateLimitError ? 'rate_limited' : 'unavailable'
-  }
-  console.error('[assistant] an answer failed', error)
-  return 'internal_error'
-}
-
 // ---- decisions --------------------------------------------------------------------------------
 
 /**
@@ -504,8 +475,7 @@ export async function writeSummary(userId: string, kind: SummaryKind, date: Loca
       messages: [{ role: 'user', content: JSON.stringify(data) }]
     })
   } catch (error) {
-    const code = failureOf(error)
-    throw code === 'rate_limited' ? new ApiError(429, code, 'The model is busy.') : new ApiError(503, 'unavailable', 'The model could not be reached.')
+    throw modelProblem(error)
   }
   await recordUsage(userId, 'summary', message)
   if (message.stop_reason === 'refusal' || !message.parsed_output) throw new ApiError(503, 'unavailable', 'The model did not write a summary.')
