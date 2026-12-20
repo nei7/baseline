@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Offer, type OfferInput, newId, normaliseText } from '@baseline/shared'
+import { AISLES, type Aisle, CLAIMS, type Claim, type Offer, type OfferInput, aisleOf, newId, normaliseText, proteinPerZloty } from '@baseline/shared'
 import type { OfferFields } from '~/components/OfferForm.vue'
 
 /** The offers noted down, shop by shop: those that hold today, and those that begin soon. */
@@ -9,6 +9,7 @@ const store = useOffersStore()
 const shops = useShopsStore()
 const shopping = useShoppingStore()
 const { offerText, datesText } = useOfferText()
+const { shortText, claimsFor } = useProductText()
 
 useHead({ title: () => `${t('offers.title')} · ${t('app.name')}` })
 
@@ -26,7 +27,41 @@ const matches = (offer: Offer) => {
   return normaliseText(query.value).split(/\s+/).filter(Boolean).every(word => text.includes(word))
 }
 
+// ---- what to look for ------------------------------------------------------------------------
+
+const aisleOfOffer = (offer: Offer) => aisleOf({ name: offer.product, category: offer.category })
+const aisle = ref<Aisle | 'all'>('all')
+const aisleItems = computed(() => {
+  const there = new Set(store.items.map(aisleOfOffer))
+  return [{ label: t('offers.allAisles'), value: 'all' as const }, ...AISLES.filter(value => there.has(value)).map(value => ({ label: t(`shopping.aisles.${value}`), value }))]
+})
+
+/** What the product has to be, as a label in the EU may say it: all of them at once. */
+const wanted = ref<Claim[]>([])
+const claimChips = computed(() =>
+  CLAIMS.map(claim => ({
+    key: claim,
+    label: t(`claims.${claim}`),
+    on: wanted.value.includes(claim),
+    toggle: () => (wanted.value = wanted.value.includes(claim) ? wanted.value.filter(known => known !== claim) : [...wanted.value, claim])
+  }))
+)
+
+const ORDERS = ['name', 'protein'] as const
+const order = ref<(typeof ORDERS)[number]>('name')
+const orderItems = computed(() => ORDERS.map(value => ({ label: t(`offers.orders.${value}`), value })))
+
+const proteinOf = (offer: Offer) => (offer.matched ? proteinPerZloty(offer, offer.matched.per100.proteinG) : null)
+const isNarrowed = computed(() => query.value.trim() !== '' || aisle.value !== 'all' || wanted.value.length > 0)
+
+const fits = (offer: Offer) =>
+  matches(offer)
+  && (aisle.value === 'all' || aisleOfOffer(offer) === aisle.value)
+  && (wanted.value.length === 0 || (offer.matched !== null && wanted.value.every(claim => claimsFor(offer.matched!).includes(claim))))
+
 const byName = (a: Offer, b: Offer) => a.product.localeCompare(b.product, 'pl')
+/** The most protein for a złoty first; those it is not known of after them, by name. */
+const byProtein = (a: Offer, b: Offer) => (proteinOf(b) ?? -1) - (proteinOf(a) ?? -1) || byName(a, b)
 const groups = computed(() => {
   const chains = (offers: Offer[]) => [...new Set(offers.map(offer => offer.chain))].sort((a, b) => a.localeCompare(b, 'pl'))
   const group = (offers: Offer[], later: boolean) =>
@@ -34,15 +69,24 @@ const groups = computed(() => {
       key: `${chain}-${later}`,
       title: later ? t('offers.upcomingAt', { chain }) : chain,
       later,
-      offers: offers.filter(offer => offer.chain === chain).sort(byName)
+      offers: offers.filter(offer => offer.chain === chain).sort(order.value === 'protein' ? byProtein : byName)
     }))
-  return [...group(store.current.filter(matches), false), ...group(store.upcoming.filter(matches), true)]
+  return [...group(store.current.filter(fits), false), ...group(store.upcoming.filter(fits), true)]
 })
 
 /** A leaflet loaded by the server has hundreds of offers: of each shop a few are shown, and the rest on request. */
 const FEW = 12
 const opened = ref<string[]>([])
-const shownOf = ({ key, offers }: { key: string, offers: Offer[] }) => (opened.value.includes(key) || query.value.trim() !== '' ? offers : offers.slice(0, FEW))
+const shownOf = ({ key, offers }: { key: string, offers: Offer[] }) => (opened.value.includes(key) || isNarrowed.value ? offers : offers.slice(0, FEW))
+
+/** A picture of the page where the offer stood, else one of its product. */
+const missing = ref<string[]>([])
+function pictureOf(offer: Offer): string | null {
+  if (offer.hasPicture && !missing.value.includes(offer.id)) return `/api/v1/offers/${offer.id}/picture`
+  const barcode = offer.matched?.hasPicture ? offer.matched.barcode : null
+  return barcode && !missing.value.includes(barcode) ? `/api/v1/products/${barcode}/picture` : null
+}
+const pictureFailed = (offer: Offer) => missing.value.push(offer.hasPicture && !missing.value.includes(offer.id) ? offer.id : offer.matched!.barcode!)
 
 const byItself = computed(() => (store.leaflets?.settings.on ? t('offers.auto.onEvery', { n: store.leaflets.settings.everyDays }, store.leaflets.settings.everyDays) : t('offers.auto.title')))
 
@@ -167,6 +211,48 @@ async function remove(offer: Offer) {
           autocomplete="off"
           class="w-full"
         />
+        <div
+          role="group"
+          :aria-label="t('offers.filters')"
+          class="grid gap-3"
+        >
+          <div class="flex flex-wrap gap-2">
+            <USelect
+              v-model="aisle"
+              :items="aisleItems"
+              :aria-label="t('offers.aisle')"
+              class="w-56"
+            />
+            <USelect
+              v-model="order"
+              :items="orderItems"
+              :aria-label="t('offers.order')"
+              class="w-56"
+            />
+          </div>
+          <div
+            role="group"
+            :aria-label="t('claims.group')"
+            class="flex flex-wrap gap-2"
+          >
+            <UButton
+              v-for="chip in claimChips"
+              :key="chip.key"
+              :label="chip.label"
+              :color="chip.on ? 'primary' : 'neutral'"
+              :variant="chip.on ? 'solid' : 'outline'"
+              :aria-pressed="chip.on"
+              size="sm"
+              @click="chip.toggle"
+            />
+          </div>
+          <p
+            v-if="wanted.length > 0"
+            class="text-sm text-muted"
+          >
+            {{ t('offers.onlyKnown') }} {{ t('claims.lead') }}
+          </p>
+        </div>
         <p
           v-if="groups.length === 0"
           class="text-sm text-muted"
@@ -191,7 +277,7 @@ async function remove(offer: Offer) {
           >
             <div class="flex items-start justify-between gap-3">
               <button
-                v-if="offer.hasPicture"
+                v-if="pictureOf(offer)"
                 type="button"
                 class="shrink-0 rounded-md focus-visible:outline-3 focus-visible:outline-primary/40"
                 tabindex="-1"
@@ -199,10 +285,11 @@ async function remove(offer: Offer) {
                 @click="look(offer)"
               >
                 <img
-                  :src="`/api/v1/offers/${offer.id}/picture`"
+                  :src="pictureOf(offer)!"
                   alt=""
                   loading="lazy"
                   class="size-18 rounded-md border border-default bg-white object-contain"
+                  @error="pictureFailed(offer)"
                 >
               </button>
               <div class="min-w-0 flex-1">
@@ -217,6 +304,23 @@ async function remove(offer: Offer) {
                     · {{ t('offers.before', { price: formatPrice(offer.regularPriceGr) }) }}
                   </template>
                 </p>
+                <template v-if="offer.matched">
+                  <p class="text-sm text-muted tabular-nums">
+                    {{ offer.matched.name }} · {{ shortText(offer.matched) }}<template v-if="offer.matched.by === 'model'">
+                      · {{ t('offers.matchedByModel') }}
+                    </template>
+                  </p>
+                  <p
+                    v-if="order === 'protein' && proteinOf(offer) !== null"
+                    class="text-sm text-default tabular-nums"
+                  >
+                    {{ t('offers.proteinPerZloty', { n: formatDecimal(proteinOf(offer)!, 1) }) }}
+                  </p>
+                  <ProductClaims
+                    :claims="claimsFor(offer.matched)"
+                    class="mt-1"
+                  />
+                </template>
                 <p
                   v-if="offer.leafletUrl"
                   class="text-sm text-muted"

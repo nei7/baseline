@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { type FoodInput, type Offer, type SimilarProduct, type SimilarProductList, newId } from '@baseline/shared'
+import { type FoodInput, type Offer, type ProductFacts, type SimilarProductList, newId } from '@baseline/shared'
 
 /**
- * What an offer looks like in its leaflet, and products of a similar name in Open Food Facts. One
- * of them can become a product of one's own, after its values were compared with the label.
+ * What an offer looks like in its leaflet, which product it is about, and products of a similar
+ * name: of Open Food Facts and of the catalogue of the app. The person can say which of them it is,
+ * or that it is none, and make one of Open Food Facts a product of their own after comparing its
+ * values with the label.
  */
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ offer: Offer }>()
@@ -13,6 +15,10 @@ const toast = useToast()
 const store = useOffersStore()
 const nutrition = useNutritionStore()
 const { offerText, datesText } = useOfferText()
+const { valuesText, claimsFor } = useProductText()
+
+/** The offer as the store has it now: choosing a product changes it there. */
+const offer = computed(() => store.items.find(({ id }) => id === props.offer.id) ?? props.offer)
 
 const similar = ref<SimilarProductList | null>(null)
 const problem = ref<string | null>(null)
@@ -31,15 +37,46 @@ onMounted(find)
 
 const isLater = computed(() => store.upcoming.some(({ id }) => id === props.offer.id))
 
+const keyOf = (product: ProductFacts) => product.barcode ?? product.foodId ?? product.name
+const pictureOf = (product: ProductFacts) =>
+  product.barcode !== null && product.hasPicture && !missing.value.includes(product.barcode) ? `/api/v1/products/${product.barcode}/picture` : null
+const detailsOf = (product: ProductFacts) =>
+  product.barcode === null && product.brand === null ? t('offers.preview.generic') : [product.brand, product.quantity].filter(Boolean).join(' · ')
+/** A product of Open Food Facts the person has made their own. */
+const isMine = (product: ProductFacts) => product.barcode !== null && product.foodId !== null
+
+// ---- which product it is ----------------------------------------------------------------------
+
+const choosing = ref(false)
+
+const isChosen = (product: ProductFacts) => {
+  const matched = offer.value.matched
+  if (!matched) return false
+  return (product.foodId !== null && product.foodId === matched.foodId) || (product.barcode !== null && product.barcode === matched.barcode)
+}
+
+/** null: none of them. The person's own product goes by its id, so that their values count, not those of Open Food Facts. */
+async function choose(product: ProductFacts | null) {
+  choosing.value = true
+  try {
+    const body = product === null ? { barcode: null, foodId: null } : product.foodId !== null ? { barcode: null, foodId: product.foodId } : { barcode: product.barcode, foodId: null }
+    await store.chooseProduct(props.offer.id, body)
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  } finally {
+    choosing.value = false
+  }
+}
+
 // ---- a product of one's own -------------------------------------------------------------------
 
-const chosen = ref<SimilarProduct | null>(null)
+const chosen = ref<ProductFacts | null>(null)
 const saving = ref(false)
 
 const known = computed((): Partial<FoodInput> | undefined => {
   if (!chosen.value) return undefined
-  const { foodId: _, quantity: __, ...food } = chosen.value
-  return { ...food, name: food.name.slice(0, 120) }
+  const { name, brand, barcode, per100 } = chosen.value
+  return { ...per100, name: name.slice(0, 120), brand: brand?.slice(0, 80) ?? null, barcode }
 })
 
 async function save(food: FoodInput) {
@@ -55,9 +92,6 @@ async function save(food: FoodInput) {
     saving.value = false
   }
 }
-
-const valuesOf = ({ kcal, proteinG, fatG, carbsG }: SimilarProduct) =>
-  t('offers.preview.per100', { kcal: formatDecimal(kcal, 0), protein: formatDecimal(proteinG, 1), fat: formatDecimal(fatG, 1), carbs: formatDecimal(carbsG, 1) })
 </script>
 
 <template>
@@ -105,6 +139,71 @@ const valuesOf = ({ kcal, proteinG, fatG, carbsG }: SimilarProduct) =>
           </p>
         </div>
 
+        <section :aria-label="t('offers.preview.product')">
+          <h3 class="font-medium text-highlighted">
+            {{ t('offers.preview.product') }}
+          </h3>
+          <p
+            v-if="!offer.matched"
+            class="mt-1 text-sm text-muted"
+          >
+            {{ t('offers.preview.unknown') }}
+          </p>
+          <div
+            v-else
+            class="mt-2 flex gap-3"
+          >
+            <img
+              v-if="pictureOf(offer.matched)"
+              :src="pictureOf(offer.matched)!"
+              alt=""
+              class="size-16 shrink-0 rounded-md border border-default bg-white object-contain"
+              @error="missing.push(offer.matched.barcode!)"
+            >
+            <span
+              v-else
+              class="flex size-16 shrink-0 items-center justify-center rounded-md border border-default text-muted"
+            >
+              <UIcon
+                name="i-lucide-package"
+                class="size-6"
+                aria-hidden="true"
+              />
+            </span>
+            <div class="min-w-0">
+              <p class="text-highlighted">
+                {{ offer.matched.name }}
+              </p>
+              <p
+                v-if="detailsOf(offer.matched)"
+                class="text-sm text-muted"
+              >
+                {{ detailsOf(offer.matched) }}
+              </p>
+              <p class="text-sm text-default tabular-nums">
+                {{ valuesText(offer.matched) }}
+              </p>
+              <ProductClaims
+                :claims="claimsFor(offer.matched)"
+                class="mt-1"
+              />
+              <p class="mt-1 text-sm text-muted">
+                {{ t(`offers.preview.by.${offer.matched.by}`) }}
+              </p>
+              <UButton
+                :label="t('offers.preview.notThis')"
+                icon="i-lucide-x"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                class="mt-2"
+                :loading="choosing"
+                @click="choose(null)"
+              />
+            </div>
+          </div>
+        </section>
+
         <section :aria-label="t('offers.preview.similar')">
           <h3 class="font-medium text-highlighted">
             {{ t('offers.preview.similar') }}
@@ -135,16 +234,16 @@ const valuesOf = ({ kcal, proteinG, fatG, carbsG }: SimilarProduct) =>
             <ul class="mt-1 divide-y divide-default">
               <li
                 v-for="product in similar.items"
-                :key="product.barcode"
+                :key="keyOf(product)"
                 class="flex gap-3 py-3"
               >
                 <img
-                  v-if="!missing.includes(product.barcode)"
-                  :src="`/api/v1/products/${product.barcode}/picture`"
+                  v-if="pictureOf(product)"
+                  :src="pictureOf(product)!"
                   alt=""
                   loading="lazy"
                   class="size-16 shrink-0 rounded-md border border-default bg-white object-contain"
-                  @error="missing.push(product.barcode)"
+                  @error="missing.push(product.barcode!)"
                 >
                 <span
                   v-else
@@ -161,16 +260,20 @@ const valuesOf = ({ kcal, proteinG, fatG, carbsG }: SimilarProduct) =>
                     {{ product.name }}
                   </p>
                   <p
-                    v-if="product.brand || product.quantity"
+                    v-if="detailsOf(product)"
                     class="text-sm text-muted"
                   >
-                    {{ [product.brand, product.quantity].filter(Boolean).join(' · ') }}
+                    {{ detailsOf(product) }}
                   </p>
                   <p class="text-sm text-default tabular-nums">
-                    {{ valuesOf(product) }}
+                    {{ valuesText(product) }}
                   </p>
+                  <ProductClaims
+                    :claims="claimsFor(product)"
+                    class="mt-1"
+                  />
                   <p
-                    v-if="product.foodId"
+                    v-if="isMine(product)"
                     class="mt-1 flex items-center gap-1.5 text-sm text-muted"
                   >
                     <UIcon
@@ -180,21 +283,47 @@ const valuesOf = ({ kcal, proteinG, fatG, carbsG }: SimilarProduct) =>
                     />
                     {{ t('offers.preview.mine') }}
                   </p>
-                  <UButton
-                    v-else
-                    :label="t('offers.preview.add')"
-                    :aria-label="t('offers.preview.addNamed', { name: product.name })"
-                    icon="i-lucide-plus"
-                    color="neutral"
-                    variant="outline"
-                    size="sm"
-                    class="mt-2"
-                    @click="chosen = product"
-                  />
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <p
+                      v-if="isChosen(product)"
+                      class="flex items-center gap-1.5 text-sm text-highlighted"
+                    >
+                      <UIcon
+                        name="i-lucide-circle-check"
+                        class="size-4"
+                        aria-hidden="true"
+                      />
+                      {{ t('offers.preview.chosen') }}
+                    </p>
+                    <UButton
+                      v-else
+                      :label="t('offers.preview.isThis')"
+                      :aria-label="t('offers.preview.isThisNamed', { name: product.name })"
+                      icon="i-lucide-check"
+                      color="neutral"
+                      variant="outline"
+                      size="sm"
+                      :disabled="choosing"
+                      @click="choose(product)"
+                    />
+                    <UButton
+                      v-if="product.barcode !== null && !isMine(product)"
+                      :label="t('offers.preview.add')"
+                      :aria-label="t('offers.preview.addNamed', { name: product.name })"
+                      icon="i-lucide-plus"
+                      color="neutral"
+                      variant="ghost"
+                      size="sm"
+                      @click="chosen = product"
+                    />
+                  </div>
                 </div>
               </li>
             </ul>
             <p class="text-xs text-muted">
+              {{ t('claims.lead') }}
+            </p>
+            <p class="mt-1 text-xs text-muted">
               {{ t('offers.preview.source', { date: d(new Date(`${similar.asOf}T12:00:00Z`), { dateStyle: 'long', timeZone: 'UTC' }) }) }}
               <a
                 href="https://pl.openfoodfacts.org/"

@@ -272,7 +272,28 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await expect(dino.getByRole('listitem')).toHaveCount(2)
   await expect(dino.getByText('Odczytana przez AI, niesprawdzona.')).toHaveCount(2)
   await expect(dino.getByRole('link', { name: 'Zobacz gazetkę' }).first()).toHaveAttribute('href', 'https://marketdino.pl/gazetki/lista/standard')
+  // The model chose a product among those found by the name, and the screen says it was the model.
+  const first = dino.getByRole('listitem').filter({ hasText: 'Twaróg półtłusty strona 1' })
+  await expect(first).toContainText('Twaróg półtłusty · 115 kcal, białko 18 g w 100 g · dopasowane przez AI')
+  // 18 g of protein in 115 kcal, 3,7 g of sugars and 0,1 g of salt in 100 g; 4 g of fat is more than "low".
+  for (const claim of ['Dużo białka', 'Mało cukru', 'Mało soli']) await expect(first.getByText(claim, { exact: true })).toBeVisible()
+  await expect(first.getByText('Mało tłuszczu', { exact: true })).toHaveCount(0)
   await page.screenshot({ path: 'test-results/screens/offers-unchecked.png', fullPage: true })
+
+  // What a label may say of the product narrows the list: high in protein both are, low in fat none.
+  const claims = page.getByRole('group', { name: 'Cechy produktu' })
+  await claims.getByRole('button', { name: 'Dużo białka' }).click()
+  await expect(claims.getByRole('button', { name: 'Dużo białka' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dino.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByText('Widać tylko promocje, przy których wiadomo, jaki to produkt.')).toBeVisible()
+  await claims.getByRole('button', { name: 'Mało tłuszczu' }).click()
+  await expect(page.getByText('Nic nie pasuje. Zmień słowo albo filtry.')).toBeVisible()
+  await claims.getByRole('button', { name: 'Mało tłuszczu' }).click()
+  await claims.getByRole('button', { name: 'Dużo białka' }).click()
+  // 250 g with 18 g of protein in 100 g, for 3,99 zł.
+  await page.getByLabel('Kolejność').click()
+  await page.getByRole('option', { name: 'Najwięcej białka za 1 zł' }).click()
+  await expect(first).toContainText('11,3 g białka za 1 zł')
 
   // What it looks like: cut out of the page, and next to it products of the same name.
   const isDrawn = (picture: Locator) => expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(100)
@@ -280,13 +301,23 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await dino.getByRole('button', { name: 'Podgląd: Twaróg półtłusty strona 1' }).click()
   const preview = page.getByRole('dialog', { name: 'Twaróg półtłusty strona 1' })
   await isDrawn(preview.getByRole('img', { name: 'Tak wygląda w gazetce' }))
-  const similar = preview.getByRole('region', { name: 'Podobne w Open Food Facts' })
-  const cheese = similar.getByRole('listitem').filter({ hasText: 'Twaróg półtłusty' })
-  await expect(cheese).toContainText('Mleczarnia Testowa · 250 g')
+  const product = preview.getByRole('region', { name: 'Co to za produkt' })
+  await expect(product).toContainText('Mleczarnia Testowa · 250 g')
+  await expect(product).toContainText('Dopasowała AI. Sprawdź, czy to ten.')
+  const similar = preview.getByRole('region', { name: 'Podobne produkty' })
+  const cheese = similar.getByRole('listitem').filter({ hasText: 'Twaróg półtłusty' }).filter({ hasText: 'Mleczarnia Testowa' })
   await expect(cheese).toContainText('W 100 g: 115 kcal, białko 18 g, tłuszcz 4 g, węglowodany 3,7 g')
+  await expect(cheese).toContainText('Wskazany')
   await isDrawn(cheese.locator('img'))
   await expect(similar.getByText('© autorzy Open Food Facts (ODbL i CC BY-SA). Stan na 20 grudnia 2026.')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/offer-preview.png' })
+
+  // The person may say it is not this one, and then which one it is.
+  await product.getByRole('button', { name: 'To nie ten' }).click()
+  await expect(product).toContainText('Nie wiadomo jeszcze, jaki to produkt.')
+  await cheese.getByRole('button', { name: 'To ten produkt: Twaróg półtłusty' }).click()
+  await expect(product).toContainText('Wskazano przez Ciebie.')
+  await expect(cheese).toContainText('Wskazany')
 
   // Nothing is taken over without being compared with the label.
   await cheese.getByRole('button', { name: 'Dodaj do moich produktów' }).click()
@@ -297,6 +328,8 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await form.getByRole('button', { name: 'Zapisz produkt' }).click()
   await expect(cheese.getByText('Jest w Twoich produktach')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(first).toContainText('Twaróg półtłusty · 115 kcal, białko 18 g w 100 g')
+  await expect(first).not.toContainText('dopasowane przez AI')
 
   // Saved by the person, it is checked.
   await dino.getByRole('button', { name: 'Popraw: Twaróg półtłusty strona 1' }).click()

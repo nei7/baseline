@@ -985,10 +985,9 @@
       "open": "Podgląd",
       "openNamed": "Podgląd: {name}",
       "inLeaflet": "Tak wygląda w gazetce",
-      "similar": "Podobne w Open Food Facts",
-      "similarLead": "Dopasowane po nazwie. Sprawdź, czy to ten sam produkt.",
-      "none": "Nie ma tam produktu o podobnej nazwie.",
-      "per100": "W 100 g: {kcal} kcal, białko {protein} g, tłuszcz {fat} g, węglowodany {carbs} g",
+      "similar": "Podobne produkty",
+      "similarLead": "Znalezione po nazwie. Wskaż ten, który jest w promocji.",
+      "none": "Nie znaleziono produktu o podobnej nazwie.",
       "add": "Dodaj do moich produktów",
       "addNamed": "Dodaj do moich produktów: {name}",
       "mine": "Jest w Twoich produktach",
@@ -996,7 +995,19 @@
       "checkLead": "Te wartości wpisali wolontariusze. Popraw, co się nie zgadza, i zapisz produkt.",
       "saved": "Zapisano. Produkt znajdziesz przy dodawaniu posiłku.",
       "source": "Dane i zdjęcia: © autorzy Open Food Facts (ODbL i CC BY-SA). Stan na {date}.",
-      "sourceLink": "Zobacz Open Food Facts"
+      "sourceLink": "Zobacz Open Food Facts",
+      "product": "Co to za produkt",
+      "unknown": "Nie wiadomo jeszcze, jaki to produkt. Możesz go wskazać wśród podobnych.",
+      "by": {
+        "chain": "Tak podał sklep.",
+        "model": "Dopasowała AI. Sprawdź, czy to ten.",
+        "person": "Wskazano przez Ciebie."
+      },
+      "notThis": "To nie ten",
+      "isThis": "To ten",
+      "isThisNamed": "To ten produkt: {name}",
+      "chosen": "Wskazany",
+      "generic": "Bez marki, z katalogu aplikacji"
     },
     "auto": {
       "title": "Wczytuj same",
@@ -1028,7 +1039,18 @@
       "failed": "nieodczytana: {n} | nieodczytane: {n} | nieodczytanych: {n}"
     },
     "search": "Szukaj promocji",
-    "none": "Nic nie pasuje. Spróbuj innego słowa.",
+    "none": "Nic nie pasuje. Zmień słowo albo filtry.",
+    "filters": "Filtry promocji",
+    "aisle": "Dział",
+    "allAisles": "Wszystkie działy",
+    "order": "Kolejność",
+    "orders": {
+      "name": "Po nazwie",
+      "protein": "Najwięcej białka za 1 zł"
+    },
+    "proteinPerZloty": "{n} g białka za 1 zł",
+    "onlyKnown": "Widać tylko promocje, przy których wiadomo, jaki to produkt.",
+    "matchedByModel": "dopasowane przez AI",
     "at": "{chain}:",
     "upcomingAt": "{chain}, wkrótce",
     "amount": "{n} {unit}",
@@ -1118,6 +1140,20 @@
       "stay": "Zostań",
       "leave": "Wyjdź bez zapisywania"
     }
+  },
+  "claims": {
+    "high_protein": "Dużo białka",
+    "source_of_fibre": "Źródło błonnika",
+    "low_sugar": "Mało cukru",
+    "low_fat": "Mało tłuszczu",
+    "low_salt": "Mało soli",
+    "low_energy": "Mało kalorii",
+    "group": "Cechy produktu",
+    "lead": "Te nazwy znaczą to samo co na etykiecie w Unii Europejskiej (rozporządzenie 1924/2006). Na przykład „dużo białka” to co najmniej 20% kalorii z białka, a „mało cukru” to najwyżej 5 g cukrów w 100 g.",
+    "per100g": "100 g",
+    "per100ml": "100 ml",
+    "values": "W {per}: {kcal} kcal, białko {protein} g, tłuszcz {fat} g, węglowodany {carbs} g",
+    "short": "{kcal} kcal, białko {protein} g w {per}"
   },
   "shops": {
     "title": "Sklepy",

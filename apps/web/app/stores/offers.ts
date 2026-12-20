@@ -1,4 +1,4 @@
-import { type LeafletPage, type LeafletSettings, type Leaflets, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OffersInput, type SimilarProductList, isValidOn, offerFinder } from '@baseline/shared'
+import { type LeafletPage, type LeafletSettings, type Leaflets, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OfferProductInput, type OffersInput, type SimilarProductList, isValidOn, offerFinder } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'offers:items'
@@ -83,6 +83,13 @@ export const useOffersStore = defineStore('offers', () => {
   /** Products an offer may be about, found by its name. */
   const similarTo = (id: string): Promise<SimilarProductList> => unwrap(api.GET('/api/v1/offers/{id}/products', { params: { path: { id } } }))
 
+  /** Says which product an offer is about, or that it is none of those found (both null). */
+  async function chooseProduct(id: string, body: OfferProductInput): Promise<Offer> {
+    const offer = await unwrap(api.PUT('/api/v1/offers/{id}/product', { params: { path: { id } }, body }))
+    await take(items.value.map(known => (known.id === id ? offer : known)))
+    return offer
+  }
+
   // ---- leaflets the server loads by itself ------------------------------------------------------
 
   const leaflets = ref<Leaflets | null>(null)
@@ -102,7 +109,7 @@ export const useOffersStore = defineStore('offers', () => {
     errorKey.value = null
   }
 
-  return { items, current, upcoming, offersFor, loaded, errorKey, load, save, remove, read, similarTo, leaflets, loadLeaflets, saveLeaflets, reset }
+  return { items, current, upcoming, offersFor, loaded, errorKey, load, save, remove, read, similarTo, chooseProduct, leaflets, loadLeaflets, saveLeaflets, reset }
 })
 
 export type OfferEntry = { id: string, offer: OfferInput }
