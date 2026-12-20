@@ -10,8 +10,15 @@ const props = defineProps<{ action: AssistantAction }>()
 const { t, d } = useI18n()
 const toast = useToast()
 const store = useAssistantStore()
+const { amountText, timeText } = useKitchenText()
+const offers = useOffersStore()
 
 const proposal = computed(() => props.action.proposal)
+
+// Things to buy and ingredients show what is on offer: the app's own offers, not the model's words.
+onMounted(() => {
+  if ((proposal.value.kind === 'shopping' || proposal.value.kind === 'recipe') && !offers.loaded) void offers.load()
+})
 const deciding = ref<'accept' | 'reject' | null>(null)
 
 const day = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -32,10 +39,23 @@ const habitLine = computed(() => {
   return [scheduleLabel(schedule, t), goal].filter(Boolean).join(' · ')
 })
 
+/** For a recipe: portions, time, and one portion in numbers worked out by the app. */
+const recipeLines = computed(() => {
+  if (proposal.value.kind !== 'recipe') return []
+  const { recipe, perServing } = proposal.value.recipe
+  const portions = t('assistant.action.portions', { n: recipe.servings }, recipe.servings)
+  return [
+    [portions, recipe.minutes === null ? null : timeText(recipe.minutes)].filter(Boolean).join(' · '),
+    t('assistant.action.perServing', { kcal: formatDecimal(perServing.kcal, 0), macros: t('nutrition.entry.macros', { protein: formatDecimal(perServing.proteinG, 0), fat: formatDecimal(perServing.fatG, 0), carbs: formatDecimal(perServing.carbsG, 0) }) })
+  ]
+})
+
 const title = computed(() => {
   const { value } = proposal
   if (value.kind === 'plan') return t('assistant.action.plan')
   if (value.kind === 'habit') return t('assistant.action.habit')
+  if (value.kind === 'shopping') return t('assistant.action.shopping')
+  if (value.kind === 'recipe') return t('assistant.action.recipe', { name: value.recipe.recipe.name })
   return `${t(`meals.${value.meal}`)} · ${day(value.date)}`
 })
 
@@ -100,6 +120,71 @@ async function decide(accept: boolean) {
       >
         {{ t('habits.row.minimal', { label: proposal.habit.minimalLabel }) }}
       </p>
+    </div>
+
+    <ul
+      v-else-if="proposal.kind === 'shopping'"
+      class="mt-2 grid gap-2"
+    >
+      <li
+        v-for="(item, index) in proposal.items"
+        :key="index"
+      >
+        <p class="text-default">
+          {{ item.name }}
+        </p>
+        <p
+          v-if="item.grams !== null || item.measure"
+          class="text-sm text-muted tabular-nums"
+        >
+          {{ amountText(item) }}
+        </p>
+        <OfferMatches
+          :name="item.name"
+          class="mt-1"
+        />
+      </li>
+    </ul>
+
+    <div
+      v-else-if="proposal.kind === 'recipe'"
+      class="mt-2 grid gap-3"
+    >
+      <div>
+        <p
+          v-for="line in recipeLines"
+          :key="line"
+          class="text-sm text-muted tabular-nums"
+        >
+          {{ line }}
+        </p>
+      </div>
+      <ul class="grid gap-2">
+        <li
+          v-for="(ingredient, index) in proposal.recipe.recipe.ingredients"
+          :key="index"
+        >
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="min-w-0 text-default">{{ proposal.recipe.names[index] }}</span>
+            <span class="shrink-0 text-right text-sm text-muted tabular-nums">{{ amountText(ingredient) }}</span>
+          </div>
+          <OfferMatches
+            :name="proposal.recipe.names[index] ?? ''"
+            class="mt-1"
+          />
+        </li>
+      </ul>
+      <ol
+        v-if="proposal.recipe.recipe.steps.length > 0"
+        class="grid list-decimal gap-1 pl-5 text-sm text-default"
+      >
+        <li
+          v-for="(step, index) in proposal.recipe.recipe.steps"
+          :key="index"
+        >
+          {{ step.text }}
+        </li>
+      </ol>
     </div>
 
     <ul
