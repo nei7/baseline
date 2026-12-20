@@ -102,6 +102,28 @@ describe('the sites of the chains', () => {
 
   it('are reported when nothing is found on them', async () => {
     await expect(listed('Dino', { [DINO]: '<html>Nowa strona</html>' })).rejects.toThrow('no data')
+  it('Lidl: without the catalogue, and without the pages that sell nothing or no groceries', async () => {
+    const link = (slug: string) => `<a href="https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0?_ab=1" class="flyer"></a>`
+    const image = (name: string) => `https://imgproxy.leaflets.schwarz/${name}/rs:fit:1200:1200:1/g:no/x.jpg`
+    const page = (name: string, altText: string | null) => ({ image: image(name), zoom: image(`${name}-large`), altText })
+    const pages = [
+      page('a', 'Promocja na masło ekstra oraz jaja.'),
+      page('b', 'Porównanie cen soku w sklepach Lidl i Biedronka.'),
+      page('c', 'Oferta promocyjna na piwa w butelkach i puszkach.'),
+      page('d', 'Oferta narzędzi warsztatowych, w tym wiertarka Parkside.'),
+      page('e', 'Porównanie cenowe i oferta na pierogi Chef Select.'),
+      page('f', 'Promocja na kosmetyki Nivea oraz piwo Lech w ofercie wielosztukowej.'),
+      page('g', null)
+    ]
+    const slug = 'gazetka-21-12-pon-kw52'
+    expect(
+      await listed('Lidl', {
+        'https://www.lidl.pl/c/nasze-gazetki/s10008614': link(slug) + link(slug) + link('gazetka-21-12-katalog-kw52') + link('katalog-alkoholi-i-win-katalog-od-11-12'),
+        [`https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}&region_id=0`]: JSON.stringify({ success: true, flyer: { id: '01a289b8', name: 'Gazetka', title: '21.12', offerStartDate: '2026-12-21', offerEndDate: '2026-12-24', pages } })
+      })
+    ).toEqual([{ key: '01a289b8', title: 'Gazetka 21.12', url: `https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0`, validFrom: '2026-12-21', validTo: '2026-12-24', pages: ['a', 'e', 'f', 'g'].map(image) }])
+  })
+
     await expect(listed('Stokrotka', { 'https://stokrotka.pl/oferta/gazetki-promocyjne/': '<html></html>' })).rejects.toThrow('no leaflets')
   })
 
@@ -304,7 +326,7 @@ describe('the settings', () => {
     const dino = { on: true, everyDays: 2, chains: ['Dino'] }
     expect((await as(person).put('/api/v1/leaflets', dino)).status).toBe(503)
     replaceClaude(new Anthropic({ apiKey: 'stand-in' }))
-    for (const wrong of [{ ...dino, chains: [] }, { ...dino, chains: ['Lidl'] }, { ...dino, chains: ['Dino', 'Dino'] }, { ...dino, everyDays: 0 }]) expect((await as(person).put('/api/v1/leaflets', wrong)).status).toBe(422)
+    for (const wrong of [{ ...dino, chains: [] }, { ...dino, chains: ['Kaufland'] }, { ...dino, chains: ['Dino', 'Dino'] }, { ...dino, everyDays: 0 }]) expect((await as(person).put('/api/v1/leaflets', wrong)).status).toBe(422)
     expect((await as(person).put('/api/v1/leaflets', dino)).status).toBe(200)
     expect(await get(person)).toMatchObject({ available: true, settings: dino, working: false })
   })

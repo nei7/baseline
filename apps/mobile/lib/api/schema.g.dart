@@ -542,7 +542,8 @@ enum LeafletChain implements Wire {
   netto('Netto'),
   stokrotka('Stokrotka'),
   aldi('Aldi'),
-  pOLOmarket('POLOmarket');
+  pOLOmarket('POLOmarket'),
+  lidl('Lidl');
 
   const LeafletChain(this.wire);
   @override

@@ -90,7 +90,7 @@ const ENUM_NAMES: Record<string, string> = {
   'day|week': 'SummaryKind',
   'supermarket|convenience': 'ShopKind',
   'g|ml|piece': 'OfferUnit',
-  'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket': 'LeafletChain',
+  'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket|Lidl': 'LeafletChain',
   'budget|model': 'LeafletProblem'
 }
 

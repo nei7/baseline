@@ -2496,7 +2496,7 @@ export interface components {
         LeafletSettings: {
             on: boolean;
             everyDays: number;
-            chains: ("Biedronka" | "Dino" | "Netto" | "Stokrotka" | "Aldi" | "POLOmarket")[];
+            chains: ("Biedronka" | "Dino" | "Netto" | "Stokrotka" | "Aldi" | "POLOmarket" | "Lidl")[];
         };
         LoadedLeaflet: {
             id: string;

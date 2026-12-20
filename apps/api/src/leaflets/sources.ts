@@ -4,9 +4,12 @@
  * the same two things a browser would. Nothing here is an official API, so any of it can stop
  * working when a chain changes its site. Then that chain is reported, and the others go on.
  *
- * Left out on purpose: Kaufland, which refuses programs, Carrefour, whose robots.txt excludes AI,
- * and Lidl, whose terms forbid copying the site. Looked at on 2026-12-20.
+ * Left out on purpose: Kaufland, which refuses programs, and Carrefour, whose robots.txt excludes
+ * AI. Looked at on 2026-12-20. Lidl is here by the decision of the owner of this app, although the
+ * terms of its site ask for consent before anything is copied from it.
  */
+import { request } from 'node:https'
+import { Readable } from 'node:stream'
 import { type LeafletChain, type LocalDate, addDays, isLocalDate, localDateAt } from '@baseline/shared'
 import { config } from '../config'
 import type { PageImage } from '../offers/leaflet'
@@ -32,11 +35,24 @@ interface Source {
 // ---- asking -----------------------------------------------------------------------------------
 
 interface Connection {
-  fetch: typeof fetch
+  fetch: (url: string, init: { headers: Record<string, string>, signal: AbortSignal }) => Promise<Response>
   /** Between two questions, so that a shop's server is not hurried. */
   pauseMs: number
 }
-const real: Connection = { fetch: (...request) => fetch(...request), pauseMs: 1000 }
+
+/** Like `fetch` without following redirects, for sites with longer headers than the 16 kB it puts up with: the policy of Lidl alone has 21. */
+const patient: Connection['fetch'] = (url, { headers, signal }) =>
+  new Promise((resolve, reject) => {
+    request(url, { headers, signal, maxHeaderSize: 65_536 }, (answer) => {
+      const { statusCode = 500, headers: { location } } = answer
+      const empty = statusCode === 204 || statusCode === 304
+      if (empty) answer.resume()
+      resolve(new Response(empty ? null : (Readable.toWeb(answer) as ReadableStream<Uint8Array>), { status: statusCode, headers: location ? { location } : {} }))
+    })
+      .on('error', reject)
+      .end()
+  })
+const real: Connection = { fetch: patient, pauseMs: 1000 }
 let connection = real
 
 /** Tests answer in place of the shops. */
@@ -55,7 +71,7 @@ async function ask(address: string, hosts: string[], largest: number): Promise<B
   for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects++) {
     if (url.protocol !== 'https:' || !hosts.includes(url.hostname)) throw new Error(`${url.hostname} is not a host of this chain`)
     if (connection.pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, connection.pauseMs))
-    const response = await connection.fetch(url.href, { headers: { 'User-Agent': `Baseline/${config.version}` }, redirect: 'manual', signal: AbortSignal.timeout(PATIENCE_MS) })
+    const response = await connection.fetch(url.href, { headers: { 'User-Agent': `Baseline/${config.version}` }, signal: AbortSignal.timeout(PATIENCE_MS) })
     const next = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
     if (next) {
       await response.body?.cancel()
@@ -254,7 +270,36 @@ const polomarket: Source = {
   }
 }
 
-const SOURCES: Record<LeafletChain, Source> = { Biedronka: biedronka, Dino: dino, Netto: netto, Stokrotka: stokrotka, Aldi: aldi, POLOmarket: polomarket }
+interface LidlLeaflet {
+  flyer: { id: string, name: string, title: string, offerStartDate: string, offerEndDate: string, pages: { image: string, altText?: string | null }[] }
+}
+
+/** By what Lidl says of every page of its own: praise, comparisons with other shops and news, and the pages with beer or with things for the house only. */
+const LIDL_WITHOUT_GROCERIES = /^(porównanie (cen|kosztów) |informacj|podziękowani|zaproszenie|oficjaln|prezentacja)|^\S+( promocyjna)?( na)? piw|żywych drzewek|roślin ozdobnych|narzędzi|pościel|bielizny|livarno|silvercrest|parkside/i
+
+const lidl: Source = {
+  hosts: ['www.lidl.pl', 'endpoints.leaflets.schwarz', 'imgproxy.leaflets.schwarz'],
+  async list(get) {
+    const links = (await get('https://www.lidl.pl/c/nasze-gazetki/s10008614')).matchAll(/\/l\/pl\/gazetki\/(gazetka-[a-z0-9-]+)\/ar\/0/g)
+    const leaflets: Leaflet[] = []
+    for (const slug of unique([...links].map((link) => link[1]!))) {
+      // The catalogue of the week has clothes, tools and toys.
+      if (slug.includes('-katalog-')) continue
+      const { flyer } = JSON.parse(await get(`https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}&region_id=0`)) as LidlLeaflet
+      leaflets.push({
+        key: flyer.id,
+        title: `${flyer.name} ${flyer.title}`,
+        url: `https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0`,
+        validFrom: flyer.offerStartDate,
+        validTo: flyer.offerEndDate,
+        pages: flyer.pages.filter(({ altText }) => !LIDL_WITHOUT_GROCERIES.test(altText ?? '')).map(({ image }) => image)
+      })
+    }
+    return leaflets
+  }
+}
+
+const SOURCES: Record<LeafletChain, Source> = { Biedronka: biedronka, Dino: dino, Netto: netto, Stokrotka: stokrotka, Aldi: aldi, POLOmarket: polomarket, Lidl: lidl }
 
 /** Worth reading: one that ends today is not. Without a last day, a leaflet is taken to last a week at most. */
 const isCurrent = ({ validFrom, validTo }: Pick<Leaflet, 'validFrom' | 'validTo'>, today: LocalDate) => (validTo ?? (validFrom && addDays(validFrom, 6)) ?? today) > today

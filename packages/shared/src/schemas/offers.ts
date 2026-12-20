@@ -82,7 +82,7 @@ export type LeafletPage = z.infer<typeof LeafletPageSchema>
 // ---- leaflets the server loads by itself ------------------------------------------------------
 
 /** The chains whose leaflets the server can load, named as in the list of shops. */
-export const LEAFLET_CHAINS = ['Biedronka', 'Dino', 'Netto', 'Stokrotka', 'Aldi', 'POLOmarket'] as const
+export const LEAFLET_CHAINS = ['Biedronka', 'Dino', 'Netto', 'Stokrotka', 'Aldi', 'POLOmarket', 'Lidl'] as const
 export const LeafletChainSchema = z.enum(LEAFLET_CHAINS)
 export type LeafletChain = z.infer<typeof LeafletChainSchema>
 

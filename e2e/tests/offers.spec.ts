@@ -246,6 +246,9 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await expect(page.getByText('idzie najwyżej 5,00 USD miesięcznie')).toBeVisible()
   await expect(page.getByText('Nikt nie sprawdza tych promocji przed zapisem')).toBeVisible()
 
+  // A shop the person goes to is ticked already.
+  await expect(page.getByRole('checkbox', { name: 'Lidl' })).toBeChecked()
+  await page.getByRole('checkbox', { name: 'Lidl' }).click()
   await page.getByRole('switch', { name: 'Wczytuj gazetki w tle' }).click()
   await page.getByRole('button', { name: 'Zapisz' }).click()
   await expect(page.getByText('Wybierz co najmniej jeden sklep.')).toBeVisible()
