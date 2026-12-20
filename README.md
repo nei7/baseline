@@ -31,6 +31,10 @@ Gotowe:
 
 - **Przepisy i zakupy:** przepis ze składnikami (gramy i miary: łyżki, sztuki, puszki) i krokami dodawanymi po kolei, każdy z własnym minutnikiem. Ekran gotowania prowadzi krok po kroku, przelicza porcje i nie gasi ekranu, a minutniki widać w całej aplikacji. Do tego 47 gotowych przepisów, które można zmienić po swojemu, i lista zakupów ułożona działami sklepu, działająca bez zasięgu: składniki z kilku przepisów sumują się na niej same.
 
+- **Sklepy i promocje (tylko w przeglądarce):** sklepy w pobliżu wpisanego miejsca albo własnej lokalizacji, z odległością, adresem i godzinami. Promocje odczytuje z gazetki model AI: osoba wybiera plik i strony, sprawdza wynik i dopiero wtedy zapisuje. Można je też wpisać ręcznie. Pokazują się przy liście zakupów (także bez zasięgu), przy składnikach przepisów i w filtrze „Z promocji”. Widzi je tylko osoba, która je dodała.
+
+  Sprawdzone na atrapie modelu. Prawdziwej gazetki prawdziwy model jeszcze nie czytał, więc dokładność i koszt strony są szacunkiem.
+
 - **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
@@ -108,6 +112,7 @@ Hasło bazy i sekret sesji powstają przy pierwszym uruchomieniu w `.env.docker`
 | `pnpm db:generate` | nowa migracja SQL ze zmian w schemacie |
 | `pnpm user:create` | konto bez zaproszenia (dla pierwszej osoby) |
 | `pnpm --filter @baseline/api catalog:exercises <plik>` | przebudowuje katalog ćwiczeń z pobranej bazy free-exercise-db |
+| `pnpm --filter @baseline/api catalog:shops <pliki>` | przebudowuje katalog sklepów z pobranych odpowiedzi Overpass (zapytania są w skrypcie) |
 
 Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po zakończeniu.
 
@@ -332,6 +337,8 @@ Bez klucza asystent jest ukryty, a reszta działa jak zwykle. Żeby go włączy�
 
 Modele (`AI_MODEL_CHAT`, `AI_MODEL_SUMMARY`) i limit kosztu na osobę w miesiącu (`AI_MONTHLY_BUDGET_USD`, domyślnie 10) też ustawia się w `.env`. Cennik, z którego liczony jest koszt, jest w `apps/api/src/assistant/prices.ts`; po zmianie cen u dostawcy trzeba go poprawić.
 
+Z tego samego klucza i limitu korzysta czytanie gazetek, także u osób, które nie włączyły asystenta. Do Anthropic idą wtedy tylko wybrane strony i dzisiejsza data. Strona kosztuje na Opus 5.5 szacunkowo 5–8 centów, więc 20 stron to około 1–1,6 USD. Model do gazetek można zmienić osobno (`AI_MODEL_LEAFLET`, domyślnie ten sam co do rozmowy).
+
 ## Zapomniane hasło
 
 Aplikacja nie wysyła maili z linkiem do zmiany hasła, więc nowe hasło ustawia osoba, która prowadzi serwer: `pnpm user:password` (w kontenerze `app`: `node_modules/.bin/tsx scripts/set-password.ts`). Wszystkie urządzenia zostaną wylogowane.
@@ -406,6 +413,8 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 | Produkty z kodem kreskowym | [Open Food Facts](https://world.openfoodfacts.org/), API v3.4 | baza: ODbL 1.0, treść: DbCL 1.0 | Serwer pyta o jeden kod naraz i wysyła tylko kod oraz `OPENFOODFACTS_CONTACT`, najwyżej 14 razy na minutę. Odpowiedź trafia do formularza, a do bazy dopiero jako własny produkt osoby, która ją sprawdziła. Formularz podaje źródło i licencję. Zdjęć nie używamy. |
 | Gotowe przepisy | własne teksty, pisane do tej aplikacji | jak reszta kodu | 47 dań w `apps/api/data/recipe-catalog.json`. Wartości liczy serwer ze składników z katalogu USDA; waga gotowego dania jest szacunkiem i aplikacja to mówi. |
 | Wartości referencyjne witamin i minerałów | [EFSA, Dietary Reference Values, raport zbiorczy z 2017 r.](https://doi.org/10.2903/sp.efsa.2017.e15121) | powielanie dozwolone z podaniem źródła | Wartości dla dorosłych w `packages/shared/src/domain/nutrients.ts`. Ekran witamin podaje źródło i nie nazywa niższej średniej niedoborem. |
+| Sklepy | [OpenStreetMap](https://www.openstreetmap.org/copyright) przez [Overpass API](https://overpass-api.de/) (2026-12-20) | ODbL 1.0, © autorzy OpenStreetMap | Nazwy, adresy, położenie i godziny supermarketów oraz sklepów osiedlowych w Polsce w `apps/api/data/shops-pl.json`, zbudowane skryptem `catalog:shops`. Ten plik też jest na ODbL 1.0. Aplikacja nie pyta OpenStreetMap o nic w czasie działania, a ekran sklepów podaje źródło i datę. |
+| Promocje | gazetki, które osoba ma i sama wybiera | prawa do gazetki ma sieć | Aplikacja nie pobiera ich ze stron sieci: nie znaleziono oficjalnego API, a regulaminy części sieci zabraniają kopiowania. Zapisujemy nazwę, cenę i daty, tylko dla osoby, która je dodała. Obrazu strony nie zapisujemy. |
 | Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |
 
 ## Konwencje

@@ -52,6 +52,9 @@ Monorepo pnpm:
 - Treść powiadomień (`content/reminders.ts`) widać na zablokowanym ekranie: żadnych danych użytkownika i żadnego „opuszczono”. Wyjątkiem jest powiadomienie „Teraz” na Androidzie: ma nazwy, bo po to jest, więc domyślnie jest wyłączone, a na blokadę ma osobny tekst bez danych. Adres urządzenia musi należeć do znanej usługi push (`isPushService`), inaczej serwer dałoby się skłonić do wywołania dowolnego adresu.
 - Wyjątek od `user_id not null`: wspólne katalogi (`exercises`, `foods`, `recipes`). Wiersz bez `user_id` jest katalogowy, czyta go każdy, a zapisuje wyłącznie ładowanie pliku z `apps/api/data` przy starcie serwera (`src/training/catalog.ts`, `src/nutrition/catalog.ts`, `src/nutrition/recipe-catalog.ts`). Id katalogowe wynika z klucza źródła, więc ponowne ładowanie go nie zmienia.
 - Kod kreskowy zapisujemy w postaci z `barcodeOf` (8 albo 13 cyfr, z poprawną cyfrą kontrolną). Open Food Facts pyta wyłącznie serwer (`src/nutrition/open-food-facts.ts`) i wysyła tylko kod. Odpowiedzi nie zapisujemy sami: produkt powstaje, gdy osoba sprawdzi wartości i je zapisze. W testach zawsze atrapa (`test/setup/open-food-facts.ts`).
+- Katalog sklepów (`apps/api/data/shops-pl.json`, OpenStreetMap, ODbL) nie ma tabeli: `src/shops/catalog.ts` czyta go do pamięci przy pierwszym pytaniu. Sklep wybrany przez osobę to kopia w `followed_shops`, więc nowy plik niczego nie psuje. Publicznego Overpass aplikacja nigdy nie pyta. W testach mały katalog (`test/setup/shops.ts`).
+- Położenie osoby idzie tylko na własny serwer, w treści `POST` (adresy trafiają do logów), zaokrąglone w przeglądarce do około 100 m. Nie zapisujemy go ani nie logujemy.
+- Promocji nie pobieramy ze stron sieci handlowych. Pochodzą z gazetki, którą osoba sama wybrała, albo z ręcznego wpisu, i widzi je tylko ona. Inne źródło to decyzja.
 - Trening zapisuje się jako cały dokument (`PUT /workouts/{id}`) z numerem rewizji `rev`, który podnosi urządzenie. Serwer ignoruje rewizję nie wyższą od zapisanej. Nowe dokumenty edytowane offline rób tak samo.
 - Reguły liczone po obu stronach (progresja, rekordy, trend wagi, powtarzanie w planie) żyją w `packages/shared/src/domain` jako czyste funkcje. Aplikacja liczy nimi bez połączenia, serwer tymi samymi przy zapisie.
 - Godzina w planie to `HH:MM` dnia użytkownika, nigdy chwila: 7:30 zostaje 7:30 po zmianie czasu.
@@ -76,6 +79,7 @@ Monorepo pnpm:
 - Numery pomocowe są w `packages/shared/src/content/crisis-resources.ts` z datą weryfikacji. Zanim je zmienisz, sprawdź u operatora.
 - Dane o zdrowiu i dziennik nie trafiają do pamięci podręcznej przeglądarki (`/api` jest w service workerze `NetworkOnly`). To, co ma działać offline, zapisujemy świadomie.
 
+- pdf.js (`utils/leaflet-pages.ts`) ładuje się dopiero przy pierwszym PDF-ie i nie jest w pamięci PWA. Działa bez WebAssembly, bo polityka stron go nie dopuszcza: zapasowe dekodery są pod `/pdfjs`.
 - Strony mają ścisłą politykę bezpieczeństwa (`src/http/web-headers.ts`): skrypty tylko z builda, żadnych obcych adresów. Nowe źródło (np. mapa, obcy obrazek) to decyzja, a nie poprawka. Fixture E2E wykrywa naruszenia na każdym ekranie.
 - Tabela z `user_id` sama trafia do eksportu danych i znika z kontem. Tabelę z sekretami dopisz do `LEFT_OUT` w `src/account/data.ts`, a pojedynczą kolumnę ze skrótem klucza pomija się w `exportAccount`.
 
@@ -86,6 +90,7 @@ Monorepo pnpm:
 - Historia rozmowy jest tylko dopisywana i wraca do modelu co do znaku (bloki myślenia są ważne tylko w niezmienionej rozmowie). Data, godzina i decyzje idą w notatce `<app>` przy pytaniu, nigdy w instrukcjach.
 - Zmiana instrukcji, narzędzi, ich opisów lub modelu zamyka rozpoczęte rozmowy (zostają do czytania). Nie zmieniaj ich bez powodu.
 - Liczby na ekranie pochodzą z aplikacji (`facts.ts`), nie z tekstu modelu. Numery pomocy tylko z `crisis-resources.ts`, a `mentionsSelfHarm` pokazuje je bez udziału modelu.
+- Czytanie gazetki (`src/offers/leaflet.ts`) to osobne wywołanie, nie rozmowa: dostaje jedną stronę i dzisiejszą datę, nic o osobie, więc nie wymaga zgody na asystenta. Ekran mówi, dokąd idzie strona, zanim osoba ją wyśle. Trasa nic nie zapisuje: promocje zapisuje osoba po sprawdzeniu. Budżet, koszt i błędy modelu są wspólne (`src/assistant/usage.ts`).
 - Testy nigdy nie wołają prawdziwego API: `test/setup/claude.ts` udaje je w jego formacie. Przed zmianą wywołań przeczytaj aktualną dokumentację Claude API.
 
 ## Aplikacja mobilna
@@ -93,6 +98,7 @@ Monorepo pnpm:
 - Flutter, Android SDK i emulator są tylko w `nix develop .#mobile`. Przed zakończeniem pracy nad `apps/mobile`: `pnpm mobile:check`, a po zmianach w interfejsie także `pnpm mobile:e2e` (emulator, prawdziwe API, tymczasowa baza).
 - Nic, co ma źródło w TypeScripcie, nie jest przepisywane ręcznie. `lib/api/schema.g.dart` powstaje z `openapi.json`, a `assets/i18n/pl.json`, `assets/content/content.json` i `test/fixtures/domain.json` z `apps/web/scripts/export-mobile.ts`. Po zmianie kontraktu, `pl.json` albo treści w `packages/shared`: `pnpm mobile:sync`. `pnpm check` wykrywa nieaktualną kopię.
 - Teksty tylko mobilne i zamienniki (np. zamiast „Odśwież stronę”) są w `assets/i18n/pl.mobile.json`. Kopii `pl.json` nie poprawiaj, tylko źródło w `apps/web`. Te same zasady języka co wyżej.
+- Sklepy i promocje są na razie tylko w webie: `domain/offers.ts` i `domain/opening-hours.ts` nie mają wersji w Darcie. Zanim powstaną ekrany mobilne, dopisz je razem z przypadkami w eksporcie.
 - Reguły z `packages/shared/src/domain` mają drugą wersję w `lib/domain`. Zmiana reguły to zmiana po obu stronach i nowe przypadki w eksporcie: test porównuje wyniki Dartu z wynikami TypeScriptu.
 - Zapisy idą przez kolejkę (`PersonalStore.queue`, port `outbox-core.ts`) z tymi samymi kluczami zmian co w `apps/web/app/stores`. Dane trzymane na telefonie to decyzja (`keep`), jak w service workerze. Dziennik i rozmowy z asystentem tam nie trafiają.
 - Powiadomienie „Teraz”: co i kiedy pokazać, liczy wyłącznie Dart (`lib/domain/now.dart`) i oddaje Androidowi gotowy rozkład na tydzień. Kotlin (`NowNotice.kt`, `NowReceiver.kt`) tylko go rysuje i zmienia o czasie, bez własnych reguł i tekstów.
