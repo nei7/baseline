@@ -526,6 +526,17 @@ enum OfferUnit implements Wire {
   static OfferUnit of(Object? value) => _enumOf(values, value, 'OfferUnit');
 }
 
+enum PriceSource implements Wire {
+  paid('paid'),
+  leaflet('leaflet'),
+  openPrices('open_prices');
+
+  const PriceSource(this.wire);
+  @override
+  final String wire;
+  static PriceSource of(Object? value) => _enumOf(values, value, 'PriceSource');
+}
+
 enum OfferProductSource implements Wire {
   chain('chain'),
   model('model'),
@@ -707,6 +718,8 @@ sealed class AssistantProposal {
     'plan' => AssistantProposalPlan.fromJson(json),
     'habit' => AssistantProposalHabit.fromJson(json),
     'meal' => AssistantProposalMeal.fromJson(json),
+    'shopping' => AssistantProposalShopping.fromJson(json),
+    'recipe' => AssistantProposalRecipe.fromJson(json),
     final other => throw ContractMismatch('AssistantProposal', other),
   };
   Json toJson();
@@ -2434,6 +2447,48 @@ final class ShopInput {
   ShopInput copyWith({String? sourceId}) => ShopInput(sourceId: sourceId ?? this.sourceId);
 }
 
+final class PriceList {
+  const PriceList({required this.items, required this.openPricesAsOf});
+  factory PriceList.fromJson(Json json) => PriceList(items: [for (final item in json['items'] as List) Price.fromJson(item as Json)], openPricesAsOf: json['openPricesAsOf'] == null ? null : json['openPricesAsOf'] as String);
+  final List<Price> items;
+  final String? openPricesAsOf;
+  Json toJson() => {'items': [for (final item in items) item.toJson()], 'openPricesAsOf': openPricesAsOf};
+  PriceList copyWith({List<Price>? items, Object? openPricesAsOf = _keep}) => PriceList(items: items ?? this.items, openPricesAsOf: identical(openPricesAsOf, _keep) ? this.openPricesAsOf : openPricesAsOf as String?);
+}
+
+final class Price {
+  const Price({required this.id, required this.chain, required this.name, required this.priceGr, required this.amount, required this.unit, required this.loose, required this.foodId, required this.source, required this.seenOn, required this.shopId});
+  factory Price.fromJson(Json json) => Price(id: json['id'] as String, chain: json['chain'] as String, name: json['name'] as String, priceGr: (json['priceGr'] as num).toInt(), amount: json['amount'] == null ? null : (json['amount'] as num).toDouble(), unit: json['unit'] == null ? null : OfferUnit.of(json['unit']), loose: json['loose'] as bool, foodId: json['foodId'] == null ? null : json['foodId'] as String, source: PriceSource.of(json['source']), seenOn: json['seenOn'] as String, shopId: json['shopId'] == null ? null : json['shopId'] as String);
+  final String id;
+  final String chain;
+  final String name;
+  final int priceGr;
+  final double? amount;
+  final OfferUnit? unit;
+  final bool loose;
+  final String? foodId;
+  final PriceSource source;
+  final String seenOn;
+  final String? shopId;
+  Json toJson() => {'id': id, 'chain': chain, 'name': name, 'priceGr': priceGr, 'amount': amount == null ? null : _number(amount!), 'unit': unit == null ? null : unit!.wire, 'loose': loose, 'foodId': foodId, 'source': source.wire, 'seenOn': seenOn, 'shopId': shopId};
+  Price copyWith({String? id, String? chain, String? name, int? priceGr, Object? amount = _keep, Object? unit = _keep, bool? loose, Object? foodId = _keep, PriceSource? source, String? seenOn, Object? shopId = _keep}) => Price(id: id ?? this.id, chain: chain ?? this.chain, name: name ?? this.name, priceGr: priceGr ?? this.priceGr, amount: identical(amount, _keep) ? this.amount : (amount as num?)?.toDouble(), unit: identical(unit, _keep) ? this.unit : unit as OfferUnit?, loose: loose ?? this.loose, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, source: source ?? this.source, seenOn: seenOn ?? this.seenOn, shopId: identical(shopId, _keep) ? this.shopId : shopId as String?);
+}
+
+final class PriceInput {
+  const PriceInput({required this.chain, required this.name, required this.priceGr, required this.amount, required this.unit, required this.loose, required this.foodId, required this.paidOn});
+  factory PriceInput.fromJson(Json json) => PriceInput(chain: json['chain'] as String, name: json['name'] as String, priceGr: (json['priceGr'] as num).toInt(), amount: json['amount'] == null ? null : (json['amount'] as num).toDouble(), unit: json['unit'] == null ? null : OfferUnit.of(json['unit']), loose: json['loose'] as bool, foodId: json['foodId'] == null ? null : json['foodId'] as String, paidOn: json['paidOn'] as String);
+  final String chain;
+  final String name;
+  final int priceGr;
+  final double? amount;
+  final OfferUnit? unit;
+  final bool loose;
+  final String? foodId;
+  final String paidOn;
+  Json toJson() => {'chain': chain, 'name': name, 'priceGr': priceGr, 'amount': amount == null ? null : _number(amount!), 'unit': unit == null ? null : unit!.wire, 'loose': loose, 'foodId': foodId, 'paidOn': paidOn};
+  PriceInput copyWith({String? chain, String? name, int? priceGr, Object? amount = _keep, Object? unit = _keep, bool? loose, Object? foodId = _keep, String? paidOn}) => PriceInput(chain: chain ?? this.chain, name: name ?? this.name, priceGr: priceGr ?? this.priceGr, amount: identical(amount, _keep) ? this.amount : (amount as num?)?.toDouble(), unit: identical(unit, _keep) ? this.unit : unit as OfferUnit?, loose: loose ?? this.loose, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, paidOn: paidOn ?? this.paidOn);
+}
+
 final class LeafletPage {
   const LeafletPage({required this.offers});
   factory LeafletPage.fromJson(Json json) => LeafletPage(offers: [for (final item in json['offers'] as List) OfferDraft.fromJson(item as Json)]);
@@ -2743,16 +2798,17 @@ final class AssistantState {
 }
 
 final class AssistantAllow {
-  const AssistantAllow({required this.plan, required this.habits, required this.training, required this.nutrition, required this.mood, required this.journal});
-  factory AssistantAllow.fromJson(Json json) => AssistantAllow(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool);
+  const AssistantAllow({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal});
+  factory AssistantAllow.fromJson(Json json) => AssistantAllow(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool);
   final bool plan;
   final bool habits;
   final bool training;
   final bool nutrition;
+  final bool shopping;
   final bool mood;
   final bool journal;
-  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'mood': mood, 'journal': journal};
-  AssistantAllow copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? mood, bool? journal}) => AssistantAllow(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, mood: mood ?? this.mood, journal: journal ?? this.journal);
+  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal};
+  AssistantAllow copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal}) => AssistantAllow(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal);
 }
 
 final class AssistantSettingsInput {
@@ -2849,6 +2905,24 @@ final class AssistantProposalMeal extends AssistantProposal {
   AssistantProposalMeal copyWith({String? date, MealSlot? meal, List<ProposedFood>? foods}) => AssistantProposalMeal(date: date ?? this.date, meal: meal ?? this.meal, foods: foods ?? this.foods);
 }
 
+final class AssistantProposalShopping extends AssistantProposal {
+  const AssistantProposalShopping({required this.items});
+  factory AssistantProposalShopping.fromJson(Json json) => AssistantProposalShopping(items: [for (final item in json['items'] as List) ProposedShoppingItem.fromJson(item as Json)]);
+  final List<ProposedShoppingItem> items;
+  @override
+  Json toJson() => {'kind': 'shopping', 'items': [for (final item in items) item.toJson()]};
+  AssistantProposalShopping copyWith({List<ProposedShoppingItem>? items}) => AssistantProposalShopping(items: items ?? this.items);
+}
+
+final class AssistantProposalRecipe extends AssistantProposal {
+  const AssistantProposalRecipe({required this.recipe});
+  factory AssistantProposalRecipe.fromJson(Json json) => AssistantProposalRecipe(recipe: ProposedRecipe.fromJson(json['recipe'] as Json));
+  final ProposedRecipe recipe;
+  @override
+  Json toJson() => {'kind': 'recipe', 'recipe': recipe.toJson()};
+  AssistantProposalRecipe copyWith({ProposedRecipe? recipe}) => AssistantProposalRecipe(recipe: recipe ?? this.recipe);
+}
+
 final class ProposedHabit {
   const ProposedHabit({required this.name, required this.kind, required this.area, required this.unit, required this.target, required this.minimalTarget, required this.cue, required this.minimalLabel, required this.schedule});
   factory ProposedHabit.fromJson(Json json) => ProposedHabit(name: json['name'] as String, kind: HabitKind.of(json['kind']), area: Area.of(json['area']), unit: json['unit'] == null ? null : json['unit'] as String, target: json['target'] == null ? null : (json['target'] as num).toDouble(), minimalTarget: json['minimalTarget'] == null ? null : (json['minimalTarget'] as num).toDouble(), cue: json['cue'] == null ? null : json['cue'] as String, minimalLabel: json['minimalLabel'] == null ? null : json['minimalLabel'] as String, schedule: HabitSchedule.fromJson(json['schedule'] as Json));
@@ -2877,6 +2951,39 @@ final class ProposedFood {
   final double carbsG;
   Json toJson() => {'foodId': foodId, 'name': name, 'grams': grams == null ? null : _number(grams!), 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG)};
   ProposedFood copyWith({Object? foodId = _keep, String? name, Object? grams = _keep, double? kcal, double? proteinG, double? fatG, double? carbsG}) => ProposedFood(foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, name: name ?? this.name, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG);
+}
+
+final class ProposedShoppingItem {
+  const ProposedShoppingItem({required this.name, required this.foodId, required this.category, required this.grams, required this.measure});
+  factory ProposedShoppingItem.fromJson(Json json) => ProposedShoppingItem(name: json['name'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), grams: json['grams'] == null ? null : (json['grams'] as num).toDouble(), measure: json['measure'] == null ? null : KitchenMeasure.fromJson(json['measure'] as Json));
+  final String name;
+  final String? foodId;
+  final FoodCategory? category;
+  final double? grams;
+  final KitchenMeasure? measure;
+  Json toJson() => {'name': name, 'foodId': foodId, 'category': category == null ? null : category!.wire, 'grams': grams == null ? null : _number(grams!), 'measure': measure == null ? null : measure!.toJson()};
+  ProposedShoppingItem copyWith({String? name, Object? foodId = _keep, Object? category = _keep, Object? grams = _keep, Object? measure = _keep}) => ProposedShoppingItem(name: name ?? this.name, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?);
+}
+
+final class ProposedRecipe {
+  const ProposedRecipe({required this.recipe, required this.names, required this.perServing});
+  factory ProposedRecipe.fromJson(Json json) => ProposedRecipe(recipe: RecipeInput.fromJson(json['recipe'] as Json), names: [for (final item in json['names'] as List) item as String], perServing: ServingValues.fromJson(json['perServing'] as Json));
+  final RecipeInput recipe;
+  final List<String> names;
+  final ServingValues perServing;
+  Json toJson() => {'recipe': recipe.toJson(), 'names': names, 'perServing': perServing.toJson()};
+  ProposedRecipe copyWith({RecipeInput? recipe, List<String>? names, ServingValues? perServing}) => ProposedRecipe(recipe: recipe ?? this.recipe, names: names ?? this.names, perServing: perServing ?? this.perServing);
+}
+
+final class ServingValues {
+  const ServingValues({required this.kcal, required this.proteinG, required this.fatG, required this.carbsG});
+  factory ServingValues.fromJson(Json json) => ServingValues(kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble());
+  final double kcal;
+  final double proteinG;
+  final double fatG;
+  final double carbsG;
+  Json toJson() => {'kcal': _number(kcal), 'proteinG': _number(proteinG), 'fatG': _number(fatG), 'carbsG': _number(carbsG)};
+  ServingValues copyWith({double? kcal, double? proteinG, double? fatG, double? carbsG}) => ServingValues(kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG);
 }
 
 final class AssistantEventText extends AssistantEvent {
@@ -3144,6 +3251,9 @@ abstract final class ApiPath {
   static String listShops() => '/api/v1/shops';
   static String putShop({required String id}) => '/api/v1/shops/${_segment(id)}';
   static String deleteShop({required String id}) => '/api/v1/shops/${_segment(id)}';
+  static String listPrices({required String date}) => _withQuery('/api/v1/prices', {'date': date});
+  static String putPrice({required String id}) => '/api/v1/prices/${_segment(id)}';
+  static String deletePrice({required String id}) => '/api/v1/prices/${_segment(id)}';
   static String readLeaflet() => '/api/v1/offers/read';
   static String listOffers({required String date}) => _withQuery('/api/v1/offers', {'date': date});
   static String putOffers() => '/api/v1/offers';
@@ -3339,6 +3449,12 @@ abstract class ApiCalls {
   Future<Shop> putShop({required String id, required ShopInput body}) async => Shop.fromJson(await send('PUT', ApiPath.putShop(id: id), body.toJson()) as Json);
   /// Take a shop off one's own; answers the same whether or not it was there.
   Future<Removed> deleteShop({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deleteShop(id: id)) as Json);
+  /// Prices outside offers: those paid, those before an offer in leaflets, and Open Prices of the chains of one's shops.
+  Future<PriceList> listPrices({required String date}) async => PriceList.fromJson(await send('GET', ApiPath.listPrices(date: date)) as Json);
+  /// Note down a price paid, or change it; the id is chosen by the client.
+  Future<Price> putPrice({required String id, required PriceInput body}) async => Price.fromJson(await send('PUT', ApiPath.putPrice(id: id), body.toJson()) as Json);
+  /// Take a price paid off; answers the same whether or not it was there.
+  Future<Removed> deletePrice({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deletePrice(id: id)) as Json);
   /// Read the offers on one page of a leaflet with the model; nothing is saved, and the picture is not kept.
   Future<LeafletPage> readLeaflet({required LeafletPageInput body}) async => LeafletPage.fromJson(await send('POST', ApiPath.readLeaflet(), body.toJson()) as Json);
   /// The offers that hold on a day or begin later.

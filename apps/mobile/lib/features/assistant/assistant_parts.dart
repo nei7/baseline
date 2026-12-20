@@ -15,6 +15,7 @@ import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
 import '../habits/habit_text.dart';
+import '../kitchen/kitchen_text.dart';
 import '../plan/plan_item_row.dart';
 import 'assistant_store.dart';
 
@@ -41,6 +42,7 @@ class _AssistantSettingsFormState extends State<AssistantSettingsForm> {
       'habits': (_allow.habits, (on) => _allow.copyWith(habits: on)),
       'training': (_allow.training, (on) => _allow.copyWith(training: on)),
       'nutrition': (_allow.nutrition, (on) => _allow.copyWith(nutrition: on)),
+      'shopping': (_allow.shopping, (on) => _allow.copyWith(shopping: on)),
       'mood': (_allow.mood, (on) => _allow.copyWith(mood: on)),
       'journal': (_allow.journal, (on) => _allow.copyWith(journal: on)),
     };
@@ -136,6 +138,20 @@ String _foodLine(ProposedFood food) => [
   if (food.foodId == null) t('assistant.action.estimate'),
 ].join(' · ');
 
+/// Portions, time and one portion in numbers the app worked out.
+String _recipeLine(ProposedRecipe proposed) {
+  final ServingValues(:kcal, :proteinG, :fatG, :carbsG) = proposed.perServing;
+  final minutes = proposed.recipe.minutes;
+  return [
+    t('assistant.action.portions', {}, proposed.recipe.servings),
+    if (minutes != null) timeText(minutes.toDouble()),
+    t('assistant.action.perServing', {
+      'kcal': formatDecimal(kcal, 0),
+      'macros': t('nutrition.entry.macros', {'protein': formatDecimal(proteinG, 0), 'fat': formatDecimal(fatG, 0), 'carbs': formatDecimal(carbsG, 0)}),
+    }),
+  ].join(' · ');
+}
+
 String _habitLine(ProposedHabit habit) {
   final target = habit.target;
   final goal = target == null ? null : '${habit.kind == HabitKind.limit ? '≤ ' : ''}${formatDecimal(target)} ${habit.unit ?? ''}'.trim();
@@ -189,6 +205,25 @@ class _ActionCardState extends ConsumerState<ActionCard> {
       AssistantProposalMeal(:final date, :final meal, :final foods) => (
         '${t('meals.${meal.wire}')} · ${weekdayDayMonthShort(date)}',
         [for (final food in foods) line(food.name, _foodLine(food))],
+      ),
+      AssistantProposalShopping(:final items) => (
+        t('assistant.action.shopping'),
+        [
+          for (final item in items)
+            if (amountText(item.grams, item.measure) case final amount when amount.isNotEmpty)
+              line(item.name, amount)
+            else
+              Text(item.name, style: context.body),
+        ],
+      ),
+      AssistantProposalRecipe(:final recipe) => (
+        t('assistant.action.recipe', {'name': recipe.recipe.name}),
+        [
+          Text(_recipeLine(recipe), style: context.smallMuted.copyWith(fontFeatures: tabular)),
+          for (final (index, ingredient) in recipe.recipe.ingredients.indexed)
+            line(recipe.names.elementAtOrNull(index) ?? '', amountText(ingredient.grams, ingredient.measure)),
+          for (final (index, step) in recipe.recipe.steps.indexed) Text('${index + 1}. ${step.text}', style: context.small),
+        ],
       ),
     };
     final deciding = _deciding;
