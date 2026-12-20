@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type OfferInput, OfferInputSchema, OffersInputSchema, isOfferFor, isValidOn, kitchenName, newId, offerFinder, unitPrice } from '../src'
+import { type OfferInput, OfferInputSchema, OffersInputSchema, isOfferFor, isValidOn, kitchenName, newId, offerFinder, proteinPerZloty, unitPrice } from '../src'
 
 describe('isOfferFor', () => {
   const pairs = (rows: [string, string][]) => rows.map(([wanted, offered]) => [wanted, offered, isOfferFor(kitchenName(wanted), offered)])
@@ -110,5 +110,20 @@ describe('an offer', () => {
     const id = newId()
     expect(OffersInputSchema.safeParse({ items: [{ id, offer: offer('a') }, { id, offer: offer('b') }] }).success).toBe(false)
     expect(OffersInputSchema.safeParse({ items: [] }).success).toBe(false)
+  })
+})
+
+describe('proteinPerZloty', () => {
+  it('counts the grams of protein a złoty buys', () => {
+    // 250 g of cottage cheese with 11 g of protein in 100 g, for 3,49 zł: 27,5 g for 3,49 zł.
+    expect(proteinPerZloty({ priceGr: 349, amount: 250, unit: 'g' }, 11)).toBeCloseTo(7.88, 2)
+    // A litre of milk with 3,2 g in 100 ml, for 2,99 zł.
+    expect(proteinPerZloty({ priceGr: 299, amount: 1000, unit: 'ml' }, 3.2)).toBeCloseTo(10.7, 1)
+  })
+
+  it('says nothing without a price or an amount by weight or volume', () => {
+    expect(proteinPerZloty({ priceGr: null, amount: 250, unit: 'g' }, 11)).toBeNull()
+    expect(proteinPerZloty({ priceGr: 349, amount: null, unit: null }, 11)).toBeNull()
+    expect(proteinPerZloty({ priceGr: 349, amount: 1, unit: 'piece' }, 11)).toBeNull()
   })
 })

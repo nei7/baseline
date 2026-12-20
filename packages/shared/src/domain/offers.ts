@@ -110,6 +110,16 @@ export function unitPrice({ priceGr, amount, unit }: Priced): UnitPrice | null {
   return { gr: Math.round((priceGr * size) / amount), per }
 }
 
+/**
+ * Grams of protein a złoty buys at the price of an offer, from what 100 g of its product has (100 ml
+ * where it is sold by volume, as the values of a drink are). null when the offer does not say how
+ * much there is by weight or volume: a piece weighs what it weighs.
+ */
+export function proteinPerZloty({ priceGr, amount, unit }: Priced, proteinPer100: number): number | null {
+  if (priceGr === null || amount === null || unit === null || unit === 'piece' || amount <= 0) return null
+  return (proteinPer100 * amount) / priceGr
+}
+
 /** Those priced by weight or volume first, then by the piece, then the rest; the cheapest of each first. */
 function byPrice(a: Priced, b: Priced): number {
   const key = (offer: Priced): [number, number] => {
