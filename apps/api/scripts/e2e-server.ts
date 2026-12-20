@@ -15,6 +15,7 @@ import { DINO, dinoList, dinoPage, leafletSites } from '../test/setup/leaflets'
 import { KEFIR, KEFIR_CODE, openFoodFacts } from '../test/setup/open-food-facts'
 import { PRODUCTS } from '../test/setup/products'
 import { SHOPS } from '../test/setup/shops'
+import { OPEN_PRICES } from '../test/setup/open-prices'
 import { startClaude } from './e2e-claude'
 
 const port = process.env.E2E_PORT ?? '8799'
@@ -84,6 +85,10 @@ replaceProductCatalog(PRODUCTS)
 // A few made-up shops at one corner instead of those of the whole country.
 const { replaceShopCatalog } = await import('../src/shops/catalog')
 replaceShopCatalog(SHOPS)
+
+// A few made-up prices of Open Prices instead of the copy; the real one is never asked.
+const { replaceOpenPrices } = await import('../src/prices/open-prices')
+replaceOpenPrices(OPEN_PRICES)
 
 // One chain has a leaflet of two pages; no site of a shop is ever asked.
 const { replaceLeafletSites } = await import('../src/leaflets/sources')

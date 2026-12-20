@@ -19,6 +19,7 @@
     "catalog:exercises": "tsx scripts/build-exercise-catalog.ts",
     "catalog:shops": "tsx scripts/build-shop-catalog.ts",
     "catalog:products": "tsx scripts/build-product-catalog.ts",
+    "catalog:prices": "tsx scripts/build-price-catalog.ts",
     "catalog:foods": "tsx --max-old-space-size=6000 scripts/build-food-catalog.ts",
     "e2e:server": "tsx scripts/e2e-server.ts"
   },

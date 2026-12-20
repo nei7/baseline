@@ -1091,6 +1091,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prices outside offers: those paid, those before an offer in leaflets, and Open Prices of the chains of one's shops */
+        get: operations["listPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Note down a price paid, or change it; the id is chosen by the client */
+        put: operations["putPrice"];
+        post?: never;
+        /** Take a price paid off; answers the same whether or not it was there */
+        delete: operations["deletePrice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/offers/read": {
         parameters: {
             query?: never;
@@ -2484,6 +2519,36 @@ export interface components {
         ShopInput: {
             sourceId: string;
         };
+        PriceList: {
+            items: components["schemas"]["Price"][];
+            openPricesAsOf: string | null;
+        };
+        Price: {
+            id: string;
+            chain: string;
+            name: string;
+            priceGr: number;
+            amount: number | null;
+            /** @enum {string|null} */
+            unit: "g" | "ml" | "piece" | null;
+            loose: boolean;
+            foodId: string | null;
+            /** @enum {string} */
+            source: "paid" | "leaflet" | "open_prices";
+            seenOn: string;
+            shopId: string | null;
+        };
+        PriceInput: {
+            chain: string;
+            name: string;
+            priceGr: number;
+            amount: number | null;
+            /** @enum {string|null} */
+            unit: "g" | "ml" | "piece" | null;
+            loose: boolean;
+            foodId: string | null;
+            paidOn: string;
+        };
         LeafletPage: {
             offers: components["schemas"]["OfferDraft"][];
         };
@@ -2691,6 +2756,7 @@ export interface components {
             habits: boolean;
             training: boolean;
             nutrition: boolean;
+            shopping: boolean;
             mood: boolean;
             journal: boolean;
         };
@@ -2747,6 +2813,14 @@ export interface components {
             /** @enum {string} */
             meal: "breakfast" | "lunch" | "dinner" | "snack";
             foods: components["schemas"]["ProposedFood"][];
+        } | {
+            /** @enum {string} */
+            kind: "shopping";
+            items: components["schemas"]["ProposedShoppingItem"][];
+        } | {
+            /** @enum {string} */
+            kind: "recipe";
+            recipe: components["schemas"]["ProposedRecipe"];
         };
         ProposedHabit: {
             name: string;
@@ -2769,6 +2843,24 @@ export interface components {
             proteinG: number;
             fatG: number;
             carbsG: number;
+        };
+        ProposedShoppingItem: {
+            name: string;
+            foodId: string | null;
+            /** @enum {string|null} */
+            category: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals" | null;
+            grams: number | null;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+        };
+        ProposedRecipe: {
+            recipe: components["schemas"]["RecipeInput"];
+            names: string[];
+            perServing: {
+                kcal: number;
+                proteinG: number;
+                fatG: number;
+                carbsG: number;
+            };
         };
         AssistantEvent: {
             /** @enum {string} */
@@ -7335,6 +7427,175 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The shop is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listPrices: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prices of the last half a year before the day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceInput"];
+            };
+        };
+        responses: {
+            /** @description The price as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Price"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to a price of somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The price was removed under this id */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deletePrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The price is gone */
             200: {
                 headers: {
                     [name: string]: unknown;

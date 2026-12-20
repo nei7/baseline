@@ -92,7 +92,8 @@ const ENUM_NAMES: Record<string, string> = {
   'g|ml|piece': 'OfferUnit',
   'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket|Lidl': 'LeafletChain',
   'budget|model': 'LeafletProblem',
-  'chain|model|person': 'OfferProductSource'
+  'chain|model|person': 'OfferProductSource',
+  'paid|leaflet|open_prices': 'PriceSource'
 }
 
 /** Objects written in place, by where they are first met. Equal ones elsewhere share the class. */
@@ -117,7 +118,8 @@ const OBJECT_NAMES: Record<string, string> = {
   'PeriodFacts.nutrition': 'NutritionFacts',
   'PeriodFacts.mood': 'MoodFacts',
   'PeriodFacts.journal': 'JournalFacts',
-  'NightsInput.complete': 'DaySpan'
+  'NightsInput.complete': 'DaySpan',
+  'ProposedRecipe.perServing': 'ServingValues'
 }
 
 /** Unions written in place. */

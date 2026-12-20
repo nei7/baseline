@@ -124,3 +124,26 @@ export const leaflets = pgTable(
   },
   (table) => [index().on(table.userId)]
 )
+
+/** Prices the person paid, typed in at the shopping list: the list counts with them where there is no offer. */
+export const prices = pgTable(
+  'prices',
+  {
+    id: uuid().primaryKey(),
+    userId: owner(),
+    chain: text().notNull(),
+    /** As on the shopping list. */
+    name: text().notNull(),
+    foodId: uuid().references(() => foods.id, { onDelete: 'set null' }),
+    /** Grosze, for `amount` of `unit`; without them for one pack or piece. */
+    priceGr: integer().notNull(),
+    amount: doublePrecision(),
+    unit: text().$type<OfferUnit>(),
+    loose: boolean().notNull().default(false),
+    paidOn: date({ mode: 'string' }).notNull(),
+    deletedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [index().on(table.userId, table.paidOn)]
+)
