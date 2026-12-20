@@ -27,6 +27,7 @@ import {
   lastSession,
   lighterSession,
   newRecords,
+  normaliseText,
   sessionBests,
   suggestNext
 } from '@baseline/shared'
@@ -38,16 +39,6 @@ export const DEFAULT_REST_SEC = 120
 
 /** The name to show: Polish where the catalogue has one. */
 export const exerciseName = (exercise: Pick<Exercise, 'name' | 'namePl'> | undefined): string => exercise?.namePl ?? exercise?.name ?? ''
-
-/** Lower case and without diacritics, so "sciaganie" finds "Ściąganie". */
-export function normaliseText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    // The one Polish letter that is not a base letter plus a mark.
-    .replace(/ł/g, 'l')
-}
 
 export interface ExerciseFilter {
   query: string

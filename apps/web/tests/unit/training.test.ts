@@ -1,4 +1,4 @@
-import { type Exercise, type Program, type TrainingPack, type Workout, type WorkoutSet, newId } from '@baseline/shared'
+import { type Exercise, type Program, type TrainingPack, type Workout, type WorkoutSet, newId, normaliseText } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import {
   describeSets,
@@ -7,7 +7,6 @@ import {
   finishedWorkout,
   formatClock,
   newWorkout,
-  normaliseText,
   recordsOfWorkout,
   searchExercises,
   withFinishedWorkout,

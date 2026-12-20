@@ -1,0 +1,144 @@
+/**
+ * Offers of shops: which of them are for a thing on the shopping list or in a recipe, what they
+ * cost per kilogram, and which is the best one. Pure functions: the app works with them in a shop,
+ * without a connection.
+ *
+ * Names are compared word by word, with the endings of Polish declension taken off. It is a rule of
+ * thumb that can miss an offer and now and then show a wrong one, so a screen always shows the
+ * name as it stands in the leaflet.
+ */
+import type { LocalDate } from '../dates'
+import { normaliseText } from './text'
+
+/** What the amount of an offer is counted in. Kilograms and litres are 1000 of the first two. */
+export const OFFER_UNITS = ['g', 'ml', 'piece'] as const
+export type OfferUnit = (typeof OFFER_UNITS)[number]
+
+// ---- the words of a name ----------------------------------------------------------------------
+
+/** Longest first. */
+const ENDINGS = ['ami', 'ach', 'ych', 'ich', 'ego', 'emu', 'ymi', 'imi', 'iej', 'ow', 'om', 'ej', 'ia', 'ie', 'iu', 'ii', 'a', 'e', 'i', 'o', 'u', 'y']
+const SHORTEST_STEM = 3
+
+/** Other words for the same thing in a shop, as stems. */
+const SAME: Record<string, string> = { marchewk: 'marchew', marchw: 'marchew', jaj: 'jajk', kartofl: 'ziemniak', pomidork: 'pomidor', uda: 'udo', udk: 'udo' }
+
+function stem(word: string): string {
+  // Poppy seed, which would otherwise be the stem of flour.
+  if (word === 'mak') return 'mak-seed'
+  // The e that comes and goes: ogórek, ogórki.
+  const base = word.length >= 5 && /e[kc]$/.test(word) ? `${word.slice(0, -2)}${word.at(-1)}` : word
+  const ending = base === word ? ENDINGS.find((end) => word.endsWith(end) && word.length - end.length >= SHORTEST_STEM) : undefined
+  const cut = ending ? base.slice(0, -ending.length) : base
+  return SAME[cut] ?? cut
+}
+
+const stems = (words: string): Set<string> => new Set(words.split(' ').map(stem))
+
+/** Words that say nothing about which product it is: its state, its quality, its packaging. */
+const IDLE = stems('oraz bez dla kolo okolo swieze surowe suche obrane odsaczone cale kurze luz luzem polskie krajowe eko bio ekologiczne wolny wybieg uht klasa duze male niesolone kuchenna jodowana uniwersalna skora skorka kosci tluszczu sztuka sztuki opakowanie rozne rodzaje wybrane extra premium')
+
+/**
+ * Words that make another product of it. Peanut butter is no butter, and tinned tomatoes are not
+ * what a salad is made of: when only one of two names has such a word, they are different things.
+ */
+const CHANGING = stems('puszki sloika suszone mrozone wedzone kiszone konserwowe marynowane mielona granulowany proszku topiony skondensowane roslinne wegetarianskie kokosowe orzechowe migdalowe sojowe owsiane ryzowe kukurydziane ziemniaczane gryczana')
+
+/** Families: "cheese" on offer says nothing about feta. On a list, "cheese" means any. */
+const FAMILIES = stems('ser sok sos maka kasza olej orzechy mieso fasola pasta napoj platki przyprawa ziola nasiona')
+
+interface Words {
+  /** What it is; the rest says which one. */
+  head: string
+  all: Set<string>
+}
+
+function wordsOf(name: string): Words | null {
+  const words = normaliseText(name)
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 3 && !/\d/.test(word))
+    .map(stem)
+    .filter((word) => !IDLE.has(word))
+  // "Filet z piersi kurczaka" is the breast.
+  if (words.length > 1 && words[0] === 'filet') words.shift()
+  const head = words[0]
+  return head === undefined ? null : { head, all: new Set(words) }
+}
+
+const within = (inner: Set<string>, outer: Set<string>): boolean => [...inner].every((word) => outer.has(word))
+
+function isFor(wanted: Words, offered: Words): boolean {
+  if (wanted.head !== offered.head) return false
+  for (const word of CHANGING) if (wanted.all.has(word) !== offered.all.has(word)) return false
+  if (within(wanted.all, offered.all)) return true
+  return within(offered.all, wanted.all) && !(offered.all.size === 1 && FAMILIES.has(offered.head))
+}
+
+/** Whether an offer for `offered` is of use to somebody who needs `wanted`. */
+export function isOfferFor(wanted: string, offered: string): boolean {
+  const [a, b] = [wordsOf(wanted), wordsOf(offered)]
+  return a !== null && b !== null && isFor(a, b)
+}
+
+// ---- prices -----------------------------------------------------------------------------------
+
+export interface Priced {
+  /** In grosze; null when the leaflet gives only a condition ("2 + 1 gratis"). */
+  priceGr: number | null
+  amount: number | null
+  unit: OfferUnit | null
+}
+
+export interface UnitPrice {
+  gr: number
+  per: 'kg' | 'l' | 'piece'
+}
+
+const BASE: Record<OfferUnit, { size: number, per: UnitPrice['per'] }> = { g: { size: 1000, per: 'kg' }, ml: { size: 1000, per: 'l' }, piece: { size: 1, per: 'piece' } }
+
+/** What a kilogram, a litre or a piece costs; null when the offer does not say how much there is. */
+export function unitPrice({ priceGr, amount, unit }: Priced): UnitPrice | null {
+  if (priceGr === null || amount === null || unit === null || amount <= 0) return null
+  const { size, per } = BASE[unit]
+  return { gr: Math.round((priceGr * size) / amount), per }
+}
+
+/** Those priced by weight or volume first, then by the piece, then the rest; the cheapest of each first. */
+function byPrice(a: Priced, b: Priced): number {
+  const key = (offer: Priced): [number, number] => {
+    const unit = unitPrice(offer)
+    if (unit) return [unit.per === 'piece' ? 1 : 0, unit.gr]
+    return [offer.priceGr === null ? 3 : 2, offer.priceGr ?? 0]
+  }
+  const [x, y] = [key(a), key(b)]
+  return x[0] - y[0] || x[1] - y[1]
+}
+
+// ---- offers -----------------------------------------------------------------------------------
+
+export interface OfferLike extends Priced {
+  /** What it is in plain words ("marchew"), which is what names are compared with. */
+  product: string
+  validFrom: LocalDate
+  validTo: LocalDate
+}
+
+export const isValidOn = ({ validFrom, validTo }: Pick<OfferLike, 'validFrom' | 'validTo'>, date: LocalDate): boolean => validFrom <= date && date <= validTo
+
+/** Looks up the offers for a name, the cheapest first. Made once for a list of offers and asked for every row of a screen. */
+export function offerFinder<Offer extends OfferLike>(offers: readonly Offer[]): (name: string) => Offer[] {
+  const byHead = new Map<string, { offer: Offer, words: Words }[]>()
+  for (const offer of offers) {
+    const words = wordsOf(offer.product)
+    if (words) byHead.set(words.head, [...(byHead.get(words.head) ?? []), { offer, words }])
+  }
+  return (name) => {
+    const wanted = wordsOf(name)
+    if (!wanted) return []
+    return (byHead.get(wanted.head) ?? [])
+      .filter(({ words }) => isFor(wanted, words))
+      .map(({ offer }) => offer)
+      .sort(byPrice)
+  }
+}

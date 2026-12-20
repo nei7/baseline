@@ -10,6 +10,7 @@ import {
   type NutritionTargetsInput,
   addDays,
   newId,
+  normaliseText,
   portionOf,
   sumMacros
 } from '@baseline/shared'

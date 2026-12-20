@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MEAL_SLOTS, type Recipe } from '@baseline/shared'
+import { MEAL_SLOTS, type Recipe, normaliseText } from '@baseline/shared'
 
 /** Recipes: the person's own, and the ready-made ones to choose from by meal, time and what is in the fridge. */
 const { t } = useI18n()
