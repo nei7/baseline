@@ -4,13 +4,14 @@ import { ASSISTANT_DATA, SUMMARY_KINDS } from '../domain/assistant'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, ErrorCodeSchema, orNull } from './common'
 import { HabitKindSchema, HabitScheduleSchema, habitTargetProblem } from './habits'
-import { MealSlotSchema } from './nutrition'
+import { FOOD_CATEGORIES } from '../domain/nutrition'
+import { KitchenMeasureSchema, MealSlotSchema, RecipeInputSchema } from './nutrition'
 import { PlannerItemInputSchema } from './planner'
 
 // ---- settings ---------------------------------------------------------------------------------
 
 export const AssistantAllowSchema = z
-  .object({ plan: z.boolean(), habits: z.boolean(), training: z.boolean(), nutrition: z.boolean(), mood: z.boolean(), journal: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
+  .object({ plan: z.boolean(), habits: z.boolean(), training: z.boolean(), nutrition: z.boolean(), shopping: z.boolean(), mood: z.boolean(), journal: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
   .meta({ id: 'AssistantAllow' })
 
 export const AssistantSettingsInputSchema = z
@@ -77,12 +78,39 @@ export const ProposedFoodSchema = z
   .meta({ id: 'ProposedFood' })
 export type ProposedFood = z.infer<typeof ProposedFoodSchema>
 
+/** Something to buy: a food of the app, which joins the same food on the list, or a name alone. */
+export const ProposedShoppingItemSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    foodId: IdSchema.nullable(),
+    category: z.enum(FOOD_CATEGORIES).nullable(),
+    grams: z.number().min(0.1).max(20_000).nullable(),
+    measure: orNull(KitchenMeasureSchema)
+  })
+  .meta({ id: 'ProposedShoppingItem' })
+export type ProposedShoppingItem = z.infer<typeof ProposedShoppingItemSchema>
+
+/** A recipe to keep as one's own, with what the card shows of it: worked out by the app, not by the model. */
+export const ProposedRecipeSchema = z
+  .object({
+    recipe: RecipeInputSchema,
+    /** The names of the ingredients, in their order. */
+    names: z.array(z.string()),
+    /** One portion. */
+    perServing: z.object({ kcal: amount(20_000), proteinG: amount(2000), fatG: amount(2000), carbsG: amount(2000) })
+  })
+  .refine(({ recipe, names }) => recipe.ingredients.length === names.length, { path: ['names'], message: 'A name for every ingredient' })
+  .meta({ id: 'ProposedRecipe' })
+export type ProposedRecipe = z.infer<typeof ProposedRecipeSchema>
+
 /** What an action does once it is accepted. Nothing is written before that. */
 export const AssistantProposalSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('plan'), items: z.array(PlannerItemInputSchema).min(1).max(20) }),
     z.object({ kind: z.literal('habit'), habit: ProposedHabitSchema }),
-    z.object({ kind: z.literal('meal'), date: LocalDateSchema, meal: MealSlotSchema, foods: z.array(ProposedFoodSchema).min(1).max(20) })
+    z.object({ kind: z.literal('meal'), date: LocalDateSchema, meal: MealSlotSchema, foods: z.array(ProposedFoodSchema).min(1).max(20) }),
+    z.object({ kind: z.literal('shopping'), items: z.array(ProposedShoppingItemSchema).min(1).max(30) }),
+    z.object({ kind: z.literal('recipe'), recipe: ProposedRecipeSchema })
   ])
   .meta({ id: 'AssistantProposal' })
 export type AssistantProposal = z.infer<typeof AssistantProposalSchema>

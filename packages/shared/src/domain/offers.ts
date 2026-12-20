@@ -142,19 +142,22 @@ export interface OfferLike extends Priced {
 
 export const isValidOn = ({ validFrom, validTo }: Pick<OfferLike, 'validFrom' | 'validTo'>, date: LocalDate): boolean => validFrom <= date && date <= validTo
 
-/** Looks up the offers for a name, the cheapest first. Made once for a list of offers and asked for every row of a screen. */
-export function offerFinder<Offer extends OfferLike>(offers: readonly Offer[]): (name: string) => Offer[] {
-  const byHead = new Map<string, { offer: Offer, words: Words }[]>()
-  for (const offer of offers) {
-    const words = wordsOf(offer.product)
-    if (words) byHead.set(words.head, [...(byHead.get(words.head) ?? []), { offer, words }])
+/** Looks up what is for a name, by the rule of isOfferFor. Made once for a list and asked for every row of a screen. */
+export function nameFinder<Item>(items: readonly Item[], nameOf: (item: Item) => string): (name: string) => Item[] {
+  const byHead = new Map<string, { item: Item, words: Words }[]>()
+  for (const item of items) {
+    const words = wordsOf(nameOf(item))
+    if (words) byHead.set(words.head, [...(byHead.get(words.head) ?? []), { item, words }])
   }
   return (name) => {
     const wanted = wordsOf(name)
     if (!wanted) return []
-    return (byHead.get(wanted.head) ?? [])
-      .filter(({ words }) => isFor(wanted, words))
-      .map(({ offer }) => offer)
-      .sort(byPrice)
+    return (byHead.get(wanted.head) ?? []).filter(({ words }) => isFor(wanted, words)).map(({ item }) => item)
   }
+}
+
+/** Looks up the offers for a name, the cheapest first. */
+export function offerFinder<Offer extends OfferLike>(offers: readonly Offer[]): (name: string) => Offer[] {
+  const find = nameFinder(offers, (offer) => offer.product)
+  return (name) => find(name).sort(byPrice)
 }

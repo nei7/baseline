@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest'
+import { type OfferForPrice, type PriceEntry, TAP_WATER, cheapestSplit, listCosts, packCost, priceFinder, recipeCost, shareCost } from '../src'
+
+const offer = (fields: Partial<OfferForPrice> & Pick<OfferForPrice, 'chain' | 'product' | 'priceGr'>): OfferForPrice => ({
+  id: `${fields.chain}-${fields.product}`,
+  name: fields.product,
+  amount: null,
+  unit: null,
+  validFrom: '2026-12-14',
+  validTo: '2026-12-24',
+  ...fields
+})
+
+const price = (fields: Partial<PriceEntry> & Pick<PriceEntry, 'chain' | 'name' | 'priceGr'>): PriceEntry => ({
+  amount: null,
+  unit: null,
+  source: 'paid',
+  seenOn: '2026-12-01',
+  shopId: null,
+  loose: false,
+  ...fields
+})
+
+describe('packCost', () => {
+  const cheese = { name: 'Twaróg półtłusty', priceGr: 399, amount: 250, unit: 'g' as const }
+
+  it('buys whole packs', () => {
+    expect(packCost({ grams: 400, measure: null }, cheese)).toEqual({ gr: 798, approx: false })
+    expect(packCost({ grams: 250, measure: null }, cheese)).toEqual({ gr: 399, approx: false })
+  })
+
+  it('weighs what is sold loose', () => {
+    expect(packCost({ grams: 500, measure: null }, { name: 'Marchew polska luz', priceGr: 249, amount: 1000, unit: 'g' })).toEqual({ gr: 125, approx: false })
+    expect(packCost({ grams: 300, measure: null }, { name: 'Jabłka na wagę', priceGr: 399, amount: 1000, unit: 'g' })).toEqual({ gr: 120, approx: false })
+  })
+
+  it('counts one pack without an amount, and says so when one was wanted', () => {
+    expect(packCost({ grams: null, measure: null }, cheese)).toEqual({ gr: 399, approx: false })
+    expect(packCost({ grams: null, measure: null }, { name: 'Marchew luz', priceGr: 249, amount: 1000, unit: 'g' })).toEqual({ gr: 249, approx: true })
+    expect(packCost({ grams: 200, measure: null }, { name: 'Chleb', priceGr: 499, amount: null, unit: null })).toEqual({ gr: 499, approx: true })
+  })
+
+  it('counts pieces, and one pack when grams meet pieces', () => {
+    const eggs = { name: 'Jaja z wolnego wybiegu', priceGr: 999, amount: 10, unit: 'piece' as const }
+    expect(packCost({ grams: 150, measure: { count: 3, unit: 'piece' } }, eggs)).toEqual({ gr: 999, approx: false })
+    expect(packCost({ grams: 700, measure: { count: 14, unit: 'piece' } }, eggs)).toEqual({ gr: 1998, approx: false })
+    expect(packCost({ grams: 150, measure: null }, eggs)).toEqual({ gr: 999, approx: true })
+  })
+
+  it('takes packs and tins as they are said', () => {
+    expect(packCost({ grams: 800, measure: { count: 2, unit: 'can' } }, { name: 'Pomidory krojone', priceGr: 299, amount: 400, unit: 'g' })).toEqual({ gr: 598, approx: false })
+  })
+
+  it('has nothing to say without a price', () => {
+    expect(packCost({ grams: 100, measure: null }, { ...cheese, priceGr: null })).toBeNull()
+  })
+})
+
+describe('shareCost', () => {
+  it('counts what goes into the dish', () => {
+    expect(shareCost({ grams: 100, measure: null }, { priceGr: 399, amount: 250, unit: 'g' })).toBeCloseTo(159.6)
+    expect(shareCost({ grams: 100, measure: { count: 2, unit: 'piece' } }, { priceGr: 999, amount: 10, unit: 'piece' })).toBeCloseTo(199.8)
+  })
+
+  it('cannot compare grams with pieces, or anything with an unknown amount', () => {
+    expect(shareCost({ grams: 100, measure: null }, { priceGr: 999, amount: 10, unit: 'piece' })).toBeNull()
+    expect(shareCost({ grams: 100, measure: null }, { priceGr: 499, amount: null, unit: null })).toBeNull()
+  })
+})
+
+describe('priceFinder', () => {
+  const today = '2026-12-20'
+
+  it('takes an offer that holds before any other price, the cheapest one', () => {
+    const find = priceFinder(
+      [offer({ chain: 'Lidl', product: 'marchew', priceGr: 249, amount: 1000, unit: 'g' }), offer({ chain: 'Lidl', product: 'marchew', priceGr: 199, amount: 1000, unit: 'g' }), offer({ chain: 'Lidl', product: 'cebula', priceGr: 99, validTo: '2026-12-19' })],
+      [price({ chain: 'Lidl', name: 'marchew', priceGr: 150 }), price({ chain: 'Lidl', name: 'cebula', priceGr: 179 })],
+      today
+    )
+    expect(find('Marchew, surowa', 'Lidl')).toMatchObject({ kind: 'offer', offer: { priceGr: 199 } })
+    // The offer for onions has ended: the price paid is what is known.
+    expect(find('Cebula', 'Lidl')).toMatchObject({ kind: 'regular', price: { priceGr: 179 } })
+  })
+
+  it('takes the newest price; on the same day the person, then the leaflet, then Open Prices of their own shop', () => {
+    const find = priceFinder(
+      [],
+      [
+        price({ chain: 'Kaufland', name: 'Mleko 3,2%', priceGr: 399, seenOn: '2026-11-01', source: 'open_prices', shopId: 'node/2' }),
+        price({ chain: 'Kaufland', name: 'Mleko UHT', priceGr: 349, seenOn: '2026-12-10', source: 'open_prices', shopId: 'node/2' }),
+        price({ chain: 'Kaufland', name: 'Mleko UHT', priceGr: 339, seenOn: '2026-12-10', source: 'open_prices', shopId: 'node/1' }),
+        price({ chain: 'Biedronka', name: 'masło', priceGr: 699, seenOn: '2026-12-05', source: 'open_prices', shopId: null }),
+        price({ chain: 'Biedronka', name: 'masło', priceGr: 749, seenOn: '2026-12-05', source: 'leaflet' }),
+        price({ chain: 'Biedronka', name: 'masło', priceGr: 729, seenOn: '2026-12-05', source: 'paid' })
+      ],
+      today,
+      new Set(['node/1'])
+    )
+    expect(find('Mleko', 'Kaufland')).toMatchObject({ kind: 'regular', price: { priceGr: 339 }, inMyShop: true })
+    expect(find('Masło', 'Biedronka')).toMatchObject({ kind: 'regular', price: { priceGr: 729, source: 'paid' } })
+  })
+
+  it('finds a chain whatever its letters, and nothing for tap water or another chain', () => {
+    const find = priceFinder([offer({ chain: 'Lidl', product: 'woda', priceGr: 99 })], [], today)
+    expect(find('Woda', 'LIDL')).toMatchObject({ kind: 'offer' })
+    expect(find(TAP_WATER, 'Lidl')).toBeNull()
+    expect(find('Woda', 'Dino')).toBeNull()
+  })
+})
+
+describe('listCosts and cheapestSplit', () => {
+  const find = priceFinder(
+    [offer({ chain: 'Lidl', product: 'marchew', name: 'Marchew luz', priceGr: 249, amount: 1000, unit: 'g' }), offer({ chain: 'Biedronka', product: 'masło', priceGr: 599, amount: 200, unit: 'g' })],
+    [price({ chain: 'Lidl', name: 'masło', priceGr: 699, amount: 200, unit: 'g' }), price({ chain: 'Biedronka', name: 'Marchew luz', priceGr: 299, amount: 1000, unit: 'g' }), price({ chain: 'Lidl', name: 'chleb', priceGr: 450 }), price({ chain: 'Biedronka', name: 'chleb', priceGr: 450 })],
+    '2026-12-20'
+  )
+  const items = [
+    { id: 'a', name: 'Marchew, surowa', grams: 500, measure: null },
+    { id: 'b', name: 'Masło', grams: 200, measure: null },
+    { id: 'c', name: 'Chleb', grams: null, measure: null },
+    { id: 'd', name: 'Szafran', grams: 1, measure: null }
+  ]
+
+  it('says what the list costs in each chain, with the items it has a price for', () => {
+    expect(listCosts(items, ['Lidl', 'Biedronka', 'Dino'], find)).toEqual([
+      { chain: 'Lidl', gr: 125 + 699 + 450, priced: ['a', 'b', 'c'], approx: false },
+      { chain: 'Biedronka', gr: 150 + 599 + 450, priced: ['a', 'b', 'c'], approx: false },
+      { chain: 'Dino', gr: 0, priced: [], approx: false }
+    ])
+  })
+
+  it('buys each where it costs least, and keeps a tie in the chain with more of the list', () => {
+    const split = cheapestSplit(items, ['Lidl', 'Biedronka'], find)
+    expect(split.items.get('a')).toMatchObject({ gr: 125, found: { chain: 'Lidl', kind: 'offer' } })
+    expect(split.items.get('b')).toMatchObject({ gr: 599, found: { chain: 'Biedronka', kind: 'offer' } })
+    expect(split.items.get('c')?.found.chain).toBe('Lidl')
+    expect(split.missing).toEqual(['d'])
+    expect(split.gr).toBe(125 + 599 + 450)
+    expect(split.chains.map(({ chain, priced }) => [chain, priced])).toEqual([
+      ['Lidl', ['a', 'c']],
+      ['Biedronka', ['b']]
+    ])
+  })
+})
+
+describe('recipeCost', () => {
+  it('counts what goes into the dish at the lowest price, without tap water', () => {
+    const find = priceFinder(
+      [offer({ chain: 'Lidl', product: 'marchew', priceGr: 249, amount: 1000, unit: 'g' })],
+      [price({ chain: 'Biedronka', name: 'marchew', priceGr: 299, amount: 1000, unit: 'g' }), price({ chain: 'Biedronka', name: 'masło', priceGr: 699, amount: 200, unit: 'g' })],
+      '2026-12-20'
+    )
+    const cost = recipeCost(
+      [
+        { name: 'Marchew, surowa', grams: 400, measure: null },
+        { name: 'Masło', grams: 20, measure: null },
+        { name: 'Imbir', grams: 10, measure: null },
+        { name: TAP_WATER, grams: 800, measure: null }
+      ],
+      4,
+      ['Lidl', 'Biedronka'],
+      find
+    )
+    expect(cost).toEqual({ gr: Math.round(99.6 + 69.9), perServingGr: Math.round((99.6 + 69.9) / 4), priced: 2, bought: 3, onOffer: 1 })
+  })
+})

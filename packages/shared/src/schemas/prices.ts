@@ -1,0 +1,50 @@
+/** Prices outside offers: those the person typed in, the prices before an offer in their leaflets, and Open Prices. */
+import { z } from 'zod'
+import { OFFER_UNITS } from '../domain/offers'
+import { PRICE_SOURCES } from '../domain/shopping-cost'
+import { IdSchema, LocalDateSchema } from './common'
+
+const price = z.number().int().min(1).max(1_000_000)
+
+const priceFields = {
+  chain: z.string().trim().min(1).max(60),
+  /** What it is, as on the shopping list: offers and the list find it by this. */
+  name: z.string().trim().min(1).max(120),
+  /** In grosze, for `amount` of `unit`; without them for one pack or piece. */
+  priceGr: price,
+  amount: z.number().min(0.1).max(100_000).nullable(),
+  unit: z.enum(OFFER_UNITS).nullable(),
+  /** Sold by weight: the price is for `amount` and any weight can be bought, as carrots are. */
+  loose: z.boolean()
+}
+
+/** A price the person paid. */
+export const PriceInputSchema = z
+  .object({ ...priceFields, foodId: IdSchema.nullable(), paidOn: LocalDateSchema })
+  .refine((entry) => (entry.amount === null) === (entry.unit === null), { path: ['amount'], message: 'An amount needs a unit, and a unit an amount' })
+  .meta({ id: 'PriceInput' })
+export type PriceInput = z.infer<typeof PriceInputSchema>
+
+export const PriceSchema = z
+  .object({
+    /** Of the person's own entry; for the others one that follows from where they come from. */
+    id: z.string(),
+    ...priceFields,
+    foodId: IdSchema.nullable(),
+    source: z.enum(PRICE_SOURCES),
+    /** The day it was paid, the first day of the offer it stood next to, or the day of Open Prices. */
+    seenOn: LocalDateSchema,
+    /** The shop of OpenStreetMap, for Open Prices: "node/123". */
+    shopId: z.string().nullable()
+  })
+  .meta({ id: 'Price' })
+export type Price = z.infer<typeof PriceSchema>
+
+export const PriceListSchema = z
+  .object({
+    items: z.array(PriceSchema),
+    /** The day of the copy of Open Prices this server has; null without one. */
+    openPricesAsOf: LocalDateSchema.nullable()
+  })
+  .meta({ id: 'PriceList' })
+export type PriceList = z.infer<typeof PriceListSchema>
