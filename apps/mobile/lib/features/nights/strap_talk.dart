@@ -16,6 +16,9 @@ import '../../domain/strap_frames.dart';
 /// What a strap says about itself.
 typedef StrapFacts = ({String serial, String firmware, int? battery});
 
+/// Takes the seconds of a burst, and what happened to the strap meanwhile.
+typedef KeepBurst = Future<void> Function(List<StrapSecond> seconds, List<StrapNote> notes);
+
 /// How long to wait for what. Only tests are in more of a hurry.
 class StrapPace {
   const StrapPace({
@@ -188,7 +191,7 @@ class StrapTalk {
   /// Fetches what the strap has written down since it was last asked, oldest first. [keep] stores a
   /// burst for good, and only then may the strap forget it. False when [until] came before the end:
   /// the rest stays in the strap for another time.
-  Future<bool> fetch(Future<void> Function(List<StrapSecond> seconds) keep, {required bool Function() until}) async {
+  Future<bool> fetch(KeepBurst keep, {required bool Function() until}) async {
     // Asked before anything is handed over, too: that is the order real straps are known to follow.
     var left = await _pages();
     var (all, inVain) = (0, 0);
@@ -218,8 +221,8 @@ class StrapTalk {
 
   /// Until the strap has nothing more to say: how many parts came, and whether it said that this was
   /// the end. null when there was no more time.
-  Future<({int parts, bool ended})?> _round(Future<void> Function(List<StrapSecond> seconds) keep, bool Function() until) async {
-    final seconds = <StrapSecond>[];
+  Future<({int parts, bool ended})?> _round(KeepBurst keep, bool Function() until) async {
+    final (seconds, notes) = (<StrapSecond>[], <StrapNote>[]);
     var begun = false;
     var (parts, all) = (0, 0);
     int? strange;
@@ -230,6 +233,7 @@ class StrapTalk {
 
     void startAnew() {
       seconds.clear();
+      notes.clear();
       parts = 0;
       strange = null;
     }
@@ -248,6 +252,9 @@ class StrapTalk {
           startAnew();
         case final StrapSecond second:
           seconds.add(second);
+          parts++;
+        case final StrapNote note:
+          notes.add(note);
           parts++;
         case UnknownRecord(:final layout):
           strange = layout;
@@ -268,7 +275,7 @@ class StrapTalk {
             // As many every time: it is the number that is wrong, and not the way over the air.
             exact = came.toSet().length > 1;
           }
-          await keep(seconds);
+          await keep(seconds, notes);
           await _order(StrapOrder.burst, burstKept(token));
           kept = token;
           all += parts;

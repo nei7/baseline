@@ -98,8 +98,8 @@ class _CheckState extends ConsumerState<_Check> {
     final (start, seconds) = (from.millisecondsSinceEpoch ~/ 1000, <int, StrapSecond>{});
     // The strap writes a page at a time: the last seconds may not be there yet.
     await Future<void>.delayed(const Duration(seconds: 20));
-    final all = await _talk!.fetch((burst) async {
-      await _diary.keep(burst);
+    final all = await _talk!.fetch((burst, notes) async {
+      await _diary.keep(burst, notes);
       for (final second in burst) {
         if (second.at >= start) seconds[second.at] = second;
       }

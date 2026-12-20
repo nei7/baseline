@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/strap.dart';
@@ -15,9 +16,11 @@ import 'package:baseline/domain/strap_sleep.dart';
 import 'package:baseline/features/nights/nights_card.dart';
 import 'package:baseline/features/nights/nights_store.dart';
 import 'package:baseline/features/nights/signals_store.dart';
+import 'package:baseline/features/nights/sleep_page.dart';
 import 'package:baseline/features/nights/strap_card.dart';
 import 'package:baseline/features/nights/strap_store.dart';
 import 'package:baseline/features/settings/settings_page.dart';
+import 'package:baseline/features/today/today_page.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
@@ -472,6 +475,55 @@ void main() {
       gate.complete();
       await visited(tester);
       expect(find.text(t('strap.today')), findsNothing);
+      await close(tester, phone);
+    });
+
+    testWidgets('a night the strap did not see the whole of is not shown, and why is told', (tester) async {
+      await open(tester, '/');
+      final shown = phone.container.read(sessionProvider).today();
+      final (zone, yesterday) = (zoneNamed('Europe/Warsaw'), addDays(shown, -1));
+      int at(String time) => momentOf(shown, time, zone).millisecondsSinceEpoch ~/ 1000;
+      phone.strap
+        ..memory = [
+          // From before noon: then it can tell the server that there was no other night.
+          ...wrist(momentOf(yesterday, '11:00', zone), momentOf(yesterday, '22:30', zone), asleep: const []),
+          ..._lastDay(shown).where((second) => second.at < at('05:00') || second.at >= at('07:10')),
+        ]
+        ..notes = [StrapNote(at('05:00'), StrapEvent.unworn)];
+      // An earlier version of the app made a short night of it.
+      server.nights[_tracker] = {
+        shown: {
+          ...NightInput(date: shown, startedAt: '${addDays(shown, -1)}T22:00:00.000Z', endedAt: '${shown}T04:00:00.000Z', asleepMin: 320).toJson(),
+          'tracker': _tracker,
+          'updatedAt': NightServer.at,
+        },
+      };
+      await begin(tester, () async {
+        await strap().look();
+        await strap().pair(found());
+      });
+      await visited(tester);
+      expect(server.nights[_tracker], isEmpty);
+      Finder told(Type page) =>
+          find.descendant(of: find.byType(page), matching: find.textContaining(t('strap.missing.unworn', {'from': '05:00', 'to': '07:10'})));
+      expect(told(TodayPage), findsOneWidget);
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      expect(told(SleepPage), findsOneWidget);
+      expect(find.descendant(of: find.byType(SleepPage), matching: find.text(t('strap.missing.title'))), findsOneWidget);
+
+      // Another tracker saw it all.
+      server.nights['com.example.watch'] = {
+        shown: {
+          ...NightInput(date: shown, startedAt: '${addDays(shown, -1)}T22:00:00.000Z', endedAt: '${shown}T06:00:00.000Z', asleepMin: 440).toJson(),
+          'tracker': 'com.example.watch',
+          'updatedAt': NightServer.at,
+        },
+      };
+      await begin(tester, () => nights().loadAnew());
+      await settle(tester);
+      expect(nights().nightOf(shown)!.asleepMin, 440);
+      expect(told(SleepPage), findsNothing);
       await close(tester, phone);
     });
 

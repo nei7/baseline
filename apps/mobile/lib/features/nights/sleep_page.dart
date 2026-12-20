@@ -23,6 +23,7 @@ import '../../widgets/overlays.dart';
 import 'nights_card.dart';
 import 'nights_store.dart';
 import 'strap_card.dart';
+import 'strap_diary.dart';
 import 'strap_store.dart';
 
 /// Nights measured by a strap or a watch: one night at a time, next to what is usual for the same
@@ -117,6 +118,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
       onRefresh: _refresh,
       children: [
         if (strap.strap != null && strap.hasNews) const StrapNews(),
+        if (_missingOn(ref, ref.watch(sessionProvider).today()) case final holes?) _MissingNight(holes),
         if (store.unreadable) Unreadable(onRetry: load),
         if (!store.loaded)
           Waiting(errorKey: store.errorKey, onRetry: load)
@@ -307,6 +309,32 @@ class _Measured extends StatelessWidget {
   );
 }
 
+/// The hours for which there is no night of [date], because the strap wrote nothing down in them.
+/// null when there is one after all, perhaps from another tracker, or nothing is missing.
+List<MissingHours>? _missingOn(WidgetRef ref, LocalDate date) =>
+    ref.watch(nightsProvider).nightOf(date) == null ? ref.watch(strapProvider.select((store) => store.missing[date])) : null;
+
+/// Why last night is not there. Half of it would look like a short night, and it was not one.
+class _MissingNight extends ConsumerWidget {
+  const _MissingNight(this.holes);
+  final List<MissingHours> holes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zone = ref.watch(sessionProvider).timeZone;
+    String clock(DateTime moment) => clockTime(moment.toIso8601String(), zone);
+    return AppCard(
+      child: Heading(
+        t('strap.missing.title'),
+        hint: [
+          for (final (:from, :to, :why) in holes) t('strap.missing.${why?.name ?? 'silent'}', {'from': clock(from), 'to': clock(to)}),
+          t('strap.missing.so'),
+        ].join(' '),
+      ),
+    );
+  }
+}
+
 /// Last night on the first screen, when a strap measured one. The number stands next to what is
 /// usual for the same person; the app does not say whether it is good.
 class NightTodayCard extends ConsumerWidget {
@@ -320,7 +348,9 @@ class NightTodayCard extends ConsumerWidget {
     if (night == null) {
       // In the morning the night is still on its way for a while.
       final coming = ref.watch(strapProvider.select((strap) => strap.visiting && strap.strap != null));
-      return coming ? AppCard(child: Busy(t('strap.today'))) : const SizedBox.shrink();
+      if (coming) return AppCard(child: Busy(t('strap.today')));
+      final holes = _missingOn(ref, date);
+      return holes == null ? const SizedBox.shrink() : _MissingNight(holes);
     }
     final usual = usualOf(store.nights, night, NightMetric.asleep, store.trackers);
     final rest = [

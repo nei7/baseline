@@ -59,6 +59,9 @@ class FakeStrap implements StrapRadio {
   List<StrapSecond> _written;
   int _forgotten = 0;
 
+  /// What it noted about itself. It gives that with the seconds from before and around it.
+  List<StrapNote> notes = [];
+
   /// What it has written down and not yet been told to forget, oldest first.
   Iterable<StrapSecond> get memory => _written.skip(_forgotten);
   set memory(Iterable<StrapSecond> seconds) {
@@ -70,7 +73,14 @@ class FakeStrap implements StrapRadio {
     while (_forgotten < _written.length && _written[_forgotten].at <= upTo) {
       _forgotten++;
     }
+    notes = notes.skip(_notesBefore(_forgotten).length).toList();
   }
+
+  /// The notes from before the second it would give at some place, and all of them after the last one.
+  List<StrapNote> _notesBefore(int place) => [
+    for (final note in notes)
+      if (place >= _written.length || note.at < _written[place].at) note,
+  ];
 
   String address = 'F0:E1:D2:C3:B4:A5';
   String serial = '5AG0000001';
@@ -320,7 +330,11 @@ class FakeStrapLink implements StrapLink {
     final seconds = _strap.memory.skip(_past).take(_strap.burst).toList();
     if (seconds.isEmpty) return _say(StrapVoice.data, [49, 0, 3, ...List.filled(17, 0)]);
     final token = _wide([seconds.last.at, 7]);
+    final notes = _strap._notesBefore(_strap._forgotten + _past + seconds.length);
     _say(StrapVoice.data, [49, 0, 1, ...List.filled(17, 0)]);
+    for (final note in notes) {
+      _say(StrapVoice.data, noteOf(note));
+    }
     final lost = _strap.loses(_bursts, _tries);
     for (final (index, second) in seconds.indexed) {
       _say(StrapVoice.data, recordOf(second, layout: _strap.layout), losing: index == lost ? 1 : null);
@@ -332,7 +346,7 @@ class FakeStrapLink implements StrapLink {
       ..._wide([seconds.last.at]),
       0,
       0,
-      ..._wide([_strap.claims(seconds.length)]),
+      ..._wide([_strap.claims(seconds.length + notes.length)]),
       ...token,
     ];
     _offered = seconds.last.at;
@@ -348,6 +362,15 @@ List<int> _wide(List<int> numbers) {
   }
   return bytes.buffer.asUint8List();
 }
+
+/// The content of a frame with something that happened to the strap: its number, when it was, and more that does not matter here.
+Uint8List noteOf(StrapNote note) =>
+    (ByteData(20)
+          ..setUint8(0, 48)
+          ..setUint16(2, note.event.number, Endian.little)
+          ..setUint32(4, note.at, Endian.little))
+        .buffer
+        .asUint8List();
 
 /// The content of a frame with one second, written down by the places known from the open projects.
 Uint8List recordOf(StrapSecond second, {int layout = 18}) {

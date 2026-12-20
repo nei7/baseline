@@ -45,6 +45,9 @@ class StrapStore extends PersonalStore {
   /// The moment of the last second there is of it on this phone.
   DateTime? reaches;
 
+  /// What is missing next to the nights of the last days, by the day, so that there is no night.
+  Map<LocalDate, List<MissingHours>> missing = const {};
+
   /// Whether one is being looked for, and those that were found.
   bool looking = false;
   List<FoundStrap> found = const [];
@@ -73,10 +76,12 @@ class StrapStore extends PersonalStore {
     final can = await _radio.available();
     final paired = await fromPhone(_diary.strap);
     final last = await fromPhone(_diary.reaches);
+    final holes = await fromPhone(_diary.missing);
     if (isGone) return;
     available = can;
     strap = paired;
     reaches = last;
+    missing = holes ?? const {};
     changed();
   }
 
@@ -175,9 +180,11 @@ class StrapStore extends PersonalStore {
   Future<void> _takeIn() async {
     final paired = await fromPhone(_diary.strap);
     final last = await fromPhone(_diary.reaches);
+    final holes = await fromPhone(_diary.missing);
     if (isGone) return;
     strap = paired;
     reaches = last;
+    missing = holes ?? const {};
     if (paired != null) pairing = null;
     changed();
     unawaited(_ref.read(nightsProvider).loadAnew());
@@ -237,6 +244,7 @@ class StrapStore extends PersonalStore {
     await _diary.forget();
     if (isGone) return;
     strap = trouble = reaches = null;
+    missing = const {};
     changed();
     await _ref.read(nightsProvider).loadAnew();
   }

@@ -83,6 +83,13 @@
     "reaches": "Zapis z opaski sięga do: {when}",
     "more": "Reszta danych czeka w opasce. Baseline pobierze ją następnym razem.",
     "first": "Pierwsza noc pojawi się, gdy opaska zapisze ją całą, od zaśnięcia do przebudzenia.",
+    "missing": {
+      "title": "Brakuje części nocy",
+      "silent": "Od {from} do {to} opaska nic nie zapisała. Może tak być, gdy jest zdjęta, ładuje się albo się rozładowała.",
+      "unworn": "Od {from} do {to} opaska nic nie zapisała, bo według niej nie było jej na ręce. Jeśli była, załóż ją trochę ciaśniej.",
+      "charging": "Od {from} do {to} opaska nic nie zapisała, bo się ładowała.",
+      "so": "Nie wiadomo, ile trwał sen, więc tej nocy tu nie ma. Godziny snu możesz wpisać w check-inie."
+    },
     "byItself": "Nowe dane pobierają się same: gdy otworzysz Baseline i mniej więcej co godzinę w tle.",
     "now": "Pobierz teraz",
     "leave": {
