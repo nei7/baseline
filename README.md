@@ -33,7 +33,9 @@ Gotowe:
 
 - **Sklepy i promocje (tylko w przeglądarce):** sklepy w pobliżu wpisanego miejsca albo własnej lokalizacji, z odległością, adresem i godzinami. Promocje odczytuje z gazetki model AI: osoba wybiera plik i strony, sprawdza wynik i dopiero wtedy zapisuje. Można je też wpisać ręcznie. Pokazują się przy liście zakupów (także bez zasięgu), przy składnikach przepisów i w filtrze „Z promocji”. Widzi je tylko osoba, która je dodała.
 
-  Sprawdzone na atrapie modelu. Prawdziwej gazetki prawdziwy model jeszcze nie czytał, więc dokładność i koszt strony są szacunkiem.
+  Gazetki mogą się też **wczytywać same**: osoba włącza to w „Promocje → Wczytuj same”, wybiera sieci (Biedronka, Dino, Netto, Stokrotka, Aldi, POLOmarket) i jak często (domyślnie co 2 dni). Serwer pobiera wtedy strony nowych gazetek i odczytuje je modelem, a promocje zapisuje z dopiskiem „niesprawdzona” i linkiem do gazetki. Żadnej strony nie czyta dwa razy.
+
+  Sprawdzone na atrapie modelu, a listy gazetek także na prawdziwych stronach sieci (2026-12-20). Prawdziwej gazetki prawdziwy model jeszcze nie czytał, więc dokładność i koszt strony są szacunkiem.
 
 - **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
 
@@ -339,6 +341,11 @@ Modele (`AI_MODEL_CHAT`, `AI_MODEL_SUMMARY`) i limit kosztu na osobę w miesiąc
 
 Z tego samego klucza i limitu korzysta czytanie gazetek, także u osób, które nie włączyły asystenta. Do Anthropic idą wtedy tylko wybrane strony i dzisiejsza data. Strona kosztuje na Opus 5.5 szacunkowo 5–8 centów, więc 20 stron to około 1–1,6 USD. Model do gazetek można zmienić osobno (`AI_MODEL_LEAFLET`, domyślnie ten sam co do rozmowy).
 
+Gazetki wczytywane w tle to dużo więcej stron: 20 grudnia 2026 jedna gazetka Biedronki miała ich 92, a Dino 108. Na Opus 5.5 to szacunkowo 5–8 USD za gazetkę, dlatego:
+
+- na wczytywanie w tle idzie najwyżej połowa limitu osoby (`AI_MONTHLY_BUDGET_LEAFLETS_USD`), a strony czytane są na zmianę z każdej gazetki, od pierwszych;
+- można dać mu tańszy model (`AI_MODEL_LEAFLETS_AUTO`). `claude-haiku-5-5` ma cennik 40 razy niższy niż Opus 5.5, ale nie sprawdziliśmy, jak dokładnie czyta ceny.
+
 ## Zapomniane hasło
 
 Aplikacja nie wysyła maili z linkiem do zmiany hasła, więc nowe hasło ustawia osoba, która prowadzi serwer: `pnpm user:password` (w kontenerze `app`: `node_modules/.bin/tsx scripts/set-password.ts`). Wszystkie urządzenia zostaną wylogowane.
@@ -414,7 +421,7 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 | Gotowe przepisy | własne teksty, pisane do tej aplikacji | jak reszta kodu | 47 dań w `apps/api/data/recipe-catalog.json`. Wartości liczy serwer ze składników z katalogu USDA; waga gotowego dania jest szacunkiem i aplikacja to mówi. |
 | Wartości referencyjne witamin i minerałów | [EFSA, Dietary Reference Values, raport zbiorczy z 2017 r.](https://doi.org/10.2903/sp.efsa.2017.e15121) | powielanie dozwolone z podaniem źródła | Wartości dla dorosłych w `packages/shared/src/domain/nutrients.ts`. Ekran witamin podaje źródło i nie nazywa niższej średniej niedoborem. |
 | Sklepy | [OpenStreetMap](https://www.openstreetmap.org/copyright) przez [Overpass API](https://overpass-api.de/) (2026-12-20) | ODbL 1.0, © autorzy OpenStreetMap | Nazwy, adresy, położenie i godziny supermarketów oraz sklepów osiedlowych w Polsce w `apps/api/data/shops-pl.json`, zbudowane skryptem `catalog:shops`. Ten plik też jest na ODbL 1.0. Aplikacja nie pyta OpenStreetMap o nic w czasie działania, a ekran sklepów podaje źródło i datę. |
-| Promocje | gazetki, które osoba ma i sama wybiera | prawa do gazetki ma sieć | Aplikacja nie pobiera ich ze stron sieci: nie znaleziono oficjalnego API, a regulaminy części sieci zabraniają kopiowania. Zapisujemy nazwę, cenę i daty, tylko dla osoby, która je dodała. Obrazu strony nie zapisujemy. |
+| Promocje | gazetki, które osoba ma i sama wybiera, oraz, gdy to włączy, gazetki ze stron sześciu sieci (adresy w `apps/api/src/leaflets/sources.ts`) | prawa do gazetki ma sieć | Zapisujemy nazwę, cenę, daty i adres gazetki, tylko dla osoby, która je dodała albo włączyła wczytywanie. Obrazu strony nie zapisujemy. To nie są oficjalne API, więc po zmianie strony sieć może przestać działać i ekran to powie. Pominięte: Kaufland (odrzuca programy), Carrefour (`robots.txt` wyklucza AI) i Lidl (regulamin zabrania kopiowania serwisu bez zgody). Regulamin Biedronki pozwala zapisywać treści na własny użytek osobisty; regulaminów Dino, Netto, Stokrotki, Aldi i POLOmarketu nie sprawdziliśmy do końca. |
 | Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |
 
 ## Konwencje
