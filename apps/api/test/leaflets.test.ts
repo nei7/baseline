@@ -2,12 +2,14 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { type LeafletChain, type Leaflets, type Offer, newId } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
+import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { config } from '../src/config'
 import { db } from '../src/db/client'
-import { assistantUsage, leafletSettings } from '../src/db/schema'
-import { loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
+import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema'
+import { cut, fitted } from '../src/leaflets/picture'
+import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
 import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites } from '../src/leaflets/sources'
 import { type Person, as, createPerson, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
@@ -100,8 +102,6 @@ describe('the sites of the chains', () => {
     expect(found[0]!.pages[2]).toBe(`${url}files/assets/common/page-html5-substrates/page0003_4.jpg`)
   })
 
-  it('are reported when nothing is found on them', async () => {
-    await expect(listed('Dino', { [DINO]: '<html>Nowa strona</html>' })).rejects.toThrow('no data')
   it('Lidl: without the catalogue, and without the pages that sell nothing or no groceries', async () => {
     const link = (slug: string) => `<a href="https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0?_ab=1" class="flyer"></a>`
     const image = (name: string) => `https://imgproxy.leaflets.schwarz/${name}/rs:fit:1200:1200:1/g:no/x.jpg`
@@ -124,6 +124,8 @@ describe('the sites of the chains', () => {
     ).toEqual([{ key: '01a289b8', title: 'Gazetka 21.12', url: `https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0`, validFrom: '2026-12-21', validTo: '2026-12-24', pages: ['a', 'e', 'f', 'g'].map(image) }])
   })
 
+  it('are reported when nothing is found on them', async () => {
+    await expect(listed('Dino', { [DINO]: '<html>Nowa strona</html>' })).rejects.toThrow('no data')
     await expect(listed('Stokrotka', { 'https://stokrotka.pl/oferta/gazetki-promocyjne/': '<html></html>' })).rejects.toThrow('no leaflets')
   })
 
@@ -135,13 +137,48 @@ describe('the sites of the chains', () => {
     await expect(fetchPage('Dino', 'http://marketdino.pl/')).rejects.toThrow('not a host')
     await expect(fetchPage('Dino', dinoPage('a'))).rejects.toThrow('not a host')
     await expect(fetchPage('Dino', dinoPage('b'))).rejects.toThrow('not a picture')
-    expect(await fetchPage('Dino', dinoPage('c'))).toEqual({ type: 'image/png', data: PICTURE.toString('base64') })
+    expect(await fetchPage('Dino', dinoPage('c'))).toEqual({ type: 'image/png', data: PICTURE.toString('base64'), size: { width: 1, height: 1 } })
     expect(site.asked).not.toContain(away)
   })
 
   it('give days without a year, and weeks', () => {
     expect([nearest(TODAY, '2', '1'), nearest('2027-01-02', '28', '12'), nearest(TODAY, '31', '2')]).toEqual(['2027-01-02', '2026-12-28', null])
     expect([dayOfWeek('2026', '52', 'mo'), dayOfWeek('2026', '01', 'th'), dayOfWeek('2027', '01', 'mo')]).toEqual(['2026-12-21', '2026-01-01', '2027-01-04'])
+  })
+})
+
+/** A white page with one red product on it. */
+const RED = { left: 100, top: 200, right: 300, bottom: 400 }
+const drawn = (width = 800, height = 1000) =>
+  sharp({ create: { width, height, channels: 3, background: 'white' } })
+    .composite([{ input: { create: { width: 200, height: 200, channels: 3, background: 'red' } }, left: RED.left, top: RED.top }])
+    .png()
+    .toBuffer()
+const colourAt = async (webp: Buffer, x: number, y: number) => [...(await sharp(webp).extract({ left: x, top: y, width: 1, height: 1 }).raw().toBuffer())].map((value) => Math.round(value / 255))
+
+describe('a picture of an offer', () => {
+  it('is the place the model named, with a little room around it', async () => {
+    const page = await fitted(await drawn(), 'image/png')
+    expect(page.size).toEqual({ width: 800, height: 1000 })
+    const webp = (await cut(page, RED))!
+    expect(await sharp(webp).metadata()).toMatchObject({ format: 'webp', width: 220, height: 220 })
+    expect([await colourAt(webp, 110, 110), await colourAt(webp, 2, 2)]).toEqual([[1, 0, 0], [1, 1, 1]])
+  })
+
+  it('is at most 480 pixels large, and never outside the page', async () => {
+    const page = await fitted(await drawn(), 'image/png')
+    expect(await sharp((await cut(page, { left: -50, top: 100, right: 5000, bottom: 5000 }))!).metadata()).toMatchObject({ width: 422, height: 480 })
+    for (const wrong of [{ ...RED, right: 90 }, { ...RED, bottom: 210 }, { left: 900, top: 0, right: 1200, bottom: 300 }, { ...RED, left: Number.NaN }]) expect(await cut(page, wrong)).toBeNull()
+  })
+
+  it('counts the same pixels as the model, which makes a page that is too large smaller', async () => {
+    const { type, size, data } = await fitted(await drawn(1786, 2467), 'image/png')
+    expect(type).toBe('image/jpeg')
+    expect(Math.ceil(size.width / 28) * Math.ceil(size.height / 28)).toBeLessThanOrEqual(4784)
+    expect(size.width / size.height).toBeCloseTo(1786 / 2467, 2)
+    expect(size.width).toBeGreaterThan(1550)
+    expect(await sharp(Buffer.from(data, 'base64')).metadata()).toMatchObject({ format: 'jpeg', ...size })
+    expect((await fitted(await drawn(400, 4000), 'image/png')).size.height).toBeLessThanOrEqual(2576)
   })
 })
 
@@ -192,7 +229,7 @@ describe('a round', () => {
     // The model gets the page and the date, and nothing about the person.
     const [image, words] = requests[0]!.messages[0]!.content as Block[]
     expect(image).toMatchObject({ source: { media_type: 'image/png', data: PICTURE.toString('base64') } })
-    expect(words).toEqual(text(`Today is ${TODAY}. List the offers on this page.`))
+    expect(words).toEqual(text(`Today is ${TODAY}. The page is 1 × 1 pixels. List the offers on this page.`))
     for (const secret of [person.id, person.email, person.name]) expect(JSON.stringify(requests)).not.toContain(secret)
 
     // Not yet, and then only the page that was added.
@@ -209,10 +246,53 @@ describe('a round', () => {
     await switchOn()
     await run()
     const [first, second] = await saved()
-    const { id, leafletUrl: _, createdAt: __, ...offer } = first!
+    const { id, leafletUrl: _, createdAt: __, hasPicture: ___, ...offer } = first!
     expect((await as(person).put('/api/v1/offers', { items: [{ id, offer: { ...offer, priceGr: 599 } }] })).status).toBe(200)
     await as(person).delete(`/api/v1/offers/${second!.id}`)
     expect(await saved()).toMatchObject([{ id, priceGr: 599, leafletUrl: null }])
+  })
+
+  it('keeps what an offer looks like, as long as there is an offer', async () => {
+    serve([{ ...WEEK, pages: ['p1'] }], { [dinoPage('p1')]: await drawn() })
+    replies = () => answer({ ...printed, box: RED }, { ...printed, name: 'Bez zdjęcia', box: null }, { ...printed, name: 'Nie tam', box: { ...RED, right: 0 } }, { ...printed, name: 'Skończona', validTo: '2026-12-18', box: RED })
+    await switchOn()
+    await run()
+    const system = JSON.stringify(requests[0]!.system)
+    expect(system).toContain('in pixels from the top left corner')
+
+    const offers = await saved()
+    expect(Object.fromEntries(offers.map(({ name, hasPicture }) => [name, hasPicture]))).toEqual({ [printed.name]: true, 'Bez zdjęcia': false, 'Nie tam': false })
+    const shown = offers.find(({ hasPicture }) => hasPicture)!
+    const look = (id: string) => as(person).get(`/api/v1/offers/${id}/picture`)
+    const response = await look(shown.id)
+    expect([response.status, response.headers.get('content-type'), response.headers.get('cache-control')]).toEqual([200, 'image/webp', 'private, max-age=604800, immutable'])
+    expect(await colourAt(Buffer.from(await response.arrayBuffer()), 110, 110)).toEqual([1, 0, 0])
+    expect((await look(offers.find(({ name }) => name === 'Bez zdjęcia')!.id)).status).toBe(404)
+
+    // Corrected by the person it is the same product, and looks the same. It belongs to the shop, so it is not in the copy of their data.
+    const { id, leafletUrl: _, createdAt: __, hasPicture: ___, ...offer } = shown
+    expect(await (await as(person).put('/api/v1/offers', { items: [{ id, offer: { ...offer, priceGr: 599 } }] })).json()).toMatchObject({ items: [{ id, hasPicture: true, leafletUrl: null }] })
+    expect(((await (await as(person).get('/api/v1/me/export')).json()) as { tables: object }).tables).not.toHaveProperty('offer_pictures')
+
+    const left = () => db.$count(offerPictures, eq(offerPictures.userId, person.id))
+    await forgetPictures(new Date('2026-12-23T12:00:00Z'))
+    expect(await left()).toBe(1)
+    await as(person).delete(`/api/v1/offers/${id}`)
+    expect((await look(id)).status).toBe(404)
+    await forgetPictures(new Date('2026-12-23T12:00:00Z'))
+    expect(await left()).toBe(0)
+  })
+
+  it('forgets the pictures of offers that are over', async () => {
+    serve([{ ...WEEK, pages: ['p1'] }], { [dinoPage('p1')]: await drawn() })
+    replies = () => answer({ ...printed, box: RED })
+    await switchOn()
+    await run()
+    const left = () => db.$count(offerPictures, eq(offerPictures.userId, person.id))
+    await forgetPictures(new Date('2026-12-23T23:00:00Z'))
+    expect(await left()).toBe(1)
+    await forgetPictures(new Date('2026-12-24T01:00:00Z'))
+    expect(await left()).toBe(0)
   })
 
   it('takes the days from the page, and leaves out an offer whose end nobody knows', async () => {

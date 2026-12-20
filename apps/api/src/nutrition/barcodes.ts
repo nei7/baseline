@@ -1,7 +1,8 @@
 /** The product behind a barcode. */
 import { type BarcodeLookup, barcodeOf } from '@baseline/shared'
 import { ApiError } from '../http/errors'
-import { askOpenFoodFacts } from './open-food-facts'
+import { askOpenFoodFacts, fetchProductPicture } from './open-food-facts'
+import { pictureAddress, productOf } from './product-catalog'
 import { getFoodByBarcode } from './service'
 
 /**
@@ -15,4 +16,13 @@ export async function lookUpBarcode(userId: string, digits: string): Promise<Bar
   if (food) return { barcode, outcome: 'own', food, product: null }
   const answer = await askOpenFoodFacts(barcode)
   return { barcode, outcome: answer.outcome, food: null, product: answer.outcome === 'found' ? answer.product : null }
+}
+
+/** Only of a product in the copy this server has, so that nobody can have it ask for anything else. */
+export async function pictureOfProduct(barcode: string): Promise<Uint8Array<ArrayBuffer>> {
+  const product = productOf(barcode)
+  if (!product) throw new ApiError(404, 'not_found', 'No product with this barcode.')
+  const picture = await fetchProductPicture(pictureAddress(barcode, product[12], 200))
+  if (!picture) throw new ApiError(503, 'unavailable', 'Open Food Facts did not answer.')
+  return picture
 }

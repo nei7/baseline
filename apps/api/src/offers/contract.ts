@@ -1,5 +1,5 @@
 /** Routes of the offers. No logic here. */
-import { IdSchema, LeafletPageInputSchema, LeafletPageSchema, LocalDateSchema, OfferListSchema, OffersInputSchema } from '@baseline/shared'
+import { IdSchema, LeafletPageInputSchema, LeafletPageSchema, LocalDateSchema, OfferListSchema, OffersInputSchema, SimilarProductListSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -33,6 +33,26 @@ export const listOffersRoute = createRoute({
   summary: 'The offers that hold on a day or begin later',
   request: { query: z.object({ date: LocalDateSchema }) },
   responses: { 200: json(OfferListSchema, 'The offers, by shop'), ...sessionProblems }
+})
+
+export const offerPictureRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/offers/{id}/picture',
+  operationId: 'getOfferPicture',
+  summary: 'What an offer looks like: the place on the page of the leaflet where it stood',
+  request: { params: z.object({ id: IdSchema }) },
+  responses: { 200: { description: 'At most 480 pixels on a side', content: { 'image/webp': { schema: z.string().meta({ format: 'binary' }) } } }, 404: problem('There is no such offer, or it has no picture'), ...sessionProblems }
+})
+
+export const similarProductsRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/offers/{id}/products',
+  operationId: 'listSimilarProducts',
+  summary: 'Products an offer may be about, from Open Food Facts, found by the name',
+  request: { params: z.object({ id: IdSchema }) },
+  responses: { 200: json(SimilarProductListSchema, 'A few at most, or none'), 404: problem('No offer with this id'), ...sessionProblems }
 })
 
 export const putOffersRoute = createRoute({

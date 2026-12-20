@@ -55,6 +55,7 @@ import {
   putFoodRoute,
   putNutritionTargetsRoute,
   lookUpBarcodeRoute,
+  productPictureRoute,
   searchFoodsRoute
 } from './nutrition/contract'
 import {
@@ -73,12 +74,13 @@ import {
   putFoodHandler,
   putNutritionTargetsHandler,
   lookUpBarcodeHandler,
+  productPictureHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
 import { getLeafletsRoute, putLeafletsRoute } from './leaflets/contract'
 import { getLeafletsHandler, putLeafletsHandler } from './leaflets/handlers'
-import { deleteOfferRoute, listOffersRoute, putOffersRoute, readLeafletRoute } from './offers/contract'
-import { deleteOfferHandler, listOffersHandler, putOffersHandler, readLeafletHandler } from './offers/handlers'
+import { deleteOfferRoute, listOffersRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './offers/contract'
+import { deleteOfferHandler, listOffersHandler, offerPictureHandler, putOffersHandler, readLeafletHandler, similarProductsHandler } from './offers/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
@@ -206,6 +208,7 @@ export const endpoints: Endpoint[] = [
   endpoint(deleteJournalEntryRoute, deleteJournalEntryHandler),
   endpoint(searchFoodsRoute, searchFoodsHandler),
   endpoint(lookUpBarcodeRoute, lookUpBarcodeHandler),
+  endpoint(productPictureRoute, productPictureHandler),
   endpoint(getFoodRoute, getFoodHandler),
   endpoint(putFoodRoute, putFoodHandler),
   endpoint(deleteFoodRoute, deleteFoodHandler),
@@ -234,6 +237,8 @@ export const endpoints: Endpoint[] = [
 
   endpoint(readLeafletRoute, readLeafletHandler),
   endpoint(listOffersRoute, listOffersHandler),
+  endpoint(offerPictureRoute, offerPictureHandler),
+  endpoint(similarProductsRoute, similarProductsHandler),
   endpoint(putOffersRoute, putOffersHandler),
   endpoint(deleteOfferRoute, deleteOfferHandler),
   endpoint(getLeafletsRoute, getLeafletsHandler),

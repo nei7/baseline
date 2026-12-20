@@ -13,6 +13,7 @@ import { Readable } from 'node:stream'
 import { type LeafletChain, type LocalDate, addDays, isLocalDate, localDateAt } from '@baseline/shared'
 import { config } from '../config'
 import type { PageImage } from '../offers/leaflet'
+import { fitted } from './picture'
 
 export interface Leaflet {
   /** The same for as long as the leaflet is the same. */
@@ -100,11 +101,11 @@ function typeOf(picture: Buffer): PageImage['type'] | null {
   return picture.toString('latin1', 0, 4) === 'RIFF' && picture.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null
 }
 
-export async function fetchPage(chain: LeafletChain, url: string): Promise<PageImage> {
+export async function fetchPage(chain: LeafletChain, url: string): Promise<Required<PageImage>> {
   const picture = await ask(url, SOURCES[chain].hosts, LARGEST_PICTURE)
   const type = typeOf(picture)
   if (!type) throw new Error(`a page of ${chain} is not a picture`)
-  return { type, data: picture.toString('base64') }
+  return fitted(picture, type)
 }
 
 // ---- reading what they answer -----------------------------------------------------------------

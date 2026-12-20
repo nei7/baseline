@@ -50,12 +50,47 @@ export const OfferSchema = z
     validTo: LocalDateSchema,
     /** The leaflet the server read it from on its own, which nobody has checked. null once the person saved it. */
     leafletUrl: z.string().nullable(),
+    /** The place on the page of the leaflet where it stood: GET /offers/{id}/picture. */
+    hasPicture: z.boolean(),
     createdAt: InstantSchema
   })
   .meta({ id: 'Offer' })
 export type Offer = z.infer<typeof OfferSchema>
 
 export const OfferListSchema = z.object({ items: z.array(OfferSchema) }).meta({ id: 'OfferList' })
+
+/** A product Open Food Facts knows, with what 100 g of it has. Volunteers type it in: it is to be compared with the label. */
+export const SimilarProductSchema = z
+  .object({
+    /** Its picture: GET /products/{barcode}/picture. */
+    barcode: z.string(),
+    name: z.string(),
+    brand: z.string().nullable(),
+    /** As printed: "200 g". */
+    quantity: z.string().nullable(),
+    kcal: z.number(),
+    proteinG: z.number(),
+    fatG: z.number(),
+    carbsG: z.number(),
+    fiberG: z.number().nullable(),
+    sugarsG: z.number().nullable(),
+    satFatG: z.number().nullable(),
+    saltG: z.number().nullable(),
+    /** The person's own product with this barcode. */
+    foodId: IdSchema.nullable()
+  })
+  .meta({ id: 'SimilarProduct' })
+export type SimilarProduct = z.infer<typeof SimilarProductSchema>
+
+export const SimilarProductListSchema = z
+  .object({
+    /** The most alike first. They are found by the name, so none of them has to be the one on offer. */
+    items: z.array(SimilarProductSchema),
+    /** The day of the copy of Open Food Facts they come from. */
+    asOf: LocalDateSchema
+  })
+  .meta({ id: 'SimilarProductList' })
+export type SimilarProductList = z.infer<typeof SimilarProductListSchema>
 
 // ---- a page of a leaflet ----------------------------------------------------------------------
 

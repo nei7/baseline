@@ -9,9 +9,11 @@
  */
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import sharp from 'sharp'
 import { startCluster } from '../test/setup/cluster'
-import { DINO, PICTURE, dinoList, dinoPage, leafletSites } from '../test/setup/leaflets'
+import { DINO, dinoList, dinoPage, leafletSites } from '../test/setup/leaflets'
 import { KEFIR, KEFIR_CODE, openFoodFacts } from '../test/setup/open-food-facts'
+import { PRODUCTS } from '../test/setup/products'
 import { SHOPS } from '../test/setup/shops'
 import { startClaude } from './e2e-claude'
 
@@ -67,9 +69,17 @@ replaceSender(async () => 'sent')
 const { replaceMailer } = await import('../src/reminders/mail')
 replaceMailer(async () => undefined)
 
-// One product has a barcode; the real Open Food Facts is never asked.
+const drawn = (width: number, height: number, shapes: string) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#fff"/>${shapes}</svg>`))
+
+// One product has a barcode, and all have the same picture; the real Open Food Facts is never asked.
 const { replaceOpenFoodFacts } = await import('../src/nutrition/open-food-facts')
-replaceOpenFoodFacts({ contact: 'stand-in', fetch: openFoodFacts({ [KEFIR_CODE]: KEFIR }).fetch })
+const { fetch: lookUp } = openFoodFacts({ [KEFIR_CODE]: KEFIR })
+const photo = new Uint8Array(await drawn(200, 200, '<rect x="50" y="20" width="100" height="160" rx="12" fill="#3b82c4"/><rect x="62" y="70" width="76" height="50" fill="#fff"/>').jpeg().toBuffer())
+replaceOpenFoodFacts({ contact: 'stand-in', fetch: async (url, init) => (String(url).startsWith('https://images.openfoodfacts.org/') ? new Response(photo) : lookUp(url, init)) })
+
+// A few made-up products instead of all that are sold in Poland.
+const { replaceProductCatalog } = await import('../src/nutrition/product-catalog')
+replaceProductCatalog(PRODUCTS)
 
 // A few made-up shops at one corner instead of those of the whole country.
 const { replaceShopCatalog } = await import('../src/shops/catalog')
@@ -78,7 +88,9 @@ replaceShopCatalog(SHOPS)
 // One chain has a leaflet of two pages; no site of a shop is ever asked.
 const { replaceLeafletSites } = await import('../src/leaflets/sources')
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
-replaceLeafletSites(leafletSites({ [DINO]: dinoList({ id: 1, name: 'Gazetka testowa', from: inDays(-2), to: inDays(5), pages: ['p1', 'p2'] }), [dinoPage('p1')]: PICTURE, [dinoPage('p2')]: PICTURE }))
+// A tub of cheese with its price, at the place the stand-in for the model names (BOX in e2e-claude.ts), and another offer next to it.
+const page = await drawn(900, 1200, '<rect width="900" height="110" fill="#f2c230"/><rect x="150" y="190" width="260" height="200" rx="24" fill="#dbe9f7" stroke="#3b82c4" stroke-width="10"/><rect x="190" y="250" width="180" height="70" fill="#3b82c4"/><rect x="110" y="420" width="200" height="110" fill="#c62f2f"/><circle cx="680" cy="300" r="110" fill="#e08a2e"/><rect x="560" y="440" width="200" height="90" fill="#c62f2f"/>').png().toBuffer()
+replaceLeafletSites(leafletSites({ [DINO]: dinoList({ id: 1, name: 'Gazetka testowa', from: inDays(-2), to: inDays(5), pages: ['p1', 'p2'] }), [dinoPage('p1')]: page, [dinoPage('p2')]: page }))
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()

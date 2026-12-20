@@ -30,9 +30,11 @@ let cutOff = false
 
 /** On the pages of the leaflet the server loads by itself, which the stand-ins of the shops send as PNG. */
 let loaded = 0
+/** Where the cheese is on the page drawn in e2e-server.ts. */
+const BOX = { left: 95, top: 175, right: 430, bottom: 545 }
 const loadedPage = (): Reply => {
   loaded++
-  return { content: [text(JSON.stringify({ offers: [{ name: `Twaróg półtłusty strona ${loaded}`, product: 'twaróg', category: 'dairy_eggs', amount: 250, unit: 'g', priceGr: 399, regularPriceGr: null, condition: null, validFrom: null, validTo: null }] }))] }
+  return { content: [text(JSON.stringify({ offers: [{ name: `Twaróg półtłusty strona ${loaded}`, product: 'twaróg', category: 'dairy_eggs', amount: 250, unit: 'g', priceGr: 399, regularPriceGr: null, condition: null, validFrom: null, validTo: null, box: BOX }] }))] }
 }
 
 /** The width and height of a JPEG stand in its frame header, after the blocks before it. */

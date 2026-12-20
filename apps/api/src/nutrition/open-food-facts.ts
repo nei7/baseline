@@ -1,6 +1,7 @@
 /**
  * Open Food Facts, the open database of products volunteers type in from labels. The server asks
- * it, never the phone: what leaves is a barcode and the address of whoever runs this server.
+ * it, never the phone or the browser: what leaves is a barcode and the address of whoever runs
+ * this server.
  */
 import type { BarcodeProduct } from '@baseline/shared'
 import { config } from '../config'
@@ -67,6 +68,23 @@ export function toProduct(answer: unknown): BarcodeProduct | null {
   // A page somebody opened and left empty helps nobody.
   const { servingG, brand, ...rest } = found
   return Object.values(rest).some((value) => value !== null) ? found : null
+}
+
+const LARGEST_PICTURE = 500_000
+
+/** A picture of a product, for the browser, which connects to nobody but this server. They are plain files and, unlike the lookups, need no address to write to. */
+export async function fetchProductPicture(address: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const { contact, fetch: send } = connection
+  try {
+    const response = await send(address, { headers: { 'User-Agent': `Baseline/${config.version}${contact ? ` (${contact})` : ''}` }, redirect: 'error', signal: AbortSignal.timeout(PATIENCE_MS) })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const picture = new Uint8Array(await response.arrayBuffer())
+    if (picture[0] !== 0xff || picture[1] !== 0xd8 || picture.length > LARGEST_PICTURE) throw new Error('that is not a small JPEG')
+    return picture
+  } catch (error) {
+    console.warn(`Open Food Facts sent no picture: ${error instanceof Error ? error.message : String(error)}`)
+    return null
+  }
 }
 
 /** @param barcode 8 or 13 digits, already checked: it becomes a part of the address. */

@@ -18,6 +18,7 @@
     "user:create": "tsx --env-file-if-exists=../../.env scripts/create-user.ts",
     "catalog:exercises": "tsx scripts/build-exercise-catalog.ts",
     "catalog:shops": "tsx scripts/build-shop-catalog.ts",
+    "catalog:products": "tsx scripts/build-product-catalog.ts",
     "catalog:foods": "tsx --max-old-space-size=6000 scripts/build-food-catalog.ts",
     "e2e:server": "tsx scripts/e2e-server.ts"
   },
@@ -32,6 +33,7 @@
     "hono": "^4.13.27",
     "nodemailer": "^10.6.8",
     "pg": "^8.23.1",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.16",
     "web-push": "^4.0.0",
     "zod": "^4.6.7"

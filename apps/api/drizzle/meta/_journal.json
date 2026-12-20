@@ -134,6 +134,13 @@
       "when": 1797788831470,
       "tag": "0018_leaflets",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797790762230,
+      "tag": "0019_offer_pictures",
+      "breakpoints": true
     }
   ]
 }

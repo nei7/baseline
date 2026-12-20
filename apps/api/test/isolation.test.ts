@@ -7,11 +7,13 @@ import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { db } from '../src/db/client'
-import { leafletSettings, leaflets } from '../src/db/schema'
+import { leafletSettings, leaflets, offerPictures } from '../src/db/schema'
+import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
+import { PRODUCTS } from './setup/products'
 import { SHOPS } from './setup/shops'
 
 describe('profiles and progress', () => {
@@ -358,6 +360,7 @@ describe('shops and offers', () => {
     const a = await createPerson('A')
     const b = await createPerson('B')
     replaceShopCatalog(SHOPS)
+    replaceProductCatalog(PRODUCTS)
     try {
       const [shopId, offerId] = [newId(), newId()]
       const offer = { chain: 'Lidl', name: 'Promocja tylko A', product: 'masło', category: null, amount: null, unit: null, priceGr: 499, regularPriceGr: null, condition: null, validFrom: DAY, validTo: DAY }
@@ -368,6 +371,8 @@ describe('shops and offers', () => {
       expect(await (await as(b).get(`/api/v1/offers?date=${DAY}`)).json()).toEqual({ items: [] })
 
       // B cannot change either or take over an id, also not next to an offer of their own; removing does nothing.
+      await db.insert(offerPictures).values({ offerId, userId: a.id, webp: Buffer.from('picture') })
+      for (const [person, status] of [[a, 200], [b, 404]] as const) for (const part of ['picture', 'products']) expect((await as(person).get(`/api/v1/offers/${offerId}/${part}`)).status).toBe(status)
       expect((await as(b).put(`/api/v1/shops/${shopId}`, { sourceId: 'way/2' })).status).toBe(404)
       expect((await as(b).put('/api/v1/offers', { items: [{ id: newId(), offer }, { id: offerId, offer: { ...offer, name: 'Przejęta' } }] })).status).toBe(404)
       expect(await (await as(b).get(`/api/v1/offers?date=${DAY}`)).json()).toEqual({ items: [] })
@@ -387,6 +392,7 @@ describe('shops and offers', () => {
       expect(await (await as(a).get(`/api/v1/offers?date=${DAY}`)).json()).toMatchObject({ items: [{ id: offerId, name: 'Promocja tylko A' }] })
     } finally {
       replaceShopCatalog(null)
+      replaceProductCatalog(null)
     }
   })
 })

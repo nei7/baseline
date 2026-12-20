@@ -1,5 +1,5 @@
 /** The shops a person goes to, the offers they noted down, and the leaflets the server loads for them. */
-import { boolean, date, doublePrecision, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, customType, date, doublePrecision, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import type { FoodCategory, LeafletChain, LeafletProblem, OfferUnit } from '@baseline/shared'
 import { users } from './auth'
@@ -60,6 +60,22 @@ export const offers = pgTable(
     updatedAt: updatedAt()
   },
   (table) => [index().on(table.userId, table.validTo)]
+)
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' })
+
+/** What an offer looks like: the place on the page of a leaflet where it stood, as a small WebP. Kept as long as the offer holds. */
+export const offerPictures = pgTable(
+  'offer_pictures',
+  {
+    offerId: uuid()
+      .primaryKey()
+      .references(() => offers.id, { onDelete: 'cascade' }),
+    userId: owner(),
+    webp: bytes().notNull(),
+    createdAt: createdAt()
+  },
+  (table) => [index().on(table.userId)]
 )
 
 /** Whether the server loads leaflets for a person, whose, and how often. */

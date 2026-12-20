@@ -3,17 +3,18 @@
  * person chose, has the model read their pages, and saves the offers for that person. They are
  * marked as not checked by anybody. Off until it is switched on, because it costs.
  */
-import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, type OfferDraft, addDays, localDateAt } from '@baseline/shared'
-import { and, asc, count, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
+import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, localDateAt } from '@baseline/shared'
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { hasClaude } from '../assistant/claude'
 import { spentThisMonth } from '../assistant/usage'
 import { config } from '../config'
 import { derivedId } from '../db/catalog-id'
 import { db } from '../db/client'
-import { leafletSettings, leaflets, offers, userProfiles } from '../db/schema'
+import { leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { readPage } from '../offers/leaflet'
+import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
+import { cut } from './picture'
 import { type Leaflet, fetchPage, leafletsOf } from './sources'
 
 const EVERY_DAYS = 2
@@ -118,22 +119,33 @@ async function usualEnd(userId: string, { url, chain }: Begun): Promise<LocalDat
 }
 
 /** Saves what stood on a page together with the note that it was read. An offer whose end nobody knows is left out: it would stay forever. */
-async function keep(userId: string, leaflet: Begun, page: string, drafts: OfferDraft[] | null, today: LocalDate): Promise<void> {
+async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate): Promise<void> {
   const key = keyOf(page)
+  const idOf = (index: number) => derivedId(`leaflet-offer:${userId}:${key}:${index}`)
   const near = (date: LocalDate | null) => (date !== null && date >= addDays(today, -FARTHEST_DAYS) && date <= addDays(today, FARTHEST_DAYS) ? date : null)
-  const end = leaflet.validTo ?? (drafts?.some((draft) => near(draft.validTo) === null) ? await usualEnd(userId, leaflet) : null)
-  const rows = (drafts ?? []).flatMap(({ validFrom: from, validTo: to, ...draft }, index) => {
+  const end = leaflet.validTo ?? (read?.some(({ draft }) => near(draft.validTo) === null) ? await usualEnd(userId, leaflet) : null)
+  const pictures = new Map<string, Buffer>()
+  const rows = (read ?? []).flatMap(({ draft: { validFrom: from, validTo: to, ...draft } }, index) => {
     const validTo = near(to) ?? end
     const validFrom = near(from) ?? leaflet.validFrom ?? today
     if (validTo === null || validTo < today || validFrom > validTo || (draft.priceGr === null && draft.condition === null)) return []
-    return [{ id: derivedId(`leaflet-offer:${userId}:${key}:${index}`), userId, chain: leaflet.chain, ...draft, validFrom, validTo, leafletUrl: leaflet.url }]
+    return [{ id: idOf(index), userId, chain: leaflet.chain, ...draft, validFrom, validTo, leafletUrl: leaflet.url }]
   })
+  const kept = new Set(rows.map(({ id }) => id))
+  for (const [index, { box }] of (read ?? []).entries()) {
+    if (box === null || !kept.has(idOf(index))) continue
+    // An offer without its picture is still an offer.
+    const webp = await cut(image, box).catch(() => null)
+    if (webp) pictures.set(idOf(index), webp)
+  }
   await db.transaction(async (tx) => {
     // One the person has changed or removed stays as they left it.
     const saved = rows.length > 0 ? await tx.insert(offers).values(rows).onConflictDoNothing().returning({ id: offers.id }) : []
+    const shown = saved.flatMap(({ id }) => (pictures.has(id) ? [{ offerId: id, userId, webp: pictures.get(id)! }] : []))
+    if (shown.length > 0) await tx.insert(offerPictures).values(shown)
     await tx
       .update(leaflets)
-      .set({ pagesDone: sql`array_append(${leaflets.pagesDone}, ${key})`, offers: sql`${leaflets.offers} + ${saved.length}`, pagesFailed: sql`${leaflets.pagesFailed} + ${drafts === null ? 1 : 0}` })
+      .set({ pagesDone: sql`array_append(${leaflets.pagesDone}, ${key})`, offers: sql`${leaflets.offers} + ${saved.length}`, pagesFailed: sql`${leaflets.pagesFailed} + ${read === null ? 1 : 0}` })
       .where(and(eq(leaflets.id, leaflet.id), eq(leaflets.userId, userId)))
   })
   leaflet.done.add(key)
@@ -169,21 +181,21 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     const now = clock()
     if (!(await renew(userId, now))) return end(null)
     if ((await spentThisMonth(userId, now, 'leaflets_auto')) >= config.assistant.leafletsBudgetUsd * 1_000_000) return end('budget')
-    let image
+    let image: Required<PageImage>
     try {
       image = await fetchPage(leaflet.chain, page)
     } catch (error) {
       lost(leaflet.chain, error)
       continue
     }
-    let drafts: OfferDraft[] | null
+    let read: ReadOffer[] | null
     try {
-      drafts = await readPage(userId, image, today, { model: config.assistant.leafletsModel, feature: 'leaflets_auto', now })
+      read = await readPage(userId, image, today, { model: config.assistant.leafletsModel, feature: 'leaflets_auto', now })
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       return end(error.code === 'budget_exceeded' ? 'budget' : 'model')
     }
-    await keep(userId, leaflet, page, drafts, today)
+    await keep(userId, leaflet, page, image, read, today)
   }
   return end(null)
 }
@@ -224,6 +236,13 @@ export async function loadDueLeaflets(clock: () => Date = () => new Date()): Pro
   return rounds
 }
 
+/** Pictures of offers that are over, or that the person removed, are of no use to anybody. Two days are left for the time zones. */
+export async function forgetPictures(now: Date = new Date()): Promise<void> {
+  const over = addDays(localDateAt(now, 'UTC'), -2)
+  const gone = db.select({ id: offers.id }).from(offers).where(or(lte(offers.validTo, over), isNotNull(offers.deletedAt)))
+  await db.delete(offerPictures).where(inArray(offerPictures.offerId, gone))
+}
+
 let look: (() => void) | null = null
 
 /** Looks right away instead of within a minute. Does nothing where the server does not look at all, as in tests. */
@@ -233,10 +252,18 @@ export const wakeLeaflets = (): void => look?.()
 export function startLeaflets(): () => void {
   if (!hasClaude()) return () => undefined
   let busy = false
+  let cleanedOn = ''
+  const clean = async () => {
+    const today = localDateAt(new Date(), 'UTC')
+    if (cleanedOn === today) return
+    await forgetPictures()
+    cleanedOn = today
+  }
   look = () => {
     if (busy) return
     busy = true
-    void loadDueLeaflets()
+    void clean()
+      .then(() => loadDueLeaflets())
       .catch((error: unknown) => console.error('[leaflets] looking failed', error))
       .finally(() => {
         busy = false

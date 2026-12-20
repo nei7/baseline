@@ -53,13 +53,19 @@ interface Words {
   all: Set<string>
 }
 
-function wordsOf(name: string): Words | null {
-  const words = normaliseText(name)
+const stemsIn = (name: string): string[] =>
+  normaliseText(name)
     .replace(/\([^)]*\)/g, ' ')
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length >= 3 && !/\d/.test(word))
     .map(stem)
     .filter((word) => !IDLE.has(word))
+
+/** The words of a name that tell products apart, without their endings. */
+export const nameStems = (name: string): Set<string> => new Set(stemsIn(name))
+
+function wordsOf(name: string): Words | null {
+  const words = stemsIn(name)
   // "Filet z piersi kurczaka" is the breast.
   if (words.length > 1 && words[0] === 'filet') words.shift()
   const head = words[0]

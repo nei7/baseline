@@ -1,24 +1,45 @@
 /** Offers a person noted down. Which of them fit the shopping list is worked out by the app, also in a shop without a signal. */
 import type { LocalDate, Offer, OffersInput } from '@baseline/shared'
-import { and, asc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { offers } from '../db/schema'
+import { offerPictures, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
 
 type Row = typeof offers.$inferSelect
 
-const toOffer = ({ userId: _, deletedAt: __, updatedAt: ___, createdAt, ...offer }: Row): Offer => ({ ...offer, createdAt: createdAt.toISOString() })
+const toOffer = ({ userId: _, deletedAt: __, updatedAt: ___, createdAt, ...offer }: Row, hasPicture: boolean): Offer => ({ ...offer, hasPicture, createdAt: createdAt.toISOString() })
 
 const own = (userId: string) => and(eq(offers.userId, userId), isNull(offers.deletedAt))
 
 /** Those that still hold on the given day, and those that begin later. */
 export async function listOffers(userId: string, date: LocalDate): Promise<Offer[]> {
   const rows = await db
-    .select()
+    .select({ offer: getTableColumns(offers), hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
     .from(offers)
+    .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
     .where(and(own(userId), gte(offers.validTo, date)))
     .orderBy(asc(offers.chain), asc(offers.validTo), asc(offers.createdAt), asc(offers.id))
-  return rows.map(toOffer)
+  return rows.map(({ offer, hasPicture }) => toOffer(offer, hasPicture))
+}
+
+export async function offerOf(userId: string, id: string): Promise<Row> {
+  const [row] = await db
+    .select()
+    .from(offers)
+    .where(and(own(userId), eq(offers.id, id)))
+  if (!row) throw new ApiError(404, 'not_found', 'No offer with this id.')
+  return row
+}
+
+/** What an offer looks like in its leaflet, as a WebP. */
+export async function pictureOf(userId: string, id: string): Promise<Buffer> {
+  const [row] = await db
+    .select({ webp: offerPictures.webp })
+    .from(offerPictures)
+    .innerJoin(offers, eq(offers.id, offerPictures.offerId))
+    .where(and(own(userId), eq(offers.id, id)))
+  if (!row) throw new ApiError(404, 'not_found', 'This offer has no picture.')
+  return row.webp
 }
 
 const incoming = (column: string) => sql.raw(`excluded.${column}`)
@@ -57,7 +78,8 @@ export async function saveOffers(userId: string, { items }: OffersInput): Promis
       throw new ApiError(409, 'conflict', 'This offer was removed.')
     }
     const byId = new Map(rows.map((row) => [row.id, row]))
-    return ids.map((id) => toOffer(byId.get(id)!))
+    const pictures = new Set((await tx.select({ id: offerPictures.offerId }).from(offerPictures).where(inArray(offerPictures.offerId, ids))).map(({ id }) => id))
+    return ids.map((id) => toOffer(byId.get(id)!, pictures.has(id)))
   })
 }
 
