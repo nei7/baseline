@@ -10,6 +10,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { startCluster } from '../test/setup/cluster'
+import { DINO, PICTURE, dinoList, dinoPage, leafletSites } from '../test/setup/leaflets'
 import { KEFIR, KEFIR_CODE, openFoodFacts } from '../test/setup/open-food-facts'
 import { SHOPS } from '../test/setup/shops'
 import { startClaude } from './e2e-claude'
@@ -50,7 +51,9 @@ Object.assign(process.env, {
   AI_MODEL_CHAT: '',
   AI_MODEL_SUMMARY: '',
   AI_MODEL_LEAFLET: '',
+  AI_MODEL_LEAFLETS_AUTO: '',
   AI_MONTHLY_BUDGET_USD: '',
+  AI_MONTHLY_BUDGET_LEAFLETS_USD: '',
   OPENFOODFACTS_CONTACT: '',
   PUSH_PUBLIC_KEY: '',
   PUSH_PRIVATE_KEY: '',
@@ -71,6 +74,11 @@ replaceOpenFoodFacts({ contact: 'stand-in', fetch: openFoodFacts({ [KEFIR_CODE]:
 // A few made-up shops at one corner instead of those of the whole country.
 const { replaceShopCatalog } = await import('../src/shops/catalog')
 replaceShopCatalog(SHOPS)
+
+// One chain has a leaflet of two pages; no site of a shop is ever asked.
+const { replaceLeafletSites } = await import('../src/leaflets/sources')
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+replaceLeafletSites(leafletSites({ [DINO]: dinoList({ id: 1, name: 'Gazetka testowa', from: inDays(-2), to: inDays(5), pages: ['p1', 'p2'] }), [dinoPage('p1')]: PICTURE, [dinoPage('p2')]: PICTURE }))
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()

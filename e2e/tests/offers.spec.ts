@@ -1,7 +1,8 @@
 /**
  * Shops and their offers: shops found around a typed place and around the person, a leaflet read
- * page by page and checked before it is saved, and its offers on the shopping list, in recipes and
- * without a connection. Runs after nutrition.spec.ts, as the account first-day.spec.ts set up.
+ * page by page and checked before it is saved, its offers on the shopping list, in recipes and
+ * without a connection, and leaflets the server loads by itself. Runs after nutrition.spec.ts, as
+ * the account first-day.spec.ts set up.
  */
 import { type Page, confirmed, expect, test } from './fixtures'
 
@@ -233,4 +234,50 @@ test('recipes say what is on offer, and can be narrowed down to those', async ({
   await page.screenshot({ path: 'test-results/screens/recipe-offers.png', fullPage: true })
   await page.getByRole('button', { name: 'Do listy zakupów' }).click()
   await expect(page.getByRole('dialog').getByText('Marchew polska luz')).toBeVisible()
+})
+
+test('the server loads leaflets by itself once it is told to', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/nutrition/offers')
+  await page.getByRole('link', { name: 'Wczytuj same' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Wczytuj same' })).toBeVisible()
+  // It says where the pages go, what it may cost, and that nobody checks them, before it is switched on.
+  await expect(page.getByText('Strony gazetek trafiają do firmy Anthropic')).toBeVisible()
+  await expect(page.getByText('idzie najwyżej 5,00 USD miesięcznie')).toBeVisible()
+  await expect(page.getByText('Nikt nie sprawdza tych promocji przed zapisem')).toBeVisible()
+
+  await page.getByRole('switch', { name: 'Wczytuj gazetki w tle' }).click()
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page.getByText('Wybierz co najmniej jeden sklep.')).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Dino' }).click()
+  await page.getByRole('checkbox', { name: 'Netto' }).click()
+  await expect(page.getByLabel('Jak często')).toHaveText('Co 2 dni')
+  await page.getByLabel('Jak często').click()
+  await page.getByRole('option', { name: 'Co 3 dni' }).click()
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+
+  // One chain answers; the site of the other one has changed, and the screen says so.
+  const state = page.getByRole('region', { name: 'Co się wczytało' })
+  await expect(state.getByText('2 promocje · 2 z 2 stron')).toBeVisible({ timeout: 20_000 })
+  await expect(state.getByText('Nie udało się pobrać gazetek: Netto.')).toBeVisible()
+  await expect(state.getByRole('status')).toHaveText(/^Ostatnio: \S+, \d\d:\d\d\. Następnym razem: \S+, \d\d:\d\d\.$/)
+  await page.screenshot({ path: 'test-results/screens/leaflets-auto.png', fullPage: true })
+
+  await page.getByRole('link', { name: 'Promocje' }).click()
+  await expect(page.getByRole('link', { name: 'Wczytują się co 3 dni' })).toBeVisible()
+  const dino = page.getByRole('region', { name: 'Dino', exact: true })
+  await expect(dino.getByRole('listitem')).toHaveCount(2)
+  await expect(dino.getByText('Odczytana przez AI, niesprawdzona.')).toHaveCount(2)
+  await expect(dino.getByRole('link', { name: 'Zobacz gazetkę' }).first()).toHaveAttribute('href', 'https://marketdino.pl/gazetki/lista/standard')
+  await page.screenshot({ path: 'test-results/screens/offers-unchecked.png', fullPage: true })
+
+  // Saved by the person, it is checked.
+  await dino.getByRole('button', { name: 'Popraw: Twaróg półtłusty strona 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Zapisz' }).click()
+  await expect(dino.getByText('Odczytana przez AI, niesprawdzona.')).toHaveCount(1)
+
+  await page.getByRole('link', { name: 'Wczytują się co 3 dni' }).click()
+  await page.getByRole('switch', { name: 'Wczytuj gazetki w tle' }).click()
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page.getByText('Następnym razem:')).toHaveCount(0)
 })

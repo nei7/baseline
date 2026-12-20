@@ -34,7 +34,7 @@ const shown = computed(() => (all.value ? offers.value : offers.value.slice(0, 1
         />
         <span class="min-w-0">
           <span class="block text-default tabular-nums">{{ t('offers.at', { chain: offer.chain }) }} {{ [priceText(offer) ?? offer.condition, datesText(offer)].join(', ') }}</span>
-          <span class="block text-muted">{{ priceText(offer) && offer.condition ? `${offer.name} · ${offer.condition}` : offer.name }}</span>
+          <span class="block text-muted">{{ [offer.name, priceText(offer) && offer.condition, offer.leafletUrl && t('offers.uncheckedShort')].filter(Boolean).join(' · ') }}</span>
         </span>
       </li>
     </ul>

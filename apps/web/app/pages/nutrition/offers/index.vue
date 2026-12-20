@@ -14,6 +14,8 @@ useHead({ title: () => `${t('offers.title')} · ${t('app.name')}` })
 
 onMounted(() => {
   void store.load()
+  // Only for the words on the button: without it the button still leads there.
+  void store.loadLeaflets().catch(() => undefined)
   void shops.load()
   void shopping.load()
 })
@@ -36,6 +38,13 @@ const groups = computed(() => {
     }))
   return [...group(store.current.filter(matches), false), ...group(store.upcoming.filter(matches), true)]
 })
+
+/** A leaflet loaded by the server has hundreds of offers: of each shop a few are shown, and the rest on request. */
+const FEW = 12
+const opened = ref<string[]>([])
+const shownOf = ({ key, offers }: { key: string, offers: Offer[] }) => (opened.value.includes(key) || query.value.trim() !== '' ? offers : offers.slice(0, FEW))
+
+const byItself = computed(() => (store.leaflets?.settings.on ? t('offers.auto.onEvery', { n: store.leaflets.settings.everyDays }, store.leaflets.settings.everyDays) : t('offers.auto.title')))
 
 // ---- to the shopping list ---------------------------------------------------------------------
 
@@ -109,6 +118,13 @@ async function remove(offer: Offer) {
           @click="edit(null)"
         />
         <UButton
+          to="/nutrition/offers/auto"
+          :label="byItself"
+          icon="i-lucide-refresh-cw"
+          color="neutral"
+          variant="outline"
+        />
+        <UButton
           to="/nutrition/shops"
           :label="t('shops.title')"
           icon="i-lucide-store"
@@ -162,7 +178,7 @@ async function remove(offer: Offer) {
         </h2>
         <ul class="mt-1 divide-y divide-default">
           <li
-            v-for="offer in group.offers"
+            v-for="offer in shownOf(group)"
             :key="offer.id"
             class="py-3"
           >
@@ -178,6 +194,18 @@ async function remove(offer: Offer) {
                   {{ datesText(offer, group.later) }}<template v-if="offer.regularPriceGr !== null">
                     · {{ t('offers.before', { price: formatPrice(offer.regularPriceGr) }) }}
                   </template>
+                </p>
+                <p
+                  v-if="offer.leafletUrl"
+                  class="text-sm text-muted"
+                >
+                  {{ t('offers.unchecked') }}
+                  <a
+                    :href="offer.leafletUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="underline decoration-1 underline-offset-2"
+                  >{{ t('offers.seeLeaflet') }}</a>
                 </p>
               </div>
               <div class="flex shrink-0">
@@ -210,6 +238,15 @@ async function remove(offer: Offer) {
             />
           </li>
         </ul>
+        <UButton
+          v-if="shownOf(group).length < group.offers.length"
+          :label="t('offers.showAll', { n: group.offers.length })"
+          :aria-label="t('offers.showAllNamed', { n: group.offers.length, chain: group.title })"
+          color="neutral"
+          variant="link"
+          class="px-0"
+          @click="opened.push(group.key)"
+        />
       </section>
     </div>
 

@@ -28,6 +28,13 @@ const PAGES = {
 }
 let cutOff = false
 
+/** On the pages of the leaflet the server loads by itself, which the stand-ins of the shops send as PNG. */
+let loaded = 0
+const loadedPage = (): Reply => {
+  loaded++
+  return { content: [text(JSON.stringify({ offers: [{ name: `Twaróg półtłusty strona ${loaded}`, product: 'twaróg', category: 'dairy_eggs', amount: 250, unit: 'g', priceGr: 399, regularPriceGr: null, condition: null, validFrom: null, validTo: null }] }))] }
+}
+
 /** The width and height of a JPEG stand in its frame header, after the blocks before it. */
 function isUpright(jpeg: Buffer): boolean {
   let at = 2
@@ -46,7 +53,7 @@ function leafletPage(image: Block): Reply {
 
 function reply(request: SentRequest): Reply {
   const image = request.messages.flatMap((message) => blocksOf(message.content)).find((block) => block.type === 'image')
-  if (image) return leafletPage(image)
+  if (image) return (image.source as { media_type: string }).media_type === 'image/png' ? loadedPage() : leafletPage(image)
   if (!request.stream) {
     return {
       content: [text(JSON.stringify({ headline: 'Dzień z kilkoma zrobionymi rzeczami.', good: ['Udało się odhaczyć zadania.'], noticed: ['Najwięcej działo się po południu.'], suggestions: ['Jutro zacznij od jednej małej rzeczy.'] }))]

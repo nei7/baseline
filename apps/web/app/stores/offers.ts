@@ -1,4 +1,4 @@
-import { type LeafletPage, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OffersInput, isValidOn, offerFinder } from '@baseline/shared'
+import { type LeafletPage, type LeafletSettings, type Leaflets, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OffersInput, isValidOn, offerFinder } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'offers:items'
@@ -80,13 +80,26 @@ export const useOffersStore = defineStore('offers', () => {
   /** Has the model read one page of a leaflet. Nothing is saved by it, on the server or here. */
   const read = (jpeg: string): Promise<LeafletPage> => unwrap(api.POST('/api/v1/offers/read', { body: { jpeg, date: today.currentDate() } }))
 
+  // ---- leaflets the server loads by itself ------------------------------------------------------
+
+  const leaflets = ref<Leaflets | null>(null)
+
+  async function loadLeaflets() {
+    leaflets.value = await unwrap(api.GET('/api/v1/leaflets'))
+  }
+
+  async function saveLeaflets(settings: LeafletSettings) {
+    leaflets.value = await unwrap(api.PUT('/api/v1/leaflets', { body: settings }))
+  }
+
   function reset() {
     items.value = []
+    leaflets.value = null
     loaded.value = false
     errorKey.value = null
   }
 
-  return { items, current, upcoming, offersFor, loaded, errorKey, load, save, remove, read, reset }
+  return { items, current, upcoming, offersFor, loaded, errorKey, load, save, remove, read, leaflets, loadLeaflets, saveLeaflets, reset }
 })
 
 export type OfferEntry = { id: string, offer: OfferInput }
