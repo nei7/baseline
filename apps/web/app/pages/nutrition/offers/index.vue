@@ -79,6 +79,13 @@ async function save(offer: OfferFields) {
   }
 }
 
+const looking = ref(false)
+const looked = ref<Offer | null>(null)
+function look(offer: Offer) {
+  looked.value = offer
+  looking.value = true
+}
+
 async function remove(offer: Offer) {
   try {
     await store.remove(offer.id)
@@ -183,7 +190,22 @@ async function remove(offer: Offer) {
             class="py-3"
           >
             <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
+              <button
+                v-if="offer.hasPicture"
+                type="button"
+                class="shrink-0 rounded-md focus-visible:outline-3 focus-visible:outline-primary/40"
+                tabindex="-1"
+                aria-hidden="true"
+                @click="look(offer)"
+              >
+                <img
+                  :src="`/api/v1/offers/${offer.id}/picture`"
+                  alt=""
+                  loading="lazy"
+                  class="size-18 rounded-md border border-default bg-white object-contain"
+                >
+              </button>
+              <div class="min-w-0 flex-1">
                 <p class="text-highlighted">
                   {{ offer.name }}
                 </p>
@@ -225,17 +247,27 @@ async function remove(offer: Offer) {
                 />
               </div>
             </div>
-            <UButton
-              :label="isOnList(offer) ? t('offers.onList') : t('offers.toList')"
-              :aria-label="isOnList(offer) ? t('offers.onListNamed', { name: offer.product }) : t('offers.toListNamed', { name: offer.product })"
-              :icon="isOnList(offer) ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
-              :disabled="isOnList(offer)"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              class="mt-2"
-              @click="addToList(offer)"
-            />
+            <div class="mt-2 flex flex-wrap gap-2">
+              <UButton
+                :label="isOnList(offer) ? t('offers.onList') : t('offers.toList')"
+                :aria-label="isOnList(offer) ? t('offers.onListNamed', { name: offer.product }) : t('offers.toListNamed', { name: offer.product })"
+                :icon="isOnList(offer) ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
+                :disabled="isOnList(offer)"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                @click="addToList(offer)"
+              />
+              <UButton
+                :label="t('offers.preview.open')"
+                :aria-label="t('offers.preview.openNamed', { name: offer.name })"
+                icon="i-lucide-eye"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                @click="look(offer)"
+              />
+            </div>
           </li>
         </ul>
         <UButton
@@ -249,6 +281,13 @@ async function remove(offer: Offer) {
         />
       </section>
     </div>
+
+    <OfferPreview
+      v-if="looked"
+      :key="looked.id"
+      v-model:open="looking"
+      :offer="looked"
+    />
 
     <UModal
       v-model:open="open"

@@ -4,7 +4,7 @@
  * without a connection, and leaflets the server loads by itself. Runs after nutrition.spec.ts, as
  * the account first-day.spec.ts set up.
  */
-import { type Page, confirmed, expect, test } from './fixtures'
+import { type Locator, type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -273,6 +273,30 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await expect(dino.getByText('Odczytana przez AI, niesprawdzona.')).toHaveCount(2)
   await expect(dino.getByRole('link', { name: 'Zobacz gazetkę' }).first()).toHaveAttribute('href', 'https://marketdino.pl/gazetki/lista/standard')
   await page.screenshot({ path: 'test-results/screens/offers-unchecked.png', fullPage: true })
+
+  // What it looks like: cut out of the page, and next to it products of the same name.
+  const isDrawn = (picture: Locator) => expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(100)
+  await isDrawn(dino.getByRole('listitem').first().locator('img'))
+  await dino.getByRole('button', { name: 'Podgląd: Twaróg półtłusty strona 1' }).click()
+  const preview = page.getByRole('dialog', { name: 'Twaróg półtłusty strona 1' })
+  await isDrawn(preview.getByRole('img', { name: 'Tak wygląda w gazetce' }))
+  const similar = preview.getByRole('region', { name: 'Podobne w Open Food Facts' })
+  const cheese = similar.getByRole('listitem').filter({ hasText: 'Twaróg półtłusty' })
+  await expect(cheese).toContainText('Mleczarnia Testowa · 250 g')
+  await expect(cheese).toContainText('W 100 g: 115 kcal, białko 18 g, tłuszcz 4 g, węglowodany 3,7 g')
+  await isDrawn(cheese.locator('img'))
+  await expect(similar.getByText('© autorzy Open Food Facts (ODbL i CC BY-SA). Stan na 20 grudnia 2026.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/offer-preview.png' })
+
+  // Nothing is taken over without being compared with the label.
+  await cheese.getByRole('button', { name: 'Dodaj do moich produktów' }).click()
+  const form = page.getByRole('dialog', { name: 'Porównaj z etykietą' })
+  await expect(form.getByLabel('Nazwa')).toHaveValue('Twaróg półtłusty')
+  await expect(form.getByLabel('Węglowodany (g)')).toHaveValue('3,7')
+  await page.screenshot({ path: 'test-results/screens/offer-product.png' })
+  await form.getByRole('button', { name: 'Zapisz produkt' }).click()
+  await expect(cheese.getByText('Jest w Twoich produktach')).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // Saved by the person, it is checked.
   await dino.getByRole('button', { name: 'Popraw: Twaróg półtłusty strona 1' }).click()

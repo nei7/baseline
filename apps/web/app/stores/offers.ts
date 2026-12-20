@@ -1,4 +1,4 @@
-import { type LeafletPage, type LeafletSettings, type Leaflets, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OffersInput, isValidOn, offerFinder } from '@baseline/shared'
+import { type LeafletPage, type LeafletSettings, type Leaflets, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OffersInput, type SimilarProductList, isValidOn, offerFinder } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'offers:items'
@@ -80,6 +80,9 @@ export const useOffersStore = defineStore('offers', () => {
   /** Has the model read one page of a leaflet. Nothing is saved by it, on the server or here. */
   const read = (jpeg: string): Promise<LeafletPage> => unwrap(api.POST('/api/v1/offers/read', { body: { jpeg, date: today.currentDate() } }))
 
+  /** Products an offer may be about, found by its name. */
+  const similarTo = (id: string): Promise<SimilarProductList> => unwrap(api.GET('/api/v1/offers/{id}/products', { params: { path: { id } } }))
+
   // ---- leaflets the server loads by itself ------------------------------------------------------
 
   const leaflets = ref<Leaflets | null>(null)
@@ -99,7 +102,7 @@ export const useOffersStore = defineStore('offers', () => {
     errorKey.value = null
   }
 
-  return { items, current, upcoming, offersFor, loaded, errorKey, load, save, remove, read, leaflets, loadLeaflets, saveLeaflets, reset }
+  return { items, current, upcoming, offersFor, loaded, errorKey, load, save, remove, read, similarTo, leaflets, loadLeaflets, saveLeaflets, reset }
 })
 
 export type OfferEntry = { id: string, offer: OfferInput }
