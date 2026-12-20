@@ -19,3 +19,8 @@ export function formatDecimal(value: number | null | undefined, maxFractionDigit
   if (value === null || value === undefined || Number.isNaN(value)) return ''
   return value.toLocaleString('pl-PL', { maximumFractionDigits: maxFractionDigits, useGrouping: false })
 }
+
+const PRICE = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' })
+
+/** A price in grosze, the way it stands on a shelf: `4,99 zł`. */
+export const formatPrice = (gr: number): string => PRICE.format(gr / 100)

@@ -1,0 +1,233 @@
+<script setup lang="ts">
+import { type Offer, type OfferInput, newId, normaliseText } from '@baseline/shared'
+import type { OfferFields } from '~/components/OfferForm.vue'
+
+/** The offers noted down, shop by shop: those that hold today, and those that begin soon. */
+const { t } = useI18n()
+const toast = useToast()
+const store = useOffersStore()
+const shops = useShopsStore()
+const shopping = useShoppingStore()
+const { offerText, datesText } = useOfferText()
+
+useHead({ title: () => `${t('offers.title')} · ${t('app.name')}` })
+
+onMounted(() => {
+  void store.load()
+  void shops.load()
+  void shopping.load()
+})
+
+const query = ref('')
+const matches = (offer: Offer) => {
+  const text = normaliseText(`${offer.name} ${offer.product} ${offer.chain}`)
+  return normaliseText(query.value).split(/\s+/).filter(Boolean).every(word => text.includes(word))
+}
+
+const byName = (a: Offer, b: Offer) => a.product.localeCompare(b.product, 'pl')
+const groups = computed(() => {
+  const chains = (offers: Offer[]) => [...new Set(offers.map(offer => offer.chain))].sort((a, b) => a.localeCompare(b, 'pl'))
+  const group = (offers: Offer[], later: boolean) =>
+    chains(offers).map(chain => ({
+      key: `${chain}-${later}`,
+      title: later ? t('offers.upcomingAt', { chain }) : chain,
+      later,
+      offers: offers.filter(offer => offer.chain === chain).sort(byName)
+    }))
+  return [...group(store.current.filter(matches), false), ...group(store.upcoming.filter(matches), true)]
+})
+
+// ---- to the shopping list ---------------------------------------------------------------------
+
+const toBuy = computed(() => new Set(shopping.items.filter(item => !item.done).map(item => normaliseText(item.name))))
+const isOnList = (offer: Offer) => toBuy.value.has(normaliseText(offer.product))
+const addToList = (offer: Offer) => shopping.add(capitalised(offer.product), offer.category)
+
+// ---- typing one in, changing and removing -----------------------------------------------------
+
+const open = ref(false)
+/** null: a new one. */
+const editing = ref<Offer | null>(null)
+const id = ref('')
+const saving = ref(false)
+
+function edit(offer: Offer | null) {
+  editing.value = offer
+  id.value = offer?.id ?? newId()
+  open.value = true
+}
+
+async function save(offer: OfferFields) {
+  saving.value = true
+  try {
+    // The form gives no offer without its days unless it is one of a leaflet.
+    await store.save([{ id: id.value, offer: offer as OfferInput }])
+    open.value = false
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(offer: Offer) {
+  try {
+    await store.remove(offer.id)
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  }
+}
+</script>
+
+<template>
+  <div>
+    <UButton
+      to="/nutrition"
+      :label="t('nutrition.title')"
+      icon="i-lucide-chevron-left"
+      color="neutral"
+      variant="link"
+      class="mb-2 -ml-2.5"
+    />
+    <PageHeader
+      :title="t('offers.title')"
+      :description="t('offers.lead')"
+    />
+
+    <div class="grid gap-5">
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          to="/nutrition/offers/new"
+          :label="t('offers.fromLeaflet')"
+          icon="i-lucide-newspaper"
+        />
+        <UButton
+          :label="t('offers.byHand')"
+          icon="i-lucide-plus"
+          color="neutral"
+          variant="outline"
+          @click="edit(null)"
+        />
+        <UButton
+          to="/nutrition/shops"
+          :label="t('shops.title')"
+          icon="i-lucide-store"
+          color="neutral"
+          variant="outline"
+        />
+      </div>
+
+      <UAlert
+        v-if="store.errorKey"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-wifi-off"
+        :title="t(store.errorKey)"
+        :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void store.load() }]"
+      />
+      <USkeleton
+        v-else-if="!store.loaded"
+        class="h-40 rounded-lg"
+      />
+      <p
+        v-else-if="store.items.length === 0"
+        class="text-sm text-muted"
+      >
+        {{ t('offers.empty') }}
+      </p>
+      <template v-else>
+        <UInput
+          v-model="query"
+          icon="i-lucide-search"
+          :placeholder="t('offers.search')"
+          :aria-label="t('offers.search')"
+          autocomplete="off"
+          class="w-full"
+        />
+        <p
+          v-if="groups.length === 0"
+          class="text-sm text-muted"
+        >
+          {{ t('offers.none') }}
+        </p>
+      </template>
+
+      <section
+        v-for="group in groups"
+        :key="group.key"
+        :aria-label="group.title"
+      >
+        <h2 class="font-medium text-highlighted">
+          {{ group.title }}
+        </h2>
+        <ul class="mt-1 divide-y divide-default">
+          <li
+            v-for="offer in group.offers"
+            :key="offer.id"
+            class="py-3"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-highlighted">
+                  {{ offer.name }}
+                </p>
+                <p class="text-sm text-default tabular-nums">
+                  {{ offerText(offer) }}
+                </p>
+                <p class="text-sm text-muted tabular-nums">
+                  {{ datesText(offer, group.later) }}<template v-if="offer.regularPriceGr !== null">
+                    · {{ t('offers.before', { price: formatPrice(offer.regularPriceGr) }) }}
+                  </template>
+                </p>
+              </div>
+              <div class="flex shrink-0">
+                <UButton
+                  icon="i-lucide-pencil"
+                  color="neutral"
+                  variant="ghost"
+                  :aria-label="t('offers.editNamed', { name: offer.name })"
+                  @click="edit(offer)"
+                />
+                <UButton
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="ghost"
+                  :aria-label="t('offers.removeNamed', { name: offer.name })"
+                  @click="remove(offer)"
+                />
+              </div>
+            </div>
+            <UButton
+              :label="isOnList(offer) ? t('offers.onList') : t('offers.toList')"
+              :aria-label="isOnList(offer) ? t('offers.onListNamed', { name: offer.product }) : t('offers.toListNamed', { name: offer.product })"
+              :icon="isOnList(offer) ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
+              :disabled="isOnList(offer)"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              class="mt-2"
+              @click="addToList(offer)"
+            />
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <UModal
+      v-model:open="open"
+      :title="editing ? t('offers.form.change') : t('offers.form.new')"
+      :description="t('offers.form.lead')"
+    >
+      <template #body>
+        <OfferForm
+          :key="id"
+          :initial="editing ?? undefined"
+          :chains="shops.chains"
+          :loading="saving"
+          @submit="save"
+          @cancel="open = false"
+        />
+      </template>
+    </UModal>
+  </div>
+</template>

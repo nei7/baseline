@@ -1,4 +1,4 @@
-import { type ShoppingItem, type ShoppingItemInput, type WantedFood, addToShopping, newId } from '@baseline/shared'
+import { type FoodCategory, type ShoppingItem, type ShoppingItemInput, type WantedFood, addToShopping, newId } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'shopping:items'
@@ -79,8 +79,8 @@ export const useShoppingStore = defineStore('shopping', () => {
     await send(changed.map(item => ({ method: 'PUT', id: item.id, body: inputOf(item) })))
   }
 
-  /** Something typed in by hand. */
-  const add = (name: string) => put([{ id: newId(), name, foodId: null, category: null, grams: null, measure: null, done: false }])
+  /** Something typed in by hand, or taken from an offer, which knows its part of the shop. */
+  const add = (name: string, category: FoodCategory | null = null) => put([{ id: newId(), name, foodId: null, category, grams: null, measure: null, done: false }])
 
   /** Ingredients of a recipe: what is on the list already gets more of it. */
   async function addFoods(wanted: WantedFood[]) {

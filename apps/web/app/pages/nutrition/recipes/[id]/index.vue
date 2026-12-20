@@ -5,6 +5,7 @@ import { type Recipe, portionOf } from '@baseline/shared'
 const { t } = useI18n()
 const route = useRoute()
 const store = useRecipesStore()
+const offers = useOffersStore()
 const { timeText } = useKitchenText()
 
 const id = String(route.params.id)
@@ -15,6 +16,7 @@ const portions = ref(1)
 useHead({ title: () => `${recipe.value?.name ?? t('recipes.title')} · ${t('app.name')}` })
 
 onMounted(async () => {
+  void offers.load()
   try {
     const found = await store.open(id)
     portions.value = found.servings

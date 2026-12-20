@@ -8,6 +8,7 @@
 // The browser talks to one origin. In development that is this dev server, which passes /api on
 // to the API; in production the API serves these files itself.
 
+import { fileURLToPath } from 'node:url'
 import { version } from './package.json'
 
 const API_TARGET = process.env.BASELINE_API_URL || 'http://127.0.0.1:8787'
@@ -78,6 +79,8 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-06-30',
 
   nitro: {
+    // Decoders pdf.js asks for by name when a leaflet has pictures of a rarer kind (utils/leaflet-pages.ts).
+    publicAssets: [{ dir: fileURLToPath(new URL('./node_modules/pdfjs-dist/wasm', import.meta.url)), baseURL: '/pdfjs' }],
     devProxy: {
       // The Host header is kept, so the API sees the request as coming to the public address.
       '/api': { target: `${API_TARGET}/api`, changeOrigin: false }
@@ -147,6 +150,8 @@ export default defineNuxtConfig({
     generateSW: {
       // The shell: enough to open the app without a connection.
       globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+      // Reading a leaflet needs a connection anyway. pdf.js itself is .mjs, so it is not here either.
+      globIgnores: ['pdfjs/**'],
       cleanupOutdatedCaches: true,
       navigateFallback: '/',
       // Never answer an API or auth request with the app shell.

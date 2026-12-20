@@ -5,6 +5,7 @@ import { AISLES, type ShoppingItem, aisleOf } from '@baseline/shared'
 const { t } = useI18n()
 const toast = useToast()
 const store = useShoppingStore()
+const offers = useOffersStore()
 const outbox = useOutbox()
 const { amountText } = useKitchenText()
 
@@ -13,10 +14,13 @@ useHead({ title: () => `${t('shopping.title')} · ${t('app.name')}` })
 onMounted(() => {
   outbox.listen()
   void store.load()
+  void offers.load()
 })
 
 useEventListener(document, 'visibilitychange', () => {
-  if (document.visibilityState === 'visible') void store.load()
+  if (document.visibilityState !== 'visible') return
+  void store.load()
+  void offers.load()
 })
 
 watch(
@@ -126,42 +130,48 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
           <li
             v-for="item in group.items"
             :key="item.id"
-            class="flex items-center gap-2"
           >
-            <button
-              type="button"
-              class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
-              :aria-pressed="item.done"
-              :aria-label="item.done ? t('shopping.putBack', { name: item.name }) : t('shopping.take', { name: item.name })"
-              @click="store.setDone(item, !item.done)"
-            >
-              <span
-                class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
-                :class="item.done ? 'border-primary bg-primary text-inverted' : 'border-accented text-transparent'"
-                aria-hidden="true"
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
+                :aria-pressed="item.done"
+                :aria-label="item.done ? t('shopping.putBack', { name: item.name }) : t('shopping.take', { name: item.name })"
+                @click="store.setDone(item, !item.done)"
               >
-                <UIcon
-                  name="i-lucide-check"
-                  class="size-4"
-                />
-              </span>
-              <span class="min-w-0">
                 <span
-                  class="block"
-                  :class="item.done ? 'text-muted line-through decoration-1' : 'text-highlighted'"
-                >{{ item.name }}</span>
-                <span
-                  v-if="item.grams !== null || item.measure"
-                  class="block text-sm text-muted tabular-nums"
-                >{{ amountText(item) }}</span>
-              </span>
-            </button>
-            <UButton
-              icon="i-lucide-x"
-              color="neutral"
-              variant="ghost"
-              :aria-label="t('shopping.remove', { name: item.name })"
-              @click="store.remove([item.id])"
+                  class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+                  :class="item.done ? 'border-primary bg-primary text-inverted' : 'border-accented text-transparent'"
+                  aria-hidden="true"
+                >
+                  <UIcon
+                    name="i-lucide-check"
+                    class="size-4"
+                  />
+                </span>
+                <span class="min-w-0">
+                  <span
+                    class="block"
+                    :class="item.done ? 'text-muted line-through decoration-1' : 'text-highlighted'"
+                  >{{ item.name }}</span>
+                  <span
+                    v-if="item.grams !== null || item.measure"
+                    class="block text-sm text-muted tabular-nums"
+                  >{{ amountText(item) }}</span>
+                </span>
+              </button>
+              <UButton
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('shopping.remove', { name: item.name })"
+                @click="store.remove([item.id])"
+              />
+            </div>
+            <OfferMatches
+              v-if="!item.done"
+              :name="item.name"
+              class="pb-2.5 pl-10"
             />
           </li>
         </ul>
@@ -190,6 +200,13 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
           to="/nutrition/recipes"
           :label="t('shopping.toRecipes')"
           icon="i-lucide-cooking-pot"
+          color="neutral"
+          variant="outline"
+        />
+        <UButton
+          to="/nutrition/offers"
+          :label="t('offers.title')"
+          icon="i-lucide-tag"
           color="neutral"
           variant="outline"
         />

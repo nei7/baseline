@@ -55,6 +55,11 @@ async function save() {
             :description="amountText(row)"
             @update:model-value="atHome = $event === true ? atHome.filter(other => other !== index) : [...atHome, index]"
           />
+          <OfferMatches
+            v-if="!atHome.includes(index)"
+            :name="row.name"
+            class="mt-1 pl-6"
+          />
         </li>
       </ul>
     </template>

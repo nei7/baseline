@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { MEAL_SLOTS, type Recipe, normaliseText } from '@baseline/shared'
+import { MEAL_SLOTS, type Recipe, TAP_WATER, kitchenName, normaliseText } from '@baseline/shared'
 
 /** Recipes: the person's own, and the ready-made ones to choose from by meal, time and what is in the fridge. */
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const store = useRecipesStore()
+const offers = useOffersStore()
 const { timeText } = useKitchenText()
 const filters = store.filters
 
@@ -14,7 +15,10 @@ useHead({ title: () => `${t('recipes.title')} · ${t('app.name')}` })
 /** What "quick" means, in minutes. */
 const QUICK_MINUTES = 30
 
-onMounted(() => void store.load())
+onMounted(() => {
+  void store.load()
+  void offers.load()
+})
 
 type Tab = 'own' | 'ready'
 const tab = computed<Tab>({
@@ -33,6 +37,10 @@ function matches(name: string, ingredients: string[]): boolean {
   return normaliseText(filters.query).split(/\s+/).filter(Boolean).every(word => text.includes(word))
 }
 
+/** How many of the ingredients some shop has on offer today. */
+const onOffer = (ingredients: string[]) => [...new Set(ingredients)].filter(name => name !== TAP_WATER && offers.offersFor(kitchenName(name)).length > 0).length
+const offerText = (count: number) => (count === 0 ? [] : [t('recipes.onOffer', { n: count }, count)])
+
 const own = computed(() => (store.own ?? []).filter(recipe => matches(recipe.name, recipe.ingredients.map(ingredient => ingredient.name))))
 const ready = computed(() =>
   (store.ready ?? []).filter(recipe =>
@@ -48,17 +56,28 @@ const perPortion = (recipe: Recipe) => {
   return t('recipes.line', { kcal: formatDecimal(recipe.food.kcal * share, 0), protein: formatDecimal(recipe.food.proteinG * share, 0), grams: formatDecimal(recipe.food.servingG, 0) })
 }
 
+function rowOf({ id, name }: { id: string, name: string }, ingredients: string[], line: string) {
+  const count = onOffer(ingredients)
+  return { id, name, offers: count, line: [line, ...offerText(count)].join(' · ') }
+}
+
 /** Both lists as the same rows. */
 const rows = computed(() =>
   tab.value === 'own'
-    ? own.value.map(recipe => ({ id: recipe.id, name: recipe.name, line: perPortion(recipe) }))
-    : ready.value.map(recipe => ({ id: recipe.id, name: recipe.name, line: t('recipes.readyLine', { time: timeText(recipe.minutes), kcal: formatDecimal(recipe.kcal, 0), protein: formatDecimal(recipe.proteinG, 0) }) }))
+    ? own.value.map(recipe => rowOf(recipe, recipe.ingredients.map(ingredient => ingredient.name), perPortion(recipe)))
+    : ready.value
+        .map(recipe => rowOf(recipe, recipe.ingredients, t('recipes.readyLine', { time: timeText(recipe.minutes), kcal: formatDecimal(recipe.kcal, 0), protein: formatDecimal(recipe.proteinG, 0) })))
+        .filter(row => !filters.onOffer || row.offers > 0)
+        // With the filter on, those with the most on offer come first; without it the order stays.
+        .sort((a, b) => (filters.onOffer ? b.offers - a.offers : 0))
 )
 
 const chips = computed(() => [
   ...MEAL_SLOTS.map(meal => ({ key: meal, label: t(`meals.${meal}`), on: filters.meal === meal, toggle: () => (filters.meal = filters.meal === meal ? null : meal) })),
   { key: 'quick', label: t('recipes.filter.quick'), on: filters.quick, toggle: () => (filters.quick = !filters.quick) },
-  { key: 'meatless', label: t('recipes.filter.meatless'), on: filters.meatless, toggle: () => (filters.meatless = !filters.meatless) }
+  { key: 'meatless', label: t('recipes.filter.meatless'), on: filters.meatless, toggle: () => (filters.meatless = !filters.meatless) },
+  // Without any offers it would only empty the list.
+  ...(offers.current.length > 0 || filters.onOffer ? [{ key: 'onOffer', label: t('recipes.filter.onOffer'), on: filters.onOffer, toggle: () => (filters.onOffer = !filters.onOffer) }] : [])
 ])
 </script>
 

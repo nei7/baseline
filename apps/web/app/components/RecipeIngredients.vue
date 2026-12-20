@@ -7,7 +7,7 @@ const checked = defineModel<number[]>('checked', { default: () => [] })
 
 const { amountText } = useKitchenText()
 
-const rows = computed(() => props.ingredients.map(ingredient => ({ name: kitchenName(ingredient.name), amount: amountText(scaleAmount(ingredient, props.factor)) })))
+const rows = computed(() => props.ingredients.map(ingredient => ({ name: kitchenName(ingredient.name), food: ingredient.name, amount: amountText(scaleAmount(ingredient, props.factor)) })))
 
 function toggle(index: number, on: boolean) {
   checked.value = on ? [...checked.value, index] : checked.value.filter(other => other !== index)
@@ -29,13 +29,16 @@ function toggle(index: number, on: boolean) {
         size="xl"
         @update:model-value="toggle(index, $event === true)"
       />
-      <div
-        v-else
-        class="flex items-baseline justify-between gap-3"
-      >
-        <span class="min-w-0 text-default">{{ row.name }}</span>
-        <span class="shrink-0 text-right text-sm text-muted tabular-nums">{{ row.amount }}</span>
-      </div>
+      <template v-else>
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="min-w-0 text-default">{{ row.name }}</span>
+          <span class="shrink-0 text-right text-sm text-muted tabular-nums">{{ row.amount }}</span>
+        </div>
+        <OfferMatches
+          :name="row.food"
+          class="mt-1"
+        />
+      </template>
     </li>
   </ul>
 </template>

@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { startCluster } from '../test/setup/cluster'
 import { KEFIR, KEFIR_CODE, openFoodFacts } from '../test/setup/open-food-facts'
+import { SHOPS } from '../test/setup/shops'
 import { startClaude } from './e2e-claude'
 
 const port = process.env.E2E_PORT ?? '8799'
@@ -48,6 +49,7 @@ Object.assign(process.env, {
   ANTHROPIC_BASE_URL: startClaude(Number(process.env.E2E_CLAUDE_PORT ?? 8798)),
   AI_MODEL_CHAT: '',
   AI_MODEL_SUMMARY: '',
+  AI_MODEL_LEAFLET: '',
   AI_MONTHLY_BUDGET_USD: '',
   OPENFOODFACTS_CONTACT: '',
   PUSH_PUBLIC_KEY: '',
@@ -65,6 +67,10 @@ replaceMailer(async () => undefined)
 // One product has a barcode; the real Open Food Facts is never asked.
 const { replaceOpenFoodFacts } = await import('../src/nutrition/open-food-facts')
 replaceOpenFoodFacts({ contact: 'stand-in', fetch: openFoodFacts({ [KEFIR_CODE]: KEFIR }).fetch })
+
+// A few made-up shops at one corner instead of those of the whole country.
+const { replaceShopCatalog } = await import('../src/shops/catalog')
+replaceShopCatalog(SHOPS)
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()

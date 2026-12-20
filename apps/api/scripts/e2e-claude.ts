@@ -17,7 +17,36 @@ function situation(request: SentRequest) {
 
 const task = (title: string, date: string, time: string | null) => ({ kind: 'task', title, notes: null, date, time, durationMin: 20, priority: 'normal', energy: 'low', repeat: null })
 
+/** What is on the pages of the leaflet in offers.spec.ts: an upright one, and one on its side, which is cut off the first time. */
+const PAGES = {
+  upright: [
+    { name: 'Marchew polska luz', product: 'marchew', category: 'vegetables', amount: 1000, unit: 'g', priceGr: 249, regularPriceGr: 399, condition: null, validFrom: null, validTo: null },
+    { name: 'Masło ekstra 82% Łąka', product: 'masło', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 599, regularPriceGr: null, condition: 'z aplikacją', validFrom: null, validTo: null },
+    { name: 'Papryka czerwona', product: 'papryka czerwona', category: 'vegetables', amount: 1000, unit: 'g', priceGr: null, regularPriceGr: null, condition: null, validFrom: null, validTo: null }
+  ],
+  onItsSide: [{ name: 'Kurczak, pierś bez skóry', product: 'pierś z kurczaka', category: 'poultry', amount: 1000, unit: 'g', priceGr: 1799, regularPriceGr: null, condition: null, validFrom: null, validTo: null }]
+}
+let cutOff = false
+
+/** The width and height of a JPEG stand in its frame header, after the blocks before it. */
+function isUpright(jpeg: Buffer): boolean {
+  let at = 2
+  while (at < jpeg.length && ![0xc0, 0xc1, 0xc2].includes(jpeg[at + 1]!)) at += 2 + jpeg.readUInt16BE(at + 2)
+  return jpeg.readUInt16BE(at + 5) > jpeg.readUInt16BE(at + 7)
+}
+
+function leafletPage(image: Block): Reply {
+  const upright = isUpright(Buffer.from((image.source as { data: string }).data, 'base64'))
+  if (!upright && !cutOff) {
+    cutOff = true
+    return { content: [text('{"offers":[{"name":"Kur')], stop: 'max_tokens' }
+  }
+  return { content: [text(JSON.stringify({ offers: upright ? PAGES.upright : PAGES.onItsSide }))] }
+}
+
 function reply(request: SentRequest): Reply {
+  const image = request.messages.flatMap((message) => blocksOf(message.content)).find((block) => block.type === 'image')
+  if (image) return leafletPage(image)
   if (!request.stream) {
     return {
       content: [text(JSON.stringify({ headline: 'Dzień z kilkoma zrobionymi rzeczami.', good: ['Udało się odhaczyć zadania.'], noticed: ['Najwięcej działo się po południu.'], suggestions: ['Jutro zacznij od jednej małej rzeczy.'] }))]

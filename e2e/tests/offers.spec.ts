@@ -1,0 +1,236 @@
+/**
+ * Shops and their offers: shops found around a typed place and around the person, a leaflet read
+ * page by page and checked before it is saved, and its offers on the shopping list, in recipes and
+ * without a connection. Runs after nutrition.spec.ts, as the account first-day.spec.ts set up.
+ */
+import { type Page, confirmed, expect, test } from './fixtures'
+
+const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
+
+async function logIn(page: Page) {
+  await page.goto('/login')
+  await page.getByLabel('E-mail').fill(OWNER.email)
+  await page.getByLabel('Hasło').fill(OWNER.password)
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  await expect(page).toHaveURL(/\/$/)
+}
+
+/** A day of the person, some days from now. */
+const day = (from: number) => new Date(Date.now() + from * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
+const said = (date: string) => `${Number(date.slice(8))}.${date.slice(5, 7)}`
+
+/** A PDF with empty pages of the given sizes: what is "printed" on them, the stand-in for the model knows. */
+function pdf(sizes: [width: number, height: number][]): Buffer {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${sizes.length} /Kids [${sizes.map((_, index) => `${index + 3} 0 R`).join(' ')}] >>`,
+    ...sizes.map(([width, height]) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${sizes.length + 3} 0 R >>`),
+    '<< /Length 35 >>\nstream\n0.9 0.6 0.1 rg 40 40 200 120 re f  \nendstream'
+  ]
+  let text = '%PDF-1.4\n'
+  const starts = objects.map((object, index) => {
+    const start = text.length
+    text += `${index + 1} 0 obj\n${object}\nendobj\n`
+    return start
+  })
+  const table = text.length
+  text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${starts.map(start => `${String(start).padStart(10, '0')} 00000 n \n`).join('')}`
+  text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`
+  return Buffer.from(text, 'latin1')
+}
+
+test.describe.configure({ mode: 'serial' })
+
+test('shops are found around a typed place and around the person', async ({ page, context }) => {
+  await logIn(page)
+  await page.goto('/nutrition')
+  await page.getByRole('link', { name: 'Sklepy', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Sklepy' })).toBeVisible()
+  const place = page.getByLabel('Miejscowość, ulica albo kod')
+
+  await place.fill('Atlantyda')
+  await place.press('Enter')
+  await expect(page.getByText('Nie znamy tego miejsca.')).toBeVisible()
+
+  // Two villages share a name: the person says which.
+  await place.fill('nowa wies')
+  await place.press('Enter')
+  await page.getByRole('button', { name: 'Nowa Wieś (05-806)' }).click()
+  await expect(page.getByRole('link', { name: 'Lidl' })).toBeVisible()
+
+  await place.fill('Lublin, ul. Długa')
+  await place.press('Enter')
+  await expect(page.getByText('W pobliżu: Lublin, Długa')).toBeVisible()
+  await page.getByRole('button', { name: 'Dodaj do Twoich sklepów: Biedronka' }).click()
+  const mine = page.getByRole('region', { name: 'Twoje sklepy' })
+  await expect(mine.getByText('Długa 12a, Lublin')).toBeVisible()
+
+  // The place of the person goes to the server of the app, and only as exactly as it has to.
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 51.2501234, longitude: 22.5698765 })
+  const asked = page.waitForRequest(request => request.url().endsWith('/shops/nearby'))
+  await page.getByRole('button', { name: 'Użyj mojej lokalizacji' }).click()
+  expect((await asked).postDataJSON()).toEqual({ lat: 51.25, lon: 22.57, radiusM: 2000 })
+  await expect(page.getByText('W pobliżu: Twoja okolica')).toBeVisible()
+  await expect(page.getByText('pon.–sob. 06:00–22:00 · niedz. zamknięte')).toBeVisible()
+  await page.getByRole('tab', { name: 'Osiedlowe (2)' }).click()
+  await expect(page.getByRole('link', { name: 'U Zosi' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Supermarkety (2)' }).click()
+  await page.getByRole('button', { name: 'Dodaj do Twoich sklepów: Lidl' }).click()
+  await expect(mine.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Jest w Twoich sklepach: Lidl' })).toBeDisabled()
+  await expect(page.getByRole('link', { name: '© autorzy OpenStreetMap, licencja ODbL' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/shops.png', fullPage: true })
+
+  await page.reload()
+  await expect(mine.getByRole('listitem')).toHaveCount(2)
+  await mine.getByRole('button', { name: 'Usuń z Twoich sklepów: Biedronka' }).click()
+  await expect(mine.getByRole('listitem')).toHaveCount(1)
+})
+
+test('a leaflet is read page by page, checked, and only then saved', async ({ page, request }) => {
+  await logIn(page)
+  await page.goto('/nutrition/shops')
+  await page.getByRole('link', { name: 'Wczytaj gazetkę: Lidl' }).click()
+  await expect(page.getByLabel('Sklep', { exact: true })).toHaveValue('Lidl')
+
+  await page.getByLabel('Wybierz plik lub zdjęcia').setInputFiles({ name: 'nie-gazetka.txt', mimeType: 'text/plain', buffer: Buffer.from('to nie jest gazetka') })
+  await expect(page.getByText('Nie udało się otworzyć pliku.')).toBeVisible()
+
+  const upright: [number, number] = [595, 842]
+  await page.getByLabel('Wybierz plik lub zdjęcia').setInputFiles({ name: 'gazetka.pdf', mimeType: 'application/pdf', buffer: pdf([upright, [842, 595], upright, upright, upright]) })
+  const pages = page.getByRole('region', { name: 'Strony gazetki' })
+  await expect(pages.getByRole('listitem')).toHaveCount(5)
+  await expect(pages.locator('img')).toHaveCount(5)
+  // Of a whole leaflet nothing is chosen for the person, and the screen says where a page goes.
+  await expect(pages.getByRole('button', { name: 'Odczytaj strony' })).toBeDisabled()
+  await expect(pages.getByText('Zaznaczone strony trafią do firmy Anthropic')).toBeVisible()
+  await pages.getByRole('button', { name: 'Strona 1', exact: true }).click()
+  await pages.getByRole('button', { name: 'Strona 2', exact: true }).click()
+  await page.screenshot({ path: 'test-results/screens/leaflet-pages.png', fullPage: true })
+  await pages.getByRole('button', { name: 'Odczytaj 2 strony' }).click()
+
+  // One page came through; the other one can be asked for again without paying for the first.
+  await expect(pages.getByRole('button', { name: 'Strona 1, 3 promocje' })).toBeDisabled()
+  await expect(pages.getByRole('button', { name: 'Strona 2, nieodczytana' })).toBeVisible()
+  await pages.getByRole('button', { name: 'Odczytaj 1 stronę' }).click()
+  await expect(pages.getByRole('button', { name: 'Strona 2, 1 promocja' })).toBeDisabled()
+
+  const check = page.getByRole('region', { name: 'Sprawdź promocje' })
+  await expect(check.getByRole('listitem')).toHaveCount(4)
+  await expect(check.getByText('5,99 zł (29,95 zł/kg) · 200 g · z aplikacją')).toBeVisible()
+  await check.getByRole('button', { name: 'Zobacz stronę 1' }).click()
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'Strona 1' })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Zamknij' }).click()
+
+  // What the model could not read is filled in by the person, and nothing is saved without it.
+  const save = page.getByRole('button', { name: 'Zapisz 4 promocje' })
+  await expect(check.getByText('1 promocja nie ma ceny.')).toBeVisible()
+  await expect(save).toBeDisabled()
+  await check.getByRole('button', { name: 'Popraw: Papryka czerwona' }).click()
+  await page.getByRole('dialog').getByLabel('Cena (zł)').fill('8,99')
+  await page.getByRole('dialog').getByRole('button', { name: 'Zapisz' }).click()
+  await expect(check.getByText('8,99 zł/kg')).toBeVisible()
+
+  await save.click()
+  await expect(page.getByText('Podaj, od kiedy i do kiedy trwa gazetka.')).toBeVisible()
+  await check.getByLabel('Od', { exact: true }).fill(day(0))
+  await check.getByLabel('Do', { exact: true }).fill(day(3))
+  await expect(page.getByText('Podaj, od kiedy i do kiedy trwa gazetka.')).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/screens/leaflet-check.png', fullPage: true })
+
+  await page.getByRole('link', { name: 'Promocje' }).click()
+  await expect(page.getByRole('dialog').getByText('Promocje nie są zapisane')).toBeVisible()
+  await page.getByRole('button', { name: 'Zostań' }).click()
+
+  await save.click()
+  await expect(page).toHaveURL(/\/nutrition\/offers$/)
+  const lidl = page.getByRole('region', { name: 'Lidl' })
+  await expect(lidl.getByRole('listitem')).toHaveCount(4)
+  await expect(lidl.getByText('wcześniej 3,99 zł')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/offers.png', fullPage: true })
+
+  // The decoders for rarer pictures are asked for by name, so they have to be at their address.
+  for (const name of ['openjpeg_nowasm_fallback.js', 'jbig2_nowasm_fallback.js']) {
+    const decoder = await request.get(`/pdfjs/${name}`)
+    expect(decoder.headers()['content-type'], name).toContain('javascript')
+  }
+})
+
+test('an offer is typed in by hand, changed and removed', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/nutrition/offers')
+  await page.getByRole('button', { name: 'Wpisz promocję' }).click()
+  const form = page.getByRole('dialog')
+  await form.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(form.getByText('Podaj sklep.')).toBeVisible()
+  await form.getByLabel('Sklep').fill('Dino')
+  await form.getByLabel('Nazwa z gazetki').fill('Kawa Poranna 500 g')
+  await form.getByLabel('Co to jest').fill('kawa')
+  await form.getByLabel('Cena (zł)').fill('19,9')
+  await form.getByLabel('Od', { exact: true }).fill(day(1))
+  await form.getByLabel('Do', { exact: true }).fill(day(5))
+  await form.getByRole('button', { name: 'Zapisz' }).click()
+  const later = page.getByRole('region', { name: 'Dino, wkrótce' })
+  await expect(later.getByText(`od ${said(day(1))} do ${said(day(5))}`)).toBeVisible()
+
+  await later.getByRole('button', { name: 'Popraw: Kawa Poranna 500 g' }).click()
+  await form.getByLabel('Od', { exact: true }).fill(day(0))
+  await form.getByRole('button', { name: 'Zapisz' }).click()
+  const now = page.getByRole('region', { name: 'Dino', exact: true })
+  await expect(now.getByText('19,90 zł')).toBeVisible()
+
+  await now.getByRole('button', { name: 'Usuń promocję: Kawa Poranna 500 g' }).click()
+  await expect(now).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Lidl' })).toBeVisible()
+  await expect(now).toHaveCount(0)
+})
+
+test('offers stand at the shopping list, also without a signal', async ({ page, context }) => {
+  await logIn(page)
+  await page.goto('/nutrition/offers')
+  await page.getByLabel('Szukaj promocji').fill('papryka')
+  await expect(page.getByRole('region', { name: 'Lidl' }).getByRole('listitem')).toHaveCount(1)
+  const added = confirmed(page, 'PUT', '/api/v1/shopping/items/', 'Papryka czerwona')
+  await page.getByRole('button', { name: 'Dodaj do listy zakupów: papryka czerwona' }).click()
+  await added
+  await expect(page.getByRole('button', { name: 'Jest na liście zakupów: papryka czerwona' })).toBeDisabled()
+
+  await page.goto('/nutrition/shopping')
+  // The category of the offer puts it on the right shelf.
+  const vegetables = page.getByRole('region', { name: 'Warzywa i owoce' })
+  await expect(vegetables.getByText(`Lidl: 8,99 zł/kg, do ${said(day(3))}`)).toBeVisible()
+
+  await context.setOffline(true)
+  await page.getByLabel('Co kupić?').fill('Masło')
+  await page.getByLabel('Co kupić?').press('Enter')
+  await expect(page.getByText(`Lidl: 5,99 zł (29,95 zł/kg), do ${said(day(3))}`)).toBeVisible()
+  await expect(page.getByText('Masło ekstra 82% Łąka · z aplikacją')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/shopping-offers.png', fullPage: true })
+  await page.getByRole('button', { name: 'W koszyku: Masło' }).click()
+  await expect(page.getByText('Masło ekstra 82% Łąka')).toHaveCount(0)
+  await context.setOffline(false)
+  await expect(page.getByText(/czeka na połączenie|czekają na połączenie/)).toHaveCount(0)
+})
+
+test('recipes say what is on offer, and can be narrowed down to those', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/nutrition/recipes?tab=ready')
+  const rows = page.getByRole('main').getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  const all = await rows.count()
+  await page.getByRole('button', { name: 'Z promocji' }).click()
+  await expect(rows.first()).toContainText(/w promocji$/)
+  expect(await rows.count()).toBeLessThan(all)
+  expect(await rows.filter({ hasNotText: 'w promocji' }).count()).toBe(0)
+  await page.screenshot({ path: 'test-results/screens/recipes-offers.png' })
+
+  await page.getByRole('link', { name: /^Krem z dyni/ }).click()
+  const ingredients = page.getByRole('region', { name: 'Składniki' })
+  await expect(ingredients.getByText(`Lidl: 2,49 zł/kg, do ${said(day(3))}`)).toBeVisible()
+  await expect(ingredients.getByText('Marchew polska luz')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/recipe-offers.png', fullPage: true })
+  await page.getByRole('button', { name: 'Do listy zakupów' }).click()
+  await expect(page.getByRole('dialog').getByText('Marchew polska luz')).toBeVisible()
+})
