@@ -8,33 +8,46 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import {
   AREAS,
+  CLAIMS,
   type AssistantAllow,
   type AssistantData,
   type AssistantProposal,
   AssistantProposalSchema,
   CRISIS_RESOURCES_PL,
   ENERGY_LEVELS,
+  FOOD_CATEGORIES,
   HABIT_KINDS,
   type LocalDate,
   MEAL_SLOTS,
   PLANNER_KINDS,
   PRIORITIES,
   type ProposedFood,
+  type ProposedShoppingItem,
   REPEAT_UNITS,
+  TAP_WATER,
   addDays,
+  claimsOf,
   diffDays,
   findJournalTemplate,
   findStall,
   isLocalDate,
+  isValidOn,
+  kitchenName,
+  normaliseText,
+  offerFinder,
   portionOf,
-  suggestNext
+  suggestNext,
+  unitPrice
 } from '@baseline/shared'
 import { z } from 'zod'
 import { listHabits } from '../habits/service'
 import { listJournal } from '../mind/service'
 import { getNutrientReport } from '../nutrition/nutrients'
+import { listReadyRecipes, listRecipes } from '../nutrition/recipes'
 import { getDay, getFood, searchFoods } from '../nutrition/service'
+import { listOffers } from '../offers/service'
 import { getPlannerLayers, listPlanner } from '../planner/service'
+import { listShopping } from '../shopping/service'
 import { getToday } from '../today/service'
 import { getTrainingPack, getTrainingSummary, listExercises, listWorkouts } from '../training/service'
 import { ApiError } from '../http/errors'
@@ -262,6 +275,85 @@ const searchFoodsTool = tool({
     )
 })
 
+const MAX_OFFERS = 40
+const MAX_RECIPES = 15
+
+/** Every word asked for is somewhere in the text. */
+const hasWords = (text: string, query: string) => {
+  const haystack = normaliseText(text)
+  return normaliseText(query).split(/\s+/).filter(Boolean).every((word) => haystack.includes(word))
+}
+const zloty = (gr: number) => Math.round(gr) / 100
+
+const getOffersTool = tool({
+  name: 'get_offers',
+  description: 'Offers of food in the shops the person goes to, from leaflets and typed in, that hold today or begin later. Prices are in złoty; perUnit is per kilogram, litre or piece. unchecked means the app read it from a leaflet and nobody has looked at it: the price may be misread. food is the product of the app it was matched with, with values per 100 g and the claims EU law would allow its label (high_protein, source_of_fibre and so on). query: words of the name, or empty for all; category: any or one; claims: only offers whose product may carry all of them, or empty.',
+  schema: z.object({ query: z.string(), category: z.enum(['any', ...FOOD_CATEGORIES]), claims: z.array(z.enum(CLAIMS)) }),
+  needs: 'shopping',
+  run: async ({ userId, today }, { query, category, claims }) => {
+    const found = (await listOffers(userId, today))
+      .filter((offer) => (category === 'any' || offer.category === category) && hasWords(`${offer.name} ${offer.product}`, query))
+      .map((offer) => ({ offer, claims: offer.matched ? claimsOf(offer.matched.per100, offer.matched.liquid) : [] }))
+      .filter((found) => claims.every((claim) => found.claims.includes(claim)))
+    return say({
+      count: found.length,
+      offers: found.slice(0, MAX_OFFERS).map(({ offer, claims }) => {
+        const per = unitPrice(offer)
+        return {
+          chain: offer.chain,
+          name: offer.name,
+          product: offer.product,
+          category: offer.category,
+          priceZl: offer.priceGr === null ? null : zloty(offer.priceGr),
+          perUnit: per ? { zl: zloty(per.gr), per: per.per } : undefined,
+          beforeZl: offer.regularPriceGr === null ? undefined : zloty(offer.regularPriceGr),
+          condition: offer.condition ?? undefined,
+          from: offer.validFrom > today ? offer.validFrom : undefined,
+          until: offer.validTo,
+          unchecked: offer.leafletUrl !== null,
+          food: offer.matched
+            ? { foodId: offer.matched.foodId ?? undefined, name: offer.matched.name, per100: { kcal: offer.matched.per100.kcal, proteinG: offer.matched.per100.proteinG, fatG: offer.matched.per100.fatG, carbsG: offer.matched.per100.carbsG }, claims }
+            : undefined
+        }
+      })
+    })
+  }
+})
+
+const getShoppingListTool = tool({
+  name: 'get_shopping_list',
+  description: 'What is on the shopping list and still to be bought.',
+  schema: z.object({}),
+  needs: 'shopping',
+  run: async ({ userId }) =>
+    say(
+      (await listShopping(userId))
+        .filter((item) => !item.done)
+        .map(({ name, foodId, grams, measure }) => ({ name, foodId: foodId ?? undefined, grams: grams ?? undefined, measure: measure ?? undefined }))
+    )
+})
+
+const findRecipesTool = tool({
+  name: 'find_recipes',
+  description: 'The person\'s own recipes and those that come with the app, found by words of their name or ingredients (empty for all), at most 15. perServing is worked out by the app. ingredientsOnOffer counts the ingredients some shop has on offer today; it is there only when the person shared offers.',
+  schema: z.object({ query: z.string() }),
+  needs: 'nutrition',
+  run: async ({ userId, today, allow }, { query }) => {
+    const [own, ready] = await Promise.all([listRecipes(userId), listReadyRecipes()])
+    const onOffer = allow.shopping ? offerFinder((await listOffers(userId, today)).filter((offer) => isValidOn(offer, today))) : null
+    const counted = (names: string[]) => (onOffer ? [...new Set(names)].filter((name) => name !== TAP_WATER && onOffer(kitchenName(name)).length > 0).length : undefined)
+    const rows = [
+      ...own.map((recipe) => {
+        const names = recipe.ingredients.map((ingredient) => ingredient.name)
+        const portion = portionOf(recipe.food, recipe.food.servingG ?? 100)
+        return { recipeId: recipe.id, own: true, name: recipe.name, servings: recipe.servings, minutes: recipe.minutes ?? undefined, perServing: { kcal: portion.kcal, proteinG: portion.proteinG }, ingredients: names.map(kitchenName), ingredientsOnOffer: counted(names) }
+      }),
+      ...ready.map((recipe) => ({ recipeId: recipe.id, own: false, name: recipe.name, servings: recipe.servings, minutes: recipe.minutes, perServing: { kcal: recipe.kcal, proteinG: recipe.proteinG }, ingredients: recipe.ingredients.map(kitchenName), ingredientsOnOffer: counted(recipe.ingredients) }))
+    ].filter((row) => hasWords(`${row.name} ${row.ingredients.join(' ')}`, query))
+    return say({ count: rows.length, recipes: rows.slice(0, MAX_RECIPES) })
+  }
+})
+
 const showCrisisTool = tool({
   name: 'show_crisis_resources',
   description: 'Shows the person the numbers to call right now, next to your answer, and tells you what they are. Call it right away whenever they speak of suicide, wanting to die, hurting themselves or danger to life.',
@@ -391,6 +483,84 @@ const proposeMealTool = tool({
   }
 })
 
+/** A food of the app by its foodId, or what to tell the model when there is none. */
+async function knownFood(userId: string, foodId: string): Promise<Awaited<ReturnType<typeof getFood>> | null> {
+  try {
+    return await getFood(userId, foodId)
+  } catch (error) {
+    if (error instanceof ApiError || !/^[0-9a-f-]{36}$/.test(foodId)) return null
+    throw error
+  }
+}
+
+const pieces = (count: number) => (count > 0 ? { count, unit: 'piece' as const } : null)
+
+const proposeShoppingTool = tool({
+  name: 'propose_shopping',
+  description: 'Proposes things for the shopping list, up to 30 on one card. Give the foodId of a food from search_foods or of an offer when there is one, and "" otherwise. grams is how much to buy, 0 when it does not matter; pieces is how many, 0 when it is not counted in pieces. A food already on the list gets more of it.',
+  schema: z.object({
+    items: z.array(z.object({ name: z.string(), foodId: z.string().describe('"" when none'), grams: z.number().describe('0 when none'), pieces: z.number().int().describe('0 when none') }))
+  }),
+  needs: 'shopping',
+  run: async ({ userId }, { items }) => {
+    const proposed: ProposedShoppingItem[] = []
+    for (const item of items) {
+      const measure = pieces(item.pieces)
+      const grams = item.grams > 0 ? item.grams : null
+      if (item.foodId === '') {
+        proposed.push({ name: item.name, foodId: null, category: null, grams, measure })
+        continue
+      }
+      const known = await knownFood(userId, item.foodId)
+      if (!known) return refuse(`${item.name}: no food with this foodId. Use one from search_foods or get_offers, or "".`)
+      proposed.push({ name: kitchenName(known.namePl ?? known.name), foodId: known.id, category: known.category, grams, measure })
+    }
+    return propose({ kind: 'shopping', items: proposed })
+  }
+})
+
+const proposeRecipeTool = tool({
+  name: 'propose_recipe',
+  description: 'Proposes a new recipe to keep as the person\'s own. Every ingredient is a food from search_foods or of an offer, by foodId and grams for the whole recipe; pieces is how many, 0 when not counted in pieces. minutes is about how long it takes, 0 when unknown. Steps are short, in order. The app works out the numbers of a portion.',
+  schema: z.object({
+    name: z.string(),
+    servings: z.number().int().describe('1 to 50'),
+    minutes: z.number().int().describe('0 when unknown'),
+    ingredients: z.array(z.object({ foodId: z.string(), grams: z.number(), pieces: z.number().int().describe('0 when none') })),
+    steps: z.array(z.string())
+  }),
+  needs: 'nutrition',
+  run: async ({ userId }, { name, servings, minutes, ingredients, steps }) => {
+    const names: string[] = []
+    const total = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 }
+    for (const ingredient of ingredients) {
+      const known = await knownFood(userId, ingredient.foodId)
+      if (!known) return refuse(`${ingredient.foodId}: no food with this foodId. Use one from search_foods or get_offers.`)
+      if (!(ingredient.grams > 0)) return refuse(`${known.namePl ?? known.name}: give the grams.`)
+      const portion = portionOf(known, ingredient.grams)
+      for (const key of ['kcal', 'proteinG', 'fatG', 'carbsG'] as const) total[key] += portion[key]
+      names.push(known.namePl ?? known.name)
+    }
+    const share = Math.max(1, servings)
+    const round = (value: number) => Math.round(value * 10) / 10
+    return propose({
+      kind: 'recipe',
+      recipe: {
+        recipe: {
+          name,
+          servings,
+          minutes: minutes > 0 ? minutes : null,
+          cookedG: null,
+          ingredients: ingredients.map(({ foodId, grams, pieces: count }) => ({ foodId, grams, measure: pieces(count) })),
+          steps: steps.map((step) => ({ text: step, timerMin: null }))
+        },
+        names,
+        perServing: { kcal: Math.round(total.kcal / share), proteinG: round(total.proteinG / share), fatG: round(total.fatG / share), carbsG: round(total.carbsG / share) }
+      }
+    })
+  }
+})
+
 const TOOLS: readonly Tool[] = [
   getDayTool,
   getPeriodTool,
@@ -403,7 +573,12 @@ const TOOLS: readonly Tool[] = [
   showCrisisTool,
   proposePlanTool,
   proposeHabitTool,
-  proposeMealTool
+  proposeMealTool,
+  getOffersTool,
+  getShoppingListTool,
+  findRecipesTool,
+  proposeShoppingTool,
+  proposeRecipeTool
 ]
 
 /** Parts of JSON Schema that guaranteed tool inputs do not support; the real limits are checked when the tool runs. */
@@ -432,6 +607,7 @@ const NOT_SHARED: Record<AssistantData, string> = {
   habits: 'their habits',
   training: 'their training',
   nutrition: 'what they eat',
+  shopping: 'the offers of their shops and their shopping list',
   mood: 'their mood',
   journal: 'their journal'
 }

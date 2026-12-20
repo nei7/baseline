@@ -14,7 +14,7 @@ import { type Person, as, createPerson } from './helpers'
 import { type Block, type Reply, type SentRequest, call, respond, text, thinking } from './setup/claude'
 
 const DAY = '2026-06-10'
-const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, mood: true, journal: true }
+const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true }
 
 /** What the model was sent, and what it will say next. */
 let requests: SentRequest[] = []
@@ -58,6 +58,7 @@ const spoken = (events: AssistantEvent[]) => events.map((event) => (event.type =
 const blocks = (request: SentRequest | undefined, index: number) => request?.messages.at(index)?.content as Block[]
 const resultOf = (request: SentRequest | undefined): string => String(blocks(request, -1).find((block) => block.type === 'tool_result')?.content)
 
+const offerOf = (name: string, product: string) => ({ chain: 'Lidl', name, product, category: 'grains', amount: 1000, unit: 'g', priceGr: 499, regularPriceGr: 699, condition: null, validFrom: '2026-06-08', validTo: '2026-06-14' })
 const taskInput = (title: string, extra: Record<string, unknown> = {}) => ({ kind: 'task', title, notes: null, date: DAY, time: null, durationMin: null, priority: 'normal', energy: 'low', repeat: null, ...extra })
 const planned = async (person: Person) => ((await (await as(person).get(`/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`)).json()) as { items: { title: string, time: string | null }[] }).items
 
@@ -245,6 +246,52 @@ describe('what it may read', () => {
     expect(JSON.parse(results[3]!)).toMatchObject({ plan: null })
   })
 
+  it('reads offers and the shopping list only with their own switch', async () => {
+    const person = await personWith({ shopping: false })
+    await as(person).put('/api/v1/offers', { items: [{ id: newId(), offer: offerOf('Ryż długoziarnisty', 'ryż') }] })
+    script = [{ content: [call('a', 'get_offers', { query: '', category: 'any', claims: [] }), call('b', 'get_shopping_list', {}), call('c', 'find_recipes', { query: 'ryż' })] }, { content: [text('Nie widzę promocji.')] }]
+    await askAs(person, newId(), 'Co jest w promocji?')
+    const results = blocks(requests[1], -1).map((block) => String(block.content))
+    expect(results[0]).toBe('The person has not shared the offers of their shops and their shopping list with the assistant.')
+    expect(results[1]).toContain('has not shared the offers')
+    expect(JSON.stringify(requests[1])).not.toContain('Ryż długoziarnisty')
+    // Recipes are food, and come without what is on offer.
+    expect(JSON.parse(results[2]!).recipes[0]).not.toHaveProperty('ingredientsOnOffer')
+  })
+
+  it('reads offers by words, aisle and label claims, and recipes with what of them is on offer', async () => {
+    const person = await personWith()
+    const { items: [rice] } = (await (await as(person).get('/api/v1/foods?q=ryż biały gotowany')).json()) as { items: { id: string }[] }
+    const [riceOffer, typed] = [newId(), newId()]
+    await as(person).put('/api/v1/offers', { items: [{ id: riceOffer, offer: offerOf('Ryż długoziarnisty 1 kg', 'ryż') }, { id: typed, offer: { ...offerOf('Mleko 2%', 'mleko'), category: null } }] })
+    await as(person).put(`/api/v1/offers/${riceOffer}/product`, { barcode: null, foodId: rice!.id })
+    await as(person).put(`/api/v1/shopping/items/${newId()}`, { name: 'Cebula', foodId: null, category: null, grams: null, measure: null, done: false })
+    script = [
+      {
+        content: [
+          call('a', 'get_offers', { query: '', category: 'any', claims: [] }),
+          call('b', 'get_offers', { query: 'ryż', category: 'grains', claims: ['low_fat'] }),
+          call('c', 'get_offers', { query: '', category: 'any', claims: ['high_protein'] }),
+          call('d', 'get_shopping_list', {}),
+          call('e', 'find_recipes', { query: 'ryż' })
+        ]
+      },
+      { content: [text('Ryż jest w promocji.')] }
+    ]
+    await askAs(person, newId(), 'Co jest w promocji?')
+    const results = blocks(requests[1], -1).map((block) => JSON.parse(String(block.content)))
+    expect(results[0]).toMatchObject({ count: 2 })
+    expect(results[1]).toEqual({
+      count: 1,
+      offers: [{ chain: 'Lidl', name: 'Ryż długoziarnisty 1 kg', product: 'ryż', category: 'grains', priceZl: 4.99, perUnit: { zl: 4.99, per: 'kg' }, beforeZl: 6.99, until: '2026-06-14', unchecked: false, food: { foodId: rice!.id, name: 'Ryż biały, gotowany', per100: expect.objectContaining({ kcal: 130 }), claims: expect.arrayContaining(['low_fat']) } }]
+    })
+    expect(results[2]).toEqual({ count: 0, offers: [] })
+    expect(results[3]).toEqual([{ name: 'Cebula' }])
+    const recipes = results[4].recipes as { ingredients: string[], ingredientsOnOffer: number }[]
+    expect(recipes.length).toBeGreaterThan(0)
+    expect(recipes.find((recipe) => recipe.ingredients.some((name) => /^Ryż/.test(name)))?.ingredientsOnOffer).toBeGreaterThan(0)
+  })
+
   it('answers a wrong request of the model with words, not with a failure', async () => {
     const person = await personWith()
     script = [{ content: [call('a', 'get_plan', { from: '2026-01-01', to: '2026-12-31' }), call('b', 'get_day', { date: 'jutro' }), call('c', 'no_such_tool')] }, { content: [text('Przepraszam.')] }]
@@ -330,6 +377,48 @@ describe('proposals', () => {
     expect(await planned(person)).toEqual([])
     await askAs(person, conversation, 'Nie dziś')
     expect(blocks(requests[2], -1)[0]!.text).toContain('The person rejected items for the plan')
+  })
+})
+
+describe('proposals for the kitchen', () => {
+  const riceOf = async (person: Person) => ((await (await as(person).get('/api/v1/foods?q=ryż biały gotowany')).json()) as { items: { id: string }[] }).items[0]!.id
+  const shoppingOf = async (person: Person) => ((await (await as(person).get('/api/v1/shopping/items')).json()) as { items: { name: string, foodId: string | null, grams: number | null, measure: unknown }[] }).items
+
+  it('put things on the shopping list once, and more of a food already there', async () => {
+    const person = await personWith()
+    const rice = await riceOf(person)
+    await as(person).put(`/api/v1/shopping/items/${newId()}`, { name: 'Ryż', foodId: rice, category: 'grains', grams: 100, measure: null, done: false })
+    const items = [
+      { name: 'ryż', foodId: rice, grams: 200, pieces: 0 },
+      { name: 'Papier do pieczenia', foodId: '', grams: 0, pieces: 0 },
+      { name: 'Cytryny', foodId: '', grams: 0, pieces: 2 }
+    ]
+    script = [{ content: [call('a', 'propose_shopping', { items: [{ name: 'Coś', foodId: newId(), grams: 0, pieces: 0 }] }), call('b', 'propose_shopping', { items })] }, { content: [text('Na karcie są zakupy.')] }]
+    const { message } = await askAs(person, newId(), 'Dopisz zakupy na obiad')
+    expect(blocks(requests[1], -1)[0]).toMatchObject({ is_error: true, content: expect.stringContaining('no food with this foodId') })
+    const [action] = message!.actions
+    expect(action!.proposal).toMatchObject({ kind: 'shopping', items: [{ name: 'Ryż biały, gotowany', foodId: rice, category: 'grains', grams: 200 }, { name: 'Papier do pieczenia', foodId: null, grams: null }, { measure: { count: 2, unit: 'piece' } }] })
+
+    // Two decisions at once, and another one later: the list gets it once.
+    const decide = () => as(person).put(`/api/v1/assistant/actions/${action!.id}/decision`, { accept: true, date: DAY })
+    for (const response of await Promise.all([decide(), decide()])) expect(response.status).toBe(200)
+    await decide()
+    expect(await shoppingOf(person)).toMatchObject([{ name: 'Ryż', foodId: rice, grams: 300 }, { name: 'Papier do pieczenia' }, { name: 'Cytryny', measure: { count: 2, unit: 'piece' } }])
+    expect(await shoppingOf(person)).toHaveLength(3)
+  })
+
+  it('keep a recipe as one\'s own, with the numbers of the app', async () => {
+    const person = await personWith()
+    const rice = await riceOf(person)
+    const recipe = { name: 'Ryż na dwa dni', servings: 2, minutes: 0, ingredients: [{ foodId: rice, grams: 400, pieces: 0 }], steps: ['Ugotuj ryż.'] }
+    script = [{ content: [call('a', 'propose_recipe', { ...recipe, ingredients: [{ foodId: rice, grams: 0, pieces: 0 }] }), call('b', 'propose_recipe', recipe)] }, { content: [text('Na karcie jest przepis.')] }]
+    const { message } = await askAs(person, newId(), 'Wymyśl przepis z ryżem')
+    expect(blocks(requests[1], -1)[0]).toMatchObject({ is_error: true, content: expect.stringContaining('give the grams') })
+    const [action] = message!.actions
+    expect(action!.proposal).toMatchObject({ kind: 'recipe', recipe: { names: ['Ryż biały, gotowany'], perServing: { kcal: 260 }, recipe: { name: 'Ryż na dwa dni', minutes: null, steps: [{ text: 'Ugotuj ryż.', timerMin: null }] } } })
+    for (let time = 0; time < 2; time++) await as(person).put(`/api/v1/assistant/actions/${action!.id}/decision`, { accept: true, date: DAY })
+    const { items } = (await (await as(person).get('/api/v1/recipes')).json()) as { items: { name: string, servings: number }[] }
+    expect(items).toMatchObject([{ name: 'Ryż na dwa dni', servings: 2 }])
   })
 })
 
@@ -439,6 +528,27 @@ describe('what is sent', () => {
       expect(tool.strict).toBe(true)
       walk(tool.input_schema)
     }
+  })
+
+  it('stays within the limits of strict tool use', () => {
+    // At most 20 strict tools, 24 optional parameters and 16 that may be one of two types, all tools together.
+    let unions = 0
+    let optional = 0
+    const walk = (schema: unknown): void => {
+      if (typeof schema !== 'object' || schema === null) return
+      const { type, properties, required = [] } = schema as { type?: unknown, properties?: Record<string, { anyOf?: unknown, type?: unknown }>, required?: string[] }
+      if (type === 'object' && properties) {
+        for (const [key, property] of Object.entries(properties)) {
+          if (!required.includes(key)) optional++
+          if (property.anyOf || Array.isArray(property.type)) unions++
+        }
+      }
+      for (const value of Object.values(schema)) walk(value)
+    }
+    for (const tool of TOOL_DEFINITIONS) walk(tool.input_schema)
+    expect(TOOL_DEFINITIONS.length).toBeLessThanOrEqual(20)
+    expect(optional).toBe(0)
+    expect(unions).toBeLessThanOrEqual(16)
   })
 
   it('leaves behind the reasoning and the tool calls of a model another one took over from', () => {

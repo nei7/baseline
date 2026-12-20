@@ -20,10 +20,13 @@ import {
   type STOPPED_REASONS,
   type SummaryKind,
   SummaryTextSchema,
+  type WantedFood,
   addDays,
+  addToShopping,
   isoWeekday,
   mentionsSelfHarm,
   newId,
+  normaliseText,
   startOfIsoWeek
 } from '@baseline/shared'
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
@@ -34,8 +37,10 @@ import { type Tx, db } from '../db/client'
 import { assistantActions, assistantConversations, assistantMessages, assistantSettings, assistantSummaries, assistantUsage } from '../db/schema'
 import { saveHabit } from '../habits/service'
 import { ApiError } from '../http/errors'
+import { saveRecipe } from '../nutrition/recipes'
 import { saveEntry } from '../nutrition/service'
 import { savePlannerItem } from '../planner/service'
+import { listShopping, saveShoppingItem } from '../shopping/service'
 import { FALLBACK, claude, hasClaude } from './claude'
 import { hasFacts, readPeriod } from './facts'
 import { CHAT_INSTRUCTIONS, SUMMARY_INSTRUCTIONS } from './prompt'
@@ -49,7 +54,7 @@ type Stopped = (typeof STOPPED_REASONS)[number]
 
 // ---- consent and budget -----------------------------------------------------------------------
 
-const NOTHING: AssistantAllow = { plan: false, habits: false, training: false, nutrition: false, mood: false, journal: false }
+const NOTHING: AssistantAllow = { plan: false, habits: false, training: false, nutrition: false, shopping: false, mood: false, journal: false }
 
 async function getSettings(userId: string): Promise<{ enabled: boolean, allow: AssistantAllow }> {
   const [row] = await db.select().from(assistantSettings).where(eq(assistantSettings.userId, userId))
@@ -217,7 +222,13 @@ export function sendable(content: BetaContentBlock[]): BetaContentBlock[] {
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-const ACTION_WORDS: Record<AssistantAction['proposal']['kind'], string> = { plan: 'items for the plan', habit: 'a habit', meal: 'a meal' }
+const ACTION_WORDS: Record<AssistantAction['proposal']['kind'], string> = {
+  plan: 'items for the plan',
+  habit: 'a habit',
+  meal: 'a meal',
+  shopping: 'items for the shopping list',
+  recipe: 'a recipe'
+}
 
 /** The note from the app in front of a question: what changes from day to day, and what was decided. */
 async function noteFor(userId: string, date: LocalDate, decided: ActionRow[], now: Date): Promise<string> {
@@ -225,7 +236,13 @@ async function noteFor(userId: string, date: LocalDate, decided: ActionRow[], no
   const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: profile?.timeZone ?? 'Europe/Warsaw' }).format(now)
   const lines = [`Today is ${WEEKDAYS[isoWeekday(date) - 1]}, ${date}. It is ${time}.`]
   for (const action of decided) {
-    const what = action.proposal.kind === 'habit' ? `the habit "${action.proposal.habit.name}"` : `${ACTION_WORDS[action.proposal.kind]} you proposed`
+    const { proposal } = action
+    const what =
+      proposal.kind === 'habit'
+        ? `the habit "${proposal.habit.name}"`
+        : proposal.kind === 'recipe'
+          ? `the recipe "${proposal.recipe.recipe.name}"`
+          : `${ACTION_WORDS[proposal.kind]} you proposed`
     lines.push(action.status === 'accepted' ? `The person accepted ${what}; it is in the app now.` : `The person rejected ${what}.`)
   }
   return `<app>\n${lines.join('\n')}\n</app>`
@@ -385,40 +402,66 @@ const release = (conversationId: string) => db.update(assistantConversations).se
 
 // ---- decisions --------------------------------------------------------------------------------
 
+/** Carries out an accepted proposal, with ids that follow from it. */
+async function carryOut(userId: string, action: ActionRow, today: LocalDate, now: Date): Promise<void> {
+  const part = (index: number) => derivedId(`assistant-part:${action.id}:${index}`)
+  const { proposal } = action
+  if (proposal.kind === 'plan') for (const [index, item] of proposal.items.entries()) await savePlannerItem(userId, part(index), item, now)
+  else if (proposal.kind === 'habit') await saveHabit(userId, part(0), { ...proposal.habit, templateId: null, auto: null, time: null, archived: false, effectiveFrom: today }, now)
+  else if (proposal.kind === 'meal') {
+    for (const [index, food] of proposal.foods.entries()) {
+      const { date, meal } = proposal
+      const { foodId, grams, name, kcal, proteinG, fatG, carbsG } = food
+      await saveEntry(userId, part(index), foodId !== null && grams !== null ? { kind: 'food', date, meal, foodId, grams } : { kind: 'quick', date, meal, name, kcal, proteinG, fatG, carbsG })
+    }
+  } else if (proposal.kind === 'recipe') await saveRecipe(userId, part(0), proposal.recipe.recipe)
+  else {
+    // Foods join what is already on the list, as a recipe's ingredients do; a thing named only
+    // by its name is added when nothing open on the list is called the same.
+    const list = await listShopping(userId)
+    let next = 0
+    const makeId = () => part(next++)
+    const wanted: WantedFood[] = []
+    const named = new Set(list.filter((item) => !item.done).map((item) => normaliseText(item.name)))
+    const rows: { id: string, name: string, foodId: string | null, category: WantedFood['category'], grams: number | null, measure: WantedFood['measure'], done: boolean }[] = []
+    for (const item of proposal.items) {
+      if (item.foodId !== null && item.grams !== null) wanted.push({ foodId: item.foodId, name: item.name, category: item.category, grams: item.grams, measure: item.measure })
+      else if (!named.has(normaliseText(item.name))) {
+        named.add(normaliseText(item.name))
+        rows.push({ id: makeId(), name: item.name, foodId: item.foodId, category: item.category, grams: item.grams, measure: item.measure, done: false })
+      }
+    }
+    for (const { id, name, foodId, category, grams, measure, done } of [...addToShopping(list, wanted, makeId), ...rows]) await saveShoppingItem(userId, id, { name, foodId, category, grams, measure, done })
+  }
+}
+
 /**
  * Accepts or rejects a proposal. Accepting carries it out through the same services as any other
- * change, with ids that follow from the proposal, so a repeated request adds nothing twice. A
+ * change. The decision is taken first, so a request that arrives twice carries nothing out twice
+ * (the shopping list adds amounts up); if carrying it out fails, the proposal waits again. A
  * decision once made stays; changing one's mind happens in the app, on the thing itself.
  */
 export async function decideAction(userId: string, id: string, accept: boolean, today: LocalDate, now: Date = new Date()): Promise<AssistantAction> {
   const mine = and(eq(assistantActions.id, id), eq(assistantActions.userId, userId))
-  const [action] = await db.select().from(assistantActions).where(mine)
-  if (!action) throw new ApiError(404, 'not_found', 'No proposal with this id.')
-  if (action.status !== 'pending') return toAction(action)
-
-  if (accept) {
-    const part = (index: number) => derivedId(`assistant-part:${id}:${index}`)
-    const { proposal } = action
-    if (proposal.kind === 'plan') for (const [index, item] of proposal.items.entries()) await savePlannerItem(userId, part(index), item, now)
-    else if (proposal.kind === 'habit') await saveHabit(userId, part(0), { ...proposal.habit, templateId: null, auto: null, time: null, archived: false, effectiveFrom: today }, now)
-    else {
-      for (const [index, food] of proposal.foods.entries()) {
-        const { date, meal } = proposal
-        const { foodId, grams, name, kcal, proteinG, fatG, carbsG } = food
-        await saveEntry(userId, part(index), foodId !== null && grams !== null ? { kind: 'food', date, meal, foodId, grams } : { kind: 'quick', date, meal, name, kcal, proteinG, fatG, carbsG })
-      }
-    }
-  }
-
   const [decided] = await db
     .update(assistantActions)
     .set({ status: accept ? 'accepted' : 'rejected', decidedAt: now })
     .where(and(mine, eq(assistantActions.status, 'pending')))
     .returning()
-  if (decided) return toAction(decided)
-  const [other] = await db.select().from(assistantActions).where(mine)
-  if (!other) throw new ApiError(404, 'not_found', 'No proposal with this id.')
-  return toAction(other)
+  if (!decided) {
+    const [action] = await db.select().from(assistantActions).where(mine)
+    if (!action) throw new ApiError(404, 'not_found', 'No proposal with this id.')
+    return toAction(action)
+  }
+  if (accept) {
+    try {
+      await carryOut(userId, decided, today, now)
+    } catch (error) {
+      await db.update(assistantActions).set({ status: 'pending', decidedAt: null }).where(mine)
+      throw error
+    }
+  }
+  return toAction(decided)
 }
 
 // ---- summaries --------------------------------------------------------------------------------

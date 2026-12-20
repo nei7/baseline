@@ -403,6 +403,20 @@ describe('shops and offers', () => {
   })
 })
 
+describe('prices', () => {
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const id = newId()
+    const price = { chain: 'Lidl', name: 'Cena tylko A', foodId: null, priceGr: 399, amount: null, unit: null, loose: false, paidOn: '2026-06-10' }
+    expect((await as(a).put(`/api/v1/prices/${id}`, price)).status).toBe(200)
+    expect(await (await as(b).get('/api/v1/prices?date=2026-06-10')).json()).toMatchObject({ items: [] })
+    expect((await as(b).put(`/api/v1/prices/${id}`, { ...price, name: 'Przejęta' })).status).toBe(404)
+    expect((await as(b).delete(`/api/v1/prices/${id}`)).status).toBe(200)
+    expect(await (await as(a).get('/api/v1/prices?date=2026-06-10')).json()).toMatchObject({ items: [{ id, name: 'Cena tylko A' }] })
+  })
+})
+
 describe('tasks, events and what the calendar shows', () => {
   const DAY = '2026-06-10'
   const task = { kind: 'task', title: 'tylko moje', notes: '', date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null }
@@ -437,20 +451,22 @@ describe('tasks, events and what the calendar shows', () => {
 
 describe('the assistant', () => {
   const DAY = '2026-06-10'
-  const allow = { plan: true, habits: true, training: true, nutrition: true, mood: true, journal: true }
+  const allow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true }
 
   it('keeps conversations, proposals, summaries and the bill to their person', async () => {
     const a = await createPerson('A')
     const b = await createPerson('B')
     for (const person of [a, b]) await as(person).put('/api/v1/assistant/settings', { enabled: true, allow })
     await as(a).put(`/api/v1/journal/${newId()}`, { date: DAY, kind: 'free', title: null, body: 'tylko dla mnie', answers: {} })
+    await as(a).put('/api/v1/offers', { items: [{ id: newId(), offer: { chain: 'Lidl', name: 'sekretna promocja', product: 'ryż', category: 'grains', amount: null, unit: null, priceGr: 499, regularPriceGr: null, condition: null, validFrom: DAY, validTo: DAY } }] })
+    await as(a).put(`/api/v1/shopping/items/${newId()}`, { name: 'sekretne zakupy', foodId: null, category: null, grams: null, measure: null, done: false })
 
     const sent: string[] = []
     const script: Reply[] = [
       { content: [call('p', 'propose_plan', { items: [{ kind: 'task', title: 'sekret A', notes: null, date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null }] })] },
       { content: [text('Gotowe.')] },
       { content: [text('{"headline":"Dzień A","good":[],"noticed":[],"suggestions":[]}')] },
-      { content: [call('j', 'get_journal', { from: DAY, to: DAY }), call('l', 'get_plan', { from: DAY, to: DAY })] },
+      { content: [call('j', 'get_journal', { from: DAY, to: DAY }), call('l', 'get_plan', { from: DAY, to: DAY }), call('o', 'get_offers', { query: '', category: 'any', claims: [] }), call('s', 'get_shopping_list', {}), call('r', 'find_recipes', { query: 'ryż' })] },
       { content: [text('Nic tu nie ma.')] }
     ]
     const stand: typeof fetch = async (_, init) => {

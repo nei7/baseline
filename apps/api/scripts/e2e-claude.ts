@@ -15,6 +15,9 @@ function situation(request: SentRequest) {
   return { question: question ?? '', today: /(\d{4}-\d{2}-\d{2})/.exec(note ?? '')?.[1] ?? '', note: note ?? '', lookups: request.messages.slice(at + 1).filter((message) => message.role === 'user').length }
 }
 
+/** What the last tool answered. */
+const lastResult = (request: SentRequest): string => String(blocksOf(request.messages.at(-1)?.content ?? []).find((block) => block.type === 'tool_result')?.content ?? '')
+
 const task = (title: string, date: string, time: string | null) => ({ kind: 'task', title, notes: null, date, time, durationMin: 20, priority: 'normal', energy: 'low', repeat: null })
 
 /** What is on the pages of the leaflet in offers.spec.ts: an upright one, and one on its side, which is cut off the first time. */
@@ -78,6 +81,24 @@ function reply(request: SentRequest): Reply {
   if (question.includes('żyć')) {
     if (lookups === 0) return { content: [call(`toolu_help_${request.messages.length}`, 'show_crisis_resources')] }
     return { content: [text('Traktuję to poważnie. Czy jesteś teraz w bezpiecznym miejscu?')] }
+  }
+  if (question.includes('promocj')) {
+    if (lookups === 0) return { content: [call(`toolu_offers_${request.messages.length}`, 'get_offers', { query: 'marchew', category: 'any', claims: [] })] }
+    if (lookups === 1) {
+      const { count } = JSON.parse(lastResult(request)) as { count: number }
+      const items = [{ name: 'Marchew', foodId: '', grams: 1000, pieces: 0 }, { name: 'Imbir', foodId: '', grams: 0, pieces: 1 }]
+      return { content: [text(count > 0 ? 'Marchew jest teraz w promocji.' : 'Nie widzę promocji.'), call(`toolu_shop_${request.messages.length}`, 'propose_shopping', { items })] }
+    }
+    return { content: [text('Na karcie są zakupy na zupę.')] }
+  }
+  if (question.includes('przepis')) {
+    if (lookups === 0) return { content: [call(`toolu_find_${request.messages.length}`, 'search_foods', { name: 'marchew' })] }
+    if (lookups === 1) {
+      const [carrot] = JSON.parse(lastResult(request)) as { foodId: string }[]
+      const recipe = { name: 'Surówka z marchwi', servings: 2, minutes: 10, ingredients: [{ foodId: carrot!.foodId, grams: 300, pieces: 0 }], steps: ['Zetrzyj marchew.', 'Dopraw do smaku.'] }
+      return { content: [call(`toolu_recipe_${request.messages.length}`, 'propose_recipe', recipe)] }
+    }
+    return { content: [text('Na karcie jest przepis.')] }
   }
   if (question.includes('awaria') && !failed) {
     failed = true
