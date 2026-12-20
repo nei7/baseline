@@ -120,6 +120,13 @@
       "when": 1797706434440,
       "tag": "0016_reminder_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797786010024,
+      "tag": "0017_shops_and_offers",
+      "breakpoints": true
     }
   ]
 }

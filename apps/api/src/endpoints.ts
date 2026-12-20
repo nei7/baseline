@@ -75,6 +75,8 @@ import {
   lookUpBarcodeHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
+import { deleteOfferRoute, listOffersRoute, putOffersRoute, readLeafletRoute } from './offers/contract'
+import { deleteOfferHandler, listOffersHandler, putOffersHandler, readLeafletHandler } from './offers/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
@@ -83,6 +85,8 @@ import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putRemind
 import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putReminderMailHandler, putRemindersHandler, testPushHandler, testReminderMailHandler } from './reminders/handlers'
 import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from './shopping/contract'
 import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
+import { deleteShopRoute, findPlacesRoute, findShopsRoute, listShopsRoute, putShopRoute } from './shops/contract'
+import { deleteShopHandler, findPlacesHandler, findShopsHandler, listShopsHandler, putShopHandler } from './shops/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
 import { getTodayHandler, listCheckinsHandler, putCheckinHandler, putDayModeHandler } from './today/handlers'
 import {
@@ -219,6 +223,17 @@ export const endpoints: Endpoint[] = [
   endpoint(listShoppingRoute, listShoppingHandler),
   endpoint(putShoppingItemRoute, putShoppingItemHandler),
   endpoint(deleteShoppingItemRoute, deleteShoppingItemHandler),
+
+  endpoint(findPlacesRoute, findPlacesHandler),
+  endpoint(findShopsRoute, findShopsHandler),
+  endpoint(listShopsRoute, listShopsHandler),
+  endpoint(putShopRoute, putShopHandler),
+  endpoint(deleteShopRoute, deleteShopHandler),
+
+  endpoint(readLeafletRoute, readLeafletHandler),
+  endpoint(listOffersRoute, listOffersHandler),
+  endpoint(putOffersRoute, putOffersHandler),
+  endpoint(deleteOfferRoute, deleteOfferHandler),
 
   endpoint(listPlannerRoute, listPlannerHandler),
   endpoint(putPlannerItemRoute, putPlannerItemHandler),

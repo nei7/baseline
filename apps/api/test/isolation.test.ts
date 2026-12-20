@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
+import { replaceShopCatalog } from '../src/shops/catalog'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
+import { SHOPS } from './setup/shops'
 
 describe('profiles and progress', () => {
   it('belong to the person who is logged in', async () => {
@@ -344,6 +346,39 @@ describe('recipes and the shopping list', () => {
 
     expect(await (await as(a).get(`/api/v1/recipes/${recipeId}`)).json()).toMatchObject({ name: 'Danie tylko A' })
     expect(await (await as(a).get('/api/v1/shopping/items')).json()).toMatchObject({ items: [{ id: itemId, name: 'Kupuje tylko A', done: false }] })
+  })
+})
+
+describe('shops and offers', () => {
+  const DAY = '2026-06-10'
+
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    replaceShopCatalog(SHOPS)
+    try {
+      const [shopId, offerId] = [newId(), newId()]
+      const offer = { chain: 'Lidl', name: 'Promocja tylko A', product: 'masło', category: null, amount: null, unit: null, priceGr: 499, regularPriceGr: null, condition: null, validFrom: DAY, validTo: DAY }
+      expect((await as(a).put(`/api/v1/shops/${shopId}`, { sourceId: 'node/1' })).status).toBe(200)
+      expect((await as(a).put('/api/v1/offers', { items: [{ id: offerId, offer }] })).status).toBe(200)
+
+      expect(await (await as(b).get('/api/v1/shops')).json()).toEqual({ items: [] })
+      expect(await (await as(b).get(`/api/v1/offers?date=${DAY}`)).json()).toEqual({ items: [] })
+
+      // B cannot change either or take over an id, also not next to an offer of their own; removing does nothing.
+      expect((await as(b).put(`/api/v1/shops/${shopId}`, { sourceId: 'way/2' })).status).toBe(404)
+      expect((await as(b).put('/api/v1/offers', { items: [{ id: newId(), offer }, { id: offerId, offer: { ...offer, name: 'Przejęta' } }] })).status).toBe(404)
+      expect(await (await as(b).get(`/api/v1/offers?date=${DAY}`)).json()).toEqual({ items: [] })
+      expect((await as(b).delete(`/api/v1/shops/${shopId}`)).status).toBe(200)
+      expect((await as(b).delete(`/api/v1/offers/${offerId}`)).status).toBe(200)
+      // The same shop is B's own when B adds it.
+      expect((await as(b).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })).status).toBe(200)
+
+      expect(await (await as(a).get('/api/v1/shops')).json()).toMatchObject({ items: [{ id: shopId, name: 'Lidl' }] })
+      expect(await (await as(a).get(`/api/v1/offers?date=${DAY}`)).json()).toMatchObject({ items: [{ id: offerId, name: 'Promocja tylko A' }] })
+    } finally {
+      replaceShopCatalog(null)
+    }
   })
 })
 

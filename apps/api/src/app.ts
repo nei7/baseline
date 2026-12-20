@@ -10,6 +10,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { CLIENT_IP_HEADER, SESSION_TOKEN_HEADER, auth } from './auth/auth'
 import { slowDownGuessing } from './auth/guessing'
 import { config } from './config'
+import { LEAFLET_PATH } from './offers/contract'
 import type { AppEnv } from './context'
 import { endpoints } from './endpoints'
 import { clientIp } from './http/client-ip'
@@ -19,6 +20,8 @@ import { webHeaders } from './http/web-headers'
 
 /** JSON bodies are small; file uploads get their own, larger limit on their own route. */
 const MAX_BODY_BYTES = 1024 * 1024
+/** For a page of a leaflet, the one thing that comes as a picture. */
+const MAX_PAGE_BYTES = 4 * MAX_BODY_BYTES
 
 const quiet = process.env.VITEST !== undefined || process.env.NODE_ENV === 'test'
 
@@ -59,13 +62,9 @@ export function createApp() {
     await next()
   })
 
-  app.use(
-    '/api/*',
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) => problemResponse(c, 422, 'validation_error', 'The request body is larger than 1 MB.')
-    })
-  )
+  const atMost = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => problemResponse(c, 422, 'validation_error', `The request body is larger than ${maxSize / MAX_BODY_BYTES} MB.`) })
+  const [usualLimit, pageLimit] = [atMost(MAX_BODY_BYTES), atMost(MAX_PAGE_BYTES)]
+  app.use('/api/*', (c, next) => (c.req.path === LEAFLET_PATH ? pageLimit : usualLimit)(c, next))
 
   app.use('/api/auth/sign-in/*', slowDownGuessing)
 
@@ -190,6 +189,8 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
       { name: 'shopping', description: 'The shopping list' },
+    { name: 'shops', description: 'Shops nearby, from OpenStreetMap, and the ones the person goes to' },
+    { name: 'offers', description: 'Offers of shops: typed in, or read from the pages of a leaflet' },
       { name: 'planner', description: 'Tasks and events, and what else falls on the days of a calendar' },
       { name: 'assistant', description: 'Conversations with the model, what it proposes, and the summaries it writes' }
     ]

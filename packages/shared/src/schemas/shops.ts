@@ -24,10 +24,13 @@ export const PlaceQuerySchema = z
   })
   .meta({ id: 'PlaceQuery' })
 
+export const PlaceSchema = z.object({ label: z.string(), lat: z.number(), lon: z.number() }).meta({ id: 'Place' })
+export type Place = z.infer<typeof PlaceSchema>
+
 export const PlaceListSchema = z
   .object({
     /** The best first. Places are known by the addresses of the shops there. */
-    places: z.array(z.object({ label: z.string(), lat: z.number(), lon: z.number() }))
+    places: z.array(PlaceSchema)
   })
   .meta({ id: 'PlaceList' })
 export type PlaceList = z.infer<typeof PlaceListSchema>

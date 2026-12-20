@@ -87,7 +87,9 @@ const ENUM_NAMES: Record<string, string> = {
   'user|assistant': 'MessageRole',
   'refusal|length': 'StoppedReason',
   'pending|accepted|rejected': 'ActionStatus',
-  'day|week': 'SummaryKind'
+  'day|week': 'SummaryKind',
+  'supermarket|convenience': 'ShopKind',
+  'g|ml|piece': 'OfferUnit'
 }
 
 /** Objects written in place, by where they are first met. Equal ones elsewhere share the class. */

@@ -33,8 +33,10 @@ export type OfferInput = z.infer<typeof OfferInputSchema>
 
 export const MAX_OFFERS_AT_ONCE = 200
 
+export const OfferEntrySchema = z.object({ id: IdSchema, offer: OfferInputSchema }).meta({ id: 'OfferEntry' })
+
 export const OffersInputSchema = z
-  .object({ items: z.array(z.object({ id: IdSchema, offer: OfferInputSchema })).min(1).max(MAX_OFFERS_AT_ONCE) })
+  .object({ items: z.array(OfferEntrySchema).min(1).max(MAX_OFFERS_AT_ONCE) })
   .refine(({ items }) => new Set(items.map((item) => item.id)).size === items.length, { path: ['items'], message: 'An id is there twice' })
   .meta({ id: 'OffersInput' })
 export type OffersInput = z.infer<typeof OffersInputSchema>

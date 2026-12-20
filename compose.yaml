@@ -26,6 +26,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_MODEL_CHAT: ${AI_MODEL_CHAT:-}
       AI_MODEL_SUMMARY: ${AI_MODEL_SUMMARY:-}
+      AI_MODEL_LEAFLET: ${AI_MODEL_LEAFLET:-}
       AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-}
       # Barcodes: an address for Open Food Facts to write to. Without it nothing is looked up there.
       OPENFOODFACTS_CONTACT: ${OPENFOODFACTS_CONTACT:-}

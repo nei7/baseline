@@ -39,6 +39,8 @@ export const config = {
     baseUrl: env.ANTHROPIC_BASE_URL || null,
     chatModel: env.AI_MODEL_CHAT || 'claude-opus-5-5',
     summaryModel: env.AI_MODEL_SUMMARY || env.AI_MODEL_CHAT || 'claude-opus-5-5',
+    /** Reads the pages of leaflets, which are pictures: the largest part of what a person may spend. */
+    leafletModel: env.AI_MODEL_LEAFLET || env.AI_MODEL_CHAT || 'claude-opus-5-5',
     /** The most one person's use may cost in a calendar month, in US dollars. */
     monthlyBudgetUsd: Math.max(0, Number(env.AI_MONTHLY_BUDGET_USD || 10) || 0)
   },
