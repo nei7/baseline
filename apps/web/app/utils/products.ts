@@ -1,4 +1,4 @@
-import { type Aisle, BAND_FROM, type Claim, type FoodCategory, type FoodScore, type LocalDate, type Offer, type OfferUnit, type Price, type ProductFacts, type ShopProduct, type ValuesFrom, aisleOf, claimsOf, isValidOn, listName, normaliseText, proteinPerZloty, shelf } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, type FoodCategory, type FoodScore, type LocalDate, type Offer, type OfferUnit, type Price, type ProductFacts, type ShopProduct, type ValuesFrom, aisleOf, claimsOf, listName, normaliseText, proteinPerZloty, shelf } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -8,7 +8,7 @@ export interface CardPrice {
   unit: OfferUnit | null
   /** The offer, the price before it (an offer may be a condition alone), the site of the chain, or the person. */
   source: 'offer' | 'before' | 'site' | 'paid'
-  /** The day of a price outside an offer. */
+  /** The day of a price outside an offer; for the price before an offer that is over, the day it began. */
   seenOn: LocalDate | null
   /** The entry in the price book, for a price of the person. */
   paidId: string | null
@@ -26,8 +26,10 @@ export interface ShelfCard {
   offer: Offer | null
   /** The offer has not begun yet. */
   later: boolean
+  /** The offer is over: the card stands for the thing, and the offer says only what it last cost on offer. */
+  ended: boolean
   /** Other offers about the same thing: at another price, on other days, or read twice. */
-  more: { offer: Offer, later: boolean }[]
+  more: { offer: Offer, later: boolean, ended: boolean }[]
   product: ShopProduct | null
   price: CardPrice | null
   facts: Pick<ProductFacts, 'per100' | 'liquid'> | null
@@ -59,9 +61,18 @@ function lastPaid(prices: readonly Price[]): Map<string, Price> {
   return last
 }
 
-/** Of offers about one thing, the one in front: what holds today, what a person has checked, the lowest price. */
+const isOver = (offer: Offer, today: LocalDate) => offer.validTo < today
+const isLater = (offer: Offer, today: LocalDate) => offer.validFrom > today
+/** What holds today, what begins later, what is over. */
+const stageOf = (offer: Offer, today: LocalDate) => (isOver(offer, today) ? 2 : isLater(offer, today) ? 1 : 0)
+
+/**
+ * Of offers about one thing, the one in front: what holds today, what begins later, then what is
+ * over, the latest first; of those, what a person has checked, then the lowest price.
+ */
 const inFront = (today: LocalDate) => (a: Offer, b: Offer): number =>
-  Number(!isValidOn(a, today)) - Number(!isValidOn(b, today))
+  stageOf(a, today) - stageOf(b, today)
+  || (isOver(a, today) ? b.validTo.localeCompare(a.validTo) : 0)
   || Number(a.leafletUrl !== null) - Number(b.leafletUrl !== null)
   || ((a.priceGr ?? Infinity) - (b.priceGr ?? Infinity) || 0)
 
@@ -69,14 +80,30 @@ const inFront = (today: LocalDate) => (a: Offer, b: Offer): number =>
 export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer[], prices: readonly Price[], today: LocalDate): ShelfCard[] {
   const paid = lastPaid(prices)
 
-  function priceOf(offer: Offer | null, product: ShopProduct | null): CardPrice | null {
-    if (offer && offer.priceGr !== null) return { priceGr: offer.priceGr, amount: offer.amount, unit: offer.unit, source: 'offer', seenOn: null, paidId: null }
-    if (offer && offer.regularPriceGr !== null) return { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before', seenOn: null, paidId: null }
-    if (!product) return null
+  const paidFor = (price: Price): CardPrice => ({ priceGr: price.priceGr, amount: price.amount, unit: price.unit, source: 'paid', seenOn: price.seenOn, paidId: price.id })
+
+  function ofProduct(product: ShopProduct): CardPrice | null {
     const own = paid.get(entryOf(product.chain, listName(product)))
     // What the person saw at the till counts until the site has something newer.
-    if (own && (product.priceGr === null || own.seenOn >= product.readOn)) return { priceGr: own.priceGr, amount: own.amount, unit: own.unit, source: 'paid', seenOn: own.seenOn, paidId: own.id }
+    if (own && (product.priceGr === null || own.seenOn >= product.readOn)) return paidFor(own)
     return product.priceGr === null ? null : { priceGr: product.priceGr, amount: product.amount, unit: product.unit, source: 'site', seenOn: product.readOn, paidId: null }
+  }
+
+  /**
+   * The price of the offer, else the one before it, else that of the product. Of an offer that is
+   * over the price is no more: that of the product, else one the person typed in under the name
+   * of the card, else the one before the offer, from the day it began.
+   */
+  function priceOf(offer: Offer | null, product: ShopProduct | null, listed: string): CardPrice | null {
+    const known = () => product && ofProduct(product)
+    if (!offer) return known()
+    if (!isOver(offer, today)) {
+      if (offer.priceGr !== null) return { priceGr: offer.priceGr, amount: offer.amount, unit: offer.unit, source: 'offer', seenOn: null, paidId: null }
+      if (offer.regularPriceGr !== null) return { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before', seenOn: null, paidId: null }
+      return known()
+    }
+    const own = paid.get(entryOf(offer.chain, listed))
+    return known() ?? (own ? paidFor(own) : null) ?? (offer.regularPriceGr === null ? null : { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before', seenOn: offer.validFrom, paidId: null })
   }
 
   return shelf(products, offers, inFront(today)).map((on): ShelfCard => {
@@ -98,10 +125,11 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
       ...named,
       aisle: product?.aisle ?? aisleOf({ name: offer?.product ?? '', category: named.category }),
       offer,
-      later: offer !== null && !isValidOn(offer, today),
-      more: on.more.map(other => ({ offer: other, later: !isValidOn(other, today) })),
+      later: offer !== null && isLater(offer, today),
+      ended: offer !== null && isOver(offer, today),
+      more: on.more.map(other => ({ offer: other, later: isLater(other, today), ended: isOver(other, today) })),
       product,
-      price: priceOf(offer, product),
+      price: priceOf(offer, product, named.listed),
       facts,
       factsFrom,
       matched,
@@ -182,15 +210,15 @@ export function chosenCards(cards: readonly ShelfCard[], filters: ShelfFilters):
   const fits = (card: ShelfCard) =>
     words.every(word => card.text.includes(word))
     && (filters.chains.length === 0 || filters.chains.includes(card.chain))
-    && (!filters.onOffer || card.offer !== null)
+    && (!filters.onOffer || (card.offer !== null && !card.ended))
     && (!filters.priced || card.price !== null)
     && (!filters.rated || (card.score !== null && card.score.value >= BAND_FROM.often))
     && (filters.aisle === 'all' || card.aisle === filters.aisle)
     && filters.claims.every(claim => card.claims.includes(claim))
 
   const rank: Record<ShelfOrder, (card: ShelfCard) => number> = {
-    // Offers that hold, those that begin soon, products with a price, the rest.
-    offers: card => (card.offer ? (card.later ? 1 : 0) : card.price ? 2 : 3),
+    // Offers that hold, those that begin soon, products with a price, the rest; a thing whose offer is over is a product.
+    offers: card => (card.offer && !card.ended ? (card.later ? 1 : 0) : card.price ? 2 : 3),
     score: card => -(card.score?.value ?? -Infinity),
     price: card => card.price?.priceGr ?? Infinity,
     name: () => 0,

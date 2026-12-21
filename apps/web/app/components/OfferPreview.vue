@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { type FoodInput, type Offer, type ProductFacts, type SimilarProductList, newId } from '@baseline/shared'
-import type { ShelfCard } from '~/utils/products'
+import { type ShelfCard, picturesOf } from '~/utils/products'
 
 /**
  * What an offer looks like in its leaflet, the other offers for the same thing, which the person
  * can change or remove, what is in it, which product it is about, and products of a similar name:
  * of Open Food Facts and of the catalogue of the app. The person can say which of them it is, or
  * that it is none, and make one of Open Food Facts a product of their own after comparing its
- * values with the label.
+ * values with the label. Of an offer that is over it says when it was.
  */
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ card: ShelfCard, offer: Offer }>()
@@ -21,7 +21,7 @@ const { offerText, datesText } = useOfferText()
 const { valuesText, claimsFor } = useProductText()
 
 /** The offer as the store has it now: choosing a product changes it there. */
-const offer = computed(() => store.items.find(({ id }) => id === props.offer.id) ?? props.offer)
+const offer = computed(() => store.all.find(({ id }) => id === props.offer.id) ?? props.offer)
 
 const similar = ref<SimilarProductList | null>(null)
 const problem = ref<string | null>(null)
@@ -39,6 +39,13 @@ async function find() {
 onMounted(find)
 
 const isLater = computed(() => store.upcoming.some(({ id }) => id === props.offer.id))
+/** Offers that are over say nothing more than the last one does. */
+const others = computed(() => props.card.more.filter(({ ended }) => !ended))
+
+/** The same as on the card: the next one when a picture does not come. */
+const picture = computed(() => picturesOf(props.card).find(url => !missing.value.includes(url)) ?? null)
+/** That of a product of Open Food Facts is shown again below, under its name. */
+const pictureAlt = (url: string) => (url.startsWith('/api/v1/shop-products/') ? t('products.photo') : url.startsWith('/api/v1/offers/') ? t('offers.preview.inLeaflet') : '')
 
 const keyOf = (product: ProductFacts) => product.barcode ?? product.foodId ?? product.name
 const pictureOf = (product: ProductFacts) =>
@@ -117,14 +124,15 @@ async function save(food: FoodInput) {
       >
         <div class="grid gap-2">
           <img
-            v-if="offer.hasPicture && !missing.includes(offer.id)"
-            :src="`/api/v1/offers/${offer.id}/picture`"
-            :alt="t('offers.preview.inLeaflet')"
+            v-if="picture"
+            :key="picture"
+            :src="picture"
+            :alt="pictureAlt(picture)"
             class="max-h-96 w-full rounded-lg border border-default bg-white object-contain"
-            @error="missing.push(offer.id)"
+            @error="missing.push(picture)"
           >
           <p class="text-sm text-muted tabular-nums">
-            {{ datesText(offer, isLater) }}<template v-if="offer.regularPriceGr !== null">
+            {{ card.ended ? t('products.lastOffer', { offer: datesText(offer, true) }) : datesText(offer, isLater) }}<template v-if="offer.regularPriceGr !== null">
               · {{ t('offers.before', { price: formatPrice(offer.regularPriceGr) }) }}
             </template>
           </p>
@@ -143,7 +151,7 @@ async function save(food: FoodInput) {
         </div>
 
         <section
-          v-if="card.more.length > 0"
+          v-if="others.length > 0"
           :aria-label="t('offers.preview.more')"
         >
           <h3 class="font-medium text-highlighted">
@@ -151,7 +159,7 @@ async function save(food: FoodInput) {
           </h3>
           <ul class="mt-1 divide-y divide-default">
             <li
-              v-for="{ offer: other, later } in card.more"
+              v-for="{ offer: other, later } in others"
               :key="other.id"
               class="flex items-start justify-between gap-3 py-2"
             >

@@ -5,7 +5,8 @@ import { type ShelfCard, picturesOf } from '~/utils/products'
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
  * it costs, for an offer until when and what has to be done to get it, other offers for the same
- * thing, and how good it is for health. A row with a small picture on a phone, a card with a large one where there is room.
+ * thing, and how good it is for health. A thing whose offer is over is a product, with a word on
+ * its last offer. A row with a small picture on a phone, a card with a large one where there is room.
  */
 const props = defineProps<{
   card: ShelfCard
@@ -43,6 +44,11 @@ const picture = computed(() => pictures.value.find(url => !missing.value.include
 
 const price = computed(() => (props.card.price ? priceParts(props.card.price) : null))
 
+/** Without an offer that holds or begins later, the card stands for the product. */
+const asProduct = computed(() => props.card.offer === null || props.card.ended)
+/** Offers that are over say nothing more than the last one does. */
+const others = computed(() => props.card.more.filter(({ ended }) => !ended))
+
 /** How much there is, unless the name or the price ("3,99 zł/kg") has said it. */
 const size = computed(() => {
   const { price: known, product, name } = props.card
@@ -57,7 +63,8 @@ const size = computed(() => {
 const origin = computed(() => {
   const { price: known } = props.card
   if (!known || known.source === 'offer') return null
-  return known.source === 'before' ? t('products.outsideOffer') : t(`costs.line.${known.source}`, { date: dayText(known.seenOn!) })
+  if (known.source === 'before') return known.seenOn ? t('costs.line.leaflet', { date: dayText(known.seenOn) }) : t('products.outsideOffer')
+  return t(`costs.line.${known.source}`, { date: dayText(known.seenOn!) })
 })
 
 const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : null))
@@ -94,7 +101,7 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
       <div class="flex items-start justify-between gap-2">
         <div class="flex min-w-0 flex-wrap gap-1.5 pt-1">
           <UBadge
-            v-if="card.offer"
+            v-if="!asProduct"
             :label="card.later ? t('products.soon') : t('products.onOffer')"
             icon="i-lucide-tag"
             :variant="card.later ? 'subtle' : 'solid'"
@@ -124,12 +131,14 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
             :aria-label="t('offers.editNamed', { name: card.name })"
             @click="emit('edit')"
           />
+          <!-- A product of the shop stays anyway. -->
           <UButton
+            v-if="!card.ended || !card.product"
             icon="i-lucide-x"
             color="neutral"
             variant="ghost"
             size="sm"
-            :aria-label="t('offers.removeNamed', { name: card.name })"
+            :aria-label="card.ended ? t('products.forgetNamed', { name: card.name }) : t('offers.removeNamed', { name: card.name })"
             @click="emit('remove')"
           />
         </div>
@@ -151,15 +160,15 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
           class="text-lg font-semibold text-highlighted"
         >{{ price.price }}</span>
         <span
-          v-else-if="!card.offer"
+          v-else-if="asProduct"
           class="text-sm text-muted"
         >{{ t('products.noPrice') }}</span>
         <span
           v-if="price?.perUnit || size"
           class="text-sm text-muted"
-        >{{ price || !card.offer ? ' · ' : '' }}{{ [price?.perUnit, size].filter(Boolean).join(' · ') }}</span>
+        >{{ price || asProduct ? ' · ' : '' }}{{ [price?.perUnit, size].filter(Boolean).join(' · ') }}</span>
         <span
-          v-if="!price && !card.offer"
+          v-if="!price && asProduct"
           class="text-sm text-muted"
         > · <button
           type="button"
@@ -184,7 +193,13 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         </template>
       </p>
       <p
-        v-if="card.offer"
+        v-if="card.offer && card.ended"
+        class="text-sm text-muted tabular-nums"
+      >
+        {{ t('products.lastOffer', { offer: [offerText(card.offer), datesText(card.offer, true)].filter(Boolean).join(' · ') }) }}
+      </p>
+      <p
+        v-else-if="card.offer"
         class="text-sm text-muted tabular-nums"
       >
         {{ datesText(card.offer, card.later) }}<template v-if="card.offer.regularPriceGr !== null && card.price?.source === 'offer'">
@@ -192,13 +207,13 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         </template>
       </p>
       <p
-        v-if="card.offer?.condition"
+        v-if="card.offer?.condition && !card.ended"
         class="mt-1 text-sm text-default"
       >
         <span class="text-muted">{{ t('products.todo') }}</span> {{ card.offer.condition }}
       </p>
       <p
-        v-for="{ offer: other, later } in card.more"
+        v-for="{ offer: other, later } in others"
         :key="other.id"
         class="mt-1 text-sm text-muted tabular-nums"
       >
