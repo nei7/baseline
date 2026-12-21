@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { AISLES, CLAIMS, type Offer, type OfferInput, newId, normaliseText } from '@baseline/shared'
+import { AISLES, CLAIMS, MAX_PICKED, type Offer, type OfferInput, newId, normaliseText } from '@baseline/shared'
 import type { OfferFields } from '~/components/OfferForm.vue'
 import type { ShelfCard } from '~/utils/products'
 
-/** Everything the shops sell and have on offer, as cards to search, narrow down and put on the shopping list. */
+/** Everything the shops sell and have on offer, as cards to search, narrow down, put on the shopping list and cook from. */
 const { t, d } = useI18n()
 const toast = useToast()
 const store = useProductsStore()
 const offers = useOffersStore()
 const shops = useShopsStore()
 const shopping = useShoppingStore()
+const meals = useMealsStore()
 const { filters } = store
 
 // ---- what to look for ------------------------------------------------------------------------
@@ -51,6 +52,10 @@ const hasOpenFoodFacts = computed(() => store.cards.some(({ matched, product }) 
 const toBuy = computed(() => new Set(shopping.items.filter(item => !item.done).map(item => normaliseText(item.name))))
 const isOnList = (card: ShelfCard) => toBuy.value.has(normaliseText(card.listed))
 const addToList = (card: ShelfCard) => shopping.add(card.listed, card.category)
+
+function pick(card: ShelfCard) {
+  if (!meals.toggle(card)) toast.add({ title: t('mealCreator.full', { n: MAX_PICKED }), color: 'neutral', icon: 'i-lucide-chef-hat' })
+}
 
 // ---- a price of one's own ---------------------------------------------------------------------
 
@@ -221,11 +226,13 @@ async function remove(offer: Offer) {
             :key="card.id"
             :card="card"
             :on-list="isOnList(card)"
+            :picked="meals.pickedIds.has(card.id)"
             :show-protein="filters.order === 'protein'"
             @look="look(card.offer!)"
             @edit="edit(card.offer)"
             @remove="remove(card.offer!)"
             @add="addToList(card)"
+            @pick="pick(card)"
             @price="pricing = card"
           />
         </ul>

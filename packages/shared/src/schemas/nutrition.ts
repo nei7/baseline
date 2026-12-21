@@ -327,6 +327,60 @@ export type ReadyRecipe = z.infer<typeof ReadyRecipeSchema>
 
 export const ReadyRecipeListSchema = z.object({ items: z.array(ReadyRecipeSchema) }).meta({ id: 'ReadyRecipeList' })
 
+/** What one portion of a proposed dish has, worked out by the app from its ingredients. */
+export const ProposedPortionSchema = z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() }).meta({ id: 'ProposedPortion' })
+
+// ---- new recipes out of picked products -------------------------------------------------------
+
+/** How many products may be picked for a meal. */
+export const MAX_PICKED = 15
+/** How many portions a new recipe may be asked for. */
+export const MAX_IDEA_SERVINGS = 12
+
+export const RecipeIdeasInputSchema = z
+  .object({
+    products: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(120),
+            /** The food of the app it is, when that is known: a recipe with it counts what this very product has. */
+            foodId: IdSchema.nullable()
+          })
+          .meta({ id: 'PickedProduct' })
+      )
+      .min(1)
+      .max(MAX_PICKED),
+    servings: z.number().int().min(1).max(MAX_IDEA_SERVINGS),
+    /** Dishes proposed before, so that others come. */
+    without: z.array(z.string().trim().min(1).max(120)).max(30)
+  })
+  .meta({ id: 'RecipeIdeasInput' })
+export type RecipeIdeasInput = z.infer<typeof RecipeIdeasInputSchema>
+
+/** A recipe composed by the model out of foods of the app. It is saved nowhere until the person saves it as their own. */
+export const RecipeIdeaSchema = z
+  .object({
+    name: RecipeInputSchema.shape.name,
+    ingredients: z
+      .array(
+        RecipeIngredientSchema.extend({
+          /** The picked product it is, by the name it was sent with; null for what is needed besides. */
+          product: z.string().nullable()
+        }).meta({ id: 'RecipeIdeaIngredient' })
+      )
+      .min(1)
+      .max(60),
+    steps: RecipeInputSchema.shape.steps,
+    minutes: RecipeInputSchema.shape.minutes,
+    servings: RecipeInputSchema.shape.servings,
+    portion: ProposedPortionSchema
+  })
+  .meta({ id: 'RecipeIdea' })
+export type RecipeIdea = z.infer<typeof RecipeIdeaSchema>
+
+export const RecipeIdeaListSchema = z.object({ items: z.array(RecipeIdeaSchema) }).meta({ id: 'RecipeIdeaList' })
+
 // ---- the energy a person really uses ----------------------------------------------------------
 
 export const ExpenditureSchema = z

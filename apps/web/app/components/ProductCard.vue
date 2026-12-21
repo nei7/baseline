@@ -10,10 +10,12 @@ import type { ShelfCard } from '~/utils/products'
 const props = defineProps<{
   card: ShelfCard
   onList: boolean
+  /** Picked to cook from. */
+  picked: boolean
   /** Says how much protein a złoty buys, when the cards are sorted by it. */
   showProtein: boolean
 }>()
-const emit = defineEmits<{ look: [], edit: [], remove: [], add: [], price: [] }>()
+const emit = defineEmits<{ look: [], edit: [], remove: [], add: [], pick: [], price: [] }>()
 
 const { t } = useI18n()
 const { amountText, priceParts, datesText, dayText } = useOfferText()
@@ -72,7 +74,7 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
 </script>
 
 <template>
-  <li class="flex gap-3 rounded-lg border border-default p-3 sm:flex-col">
+  <li class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-default p-3 sm:flex sm:flex-col">
     <!-- For an offer the same as "Podgląd" below, for a finger or a mouse: the keyboard and a screen reader have that one. -->
     <component
       :is="card.offer ? 'button' : 'div'"
@@ -99,7 +101,7 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
       />
     </component>
 
-    <div class="flex min-w-0 flex-1 flex-col">
+    <div class="min-w-0 sm:mt-3">
       <div class="flex items-start justify-between gap-2">
         <div class="flex min-w-0 flex-wrap gap-1.5 pt-1">
           <UBadge
@@ -167,12 +169,30 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
           v-if="price?.perUnit || size"
           class="text-sm text-muted"
         >{{ price || !card.offer ? ' · ' : '' }}{{ [price?.perUnit, size].filter(Boolean).join(' · ') }}</span>
+        <span
+          v-if="!price && !card.offer"
+          class="text-sm text-muted"
+        > · <button
+          type="button"
+          class="cursor-pointer underline decoration-1 underline-offset-2"
+          :aria-label="t('products.typePriceNamed', { name: card.name })"
+          @click="emit('price')"
+        >{{ t('products.typePrice') }}</button></span>
       </p>
       <p
         v-if="origin"
         class="text-sm text-muted tabular-nums"
       >
-        {{ origin }}
+        {{ origin }}<template v-if="card.price?.paidId">
+          · <button
+            type="button"
+            class="cursor-pointer underline decoration-1 underline-offset-2"
+            :aria-label="t('products.fixPriceNamed', { name: card.name })"
+            @click="emit('price')"
+          >
+            {{ t('products.fixPrice') }}
+          </button>
+        </template>
       </p>
       <p
         v-if="card.offer"
@@ -232,40 +252,40 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
           :aria-label="t('products.onSiteNamed', { name: card.name })"
         >{{ t('products.onSite') }}</a>
       </p>
+    </div>
 
-      <!-- At the bottom of the card, so that the buttons of a row of cards stand in one line. -->
-      <div class="mt-auto flex flex-wrap gap-2 pt-2">
-        <UButton
-          :label="onList ? t('products.onList') : t('products.toList')"
-          :aria-label="onList ? t('products.onListNamed', { name: card.listed }) : t('products.toListNamed', { name: card.listed })"
-          :icon="onList ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
-          :disabled="onList"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          @click="emit('add')"
-        />
-        <UButton
-          v-if="card.offer"
-          :label="t('offers.preview.open')"
-          :aria-label="t('offers.preview.openNamed', { name: card.name })"
-          icon="i-lucide-eye"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          @click="emit('look')"
-        />
-        <UButton
-          v-else-if="!card.price || card.price.paidId"
-          :label="card.price ? t('products.fixPrice') : t('products.typePrice')"
-          :aria-label="card.price ? t('products.fixPriceNamed', { name: card.name }) : t('products.typePriceNamed', { name: card.name })"
-          icon="i-lucide-receipt"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          @click="emit('price')"
-        />
-      </div>
+    <!-- At the bottom of the card, so that the buttons of a row of cards stand in one line. -->
+    <div class="col-span-2 mt-auto flex flex-wrap gap-2 pt-3">
+      <UButton
+        :label="onList ? t('products.onList') : t('products.toList')"
+        :aria-label="onList ? t('products.onListNamed', { name: card.listed }) : t('products.toListNamed', { name: card.listed })"
+        :icon="onList ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
+        :disabled="onList"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        @click="emit('add')"
+      />
+      <UButton
+        :label="t('products.toMeal')"
+        :aria-label="t('products.toMealNamed', { name: card.listed })"
+        :aria-pressed="picked"
+        :icon="picked ? 'i-lucide-check' : 'i-lucide-chef-hat'"
+        :color="picked ? 'primary' : 'neutral'"
+        :variant="picked ? 'subtle' : 'outline'"
+        size="sm"
+        @click="emit('pick')"
+      />
+      <UButton
+        v-if="card.offer"
+        :label="t('offers.preview.open')"
+        :aria-label="t('offers.preview.openNamed', { name: card.name })"
+        icon="i-lucide-eye"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        @click="emit('look')"
+      />
     </div>
   </li>
 </template>

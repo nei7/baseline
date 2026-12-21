@@ -63,10 +63,42 @@ function matched(request: SentRequest): Reply {
   return { content: [text(JSON.stringify({ matches: offers }))] }
 }
 
+/** The numbered lines of a list the model is given. */
+const numbered = (list: string) => [...list.matchAll(/^(\d+)\. (.+)$/gm)].map(([, number, name]) => ({ number: Number(number), name: name! }))
+
+/** Two dishes out of the picked products, made of foods under the numbers they were listed with. */
+function composed(request: SentRequest): Reply {
+  const foods = numbered(String((request.system as Block[])[1]?.text))
+  const [products = '', portions] = String(blocksOf(request.messages[0]!.content)[0]?.text).split('\n\n')
+  const picked = numbered(products)
+  const people = Number(/\d+/.exec(portions ?? '')?.[0])
+  const thing = (name: string, grams: number, product: string | null = null, measure: { count: number; unit: string } | null = null) => ({
+    food: foods.find((food) => food.name === name)!.number,
+    product: (product !== null && picked.find((other) => other.name.startsWith(product))?.number) || null,
+    grams: grams * people,
+    measure: measure && { ...measure, count: measure.count * people }
+  })
+  const pasta = () => thing('Makaron spaghetti pełnoziarnisty, suchy', 80, 'Makaron')
+  const pepper = (grams: number) => thing('Papryka czerwona, surowa', grams, 'Papryka')
+  const step = (words: string, timerMin: number | null = null) => ({ text: words, timerMin })
+  const recipes = [
+    {
+      name: 'Makaron z pieczoną papryką',
+      minutes: 35,
+      ingredients: [pasta(), pepper(150), thing('Czosnek, surowy', 5, null, { count: 1, unit: 'clove' }), thing('Oliwa z oliwek', 10, null, { count: 1, unit: 'tbsp' })],
+      steps: [step('Pokrój paprykę w paski, skrop oliwą i piecz w 200°C, aż zmięknie.', 20), step('Ugotuj makaron.', 10), step('Wymieszaj wszystko z przeciśniętym czosnkiem.')]
+    },
+    { name: 'Sałatka makaronowa', minutes: 20, ingredients: [pasta(), pepper(75), thing('Ogórek ze skórką, surowy', 60)], steps: [step('Ugotuj i ostudź makaron.', 10), step('Dodaj pokrojone warzywa.')] }
+  ]
+  return { content: [text(JSON.stringify({ recipes }))] }
+}
+
 function reply(request: SentRequest): Reply {
   const image = request.messages.flatMap((message) => blocksOf(message.content)).find((block) => block.type === 'image')
   if (image) return (image.source as { media_type: string }).media_type === 'image/png' ? loadedPage() : leafletPage(image)
-  if (JSON.stringify(request.system ?? '').includes('You match offers')) return matched(request)
+  const told = JSON.stringify(request.system ?? '')
+  if (told.includes('You match offers')) return matched(request)
+  if (told.includes('You compose recipes')) return composed(request)
   if (!request.stream) {
     return {
       content: [text(JSON.stringify({ headline: 'Dzień z kilkoma zrobionymi rzeczami.', good: ['Udało się odhaczyć zadania.'], noticed: ['Najwięcej działo się po południu.'], suggestions: ['Jutro zacznij od jednej małej rzeczy.'] }))]

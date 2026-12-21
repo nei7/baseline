@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** For how many the dish is being made. */
 const portions = defineModel<number>({ required: true })
+const { max = 50 } = defineProps<{ max?: number }>()
 
 const { t } = useI18n()
 </script>
@@ -23,7 +24,7 @@ const { t } = useI18n()
       icon="i-lucide-plus"
       color="neutral"
       variant="outline"
-      :disabled="portions >= 50"
+      :disabled="portions >= max"
       :aria-label="t('recipes.more')"
       @click="portions++"
     />

@@ -1,7 +1,8 @@
 /**
  * Shops and their offers: shops found around a typed place and around the person, a leaflet read
  * page by page and checked before it is saved, its offers among the products of the shops, on the
- * shopping list, in recipes and without a connection, and leaflets the server loads by itself.
+ * shopping list, in recipes and without a connection, meals out of what was picked there, and
+ * leaflets the server loads by itself.
  * Runs after nutrition.spec.ts, as the account first-day.spec.ts set up. What the shops sell is in
  * apps/api/test/setup/shop-products.ts.
  */
@@ -26,6 +27,8 @@ const cards = (page: Page, text?: string) => {
   const all = page.getByRole('region', { name: 'Produkty', exact: true }).getByRole('listitem')
   return text === undefined ? all : all.filter({ hasText: text })
 }
+/** Nothing sticks out to the side of the screen. */
+const fitsTheScreen = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 const pressed = async (button: Locator) => {
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
@@ -313,6 +316,85 @@ test('recipes say what is on offer, and can be narrowed down to those', async ({
   await page.screenshot({ path: 'test-results/screens/recipe-offers.png', fullPage: true })
   await page.getByRole('button', { name: 'Do listy zakupów' }).click()
   await expect(page.getByRole('dialog').getByText('Marchew polska luz')).toBeVisible()
+})
+
+test('what is picked becomes a meal: recipes that are there, and new ones when asked for', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/nutrition/products')
+  await pressed(page.getByRole('button', { name: 'Do posiłku: Makaron pełnoziarnisty świderki 500 g (Kłosek)' }))
+  const bananas = page.getByRole('button', { name: 'Do posiłku: Banan' })
+  await pressed(bananas)
+  await bananas.click()
+  await expect(bananas).toHaveAttribute('aria-pressed', 'false')
+  await page.getByLabel('Szukaj produktu').fill('papryka')
+  await pressed(page.getByRole('button', { name: 'Do posiłku: Papryka czerwona' }))
+  await page.screenshot({ path: 'test-results/screens/meal-picking.png' })
+  await page.getByRole('link', { name: 'Ułóż posiłek (2)' }).click()
+
+  // At once, and without asking anybody: what can be made of them, and what else it takes.
+  const picked = page.getByRole('region', { name: 'Wybrane produkty' })
+  await expect(picked.getByRole('listitem')).toHaveText([/^Makaron pełnoziarnisty świderki 500 g \(Kłosek\)\s*Biedronka$/, /^Papryka czerwona\s*Lidl$/])
+  const ready = page.getByRole('region', { name: 'Pasujące przepisy' })
+  await expect(ready.getByRole('listitem').first()).toBeVisible()
+  await expect(ready.getByRole('listitem').filter({ hasText: 'Spaghetti z pomidorami i mozzarellą' })).toContainText('Użyjesz: Makaron pełnoziarnisty świderki 500 g (Kłosek)')
+  await expect(ready.getByRole('listitem').filter({ hasText: 'Spaghetti z pomidorami i mozzarellą' })).toContainText(/Trzeba jeszcze: .*czosnek/)
+
+  // New ones only when asked for, after saying what is sent and what it costs.
+  const composed = page.getByRole('region', { name: 'Nowe przepisy od AI' })
+  await expect(composed.getByText('trafią do firmy Anthropic')).toBeVisible()
+  await expect(composed.getByText('do 10 centów z miesięcznego budżetu AI')).toBeVisible()
+  await expect(composed.getByRole('listitem')).toHaveCount(0)
+  await fitsTheScreen(page)
+  const asked = page.waitForRequest(request => request.url().endsWith('/recipes/ideas'))
+  await composed.getByRole('button', { name: 'Ułóż nowe' }).click()
+  expect((await asked).postDataJSON()).toEqual({
+    products: [{ name: 'Makaron pełnoziarnisty świderki 500 g (Kłosek)', foodId: expect.any(String) }, { name: 'Papryka czerwona', foodId: null }],
+    servings: 2,
+    without: []
+  })
+  const roasted = composed.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Makaron z pieczoną papryką' }) })
+  await expect(roasted).toContainText('35 min · 2 porcje')
+  await expect(roasted).toContainText('Użyjesz: Makaron pełnoziarnisty świderki 500 g (Kłosek), Papryka czerwona')
+  await expect(roasted).toContainText('Trzeba jeszcze: czosnek, oliwa z oliwek')
+  await expect(roasted.getByText('Ugotuj makaron.')).toHaveCount(0)
+  await roasted.getByRole('button', { name: 'Pokaż przepis: Makaron z pieczoną papryką' }).click()
+  await expect(roasted.getByText('Ugotuj makaron.')).toBeVisible()
+  await fitsTheScreen(page)
+  await page.screenshot({ path: 'test-results/screens/meal-creator.png', fullPage: true })
+  const phone = page.viewportSize()!
+  for (const width of [768, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await fitsTheScreen(page)
+    await page.screenshot({ path: `test-results/screens/meal-creator-${width}.png`, fullPage: true })
+  }
+  await page.setViewportSize(phone)
+
+  // What it takes goes on the list, and the recipe among those of the person, only when they say so.
+  await roasted.getByRole('button', { name: 'Dodaj składniki do listy: Makaron z pieczoną papryką' }).click()
+  await expect(page.getByRole('dialog').getByText('Oliwa z oliwek')).toBeVisible()
+  await page.keyboard.press('Escape')
+  const saved = confirmed(page, 'PUT', '/api/v1/recipes/', 'Makaron z pieczoną papryką')
+  await roasted.getByRole('button', { name: 'Zapisz przepis: Makaron z pieczoną papryką' }).click()
+  await saved
+  await expect(roasted.getByRole('link', { name: 'Zapisany, otwórz: Makaron z pieczoną papryką' })).toBeVisible()
+  await composed.getByRole('button', { name: 'Usuń propozycję: Sałatka makaronowa' }).click()
+  await expect(composed.getByRole('heading', { level: 3 })).toHaveText(['Makaron z pieczoną papryką'])
+
+  // Both stay on the device; the shelf is one tab away, as it was left.
+  await page.getByRole('tab', { name: 'Produkty' }).click()
+  await expect(page.getByLabel('Szukaj produktu')).toHaveValue('papryka')
+  await page.getByRole('tab', { name: 'Kreator posiłków' }).click()
+  await expect(page).toHaveURL(/\?tab=meals$/)
+  await page.reload()
+  await expect(picked.getByRole('listitem')).toHaveCount(2)
+  await roasted.getByRole('link', { name: 'Zapisany, otwórz: Makaron z pieczoną papryką' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Makaron z pieczoną papryką' })).toBeVisible()
+  // The very pasta that was picked, with what its label says, not just any.
+  await expect(page.getByRole('region', { name: 'Składniki' })).toContainText('Makaron pełnoziarnisty świderki 500 g')
+  await page.goBack()
+  await picked.getByRole('button', { name: 'Wyczyść' }).click()
+  await expect(page.getByText('Przy produkcie naciśnij „Do posiłku”.')).toBeVisible()
+  await expect(ready).toHaveCount(0)
 })
 
 test('the server loads leaflets by itself once it is told to', async ({ page }) => {

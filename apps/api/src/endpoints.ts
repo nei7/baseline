@@ -42,6 +42,7 @@ import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, joinTrack
 import { getHeartRoute, getWorkoutHeartRoute, listStepsRoute, putWorkoutHeartRoute, syncHeartRoute, syncStepsRoute } from './signals/contract'
 import { getHeartHandler, getWorkoutHeartHandler, listStepsHandler, putWorkoutHeartHandler, syncHeartHandler, syncStepsHandler } from './signals/handlers'
 import {
+  composeRecipesRoute,
   deleteDiaryEntryRoute,
   deleteFoodRoute,
   getFoodRoute,
@@ -61,6 +62,7 @@ import {
   searchFoodsRoute
 } from './nutrition/contract'
 import {
+  composeRecipesHandler,
   deleteDiaryEntryHandler,
   deleteFoodHandler,
   getFoodHandler,
@@ -231,6 +233,7 @@ export const endpoints: Endpoint[] = [
   endpoint(listRecipesRoute, listRecipesHandler),
   // Registered before /api/v1/recipes/{id}, which would otherwise read "ready" as an id.
   endpoint(listReadyRecipesRoute, listReadyRecipesHandler),
+  endpoint(composeRecipesRoute, composeRecipesHandler),
   endpoint(getRecipeRoute, getRecipeHandler),
   endpoint(putRecipeRoute, putRecipeHandler),
   endpoint(getExpenditureRoute, getExpenditureHandler),

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { type Recipe, TAP_WATER, kitchenName, scaleAmount } from '@baseline/shared'
+import { type RecipeIngredient, TAP_WATER, kitchenName, scaleAmount } from '@baseline/shared'
 
 /** Which ingredients have to be bought: everything, minus what is at home already. */
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ recipe: Recipe, factor: number }>()
+const props = defineProps<{ ingredients: RecipeIngredient[], factor: number }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -11,7 +11,7 @@ const shopping = useShoppingStore()
 const { amountText } = useKitchenText()
 
 const rows = computed(() =>
-  props.recipe.ingredients
+  props.ingredients
     .filter(ingredient => ingredient.name !== TAP_WATER)
     .map(({ foodId, name, category, grams, measure }) => ({ foodId, category, name: kitchenName(name), ...scaleAmount({ grams, measure }, props.factor) }))
 )

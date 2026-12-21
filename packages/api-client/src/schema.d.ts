@@ -1024,6 +1024,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have the model compose new recipes out of picked products; nothing is saved */
+        post: operations["composeRecipes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes/{id}": {
         parameters: {
             query?: never;
@@ -2632,6 +2649,41 @@ export interface components {
             fatG: number;
             carbsG: number;
         };
+        RecipeIdeaList: {
+            items: components["schemas"]["RecipeIdea"][];
+        };
+        RecipeIdea: {
+            name: string;
+            ingredients: components["schemas"]["RecipeIdeaIngredient"][];
+            steps: components["schemas"]["RecipeStep"][];
+            minutes: number | null;
+            servings: number;
+            portion: components["schemas"]["ProposedPortion"];
+        };
+        RecipeIdeaIngredient: {
+            foodId: string;
+            name: string;
+            grams: number;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+            /** @enum {string|null} */
+            category: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals" | null;
+            product: string | null;
+        };
+        ProposedPortion: {
+            kcal: number;
+            proteinG: number;
+            fatG: number;
+            carbsG: number;
+        };
+        RecipeIdeasInput: {
+            products: components["schemas"]["PickedProduct"][];
+            servings: number;
+            without: string[];
+        };
+        PickedProduct: {
+            name: string;
+            foodId: string | null;
+        };
         RecipeInput: {
             name: string;
             ingredients: {
@@ -3165,12 +3217,6 @@ export interface components {
             name: string;
             grams: number;
             measure: components["schemas"]["KitchenMeasure"] | null;
-        };
-        ProposedPortion: {
-            kcal: number;
-            proteinG: number;
-            fatG: number;
-            carbsG: number;
         };
         AssistantEvent: {
             /** @enum {string} */
@@ -7315,6 +7361,75 @@ export interface operations {
             };
             /** @description Unexpected error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    composeRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeIdeasInput"];
+            };
+        };
+        responses: {
+            /** @description At most three recipes made of foods of the app, or none when the products make no dish */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeIdeaList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The budget of this month is used up, or the model is busy */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server has no key to the model, or the model did not compose any */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

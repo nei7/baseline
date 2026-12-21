@@ -97,6 +97,20 @@ export function nameSaysSize(name: string, amount: number, unit: OfferUnit): boo
   return new RegExp(`(?<![\\d,.])${formatDecimal(count).replace(',', '[,.]')}\\s*${words}(?!\\p{L})`, 'iu').test(name)
 }
 
+// ---- to cook from -------------------------------------------------------------------------------
+
+/** A card picked for a meal. It stands on its own: the offer it came from may be over before anybody cooks. */
+export interface Picked {
+  id: string
+  name: string
+  chain: string
+  aisle: Aisle
+  /** The food of the app it is, when that is known. */
+  foodId: string | null
+}
+
+export const pickOf = ({ id, listed, chain, aisle, matched, product }: ShelfCard): Picked => ({ id, name: listed, chain, aisle, foodId: matched?.foodId ?? product?.foodId ?? null })
+
 // ---- what to look for ---------------------------------------------------------------------------
 
 export const SHELF_ORDERS = ['offers', 'price', 'name', 'protein'] as const

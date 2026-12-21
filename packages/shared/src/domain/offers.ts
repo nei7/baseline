@@ -8,6 +8,7 @@
  * name as it stands in the leaflet.
  */
 import type { LocalDate } from '../dates'
+import type { Aisle } from './shopping'
 import { normaliseText } from './text'
 
 /** What the amount of an offer is counted in. Kilograms and litres are 1000 of the first two. */
@@ -21,7 +22,7 @@ const ENDINGS = ['ami', 'ach', 'ych', 'ich', 'ego', 'emu', 'ymi', 'imi', 'iej', 
 const SHORTEST_STEM = 3
 
 /** Other words for the same thing in a shop, as stems. */
-const SAME: Record<string, string> = { marchewk: 'marchew', marchw: 'marchew', jaj: 'jajk', kartofl: 'ziemniak', pomidork: 'pomidor', uda: 'udo', udk: 'udo' }
+const SAME: Record<string, string> = { marchewk: 'marchew', marchw: 'marchew', jaj: 'jajk', kartofl: 'ziemniak', pomidork: 'pomidor', uda: 'udo', udk: 'udo', konserwow: 'puszk', prazon: 'palon', zageszczon: 'skondensowan' }
 
 function stem(word: string): string {
   // Poppy seed, which would otherwise be the stem of flour.
@@ -42,7 +43,7 @@ const IDLE = stems('oraz bez dla kolo okolo swieze surowe suche obrane odsaczone
  * Words that make another product of it. Peanut butter is no butter, and tinned tomatoes are not
  * what a salad is made of: when only one of two names has such a word, they are different things.
  */
-const CHANGING = stems('puszki sloika suszone mrozone wedzone kiszone konserwowe marynowane mielona granulowany proszku topiony skondensowane roslinne wegetarianskie kokosowe orzechowe migdalowe sojowe owsiane ryzowe kukurydziane ziemniaczane gryczana')
+const CHANGING = stems('puszki sloika suszone mrozone wedzone kiszone konserwowe marynowane mielona granulowany proszku topiony skondensowane modyfikowane zsiadle czekoladowe roslinne wegetarianskie kokosowe orzechowe migdalowe sojowe owsiane ryzowe kukurydziane ziemniaczane gryczana')
 
 /** Families: "cheese" on offer says nothing about feta. On a list, "cheese" means any. */
 const FAMILIES = stems('ser sok sos maka kasza olej orzechy mieso fasola pasta napoj platki przyprawa ziola nasiona')
@@ -85,6 +86,57 @@ function isFor(wanted: Words, offered: Words): boolean {
 export function isOfferFor(wanted: string, offered: string): boolean {
   const [a, b] = [wordsOf(wanted), wordsOf(offered)]
   return a !== null && b !== null && isFor(a, b)
+}
+
+// ---- in the kitchen ---------------------------------------------------------------------------
+
+/** Of CHANGING, how a thing is kept. Frozen is not here: in a dish it does as well as fresh. */
+const KEPT = stems('puszki sloika suszone wedzone kiszone marynowane mielona granulowany proszku topiony skondensowane')
+/** How a spice is sold, which a jar of it does not always say. */
+const DRIED = stems('suszone mielona granulowany proszku')
+/** What goes without saying: sausage for cooking is smoked, olives come in brine. */
+const UNSAID: Record<string, string> = { kielbas: 'wedzon', oliwk: 'puszk' }
+
+/** Things of which another kind does as well: penne for spaghetti, a yellow pepper for a red one. */
+const ANY_KIND = stems('makaron ryz chleb ziemniaki pomidory papryka cebula salata dynia losos kielbasa oliwki pieczarki mozzarella twarog smietana smietanka')
+
+/** What comes after such a word is what a ready-made thing has in it, or is meant for. */
+const PHRASE = /\s(?:z|ze|w|we|o|na|do)\s/u
+
+const except = (words: Set<string>, ...left: (string | undefined)[]): Set<string> => new Set([...words].filter((word) => !left.includes(word)))
+
+/** Something somebody has or wants to cook with. The shelf says what its name may leave out: that chickpeas are tinned. */
+export interface OnHand {
+  name: string
+  aisle: Aisle
+}
+
+/**
+ * Whether something can go into a dish that asks for `wanted`. Kinder than isOfferFor, which is
+ * about buying the very thing: another shape of pasta or another sausage will do, and frozen does
+ * for fresh. A flavoured or filled thing does not do for a plain one. `wanted` is the name of the
+ * food as the catalogue has it: ", surowy" in it says that a tinned one will not do.
+ */
+export function goesInto(wanted: string, { name, aisle }: OnHand): boolean {
+  const [asked, there] = [wordsOf(wanted), wordsOf(name)]
+  if (!asked || !there || asked.head !== there.head) return false
+  const { head } = asked
+  const [a, b] = [asked, there].map(({ all }) => except(all, 'mrozon', UNSAID[head])) as [Set<string>, Set<string>]
+  if (![...KEPT].some((word) => b.has(word))) {
+    if (aisle === 'canned' && UNSAID[head] !== 'puszk') {
+      if (/, (?:surow|śwież)/u.test(wanted)) return false
+      if (a.has('puszk')) b.add('puszk')
+    }
+    if (aisle === 'seasoning') for (const word of DRIED) a.delete(word)
+  }
+  for (const word of KEPT) if (a.has(word) !== b.has(word)) return false
+  if (isFor({ head, all: a }, { head, all: b })) return true
+  // Among the spices "papryka" is the powder: no other kind of it does.
+  if (aisle === 'seasoning') return false
+  const added = name.split(PHRASE).slice(1).flatMap(stemsIn)
+  if (added.some((word) => !a.has(word))) return false
+  if ([...a].some((word) => word !== head && !KEPT.has(word) && b.has(word))) return true
+  return ANY_KIND.has(head) && [...CHANGING].every((word) => a.has(word) === b.has(word))
 }
 
 /** How a thing is sold or cut, which changes nothing about which product it is. */

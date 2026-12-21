@@ -29,6 +29,7 @@ services:
       AI_MODEL_LEAFLET: ${AI_MODEL_LEAFLET:-}
       AI_MODEL_LEAFLETS_AUTO: ${AI_MODEL_LEAFLETS_AUTO:-}
       AI_MODEL_LEAFLETS_MATCH: ${AI_MODEL_LEAFLETS_MATCH:-}
+      AI_MODEL_RECIPES: ${AI_MODEL_RECIPES:-}
       AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-}
       AI_MONTHLY_BUDGET_LEAFLETS_USD: ${AI_MONTHLY_BUDGET_LEAFLETS_USD:-}
       # Barcodes: an address for Open Food Facts to write to. Without it nothing is looked up there.

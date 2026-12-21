@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type AssistantAction, type PlannerItemInput, type ProposedFood, type ProposedProgram, kitchenName } from '@baseline/shared'
+import type { AssistantAction, PlannerItemInput, ProposedFood, ProposedProgram } from '@baseline/shared'
 
 /**
  * Something the assistant proposes, shown in full before anything happens: what exactly goes into
@@ -10,7 +10,7 @@ const props = defineProps<{ action: AssistantAction }>()
 const { t, d } = useI18n()
 const toast = useToast()
 const store = useAssistantStore()
-const { amountText, timeText } = useKitchenText()
+const { amountText } = useKitchenText()
 const offers = useOffersStore()
 
 const proposal = computed(() => props.action.proposal)
@@ -46,12 +46,6 @@ const exerciseLine = computed(() => {
 })
 
 const dayLine = ({ name, weekdays }: ProposedProgram['days'][number]) => [name, [...weekdays].sort((a, b) => a - b).map(weekdayShort).join(', ')].filter(Boolean).join(' · ')
-
-const recipeLine = computed(() => {
-  if (proposal.value.kind !== 'recipe') return ''
-  const { minutes, servings } = proposal.value.recipe
-  return [minutes === null ? null : timeText(minutes), t('recipes.portions', { n: servings }, servings)].filter(Boolean).join(' · ')
-})
 
 const title = computed(() => {
   const { value } = proposal
@@ -191,52 +185,12 @@ async function decide(accept: boolean) {
 
     <div
       v-else-if="proposal.kind === 'recipe'"
-      class="mt-2 grid gap-4"
+      class="mt-2"
     >
-      <div>
-        <p class="text-default">
-          {{ proposal.recipe.name }}
-        </p>
-        <p class="text-sm text-muted tabular-nums">
-          {{ recipeLine }}
-        </p>
-        <p class="text-sm text-muted tabular-nums">
-          {{ t('recipes.portion') }} {{ t('nutrition.add.portion', { kcal: formatDecimal(proposal.recipe.portion.kcal, 0), protein: formatDecimal(proposal.recipe.portion.proteinG, 0), fat: formatDecimal(proposal.recipe.portion.fatG, 0), carbs: formatDecimal(proposal.recipe.portion.carbsG, 0) }) }}
-        </p>
-      </div>
-      <div>
-        <h4 class="text-sm font-medium text-highlighted">
-          {{ t('recipes.ingredients') }}
-        </h4>
-        <ul class="mt-1 grid gap-1">
-          <li
-            v-for="(ingredient, index) in proposal.recipe.ingredients"
-            :key="index"
-          >
-            <div class="flex flex-wrap justify-between gap-x-3">
-              <span class="text-default">{{ kitchenName(ingredient.name) }}</span>
-              <span class="text-sm text-muted tabular-nums">{{ amountText(ingredient) }}</span>
-            </div>
-            <OfferMatches
-              :name="ingredient.name"
-              class="mt-1"
-            />
-          </li>
-        </ul>
-      </div>
-      <div v-if="proposal.recipe.steps.length > 0">
-        <h4 class="text-sm font-medium text-highlighted">
-          {{ t('recipes.steps') }}
-        </h4>
-        <ol class="mt-1 grid list-decimal gap-1 pl-5">
-          <li
-            v-for="(step, index) in proposal.recipe.steps"
-            :key="index"
-          >
-            {{ step.text }}
-          </li>
-        </ol>
-      </div>
+      <p class="text-default">
+        {{ proposal.recipe.name }}
+      </p>
+      <RecipeProposal :recipe="proposal.recipe" />
     </div>
 
     <ul

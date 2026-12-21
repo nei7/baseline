@@ -181,7 +181,7 @@ const logging = ref(false)
 
       <RecipeShoppingModal
         v-model:open="buying"
-        :recipe="recipe"
+        :ingredients="recipe.ingredients"
         :factor="factor"
       />
       <RecipeLogModal

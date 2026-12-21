@@ -22,7 +22,9 @@ describe('isOfferFor', () => {
       ['Olej rzepakowy', 'olej rzepakowy'],
       ['Cukinia zielona ze skórką, surowa', 'cukinie'],
       ['papier do pieczenia', 'papier do pieczenia'],
-      ['maka pszenna', 'mąka pszenna typ 500']
+      ['maka pszenna', 'mąka pszenna typ 500'],
+      ['Kukurydza z puszki, odsączona', 'kukurydza konserwowa'],
+      ['Kasza gryczana palona, sucha', 'kasza gryczana prażona']
     ], true)
   })
 
@@ -49,7 +51,10 @@ describe('isOfferFor', () => {
       ['Ryż biały', 'ryż brązowy'],
       ['mak', 'mąka'],
       ['papier do pieczenia', 'papier toaletowy'],
-      ['Natka pietruszki', 'pietruszka']
+      ['Natka pietruszki', 'pietruszka'],
+      ['Mleko 2% tłuszczu', 'mleko zagęszczone niesłodzone'],
+      ['Mleko 2% tłuszczu', 'mleko modyfikowane'],
+      ['Jajko kurze całe, surowe', 'jajko czekoladowe']
     ], false)
   })
 

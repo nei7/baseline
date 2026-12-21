@@ -34,7 +34,6 @@ import {
   addDays,
   claimsOf,
   diffDays,
-  dishPer100,
   findJournalTemplate,
   findStall,
   isLocalDate,
@@ -49,6 +48,7 @@ import {
 import { z } from 'zod'
 import { listHabits } from '../habits/service'
 import { listJournal } from '../mind/service'
+import { proposedPortion } from '../nutrition/dish'
 import { getNutrientReport } from '../nutrition/nutrients'
 import { listReadyRecipes, listRecipes } from '../nutrition/recipes'
 import { getDay, getFood, searchFoods } from '../nutrition/service'
@@ -611,10 +611,9 @@ const proposeRecipeTool = tool({
     }
     const weight = known.reduce((sum, { grams }) => sum + grams, 0)
     if (weight <= 0 || recipe.servings < 1) return refuse('A recipe needs ingredients with a weight and at least one serving.')
-    const { kcal, proteinG, fatG, carbsG } = portionOf(dishPer100(known.map(({ food, grams }) => ({ per100: food, grams })), weight), weight / recipe.servings)
     return propose({
       kind: 'recipe',
-      recipe: { ...recipe, ingredients: known.map(({ food, grams, measure }) => ({ foodId: food.id, name: food.namePl ?? food.name, grams, measure })), portion: { kcal, proteinG, fatG, carbsG } }
+      recipe: { ...recipe, ingredients: known.map(({ food, grams, measure }) => ({ foodId: food.id, name: food.namePl ?? food.name, grams, measure })), portion: proposedPortion(known, recipe.servings) }
     })
   }
 })
