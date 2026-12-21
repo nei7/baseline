@@ -1,0 +1,146 @@
+import { type Aisle, type Claim, type FoodCategory, type LocalDate, type Offer, type OfferUnit, type Price, type ProductFacts, type ShopProduct, aisleOf, claimsOf, isValidOn, listName, normaliseText, proteinPerZloty, shelf } from '@baseline/shared'
+import { formatDecimal } from './numbers'
+import { capitalised, shownAmount } from './offers'
+
+export interface CardPrice {
+  priceGr: number
+  amount: number | null
+  unit: OfferUnit | null
+  /** The offer, the price before it (an offer may be a condition alone), the site of the chain, or the person. */
+  source: 'offer' | 'before' | 'site' | 'paid'
+  /** The day of a price outside an offer. */
+  seenOn: LocalDate | null
+  /** The entry in the price book, for a price of the person. */
+  paidId: string | null
+}
+
+/** One card of the products page: an offer, a product of a shop, or an offer with the product it is about. */
+export interface ShelfCard {
+  id: string
+  chain: string
+  name: string
+  /** null when the name says it, or nobody does. */
+  brand: string | null
+  aisle: Aisle
+  category: FoodCategory | null
+  offer: Offer | null
+  /** The offer has not begun yet. */
+  later: boolean
+  product: ShopProduct | null
+  price: CardPrice | null
+  facts: Pick<ProductFacts, 'per100' | 'liquid'> | null
+  /** The product somebody said the offer is about, when the values are those of it. */
+  matched: Offer['matched']
+  claims: Claim[]
+  /** Its name on the shopping list and in the price book. */
+  listed: string
+  /** What it can be found by. */
+  text: string
+}
+
+const entryOf = (chain: string, name: string) => `${normaliseText(chain)}|${normaliseText(name)}`
+
+/** The last price the person paid for each thing, by its chain and its very name. */
+function lastPaid(prices: readonly Price[]): Map<string, Price> {
+  const last = new Map<string, Price>()
+  for (const price of prices) {
+    if (price.source !== 'paid') continue
+    const key = entryOf(price.chain, price.name)
+    const known = last.get(key)
+    if (!known || known.seenOn <= price.seenOn) last.set(key, price)
+  }
+  return last
+}
+
+/** Every offer and every product of the shops as a card. A product on offer is there once, with its offer. */
+export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer[], prices: readonly Price[], today: LocalDate): ShelfCard[] {
+  const paid = lastPaid(prices)
+
+  function priceOf(offer: Offer | null, product: ShopProduct | null): CardPrice | null {
+    if (offer && offer.priceGr !== null) return { priceGr: offer.priceGr, amount: offer.amount, unit: offer.unit, source: 'offer', seenOn: null, paidId: null }
+    if (offer && offer.regularPriceGr !== null) return { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before', seenOn: null, paidId: null }
+    if (!product) return null
+    const own = paid.get(entryOf(product.chain, listName(product)))
+    // What the person saw at the till counts until the site has something newer.
+    if (own && (product.priceGr === null || own.seenOn >= product.readOn)) return { priceGr: own.priceGr, amount: own.amount, unit: own.unit, source: 'paid', seenOn: own.seenOn, paidId: own.id }
+    return product.priceGr === null ? null : { priceGr: product.priceGr, amount: product.amount, unit: product.unit, source: 'site', seenOn: product.readOn, paidId: null }
+  }
+
+  return shelf(products, offers).map((on): ShelfCard => {
+    const { offer, product } = on
+    const own = product?.per100 ? { per100: product.per100, liquid: product.liquid } : null
+    // The word of the person first, then the label of the product, then what the app matched by the name.
+    const matched = offer?.matched && (offer.matched.by === 'person' || !own) ? offer.matched : null
+    const facts = matched ?? own
+    const named = on.offer
+      ? { id: on.offer.id, chain: on.offer.chain, name: on.offer.name, brand: null, category: on.offer.category, listed: capitalised(on.offer.product) }
+      : { id: on.product.id, chain: on.product.chain, name: on.product.name, brand: on.product.brand, category: on.product.category, listed: listName(on.product) }
+    return {
+      ...named,
+      aisle: product?.aisle ?? aisleOf({ name: offer?.product ?? '', category: named.category }),
+      offer,
+      later: offer !== null && !isValidOn(offer, today),
+      product,
+      price: priceOf(offer, product),
+      facts,
+      matched,
+      claims: facts ? claimsOf(facts.per100, facts.liquid) : [],
+      text: normaliseText([named.name, offer?.product, product?.name, product?.brand, named.chain].filter(Boolean).join(' '))
+    }
+  })
+}
+
+/** "Masło ekstra 200 g" says its size: the card need not say it again. */
+export function nameSaysSize(name: string, amount: number, unit: OfferUnit): boolean {
+  const { count, unit: said } = shownAmount(amount, unit)
+  const words = { kg: 'kg', g: 'g', l: 'l', ml: 'ml', piece: 'szt' }[said]
+  return new RegExp(`(?<![\\d,.])${formatDecimal(count).replace(',', '[,.]')}\\s*${words}(?!\\p{L})`, 'iu').test(name)
+}
+
+// ---- what to look for ---------------------------------------------------------------------------
+
+export const SHELF_ORDERS = ['offers', 'price', 'name', 'protein'] as const
+export type ShelfOrder = (typeof SHELF_ORDERS)[number]
+
+export interface ShelfFilters {
+  query: string
+  /** None: all of them. */
+  chains: string[]
+  onOffer: boolean
+  priced: boolean
+  aisle: Aisle | 'all'
+  /** All of them at once. */
+  claims: Claim[]
+  order: ShelfOrder
+}
+
+export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, aisle: 'all', claims: [], order: 'offers' })
+
+export const proteinOfCard = ({ price, facts }: ShelfCard): number | null => (price && facts ? proteinPerZloty(price, facts.per100.proteinG) : null)
+
+const byName = new Intl.Collator('pl')
+
+/** The cards that fit, in the order asked for; equal ones by name. What the order says nothing about comes last. */
+export function chosenCards(cards: readonly ShelfCard[], filters: ShelfFilters): ShelfCard[] {
+  const words = normaliseText(filters.query).split(/\s+/).filter(Boolean)
+  const fits = (card: ShelfCard) =>
+    words.every(word => card.text.includes(word))
+    && (filters.chains.length === 0 || filters.chains.includes(card.chain))
+    && (!filters.onOffer || card.offer !== null)
+    && (!filters.priced || card.price !== null)
+    && (filters.aisle === 'all' || card.aisle === filters.aisle)
+    && filters.claims.every(claim => card.claims.includes(claim))
+
+  const rank: Record<ShelfOrder, (card: ShelfCard) => number> = {
+    // Offers that hold, those that begin soon, products with a price, the rest.
+    offers: card => (card.offer ? (card.later ? 1 : 0) : card.price ? 2 : 3),
+    price: card => card.price?.priceGr ?? Infinity,
+    name: () => 0,
+    protein: card => -(proteinOfCard(card) ?? -Infinity)
+  }
+  return cards
+    .filter(fits)
+    .map(card => ({ card, rank: rank[filters.order](card) }))
+    .sort((a, b) => (a.rank === b.rank ? 0 : a.rank < b.rank ? -1 : 1) || byName.compare(a.card.name, b.card.name))
+    .map(({ card }) => card)
+}

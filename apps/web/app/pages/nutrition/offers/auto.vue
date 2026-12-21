@@ -95,8 +95,8 @@ function found(leaflet: LoadedLeaflet): string {
 <template>
   <div>
     <UButton
-      to="/nutrition/offers"
-      :label="t('offers.title')"
+      to="/nutrition/products"
+      :label="t('products.title')"
       icon="i-lucide-chevron-left"
       color="neutral"
       variant="link"

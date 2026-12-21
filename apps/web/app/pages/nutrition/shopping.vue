@@ -272,8 +272,8 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
           variant="outline"
         />
         <UButton
-          to="/nutrition/offers"
-          :label="t('offers.title')"
+          to="/nutrition/products"
+          :label="t('products.title')"
           icon="i-lucide-tag"
           color="neutral"
           variant="outline"

@@ -15,13 +15,18 @@ export function useOfferText() {
   }
 
   /** The price, and what it comes to per kilogram, litre or piece when that is something else. null for a condition alone. */
-  function priceText(offer: Amounts): string | null {
+  function priceParts(offer: Amounts): { price: string, perUnit: string | null } | null {
     if (offer.priceGr === null) return null
     const price = formatPrice(offer.priceGr)
     const per = unitPrice(offer)
-    if (!per) return price
+    if (!per) return { price, perUnit: null }
     const perUnit = t(`offers.per.${per.per}`, { price: formatPrice(per.gr) })
-    return per.gr === offer.priceGr ? perUnit : `${price} (${perUnit})`
+    return per.gr === offer.priceGr ? { price: perUnit, perUnit: null } : { price, perUnit }
+  }
+
+  function priceText(offer: Amounts): string | null {
+    const parts = priceParts(offer)
+    return parts && (parts.perUnit ? `${parts.price} (${parts.perUnit})` : parts.price)
   }
 
   /** Everything about the price in one line: `5,99 zł (29,95 zł/kg) · 200 g · z aplikacją`. */
@@ -35,5 +40,5 @@ export function useOfferText() {
   const datesText = ({ validFrom, validTo }: Pick<Offer, 'validFrom' | 'validTo'>, whole = false) =>
     whole ? t('offers.fromTo', { from: dayText(validFrom), to: dayText(validTo) }) : t('offers.until', { to: dayText(validTo) })
 
-  return { priceText, offerText, datesText }
+  return { amountText, priceParts, priceText, offerText, datesText, dayText }
 }

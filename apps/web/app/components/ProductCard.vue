@@ -1,0 +1,271 @@
+<script setup lang="ts">
+import type { Aisle } from '@baseline/shared'
+import type { ShelfCard } from '~/utils/products'
+
+/**
+ * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
+ * it costs, and for an offer until when and what has to be done to get it. A row with a small
+ * picture on a phone, a card with a large one where there is room.
+ */
+const props = defineProps<{
+  card: ShelfCard
+  onList: boolean
+  /** Says how much protein a złoty buys, when the cards are sorted by it. */
+  showProtein: boolean
+}>()
+const emit = defineEmits<{ look: [], edit: [], remove: [], add: [], price: [] }>()
+
+const { t } = useI18n()
+const { amountText, priceParts, datesText, dayText } = useOfferText()
+const { shortText } = useProductText()
+
+const AISLE_ICONS: Record<Aisle, string> = {
+  produce: 'i-lucide-carrot',
+  bakery: 'i-lucide-croissant',
+  dairy: 'i-lucide-milk',
+  meat: 'i-lucide-beef',
+  fish: 'i-lucide-fish',
+  dry: 'i-lucide-wheat',
+  canned: 'i-lucide-soup',
+  seasoning: 'i-lucide-leaf',
+  sweets: 'i-lucide-candy',
+  drinks: 'i-lucide-cup-soda',
+  frozen: 'i-lucide-snowflake',
+  other: 'i-lucide-package'
+}
+
+/**
+ * The place on the page where the offer stood, the photo from the shop, else one of the product it
+ * is about; the next one when a picture does not come.
+ */
+const pictures = computed(() => {
+  const { offer, product } = props.card
+  return [
+    ...(offer?.hasPicture ? [`/api/v1/offers/${offer.id}/picture`] : []),
+    ...(product?.hasPicture ? [`/api/v1/shop-products/${product.id}/picture`] : []),
+    ...(offer?.matched?.hasPicture && offer.matched.barcode ? [`/api/v1/products/${offer.matched.barcode}/picture`] : [])
+  ]
+})
+const missing = ref<string[]>([])
+const picture = computed(() => pictures.value.find(url => !missing.value.includes(url)) ?? null)
+
+const price = computed(() => (props.card.price ? priceParts(props.card.price) : null))
+
+/** How much there is, unless the name or the price ("3,99 zł/kg") has said it. */
+const size = computed(() => {
+  const { price: known, product, name } = props.card
+  if (product?.loose && !known) return t('products.loose')
+  const isPriced = known !== null && known.amount !== null
+  if (isPriced && price.value?.perUnit === null) return null
+  const { amount, unit } = isPriced ? known : (product ?? { amount: null, unit: null })
+  return amount === null || unit === null || nameSaysSize(name, amount, unit) ? null : amountText({ amount, unit })
+})
+
+/** Where a price outside an offer comes from. */
+const origin = computed(() => {
+  const { price: known } = props.card
+  if (!known || known.source === 'offer') return null
+  return known.source === 'before' ? t('products.outsideOffer') : t(`costs.line.${known.source}`, { date: dayText(known.seenOn!) })
+})
+
+const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : null))
+</script>
+
+<template>
+  <li class="flex gap-3 rounded-lg border border-default p-3 sm:flex-col">
+    <!-- For an offer the same as "Podgląd" below, for a finger or a mouse: the keyboard and a screen reader have that one. -->
+    <component
+      :is="card.offer ? 'button' : 'div'"
+      :type="card.offer ? 'button' : undefined"
+      class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-default sm:h-44 sm:w-full"
+      :class="[picture ? 'bg-white' : 'bg-elevated/50 text-muted', card.offer ? 'cursor-pointer' : '']"
+      :tabindex="card.offer ? -1 : undefined"
+      aria-hidden="true"
+      @click="card.offer && emit('look')"
+    >
+      <img
+        v-if="picture"
+        :key="picture"
+        :src="picture"
+        alt=""
+        loading="lazy"
+        class="size-full object-contain"
+        @error="missing.push(picture)"
+      >
+      <UIcon
+        v-else
+        :name="AISLE_ICONS[card.aisle]"
+        class="size-8 sm:size-12"
+      />
+    </component>
+
+    <div class="flex min-w-0 flex-1 flex-col">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex min-w-0 flex-wrap gap-1.5 pt-1">
+          <UBadge
+            v-if="card.offer"
+            :label="card.later ? t('products.soon') : t('products.onOffer')"
+            icon="i-lucide-tag"
+            :variant="card.later ? 'subtle' : 'solid'"
+          />
+          <UBadge
+            :label="card.chain"
+            icon="i-lucide-store"
+            color="neutral"
+            variant="subtle"
+          />
+          <UBadge
+            :label="t(`shopping.aisles.${card.aisle}`)"
+            :icon="AISLE_ICONS[card.aisle]"
+            color="neutral"
+            variant="outline"
+          />
+        </div>
+        <div
+          v-if="card.offer"
+          class="flex shrink-0"
+        >
+          <UButton
+            icon="i-lucide-pencil"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :aria-label="t('offers.editNamed', { name: card.name })"
+            @click="emit('edit')"
+          />
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :aria-label="t('offers.removeNamed', { name: card.name })"
+            @click="emit('remove')"
+          />
+        </div>
+      </div>
+
+      <p class="mt-1.5 text-highlighted">
+        {{ card.name }}
+      </p>
+      <p
+        v-if="card.brand"
+        class="text-sm text-muted"
+      >
+        {{ card.brand }}
+      </p>
+
+      <p class="mt-1 tabular-nums">
+        <span
+          v-if="price"
+          class="text-lg font-semibold text-highlighted"
+        >{{ price.price }}</span>
+        <span
+          v-else-if="!card.offer"
+          class="text-sm text-muted"
+        >{{ t('products.noPrice') }}</span>
+        <span
+          v-if="price?.perUnit || size"
+          class="text-sm text-muted"
+        >{{ price || !card.offer ? ' · ' : '' }}{{ [price?.perUnit, size].filter(Boolean).join(' · ') }}</span>
+      </p>
+      <p
+        v-if="origin"
+        class="text-sm text-muted tabular-nums"
+      >
+        {{ origin }}
+      </p>
+      <p
+        v-if="card.offer"
+        class="text-sm text-muted tabular-nums"
+      >
+        {{ datesText(card.offer, card.later) }}<template v-if="card.offer.regularPriceGr !== null && card.price?.source === 'offer'">
+          · {{ t('offers.before', { price: formatPrice(card.offer.regularPriceGr) }) }}
+        </template>
+      </p>
+      <p
+        v-if="card.offer?.condition"
+        class="mt-1 text-sm text-default"
+      >
+        <span class="text-muted">{{ t('products.todo') }}</span> {{ card.offer.condition }}
+      </p>
+
+      <template v-if="card.facts">
+        <p class="mt-1 text-sm text-muted tabular-nums">
+          <template v-if="card.matched">
+            {{ card.matched.name }} ·
+          </template>{{ shortText(card.facts) }}<template v-if="card.matched?.by === 'model'">
+            · {{ t('offers.matchedByModel') }}
+          </template>
+        </p>
+        <p
+          v-if="protein !== null"
+          class="text-sm text-default tabular-nums"
+        >
+          {{ t('products.proteinPerZloty', { n: formatDecimal(protein, 1) }) }}
+        </p>
+        <ProductClaims
+          :claims="card.claims"
+          class="mt-1"
+        />
+      </template>
+      <p
+        v-if="card.offer?.leafletUrl"
+        class="mt-1 text-sm text-muted"
+      >
+        {{ t('offers.unchecked') }}
+        <a
+          :href="card.offer.leafletUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline decoration-1 underline-offset-2"
+        >{{ t('offers.seeLeaflet') }}</a>
+      </p>
+      <p
+        v-else-if="card.product"
+        class="mt-1 text-sm text-muted"
+      >
+        <a
+          :href="card.product.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline decoration-1 underline-offset-2"
+          :aria-label="t('products.onSiteNamed', { name: card.name })"
+        >{{ t('products.onSite') }}</a>
+      </p>
+
+      <!-- At the bottom of the card, so that the buttons of a row of cards stand in one line. -->
+      <div class="mt-auto flex flex-wrap gap-2 pt-2">
+        <UButton
+          :label="onList ? t('products.onList') : t('products.toList')"
+          :aria-label="onList ? t('products.onListNamed', { name: card.listed }) : t('products.toListNamed', { name: card.listed })"
+          :icon="onList ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
+          :disabled="onList"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          @click="emit('add')"
+        />
+        <UButton
+          v-if="card.offer"
+          :label="t('offers.preview.open')"
+          :aria-label="t('offers.preview.openNamed', { name: card.name })"
+          icon="i-lucide-eye"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          @click="emit('look')"
+        />
+        <UButton
+          v-else-if="!card.price || card.price.paidId"
+          :label="card.price ? t('products.fixPrice') : t('products.typePrice')"
+          :aria-label="card.price ? t('products.fixPriceNamed', { name: card.name }) : t('products.typePriceNamed', { name: card.name })"
+          icon="i-lucide-receipt"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          @click="emit('price')"
+        />
+      </div>
+    </div>
+  </li>
+</template>

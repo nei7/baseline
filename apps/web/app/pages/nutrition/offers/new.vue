@@ -110,7 +110,7 @@ async function save() {
     await store.save(entries.map(({ id, draft, days }) => ({ id, offer: { ...draft, chain: chain.value.trim(), ...days! } })))
     saved = true
     toast.add({ title: t('offers.leaflet.saved', { n: entries.length }, entries.length), icon: 'i-lucide-check' })
-    await navigateTo('/nutrition/offers', { replace: true })
+    await navigateTo('/nutrition/products', { replace: true })
   } catch (error) {
     problem.value = t(problemMessageKey(error))
   } finally {
@@ -144,8 +144,8 @@ async function leave() {
 <template>
   <div>
     <UButton
-      to="/nutrition/offers"
-      :label="t('offers.title')"
+      to="/nutrition/products"
+      :label="t('products.title')"
       icon="i-lucide-chevron-left"
       color="neutral"
       variant="link"
@@ -168,7 +168,7 @@ async function leave() {
         {{ t('offers.leaflet.noModel') }}
       </p>
       <UButton
-        to="/nutrition/offers"
+        to="/nutrition/products"
         :label="t('offers.byHand')"
         icon="i-lucide-plus"
       />
