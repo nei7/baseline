@@ -1,12 +1,13 @@
 /** Offers, and pages of leaflets read by a stand-in for the Claude API. */
 import Anthropic from '@anthropic-ai/sdk'
-import { type Offer, type OfferDraft, type OfferInput, newId } from '@baseline/shared'
+import { type Offer, type OfferDraft, type OfferInput, addDays, newId } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { db } from '../src/db/client'
-import { assistantUsage, offers } from '../src/db/schema'
+import { assistantUsage, offerPictures, offers } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
+import { SEEN_DAYS } from '../src/offers/service'
 import { type Person, as, createPerson } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
 import { PRODUCTS } from './setup/products'
@@ -16,6 +17,7 @@ const butter: OfferInput = { chain: 'Lidl', name: 'Masło ekstra Pilos', product
 
 const list = async (who: Person, date = DAY) => ((await (await as(who).get(`/api/v1/offers?date=${date}`)).json()) as { items: Offer[] }).items
 const save = (who: Person, ...items: { id: string, offer: unknown }[]) => as(who).put('/api/v1/offers', { items })
+const ended = async (who: Person, date = DAY) => ((await (await as(who).get(`/api/v1/offers/ended?date=${date}`)).json()) as { items: Offer[] }).items
 
 describe('offers', () => {
   it('are kept until their last day is over, those that begin later too', async () => {
@@ -73,6 +75,82 @@ describe('offers', () => {
     expect((await save(person, { id: fresh, offer: butter }, { id: newId(), offer: { ...butter, priceGr: null, condition: null } })).status).toBe(422)
     expect(await list(person)).toEqual([])
     expect(await db.select().from(offers).where(eq(offers.id, fresh))).toEqual([])
+  })
+})
+
+describe('ended offers', () => {
+  const week = (validFrom: string, validTo: string, extra: Partial<OfferInput> = {}): OfferInput => ({ ...butter, validFrom, validTo, ...extra })
+  const picture = (who: Person, offerId: string) => db.insert(offerPictures).values({ offerId, userId: who.id, webp: Buffer.from('picture') })
+  const ids = (offers: Offer[]) => offers.map(({ id }) => id)
+
+  it('give of two weeks of the same thing only the newer one, and none of them among the offers', async () => {
+    const person = await createPerson()
+    const [older, newer] = [newId(), newId()]
+    await save(person, { id: older, offer: week('2026-12-07', '2026-12-13', { priceGr: 549 }) }, { id: newer, offer: week('2026-12-14', '2026-12-19', { name: 'Pilos masło ekstra' }) })
+    expect(await ended(person)).toMatchObject([{ id: newer, name: 'Pilos masło ekstra', priceGr: 499, hasPicture: false, known: { liquid: false, per100: expect.objectContaining({ kcal: expect.any(Number) }) } }])
+    expect(await list(person)).toEqual([])
+  })
+
+  it('count another size as another thing', async () => {
+    const person = await createPerson()
+    const [small, large] = [newId(), newId()]
+    await save(person, { id: small, offer: week('2026-12-07', '2026-12-13') }, { id: large, offer: week('2026-12-07', '2026-12-12', { amount: 250 }) })
+    expect(ids(await ended(person)).sort()).toEqual([small, large].sort())
+  })
+
+  it('bring along the newest picture of a thing whose last offer has none', async () => {
+    const person = await createPerson()
+    const [first, second, last] = [newId(), newId(), newId()]
+    await save(person, { id: first, offer: week('2026-11-30', '2026-12-06') }, { id: second, offer: week('2026-12-07', '2026-12-13') }, { id: last, offer: week('2026-12-14', '2026-12-19') })
+    await picture(person, first)
+    await picture(person, second)
+    expect((await ended(person)).map(({ id, hasPicture }) => [id, hasPicture])).toEqual([[second, true], [last, false]])
+    // With a picture of its own, the last one stands alone.
+    await picture(person, last)
+    expect((await ended(person)).map(({ id, hasPicture }) => [id, hasPicture])).toEqual([[last, true]])
+  })
+
+  it('leave out a thing whose last offer was removed, until a newer one comes', async () => {
+    const person = await createPerson()
+    const [older, newer, again] = [newId(), newId(), newId()]
+    await save(person, { id: older, offer: week('2026-12-07', '2026-12-13') }, { id: newer, offer: week('2026-12-14', '2026-12-17') })
+    await picture(person, older)
+    await as(person).delete(`/api/v1/offers/${newer}`)
+    expect(await ended(person)).toEqual([])
+    await save(person, { id: again, offer: week('2026-12-18', '2026-12-19') })
+    expect(ids(await ended(person))).toEqual([older, again])
+    // An older one removed says nothing about the thing.
+    await as(person).delete(`/api/v1/offers/${older}`)
+    expect(ids(await ended(person))).toEqual([again])
+  })
+
+  it('give nothing of a thing that is on offer now, or will be', async () => {
+    const person = await createPerson()
+    const other = { name: 'Masło ekstra Łaciate' }
+    await save(
+      person,
+      { id: newId(), offer: week('2026-12-07', '2026-12-13') },
+      { id: newId(), offer: week('2026-12-14', DAY) },
+      { id: newId(), offer: week('2026-12-07', '2026-12-13', other) },
+      { id: newId(), offer: week('2026-12-22', '2026-12-24', other) }
+    )
+    expect(await ended(person)).toEqual([])
+    expect(await list(person)).toHaveLength(2)
+  })
+
+  it(`reach back ${SEEN_DAYS} days`, async () => {
+    const person = await createPerson()
+    const back = (days: number) => addDays(DAY, -days)
+    const [edge, beyond, past] = [newId(), newId(), newId()]
+    await save(
+      person,
+      { id: edge, offer: week(back(SEEN_DAYS + 6), back(SEEN_DAYS)) },
+      { id: beyond, offer: week(back(SEEN_DAYS + 13), back(SEEN_DAYS + 7)) },
+      { id: past, offer: week(back(SEEN_DAYS + 6), back(SEEN_DAYS + 1), { name: 'Masło ekstra Łaciate' }) }
+    )
+    // Not even the picture of an offer from before.
+    await picture(person, beyond)
+    expect((await ended(person)).map(({ id, hasPicture }) => [id, hasPicture])).toEqual([[edge, false]])
   })
 })
 

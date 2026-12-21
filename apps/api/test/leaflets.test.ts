@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
-import { type LeafletChain, type Leaflets, type Offer, newId } from '@baseline/shared'
+import { type LeafletChain, type Leaflets, type Offer, addDays, newId } from '@baseline/shared'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ import { sameInPrint, sameOffer } from '../src/leaflets/site'
 import { type SiteOffer, dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceGenericFoods } from '../src/offers/products'
+import { SEEN_DAYS } from '../src/offers/service'
 import { useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
 import { foods, offers } from '../src/db/schema'
 import { type Person, as, createPerson, validProfile } from './helpers'
@@ -587,16 +588,26 @@ describe('a round', () => {
     })
   })
 
-  it('forgets the pictures of offers that are over', async () => {
-    serve([{ ...WEEK, pages: ['p1'] }], { [dinoPage('p1')]: await drawn() })
-    replies = () => answer({ ...printed, box: RED })
-    await switchOn()
-    await run()
-    const left = () => db.$count(offerPictures, eq(offerPictures.userId, person.id))
-    await forgetPictures(new Date('2026-12-23T23:00:00Z'))
-    expect(await left()).toBe(1)
+  it('keeps of offers that are over only the picture of the newest of each thing, and forgets at once those of offers removed', async () => {
+    const week = (validFrom: string, validTo: string, name = printed.name) => ({ ...printed, chain: 'Dino', name, validFrom, validTo })
+    const [older, newer, removed] = [newId(), newId(), newId()]
+    await as(person).put('/api/v1/offers', { items: [{ id: older, offer: week('2026-12-09', '2026-12-15') }, { id: newer, offer: week('2026-12-16', '2026-12-22') }, { id: removed, offer: week('2026-12-16', '2026-12-30', 'Ser gouda') }] })
+    for (const offerId of [older, newer, removed]) await db.insert(offerPictures).values({ offerId, userId: person.id, webp: Buffer.from('picture') })
+    const left = async () => (await db.select({ id: offerPictures.offerId }).from(offerPictures).where(eq(offerPictures.userId, person.id))).map(({ id }) => id).sort()
+
+    await as(person).delete(`/api/v1/offers/${removed}`)
+    await forgetPictures(new Date('2026-12-16T23:00:00Z'))
+    expect(await left()).toEqual([older, newer].sort())
+    // Two days after its end, for there is a newer one of the same thing.
+    await forgetPictures(new Date('2026-12-17T01:00:00Z'))
+    expect(await left()).toEqual([newer])
+    // The last one stands among the products, with its picture, as long as a product of a shop is kept.
     await forgetPictures(new Date('2026-12-24T01:00:00Z'))
-    expect(await left()).toBe(0)
+    expect(await left()).toEqual([newer])
+    await forgetPictures(new Date(`${addDays('2026-12-22', SEEN_DAYS)}T12:00:00Z`))
+    expect(await left()).toEqual([newer])
+    await forgetPictures(new Date(`${addDays('2026-12-22', SEEN_DAYS + 1)}T12:00:00Z`))
+    expect(await left()).toEqual([])
   })
 
   it('takes the days from the page, and leaves out an offer whose end nobody knows', async () => {

@@ -263,7 +263,9 @@ describe('what it may read', () => {
     const person = await personWith()
     const { items: [rice] } = (await (await as(person).get('/api/v1/foods?q=ryż biały gotowany')).json()) as { items: { id: string }[] }
     const [riceOffer, typed] = [newId(), newId()]
-    await as(person).put('/api/v1/offers', { items: [{ id: riceOffer, offer: offerOf('Ryż długoziarnisty 1 kg', 'ryż') }, { id: typed, offer: { ...offerOf('Mleko 2%', 'mleko'), category: null } }] })
+    // One that is over is among the products, not among the offers.
+    const over = { ...offerOf('Ryż jaśminowy 1 kg', 'ryż'), validFrom: '2026-06-01', validTo: '2026-06-07' }
+    await as(person).put('/api/v1/offers', { items: [{ id: riceOffer, offer: offerOf('Ryż długoziarnisty 1 kg', 'ryż') }, { id: typed, offer: { ...offerOf('Mleko 2%', 'mleko'), category: null } }, { id: newId(), offer: over }] })
     await as(person).put(`/api/v1/offers/${riceOffer}/product`, { barcode: null, foodId: rice!.id })
     await as(person).put(`/api/v1/shopping/items/${newId()}`, { name: 'Cebula', foodId: null, category: null, grams: null, measure: null, done: false })
     script = [
@@ -287,6 +289,7 @@ describe('what it may read', () => {
     })
     expect(results[2]).toEqual({ count: 0, offers: [] })
     expect(results[3]).toEqual([{ name: 'Cebula' }])
+    expect(JSON.stringify(requests[1])).not.toContain('jaśminowy')
     const recipes = results[4].recipes as { ingredients: string[], ingredientsOnOffer: number }[]
     expect(recipes.length).toBeGreaterThan(0)
     expect(recipes.find((recipe) => recipe.ingredients.some((name) => /^Ryż/.test(name)))?.ingredientsOnOffer).toBeGreaterThan(0)

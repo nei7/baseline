@@ -21,7 +21,8 @@ export const isLiquid = (unit: OfferUnit | null, quantity: string | null, catego
 
 /** Scores of the last products asked for: a list of offers names the same ones each time. */
 let scores: { by: Map<string, string>, of: Map<string, FoodScore | null> } | null = null
-const MOST_SCORES = 2000
+/** Room for the products of the offers that hold and of those over in the last 90 days, of a few people: a fuller one starts anew, and then every list is counted again. */
+const MOST_SCORES = 10_000
 
 function scoreFor(food: { name: string, brand: string | null, category: string | null, barcode: string | null, per100: Macros }): FoodScore | null {
   const by = listedProducts()
@@ -66,8 +67,8 @@ type Named = Pick<typeof offers.$inferSelect, 'name' | 'product' | 'category' | 
 const WITH_AND_WITHOUT = /(,| lub | i ).*\b(zero|light|bez cukru)\b|\b(zero|light|bez cukru)\b.*(,| lub | i )/
 
 let named: { by: Map<string, string>, answers: Map<string, OfferKnown> } | null = null
-/** Offers come and go: now and then the answers start anew. */
-const MOST_NAMED = 5000
+/** Offers come and go: now and then the answers start anew. Those over in the last 90 days are asked for too, so there is room for some thousands a person, a few hundred bytes each. */
+const MOST_NAMED = 20_000
 
 const askedOf = ({ name, product, category, amount, unit }: Named) => JSON.stringify([name, product, category, amount, unit])
 

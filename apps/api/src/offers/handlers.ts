@@ -4,14 +4,16 @@ import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
 import { RemovedSchema } from '../http/schemas'
 import { ApiError } from '../http/errors'
-import type { chooseProductRoute, deleteOfferRoute, listOffersRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './contract'
+import type { chooseProductRoute, deleteOfferRoute, listEndedOffersRoute, listOffersRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './contract'
 import { readLeafletPage } from './leaflet'
 import { chooseProduct, productsLike } from './products'
-import { listOffers, offerById, pictureOf, removeOffer, saveOffers } from './service'
+import { endedOffers, listOffers, offerById, pictureOf, removeOffer, saveOffers } from './service'
 
 export const readLeafletHandler: RouteHandler<typeof readLeafletRoute, AppEnv> = async (c) => ok(c, LeafletPageSchema, { offers: await readLeafletPage(c.get('user').id, c.req.valid('json')) })
 
 export const listOffersHandler: RouteHandler<typeof listOffersRoute, AppEnv> = async (c) => ok(c, OfferListSchema, { items: await listOffers(c.get('user').id, c.req.valid('query').date) })
+
+export const listEndedOffersHandler: RouteHandler<typeof listEndedOffersRoute, AppEnv> = async (c) => ok(c, OfferListSchema, { items: await endedOffers(c.get('user').id, c.req.valid('query').date) })
 
 /** The picture of an offer never changes, so a browser may keep it. Nothing in it is about the person. */
 export const offerPictureHandler: RouteHandler<typeof offerPictureRoute, AppEnv> = async (c) =>

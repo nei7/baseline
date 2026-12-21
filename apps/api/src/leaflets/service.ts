@@ -4,7 +4,7 @@
  * marked as not checked by anybody. Off until it is switched on, because it costs. What the site
  * of a chain itself has on offer is saved the same way, without the model.
  */
-import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
+import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, kindOf, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { hasClaude } from '../assistant/claude'
@@ -18,6 +18,7 @@ import { productOf } from '../nutrition/product-catalog'
 import { SHOP_SOURCE } from '../nutrition/shop-foods'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
 import { type ToMatch, matchOffers, waitingOffers } from '../offers/link'
+import { SEEN_DAYS } from '../offers/service'
 import { readPicture, shopProducts } from '../products/file'
 import { cut } from './picture'
 import { type Compared, type SavedOffer, sameInPrint, sameOffer } from './site'
@@ -433,11 +434,34 @@ export async function loadDueLeaflets(clock: () => Date = () => new Date()): Pro
   return rounds
 }
 
-/** Pictures of offers that are over, or that the person removed, are of no use to anybody. Two days are left for the time zones. */
+/** Pictures are removed this many at a time. */
+const FORGOTTEN_AT_ONCE = 1000
+
+/**
+ * Pictures of offers the person removed are of no use to anybody, and go at once. Of offers that
+ * are over, one picture of every thing stays, for as long as the thing stands among the products
+ * (`endedOffers`): that of its newest offer with a picture. Two days are left for the time zones.
+ */
 export async function forgetPictures(now: Date = new Date()): Promise<void> {
-  const over = addDays(localDateAt(now, 'UTC'), -2)
-  const gone = db.select({ id: offers.id }).from(offers).where(or(lte(offers.validTo, over), isNotNull(offers.deletedAt)))
-  await db.delete(offerPictures).where(inArray(offerPictures.offerId, gone))
+  const today = localDateAt(now, 'UTC')
+  const [over, oldest] = [addDays(today, -2), addDays(today, -SEEN_DAYS)]
+  await db.delete(offerPictures).where(inArray(offerPictures.offerId, db.select({ id: offers.id }).from(offers).where(isNotNull(offers.deletedAt))))
+  const withPictures = await db
+    .select({ id: offers.id, userId: offers.userId, chain: offers.chain, name: offers.name, amount: offers.amount, unit: offers.unit, validTo: offers.validTo })
+    .from(offerPictures)
+    .innerJoin(offers, eq(offers.id, offerPictures.offerId))
+    .where(isNull(offers.deletedAt))
+    .orderBy(desc(offers.validTo), desc(offers.createdAt), desc(offers.id))
+  /** Things, of each person, whose newest picture came already. */
+  const pictured = new Set<string>()
+  const gone: string[] = []
+  for (const offer of withPictures) {
+    const thing = `${offer.userId}\u0000${kindOf(offer)}`
+    const isNewest = !pictured.has(thing)
+    pictured.add(thing)
+    if (offer.validTo <= over && !(isNewest && offer.validTo >= oldest)) gone.push(offer.id)
+  }
+  for (let at = 0; at < gone.length; at += FORGOTTEN_AT_ONCE) await db.delete(offerPictures).where(inArray(offerPictures.offerId, gone.slice(at, at + FORGOTTEN_AT_ONCE)))
 }
 
 let look: (() => void) | null = null
