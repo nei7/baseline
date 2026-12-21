@@ -4,15 +4,16 @@
  *
  * Biedronka lists most of its food on the pages of its parts, with a photograph and the size of a
  * pack; the page of a product adds the brand, mostly the ingredients and, for about a third of
- * them, what 100 g has. It shows no prices. Lidl names what its shops sell only in the map of its
- * site, among thousands of things for the house, and the page of a product has the rest: often a
- * price and a barcode, the kinds it is sold in, and in the description of its bread and snacks the
- * ingredients or the values. The parts of its lists its robots.txt keeps programs from are not
- * asked for. Dino names
+ * them, what 100 g has. It shows no prices. Lidl names what its shops sell in the map of its site,
+ * among thousands of things for the house, and on the pages of its food and of its own brands. The
+ * page of a product has the rest: often a price and a barcode, the kinds it is sold in, and in the
+ * description of its bread and snacks the ingredients or the values. The pages of its brands also
+ * show products without a page of their own, with a name, a size and a photograph but no price.
+ * The parts of its lists its robots.txt keeps programs from are not asked for. Dino names
  * only what is in its leaflets now, with a price and mostly a barcode, but nothing of what is in it.
  */
 import { type Aisle, type FoodCategory, aisleOf, normaliseText, soldLoose } from '@baseline/shared'
-import { type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isLidlFood, lidlCategory, lidlName, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
+import { LIDL_FOOD, type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isLidlFood, lidlCategory, lidlName, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
 import { productOf } from '../nutrition/product-catalog'
 import type { ProductFacts, ShopSite, ShopValues } from './file'
 import { type ReadValues, ingredientsIn, possible, textOf, valuesIn } from './labels'
@@ -25,6 +26,8 @@ export interface Listed {
   url: string
   /** null where the list has only addresses. */
   facts: ListedFacts | null
+  /** All there is to know of a product without a page of its own: nothing is asked for it. */
+  whole?: ProductFacts
 }
 
 interface Site {
@@ -348,12 +351,118 @@ function lidlKind(kind: LidlKind, page: ProductFacts, pack: string | undefined):
   }
 }
 
+/** Lidl's own brands of food, each with what most of what it makes is. Their pages show the products they have, many without a page of their own. */
+const LIDL_BRANDS: [page: string, brand: string | null, category: FoodCategory, aisle?: Aisle][] = [
+  ['c/pilos/s10015077', 'Pilos', 'dairy_eggs'],
+  ['c/pikok/s10012365', 'Pikok', 'sausages'],
+  ['c/piratki/s10014600', 'Piratki', 'sausages'],
+  ['c/produkty-roslinne/s10033872', 'Vemondo', 'meals'],
+  ['c/baresa/s10021178', 'Baresa', 'vegetables', 'canned'],
+  ['c/freshona-konserwy/s10021912', 'Freshona', 'vegetables', 'canned'],
+  ['c/alesto/s10098747', 'Alesto', 'nuts_seeds', 'dry'],
+  ['c/crownfield/s10008991', 'Crownfield', 'grains'],
+  ['c/piekarnia-lidla/s10008570', null, 'baked']
+]
+
+/** What a product of such a page is, where that is not what most of its brand is; the first that fits. */
+const LIDL_NAMED: [RegExp, FoodCategory, Aisle?][] = [
+  [/jogurt|kefir|maślank|skyr|serek|twar[oó]|mleko|śmietan|deser|(^| )ser( |$)/i, 'dairy_eggs'],
+  [/napój|smoothie|(^| )sok( |$)|nektar/i, 'beverages'],
+  [/makaron|płatki/i, 'grains'],
+  [/^(fasol|ciecierzyc|soczewic)/i, 'legumes'],
+  [/^(ananas|brzoskwini|pulpa z mango|żurawin|miechunk|wiśni)/i, 'fruits'],
+  [/pesto|mleczko kokosowe/i, 'soups_sauces'],
+  [/paluszki/i, 'snacks'],
+  [/konserwa|w sosie własnym|gulasz/i, 'sausages', 'canned']
+]
+
+/** "W plastrach, 300 g", "Opakowanie 4 x 150 g", "Twaróg chudy 250 g": the words, and the size at the end. */
+function sizeApart(text: string): [words: string, size: string | null] {
+  const [, words = text, size = null] = /^(.*?)[\s,]*(?:opakowanie\s+)?((?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l))\.?$/i.exec(text) ?? []
+  return [words.trim(), size]
+}
+
+/** Cards of what the brand is about rather than of a product: what it promises ("Prosty skład"), or what its products have or have not ("Bez glutenu", "60% owoców"). */
+const LIDL_NO_PRODUCT = /^(bez |z dodatkiem |wysoka zawartość|prosty skład|\d+\s*%)/i
+
+const textIn = (html: string, place: RegExp) => bare(place.exec(html)?.[1] ?? '')
+
+/**
+ * The products a page of a brand shows, each on a card: a name, under it often what kind or how much,
+ * and a photograph, but no price. A card with a link is about something else: a recipe, a page, or
+ * a product with a page of its own, which is listed by that. Its number is that of the card.
+ */
+function lidlCards(html: string, url: string, [, brand, usual, shelf]: (typeof LIDL_BRANDS)[number]): ProductFacts[] {
+  const found: ProductFacts[] = []
+  for (const [card] of html.matchAll(/<li [^>]*class="ATheContentPageCardList__Item[^"]*"[^>]*>[\s\S]*?<\/li>/g)) {
+    const claim = textIn(card, /ATheContentPageCard__Claim[^>]*>([\s\S]*?)<\/div>/)
+    const under = textIn(card, /ATheContentPageCard__Subclaim[^>]*>([\s\S]*?)<\/p>/)
+    const prose = /[.!?]$/.test(under) && under.split(' ').length > 5
+    if (/<a\s[^>]*href=/.test(card) || !/\p{Ll}/u.test(claim) || LIDL_NO_PRODUCT.test(claim) || prose) continue
+    let number: unknown
+    try {
+      number = (JSON.parse(decodeURIComponent(/data-unified-impression="([^"]*)"/.exec(card)?.[1] ?? '')) as { promotionId?: unknown }).promotionId
+    } catch {
+      number = null
+    }
+    const src = /<img[^>]*\ssrc="([^"]+)"/.exec(card)?.[1]
+    const picture = src ? new URL(plain(src), LIDL) : null
+    // No number of a product starts with 0. Without one of the card, that of its picture.
+    const asset = /-(\d{1,12})\.\w+$/.exec(picture?.pathname ?? '')?.[1]
+    const id = /^\d{1,12}$/.test(String(number)) ? `0${String(number)}` : asset && `00${asset}`
+    if (!id) continue
+    const [title, size] = sizeApart(claim)
+    const [kind, packSize] = sizeApart(under)
+    // "BIO Organic" says in English what "BIO" does.
+    const which = kind.replace(/\s+organic$/i, '')
+    const says = which.split(' ').length <= 4 && /^\p{L}/u.test(which) ? ` ${lowered(which)}` : ''
+    const name = `${title}${says}`.replace(/(?<!\p{L})\p{Lu}{4,}(?!\p{L})/gu, (shouted) => shouted.toLowerCase())
+    const [, category = usual, aisle = shelf] = LIDL_NAMED.find(([words]) => words.test(name)) ?? []
+    found.push({
+      id,
+      ...apart(name, brand),
+      url,
+      photo: picture?.origin === new URL(LIDL).origin ? picture.href : null,
+      category,
+      aisle: aisle ?? aisleOf({ name, category }),
+      ...packed(size ?? packSize ?? ''),
+      loose: soldLoose(name),
+      barcode: null,
+      priceGr: null,
+      per100: null,
+      ingredients: null
+    })
+  }
+  return found
+}
+
 const lidl: Site = {
   priced: true,
   async list() {
-    const map = await pageOf('Lidl', 'https://www.lidl.pl/p/export/PL/pl/product_sitemap.xml.gz')
+    const pages = new Map<string, Listed>()
+    const add = (url: string, id: string) => {
+      if (!pages.has(id) && !LIDL_PETS.test(url)) pages.set(id, { id, url, facts: null })
+    }
+    const map = await pageOf('Lidl', `${LIDL}p/export/PL/pl/product_sitemap.xml.gz`)
     // What the shops sell has a number of 8 digits; what is only sent home, of 9.
-    return [...map.matchAll(/<loc>(https:\/\/www\.lidl\.pl\/p\/[^<]+\/p(\d{8}))<\/loc>/g)].filter(([, url]) => !LIDL_PETS.test(url!)).map(([, url, id]) => ({ id: id!, url: url!, facts: null }))
+    for (const [, url, id] of map.matchAll(/<loc>(https:\/\/www\.lidl\.pl\/p\/[^<]+\/p(\d{8}))<\/loc>/g)) add(url!, id!)
+    // The map does not name all of it: the pages of its food and of its brands link to more.
+    // A page may show one product twice, and two pages the same card.
+    const cards = new Map<string, Listed>()
+    const shown = new Set<string>()
+    for (const page of new Set([...LIDL_FOOD, ...LIDL_BRANDS.map(([path]) => path)])) {
+      const url = `${LIDL}${page}`
+      const html = await pageOf('Lidl', url).catch(unlessGone)
+      for (const [, slug, id] of html.matchAll(/\/p\/([a-z0-9-]+)\/p(\d{8})(?!\d)/g)) add(`${LIDL}p/${slug}/p${id}`, id!)
+      const brand = LIDL_BRANDS.find(([path]) => path === page)
+      for (const card of brand ? lidlCards(html, url, brand) : []) {
+        const same = [normaliseText(`${card.brand ?? ''} ${card.name}`), card.amount, card.unit].join(' ')
+        if (cards.has(card.id) || shown.has(same)) continue
+        cards.set(card.id, { id: card.id, url, facts: null, whole: card })
+        shown.add(same)
+      }
+    }
+    return [...pages.values(), ...cards.values()]
   },
   read(html, { id, url }) {
     const product = lidlProductOn(html)

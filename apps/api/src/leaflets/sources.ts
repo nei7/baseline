@@ -515,7 +515,7 @@ const LIDL_WITHOUT_GROCERIES =
   /^(porównanie (cen|kosztów) |informacj|podziękowani|zaproszenie|oficjaln|prezentacja|grafika (informując|reklamow))|^\S+( promocyjna)?( na)? piw|^\S+( promocyjna)?( na)? (\S+ )?(pieluch|pielusz|kapsułki do prania|środki do prania|ręcznik\S* papierow|artykułów higienicznych|karm[aęy] )|żywych drzewek|roślin ozdobnych|narzędzi|pościel|bielizny|livarno|silvercrest|parkside/i
 
 /** The pages with food. One without a product at the moment answers 404. */
-const LIDL_FOOD = [
+export const LIDL_FOOD = [
   'c/zywnosc-i-napoje/s10068374',
   ...['owoce-i-warzywa/h10071012', 'mieso-i-drob/h10095752', 'sery-nabial-i-jaja/h10095761', 'ryby-i-owoce-morza/h10071050', 'mrozonki-mrozona-zywnosc/h10071049', 'napoje/h10071022', 'piekarnia/h10096086', 'spizarnia/h10096095', 'slodycze-i-przekaski/h10096205', 'dania-gotowe/h10071020', 'kawa-herbata-i-kakao/h10071683'].map((page) => `h/${page}`)
 ]

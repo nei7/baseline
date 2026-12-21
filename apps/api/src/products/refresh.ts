@@ -7,7 +7,7 @@
  * have no prices. Where nobody ran the script the server asks nobody. Dino names only
  * what is on offer, so its products gather week by week, and one not seen for long is forgotten.
  */
-import { type LocalDate, addDays, localDateAt } from '@baseline/shared'
+import { type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
 import { db } from '../db/client'
 import { fetchPhoto } from '../leaflets/sources'
 import { seedShopFoods } from '../nutrition/shop-foods'
@@ -75,6 +75,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     const keep = (id: string) => onPage(id).forEach((key) => seen.add(key))
     let since = 0
     for (const [at, listed] of all.entries()) {
+      if (listed.whole) continue
       const key = keyOf({ chain, id: listed.id })
       const known = now.get(key)
       // One read before the ingredients were of any use is read once more.
@@ -110,6 +111,14 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       if (++since % SAVED_EVERY === 0) save()
       if ((at + 1) % 100 === 0) tell(`${chain}: ${at + 1} of ${all.length} looked at`)
     }
+    // One without a page of its own may be one that has a page: the same words and size. Then it is the page that tells about it.
+    const paged = namesakeFinder([...now].flatMap(([key, product]) => (product.chain === chain && seen.has(key) ? [product] : [])), nameOf)
+    for (const { id, whole: facts } of all) {
+      if (!facts || paged(nameOf(facts)).some((product) => sameSize(facts, product))) continue
+      const key = keyOf({ chain, id })
+      seen.add(key)
+      now.set(key, { chain, ...facts, readOn: today, picture: now.get(key)?.picture ?? null })
+    }
     // What the shop does not list any more is gone.
     for (const [key, product] of now) if (product.chain === chain && !seen.has(key) && (!isPassing(chain) || product.readOn <= longAgo)) now.delete(key)
     // A page without food that the shop does not list any more is forgotten.
@@ -143,6 +152,8 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
   done.products = now.size
   return done
 }
+
+const nameOf = ({ brand, name }: Pick<ShopProduct, 'brand' | 'name'>) => `${brand ?? ''} ${name}`
 
 const withList = (known: ShopProduct, { url, facts }: Listed): ShopProduct => (facts ? { ...known, ...facts, ...apart(facts.name, known.brand), url } : { ...known, url })
 
