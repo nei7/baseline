@@ -15,6 +15,8 @@ const meals = useMealsStore()
 onMounted(() => {
   void store.load()
   void offers.load()
+  // Things that were on offer stay here as products. Nothing else asks for them.
+  void offers.loadEnded()
   // Only for the words on the button: without it the button still leads there.
   void offers.loadLeaflets().catch(() => undefined)
   void prices.load()

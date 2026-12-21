@@ -1,6 +1,6 @@
 import type { FoodScore, Offer, Price, ShopProduct } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { cardsOf, chosenCards, nameSaysSize, noFilters, pickOf, picturesOf, proteinOfCard } from '../../app/utils/products'
+import { type ShelfCard, cardsOf, chosenCards, nameSaysSize, noFilters, pickOf, picturesOf, proteinOfCard } from '../../app/utils/products'
 
 const TODAY = '2026-12-21'
 
@@ -32,8 +32,18 @@ describe('the cards of the products page', () => {
     expect(cardsOf([product('Masło ekstra', { brand: 'Pilos' })], [], [], TODAY)[0]).toMatchObject({ name: 'Masło ekstra', brand: 'Pilos', listed: 'Masło ekstra (Pilos)' })
   })
 
-  it('know an offer that has not begun', () => {
-    expect(cardsOf([], [offer('Ser'), offer('Mleko', { validFrom: '2026-12-22' })], [], TODAY).map(({ later }) => later)).toEqual([false, true])
+  it('know an offer that has not begun, and one that is over', () => {
+    expect(cardsOf([], [offer('Ser'), offer('Mleko', { validFrom: '2026-12-22' }), offer('Kefir', { validFrom: '2026-12-14', validTo: '2026-12-20' })], [], TODAY).map(({ later, ended }) => [later, ended])).toEqual([[false, false], [true, false], [false, true]])
+  })
+
+  it('put in front what holds, then what begins later, then the latest of those over', () => {
+    const read = (id: string, extra: Partial<Offer>) => offer('Pilos Masło ekstra', { id, ...extra })
+    const longAgo = read('long-ago', { priceGr: 299, validFrom: '2026-12-01', validTo: '2026-12-07' })
+    const lastWeek = read('last-week', { priceGr: 349, validFrom: '2026-12-14', validTo: '2026-12-20' })
+    const offers = [longAgo, read('later', { priceGr: 399, validFrom: '2026-12-23' }), lastWeek, read('now', { priceGr: 599 })]
+    const order = (card: ShelfCard) => [[card.offer!.id, card.later, card.ended], ...card.more.map(({ offer: { id }, later, ended }) => [id, later, ended])]
+    expect(order(cardsOf([], offers, [], TODAY)[0]!)).toEqual([['now', false, false], ['later', true, false], ['last-week', false, true], ['long-ago', false, true]])
+    expect(order(cardsOf([], [longAgo, lastWeek], [], TODAY)[0]!)).toEqual([['last-week', false, true], ['long-ago', false, true]])
   })
 
   it('show the offers for one thing on one card: what holds today, then what a person has checked, then the lowest price', () => {
@@ -51,6 +61,8 @@ describe('the cards of the products page', () => {
     expect(picturesFor([product('Masło ekstra', { brand: 'Pilos', hasPicture: true })])).toEqual(['/api/v1/shop-products/lidl-Masło ekstra/picture', '/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture'])
     expect(picturesFor([])).toEqual(['/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture'])
     expect(picturesOf(cardsOf([], [read('front', { hasPicture: true })], [], TODAY)[0]!)).toEqual(['/api/v1/offers/front/picture'])
+    // The place of an offer that is over shows what the thing looks like just as well.
+    expect(picturesOf(cardsOf([], [read('front', { leafletUrl: null }), read('over', { validFrom: '2026-12-08', validTo: '2026-12-14', hasPicture: true })], [], TODAY)[0]!)).toEqual(['/api/v1/offers/over/picture'])
   })
 
   it('take the price of the offer, else the one before it, else the last one known outside', () => {
@@ -60,6 +72,18 @@ describe('the cards of the products page', () => {
     expect(priceOf([butter], [offer('Masło', { priceGr: null, regularPriceGr: 650, condition: '1 + 1 gratis' })], [], TODAY)).toMatchObject({ priceGr: 650, source: 'before' })
     expect(priceOf([butter], [offer('Masło', { priceGr: null, condition: '1 + 1 gratis' })], [], TODAY)).toMatchObject({ priceGr: 699, source: 'site', seenOn: '2026-12-20' })
     expect(priceOf([], [offer('Masło', { priceGr: null, condition: '1 + 1 gratis' })], [], TODAY)).toBeNull()
+  })
+
+  it('of an offer that is over take the price of the product, else one the person typed in, else the one before it, else none', () => {
+    const over = { validFrom: '2026-12-14', validTo: '2026-12-20', priceGr: 399, regularPriceGr: 599 }
+    const priceOf = (...args: Parameters<typeof cardsOf>) => cardsOf(...args)[0]!.price
+    expect(priceOf([product('Masło', { priceGr: 699, amount: 200, unit: 'g' })], [offer('Masło', over)], [paid('Masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 699, source: 'site', seenOn: '2026-12-20' })
+    // The card goes by what the thing is: that is its name on the list and in the price book.
+    expect(priceOf([], [offer('Pilos Masło ekstra', { ...over, product: 'masło' })], [paid('masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 649, source: 'paid', seenOn: '2026-12-19', paidId: 'paid-649' })
+    expect(priceOf([], [offer('Masło', over)], [], TODAY)).toEqual({ priceGr: 599, amount: null, unit: null, source: 'before', seenOn: '2026-12-14', paidId: null })
+    expect(priceOf([], [offer('Masło', { ...over, regularPriceGr: null })], [paid('Masło', 649, '2026-12-19', { chain: 'Dino' })], TODAY)).toBeNull()
+    // While it holds, the price is that of the offer, as ever.
+    expect(priceOf([], [offer('Masło', { ...over, validTo: TODAY })], [paid('Masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 399, source: 'offer' })
   })
 
   it('let the price the person paid stand until the site has a newer one', () => {
@@ -139,6 +163,15 @@ describe('looking for a product', () => {
 
   it('starts with what is on offer, then what has a price', () => {
     expect(found({})).toEqual(['Ser gouda', 'Banany', 'Kefir', 'Chleb', 'Twaróg chudy'])
+  })
+
+  it('counts a thing whose offer is over among the products, not among the offers', () => {
+    const over = { validFrom: '2026-12-14', validTo: '2026-12-20' }
+    const withOver = cardsOf([product('Kefir', { priceGr: 299 })], [offer('Ser gouda', { priceGr: 1200 }), offer('Jogurt', { ...over, regularPriceGr: 199 }), offer('Maślanka', over)], [], TODAY)
+    const among = (filters: Partial<ReturnType<typeof noFilters>>) => chosenCards(withOver, { ...noFilters(), ...filters }).map(({ name }) => name)
+    expect(among({})).toEqual(['Ser gouda', 'Jogurt', 'Kefir', 'Maślanka'])
+    expect(among({ onOffer: true })).toEqual(['Ser gouda'])
+    expect(among({ priced: true })).toEqual(['Ser gouda', 'Jogurt', 'Kefir'])
   })
 
   it('narrows down by words, shops, offers, prices, scores, aisles and claims', () => {

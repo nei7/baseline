@@ -1077,6 +1077,8 @@
     "outsideOffer": "cena poza promocją",
     "todo": "Co trzeba zrobić:",
     "otherOffer": "Inna promocja: {offer}",
+    "lastOffer": "Ostatnio w promocji: {offer}",
+    "forgetNamed": "Usuń z produktów: {name}",
     "typePrice": "Wpisz cenę",
     "typePriceNamed": "Wpisz cenę: {name}",
     "fixPrice": "Popraw cenę",

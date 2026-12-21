@@ -118,6 +118,18 @@ async function remove(offer: Offer) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
   }
 }
+
+/** A thing whose offers are over leaves the products with all of them: the server keeps it while its last one is there. */
+async function forget({ offer, more }: ShelfCard) {
+  try {
+    for (const { id } of [offer!, ...more.map(other => other.offer)]) await offers.remove(id)
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  }
+}
+
+/** How it is sold: as the shop says, else as its last offer did. */
+const packOf = ({ product, offer }: ShelfCard) => product ?? (offer ? { amount: offer.amount, unit: offer.unit, loose: false } : undefined)
 </script>
 
 <template>
@@ -239,7 +251,7 @@ async function remove(offer: Offer) {
             :show-protein="filters.order === 'protein'"
             @look="look(card)"
             @edit="edit(card.offer)"
-            @remove="remove(card.offer!)"
+            @remove="card.ended ? forget(card) : remove(card.offer!)"
             @add="addToList(card)"
             @pick="pick(card)"
             @price="pricing = card"
@@ -293,7 +305,7 @@ async function remove(offer: Offer) {
       v-model:open="pricingOpen"
       :item="{ name: pricing.listed, foodId: null, measure: null }"
       :chain="pricing.chain"
-      :pack="pricing.product ?? undefined"
+      :pack="packOf(pricing)"
       :entry-id="pricing.price?.paidId"
     />
 

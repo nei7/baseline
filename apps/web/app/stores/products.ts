@@ -23,7 +23,8 @@ export const useProductsStore = defineStore('products', () => {
   /** How the page was narrowed down, kept for coming back from the list. */
   const filters = reactive(noFilters())
 
-  const cards = computed(() => cardsOf(items.value, offers.items, prices.items, today.currentDate()))
+  /** With the things whose offers are over: they stay as products, with the last offer. */
+  const cards = computed(() => cardsOf(items.value, offers.all, prices.items, today.currentDate()))
 
   const db = () => {
     const userId = session.me?.user.id
