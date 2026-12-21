@@ -8,7 +8,7 @@ import { listShopProducts, pictureOfShopProduct } from './service'
 /** A browser may keep the list, and asks each time whether it has changed. Nothing in it is about the person. */
 export const listShopProductsHandler: RouteHandler<typeof listShopProductsRoute, AppEnv> = async (c) => {
   c.header('Cache-Control', 'private, no-cache')
-  return ok(c, ShopProductListSchema, listShopProducts())
+  return ok(c, ShopProductListSchema, await listShopProducts())
 }
 
 export const shopProductPictureHandler: RouteHandler<typeof shopProductPictureRoute, AppEnv> = async (c) =>

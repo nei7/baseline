@@ -13,7 +13,7 @@ export interface SavedOffer {
   hasPicture: boolean
 }
 
-type Compared = Pick<OfferDraft, 'name' | 'priceGr'> & { validFrom: LocalDate, validTo: LocalDate }
+export type Compared = Pick<OfferDraft, 'name' | 'priceGr'> & { validFrom: LocalDate, validTo: LocalDate }
 
 const within = (inner: Set<string>, outer: Set<string>) => [...inner].every((word) => outer.has(word))
 const samePrice = (a: Compared, b: Compared) => a.priceGr !== null && a.priceGr === b.priceGr && a.validFrom <= b.validTo && b.validFrom <= a.validTo

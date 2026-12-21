@@ -2,8 +2,10 @@
 import { z } from 'zod'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
+import { INGREDIENTS_FROM, VALUES_FROM } from '../domain/shop-products'
 import { AISLES } from '../domain/shopping'
 import { IdSchema, LocalDateSchema, orNull } from './common'
+import { FoodScoreSchema } from './food-score'
 import { MacrosSchema } from './nutrition'
 
 export const ShopProductSchema = z
@@ -32,8 +34,14 @@ export const ShopProductSchema = z
     foodId: IdSchema.nullable(),
     /** A drink: its values are for 100 ml, and so are the conditions of the claims (domain/claims.ts). */
     liquid: z.boolean(),
-    /** From the page of the product or, by its barcode, from the copy of Open Food Facts. null when neither says. */
-    per100: orNull(MacrosSchema)
+    /** null when nobody says, and there is nothing to make an estimate from. */
+    per100: orNull(MacrosSchema),
+    per100From: z.enum(VALUES_FROM).nullable(),
+    /** As the page of the product has them, or the copy of Open Food Facts for the same product. */
+    ingredients: z.string().nullable(),
+    ingredientsFrom: z.enum(INGREDIENTS_FROM).nullable(),
+    /** null for what is not rated (water, coffee, spices, food for babies), and where too little is known. */
+    score: orNull(FoodScoreSchema)
   })
   .meta({ id: 'ShopProduct' })
 export type ShopProduct = z.infer<typeof ShopProductSchema>

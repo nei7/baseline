@@ -3,17 +3,19 @@
  * (scripts/build-shop-products.ts), as it asks for well over two thousand pages and photographs,
  * one a second. After that the server looks once a week, by itself, and only for what is new:
  * the lists, the pages of products it does not know, those that carry a price, and the
- * photographs that are missing. Where nobody ran the script the server asks nobody.
+ * photographs that are missing. Where nobody ran the script the server asks nobody. Dino names only
+ * what is on offer, so its products gather week by week, and one not seen for long is forgotten.
  */
 import { type LocalDate, addDays, localDateAt } from '@baseline/shared'
 import { db } from '../db/client'
 import { fetchPhoto } from '../leaflets/sources'
 import { seedShopFoods } from '../nutrition/shop-foods'
 import { SHOP_SITES, type ShopProduct, type ShopSite, forgetPictures, haveShopProducts, keyOf, shopProducts, writePicture, writeShopProducts } from './file'
-import { type Listed, apart, isPriced, listedAt, productAt } from './sites'
+import { listShopProducts } from './service'
+import { type Listed, apart, isPassing, isPriced, listedAt, productAt } from './sites'
 
 const EVERY_DAYS = 7
-/** What 100 g of a product has seldom changes: its page is read again after this long. */
+/** What 100 g of a product has seldom changes: its page is read again after this long. One that is not named any more, by a shop that names only offers, is kept as long. */
 const REREAD_DAYS = 90
 /** Pages or photographs that did not come, one after another, before a shop is left alone. */
 const MOST_MISSED = 5
@@ -53,13 +55,14 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
   const { asOf, products: before } = shopProducts()
   const done: Refreshed = { products: 0, read: 0, pictures: 0, missed: [] }
   const now = new Map<string, ShopProduct>(before.map((product) => [keyOf(product), product]))
+  const longAgo = addDays(today, -REREAD_DAYS)
   const save = () => writeShopProducts({ asOf, busyUntil: new Date(Date.now() + BUSY_MS).toISOString(), products: [...now.values()] })
   save()
 
   const look = async (chain: ShopSite) => {
     const attempt = patience(chain)
     const all = await listedAt(chain)
-    if (all.length * 2 < before.filter((product) => product.chain === chain).length) throw new Error('it lists far less than before')
+    if (!isPassing(chain) && all.length * 2 < before.filter((product) => product.chain === chain).length) throw new Error('it lists far less than before')
     tell(`${chain}: ${all.length} products listed`)
     const seen = new Set<string>()
     let since = 0
@@ -67,12 +70,14 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       const key = keyOf({ chain, id: listed.id })
       const known = now.get(key)
       seen.add(key)
-      if (known && !isPriced(chain) && known.readOn > addDays(today, -REREAD_DAYS)) {
+      // One read before the ingredients were of any use is read once more.
+      const whole = known !== undefined && known.ingredients !== undefined
+      if (whole && !isPriced(chain) && known.readOn > longAgo) {
         now.set(key, withList(known, listed))
         continue
       }
       // Read already before it was stopped.
-      if (known?.readOn === today) continue
+      if (whole && known.readOn === today) continue
       const facts = await attempt(listed.url, () => productAt(chain, listed))
       if (facts === undefined) continue
       done.read++
@@ -82,7 +87,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       if ((at + 1) % 100 === 0) tell(`${chain}: ${at + 1} of ${all.length} looked at`)
     }
     // What the shop does not list any more is gone.
-    for (const [key, product] of now) if (product.chain === chain && !seen.has(key)) now.delete(key)
+    for (const [key, product] of now) if (product.chain === chain && !seen.has(key) && (!isPassing(chain) || product.readOn <= longAgo)) now.delete(key)
     save()
 
     for (const [key, product] of [...now].filter(([, { chain: its, photo, picture }]) => its === chain && photo !== null && photo !== picture)) {
@@ -96,7 +101,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     }
   }
 
-  // Each shop is asked one thing at a time, and the two do not wait for each other.
+  // Each shop is asked one thing at a time, and they do not wait for each other.
   await Promise.all(
     SHOP_SITES.map((chain) =>
       look(chain).catch((error: unknown) => {
@@ -115,6 +120,9 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
 const withList = (known: ShopProduct, { url, facts }: Listed): ShopProduct => (facts ? { ...known, ...facts, ...apart(facts.name, known.brand), url } : { ...known, url })
 
 const LOOK_MS = 60 * 60_000
+/** What is known of the products is worked out this long after the start, so that the first one to open them does not wait. */
+const WARM_UP_MS = 10_000
+const warmUp = () => void listShopProducts().catch((error: unknown) => console.error('[products] working out what is known of them failed', error))
 
 /** Looks every hour whether a week has passed, for as long as the server runs. */
 export function startShopProducts(): () => void {
@@ -133,6 +141,7 @@ export function startShopProducts(): () => void {
     try {
       const { products, read, pictures } = await refreshShopProducts(today)
       await db.transaction((tx) => seedShopFoods(tx))
+      warmUp()
       console.log(`[products] ${products} products, ${read} pages read, ${pictures} new photographs`)
     } catch (error) {
       console.error('[products] looking at the shops failed', error)
@@ -140,8 +149,9 @@ export function startShopProducts(): () => void {
       busy = false
     }
   }
-  const [soon, timer] = [setTimeout(() => void look(), 60_000), setInterval(() => void look(), LOOK_MS)]
+  const [warm, soon, timer] = [setTimeout(warmUp, WARM_UP_MS), setTimeout(() => void look(), 60_000), setInterval(() => void look(), LOOK_MS)]
   return () => {
+    clearTimeout(warm)
     clearTimeout(soon)
     clearInterval(timer)
   }

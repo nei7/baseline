@@ -4,6 +4,7 @@ import { barcodeOf } from '../domain/barcode'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
+import { FoodScoreSchema } from './food-score'
 import { MacrosSchema } from './nutrition'
 
 const price = z.number().int().min(1).max(1_000_000)
@@ -58,7 +59,9 @@ export const ProductFactsSchema = z
     hasPicture: z.boolean(),
     /** A drink: its values are for 100 ml, and so are the conditions of the claims (domain/claims.ts). */
     liquid: z.boolean(),
-    per100: MacrosSchema
+    per100: MacrosSchema,
+    /** null for what is not rated, and where too little is known. */
+    score: orNull(FoodScoreSchema)
   })
   .meta({ id: 'ProductFacts' })
 export type ProductFacts = z.infer<typeof ProductFactsSchema>

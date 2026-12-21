@@ -1,17 +1,20 @@
 /**
- * What the online shop of Biedronka and the site of Lidl sell, read by the decision of the owner
- * of this app. Both are asked as slowly as in leaflets/sources.ts, and neither is an official API.
+ * What the online shop of Biedronka and the sites of Lidl and Dino sell, read by the decision of the
+ * owner of this app. All are asked as slowly as in leaflets/sources.ts, and none is an official API.
  *
  * Biedronka lists all its food on the pages of its parts, with a photograph and the size of a
- * pack; the page of a product adds the brand and, for about a third of them, what 100 g has. It
- * shows no prices. Lidl names what its shops sell only in the map of its site, among thousands of
- * things for the house, and the page of a product has the rest: often a price and a barcode, never
- * the values. The parts of its lists its robots.txt keeps programs from are not asked for.
+ * pack; the page of a product adds the brand, mostly the ingredients and, for about a third of
+ * them, what 100 g has. It shows no prices. Lidl names what its shops sell only in the map of its
+ * site, among thousands of things for the house, and the page of a product has the rest: often a
+ * price and a barcode, and in the description of its bread and snacks the ingredients or the
+ * values. The parts of its lists its robots.txt keeps programs from are not asked for. Dino names
+ * only what is in its leaflets now, with a price and mostly a barcode, but nothing of what is in it.
  */
-import { type Aisle, type FoodCategory, aisleOf, barcodeOf, normaliseText, soldLoose } from '@baseline/shared'
-import { type LidlProduct, Refused, isLidlFood, lidlCategory, lidlName, lidlPrice, packed, pageOf, plain } from '../leaflets/sources'
+import { type Aisle, type FoodCategory, aisleOf, normaliseText, soldLoose } from '@baseline/shared'
+import { type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isLidlFood, lidlCategory, lidlName, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
 import { productOf } from '../nutrition/product-catalog'
 import type { ProductFacts, ShopSite, ShopValues } from './file'
+import { type ReadValues, ingredientsIn, possible, textOf, valuesIn } from './labels'
 
 /** What a list says of a product. The brand is still in the name. */
 type ListedFacts = Pick<ProductFacts, 'name' | 'photo' | 'category' | 'aisle' | 'amount' | 'unit' | 'loose'>
@@ -29,6 +32,8 @@ interface Site {
   read(html: string, listed: Listed): ProductFacts | null
   /** Its pages have prices, so they are read every time. */
   priced: boolean
+  /** It names only what is on offer now: what it does not name may still be sold. */
+  passing?: true
 }
 
 const squeezed = (text: string) => normaliseText(text).replace(/[^\p{L}\p{N}]/gu, '')
@@ -72,6 +77,9 @@ function linkedData(html: string): LinkedData | null {
 }
 
 const first = <T>(value: T | T[] | undefined): T | undefined => (Array.isArray(value) ? value[0] : value)
+
+/** The one the copy of Open Food Facts knows, as a pack may have two. */
+const barcodeAmong = (codes: string[]): string | null => codes.find((code) => productOf(code)) ?? codes[0] ?? null
 
 // ---- Biedronka --------------------------------------------------------------------------------
 
@@ -161,7 +169,8 @@ const biedronka: Site = {
   read(html, { id, url, facts }) {
     const made = linkedData(html)?.brand?.name?.trim()
     // Its own things without a brand carry the name of the shop.
-    return facts && { ...facts, id, url, ...apart(facts.name, made && made !== 'Biedronka' ? made : null), barcode: null, priceGr: null, per100: valuesOf(html) }
+    const list = /Składniki:\s*<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/.exec(html)?.[1]
+    return facts && { ...facts, id, url, ...apart(facts.name, made && made !== 'Biedronka' ? made : null), barcode: null, priceGr: null, per100: valuesOf(html), ingredients: list ? ingredientsIn(`Składniki: ${textOf(list)}`) : null }
   }
 }
 
@@ -190,7 +199,7 @@ export function valuesOf(html: string): ShopValues | null {
   const table = [...html.matchAll(/<table class="product-description__table[\s\S]*?<\/table>/g)].map(([text]) => text).find((text) => ENERGY.test(text))
   if (!table) return null
   let per100 = PER_100.test(bare(/<thead>[\s\S]*?<\/thead>/.exec(table)?.[0] ?? ''))
-  const read: Partial<Record<keyof ShopValues, number>> = {}
+  const read: ReadValues = {}
   for (const [, row] of table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
     const [label = '', value = ''] = [...row!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(([, cell]) => bare(cell!))
     if (ENERGY.test(label)) {
@@ -203,13 +212,7 @@ export function valuesOf(html: string): ShopValues | null {
     const field = ROWS.find(([name]) => name.test(label))?.[1]
     if (grams && field) read[field] ??= Number(grams.replace(',', '.'))
   }
-  const { kcal, proteinG, fatG, carbsG, fiberG = null, sugarsG = null, satFatG = null, saltG = null } = read
-  if (!per100 || kcal === undefined || proteinG === undefined || fatG === undefined || carbsG === undefined) return null
-  if (kcal > 905 || proteinG + fatG + carbsG > 101.5) return null
-  // A slipped decimal point: far more or far less energy than its parts have. Fibre and alcohol explain the rest.
-  const parts = 4 * proteinG + 9 * fatG + 4 * carbsG
-  if (Math.abs(kcal - parts) > Math.max(60, 0.35 * parts)) return null
-  return { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG }
+  return per100 ? possible(read) : null
 }
 
 // ---- Lidl -------------------------------------------------------------------------------------
@@ -217,29 +220,15 @@ export function valuesOf(html: string): ShopValues | null {
 /** Food for pets is most of what is left out of the list by its address: every page costs a second. */
 const LIDL_PETS = /\/p\/(?:mil+a-s-world|max-s-world|max-mila)/
 
-/** Nuxt writes its data as one flat list, with places in that list in place of values. */
-function whole(flat: unknown[], at: unknown, depth = 0): unknown {
-  const value = flat[at as number]
-  if (typeof value !== 'object' || value === null || depth > 8) return value
-  // ["Reactive", 7] only says how the page holds what is at 7.
-  if (Array.isArray(value)) return typeof value[0] === 'string' ? whole(flat, value[1], depth) : value.map((inner) => whole(flat, inner, depth + 1))
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, whole(flat, inner, depth + 1)]))
-}
-
 /** The product a page is about. The brand and the photograph are only in what is meant for search engines. */
 function lidlProductOn(html: string): (LidlProduct & { eans?: string[] }) | null {
-  const payload = /<script[^>]*id="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]
-  if (!payload) return null
-  const flat = JSON.parse(payload) as unknown[]
-  const at = flat.findIndex((entry) => typeof entry === 'object' && entry !== null && 'regionsPrices' in entry && 'keyfacts' in entry)
+  const flat = nuxtData(html)
+  const at = flat ? placeWith(flat, 'regionsPrices', 'keyfacts') : -1
   if (at < 0) return null
-  const product = whole(flat, at) as LidlProduct & { eans?: string[] }
+  const product = whole(flat!, at) as LidlProduct & { eans?: string[] }
   const { brand, image, gtin13 } = linkedData(html) ?? {}
   return { ...product, fullTitle: product.fullTitle ?? '', brand, image: first(image), eans: [...(product.eans ?? []), ...[gtin13 ?? []].flat()] }
 }
-
-/** A number of 13 digits that begins with 2 is the shop's own, for its scales. */
-const isBarcode = (code: string | null): code is string => code !== null && !(code.length === 13 && code.startsWith('2'))
 
 const lidl: Site = {
   priced: true,
@@ -255,7 +244,7 @@ const lidl: Site = {
     const category = lidlCategory(product)
     const priced = lidlPrice(product)
     const reduced = priced !== null && (priced.condition !== null || priced.price.oldPrice !== undefined || priced.price.discount?.showDiscount === true)
-    const barcodes = (product.eans ?? []).map(barcodeOf).filter(isBarcode)
+    const description = textOf(product.keyfacts?.description ?? '')
     return {
       id,
       ...apart(name, spoken(brand)),
@@ -265,20 +254,39 @@ const lidl: Site = {
       aisle: /mrożon/i.test(product.keyfacts?.wonCategoryPrimary ?? '') ? 'frozen' : aisleOf({ name: '', category }),
       ...packed(priced?.price.packaging?.text),
       loose: soldLoose(name),
-      // The one the copy of Open Food Facts knows, as a pack may have two.
-      barcode: barcodes.find((code) => productOf(code)) ?? barcodes[0] ?? null,
+      barcode: barcodeAmong(barcodesOf(product.eans ?? [])),
       // An offer that does not say what it costs otherwise says nothing about that.
       priceGr: priced === null ? null : (priced.regularPriceGr ?? (reduced ? null : priced.priceGr)),
-      per100: null
+      per100: valuesIn(description),
+      ingredients: ingredientsIn(description)
     }
   }
 }
 
-// ---- both -------------------------------------------------------------------------------------
+// ---- Dino -------------------------------------------------------------------------------------
 
-const SITES: Record<ShopSite, Site> = { Biedronka: biedronka, Lidl: lidl }
+const dino: Site = {
+  priced: true,
+  passing: true,
+  async list() {
+    return (await dinoListed((url) => pageOf('Dino', url))).map((listed) => ({ ...listed, facts: null }))
+  },
+  read(html, { id, url }) {
+    const product = dinoProductOn(html)
+    if (!product || !isDinoFood(product)) return null
+    const { title, ...size } = dinoSize(product)
+    const price = dinoPrice(product)
+    // The brand stands somewhere in the name, and nothing tells where.
+    return { id, ...apart(title, null), url, photo: dinoPhoto(product), ...dinoPlace(product), ...size, barcode: barcodeAmong(dinoBarcodes(product)), priceGr: price && (price.regularPriceGr ?? price.priceGr), per100: null, ingredients: null }
+  }
+}
+
+// ---- all --------------------------------------------------------------------------------------
+
+const SITES: Record<ShopSite, Site> = { Biedronka: biedronka, Lidl: lidl, Dino: dino }
 
 export const isPriced = (chain: ShopSite): boolean => SITES[chain].priced
+export const isPassing = (chain: ShopSite): boolean => SITES[chain].passing === true
 
 /** Everything the shop lists. Throws when there is nothing to be seen: then the site has changed. */
 export async function listedAt(chain: ShopSite): Promise<Listed[]> {
@@ -289,10 +297,6 @@ export async function listedAt(chain: ShopSite): Promise<Listed[]> {
 
 /** What the page of a product says. null when it is gone, or is not food. */
 export async function productAt(chain: ShopSite, listed: Listed): Promise<ProductFacts | null> {
-  try {
-    return SITES[chain].read(await pageOf(chain, listed.url), listed)
-  } catch (error) {
-    if (error instanceof Refused && (error.status === 404 || error.status === 410)) return null
-    throw error
-  }
+  const html = await pageOf(chain, listed.url).catch(unlessGone)
+  return html === '' ? null : SITES[chain].read(html, listed)
 }

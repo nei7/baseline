@@ -14,13 +14,14 @@ import { derivedId } from '../db/catalog-id'
 import { db } from '../db/client'
 import { foods, leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { productOf } from '../nutrition/product-catalog'
 import { SHOP_SOURCE } from '../nutrition/shop-foods'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
-import { type ToMatch, chainProductsOf, matchOffers, waitingOffers } from '../offers/link'
+import { type ToMatch, matchOffers, waitingOffers } from '../offers/link'
 import { readPicture, shopProducts } from '../products/file'
 import { cut } from './picture'
-import { type SavedOffer, sameInPrint, sameOffer } from './site'
-import { type ChainProduct, type Leaflet, type SiteOffer, fetchPage, fetchPhoto, leafletsOf, siteOffersOf } from './sources'
+import { type Compared, type SavedOffer, sameInPrint, sameOffer } from './site'
+import { type Leaflet, fetchPage, fetchPhoto, leafletsOf, siteOffersOf } from './sources'
 
 const EVERY_DAYS = 2
 
@@ -52,7 +53,7 @@ export async function getLeaflets(userId: string, now: Date = new Date()): Promi
     unreachable: row?.unreachable ?? [],
     spentUsd: usd(spent),
     limitUsd: config.assistant.leafletsBudgetUsd,
-    items: items.map(({ id, chain, title, url, validFrom, validTo, pages, pagesDone, pagesFailed, offers: found }) => ({ id, chain, title, url, validFrom, validTo, pages, pagesDone: pagesDone.length, pagesFailed, offers: found }))
+    items: items.map(({ id, chain, title, url, validFrom, validTo, pages, pagesDone, pagesFailed, offers: found }) => ({ id, chain, title, url, validFrom, validTo, pages, pagesDone: Math.min(pagesDone.length, pages), pagesFailed, offers: found }))
   }
 }
 
@@ -131,9 +132,9 @@ async function usualEnd(userId: string, { url, chain }: Begun): Promise<LocalDat
  * Saves what stood on a page together with the note that it was read. An offer whose end nobody
  * knows is left out: it would stay forever. One that is already there, from the site or another
  * page, is not saved again: it only gets the picture when it has none. Answers with the offers
- * saved now, to be matched with products, and what the chain says each of them is.
+ * saved now, to be matched with products.
  */
-async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate, products: ChainProduct[], onSite: SiteOffer[]): Promise<ToMatch[]> {
+async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate, onSite: Compared[]): Promise<ToMatch[]> {
   const key = keyOf(page)
   const idOf = (index: number) => derivedId(`leaflet-offer:${userId}:${key}:${index}`)
   const near = (date: LocalDate | null) => (date !== null && date >= addDays(today, -FARTHEST_DAYS) && date <= addDays(today, FARTHEST_DAYS) ? date : null)
@@ -148,7 +149,7 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
     if (validTo === null || validTo < today || validFrom > validTo || (draft.priceGr === null && draft.condition === null)) continue
     const found = { ...draft, validFrom, validTo }
     // The site of the chain has it with a price nobody had to read.
-    if (onSite.some((offer) => sameOffer(offer.draft, found))) continue
+    if (onSite.some((offer) => sameOffer(offer, found))) continue
     const known = before.find((offer) => offer.id !== id && sameInPrint(offer, found))
     if (!known) rows.push({ id, userId, chain: leaflet.chain, ...found, leafletUrl: leaflet.url })
     // An offer without its picture is still an offer.
@@ -157,7 +158,6 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
     if (!known) before.push({ id, ...found, removed: false, hasPicture: webp !== null })
     else if (webp) known.hasPicture = true
   }
-  const given = chainProductsOf(read ?? [], products, image.size)
   const savedIds = await db.transaction(async (tx) => {
     // One the person has changed or removed stays as they left it.
     const saved = rows.length > 0 ? await tx.insert(offers).values(rows).onConflictDoNothing().returning({ id: offers.id }) : []
@@ -169,7 +169,7 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
     return new Set(saved.map(({ id }) => id))
   })
   leaflet.done.add(key)
-  return (read ?? []).flatMap(({ draft, brand, pack }, index) => (savedIds.has(idOf(index)) ? [{ id: idOf(index), draft, brand, pack, chain: given[index]! }] : []))
+  return (read ?? []).flatMap(({ draft, brand, pack }, index) => (savedIds.has(idOf(index)) ? [{ id: idOf(index), draft, brand, pack }] : []))
 }
 
 // ---- what the site of a chain has -------------------------------------------------------------
@@ -200,21 +200,32 @@ function photographer(chain: LeafletChain) {
 }
 
 /**
- * Saves what the site of the chain has on offer. One that was already read from a leaflet is not
- * saved again: it only gets the photograph when it has no picture. What the person changed or
- * removed stays as they left it. false when loading was switched off meanwhile.
+ * Saves what the site of the chain has on offer, one by one: a stop in between loses nothing. One
+ * that was already read from a leaflet is not saved again: it only gets the photograph when it has
+ * no picture. What the person changed or removed stays as they left it. Every offer found goes to
+ * `onSite`. false when loading was switched off meanwhile.
  */
-async function keepSite(userId: string, chain: LeafletChain, found: SiteOffer[], today: LocalDate, clock: () => Date): Promise<boolean> {
+async function keepSite(userId: string, chain: LeafletChain, today: LocalDate, onSite: Compared[], clock: () => Date): Promise<boolean> {
   const before = await offersOf(userId, chain, today)
   const photo = photographer(chain)
-  for (const { key, url, draft, photo: address } of found) {
-    const id = derivedId(`site-offer:${userId}:${chain}:${key}`)
+  const idOf = (key: string) => derivedId(`site-offer:${userId}:${chain}:${key}`)
+  /** There is nothing to add to it, so its page is not asked for again. */
+  const isKept = (key: string): boolean => {
+    const kept = before.find(({ id, removed, hasPicture }) => id === idOf(key) && (removed || hasPicture))
+    if (kept) onSite.push(kept)
+    return kept !== undefined
+  }
+  for await (const { key, url, draft, photo: address, barcode } of siteOffersOf(chain, today, isKept)) {
+    onSite.push(draft)
+    const id = idOf(key)
     const known = before.find((offer) => offer.id === id) ?? before.find((offer) => sameOffer(offer, draft))
     if (known && (known.removed || known.hasPicture)) continue
     if (!(await renew(userId, clock()))) return false
     const webp = await photo(address)
+    // A barcode that is known leaves the model nothing to choose.
+    const product = barcode !== null && productOf(barcode) ? { productBarcode: barcode, productBy: 'chain' as const, productTriedAt: clock() } : {}
     await db.transaction(async (tx) => {
-      if (!known) await tx.insert(offers).values({ id, userId, chain, ...draft, leafletUrl: url }).onConflictDoNothing()
+      if (!known) await tx.insert(offers).values({ id, userId, chain, ...draft, ...product, leafletUrl: url }).onConflictDoNothing()
       if (webp) await tx.insert(offerPictures).values({ offerId: known?.id ?? id, userId, webp }).onConflictDoNothing()
     })
     if (known) known.hasPicture = webp !== null
@@ -251,7 +262,7 @@ async function linkShopFoods(userId: string, today: LocalDate, now: Date): Promi
 }
 
 interface OnSites {
-  offers: Map<LeafletChain, SiteOffer[]>
+  offers: Map<LeafletChain, Compared[]>
   /** Whose site did not answer as it should. */
   missed: LeafletChain[]
 }
@@ -263,12 +274,10 @@ export async function loadSites(userId: string, chains: LeafletChain[], today: L
   const found: OnSites = { offers: new Map(), missed: [] }
   for (const chain of chains) {
     if (!(await renew(userId, clock()))) return null
+    const onSite: Compared[] = []
+    found.offers.set(chain, onSite)
     try {
-      const offered = await siteOffersOf(chain, today)
-      if (offered) {
-        found.offers.set(chain, offered)
-        if (!(await keepSite(userId, chain, offered, today, clock))) return null
-      }
+      if (!(await keepSite(userId, chain, today, onSite, clock))) return null
       if (chain === 'Biedronka') await linkShopFoods(userId, today, clock())
       await lendPhotos(userId, chain, today)
     } catch (error) {
@@ -351,7 +360,7 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     } catch (error) {
       return end(problemOf(error))
     }
-    const problem = await match(await keep(userId, leaflet, page, image, read, today, leaflet.products?.[page] ?? [], site.offers.get(leaflet.chain) ?? []))
+    const problem = await match(await keep(userId, leaflet, page, image, read, today, site.offers.get(leaflet.chain) ?? []))
     if (problem) return end(problem)
   }
 

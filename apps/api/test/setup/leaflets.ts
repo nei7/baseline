@@ -36,12 +36,10 @@ function flat(value: unknown): string {
   return JSON.stringify(list)
 }
 
-/** What Dino says is on a page: the name, the barcode and the place, in percent of the page. */
+/** A product Dino says is on a page of its leaflet. */
 export interface DinoSpot {
+  id: number
   name: string
-  ean: string
-  x: number
-  y: number
 }
 
 export interface DinoLeaflet {
@@ -68,10 +66,27 @@ export function dinoList(...leaflets: DinoLeaflet[]): string {
     pages: pages.map((page) => ({
       file: { file: dinoPage(page) },
       isAlcohol: page.startsWith('alcohol'),
-      hotspots: (spots[page] ?? []).map((spot) => ({ ean: spot.ean, product: { name: spot.name, price: '9.99' }, xPosition: spot.x, yPosition: spot.y, isAlcohol: false }))
+      hotspots: (spots[page] ?? []).map(({ id: product, name: called }) => ({ product: { id: product, name: called, price: '9.99', slug: `x-${product}` }, xPosition: 10.5, yPosition: 55.9, isAlcohol: page.startsWith('alcohol') }))
     }))
   }))
   return `<html><script type="application/json" id="__NUXT_DATA__">${flat({ data })}</script></html>`
+}
+
+export const dinoPageOf = (id: number) => `https://marketdino.pl/produkt/x-${id}`
+export const dinoPhoto = (id: number) => `https://api.marketdino.pl/media/products/${id}.webp`
+/** The page of a product: its price today, the shelf it stands on, and its barcodes, those of the scales of the shop among them. */
+export function dinoProductPage(id: number, name: string, { shelf = ['Nabiał', 'Masło'], codes = [], alcohol = false, ...price }: { shelf?: [string, string], codes?: string[], alcohol?: boolean, price?: string, oldPrice?: string, specialPriceConditions?: string, xyPromo?: string, unit?: string } = {}): string {
+  const product = {
+    id,
+    details: { name, isAlcohol: alcohol },
+    photos: [{ main: false, file: { url: 'https://api.marketdino.pl/media/products/back.webp' } }, { main: true, file: { url: dinoPhoto(id) } }],
+    price: { price: '4.99', oldPrice: null, specialPriceConditions: null, xyPromo: null, unit: 'szt.', ...price },
+    slug: `x-${id}`,
+    barcodes: codes.map((value) => ({ value, type: 'EAN' })),
+    category: { name: shelf[1].toUpperCase(), parentName: shelf[0] },
+    categoryPath: []
+  }
+  return `<html><script type="application/json" id="__NUXT_DATA__">${flat({ data: { product } })}</script></html>`
 }
 
 // ---- the sites with products ------------------------------------------------------------------
@@ -127,4 +142,5 @@ export const biedronkaPageOf = (id: string) => `https://zakupy.biedronka.pl/x-${
 /** The table of values as the shop prints it: what for in the head, and a row for each. */
 export const biedronkaTable = (rows: [string, string][], per: string | null = 'W 100 g') =>
   `<table class="product-description__table">${per ? `<thead><tr><th></th><th>${per}</th></tr></thead>` : ''}<tbody>${rows.map(([name, value]) => `<tr> <td>${name}</td> <td>${value}</td> </tr>`).join('')}</tbody></table>`
-export const biedronkaPage = (brand: string, table = '') => `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', brand: { name: brand } })}</script>${table}`
+export const biedronkaPage = (brand: string, table = '', ingredients = '') =>
+  `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', brand: { name: brand } })}</script>${ingredients && `<li><span class="product-description__attribute-label">Składniki: </span>\n<span class="product-description__attribute-value">\n<p>${ingredients}</p>\n</span></li>`}${table}`

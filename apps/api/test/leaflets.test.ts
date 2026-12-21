@@ -14,21 +14,26 @@ import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
 import { sameInPrint, sameOffer } from '../src/leaflets/site'
-import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
+import { type SiteOffer, dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
-import { chainProductsOf } from '../src/offers/link'
 import { replaceGenericFoods } from '../src/offers/products'
 import { useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
 import { foods, offers } from '../src/db/schema'
 import { type Person, as, createPerson, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
-import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, dinoList, dinoPage, leafletSites, lidlPage, lidlPhoto, lidlProduct } from './setup/leaflets'
+import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, dinoList, dinoPage, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlPage, lidlPhoto, lidlProduct } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
 
 const TODAY = '2026-12-20'
 const NOON = new Date('2026-12-20T11:00:00Z')
 const later = (days: number, hours = 0) => new Date(NOON.getTime() + (days * 24 + hours) * 3_600_000)
+
+async function offersOn(site: AsyncIterable<SiteOffer>): Promise<SiteOffer[]> {
+  const found: SiteOffer[] = []
+  for await (const offer of site) found.push(offer)
+  return found
+}
 
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined))
 afterEach(() => {
@@ -63,35 +68,49 @@ describe('the sites of the chains', () => {
       { id: 384, name: 'Wystrzałowo Nowy Rok', ...week, pages: ['f1'] },
       { id: 381, name: 'Katalog', ...week, pages: ['k1'], type: 'alcohol_catalog' }
     )
-    expect(await listed('Dino', { [DINO]: html })).toEqual([{ key: '383', title: 'Gazetka 51 / 2026', url: DINO, validFrom: week.from, validTo: week.to, pages: [dinoPage('a1'), dinoPage('a2')], products: {} }])
+    expect(await listed('Dino', { [DINO]: html })).toEqual([{ key: '383', title: 'Gazetka 51 / 2026', url: DINO, validFrom: week.from, validTo: week.to, pages: [dinoPage('a1'), dinoPage('a2')] }])
   })
 
-  it('Dino: what it says is on a page, and without the pages that have no food', async () => {
+  it('Dino: only the pages whose products it does not name are left for the model', async () => {
+    const week = { from: '2026-12-16', to: '2026-12-22' }
+    const spots = { food: [{ id: 1, name: 'Majonez dekoracyjny Winiary 0,7l' }], toys: [{ id: 2, name: 'Zabawka pojazd Hot Wheels szt' }] }
+    const leaflet = { id: 383, name: 'Gazetka 51 / 2026', ...week, spots }
+    expect(await listed('Dino', { [DINO]: dinoList({ ...leaflet, pages: ['food', 'toys', 'cover'] }) })).toMatchObject([{ key: '383', pages: [dinoPage('cover')] }])
+    // Everything in it is on the site, which is no reason to say that there are no leaflets.
+    expect(await listed('Dino', { [DINO]: dinoList({ ...leaflet, pages: ['food'] }) })).toEqual([])
+  })
+
+  it('Dino: the food in its leaflets, each from its own page', async () => {
     const week = { from: '2026-12-16', to: '2026-12-22' }
     const spots = {
-      food: [
-        { name: 'Majonez dekoracyjny Winiary 0,7l', ean: '5900085011029', x: 11.3, y: 75.95 },
-        { name: 'Kiełbasa biała parzona', ean: '270604', x: 64.6, y: 72.1 }
-      ],
-      mixed: [
-        { name: 'Zawieszki lizaki na choinkę 4szt BN26', ean: '5902918292155', x: 50, y: 50 },
-        { name: 'Bombka choinkowa 8cm BN26', ean: '5902918293213', x: 20, y: 20 }
-      ],
-      toys: [
-        { name: 'Zabawka pojazd Hot Wheels szt', ean: '74299057854', x: 10, y: 10 },
-        { name: 'Proszek do prania Vizir kolor 63p 3,465kg', ean: '8006540449456', x: 40, y: 40 }
-      ]
+      a: [{ id: 1, name: 'Masło' }, { id: 2, name: 'Aromat' }, { id: 3, name: 'Kiełbasa' }, { id: 4, name: 'Zabawka pojazd Hot Wheels szt' }, { id: 5, name: 'Woda' }],
+      b: [{ id: 1, name: 'Masło' }, { id: 6, name: 'Ciecz do szyb' }, { id: 7, name: 'Makaron' }],
+      alcohol: [{ id: 8, name: 'Likier' }]
     }
-    const html = dinoList({ id: 383, name: 'Gazetka 51 / 2026', ...week, pages: ['food', 'mixed', 'toys', 'cover'], spots })
-    const [found] = await listed('Dino', { [DINO]: html })
-    expect(found!.pages).toEqual(['food', 'mixed', 'cover'].map(dinoPage))
-    expect(found!.products).toEqual({
-      [dinoPage('food')]: [
-        { barcode: '5900085011029', name: 'Majonez dekoracyjny Winiary 0,7l', x: expect.closeTo(0.113), y: expect.closeTo(0.7595) },
-        { barcode: null, name: 'Kiełbasa biała parzona', x: expect.closeTo(0.646), y: expect.closeTo(0.721) }
-      ],
-      [dinoPage('mixed')]: [expect.objectContaining({ name: 'Zawieszki lizaki na choinkę 4szt BN26' }), expect.objectContaining({ name: 'Bombka choinkowa 8cm BN26' })]
+    const site = leafletSites({
+      [DINO]: dinoList({ id: 383, name: 'Gazetka 51 / 2026', ...week, pages: ['a', 'b', 'alcohol'], spots }, { id: 390, name: 'Gazetka 52 / 2026', from: '2026-12-23', to: '2026-12-29', pages: ['c'], spots: { c: [{ id: 9, name: 'Karp' }] } }),
+      [dinoPageOf(1)]: dinoProductPage(1, 'Masło ekstra Łąka 200g', { price: '4.95', oldPrice: '6.79', specialPriceConditions: 'PRZY ZAKUPIE 3 SZTUK', codes: ['2000000000015', '5900000000015'] }),
+      [dinoPageOf(2)]: dinoProductPage(2, 'Aromat cytrynowy Emix 15ml mix', { price: '0.64', oldPrice: '1.29', specialPriceConditions: 'PRZY ZAKUPIE 6 SZTUK', xyPromo: '3+3', shelf: ['Artykuły spożywcze', 'Dodatki do ciast'] }),
+      [dinoPageOf(3)]: dinoProductPage(3, 'Kiełbasa biała parzona kg BN26', { price: '19.99', unit: 'Kilogramy', shelf: ['Mięso i wędliny', 'Kiełbasy'], codes: ['270604'] }),
+      // Nothing says what it costs, and the shelf tells what the name does not.
+      [dinoPageOf(5)]: dinoProductPage(5, 'Woda źródlana 1,5l', { price: '' }),
+      [dinoPageOf(6)]: dinoProductPage(6, 'Ciecz do szyb 1l', { shelf: ['Chemia', 'Okna'] })
     })
+    replaceLeafletSites(site)
+    const days = { validFrom: week.from, validTo: week.to }
+    const found = await offersOn(siteOffersOf('Dino', TODAY))
+    expect(found).toEqual([
+      { key: '383:1', url: dinoPageOf(1), photo: dinoPhoto(1), barcode: '5900000000015', draft: { name: 'Masło ekstra Łąka 200g', product: 'masło ekstra łąka', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 495, regularPriceGr: 679, condition: 'przy zakupie 3', ...days } },
+      { key: '383:2', url: dinoPageOf(2), photo: dinoPhoto(2), barcode: null, draft: { name: 'Aromat cytrynowy Emix 15ml', product: 'aromat cytrynowy emix', category: 'spices', amount: 15, unit: 'ml', priceGr: 64, regularPriceGr: 129, condition: '3 + 3 gratis', ...days } },
+      { key: '383:3', url: dinoPageOf(3), photo: dinoPhoto(3), barcode: null, draft: { name: 'Kiełbasa biała parzona', product: 'kiełbasa biała parzona', category: 'sausages', amount: 1000, unit: 'g', priceGr: 1999, regularPriceGr: null, condition: null, ...days } }
+    ])
+    // Neither toys and alcohol nor what is to come were asked for. One page was not there.
+    expect(site.asked).toEqual([DINO, ...[1, 2, 3, 5, 6, 7].map(dinoPageOf)])
+
+    // What is known needs no page.
+    site.asked.length = 0
+    expect(await offersOn(siteOffersOf('Dino', TODAY, (key) => key !== '383:3'))).toMatchObject([{ key: '383:3' }])
+    expect(site.asked).toEqual([DINO, dinoPageOf(3)])
   })
 
   it('Netto: the food part in place of the whole, in the days of Poland', async () => {
@@ -180,7 +199,7 @@ describe('the sites of the chains', () => {
     })
     replaceLeafletSites(site)
     const days = { validFrom: '2026-12-21', validTo: '2026-12-23' }
-    const found = (await siteOffersOf('Lidl', TODAY))!
+    const found = await offersOn(siteOffersOf('Lidl', TODAY))
     expect(found.map(({ draft }) => draft)).toEqual([
       { name: 'PILOS Masło "ekstra" 83%', product: 'masło "ekstra" 83%', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 199, regularPriceGr: 499, condition: 'przy zakupie 3, z aplikacją Lidl Plus', ...days },
       { name: 'Twaróg', product: 'twaróg', category: 'dairy_eggs', amount: 1000, unit: 'g', priceGr: 489, regularPriceGr: 979, condition: '1 + 1 gratis, z aplikacją Lidl Plus', ...days },
@@ -190,13 +209,14 @@ describe('the sites of the chains', () => {
     expect(found[0]).toMatchObject({ key: '1:2026-12-23', url: 'https://www.lidl.pl/p/x/p1', photo: lidlPhoto('1') })
     // What its robots.txt keeps programs from.
     for (const url of site.asked) expect(url).not.toMatch(/[?]/)
-    expect(await siteOffersOf('Dino', TODAY)).toBeNull()
     replaceLeafletSites(leafletSites({ [LIDL_FOOD]: '<html>Nowa strona</html>' }))
-    await expect(siteOffersOf('Lidl', TODAY)).rejects.toThrow('no offers')
+    await expect(offersOn(siteOffersOf('Lidl', TODAY))).rejects.toThrow('no offers')
   })
 
   it('are reported when nothing is found on them', async () => {
     await expect(listed('Dino', { [DINO]: '<html>Nowa strona</html>' })).rejects.toThrow('no data')
+    replaceLeafletSites(leafletSites({ [DINO]: dinoList({ id: 1, name: 'Gazetka', from: TODAY, to: '2026-12-23', pages: ['a'] }) }))
+    await expect(offersOn(siteOffersOf('Dino', TODAY))).rejects.toThrow('no products')
     await expect(listed('Stokrotka', { 'https://stokrotka.pl/oferta/gazetki-promocyjne/': '<html></html>' })).rejects.toThrow('no leaflets')
   })
 
@@ -308,9 +328,11 @@ describe('a round', () => {
   })
 
   const WEEK: DinoLeaflet = { id: 383, name: 'Gazetka 51', from: '2026-12-16', to: '2026-12-22', pages: ['p1', 'p2'] }
+  /** Dino names the products on nearly all of its pages. Here on one more, whose only product is not on the site any more. */
   const serve = (leaflets: DinoLeaflet[], more: Parameters<typeof leafletSites>[0] = {}) => {
     const pages = Object.fromEntries(leaflets.flatMap(({ pages }) => pages.map((page) => [dinoPage(page), PICTURE])))
-    const site = leafletSites({ [DINO]: dinoList(...leaflets), ...pages, ...more })
+    const named = leaflets.map((leaflet) => ({ ...leaflet, pages: [...leaflet.pages, 'named'], spots: { named: [{ id: 1, name: 'Masło' }], ...leaflet.spots } }))
+    const site = leafletSites({ [DINO]: dinoList(...named), ...pages, ...more })
     replaceLeafletSites(site)
     return site
   }
@@ -448,6 +470,34 @@ describe('a round', () => {
       expect(site.asked.filter((url) => url === lidlPhoto('1'))).toHaveLength(1)
     })
 
+    it('of Dino, each from its own page, which is not asked for again', async () => {
+      const [butter, bread] = ['Masło ekstra 200g', 'Chleb żytni 500g']
+      const site = serve([{ ...WEEK, pages: [], spots: { named: [{ id: 1, name: butter }, { id: 2, name: bread }, { id: 3, name: 'Ser' }] } }], {
+        [dinoPageOf(1)]: dinoProductPage(1, butter, { price: '4.95', oldPrice: '6.79', specialPriceConditions: 'PRZY ZAKUPIE 3 SZTUK' }),
+        [dinoPageOf(2)]: dinoProductPage(2, bread, { shelf: ['Pieczywo', 'Chleby'] }),
+        [dinoPhoto(1)]: await drawn(),
+        [dinoPhoto(2)]: await drawn()
+      })
+      await switchOn(['Dino'])
+      await run()
+      const found = await saved()
+      expect(found.map(({ name, priceGr, condition, hasPicture, leafletUrl }) => [name, priceGr, condition, hasPicture, leafletUrl]).sort()).toEqual([
+        [bread, 499, null, true, dinoPageOf(2)],
+        [butter, 495, 'przy zakupie 3', true, dinoPageOf(1)]
+      ])
+      // Nothing is left for the model, and nothing is wrong with that.
+      expect(requests).toHaveLength(0)
+      expect(await state()).toMatchObject({ unreachable: [], problem: null })
+
+      await as(person).delete(`/api/v1/offers/${found.find(({ name }) => name === bread)!.id}`)
+      site.asked.length = 0
+      await run(later(1, 23.9))
+      await run(later(2))
+      expect(await saved()).toHaveLength(1)
+      // The one that was not there is looked for again.
+      expect(site.asked.filter((url) => url.includes('/produkt/'))).toEqual([dinoPageOf(3)])
+    })
+
     it('also when the money has ended', async () => {
       await lidl([butter])
       await db.insert(assistantUsage).values({ messageId: newId(), userId: person.id, feature: 'leaflets_auto', model: 'x', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costMicroUsd: 100_000_000, createdAt: NOON })
@@ -574,7 +624,7 @@ describe('a round', () => {
     const { asked } = serve([WEEK, { ...WEEK, id: 390, name: 'Gazetka 52', to: '2026-12-29', pages: ['q1', 'q2'] }])
     await switchOn()
     await run()
-    expect(asked.slice(1)).toEqual(['p1', 'q1', 'p2', 'q2'].map(dinoPage))
+    expect(asked.filter((url) => url.includes('/promo_news_pages/'))).toEqual(['p1', 'q1', 'p2', 'q2'].map(dinoPage))
   })
 
   it('stops when it is switched off, and keeps the new time when the person chose another chain meanwhile', async () => {
@@ -622,14 +672,16 @@ describe('a round', () => {
     const carrot = { ...printed, name: 'Marchew luz', product: 'marchew', category: 'vegetables', amount: 1000, brand: null, pack: null }
 
     it('by the barcode of the chain, or as the model chooses among those found', async () => {
-      const spots = { p1: [{ name: 'Masło ekstra Łąka 200g', ean: '5900000000015', x: 50, y: 50 }] }
-      serve([{ ...WEEK, pages: ['p1'], spots }])
-      replies = () => answer(printed, curd, carrot)
+      const butter = 'Masło ekstra Łąka 200g'
+      serve([{ ...WEEK, pages: ['p1'], spots: { named: [{ id: 1, name: butter }] } }], { [dinoPageOf(1)]: dinoProductPage(1, butter, { codes: ['5900000000015'] }) })
+      // Read from a page as well, it is the same offer.
+      replies = () => answer({ ...printed, name: 'Masło ekstra Łąka' }, curd, carrot)
       matching = () => chose({ offer: 1, candidate: 'a' }, { offer: 2, candidate: 'a' }, { offer: 2, candidate: 'b' }, { offer: 9, candidate: 'a' })
       await switchOn()
       await run()
       expect(await state()).toMatchObject({ problem: null })
-      expect(await productOf(printed.name)).toMatchObject({ by: 'chain', barcode: '5900000000015', name: 'Masło ekstra', hasPicture: true, liquid: false, per100: { kcal: 748, fatG: 82 } })
+      expect(await saved()).toHaveLength(3)
+      expect(await productOf(butter)).toMatchObject({ by: 'chain', barcode: '5900000000015', name: 'Masło ekstra', hasPicture: true, liquid: false, per100: { kcal: 748, fatG: 82 } })
       expect(await productOf(curd.name)).toMatchObject({ by: 'model', barcode: '5900000000046', foodId: null, name: 'Twaróg półtłusty' })
       expect(await productOf(carrot.name)).toMatchObject({ by: 'model', barcode: null, foodId: CARROT.id, name: CARROT.name, brand: null, hasPicture: false, per100: { kcal: 41 } })
 
@@ -726,18 +778,6 @@ describe('the same product under two names', () => {
     expect(sameInPrint(cola, { ...cola, name: 'Coca-Cola' })).toBe(true)
     expect(sameInPrint(cola, { ...cola, name: 'Coca-Cola, 1.75 l' })).toBe(true)
     expect(sameInPrint(cola, { ...cola, name: 'Coca-Cola 0,85 l' })).toBe(false)
-  })
-})
-
-describe('the products a chain names on a page', () => {
-  const size = { width: 1000, height: 1000 }
-  const offer = (name: string, product: string, box: { left: number, top: number, right: number, bottom: number } | null = null) => ({ draft: { name, product }, box, brand: null })
-  const spot = (name: string, x: number, y: number) => ({ barcode: null, name, x, y })
-
-  it('go to the offer with most of their words, and of two alike to the one around them', () => {
-    const read = [offer('Majonez Winiary', 'majonez', { left: 0, top: 0, right: 400, bottom: 400 }), offer('Majonez Kielecki', 'majonez', { left: 500, top: 0, right: 900, bottom: 400 }), offer('Ketchup łagodny Pudliszki', 'ketchup')]
-    const given = chainProductsOf(read, [spot('Majonez dekoracyjny Winiary 0,7l', 0.7, 0.2), spot('Majonez Kielecki 500ml', 0.1, 0.1), spot('Majonez lekki 300ml', 0.7, 0.2), spot('Ketchup łagodny Pudliszki 480g', 0.5, 0.9), spot('Ręcznik papierowy', 0.2, 0.2)], size)
-    expect(given.map((products) => products.map(({ name }) => name))).toEqual([['Majonez dekoracyjny Winiary 0,7l'], ['Majonez Kielecki 500ml', 'Majonez lekki 300ml'], ['Ketchup łagodny Pudliszki 480g']])
   })
 })
 

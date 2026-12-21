@@ -96,6 +96,10 @@ const ENUM_NAMES: Record<string, string> = {
   'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket|Lidl': 'LeafletChain',
   'budget|model': 'LeafletProblem',
   'chain|model|person': 'OfferProductSource',
+  'label|barcode|same|table|alike': 'ValuesFrom',
+  'label|barcode|same': 'IngredientsFrom',
+  'fibre|protein|vitamins|minerals|unsaturated|omega3|fermented|simple|fruit|vegetables|legumes|wholeGrain|nuts|seafood|yoghurt|plantOil|saturated|fewFibre|salt|sugar|refined|meat|nitrites|additives|processed|fried': 'ScoreReason',
+  'counted|estimated|alike': 'ScoreBasis',
   'paid|site|leaflet|open_prices': 'PriceSource',
   'produce|bakery|dairy|meat|fish|dry|canned|seasoning|sweets|drinks|frozen|other': 'ShopAisle'
 }

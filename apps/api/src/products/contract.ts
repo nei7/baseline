@@ -1,6 +1,7 @@
 /** Routes of the products of the shops. No logic here. */
 import { ShopProductListSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
+import { compress } from 'hono/compress'
 import { etag } from 'hono/etag'
 import { requireUser } from '../auth/middleware'
 import { json, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -12,9 +13,9 @@ export const listShopProductsRoute = createRoute({
   method: 'get',
   path: '/api/v1/shop-products',
   operationId: 'listShopProducts',
-  summary: 'Food from the sites of Biedronka and Lidl, on offer or not; the same for everybody, and empty where nobody loaded it',
-  // Hundreds of kilobytes that change once a week: a browser that has them gets only a "not changed".
-  middleware: [requireUser, etag()],
+  summary: 'Food from the sites of Biedronka, Lidl and Dino, on offer or not, with what is known of it; the same for everybody, and empty where nobody loaded it',
+  // About a megabyte, a fifth of that when squeezed, that changes once a week: a browser that has it gets only a "not changed".
+  middleware: [requireUser, compress(), etag()],
   responses: { 200: json(ShopProductListSchema, 'All of them'), ...sessionProblems }
 })
 

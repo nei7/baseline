@@ -1,5 +1,5 @@
 /**
- * Products of the online shop of Biedronka and of the site of Lidl, in the data folder of this
+ * Products of the online shop of Biedronka and of the sites of Lidl and Dino, in the data folder of this
  * server: shop-products.json and, next to it, a small photograph of each. They are made by
  * refresh.ts and are not in the repository: the shops let their content be kept for one's own
  * use, not passed on. There is no table: the file is read into memory, and read again when it has
@@ -24,7 +24,7 @@ export interface ShopValues {
 }
 
 /** The chains whose own site is read, named as in the list of shops. */
-export const SHOP_SITES = ['Biedronka', 'Lidl'] as const
+export const SHOP_SITES = ['Biedronka', 'Lidl', 'Dino'] as const
 export type ShopSite = (typeof SHOP_SITES)[number]
 
 /** What the shop says of a product. */
@@ -48,6 +48,8 @@ export interface ProductFacts {
   /** In grosze, outside an offer. */
   priceGr: number | null
   per100: ShopValues | null
+  /** As the page writes them out. */
+  ingredients: string | null
 }
 
 export interface ShopProduct extends ProductFacts {
@@ -121,5 +123,5 @@ export const readPicture = (product: ShopProduct): Promise<Buffer | null> => (pr
 export function forgetPictures(products: ShopProduct[]): void {
   if (!existsSync(picturesPath())) return
   const kept = new Set(products.map((product) => `${keyOf(product)}.webp`))
-  for (const name of readdirSync(picturesPath())) if (/^(biedronka|lidl)-\d+\.webp$/.test(name) && !kept.has(name)) rmSync(resolve(picturesPath(), name))
+  for (const name of readdirSync(picturesPath())) if (/^(biedronka|lidl|dino)-\d+\.webp$/.test(name) && !kept.has(name)) rmSync(resolve(picturesPath(), name))
 }
