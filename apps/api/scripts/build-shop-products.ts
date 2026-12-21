@@ -1,6 +1,6 @@
 /**
  * Fills the data folder of this server (.data, not in the repository) with the products of the
- * shop of Biedronka and of the site of Lidl, and a small photograph of each.
+ * shop of Biedronka and of the sites of Lidl and Dino, and a small photograph of each.
  *
  *   pnpm --filter @baseline/api catalog:shop-products
  *
