@@ -214,11 +214,22 @@ describe('what is known of a product', () => {
     biscuits('5900000000121', 'Herbatniki maślane klasyczne', 'Kruche', 470, 'mąka pszenna, cukier, tłuszcz palmowy, masło 10 %, sól'),
     biscuits('5900000000138', 'Ciastka maślane', 'Domowe', 490, 'mąka pszenna, masło 15 %, cukier, jaja, sól')
   ]
+  /** Eggs and chocolate ones, and cream of two strengths. */
+  const listed = (code: string, name: string, brand: string, kcal: number, list: string): [ProductRow, [string, string]] => [[code, name, brand, null, kcal, 10, 10, 10, 0, 1, 3, 0.3, null], [code, list]]
+  const ALIKE_IN_WORDS = [
+    listed('5900000000169', 'Jajka L', 'Ferma', 140, 'jaja'),
+    listed('5900000000176', 'Jajka M', 'Kurnik', 143, 'jaja'),
+    listed('5900000000183', 'Jajka z wolnego wybiegu', 'Zagroda', 139, 'jaja'),
+    listed('5900000000190', 'Jajka czekoladowe z niespodzianką', 'Słodko', 550, 'cukier, tłuszcz palmowy, mleko w proszku, kakao, emulgator'),
+    listed('5900000000206', 'Jajka czekoladowe', 'Mleczne', 560, 'cukier, mleko w proszku, masło kakaowe, kakao'),
+    listed('5900000000213', 'Jajka czekoladowe mleczne', 'Słodko', 545, 'cukier, tłuszcz palmowy, mleko w proszku, kakao'),
+    ...([['220', 18, 184], ['237', 18, 186], ['244', 18, 182], ['251', 12, 133], ['268', 12, 135], ['275', 12, 131]] as const).map(([code, percent, kcal]) => listed(`5900000000${code}`, `Śmietana ${percent}%`, `Mleczarnia ${code}`, kcal, 'śmietanka pasteryzowana, kultury bakterii'))
+  ]
   const EMPTY: ProductRow[] = [
     ['5900000000145', 'Baton zbożowy', 'Zbożowe', '40 g', 0, 0, 0, 0, null, null, null, null, null],
     ['5900000000152', 'Cola zero', 'Sad', '1 l', 0, 0, 0, 0, null, 0, 0, 0.02, null]
   ]
-  beforeEach(() => replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, ...OTHERS.map(([row]) => row), ...EMPTY], lists: [...PRODUCTS.lists, ...OTHERS.map(([, list]) => list)] }))
+  beforeEach(() => replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, ...[...OTHERS, ...ALIKE_IN_WORDS].map(([row]) => row), ...EMPTY], lists: [...PRODUCTS.lists, ...[...OTHERS, ...ALIKE_IN_WORDS].map(([, list]) => list)] }))
   const known = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'name'>) => {
     const product = shopProduct({ id: '1', ...changes })
     const { per100, per100From, ingredients, ingredientsFrom, score } = knownOf(keyOf(product), product)
@@ -265,6 +276,15 @@ describe('what is known of a product', () => {
     expect(known({ name: 'Herbatniki maślane', category: 'sweets' })).toMatchObject({ from: 'alike', ingredients: null })
     expect(known({ name: 'Herbatniki maślane', category: 'spices' })).toEqual(nothing)
     expect(known({ name: 'Kawa mielona', category: 'beverages' })).toEqual(nothing)
+  })
+
+  it('is not that of one plain thing for what is made of more, nor that of another percentage', () => {
+    const kcal = (name: string, category: ShopProduct['category']) => known({ name, category, aisle: 'other' }).kcal
+    // Among the sweets eggs are of chocolate: no values are better than those of eggs.
+    expect(kcal('Jajka niespodzianki', 'sweets')).toBeNull()
+    expect(kcal('Jajka czekoladowe', 'sweets')).toBeGreaterThan(500)
+    expect(kcal('Śmietana 12% kwaśna', 'dairy_eggs')).toBeLessThan(140)
+    expect(kcal('Śmietana 18% kwaśna', 'dairy_eggs')).toBeGreaterThan(180)
   })
 
   it('is not an entry nobody has filled in, unless a drink really has nothing', () => {

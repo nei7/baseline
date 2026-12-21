@@ -2925,6 +2925,7 @@ export interface components {
             leafletUrl: string | null;
             hasPicture: boolean;
             matched: components["schemas"]["OfferProduct"] | null;
+            known: components["schemas"]["OfferKnown"] | null;
             createdAt: string;
         };
         OfferProduct: {
@@ -2939,6 +2940,13 @@ export interface components {
             score: components["schemas"]["FoodScore"] | null;
             /** @enum {string} */
             by: "chain" | "model" | "person";
+        };
+        OfferKnown: {
+            liquid: boolean;
+            per100: components["schemas"]["Macros"] | null;
+            /** @enum {string|null} */
+            per100From: "label" | "barcode" | "same" | "table" | "alike" | null;
+            score: components["schemas"]["FoodScore"] | null;
         };
         SimilarProductList: {
             items: components["schemas"]["ProductFacts"][];

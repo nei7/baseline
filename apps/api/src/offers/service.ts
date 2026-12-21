@@ -5,7 +5,7 @@ import { db } from '../db/client'
 import { foods, offerPictures, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { productOf } from '../nutrition/product-catalog'
-import { type FoodRow, factsOfFood, factsOfRow } from './products'
+import { type FoodRow, factsOfFood, factsOfRow, knownByName, workOutByName } from './products'
 
 type Row = typeof offers.$inferSelect
 
@@ -19,7 +19,8 @@ function productOfOffer({ productBarcode, productFoodId, productBy, unit }: Row,
 
 const toOffer = (row: Row, hasPicture: boolean, food: FoodRow | null): Offer => {
   const { userId: _, deletedAt: __, updatedAt: ___, productBarcode: ____, productFoodId: _____, productBy: ______, productTriedAt: _______, createdAt, ...offer } = row
-  return { ...offer, hasPicture, matched: productOfOffer(row, food), createdAt: createdAt.toISOString() }
+  const matched = productOfOffer(row, food)
+  return { ...offer, hasPicture, matched, known: matched ? null : knownByName(row), createdAt: createdAt.toISOString() }
 }
 
 const own = (userId: string) => and(eq(offers.userId, userId), isNull(offers.deletedAt))
@@ -32,6 +33,7 @@ async function select(where: SQL | undefined): Promise<Offer[]> {
     .leftJoin(foods, eq(foods.id, offers.productFoodId))
     .where(where)
     .orderBy(asc(offers.chain), asc(offers.validTo), asc(offers.createdAt), asc(offers.id))
+  await workOutByName(rows.flatMap(({ offer }) => (offer.productBy === null ? [offer] : [])))
   return rows.map(({ offer, hasPicture, food }) => toOffer(offer, hasPicture, food))
 }
 

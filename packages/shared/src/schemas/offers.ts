@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { barcodeOf } from '../domain/barcode'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
+import { VALUES_FROM } from '../domain/shop-products'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { FoodScoreSchema } from './food-score'
 import { MacrosSchema } from './nutrition'
@@ -74,6 +75,20 @@ export type OfferProductSource = (typeof OFFER_PRODUCT_SOURCES)[number]
 export const OfferProductSchema = ProductFactsSchema.extend({ by: z.enum(OFFER_PRODUCT_SOURCES) }).meta({ id: 'OfferProduct' })
 export type OfferProduct = z.infer<typeof OfferProductSchema>
 
+/** What the name of an offer alone tells: worked out as for a product of a shop whose page says nothing of it. */
+export const OfferKnownSchema = z
+  .object({
+    /** A drink: its values are for 100 ml. */
+    liquid: z.boolean(),
+    /** null where there is nothing to make an estimate from. */
+    per100: orNull(MacrosSchema),
+    per100From: z.enum(VALUES_FROM).nullable(),
+    /** null for what is not rated, and where too little is known. */
+    score: orNull(FoodScoreSchema)
+  })
+  .meta({ id: 'OfferKnown' })
+export type OfferKnown = z.infer<typeof OfferKnownSchema>
+
 /** One of the products GET /offers/{id}/products gave: a barcode of Open Food Facts or a food of the app. Both null: none of them. */
 export const OfferProductInputSchema = z
   .object({
@@ -96,6 +111,8 @@ export const OfferSchema = z
     hasPicture: z.boolean(),
     /** The product it is about with what 100 g of it has, when that is known. */
     matched: orNull(OfferProductSchema),
+    /** What its name alone tells, while nobody has said which product it is. null for what is not food, and once a product is matched. */
+    known: orNull(OfferKnownSchema),
     createdAt: InstantSchema
   })
   .meta({ id: 'Offer' })

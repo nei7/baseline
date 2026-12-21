@@ -4,13 +4,15 @@
  * person's own. Fruit, vegetables and meat have no barcode, so they are found among the foods of
  * the catalogue, by their Polish names.
  */
-import { type FoodCategory, type FoodScore, type Macros, type OfferProductInput, type OfferUnit, type ProductFacts, type SimilarProductList, nameStems } from '@baseline/shared'
+import { type FoodCategory, type FoodScore, type Macros, type OfferKnown, type OfferProductInput, type OfferUnit, type ProductFacts, type SimilarProductList, aisleOf, nameStems } from '@baseline/shared'
 import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { foods, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { inParts, readRecipes } from '../nutrition/alike'
 import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, productsAsOf, similarProducts } from '../nutrition/product-catalog'
 import { scoreOf } from '../nutrition/rated'
+import { workedOut } from '../products/known'
 
 export type FoodRow = typeof foods.$inferSelect
 
@@ -54,6 +56,52 @@ export function factsOfFood(food: FoodRow, unit: OfferUnit | null): ProductFacts
     per100,
     score: scoreFor({ name, brand: food.brand, category: food.category, barcode: food.barcode, per100 })
   }
+}
+
+// ---- what the name tells ----------------------------------------------------------------------
+
+type Named = Pick<typeof offers.$inferSelect, 'name' | 'product' | 'category' | 'amount' | 'unit'>
+
+/** "Coca-Cola, Coca-Cola Zero, Fanta": of several, some with sugar and some without, nothing can be said at once. */
+const WITH_AND_WITHOUT = /(,| lub | i ).*\b(zero|light|bez cukru)\b|\b(zero|light|bez cukru)\b.*(,| lub | i )/
+
+let named: { by: Map<string, string>, answers: Map<string, OfferKnown> } | null = null
+/** Offers come and go: now and then the answers start anew. */
+const MOST_NAMED = 5000
+
+const askedOf = ({ name, product, category, amount, unit }: Named) => JSON.stringify([name, product, category, amount, unit])
+
+/**
+ * What the name of an offer alone tells, as for a product of a shop whose page says nothing: what
+ * it is in plain words first, then the whole name, brand and all. null for what is not food.
+ */
+export function knownByName(offer: Named): OfferKnown | null {
+  if (offer.category === null) return null
+  const by = listedProducts()
+  if (named?.by !== by || named.answers.size >= MOST_NAMED) named = { by, answers: new Map() }
+  const asked = askedOf(offer)
+  const before = named.answers.get(asked)
+  if (before) return before
+  const { name, product, amount } = offer
+  const [category, unit] = [offer.category as FoodCategory, offer.unit as OfferUnit | null]
+  const known = WITH_AND_WITHOUT.test(name.toLowerCase())
+    ? null
+    : workedOut({ name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
+  const answer = { liquid: isLiquid(unit, null, category), per100: known?.per100 ?? null, per100From: known?.per100From ?? null, score: known?.score ?? null }
+  named.answers.set(asked, answer)
+  return answer
+}
+
+/** Works out a little at a time what is not known yet: the first time, with the lists of thousands of products to read, it takes a few seconds. */
+export async function workOutByName(offers: readonly Named[]): Promise<void> {
+  const todo = offers.filter((offer) => offer.category !== null && !named?.answers.has(askedOf(offer)))
+  if (todo.length === 0) return
+  await readRecipes()
+  await inParts(
+    (function* () {
+      for (const offer of todo) yield knownByName(offer)
+    })()
+  )
 }
 
 // ---- foods of the catalogue -------------------------------------------------------------------
