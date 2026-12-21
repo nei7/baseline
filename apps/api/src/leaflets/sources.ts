@@ -213,18 +213,28 @@ function jsonAt(text: string, at: number): unknown {
   throw new Error('the data on the page is cut off')
 }
 
+/** Pages without groceries, by their addresses. Not MAGNETIC: that is a chocolate of the shop. */
+const BIEDRONKA_NOT_GROCERIES = /NONFOOD|GODZINY_OTWARCIA|VOUCHER|KOSMETYK/i
+
+/** "Festiwal wędlin - oferta od 22.12", out of the title of its page: the first day stays, as the last one is not known. Without a title, the words of its address. */
+function biedronkaTitle(html: string, slug: string): string {
+  const title = plain(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '').replace(/\s+-\s+Gazetka\s+-\s+Biedronka\.pl\s*$/i, '').replace(/\s+/g, ' ').trim()
+  return title || slug.charAt(0).toUpperCase() + slug.slice(1).replaceAll('-', ' ')
+}
+
 const biedronka: Source = {
   hosts: ['www.biedronka.pl', 'leaflet-api.prod.biedronka.cloud', 'images.biedronka.cloud', 'zakupy.biedronka.pl'],
   async list(get, today) {
-    const links = unescaped(await get('https://www.biedronka.pl/pl/gazetki')).matchAll(/https:\/\/www\.biedronka\.pl\/pl\/press,id,([a-z0-9]+),title,[a-z0-9-]*oferta-od-(\d{1,2})-(\d{1,2})/g)
+    const links = unescaped(await get('https://www.biedronka.pl/pl/gazetki')).matchAll(/https:\/\/www\.biedronka\.pl\/pl\/press,id,([a-z0-9]+),title,([a-z0-9-]*oferta-od-(\d{1,2})-(\d{1,2}))/g)
     const found = new Map([...links].map((link) => [link[1]!, link]))
     const leaflets: Leaflet[] = []
-    for (const [key, [url, , day, month]] of found) {
-      const id = /galleryLeaflet\.init\("([0-9a-f-]{36})"\)/.exec(await get(url))?.[1]
+    for (const [key, [url, , slug, day, month]] of found) {
+      const html = await get(url)
+      const id = /galleryLeaflet\.init\("([0-9a-f-]{36})"\)/.exec(html)?.[1]
       if (!id) continue
       const { images_mobile: images } = JSON.parse(await get(`https://leaflet-api.prod.biedronka.cloud/api/leaflets/${id}?ctx=web`)) as { images_mobile: { image: string }[] }
-      const pages = unique(images.map(({ image }) => image)).filter((image) => image && !/NONFOOD|GODZINY_OTWARCIA|VOUCHER/i.test(image))
-      leaflets.push({ key, title: 'Codziennie niskie ceny', url, validFrom: nearest(today, day!, month!), validTo: null, pages })
+      const pages = unique(images.map(({ image }) => image)).filter((image) => image && !BIEDRONKA_NOT_GROCERIES.test(image))
+      leaflets.push({ key, title: biedronkaTitle(html, slug!), url, validFrom: nearest(today, day!, month!), validTo: null, pages })
     }
     return leaflets
   }
