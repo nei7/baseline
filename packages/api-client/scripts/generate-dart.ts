@@ -96,7 +96,8 @@ const ENUM_NAMES: Record<string, string> = {
   'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket|Lidl': 'LeafletChain',
   'budget|model': 'LeafletProblem',
   'chain|model|person': 'OfferProductSource',
-  'paid|leaflet|open_prices': 'PriceSource'
+  'paid|site|leaflet|open_prices': 'PriceSource',
+  'produce|bakery|dairy|meat|fish|dry|canned|seasoning|sweets|drinks|frozen|other': 'ShopAisle'
 }
 
 /** Objects written in place, by where they are first met. Equal ones elsewhere share the class. */

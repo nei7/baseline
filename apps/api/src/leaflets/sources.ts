@@ -8,13 +8,13 @@
  * AI. Looked at on 2026-12-20. Lidl is here by the decision of the owner of this app, although the
  * terms of its site ask for consent before anything is copied from it.
  *
- * Two of them also have a site with products, read by the decision of the owner too. Lidl shows
- * the food on offer with its price, days and photograph, so no model is needed. Its robots.txt
- * keeps programs from the further parts of a list, so only the plain pages are read. The shop of
- * Biedronka shows no prices at all: it only lends photographs.
+ * The site of Lidl also shows the food on offer with its price, days and photograph, so no model is
+ * needed for it. Its robots.txt keeps programs from the further parts of a list, so only the plain
+ * pages are read. Everything else the shops of Lidl and Biedronka have is in products/sites.ts.
  */
 import { request } from 'node:https'
 import { Readable } from 'node:stream'
+import { gunzipSync } from 'node:zlib'
 import { type FoodCategory, type LeafletChain, type LocalDate, type OfferDraft, type OfferUnit, addDays, barcodeOf, isLocalDate, localDateAt } from '@baseline/shared'
 import { config } from '../config'
 import type { PageImage } from '../offers/leaflet'
@@ -54,16 +54,6 @@ export interface SiteOffer {
   photo: string | null
 }
 
-export interface CatalogProduct {
-  /** Its number in the shop. */
-  id: string
-  name: string
-  photo: string
-  url: string
-  /** The part of the shop it stands in. */
-  part: string
-}
-
 type Get = (url: string) => Promise<string>
 
 interface Source {
@@ -72,8 +62,6 @@ interface Source {
   list(get: Get, today: LocalDate): Promise<Leaflet[]>
   /** Of the site itself, next to the leaflets. */
   offers?(get: Get): Promise<SiteOffer[]>
-  /** What the chain sells, without prices. */
-  catalog?(get: Get): Promise<CatalogProduct[]>
 }
 
 // ---- asking -----------------------------------------------------------------------------------
@@ -107,10 +95,12 @@ export function replaceLeafletSites(stand: Connection | null): void {
 const PATIENCE_MS = 20_000
 const MOST_REDIRECTS = 3
 const LARGEST_PAGE = 8_000_000
+/** Unpacked. */
+const LARGEST_MAP = 32_000_000
 /** Made lighter before it goes to the model, when it has to be. */
 const LARGEST_PICTURE = 16_000_000
 
-class Refused extends Error {
+export class Refused extends Error {
   constructor(host: string, readonly status: number) {
     super(`${host} answered ${status}`)
   }
@@ -173,7 +163,7 @@ export async function fetchPhoto(chain: LeafletChain, url: string): Promise<Buff
 const NOT_GROCERIES = /alkohol|wina|mocne|fajerwerk|wystrza[łl]|zabawk|non-?food|dekorac|prezent/i
 
 /** Text out of an attribute or an element. */
-const plain = (html: string) => html.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&nbsp;', ' ').replaceAll('&amp;', '&')
+export const plain = (html: string) => html.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&nbsp;', ' ').replaceAll('&amp;', '&')
 const unescaped = (html: string) => html.replaceAll('\\u002F', '/').replaceAll('&amp;', '&')
 const unique = <T>(items: Iterable<T>): T[] => [...new Set(items)]
 
@@ -201,27 +191,8 @@ function jsonAt(text: string, at: number): unknown {
   throw new Error('the data on the page is cut off')
 }
 
-/** The parts of its shop with food; each stands whole on one page. */
-const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa']
-
 const biedronka: Source = {
   hosts: ['www.biedronka.pl', 'leaflet-api.prod.biedronka.cloud', 'images.biedronka.cloud', 'zakupy.biedronka.pl'],
-  async catalog(get) {
-    const found = new Map<string, CatalogProduct>()
-    for (const part of BIEDRONKA_FOOD) {
-      for (const tile of (await get(`https://zakupy.biedronka.pl/${part}/`)).split('data-itemid="').slice(1)) {
-        const name = /itemprop="name">\s*([^<]*?)\s*</.exec(tile)?.[1]
-        const image = /<img[^>]*tile-image__img[^>]*>/.exec(tile)?.[0]
-        const photo = /\ssrc="([^"]+)"/.exec(image ?? '')?.[1]
-        const id = tile.slice(0, tile.indexOf('"'))
-        const at = (path: string) => new URL(plain(path), 'https://zakupy.biedronka.pl')
-        const page = [...tile.matchAll(/href="([^"]+\.html)"/g)].map(([, path]) => at(path!)).find(({ hostname, pathname }) => hostname === 'zakupy.biedronka.pl' && pathname.endsWith(`-${id}.html`))
-        // The special parts say more about it than the general one.
-        if (name && photo && page) found.set(id, { id, name: plain(name), photo: at(photo).href, url: page.href, part })
-      }
-    }
-    return [...found.values()]
-  },
   async list(get, today) {
     const links = unescaped(await get('https://www.biedronka.pl/pl/gazetki')).matchAll(/https:\/\/www\.biedronka\.pl\/pl\/press,id,([a-z0-9]+),title,[a-z0-9-]*oferta-od-(\d{1,2})-(\d{1,2})/g)
     const found = new Map([...links].map((link) => [link[1]!, link]))
@@ -391,9 +362,10 @@ interface LidlPrice {
   endDate?: string
   packaging?: { text?: string }
   basePrice?: { text?: string }
-  discount?: { discountText?: string }
+  discount?: { discountText?: string, showDiscount?: boolean }
 }
-interface LidlProduct {
+/** A product as the pages of Lidl carry it: the same in a list and on its own page. */
+export interface LidlProduct {
   erpNumber: string
   fullTitle: string
   canonicalPath: string
@@ -429,7 +401,7 @@ const LIDL_CATEGORIES: [RegExp, FoodCategory][] = [
 const LIDL_UNITS: Record<string, [number, OfferUnit]> = { kg: [1000, 'g'], g: [1, 'g'], l: [1000, 'ml'], ml: [1, 'ml'], szt: [1, 'piece'] }
 
 /** "1,5 kg", "2 x 100 g", "Czterosztuk, 4 x 2 L", "1 szt.": how much the price is for. */
-function packed(text = ''): { amount: number, unit: OfferUnit } | { amount: null, unit: null } {
+export function packed(text = ''): { amount: number, unit: OfferUnit } | { amount: null, unit: null } {
   const [, times, size, unit] = /(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|szt)(?![a-ząćęłńóśźż])/i.exec(text) ?? []
   if (!size || !unit) return { amount: null, unit: null }
   const [base, counted] = LIDL_UNITS[unit.toLowerCase()]!
@@ -439,18 +411,38 @@ function packed(text = ''): { amount: number, unit: OfferUnit } | { amount: null
 
 const grosze = (zloty: number | undefined) => (typeof zloty === 'number' && zloty > 0 ? Math.round(zloty * 100) : null)
 
-function lidlOffer(product: LidlProduct): SiteOffer | null {
-  const category = product.keyfacts?.wonCategoryPrimary ?? ''
-  if (!/żywność/i.test(category) || /zwierz|(?<!bez)alkohol|\/(wino|wina|piwo|piwa|wódk)/i.test(category) || product.ageRestriction) return null
+export const lidlCategory = ({ keyfacts }: LidlProduct): FoodCategory | null => LIDL_CATEGORIES.find(([path]) => path.test(keyfacts?.wonCategoryPrimary ?? ''))?.[1] ?? null
+
+/** Not for animals, and without alcohol. */
+export function isLidlFood({ keyfacts, ageRestriction }: LidlProduct): boolean {
+  const category = keyfacts?.wonCategoryPrimary ?? ''
+  return /żywność/i.test(category) && !/zwierz|(?<!bez)alkohol|\/(wino|wina|piwo|piwa|wódk)/i.test(category) && !ageRestriction
+}
+
+/** Its name with and without the brand, which Lidl gives now next to the name and now in it. */
+export function lidlName({ keyfacts, fullTitle, brand: made }: LidlProduct): { brand: string | null, title: string, bare: string } {
+  // "'" stands where there is no brand.
+  const brand = made?.name?.trim().replace(/^[^\p{L}\p{N}]+$/u, '') ?? ''
+  const title = (keyfacts?.title ?? fullTitle).trim()
+  const branded = brand !== '' && title.toLowerCase().startsWith(brand.toLowerCase())
+  return { brand: brand || null, title: branded || !brand ? title : `${brand} ${title}`, bare: (branded ? title.slice(brand.length).trim() : title) || title }
+}
+
+interface LidlPriced {
+  price: LidlPrice
+  priceGr: number
+  /** Before the offer, or without it. */
+  regularPriceGr: number | null
+  condition: string | null
+}
+
+/** What it costs, and what has to be done for that. null when Lidl gives no price. */
+export function lidlPrice(product: LidlProduct): LidlPriced | null {
   const { currentPrice, currentLidlPlusPrice: plus } = Object.values(product.regionsPrices ?? {})[0] ?? {}
   // With the coupon of its app it is the lower one.
   const price = plus?.price ?? currentPrice
   const now = grosze(price?.price)
-  const day = (moment: number | string | undefined) => (moment === undefined || moment === null ? null : localDateAt(new Date(typeof moment === 'number' ? moment * 1000 : moment), 'Europe/Warsaw'))
-  const ends = [day(product.storeEndDate), day(price?.endDate)].filter((date) => date !== null).sort()
-  const validFrom = day(product.storeStartDate)
-  if (!price || now === null || !validFrom || !ends[0] || validFrom > ends[0]) return null
-
+  if (!price || now === null) return null
   const words = `${plus?.highlightText ?? ''} ${price.discount?.discountText ?? ''}`
   const about = price.basePrice?.text ?? ''
   const free = /(\d+)\s*\+\s*(\d+) gratis/i.exec(words)
@@ -460,23 +452,31 @@ function lidlOffer(product: LidlProduct): SiteOffer | null {
   const priceGr = free ? Math.floor((now * Number(free[1])) / (Number(free[1]) + Number(free[2]))) : now
   const regularPriceGr = free ? now : before
   const condition = [free ? `${free[1]} + ${free[2]} gratis` : several && `przy zakupie ${several}`, plus && 'z aplikacją Lidl Plus'].filter(Boolean).join(', ')
+  return { price, priceGr, regularPriceGr: regularPriceGr !== null && regularPriceGr > priceGr ? regularPriceGr : null, condition: condition || null }
+}
 
-  const brand = product.brand?.name?.trim() ?? ''
-  const title = (product.keyfacts?.title ?? product.fullTitle).trim()
-  const branded = brand !== '' && title.toLowerCase().startsWith(brand.toLowerCase())
-  const bare = (branded ? title.slice(brand.length) : title).replace(/,?\s*(X+L|luzem)\b/gi, '').trim()
+function lidlOffer(product: LidlProduct): SiteOffer | null {
+  const found = isLidlFood(product) ? lidlPrice(product) : null
+  if (!found) return null
+  const { price, priceGr, regularPriceGr, condition } = found
+  const day = (moment: number | string | undefined) => (moment === undefined || moment === null ? null : localDateAt(new Date(typeof moment === 'number' ? moment * 1000 : moment), 'Europe/Warsaw'))
+  const ends = [day(product.storeEndDate), day(price.endDate)].filter((date) => date !== null).sort()
+  const validFrom = day(product.storeStartDate)
+  if (!validFrom || !ends[0] || validFrom > ends[0]) return null
+  const { title, bare } = lidlName(product)
+  const what = bare.replace(/,?\s*(X+L|luzem)\b/gi, '').trim() || bare
   return {
     key: `${product.erpNumber}:${ends[0]}`,
     url: new URL(product.canonicalPath, 'https://www.lidl.pl').href,
     photo: product.image ?? null,
     draft: {
-      name: (branded || !brand ? title : `${brand} ${title}`).slice(0, 160),
-      product: (bare || title).toLowerCase().slice(0, 80),
-      category: LIDL_CATEGORIES.find(([path]) => path.test(category))?.[1] ?? null,
+      name: title.slice(0, 160),
+      product: what.toLowerCase().slice(0, 80),
+      category: lidlCategory(product),
       ...packed(price.packaging?.text),
       priceGr,
-      regularPriceGr: regularPriceGr !== null && regularPriceGr > priceGr ? regularPriceGr : null,
-      condition: condition || null,
+      regularPriceGr,
+      condition,
       validFrom,
       validTo: ends[0]
     }
@@ -533,7 +533,15 @@ export async function leafletsOf(chain: LeafletChain, today: LocalDate): Promise
   return all.map((leaflet) => ({ ...leaflet, title: leaflet.title.slice(0, 120), validFrom: day(leaflet.validFrom), validTo: day(leaflet.validTo) })).filter((leaflet) => !NOT_GROCERIES.test(leaflet.title) && isCurrent(leaflet, today))
 }
 
-const asked = (hosts: string[]): Get => async (url) => (await ask(url, hosts, LARGEST_PAGE)).toString('utf8')
+const asked = (hosts: string[]): Get => async (url) => {
+  const answer = await ask(url, hosts, LARGEST_PAGE)
+  // The maps of a site come packed, as files.
+  const packedFile = answer[0] === 0x1f && answer[1] === 0x8b
+  return (packedFile ? gunzipSync(answer, { maxOutputLength: LARGEST_MAP }) : answer).toString('utf8')
+}
+
+/** A page of a chain as text, asked for as everything here is: slowly, and only of its own hosts. */
+export const pageOf = (chain: LeafletChain, url: string): Promise<string> => asked(SOURCES[chain].hosts)(url)
 
 /** What the site of a chain has on offer today and later. null for a chain whose site is not read. Throws when nothing is found: then it has changed. */
 export async function siteOffersOf(chain: LeafletChain, today: LocalDate): Promise<SiteOffer[] | null> {
@@ -542,13 +550,4 @@ export async function siteOffersOf(chain: LeafletChain, today: LocalDate): Promi
   const all = await offers(asked(hosts))
   if (all.length === 0) throw new Error(`no offers found on the site of ${chain}`)
   return all.filter(({ draft }) => draft.validTo >= today)
-}
-
-export const hasCatalog = (chain: LeafletChain): boolean => SOURCES[chain].catalog !== undefined
-
-export async function catalogOf(chain: LeafletChain): Promise<CatalogProduct[]> {
-  const { hosts, catalog } = SOURCES[chain]
-  const all = (await catalog?.(asked(hosts))) ?? []
-  if (all.length === 0) throw new Error(`no products found in the shop of ${chain}`)
-  return all
 }

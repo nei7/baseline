@@ -5,6 +5,7 @@ import { closeDb } from './db/client'
 import { runMigrations } from './db/migrate'
 import { endpoints } from './endpoints'
 import { startLeaflets } from './leaflets/service'
+import { startShopProducts } from './products/refresh'
 import { startReminders } from './reminders/service'
 
 if (config.authSecret === '') {
@@ -38,12 +39,14 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 
 const stopReminders = startReminders()
 const stopLeaflets = startLeaflets()
+const stopShopProducts = startShopProducts()
 
 // Let requests in flight finish and give the connections back before the container stops.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     stopReminders()
     stopLeaflets()
+    stopShopProducts()
     server.close(() => {
       void closeDb().finally(() => process.exit(0))
     })

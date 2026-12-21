@@ -3,8 +3,13 @@ import { defineConfig } from 'vitest/config'
 const port = Number(process.env.BASELINE_TEST_DB_PORT ?? 54329)
 const databaseUrl = `postgres://baseline@127.0.0.1:${port}/baseline_test`
 
-// test/setup/postgres.ts runs in this process, before the workers, and starts the cluster at this address.
+/** Without the products of the shops this computer may have. */
+const NO_DATA = 'node_modules/.no-data'
+
+// test/setup/postgres.ts runs in this process, before the workers: it starts the cluster at this
+// address and loads the catalogues into it, those of the data folder too.
 process.env.BASELINE_TEST_DATABASE_URL = databaseUrl
+process.env.DATA_DIR = NO_DATA
 
 export default defineConfig({
   test: {
@@ -13,8 +18,7 @@ export default defineConfig({
     globalSetup: ['test/setup/postgres.ts'],
     env: {
       DATABASE_URL: databaseUrl,
-      // Without the products of Biedronka this computer may have.
-      DATA_DIR: 'node_modules/.no-data',
+      DATA_DIR: NO_DATA,
       PUBLIC_URL: 'http://localhost:3000',
       BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-0000',
       // No proxy in front of the tests: rate limits use the address of the connection.

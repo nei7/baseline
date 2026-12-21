@@ -1274,6 +1274,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shop-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Food from the sites of Biedronka and Lidl, on offer or not; the same for everybody, and empty where nobody loaded it */
+        get: operations["listShopProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-products/{id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The photograph of a product, kept on this server */
+        get: operations["getShopProductPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/offers/read": {
         parameters: {
             query?: never;
@@ -2872,7 +2906,7 @@ export interface components {
             loose: boolean;
             foodId: string | null;
             /** @enum {string} */
-            source: "paid" | "leaflet" | "open_prices";
+            source: "paid" | "site" | "leaflet" | "open_prices";
             seenOn: string;
             shopId: string | null;
         };
@@ -2886,6 +2920,31 @@ export interface components {
             loose: boolean;
             foodId: string | null;
             paidOn: string;
+        };
+        ShopProductList: {
+            items: components["schemas"]["ShopProduct"][];
+            asOf: string | null;
+        };
+        ShopProduct: {
+            id: string;
+            chain: string;
+            name: string;
+            brand: string | null;
+            url: string;
+            /** @enum {string|null} */
+            category: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals" | null;
+            /** @enum {string} */
+            aisle: "produce" | "bakery" | "dairy" | "meat" | "fish" | "dry" | "canned" | "seasoning" | "sweets" | "drinks" | "frozen" | "other";
+            amount: number | null;
+            /** @enum {string|null} */
+            unit: "g" | "ml" | "piece" | null;
+            loose: boolean;
+            priceGr: number | null;
+            readOn: string;
+            hasPicture: boolean;
+            foodId: string | null;
+            liquid: boolean;
+            per100: components["schemas"]["Macros"] | null;
         };
         LeafletPage: {
             offers: components["schemas"]["OfferDraft"][];
@@ -8479,6 +8538,111 @@ export interface operations {
             };
             /** @description Not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listShopProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopProductList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getShopProductPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 480 pixels on a side */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such product, or it has no picture */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

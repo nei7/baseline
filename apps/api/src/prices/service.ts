@@ -1,13 +1,14 @@
 /**
  * Prices outside offers: the person's own, typed in at the shopping list; the prices before an
  * offer in their leaflets, worked out from the offers each time, so a corrected offer corrects
- * them too; and Open Prices of the chains of their shops.
+ * them too; and, of the chains of their shops, those on the site of the chain and Open Prices.
  */
 import { type LocalDate, type Price, type PriceInput, type PriceList, addDays, soldLoose } from '@baseline/shared'
 import { and, asc, eq, gte, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { followedShops, foods, offers, prices } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { sitePricesOf } from '../products/service'
 import { openPricesOf } from './open-prices'
 
 type Row = typeof prices.$inferSelect
@@ -35,7 +36,8 @@ export async function listPrices(userId: string, today: LocalDate): Promise<Pric
     .selectDistinct({ chain: followedShops.chain })
     .from(followedShops)
     .where(and(eq(followedShops.userId, userId), isNull(followedShops.deletedAt)))
-  const open = openPricesOf(chains.map(({ chain }) => chain))
+  const theirs = chains.map(({ chain }) => chain)
+  const open = openPricesOf(theirs)
   return {
     items: [
       ...paid.map(toPrice),
@@ -54,6 +56,7 @@ export async function listPrices(userId: string, today: LocalDate): Promise<Pric
           shopId: null
         })
       ),
+      ...sitePricesOf(theirs, since),
       ...open.items
     ],
     openPricesAsOf: open.asOf

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type OfferInput, OfferInputSchema, OffersInputSchema, isOfferFor, isValidOn, kitchenName, newId, offerFinder, proteinPerZloty, unitPrice } from '../src'
+import { type OfferInput, OfferInputSchema, OffersInputSchema, isOfferFor, isValidOn, kitchenName, namesakeFinder, newId, offerFinder, proteinPerZloty, unitPrice } from '../src'
 
 describe('isOfferFor', () => {
   const pairs = (rows: [string, string][]) => rows.map(([wanted, offered]) => [wanted, offered, isOfferFor(kitchenName(wanted), offered)])
@@ -56,6 +56,26 @@ describe('isOfferFor', () => {
   it('finds nothing in a name without a word', () => {
     expect(isOfferFor('', 'marchew')).toBe(false)
     expect(isOfferFor('marchew', '2 x 1')).toBe(false)
+  })
+})
+
+describe('namesakeFinder', () => {
+  const things = ['Kraina Wędlin Kiełbasa podwawelska kg', 'Banan', 'Mleko UHT 3,2% 1 l', 'Mleko UHT 1,5% 1 l', 'Baton', 'baton'].map((name) => ({ name }))
+  const find = namesakeFinder(things, ({ name }) => name)
+  const named = (name: string) => find(name).map((thing) => thing.name)
+
+  it('finds what has just the same words, in any order and without those about the pack', () => {
+    expect(named('Banany na wagę')).toEqual(['Banan'])
+    expect(named('Kiełbasa Podwawelska Kraina Wędlin')).toEqual(['Kraina Wędlin Kiełbasa podwawelska kg'])
+    expect(named('Baton')).toEqual(['Baton', 'baton'])
+  })
+
+  it('finds nothing with a word more, a word less or another share of fat', () => {
+    expect(named('Kiełbasa śląska Kraina Wędlin')).toEqual([])
+    expect(named('Kiełbasa podwawelska')).toEqual([])
+    expect(named('mleko uht 3.2%')).toEqual(['Mleko UHT 3,2% 1 l'])
+    expect(named('Mleko UHT')).toEqual([])
+    expect(named('10 szt.')).toEqual([])
   })
 })
 
