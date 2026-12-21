@@ -17,6 +17,7 @@
 import { nameStems } from '@baseline/shared'
 import { type Ingredient, readIngredients } from './ingredient-list'
 import { type LabelValues, type Share, roughSharesOf } from './ingredient-shares'
+import { isMade, isStaple } from './plain-food'
 import { type ProductRow, alikeInWords, listedProducts, productOf, similarProducts } from './product-catalog'
 
 interface Recipe {
@@ -128,7 +129,10 @@ export function sameRecipe(ingredients: string, name: string): ProductRow[] {
 
 export interface Wanted {
   name: string
+  /** What it is in plain words, where the name has the brand in it: without them "Salami Biedronka" would be like the granola of Biedronka. */
+  what?: string
   brand: string | null
+  category: string | null
   ingredients: string | null
   per100: LabelValues | null
 }
@@ -141,7 +145,7 @@ interface Like {
 }
 
 /** One of Open Food Facts, to be rated. */
-type Rate = (product: Wanted & { barcode: string }) => number | null
+type Rate = (product: Omit<Wanted, 'category'> & { barcode: string }) => number | null
 
 /** For one with no list to compare, or compared with one that has none. */
 const LIST_UNKNOWN = 0.5
@@ -165,12 +169,14 @@ const closeness = (per100: LabelValues, row: ProductRow): number =>
 
 const mostFirst = (found: Like[]): Like[] => found.sort((a, b) => b.weight - a.weight || a.row[0].localeCompare(b.row[0]))
 
+const allWordsOf = ({ name, what = '', brand }: Pick<Wanted, 'name' | 'what' | 'brand'>) => nameStems(`${brand ?? ''} ${name} ${what}`)
+
 /** So many of the nearest are looked at closer. */
 const NEAREST = 200
 
 /** Those with a list whose 100 g have about the same, called alike or not, the most alike first. */
-function alikeInValues({ name, brand }: Wanted, per100: LabelValues): Like[] {
-  const words = nameStems(`${brand ?? ''} ${name}`)
+function alikeInValues(product: Wanted, per100: LabelValues): Like[] {
+  const words = allWordsOf(product)
   const near = allRecipes().all.map((recipe) => ({ recipe, close: closeness(per100, recipe.row) }))
   return mostFirst(
     near
@@ -180,10 +186,26 @@ function alikeInValues({ name, brand }: Wanted, per100: LabelValues): Like[] {
   )
 }
 
+/**
+ * "Śmietana 12%" is not like the one with 18, though they share every word. Tried on 2026-12-21 on
+ * the 12 products of the shops with a percentage in the name and values on their page: by the name
+ * alone the energy was off by 2 % in the middle instead of 6. Leaving plain things out for what is
+ * made of more changed nothing on 225 such products, and made chicken with bulgur stop being bulgur.
+ */
+const PERCENT = /(\d+(?:[.,]\d+)?) ?%/
+const percentIn = (name: string): number | null => {
+  const found = PERCENT.exec(name)?.[1]
+  return found === undefined ? null : Number(found.replace(',', '.'))
+}
+/** Chocolate with 70 % of cocoa still tells about one with 85. */
+const SAME_PERCENT = 0.75
+const asStrong = (mine: number | null, its: number | null) => mine === null || its === null || Math.min(mine, its) >= SAME_PERCENT * Math.max(mine, its)
+
 /** Those made of the same things or, without a list, called by the same words, the most alike first. */
 function madeAlike(product: Omit<Wanted, 'per100'>, onlyListed: boolean): Like[] {
   const { all, byThing, byWord } = allRecipes()
-  const words = nameStems(`${product.brand ?? ''} ${product.name}`)
+  const { name, what = name, brand } = product
+  const words = allWordsOf(product)
   const mine = product.ingredients === null ? null : gramsOf(roughSharesOf(readIngredients(product.ingredients)))
   const found: Like[] = []
   if (mine && mine.total >= 1) {
@@ -195,20 +217,22 @@ function madeAlike(product: Omit<Wanted, 'per100'>, onlyListed: boolean): Like[]
       if (recipe >= LEAST_COMMON) found.push({ row, list, weight: weightOf(recipe, alikeInWords(words, its)) })
     }
   } else {
-    const what = nameStems(product.name)
-    for (const at of new Set([...what].flatMap((word) => byWord.get(word) ?? []))) {
+    for (const at of new Set([...nameStems(what)].flatMap((word) => byWord.get(word) ?? []))) {
       const { row, list, words: its } = all[at]!
-      const name = alikeInWords(words, its)
-      if (name >= LEAST_NAMED) found.push({ row, list, weight: weightOf(LIST_UNKNOWN, name) })
+      const named = alikeInWords(words, its)
+      if (named >= LEAST_NAMED) found.push({ row, list, weight: weightOf(LIST_UNKNOWN, named) })
     }
   }
   if (!onlyListed) {
     const listed = new Set(found.map(({ row }) => row[0]))
-    for (const row of similarProducts({ name: `${product.brand ?? ''} ${product.name}`, product: product.name, amount: null, unit: null }, 16, true)) {
+    for (const row of similarProducts({ name: `${brand ?? ''} ${name}`, product: what, amount: null, unit: null }, 16, true)) {
       if (!listed.has(row[0])) found.push({ row, list: null, weight: weightOf(LIST_UNKNOWN, alikeInWords(words, wordsOf(row))) })
     }
   }
-  return mostFirst(found)
+  const percent = percentIn(name)
+  // A chocolate egg is no egg, and chicken with bulgur is not bulgur.
+  const isLike = ([, its]: ProductRow) => asStrong(percent, percentIn(its)) && !(isMade(product.category) && isStaple(its))
+  return mostFirst(found.filter(({ row }) => isLike(row)))
 }
 
 // ---- what they say ----------------------------------------------------------------------------
@@ -230,8 +254,14 @@ const FEWEST = 3
 /** Of products so far apart in energy no estimate is made: of those tried, not half were within 35 %. */
 const TOO_FAR_KCAL = 0.4
 
+/** By its plain words first. Only when those lead nowhere by the whole name, for some things are known by their brand alone: "Merci", "Mentos". */
+const byEither = <Product extends Pick<Wanted, 'what'>, Answer>(product: Product, ask: (product: Product) => Answer | null): Answer | null =>
+  ask(product) ?? (product.what === undefined ? null : ask({ ...product, what: undefined }))
+
 /** What 100 g of a product has, going by those like it. null when there are too few, or they are nothing like each other. */
-export function valuesLike(product: Omit<Wanted, 'per100'>): LabelValues | null {
+export const valuesLike = (product: Omit<Wanted, 'per100'>): LabelValues | null => byEither(product, middleValues)
+
+function middleValues(product: Omit<Wanted, 'per100'>): LabelValues | null {
   const like = madeAlike(product, false).slice(0, MOST)
   if (like.length < FEWEST) return null
   const of = (at: number): number | null => {
@@ -273,5 +303,5 @@ const TOO_FAR_GUESSED = 5
 export function scoreLike(product: Wanted, estimated: boolean, rate: Rate): number | null {
   const byValues = (furthest: number) => product.per100 && middleScore(alikeInValues(product, product.per100), rate, furthest)
   if (product.per100 && !estimated) return byValues(Infinity)
-  return middleScore(madeAlike(product, true), rate, TOO_FAR_POINTS) ?? byValues(TOO_FAR_GUESSED)
+  return byEither(product, (one) => middleScore(madeAlike(one, true), rate, TOO_FAR_POINTS)) ?? byValues(TOO_FAR_GUESSED)
 }

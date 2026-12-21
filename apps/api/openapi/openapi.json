@@ -7435,6 +7435,16 @@
               }
             ]
           },
+          "known": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferKnown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
@@ -7456,6 +7466,7 @@
           "leafletUrl",
           "hasPicture",
           "matched",
+          "known",
           "createdAt"
         ]
       },
@@ -7529,6 +7540,54 @@
           "per100",
           "score",
           "by"
+        ]
+      },
+      "OfferKnown": {
+        "type": "object",
+        "properties": {
+          "liquid": {
+            "type": "boolean"
+          },
+          "per100": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Macros"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per100From": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "label",
+              "barcode",
+              "same",
+              "table",
+              "alike",
+              null
+            ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "liquid",
+          "per100",
+          "per100From",
+          "score"
         ]
       },
       "SimilarProductList": {

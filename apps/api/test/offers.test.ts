@@ -2,12 +2,14 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { type Offer, type OfferDraft, type OfferInput, newId } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { db } from '../src/db/client'
 import { assistantUsage, offers } from '../src/db/schema'
+import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { type Person, as, createPerson } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
+import { PRODUCTS } from './setup/products'
 
 const DAY = '2026-12-20'
 const butter: OfferInput = { chain: 'Lidl', name: 'Masło ekstra Pilos', product: 'masło', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 499, regularPriceGr: 799, condition: 'z aplikacją', validFrom: '2026-12-21', validTo: '2026-12-24' }
@@ -35,6 +37,31 @@ describe('offers', () => {
     expect(await list(person)).toMatchObject([{ id, priceGr: null, amount: null, condition: '1 + 1 gratis' }])
     for (let time = 0; time < 2; time++) expect((await as(person).delete(`/api/v1/offers/${id}`)).status).toBe(200)
     expect(await list(person)).toEqual([])
+  })
+
+  it('say what their name alone tells, until somebody says which product it is', async () => {
+    replaceProductCatalog(PRODUCTS)
+    onTestFinished(() => replaceProductCatalog(null))
+    const person = await createPerson()
+    const [carrots, liquid, drinks, butterId] = [newId(), newId(), newId(), newId()]
+    const kept = { validFrom: '2026-12-20', validTo: '2026-12-24', priceGr: 299, regularPriceGr: null, condition: null }
+    await save(
+      person,
+      { id: carrots, offer: { ...kept, chain: 'Lidl', name: 'Marchew polska luz', product: 'marchew', category: 'vegetables', amount: 1000, unit: 'g' } },
+      { id: liquid, offer: { ...kept, chain: 'Dino', name: 'Płyn do mycia naczyń Fairy', product: 'płyn do naczyń', category: null, amount: 900, unit: 'ml' } },
+      { id: drinks, offer: { ...kept, chain: 'Dino', name: 'Coca-Cola, Coca-Cola Zero, Fanta 1,75 l', product: 'napój gazowany', category: 'beverages', amount: 1750, unit: 'ml' } },
+      { id: butterId, offer: butter }
+    )
+    const of = async (id: string) => (await list(person)).find((offer) => offer.id === id)!
+    const carrot = (await of(carrots)).known!
+    expect(carrot).toMatchObject({ liquid: false, per100From: 'table', score: { basis: 'counted' } })
+    expect(carrot.per100!.kcal).toBeLessThan(50)
+    // Not food; and of several, with sugar and without, nothing can be said at once.
+    expect((await of(liquid)).known).toBeNull()
+    expect((await of(drinks)).known).toEqual({ liquid: true, per100: null, per100From: null, score: null })
+    expect((await of(butterId)).known).toMatchObject({ per100From: 'table' })
+    expect((await as(person).put(`/api/v1/offers/${butterId}/product`, { barcode: '5900000000015', foodId: null })).status).toBe(200)
+    expect(await of(butterId)).toMatchObject({ matched: { barcode: '5900000000015', by: 'person' }, known: null })
   })
 
   it('are saved all or none', async () => {

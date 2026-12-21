@@ -11,7 +11,8 @@ import { type LabelValues, asOnLabel, sharesOf } from '../src/nutrition/ingredie
 import { INGREDIENTS } from '../src/nutrition/ingredient-table'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { examine } from '../src/nutrition/product-rating'
-import { plainFood, scoreOf } from '../src/nutrition/rated'
+import { plainFood } from '../src/nutrition/plain-food'
+import { scoreOf } from '../src/nutrition/rated'
 import { ingredientsIn, textOf, valuesIn } from '../src/products/labels'
 import { PRODUCTS } from './setup/products'
 
@@ -206,6 +207,11 @@ describe('a food that needs no list', () => {
 
   it('is not one that has more in it than its name says', () => {
     for (const [name, category] of [['Kurczak w panierce', 'poultry'], ['Szynka wieprzowa pieczona', 'pork'], ['Pomidory 400/240 g', 'vegetables'], ['Makaron carbonara', 'meals'], ['Jajko Kinder', 'sweets'], ['Mleko czekoladowe', 'dairy_eggs'], ['Woda o smaku cytrynowym', 'beverages'], ['Papryka słodka mielona', 'spices']] as const) expect(plain(name, category), name).toBeNull()
+  })
+
+  it('is not ham or fish that comes cured, smoked or fried without the name saying so', () => {
+    for (const [name, category] of [['Szynka wykwintna', 'pork'], ['Polędwica sopocka', 'pork'], ['Polędwica surowa wędzona', 'pork'], ['Boczek wędzony', 'pork'], ['Filety śledziowe', 'fish'], ['Frytki karbowane', 'vegetables'], ['Karkówka prosto do piekarnika', 'pork']] as const) expect(plain(name, category), name).toBeNull()
+    for (const [name, category] of [['Szynka wieprzowa bez kości', 'pork'], ['Polędwica wołowa', 'beef']] as const) expect(plain(name, category), name).not.toBeNull()
   })
 
   it('may have a list that says no more than the name', () => {
