@@ -142,23 +142,25 @@ export function goesInto(wanted: string, { name, aisle }: OnHand): boolean {
 /** How a thing is sold or cut, which changes nothing about which product it is. */
 const PACKING = stems('waga wage plastry pakowany prozniowo paczkowane opak szt deserowa mega paka')
 
+/** What the names of one product have in common: just its words, in any order, and its share of fat or cocoa ("3,2%"). null when it has no words. */
+export function nameKey(name: string): string | null {
+  const words = [...nameStems(name)].filter((word) => !PACKING.has(word)).sort()
+  const shares = [...name.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map(([, share]) => `${Number(share!.replace(',', '.'))}%`).sort()
+  return words.length === 0 ? null : [...words, ...shares].join(' ')
+}
+
 /**
- * Looks up the things with just the words of a name, in any order and with the same share of fat or
- * cocoa ("3,2%"). Much stricter than nameFinder: for telling that two shops, or a shop and its
- * leaflet, mean one product, where a wrong picture or price would be worse than none.
+ * Looks up the things with the same key of their name. Much stricter than nameFinder: for telling
+ * that two shops, or a shop and its leaflet, mean one product, where a wrong picture or price would
+ * be worse than none.
  */
 export function namesakeFinder<Item>(items: readonly Item[], nameOf: (item: Item) => string): (name: string) => Item[] {
-  const keyOf = (name: string): string | null => {
-    const words = [...nameStems(name)].filter((word) => !PACKING.has(word)).sort()
-    const shares = [...name.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map(([, share]) => `${Number(share!.replace(',', '.'))}%`).sort()
-    return words.length === 0 ? null : [...words, ...shares].join(' ')
-  }
   const byKey = new Map<string, Item[]>()
   for (const item of items) {
-    const key = keyOf(nameOf(item))
+    const key = nameKey(nameOf(item))
     if (key !== null) byKey.set(key, [...(byKey.get(key) ?? []), item])
   }
-  return (name) => byKey.get(keyOf(name) ?? '') ?? []
+  return (name) => byKey.get(nameKey(name) ?? '') ?? []
 }
 
 // ---- prices -----------------------------------------------------------------------------------

@@ -19,7 +19,7 @@ import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
 import { type ToMatch, chainProductsOf, matchOffers, waitingOffers } from '../offers/link'
 import { readPicture, shopProducts } from '../products/file'
 import { cut } from './picture'
-import { type SavedOffer, sameOffer } from './site'
+import { type SavedOffer, sameInPrint, sameOffer } from './site'
 import { type ChainProduct, type Leaflet, type SiteOffer, fetchPage, fetchPhoto, leafletsOf, siteOffersOf } from './sources'
 
 const EVERY_DAYS = 2
@@ -129,36 +129,39 @@ async function usualEnd(userId: string, { url, chain }: Begun): Promise<LocalDat
 
 /**
  * Saves what stood on a page together with the note that it was read. An offer whose end nobody
- * knows is left out: it would stay forever. Answers with the offers saved now, to be matched with
- * products, and what the chain says each of them is.
+ * knows is left out: it would stay forever. One that is already there, from the site or another
+ * page, is not saved again: it only gets the picture when it has none. Answers with the offers
+ * saved now, to be matched with products, and what the chain says each of them is.
  */
 async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate, products: ChainProduct[], onSite: SiteOffer[]): Promise<ToMatch[]> {
   const key = keyOf(page)
   const idOf = (index: number) => derivedId(`leaflet-offer:${userId}:${key}:${index}`)
   const near = (date: LocalDate | null) => (date !== null && date >= addDays(today, -FARTHEST_DAYS) && date <= addDays(today, FARTHEST_DAYS) ? date : null)
   const end = leaflet.validTo ?? (read?.some(({ draft }) => near(draft.validTo) === null) ? await usualEnd(userId, leaflet) : null)
+  const before = read ? await offersOf(userId, leaflet.chain, today) : []
+  const rows: (typeof offers.$inferInsert & { id: string })[] = []
   const pictures = new Map<string, Buffer>()
-  const rows = (read ?? []).flatMap(({ draft: { validFrom: from, validTo: to, ...draft } }, index) => {
+  for (const [index, { draft: { validFrom: from, validTo: to, ...draft }, box }] of (read ?? []).entries()) {
+    const id = idOf(index)
     const validTo = near(to) ?? end
     const validFrom = near(from) ?? leaflet.validFrom ?? today
-    if (validTo === null || validTo < today || validFrom > validTo || (draft.priceGr === null && draft.condition === null)) return []
+    if (validTo === null || validTo < today || validFrom > validTo || (draft.priceGr === null && draft.condition === null)) continue
+    const found = { ...draft, validFrom, validTo }
     // The site of the chain has it with a price nobody had to read.
-    if (onSite.some((offer) => sameOffer(offer.draft, { ...draft, validFrom, validTo }))) return []
-    return [{ id: idOf(index), userId, chain: leaflet.chain, ...draft, validFrom, validTo, leafletUrl: leaflet.url }]
-  })
-  const kept = new Set(rows.map(({ id }) => id))
-  for (const [index, { box }] of (read ?? []).entries()) {
-    if (box === null || !kept.has(idOf(index))) continue
+    if (onSite.some((offer) => sameOffer(offer.draft, found))) continue
+    const known = before.find((offer) => offer.id !== id && sameInPrint(offer, found))
+    if (!known) rows.push({ id, userId, chain: leaflet.chain, ...found, leafletUrl: leaflet.url })
     // An offer without its picture is still an offer.
-    const webp = await cut(image, box).catch(() => null)
-    if (webp) pictures.set(idOf(index), webp)
+    const webp = box === null || known?.removed || known?.hasPicture ? null : await cut(image, box).catch(() => null)
+    if (webp) pictures.set(known?.id ?? id, webp)
+    if (!known) before.push({ id, ...found, removed: false, hasPicture: webp !== null })
+    else if (webp) known.hasPicture = true
   }
   const given = chainProductsOf(read ?? [], products, image.size)
   const savedIds = await db.transaction(async (tx) => {
     // One the person has changed or removed stays as they left it.
     const saved = rows.length > 0 ? await tx.insert(offers).values(rows).onConflictDoNothing().returning({ id: offers.id }) : []
-    const shown = saved.flatMap(({ id }) => (pictures.has(id) ? [{ offerId: id, userId, webp: pictures.get(id)! }] : []))
-    if (shown.length > 0) await tx.insert(offerPictures).values(shown)
+    if (pictures.size > 0) await tx.insert(offerPictures).values([...pictures].map(([offerId, webp]) => ({ offerId, userId, webp }))).onConflictDoNothing()
     await tx
       .update(leaflets)
       .set({ pagesDone: sql`array_append(${leaflets.pagesDone}, ${key})`, offers: sql`${leaflets.offers} + ${saved.length}`, pagesFailed: sql`${leaflets.pagesFailed} + ${read === null ? 1 : 0}` })
