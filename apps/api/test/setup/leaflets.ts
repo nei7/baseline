@@ -72,3 +72,34 @@ export function dinoList(...leaflets: DinoLeaflet[]): string {
   }))
   return `<html><script type="application/json" id="__NUXT_DATA__">${flat({ data })}</script></html>`
 }
+
+// ---- the sites with products ------------------------------------------------------------------
+
+const quoted = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+
+export const LIDL_FOOD = 'https://www.lidl.pl/c/zywnosc-i-napoje/s10068374'
+export const lidlPhoto = (id: string) => `https://www.lidl.pl/assets/${id}.png`
+
+/** A product as the pages of Lidl carry it, in the parts that are read. */
+export const lidlProduct = (id: string, title: string, { brand = '', category = 'Ser, nabiał i jaja/Masło', plus = false, highlight = '', price = {}, ...more }: Record<string, unknown> & { brand?: string, category?: string, plus?: boolean, highlight?: string, price?: object } = {}) => {
+  const full = { price: 4.99, endDate: '2026-12-23T22:59:59Z', packaging: { text: '200 g' }, ...price }
+  return {
+    erpNumber: id,
+    fullTitle: `${brand} ${title}`.trim(),
+    canonicalPath: `/p/x/p${id}`,
+    image: lidlPhoto(id),
+    ...(brand && { brand: { name: brand } }),
+    ageRestriction: false,
+    keyfacts: { title, wonCategoryPrimary: `Światy potrzeb/Żywność i żywność w pobliżu/${category}` },
+    regionsPrices: { 1: plus ? { currentLidlPlusPrice: { price: full, highlightText: highlight } } : { currentPrice: full } },
+    // Midnight of 21 December in Poland.
+    storeStartDate: 1797807600,
+    ...more
+  }
+}
+export const lidlPage = (...products: object[]) => products.map((product) => `<div data-grid-data="${quoted(JSON.stringify(product))}"></div>`).join('')
+
+export const biedronkaPart = (part: string) => `https://zakupy.biedronka.pl/${part}/`
+export const biedronkaTiles = (...products: { id: string, name: string }[]) =>
+  products.map(({ id, name }) => `<div class="product-tile" data-itemid="${id}"><img class="tile-image__img" src="/dw/${id}.jpg?sw=370&amp;sm=fit"><div class="product-tile__name" itemprop="name">\n${quoted(name)}\n</div></div>`).join('')
+export const biedronkaPhoto = (id: string) => `https://zakupy.biedronka.pl/dw/${id}.jpg?sw=370&sm=fit`

@@ -67,3 +67,8 @@ export async function cut({ data, size: { width, height } }: Required<PageImage>
     .webp({ quality: 75 })
     .toBuffer()
 }
+
+/** The photograph of one product, whole and on white, as the packshots without a background are meant to be seen. */
+export async function small(picture: Buffer): Promise<Buffer> {
+  return (await open(picture)).flatten({ background: 'white' }).resize(LONGEST_SIDE, LONGEST_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer()
+}

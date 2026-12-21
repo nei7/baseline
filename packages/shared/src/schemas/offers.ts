@@ -87,9 +87,9 @@ export const OfferSchema = z
     ...offerFields,
     validFrom: LocalDateSchema,
     validTo: LocalDateSchema,
-    /** The leaflet the server read it from on its own, which nobody has checked. null once the person saved it. */
+    /** The leaflet, or the page of the product, the server read it from on its own, which nobody has checked. null once the person saved it. */
     leafletUrl: z.string().nullable(),
-    /** The place on the page of the leaflet where it stood: GET /offers/{id}/picture. */
+    /** The place on the page of the leaflet where it stood, or a photograph from the site of the chain: GET /offers/{id}/picture. */
     hasPicture: z.boolean(),
     /** The product it is about with what 100 g of it has, when that is known. */
     matched: orNull(OfferProductSchema),
