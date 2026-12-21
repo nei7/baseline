@@ -3,13 +3,15 @@ import { type FoodInput, type Offer, type ProductFacts, type SimilarProductList,
 import type { ShelfCard } from '~/utils/products'
 
 /**
- * What an offer looks like in its leaflet, what is in it, which product it is about, and products of a
- * similar name: of Open Food Facts and of the catalogue of the app. The person can say which of them it is,
- * or that it is none, and make one of Open Food Facts a product of their own after comparing its
+ * What an offer looks like in its leaflet, the other offers for the same thing, which the person
+ * can change or remove, what is in it, which product it is about, and products of a similar name:
+ * of Open Food Facts and of the catalogue of the app. The person can say which of them it is, or
+ * that it is none, and make one of Open Food Facts a product of their own after comparing its
  * values with the label.
  */
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ card: ShelfCard, offer: Offer }>()
+const emit = defineEmits<{ edit: [offer: Offer], remove: [offer: Offer] }>()
 
 const { t, d } = useI18n()
 const toast = useToast()
@@ -139,6 +141,61 @@ async function save(food: FoodInput) {
             >{{ t('offers.seeLeaflet') }}</a>
           </p>
         </div>
+
+        <section
+          v-if="card.more.length > 0"
+          :aria-label="t('offers.preview.more')"
+        >
+          <h3 class="font-medium text-highlighted">
+            {{ t('offers.preview.more') }}
+          </h3>
+          <ul class="mt-1 divide-y divide-default">
+            <li
+              v-for="{ offer: other, later } in card.more"
+              :key="other.id"
+              class="flex items-start justify-between gap-3 py-2"
+            >
+              <div class="min-w-0 text-sm">
+                <p class="text-default">
+                  {{ other.name }}
+                </p>
+                <p class="text-muted tabular-nums">
+                  {{ [offerText(other), datesText(other, later)].filter(Boolean).join(' · ') }}
+                </p>
+                <p
+                  v-if="other.leafletUrl"
+                  class="text-muted"
+                >
+                  {{ t('offers.unchecked') }}
+                  <a
+                    :href="other.leafletUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="underline decoration-1 underline-offset-2"
+                  >{{ t('offers.seeLeaflet') }}</a>
+                </p>
+              </div>
+              <div class="flex shrink-0">
+                <UButton
+                  icon="i-lucide-pencil"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="t('offers.editNamed', { name: other.name })"
+                  @click="emit('edit', other)"
+                />
+                <UButton
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="t('offers.removeNamed', { name: other.name })"
+                  @click="emit('remove', other)"
+                />
+              </div>
+            </li>
+          </ul>
+        </section>
 
         <ProductInside
           v-if="card.product || card.facts"

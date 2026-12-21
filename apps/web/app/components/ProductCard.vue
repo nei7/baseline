@@ -4,8 +4,8 @@ import type { ShelfCard } from '~/utils/products'
 
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
- * it costs, for an offer until when and what has to be done to get it, and how good it is for
- * health. A row with a small picture on a phone, a card with a large one where there is room.
+ * it costs, for an offer until when and what has to be done to get it, other offers for the same
+ * thing, and how good it is for health. A row with a small picture on a phone, a card with a large one where there is room.
  */
 const props = defineProps<{
   card: ShelfCard
@@ -18,7 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ look: [], edit: [], remove: [], add: [], pick: [], price: [] }>()
 
 const { t } = useI18n()
-const { amountText, priceParts, datesText, dayText } = useOfferText()
+const { amountText, priceParts, offerText, datesText, dayText } = useOfferText()
 const { shortText } = useProductText()
 
 const AISLE_ICONS: Record<Aisle, string> = {
@@ -206,6 +206,13 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         class="mt-1 text-sm text-default"
       >
         <span class="text-muted">{{ t('products.todo') }}</span> {{ card.offer.condition }}
+      </p>
+      <p
+        v-for="{ offer: other, later } in card.more"
+        :key="other.id"
+        class="mt-1 text-sm text-muted tabular-nums"
+      >
+        {{ t('products.otherOffer', { offer: [offerText(other), datesText(other, later)].filter(Boolean).join(' · ') }) }}
       </p>
 
       <ScoreLine

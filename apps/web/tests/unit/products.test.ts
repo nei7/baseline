@@ -36,6 +36,14 @@ describe('the cards of the products page', () => {
     expect(cardsOf([], [offer('Ser'), offer('Mleko', { validFrom: '2026-12-22' })], [], TODAY).map(({ later }) => later)).toEqual([false, true])
   })
 
+  it('show the offers for one thing on one card: what holds today, then what a person has checked, then the lowest price', () => {
+    const read = (id: string, extra: Partial<Offer>) => offer('Pilos Masło ekstra', { id, leafletUrl: 'https://leaflet.test/1', ...extra })
+    const offers = [read('later', { priceGr: 299, validFrom: '2026-12-22' }), read('dear', { priceGr: 599 }), read('cheap', { priceGr: 449, condition: 'z aplikacją' }), read('checked', { priceGr: 549, leafletUrl: null })]
+    const [card, ...rest] = cardsOf([product('Masło ekstra', { brand: 'Pilos' })], offers, [], TODAY)
+    expect(rest).toEqual([])
+    expect([card!.offer!.id, card!.price!.priceGr, card!.more.map(({ offer: { id }, later }) => [id, later])]).toEqual(['checked', 549, [['cheap', false], ['dear', false], ['later', true]]])
+  })
+
   it('take the price of the offer, else the one before it, else the last one known outside', () => {
     const butter = product('Masło', { priceGr: 699, amount: 200, unit: 'g' })
     const priceOf = (...args: Parameters<typeof cardsOf>) => cardsOf(...args)[0]!.price

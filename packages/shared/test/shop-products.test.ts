@@ -34,11 +34,27 @@ describe('shelf', () => {
     expect(named([cola], [offer('Cola Zero', { amount: 330, unit: 'ml' })])).toEqual([['Cola Zero', null], [null, 'Cola']])
   })
 
-  it('takes of two sizes the one on offer, and shows a product with two offers under both', () => {
+  it('takes of two sizes the one on offer, and shows a product with two offers once, with both', () => {
     const small = product('Cola', { url: 'small', amount: 330, unit: 'ml' })
     const large = product('Cola', { url: 'large', amount: 1000, unit: 'ml' })
     const found = shelf([small, large], [offer('Cola', { amount: 1000, unit: 'ml' }), offer('cola', { amount: 1000, unit: 'ml' })])
-    expect(found.map((on) => on.product?.url)).toEqual(['large', 'large', 'small'])
+    expect(found.map((on) => [on.product?.url, on.offer?.name ?? null, on.more.map(({ name }) => name)])).toEqual([['large', 'Cola', ['cola']], ['small', null, []]])
+  })
+
+  it('puts together offers without a product only of one chain, with the same words and size, the first in front', () => {
+    type Priced = OfferAbout & { priceGr: number }
+    const carp = (priceGr: number, extra: Partial<OfferAbout> = {}): Priced => ({ ...offer('Płat z karpia Marinero', { amount: 1000, unit: 'g' }), priceGr, ...extra })
+    const offers = [carp(249), carp(179, { name: 'Marinero płat z karpia' }), carp(199, { amount: 500 }), carp(189, { chain: 'Lidl' }), carp(169, { name: 'Płat z łososia Marinero' }), carp(159, { name: 'Płat z karpia Marinero 2 sztuki' })]
+    const found = shelf<ProductLike, Priced>([], offers, (a, b) => a.priceGr - b.priceGr)
+    expect(found.map((on) => [on.offer?.chain, on.offer?.priceGr, on.more.map(({ priceGr }) => priceGr)])).toEqual([
+      ['Biedronka', 179, [249]],
+      ['Biedronka', 199, []],
+      ['Lidl', 189, []],
+      ['Biedronka', 169, []],
+      ['Biedronka', 159, []]
+    ])
+    // Without an order they stand as they came.
+    expect(shelf([], offers.slice(0, 2)).map((on) => [on.offer?.name, on.more.map(({ name }) => name)])).toEqual([['Płat z karpia Marinero', ['Marinero płat z karpia']]])
   })
 })
 
