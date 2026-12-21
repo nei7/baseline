@@ -506,8 +506,13 @@ interface LidlLeaflet {
   flyer: { id: string, name: string, title: string, offerStartDate: string, offerEndDate: string, pages: { image: string, altText?: string | null }[] }
 }
 
-/** By what Lidl says of every page of its own: praise, comparisons with other shops and news, and the pages with beer or with things for the house only. */
-const LIDL_WITHOUT_GROCERIES = /^(porównanie (cen|kosztów) |informacj|podziękowani|zaproszenie|oficjaln|prezentacja)|^\S+( promocyjna)?( na)? piw|żywych drzewek|roślin ozdobnych|narzędzi|pościel|bielizny|livarno|silvercrest|parkside/i
+/**
+ * By what Lidl says of every page of its own: praise, comparisons with other shops and news, and the
+ * pages with beer, with things for the house only, or that begin with what is for washing, nappies
+ * or animals.
+ */
+const LIDL_WITHOUT_GROCERIES =
+  /^(porównanie (cen|kosztów) |informacj|podziękowani|zaproszenie|oficjaln|prezentacja|grafika (informując|reklamow))|^\S+( promocyjna)?( na)? piw|^\S+( promocyjna)?( na)? (\S+ )?(pieluch|pielusz|kapsułki do prania|środki do prania|ręcznik\S* papierow|artykułów higienicznych|karm[aęy] )|żywych drzewek|roślin ozdobnych|narzędzi|pościel|bielizny|livarno|silvercrest|parkside/i
 
 /** The pages with food. One without a product at the moment answers 404. */
 const LIDL_FOOD = [
@@ -659,11 +664,11 @@ const lidl: Source = {
     if (found.size === 0) throw new Error('no offers found on the site')
   },
   async list(get) {
-    const links = (await get('https://www.lidl.pl/c/nasze-gazetki/s10008614')).matchAll(/\/l\/pl\/gazetki\/(gazetka-[a-z0-9-]+)\/ar\/0/g)
+    const links = (await get('https://www.lidl.pl/c/nasze-gazetki/s10008614')).matchAll(/\/l\/pl\/gazetki\/([a-z0-9-]+)\/ar\/0/g)
     const leaflets: Leaflet[] = []
     for (const slug of unique([...links].map((link) => link[1]!))) {
-      // The catalogue of the week has clothes, tools and toys.
-      if (slug.includes('-katalog-')) continue
+      // Not only those of the week have food ("rewolucja-cenowa-…"). Its catalogues have clothes, tools, toys or alcohol.
+      if (/(^|-)katalog(-|$)/.test(slug)) continue
       const { flyer } = JSON.parse(await get(`https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}&region_id=0`)) as LidlLeaflet
       leaflets.push({
         key: flyer.id,
