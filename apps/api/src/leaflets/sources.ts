@@ -55,8 +55,13 @@ export interface SiteOffer {
 }
 
 export interface CatalogProduct {
+  /** Its number in the shop. */
+  id: string
   name: string
   photo: string
+  url: string
+  /** The part of the shop it stands in. */
+  part: string
 }
 
 type Get = (url: string) => Promise<string>
@@ -208,7 +213,11 @@ const biedronka: Source = {
         const name = /itemprop="name">\s*([^<]*?)\s*</.exec(tile)?.[1]
         const image = /<img[^>]*tile-image__img[^>]*>/.exec(tile)?.[0]
         const photo = /\ssrc="([^"]+)"/.exec(image ?? '')?.[1]
-        if (name && photo) found.set(tile.slice(0, tile.indexOf('"')), { name: plain(name), photo: new URL(plain(photo), 'https://zakupy.biedronka.pl').href })
+        const id = tile.slice(0, tile.indexOf('"'))
+        const at = (path: string) => new URL(plain(path), 'https://zakupy.biedronka.pl')
+        const page = [...tile.matchAll(/href="([^"]+\.html)"/g)].map(([, path]) => at(path!)).find(({ hostname, pathname }) => hostname === 'zakupy.biedronka.pl' && pathname.endsWith(`-${id}.html`))
+        // The special parts say more about it than the general one.
+        if (name && photo && page) found.set(id, { id, name: plain(name), photo: at(photo).href, url: page.href, part })
       }
     }
     return [...found.values()]

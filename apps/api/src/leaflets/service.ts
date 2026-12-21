@@ -12,12 +12,13 @@ import { spentThisMonth } from '../assistant/usage'
 import { config } from '../config'
 import { derivedId } from '../db/catalog-id'
 import { db } from '../db/client'
-import { leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
+import { foods, leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { SHOP_SOURCE } from '../nutrition/shop-foods'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
 import { type ToMatch, chainProductsOf, matchOffers, waitingOffers } from '../offers/link'
 import { cut } from './picture'
-import { type SavedOffer, photoFor, sameOffer } from './site'
+import { type SavedOffer, sameNamed, sameOffer } from './site'
 import { type ChainProduct, type Leaflet, type SiteOffer, catalogOf, fetchPage, fetchPhoto, hasCatalog, leafletsOf, siteOffersOf } from './sources'
 
 const EVERY_DAYS = 2
@@ -224,13 +225,27 @@ async function lendPhotos(userId: string, chain: LeafletChain, today: LocalDate,
   const products = await catalogOf(chain)
   const photo = photographer(chain)
   for (const { id, name } of bare) {
-    const address = photoFor(name, products)
-    if (address === null) continue
+    const address = sameNamed(name, products)?.photo
+    if (!address) continue
     if (!(await renew(userId, clock()))) return false
     const webp = await photo(address)
     if (webp) await db.insert(offerPictures).values({ offerId: id, userId, webp }).onConflictDoNothing()
   }
   return true
+}
+
+/** Offers of Biedronka that carry the name of a product of its shop are about that product. What the person chose stays. */
+async function linkShopFoods(userId: string, today: LocalDate, now: Date): Promise<void> {
+  const products = await db.select({ id: foods.id, name: sql<string>`concat_ws(' ', ${foods.brand}, ${foods.name})` }).from(foods).where(eq(foods.source, SHOP_SOURCE)).orderBy(asc(foods.id))
+  if (products.length === 0) return
+  const waiting = await db
+    .select({ id: offers.id, name: offers.name })
+    .from(offers)
+    .where(and(eq(offers.userId, userId), eq(offers.chain, 'Biedronka'), isNull(offers.deletedAt), isNull(offers.productBy), gte(offers.validTo, today)))
+  for (const { id, name } of waiting) {
+    const product = sameNamed(name, products)
+    if (product) await db.update(offers).set({ productFoodId: product.id, productBy: 'chain', productTriedAt: now }).where(and(eq(offers.id, id), eq(offers.userId, userId), isNull(offers.productBy)))
+  }
 }
 
 interface OnSites {
@@ -252,6 +267,7 @@ export async function loadSites(userId: string, chains: LeafletChain[], today: L
         found.offers.set(chain, offered)
         if (!(await keepSite(userId, chain, offered, today, clock))) return null
       }
+      if (chain === 'Biedronka') await linkShopFoods(userId, today, clock())
       if (hasCatalog(chain) && !(await lendPhotos(userId, chain, today, clock))) return null
     } catch (error) {
       found.missed.push(chain)

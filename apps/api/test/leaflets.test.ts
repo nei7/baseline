@@ -10,7 +10,7 @@ import { db } from '../src/db/client'
 import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema'
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
-import { photoFor, sameOffer } from '../src/leaflets/site'
+import { sameNamed, sameOffer } from '../src/leaflets/site'
 import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { chainProductsOf } from '../src/offers/link'
@@ -674,11 +674,12 @@ describe('the same product under two names', () => {
   })
 
   it('lends a photograph only when no word is left over', () => {
-    const products = ['Kraina Wędlin Kiełbasa śląska z cheddarem 450 g', 'Banan', 'Kraina Wędlin Kiełbasa podwawelska kg'].map((name) => ({ name, photo: name }))
-    expect(photoFor('Banany na wagę', products)).toBe('Banan')
-    expect(photoFor('Kiełbasa Podwawelska Kraina Wędlin', products)).toBe('Kraina Wędlin Kiełbasa podwawelska kg')
-    expect(photoFor('Kiełbasa śląska Kraina Wędlin', products)).toBeNull()
-    expect(photoFor('10 szt.', products)).toBeNull()
+    const products = ['Kraina Wędlin Kiełbasa śląska z cheddarem 450 g', 'Banan', 'Kraina Wędlin Kiełbasa podwawelska kg'].map((name) => ({ name }))
+    const named = (name: string) => sameNamed(name, products)?.name ?? null
+    expect(named('Banany na wagę')).toBe('Banan')
+    expect(named('Kiełbasa Podwawelska Kraina Wędlin')).toBe('Kraina Wędlin Kiełbasa podwawelska kg')
+    expect(named('Kiełbasa śląska Kraina Wędlin')).toBeNull()
+    expect(named('10 szt.')).toBeNull()
   })
 })
 

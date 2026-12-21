@@ -13,6 +13,8 @@ export default defineConfig({
     globalSetup: ['test/setup/postgres.ts'],
     env: {
       DATABASE_URL: databaseUrl,
+      // Without the products of Biedronka this computer may have.
+      DATA_DIR: 'node_modules/.no-data',
       PUBLIC_URL: 'http://localhost:3000',
       BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-0000',
       // No proxy in front of the tests: rate limits use the address of the connection.

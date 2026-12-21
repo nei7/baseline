@@ -45,6 +45,8 @@ Object.assign(process.env, {
   PORT: port,
   PUBLIC_URL: origin,
   DATABASE_URL: cluster.url,
+  // Without the products of Biedronka this computer may have.
+  DATA_DIR: 'node_modules/.no-data',
   BETTER_AUTH_SECRET: 'e2e-secret-e2e-secret-e2e-secret-0000',
   WEB_DIST: webDist,
   TRUSTED_PROXY_HOPS: '0',

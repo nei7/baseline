@@ -25,7 +25,7 @@ export const foods = pgTable(
     /** Catalogue: derived from the source and its key. Own: chosen by the client. */
     id: uuid().primaryKey(),
     userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
-    /** usda_foundation, usda_sr, custom or recipe. */
+    /** usda_foundation, usda_sr, biedronka, custom or recipe. */
     source: text().notNull(),
     sourceId: text(),
     /** English for catalogue rows, the person's own words for theirs. */

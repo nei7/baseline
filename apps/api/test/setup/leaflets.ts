@@ -101,5 +101,5 @@ export const lidlPage = (...products: object[]) => products.map((product) => `<d
 
 export const biedronkaPart = (part: string) => `https://zakupy.biedronka.pl/${part}/`
 export const biedronkaTiles = (...products: { id: string, name: string }[]) =>
-  products.map(({ id, name }) => `<div class="product-tile" data-itemid="${id}"><img class="tile-image__img" src="/dw/${id}.jpg?sw=370&amp;sm=fit"><div class="product-tile__name" itemprop="name">\n${quoted(name)}\n</div></div>`).join('')
+  products.map(({ id, name }) => `<div class="product-tile" data-itemid="${id}"><a href="/x-${id}.html"></a><img class="tile-image__img" src="/dw/${id}.jpg?sw=370&amp;sm=fit"><div class="product-tile__name" itemprop="name">\n${quoted(name)}\n</div></div>`).join('')
 export const biedronkaPhoto = (id: string) => `https://zakupy.biedronka.pl/dw/${id}.jpg?sw=370&sm=fit`
