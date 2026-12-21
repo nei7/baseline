@@ -280,6 +280,29 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await expect(first.getByText('Mało tłuszczu', { exact: true })).toHaveCount(0)
   await page.screenshot({ path: 'test-results/screens/offers-unchecked.png', fullPage: true })
 
+  // The aisle stands on every card, and one shop or more can be looked at alone.
+  await expect(first.getByText('Nabiał i jajka', { exact: true })).toBeVisible()
+  const inShops = page.getByRole('group', { name: 'Z których sklepów' })
+  await inShops.getByRole('button', { name: 'Dino' }).click()
+  await expect(inShops.getByRole('button', { name: 'Dino' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'Lidl' })).toHaveCount(0)
+  await expect(dino.getByRole('listitem')).toHaveCount(2)
+  await inShops.getByRole('button', { name: 'Lidl' }).click()
+  await expect(page.getByRole('region', { name: 'Lidl' })).toBeVisible()
+  await inShops.getByRole('button', { name: 'Lidl' }).click()
+  await inShops.getByRole('button', { name: 'Dino' }).click()
+
+  // Side by side on a large screen, one under another on a phone.
+  const inFirstRow = () => page.getByRole('region', { name: 'Lidl' }).getByRole('listitem').evaluateAll(cards => cards.filter(card => card.getBoundingClientRect().top === cards[0]!.getBoundingClientRect().top).length)
+  expect(await inFirstRow()).toBe(1)
+  const phone = page.viewportSize()!
+  for (const [width, columns] of [[768, 2], [1366, 3], [1920, 4]] as const) {
+    await page.setViewportSize({ width, height: 1000 })
+    await expect.poll(inFirstRow).toBe(columns)
+    await page.screenshot({ path: `test-results/screens/offers-${width}.png`, fullPage: true })
+  }
+  await page.setViewportSize(phone)
+
   // What a label may say of the product narrows the list: high in protein both are, low in fat none.
   const claims = page.getByRole('group', { name: 'Cechy produktu' })
   await claims.getByRole('button', { name: 'Dużo białka' }).click()
