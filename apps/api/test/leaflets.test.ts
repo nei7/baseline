@@ -248,18 +248,31 @@ const drawn = (width = 800, height = 1000) =>
 const colourAt = async (webp: Buffer, x: number, y: number) => [...(await sharp(webp).extract({ left: x, top: y, width: 1, height: 1 }).raw().toBuffer())].map((value) => Math.round(value / 255))
 
 describe('a picture of an offer', () => {
-  it('is the place the model named, with a little room around it', async () => {
+  it('is the place the model named, with room around it, for it often names too small a place', async () => {
     const page = await fitted(await drawn(), 'image/png')
     expect(page.size).toEqual({ width: 800, height: 1000 })
     const webp = (await cut(page, RED))!
-    expect(await sharp(webp).metadata()).toMatchObject({ format: 'webp', width: 220, height: 220 })
-    expect([await colourAt(webp, 110, 110), await colourAt(webp, 2, 2)]).toEqual([[1, 0, 0], [1, 1, 1]])
+    // A quarter of the side of the place on every side.
+    expect(await sharp(webp).metadata()).toMatchObject({ format: 'webp', width: 300, height: 300 })
+    expect([await colourAt(webp, 60, 60), await colourAt(webp, 240, 240), await colourAt(webp, 40, 40), await colourAt(webp, 260, 260)]).toEqual([[1, 0, 0], [1, 0, 0], [1, 1, 1], [1, 1, 1]])
+  })
+
+  it('is near to square, also at the edge of the page', async () => {
+    const page = await fitted(await drawn(), 'image/png')
+    // The left side of the red square, 40 × 200: 140 × 300 with the room around it, then made wider.
+    const narrow = (await cut(page, { left: 100, top: 200, right: 140, bottom: 400 }))!
+    expect(await sharp(narrow).metadata()).toMatchObject({ width: 225, height: 300 })
+    expect([await colourAt(narrow, 100, 60), await colourAt(narrow, 80, 60)]).toEqual([[1, 0, 0], [1, 1, 1]])
+    // What does not fit on the left goes to the right.
+    const atEdge = (await cut(page, { left: 0, top: 200, right: 40, bottom: 400 }))!
+    expect(await sharp(atEdge).metadata()).toMatchObject({ width: 225, height: 300 })
+    expect(await colourAt(atEdge, 120, 60)).toEqual([1, 0, 0])
   })
 
   it('is at most 480 pixels large, and never outside the page', async () => {
     const page = await fitted(await drawn(), 'image/png')
-    expect(await sharp((await cut(page, { left: -50, top: 100, right: 5000, bottom: 5000 }))!).metadata()).toMatchObject({ width: 422, height: 480 })
-    for (const wrong of [{ ...RED, right: 90 }, { ...RED, bottom: 210 }, { left: 900, top: 0, right: 1200, bottom: 300 }, { ...RED, left: Number.NaN }]) expect(await cut(page, wrong)).toBeNull()
+    expect(await sharp((await cut(page, { left: -50, top: 100, right: 5000, bottom: 5000 }))!).metadata()).toMatchObject({ width: 384, height: 480 })
+    for (const wrong of [{ ...RED, right: 90 }, { ...RED, bottom: 210 }, { left: 900, top: 0, right: 1200, bottom: 300 }, { left: 780, top: 0, right: 1200, bottom: 300 }, { ...RED, left: Number.NaN }]) expect(await cut(page, wrong)).toBeNull()
   })
 
   it('counts the same pixels as the model, which makes a page that is too large smaller', async () => {
