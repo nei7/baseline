@@ -101,7 +101,10 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
         class="rounded-none"
       />
       <!-- The bottom padding keeps the last element clear of the tab bar on a phone. -->
-      <main class="mx-auto w-full max-w-3xl px-4 pt-3 pb-28 sm:px-6 lg:pt-10 lg:pb-12">
+      <main
+        class="mx-auto w-full px-4 pt-3 pb-28 sm:px-6 lg:pt-10 lg:pb-12"
+        :class="route.meta.wide ? 'max-w-3xl lg:max-w-384' : 'max-w-3xl'"
+      >
         <slot />
       </main>
     </div>

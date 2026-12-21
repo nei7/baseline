@@ -3,13 +3,14 @@ import { AISLES, type Aisle, CLAIMS, type Claim, type Offer, type OfferInput, ai
 import type { OfferFields } from '~/components/OfferForm.vue'
 
 /** The offers noted down, shop by shop: those that hold today, and those that begin soon. */
+definePageMeta({ wide: true })
+
 const { t } = useI18n()
 const toast = useToast()
 const store = useOffersStore()
 const shops = useShopsStore()
 const shopping = useShoppingStore()
-const { offerText, datesText } = useOfferText()
-const { shortText, claimsFor } = useProductText()
+const { claimsFor } = useProductText()
 
 useHead({ title: () => `${t('offers.title')} · ${t('app.name')}` })
 
@@ -28,6 +29,18 @@ const matches = (offer: Offer) => {
 }
 
 // ---- what to look for ------------------------------------------------------------------------
+
+/** The shops to look in: none chosen means all of them. One whose last offer is gone narrows nothing. */
+const chains = computed(() => [...new Set(store.items.map(offer => offer.chain))].sort((a, b) => a.localeCompare(b, 'pl')))
+const pickedChains = ref<string[]>([])
+const inChains = computed(() => pickedChains.value.filter(chain => chains.value.includes(chain)))
+const chainChips = computed(() =>
+  chains.value.map(chain => ({
+    key: chain,
+    on: inChains.value.includes(chain),
+    toggle: () => (pickedChains.value = inChains.value.includes(chain) ? inChains.value.filter(known => known !== chain) : [...inChains.value, chain])
+  }))
+)
 
 const aisleOfOffer = (offer: Offer) => aisleOf({ name: offer.product, category: offer.category })
 const aisle = ref<Aisle | 'all'>('all')
@@ -52,10 +65,11 @@ const order = ref<(typeof ORDERS)[number]>('name')
 const orderItems = computed(() => ORDERS.map(value => ({ label: t(`offers.orders.${value}`), value })))
 
 const proteinOf = (offer: Offer) => (offer.matched ? proteinPerZloty(offer, offer.matched.per100.proteinG) : null)
-const isNarrowed = computed(() => query.value.trim() !== '' || aisle.value !== 'all' || wanted.value.length > 0)
+const isNarrowed = computed(() => query.value.trim() !== '' || inChains.value.length > 0 || aisle.value !== 'all' || wanted.value.length > 0)
 
 const fits = (offer: Offer) =>
   matches(offer)
+  && (inChains.value.length === 0 || inChains.value.includes(offer.chain))
   && (aisle.value === 'all' || aisleOfOffer(offer) === aisle.value)
   && (wanted.value.length === 0 || (offer.matched !== null && wanted.value.every(claim => claimsFor(offer.matched!).includes(claim))))
 
@@ -63,9 +77,9 @@ const byName = (a: Offer, b: Offer) => a.product.localeCompare(b.product, 'pl')
 /** The most protein for a złoty first; those it is not known of after them, by name. */
 const byProtein = (a: Offer, b: Offer) => (proteinOf(b) ?? -1) - (proteinOf(a) ?? -1) || byName(a, b)
 const groups = computed(() => {
-  const chains = (offers: Offer[]) => [...new Set(offers.map(offer => offer.chain))].sort((a, b) => a.localeCompare(b, 'pl'))
+  const chainsOf = (offers: Offer[]) => [...new Set(offers.map(offer => offer.chain))].sort((a, b) => a.localeCompare(b, 'pl'))
   const group = (offers: Offer[], later: boolean) =>
-    chains(offers).map(chain => ({
+    chainsOf(offers).map(chain => ({
       key: `${chain}-${later}`,
       title: later ? t('offers.upcomingAt', { chain }) : chain,
       later,
@@ -78,15 +92,6 @@ const groups = computed(() => {
 const FEW = 12
 const opened = ref<string[]>([])
 const shownOf = ({ key, offers }: { key: string, offers: Offer[] }) => (opened.value.includes(key) || isNarrowed.value ? offers : offers.slice(0, FEW))
-
-/** A picture of the page where the offer stood, else one of its product. */
-const missing = ref<string[]>([])
-function pictureOf(offer: Offer): string | null {
-  if (offer.hasPicture && !missing.value.includes(offer.id)) return `/api/v1/offers/${offer.id}/picture`
-  const barcode = offer.matched?.hasPicture ? offer.matched.barcode : null
-  return barcode && !missing.value.includes(barcode) ? `/api/v1/products/${barcode}/picture` : null
-}
-const pictureFailed = (offer: Offer) => missing.value.push(offer.hasPicture && !missing.value.includes(offer.id) ? offer.id : offer.matched!.barcode!)
 
 const byItself = computed(() => (store.leaflets?.settings.on ? t('offers.auto.onEvery', { n: store.leaflets.settings.everyDays }, store.leaflets.settings.everyDays) : t('offers.auto.title')))
 
@@ -216,6 +221,24 @@ async function remove(offer: Offer) {
           :aria-label="t('offers.filters')"
           class="grid gap-3"
         >
+          <div
+            v-if="chainChips.length > 1"
+            role="group"
+            :aria-label="t('offers.chains')"
+            class="flex flex-wrap gap-2"
+          >
+            <UButton
+              v-for="chip in chainChips"
+              :key="chip.key"
+              :label="chip.key"
+              :color="chip.on ? 'primary' : 'neutral'"
+              :variant="chip.on ? 'solid' : 'outline'"
+              :aria-pressed="chip.on"
+              icon="i-lucide-store"
+              size="sm"
+              @click="chip.toggle"
+            />
+          </div>
           <div class="flex flex-wrap gap-2">
             <USelect
               v-model="aisle"
@@ -269,110 +292,19 @@ async function remove(offer: Offer) {
         <h2 class="font-medium text-highlighted">
           {{ group.title }}
         </h2>
-        <ul class="mt-1 divide-y divide-default">
-          <li
+        <ul class="mt-2 grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
+          <OfferCard
             v-for="offer in shownOf(group)"
             :key="offer.id"
-            class="py-3"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <button
-                v-if="pictureOf(offer)"
-                type="button"
-                class="shrink-0 rounded-md focus-visible:outline-3 focus-visible:outline-primary/40"
-                tabindex="-1"
-                aria-hidden="true"
-                @click="look(offer)"
-              >
-                <img
-                  :src="pictureOf(offer)!"
-                  alt=""
-                  loading="lazy"
-                  class="size-18 rounded-md border border-default bg-white object-contain"
-                  @error="pictureFailed(offer)"
-                >
-              </button>
-              <div class="min-w-0 flex-1">
-                <p class="text-highlighted">
-                  {{ offer.name }}
-                </p>
-                <p class="text-sm text-default tabular-nums">
-                  {{ offerText(offer) }}
-                </p>
-                <p class="text-sm text-muted tabular-nums">
-                  {{ datesText(offer, group.later) }}<template v-if="offer.regularPriceGr !== null">
-                    · {{ t('offers.before', { price: formatPrice(offer.regularPriceGr) }) }}
-                  </template>
-                </p>
-                <template v-if="offer.matched">
-                  <p class="text-sm text-muted tabular-nums">
-                    {{ offer.matched.name }} · {{ shortText(offer.matched) }}<template v-if="offer.matched.by === 'model'">
-                      · {{ t('offers.matchedByModel') }}
-                    </template>
-                  </p>
-                  <p
-                    v-if="order === 'protein' && proteinOf(offer) !== null"
-                    class="text-sm text-default tabular-nums"
-                  >
-                    {{ t('offers.proteinPerZloty', { n: formatDecimal(proteinOf(offer)!, 1) }) }}
-                  </p>
-                  <ProductClaims
-                    :claims="claimsFor(offer.matched)"
-                    class="mt-1"
-                  />
-                </template>
-                <p
-                  v-if="offer.leafletUrl"
-                  class="text-sm text-muted"
-                >
-                  {{ t('offers.unchecked') }}
-                  <a
-                    :href="offer.leafletUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="underline decoration-1 underline-offset-2"
-                  >{{ t('offers.seeLeaflet') }}</a>
-                </p>
-              </div>
-              <div class="flex shrink-0">
-                <UButton
-                  icon="i-lucide-pencil"
-                  color="neutral"
-                  variant="ghost"
-                  :aria-label="t('offers.editNamed', { name: offer.name })"
-                  @click="edit(offer)"
-                />
-                <UButton
-                  icon="i-lucide-x"
-                  color="neutral"
-                  variant="ghost"
-                  :aria-label="t('offers.removeNamed', { name: offer.name })"
-                  @click="remove(offer)"
-                />
-              </div>
-            </div>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <UButton
-                :label="isOnList(offer) ? t('offers.onList') : t('offers.toList')"
-                :aria-label="isOnList(offer) ? t('offers.onListNamed', { name: offer.product }) : t('offers.toListNamed', { name: offer.product })"
-                :icon="isOnList(offer) ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
-                :disabled="isOnList(offer)"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                @click="addToList(offer)"
-              />
-              <UButton
-                :label="t('offers.preview.open')"
-                :aria-label="t('offers.preview.openNamed', { name: offer.name })"
-                icon="i-lucide-eye"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                @click="look(offer)"
-              />
-            </div>
-          </li>
+            :offer="offer"
+            :later="group.later"
+            :on-list="isOnList(offer)"
+            :show-protein="order === 'protein'"
+            @look="look(offer)"
+            @edit="edit(offer)"
+            @remove="remove(offer)"
+            @add="addToList(offer)"
+          />
         </ul>
         <UButton
           v-if="shownOf(group).length < group.offers.length"
@@ -380,7 +312,7 @@ async function remove(offer: Offer) {
           :aria-label="t('offers.showAllNamed', { n: group.offers.length, chain: group.title })"
           color="neutral"
           variant="link"
-          class="px-0"
+          class="mt-2 px-0"
           @click="opened.push(group.key)"
         />
       </section>
