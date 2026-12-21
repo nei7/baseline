@@ -145,6 +145,22 @@ export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: s
   return `<script type="application/ld+json">${JSON.stringify(linked)}</script><script type="application/json" data-ssr="true" id="__NUXT_DATA__">${flat({ pinia: { products } })}</script>`
 }
 
+/** The pages of its food and of its own brands, which name more than the map of its site. */
+export const LIDL_LISTS = [
+  'c/zywnosc-i-napoje/s10068374',
+  ...['owoce-i-warzywa/h10071012', 'mieso-i-drob/h10095752', 'sery-nabial-i-jaja/h10095761', 'ryby-i-owoce-morza/h10071050', 'mrozonki-mrozona-zywnosc/h10071049', 'napoje/h10071022', 'piekarnia/h10096086', 'spizarnia/h10096095', 'slodycze-i-przekaski/h10096205', 'dania-gotowe/h10071020', 'kawa-herbata-i-kakao/h10071683'].map((page) => `h/${page}`),
+  ...['pilos/s10015077', 'pikok/s10012365', 'piratki/s10014600', 'produkty-roslinne/s10033872', 'baresa/s10021178', 'freshona-konserwy/s10021912', 'alesto/s10098747', 'crownfield/s10008991', 'piekarnia-lidla/s10008570'].map((page) => `c/${page}`)
+].map((path) => `https://www.lidl.pl/${path}`)
+/** Links to the pages of products, by the end of their address. */
+export const lidlLinks = (...paths: string[]) => paths.map((path) => `<a href="/p/${path}" class="product-grid-box__link">x</a>`).join('')
+export const lidlCardPhoto = (asset: number) => `https://www.lidl.pl/static/assets/card-${asset}.png`
+/** A card of a page of a brand: a name, what kind or how much under it, and a photograph. One with a link is about something else. */
+export const lidlCard = (number: number | null, claim: string, under = '', { asset = number ?? 1, picture = `/static/assets/card-${asset}.png`, link }: { asset?: number, picture?: string, link?: string } = {}) => {
+  const seen = number === null ? '' : ` data-unified-impression="${encodeURIComponent(JSON.stringify({ promotionId: number, promotionName: 'Card_Section', creativeName: claim }))}"`
+  const card = `<div class="ATheContentPageCard"><div class="ATheContentPageCard__ImageWrapper"><img alt="" src="${quoted(picture)}" class="ATheContentPageCard__Image"></div><header class="ATheContentPageCard__Header"><div class="ATheContentPageCard__Content"><div class="ATheContentPageCard__Claim">${quoted(claim)}</div><p class="ATheContentPageCard__Subclaim">${quoted(under)}</p></div></header></div>`
+  return `<li${seen} class="ATheContentPageCardList__Item">${link ? `<a href="${link}">${card}</a>` : card}</li>`
+}
+
 export const BIEDRONKA_MAP = 'https://zakupy.biedronka.pl/sitemap.xml'
 /** The map of the shop: its parts, the pages of the products with these numbers, and a page whose number is too short for a product. */
 export const biedronkaMap = (parts: string[], products: string[] = []) =>

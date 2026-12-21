@@ -19,7 +19,7 @@ import { refreshShopProducts } from '../src/products/refresh'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, DINO, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlKind, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, DINO, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
@@ -145,7 +145,7 @@ describe('a look at the shops', () => {
     // Only the parts that say more than the one above them, those without food only for what they list, no drills, no food for cats, no wine and nothing for windows.
     const asked = (chain: string) => site.asked.filter((url) => url.startsWith(chain) && !url.includes('/dw/') && !url.includes('/assets/'))
     expect(asked('https://zakupy.biedronka.pl')).toEqual([BIEDRONKA_MAP, ...[...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slodycze', 'mrozone/lody', ...BIEDRONKA_NOT_FOOD].map(biedronkaPart), ...['1', '2', '3'].map(biedronkaPageOf)])
-    expect(asked('https://www.lidl.pl')).toEqual([LIDL_MAP, ...['11000001', '11000002', '11000003', '11000004'].map(lidlPageOf)])
+    expect(asked('https://www.lidl.pl')).toEqual([LIDL_MAP, ...LIDL_LISTS, ...['11000001', '11000002', '11000003', '11000004'].map(lidlPageOf)])
     expect(asked('https://marketdino.pl')).toEqual([DINO, dinoPageOf(21), dinoPageOf(22)])
   })
 
@@ -190,6 +190,58 @@ describe('a look at the shops', () => {
     expect(await refreshShopProducts('2027-01-04')).toMatchObject({ missed: [] })
     expect(Object.keys(lidl()).sort()).toEqual(['11000001', '11000005', '11000005001', '11000005003', '11000006'])
     expect(existsSync(pictured)).toBe(false)
+  })
+
+  it('finds more food of Lidl on the pages of its food and of its brands, and a product with a page of its own only there', async () => {
+    const picture = await drawn()
+    const [bread, pilos, pikok] = ['https://www.lidl.pl/h/piekarnia/h10096086', 'https://www.lidl.pl/c/pilos/s10015077', 'https://www.lidl.pl/c/pikok/s10012365']
+    const lists = {
+      // To one the map names, twice to one it does not, to food for cats, and to one that is only sent home.
+      [bread]: lidlLinks('x/p11000001', 'x/p11000007', 'chleb-zytni/p11000007', 'mila-s-world-karma/p11000098', 'x/p110000079'),
+      [lidlPageOf('11000007')]: lidlProductPage(lidlProduct('11000007', 'Chleb żytni', { category: 'Piekarnia/Chleb', price: { price: 5.99, packaging: { text: '500 g' } } })),
+      [pilos]: [
+        lidlCard(10090639, 'Ser gouda XXL ', 'W plastrach, 500 g'),
+        lidlCard(10090640, 'Twaróg półtłusty 250 g'),
+        lidlCard(10090641, 'Twaróg półtłusty 250 g'),
+        // What the brand promises, what its products have, and a recipe.
+        lidlCard(10037204, 'PYSZNE, BO Z POLSKI!', 'Wybieraj produkty z oznaczeniem "Produkt Polski", by wspierać mleczarnie.'),
+        lidlCard(10037205, 'Bez laktozy', 'Mleko, kefir i jogurt'),
+        lidlCard(10037206, 'Sernik', 'Z twarogiem', { link: 'https://przepisy.lidl.pl/przepis/sernik' }),
+        // It has a page of its own.
+        lidlCard(10090642, 'Masło ekstra', '200 g'),
+        // Without a number of the card, and with a photograph from elsewhere.
+        lidlCard(null, 'Mleko świeże 3,2%', '1 l', { asset: 1094716 }),
+        lidlCard(10090643, 'Kefir naturalny', '400 g', { picture: 'https://cdn.example.com/kefir.png' })
+      ].join(''),
+      [pikok]: lidlCard(10090640, 'Twaróg półtłusty 250 g') + lidlCard(10090650, 'Parówki z szynki', '200 g'),
+      ...Object.fromEntries([10090639, 10090640, 1094716, 10090650].map((asset) => [lidlCardPhoto(asset), picture])),
+      [lidlPhoto('11000007')]: picture
+    }
+    const site = await shops(lists)
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
+    const lidl = () => Object.fromEntries(shopProducts().products.flatMap(({ chain, readOn: _, picture: __, ...rest }) => (chain === 'Lidl' ? [[rest.id, rest]] : [])))
+    expect(Object.keys(lidl()).sort()).toEqual(['001094716', '010090639', '010090640', '010090643', '010090650', '11000001', '11000002', '11000007'])
+    // No price, and what most of its brand is, unless its name says what it is.
+    const card = { brand: 'Pilos', url: pilos, category: 'dairy_eggs', aisle: 'dairy', loose: false, barcode: null, priceGr: null, per100: null, ingredients: null }
+    expect(lidl()).toMatchObject({
+      '010090639': { ...card, name: 'Ser gouda XXL w plastrach', photo: lidlCardPhoto(10090639), amount: 500, unit: 'g' },
+      '010090640': { ...card, name: 'Twaróg półtłusty', photo: lidlCardPhoto(10090640), amount: 250, unit: 'g' },
+      '001094716': { ...card, name: 'Mleko świeże 3,2%', photo: lidlCardPhoto(1094716), amount: 1000, unit: 'ml' },
+      '010090643': { ...card, name: 'Kefir naturalny', photo: null, amount: 400, unit: 'g' },
+      '010090650': { ...card, brand: 'Pikok', url: pikok, name: 'Parówki z szynki', category: 'sausages', aisle: 'meat', amount: 200, unit: 'g' },
+      '11000007': { name: 'Chleb żytni', url: lidlPageOf('11000007'), category: 'baked', priceGr: 599 }
+    })
+    expect(existsSync(join(folder, 'shop-pictures', 'lidl-010090639.webp'))).toBe(true)
+    const asked = site.asked.filter((url) => url.startsWith('https://www.lidl.pl') && !url.includes('/assets/'))
+    expect(asked).toEqual([LIDL_MAP, ...LIDL_LISTS, ...['11000001', '11000002', '11000003', '11000004', '11000007'].map(lidlPageOf)])
+
+    // Once it has a page of its own, it is the page that tells about it.
+    const curd = lidlProduct('11000008', 'Twaróg półtłusty', { brand: 'PILOS', price: { price: 3.49, packaging: { text: '250 g' } } })
+    await shops({ ...lists, [LIDL_MAP]: lidlMap('11000001', '11000002', '11000008'), [lidlPageOf('11000008')]: lidlProductPage(curd), [lidlPhoto('11000008')]: picture })
+    expect(await refreshShopProducts('2026-12-28')).toMatchObject({ missed: [] })
+    expect(lidl()['010090640']).toBeUndefined()
+    expect(lidl()['11000008']).toMatchObject({ name: 'Twaróg półtłusty', brand: 'Pilos', priceGr: 349 })
+    expect(lidl()['010090639']).toMatchObject({ name: 'Ser gouda XXL w plastrach' })
   })
 
   it('asks later only for what is new or has a price, and forgets what is gone', async () => {
