@@ -4,12 +4,12 @@
  * The parts of a person's data the assistant can be allowed to read, one switch each. Whatever
  * it reads leaves the server for the model's provider, so nothing is on before the person says so.
  */
-export const ASSISTANT_DATA = ['plan', 'habits', 'training', 'nutrition', 'mood', 'journal'] as const
+export const ASSISTANT_DATA = ['plan', 'habits', 'training', 'nutrition', 'shopping', 'mood', 'journal'] as const
 export type AssistantData = (typeof ASSISTANT_DATA)[number]
 export type AssistantAllow = Record<AssistantData, boolean>
 
 /** Where the switches stand on the screen that asks: mood and the journal wait for a decision of their own. */
-export const DEFAULT_ALLOW: AssistantAllow = { plan: true, habits: true, training: true, nutrition: true, mood: false, journal: false }
+export const DEFAULT_ALLOW: AssistantAllow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: false, journal: false }
 
 /** day: the day so far. week: Monday to Sunday, up to today. */
 export const SUMMARY_KINDS = ['day', 'week'] as const

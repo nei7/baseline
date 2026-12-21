@@ -4,6 +4,7 @@ import { ASSISTANT_DATA, SUMMARY_KINDS } from '../domain/assistant'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, ErrorCodeSchema, orNull } from './common'
 import { HabitKindSchema, HabitScheduleSchema, habitTargetProblem } from './habits'
+import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { KitchenMeasureSchema, MealSlotSchema, RecipeInputSchema } from './nutrition'
 import { PlannerItemInputSchema } from './planner'
 import { ExerciseInputSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
@@ -11,7 +12,7 @@ import { ExerciseInputSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerc
 // ---- settings ---------------------------------------------------------------------------------
 
 export const AssistantAllowSchema = z
-  .object({ plan: z.boolean(), habits: z.boolean(), training: z.boolean(), nutrition: z.boolean(), mood: z.boolean(), journal: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
+  .object({ plan: z.boolean(), habits: z.boolean(), training: z.boolean(), nutrition: z.boolean(), shopping: z.boolean(), mood: z.boolean(), journal: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
   .meta({ id: 'AssistantAllow' })
 
 export const AssistantSettingsInputSchema = z
@@ -78,6 +79,18 @@ export const ProposedFoodSchema = z
   .meta({ id: 'ProposedFood' })
 export type ProposedFood = z.infer<typeof ProposedFoodSchema>
 
+/** Something to buy: a food of the app, which joins the same food on the list, or a name alone. */
+export const ProposedShoppingItemSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    foodId: IdSchema.nullable(),
+    category: z.enum(FOOD_CATEGORIES).nullable(),
+    grams: z.number().min(0.1).max(20_000).nullable(),
+    measure: orNull(KitchenMeasureSchema)
+  })
+  .meta({ id: 'ProposedShoppingItem' })
+export type ProposedShoppingItem = z.infer<typeof ProposedShoppingItemSchema>
+
 /** An exercise of a proposed plan. The app fills in the name and how it is tracked, for the card. */
 export const ProposedProgramExerciseSchema = z
   .object({
@@ -128,6 +141,7 @@ export const AssistantProposalSchema = z
     z.object({ kind: z.literal('plan'), items: z.array(PlannerItemInputSchema).min(1).max(20) }),
     z.object({ kind: z.literal('habit'), habit: ProposedHabitSchema }),
     z.object({ kind: z.literal('meal'), date: LocalDateSchema, meal: MealSlotSchema, foods: z.array(ProposedFoodSchema).min(1).max(20) }),
+    z.object({ kind: z.literal('shopping'), items: z.array(ProposedShoppingItemSchema).min(1).max(30) }),
     z.object({ kind: z.literal('exercise'), exercise: ExerciseInputSchema }),
     z.object({ kind: z.literal('program'), program: ProposedProgramSchema }),
     z.object({ kind: z.literal('recipe'), recipe: ProposedRecipeSchema })

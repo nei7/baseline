@@ -263,6 +263,20 @@ async function removeEditing() {
             color="neutral"
             variant="outline"
           />
+          <UButton
+            to="/nutrition/offers"
+            :label="t('offers.title')"
+            icon="i-lucide-tag"
+            color="neutral"
+            variant="outline"
+          />
+          <UButton
+            to="/nutrition/shops"
+            :label="t('shops.title')"
+            icon="i-lucide-store"
+            color="neutral"
+            variant="outline"
+          />
         </div>
 
         <p class="text-xs text-muted">

@@ -20,10 +20,13 @@ import {
   type STOPPED_REASONS,
   type SummaryKind,
   SummaryTextSchema,
+  type WantedFood,
   addDays,
+  addToShopping,
   isoWeekday,
   mentionsSelfHarm,
   newId,
+  normaliseText,
   startOfIsoWeek
 } from '@baseline/shared'
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
@@ -37,12 +40,13 @@ import { ApiError } from '../http/errors'
 import { saveRecipe } from '../nutrition/recipes'
 import { saveEntry } from '../nutrition/service'
 import { savePlannerItem } from '../planner/service'
+import { listShopping, saveShoppingItem } from '../shopping/service'
 import { listPrograms, saveExercise, saveProgram } from '../training/service'
 import { FALLBACK, claude, hasClaude } from './claude'
 import { hasFacts, readPeriod } from './facts'
-import { costOf } from './prices'
 import { CHAT_INSTRUCTIONS, SUMMARY_INSTRUCTIONS } from './prompt'
 import { TOOL_DEFINITIONS, type ToolAnswer, runTool } from './tools'
+import { assertBudget, failureOf, modelProblem, recordUsage, spentThisMonth } from './usage'
 
 type ConversationRow = typeof assistantConversations.$inferSelect
 type MessageRow = typeof assistantMessages.$inferSelect
@@ -51,22 +55,12 @@ type Stopped = (typeof STOPPED_REASONS)[number]
 
 // ---- consent and budget -----------------------------------------------------------------------
 
-const NOTHING: AssistantAllow = { plan: false, habits: false, training: false, nutrition: false, mood: false, journal: false }
+const NOTHING: AssistantAllow = { plan: false, habits: false, training: false, nutrition: false, shopping: false, mood: false, journal: false }
 
 async function getSettings(userId: string): Promise<{ enabled: boolean, allow: AssistantAllow }> {
   const [row] = await db.select().from(assistantSettings).where(eq(assistantSettings.userId, userId))
   // A part added to the app later is not covered by an older consent.
   return row ? { enabled: row.enabled, allow: { ...NOTHING, ...row.allow } } : { enabled: false, allow: DEFAULT_ALLOW }
-}
-
-/** What this person's use cost since the first of the month, in millionths of a dollar. */
-async function spentThisMonth(userId: string, now: Date): Promise<number> {
-  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const [row] = await db
-    .select({ total: sql<number>`coalesce(sum(${assistantUsage.costMicroUsd}), 0)::float` })
-    .from(assistantUsage)
-    .where(and(eq(assistantUsage.userId, userId), gte(assistantUsage.createdAt, first)))
-  return row?.total ?? 0
 }
 
 export async function getState(userId: string, now: Date = new Date()): Promise<AssistantState> {
@@ -86,15 +80,8 @@ async function assertReady(userId: string, now: Date): Promise<AssistantAllow> {
   claude()
   const { enabled, allow } = await getSettings(userId)
   if (!enabled) throw new ApiError(403, 'forbidden', 'The person has not switched the assistant on.')
-  if ((await spentThisMonth(userId, now)) >= config.assistant.monthlyBudgetUsd * 1_000_000) throw new ApiError(429, 'budget_exceeded', 'The budget of this month is used up.')
+  await assertBudget(userId, now)
   return allow
-}
-
-async function recordUsage(userId: string, feature: 'chat' | 'summary', message: BetaMessage): Promise<void> {
-  await db
-    .insert(assistantUsage)
-    .values({ messageId: message.id, userId, feature, model: message.model, ...costOf(message.model, message.usage) })
-    .onConflictDoNothing()
 }
 
 // ---- conversations ----------------------------------------------------------------------------
@@ -242,6 +229,7 @@ function wordsFor(proposal: AssistantAction['proposal']): string {
     case 'plan': return 'items for the plan you proposed'
     case 'meal': return 'a meal you proposed'
     case 'habit': return `the habit "${proposal.habit.name}"`
+    case 'shopping': return 'items for the shopping list you proposed'
     case 'exercise': return `the exercise "${proposal.exercise.name}"`
     case 'program': return `the training plan "${proposal.program.name}"`
     case 'recipe': return `the recipe "${proposal.recipe.name}"`
@@ -412,18 +400,6 @@ export async function answer(turn: Turn, emit: (event: AssistantEvent) => void):
 
 const release = (conversationId: string) => db.update(assistantConversations).set({ runningSince: null, lastMessageAt: new Date() }).where(eq(assistantConversations.id, conversationId))
 
-/** What to tell the person. The details are for the log, without a word of the conversation. */
-function failureOf(error: unknown): ErrorCode {
-  if (error instanceof ApiError) return error.code
-  if (error instanceof Anthropic.APIError) {
-    console.error(`[assistant] the model answered ${error.status ?? 'nothing'}: ${error.name} (request ${error.requestID ?? 'unknown'})`)
-    if (error instanceof Anthropic.BadRequestError) console.error(`[assistant] ${error.message}`)
-    return error instanceof Anthropic.RateLimitError ? 'rate_limited' : 'unavailable'
-  }
-  console.error('[assistant] an answer failed', error)
-  return 'internal_error'
-}
-
 // ---- decisions --------------------------------------------------------------------------------
 
 /** Puts an accepted proposal into the app. `part` gives the ids: the same ones every time. */
@@ -467,32 +443,56 @@ async function carryOut(userId: string, proposal: AssistantAction['proposal'], p
     case 'recipe': {
       const { name, ingredients, steps, minutes, servings } = proposal.recipe
       await saveRecipe(userId, part(0), { name, ingredients: ingredients.map(({ foodId, grams, measure }) => ({ foodId, grams, measure })), steps, minutes, cookedG: null, servings })
+      return
+    }
+    case 'shopping': {
+      // Foods join what is already on the list, as a recipe's ingredients do; a thing named only
+      // by its name is added when nothing open on the list is called the same.
+      const list = await listShopping(userId)
+      let next = 0
+      const makeId = () => part(next++)
+      const wanted: WantedFood[] = []
+      const named = new Set(list.filter((item) => !item.done).map((item) => normaliseText(item.name)))
+      const rows: { id: string, name: string, foodId: string | null, category: WantedFood['category'], grams: number | null, measure: WantedFood['measure'], done: boolean }[] = []
+      for (const item of proposal.items) {
+        if (item.foodId !== null && item.grams !== null) wanted.push({ foodId: item.foodId, name: item.name, category: item.category, grams: item.grams, measure: item.measure })
+        else if (!named.has(normaliseText(item.name))) {
+          named.add(normaliseText(item.name))
+          rows.push({ id: makeId(), name: item.name, foodId: item.foodId, category: item.category, grams: item.grams, measure: item.measure, done: false })
+        }
+      }
+      for (const { id, name, foodId, category, grams, measure, done } of [...addToShopping(list, wanted, makeId), ...rows]) await saveShoppingItem(userId, id, { name, foodId, category, grams, measure, done })
     }
   }
 }
 
 /**
  * Accepts or rejects a proposal. Accepting carries it out through the same services as any other
- * change, with ids that follow from the proposal, so a repeated request adds nothing twice. A
+ * change. The decision is taken first, so a request that arrives twice carries nothing out twice
+ * (the shopping list adds amounts up); if carrying it out fails, the proposal waits again. A
  * decision once made stays; changing one's mind happens in the app, on the thing itself.
  */
 export async function decideAction(userId: string, id: string, accept: boolean, today: LocalDate, now: Date = new Date()): Promise<AssistantAction> {
   const mine = and(eq(assistantActions.id, id), eq(assistantActions.userId, userId))
-  const [action] = await db.select().from(assistantActions).where(mine)
-  if (!action) throw new ApiError(404, 'not_found', 'No proposal with this id.')
-  if (action.status !== 'pending') return toAction(action)
-
-  if (accept) await carryOut(userId, action.proposal, (index) => derivedId(`assistant-part:${id}:${index}`), today, now)
-
   const [decided] = await db
     .update(assistantActions)
     .set({ status: accept ? 'accepted' : 'rejected', decidedAt: now })
     .where(and(mine, eq(assistantActions.status, 'pending')))
     .returning()
-  if (decided) return toAction(decided)
-  const [other] = await db.select().from(assistantActions).where(mine)
-  if (!other) throw new ApiError(404, 'not_found', 'No proposal with this id.')
-  return toAction(other)
+  if (!decided) {
+    const [action] = await db.select().from(assistantActions).where(mine)
+    if (!action) throw new ApiError(404, 'not_found', 'No proposal with this id.')
+    return toAction(action)
+  }
+  if (accept) {
+    try {
+      await carryOut(userId, decided.proposal, (index) => derivedId(`assistant-part:${id}:${index}`), today, now)
+    } catch (error) {
+      await db.update(assistantActions).set({ status: 'pending', decidedAt: null }).where(mine)
+      throw error
+    }
+  }
+  return toAction(decided)
 }
 
 // ---- summaries --------------------------------------------------------------------------------
@@ -549,8 +549,7 @@ export async function writeSummary(userId: string, kind: SummaryKind, date: Loca
       messages: [{ role: 'user', content: JSON.stringify(data) }]
     })
   } catch (error) {
-    const code = failureOf(error)
-    throw code === 'rate_limited' ? new ApiError(429, code, 'The model is busy.') : new ApiError(503, 'unavailable', 'The model could not be reached.')
+    throw modelProblem(error)
   }
   await recordUsage(userId, 'summary', message)
   if (message.stop_reason === 'refusal' || !message.parsed_output) throw new ApiError(503, 'unavailable', 'The model did not write a summary.')

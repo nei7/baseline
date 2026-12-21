@@ -49,6 +49,16 @@ export const lookUpBarcodeRoute = createRoute({
   responses: { 200: json(BarcodeLookupSchema, 'What is known; nothing is saved'), ...sessionProblems }
 })
 
+export const productPictureRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/products/{barcode}/picture',
+  operationId: 'getProductPicture',
+  summary: 'The front of a product from Open Food Facts; only of products this server has a copy of',
+  request: { params: z.object({ barcode: z.string().regex(/^(\d{8}|\d{13})$/) }) },
+  responses: { 200: { description: 'At most 200 pixels on a side', content: { 'image/jpeg': { schema: z.string().meta({ format: 'binary' }) } } }, 404: problem('No product with this barcode'), 503: problem('Open Food Facts did not answer'), ...sessionProblems }
+})
+
 export const getFoodRoute = createRoute({
   ...guarded,
   method: 'get',

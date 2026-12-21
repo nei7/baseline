@@ -8,11 +8,17 @@ import { type AssistantAction, type PlannerItemInput, type ProposedFood, type Pr
 const props = defineProps<{ action: AssistantAction }>()
 
 const { t, d } = useI18n()
-const { amountText, timeText } = useKitchenText()
 const toast = useToast()
 const store = useAssistantStore()
+const { amountText, timeText } = useKitchenText()
+const offers = useOffersStore()
 
 const proposal = computed(() => props.action.proposal)
+
+// Things to buy and ingredients show what is on offer: the app's own offers, not the model's words.
+onMounted(() => {
+  if ((proposal.value.kind === 'shopping' || proposal.value.kind === 'recipe') && !offers.loaded) void offers.load()
+})
 const deciding = ref<'accept' | 'reject' | null>(null)
 
 const day = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -206,10 +212,15 @@ async function decide(accept: boolean) {
           <li
             v-for="(ingredient, index) in proposal.recipe.ingredients"
             :key="index"
-            class="flex flex-wrap justify-between gap-x-3"
           >
-            <span class="text-default">{{ kitchenName(ingredient.name) }}</span>
-            <span class="text-sm text-muted tabular-nums">{{ amountText(ingredient) }}</span>
+            <div class="flex flex-wrap justify-between gap-x-3">
+              <span class="text-default">{{ kitchenName(ingredient.name) }}</span>
+              <span class="text-sm text-muted tabular-nums">{{ amountText(ingredient) }}</span>
+            </div>
+            <OfferMatches
+              :name="ingredient.name"
+              class="mt-1"
+            />
           </li>
         </ul>
       </div>
@@ -227,6 +238,30 @@ async function decide(accept: boolean) {
         </ol>
       </div>
     </div>
+
+    <ul
+      v-else-if="proposal.kind === 'shopping'"
+      class="mt-2 grid gap-2"
+    >
+      <li
+        v-for="(item, index) in proposal.items"
+        :key="index"
+      >
+        <p class="text-default">
+          {{ item.name }}
+        </p>
+        <p
+          v-if="item.grams !== null || item.measure"
+          class="text-sm text-muted tabular-nums"
+        >
+          {{ amountText(item) }}
+        </p>
+        <OfferMatches
+          :name="item.name"
+          class="mt-1"
+        />
+      </li>
+    </ul>
 
     <ul
       v-else

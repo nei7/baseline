@@ -5,7 +5,7 @@ import '../api/schema.g.dart';
 import 'basics.dart';
 
 /// Where the switches stand on the screen that asks: mood and the journal wait for a decision of their own.
-const defaultAllow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, mood: false, journal: false);
+const defaultAllow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: false, journal: false);
 
 final _spaces = RegExp(r'\s+');
 

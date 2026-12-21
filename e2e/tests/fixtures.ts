@@ -45,4 +45,4 @@ export const confirmed = (page: Page, method: 'PUT' | 'DELETE', path: string, bo
     && (response.request().postData() ?? '').includes(body))
 
 export { expect }
-export type { Page } from '@playwright/test'
+export type { Locator, Page } from '@playwright/test'

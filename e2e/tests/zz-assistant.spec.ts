@@ -147,6 +147,35 @@ test('a summary puts words next to what the app counted', async ({ page }) => {
   await expect(day.getByText('Dzień z kilkoma zrobionymi rzeczami.')).toBeVisible()
 })
 
+test('it proposes shopping from offers and a recipe of the person\'s own, each only after a yes', async ({ page }) => {
+  await openAssistant(page)
+  await say(page, 'Co jest w promocji na zupę?')
+  const talk = conversation(page)
+  await expect(talk.getByText('Na karcie są zakupy na zupę.')).toBeVisible()
+  await expect(talk.getByText('Marchew jest teraz w promocji.')).toBeVisible()
+  const shopping = page.getByRole('region', { name: 'Na listę zakupów' })
+  await expect(shopping.getByText('Imbir')).toBeVisible()
+  // Offers on the card come from the app, not from the words of the model.
+  await expect(shopping.getByText(/^Lidl: 2,49\szł\/kg, do /)).toBeVisible()
+  await shopping.getByRole('button', { name: 'Dodaj' }).click()
+  await expect(shopping.getByText('Dodano do aplikacji')).toBeVisible()
+
+  await say(page, 'Wymyśl przepis z marchewką')
+  const recipe = page.getByRole('region', { name: 'Nowy przepis', exact: true })
+  await expect(recipe.getByText('Surówka z marchwi')).toBeVisible()
+  await expect(recipe.getByText('10 min · 2 porcje')).toBeVisible()
+  await expect(recipe.getByText(/\d+ kcal/)).toBeVisible()
+  await expect(recipe.getByText('Zetrzyj marchew.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/assistant-recipe.png', fullPage: true })
+  await recipe.getByRole('button', { name: 'Dodaj' }).click()
+  await expect(recipe.getByText('Dodano do aplikacji')).toBeVisible()
+
+  await page.goto('/nutrition/shopping')
+  await expect(page.getByRole('button', { name: 'W koszyku: Imbir', exact: true })).toBeVisible()
+  await page.goto('/nutrition/recipes?tab=own')
+  await expect(page.getByRole('link', { name: /^Surówka z marchwi/ })).toBeVisible()
+})
+
 test('a conversation can be removed, and the assistant switched off', async ({ page }) => {
   await openAssistant(page)
   await page.getByRole('link', { name: /Czy jest awaria\?/ }).click()

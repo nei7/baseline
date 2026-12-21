@@ -17,13 +17,14 @@ import {
   type putFoodRoute,
   type getRecipeRoute,
   type lookUpBarcodeRoute,
+  type productPictureRoute,
   type listReadyRecipesRoute,
   type listRecipesRoute,
   type putNutritionTargetsRoute,
   type putRecipeRoute,
   type searchFoodsRoute
 } from './contract'
-import { lookUpBarcode } from './barcodes'
+import { lookUpBarcode, pictureOfProduct } from './barcodes'
 import { getNutrientReport } from './nutrients'
 import { getExpenditure, getRecipe, listReadyRecipes, listRecipes, saveRecipe } from './recipes'
 import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
@@ -33,6 +34,9 @@ export const searchFoodsHandler: RouteHandler<typeof searchFoodsRoute, AppEnv> =
 
 export const lookUpBarcodeHandler: RouteHandler<typeof lookUpBarcodeRoute, AppEnv> = async (c) =>
   ok(c, BarcodeLookupSchema, await lookUpBarcode(c.get('user').id, c.req.valid('param').barcode))
+
+export const productPictureHandler: RouteHandler<typeof productPictureRoute, AppEnv> = async (c) =>
+  c.body(await pictureOfProduct(c.req.valid('param').barcode), 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=604800' })
 
 export const getFoodHandler: RouteHandler<typeof getFoodRoute, AppEnv> = async (c) => ok(c, FoodSchema, await getFood(c.get('user').id, c.req.valid('param').id))
 

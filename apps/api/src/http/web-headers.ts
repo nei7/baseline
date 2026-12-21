@@ -41,8 +41,9 @@ export function webHeaders(root: string) {
     },
     xFrameOptions: 'DENY',
     referrerPolicy: 'no-referrer',
-    // The camera is for scanning barcodes, later; nothing else is ever asked for.
-    permissionsPolicy: { camera: ['self'], microphone: [], geolocation: [], payment: [], usb: [] },
+    // The camera is for scanning barcodes, later, and the place for finding shops nearby, when the
+    // person asks for it; nothing else is ever asked for.
+    permissionsPolicy: { camera: ['self'], microphone: [], geolocation: ['self'], payment: [], usb: [] },
     // Only over HTTPS does it mean anything, and only there must it not be missing.
     strictTransportSecurity: config.publicUrl.startsWith('https://') ? 'max-age=31536000; includeSubDomains' : false
   })

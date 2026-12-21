@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { AISLES, type ShoppingItem, aisleOf } from '@baseline/shared'
+import { AISLES, type ShoppingItem, aisleOf, kitchenName } from '@baseline/shared'
 
-/** The shopping list, in the order of a shop. What is in the basket moves to the end. */
+/**
+ * The shopping list, in the order of a shop or split between shops, with what it costs. What is
+ * in the basket moves to the end.
+ */
 const { t } = useI18n()
 const toast = useToast()
 const store = useShoppingStore()
+const offers = useOffersStore()
+const prices = usePricesStore()
+const shops = useShopsStore()
 const outbox = useOutbox()
 const { amountText } = useKitchenText()
 
@@ -13,10 +19,16 @@ useHead({ title: () => `${t('shopping.title')} · ${t('app.name')}` })
 onMounted(() => {
   outbox.listen()
   void store.load()
+  void offers.load()
+  void shops.load()
+  void prices.load()
 })
 
 useEventListener(document, 'visibilitychange', () => {
-  if (document.visibilityState === 'visible') void store.load()
+  if (document.visibilityState !== 'visible') return
+  void store.load()
+  void offers.load()
+  void prices.load()
 })
 
 watch(
@@ -26,10 +38,42 @@ watch(
 
 const toBuy = computed(() => store.items.filter(item => !item.done))
 const inBasket = computed(() => store.items.filter(item => item.done))
+
+/** Where each thing is cheapest in the shops compared. */
+const split = computed(() => prices.split(toBuy.value))
+const costOf = (item: ShoppingItem) => (prices.chains.length > 0 ? split.value.items.get(item.id) : undefined)
+/** A price outside an offer: an offer already stands at the item, with its name from the leaflet. */
+const regularCost = (item: ShoppingItem) => {
+  const cost = costOf(item)
+  return cost?.found.kind === 'regular' ? cost : undefined
+}
+const order = ref<'aisle' | 'shop'>('aisle')
+const byShop = computed(() => order.value === 'shop' && split.value.chains.length > 0)
+const orderItems = computed(() => [
+  { label: t('costs.byAisle'), value: 'aisle' as const },
+  { label: t('costs.byShop'), value: 'shop' as const }
+])
+
 const groups = computed(() => [
-  ...AISLES.map(aisle => ({ key: aisle, title: t(`shopping.aisles.${aisle}`), items: toBuy.value.filter(item => aisleOf(item) === aisle) })),
+  ...(byShop.value
+    ? [
+        ...split.value.chains.map(({ chain }) => ({ key: `chain:${chain}`, title: chain, items: toBuy.value.filter(item => split.value.items.get(item.id)?.found.chain === chain) })),
+        { key: 'unpriced', title: t('costs.unpriced'), items: toBuy.value.filter(item => !split.value.items.has(item.id)) }
+      ]
+    : AISLES.map(aisle => ({ key: aisle, title: t(`shopping.aisles.${aisle}`), items: toBuy.value.filter(item => aisleOf(item) === aisle) }))),
   { key: 'basket', title: t('shopping.basket'), items: inBasket.value }
 ].filter(group => group.items.length > 0))
+
+// ---- the price of a thing in the basket ---------------------------------------------------------
+
+const pricing = ref<ShoppingItem | null>(null)
+const pricingOpen = computed({
+  get: () => pricing.value !== null,
+  set: (open) => {
+    if (!open) pricing.value = null
+  }
+})
+const pricingChain = computed(() => (pricing.value ? (prices.split([pricing.value]).items.get(pricing.value.id)?.found.chain ?? null) : null))
 
 const typed = ref('')
 
@@ -114,6 +158,21 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
         {{ t('shopping.empty') }}
       </p>
 
+      <ShoppingCost
+        v-if="store.loaded && toBuy.length > 0"
+        :items="toBuy"
+        :split="split"
+      />
+
+      <UTabs
+        v-if="store.loaded && split.chains.length > 0 && prices.chains.length > 0"
+        v-model="order"
+        :items="orderItems"
+        :content="false"
+        :aria-label="t('costs.order')"
+        size="sm"
+      />
+
       <section
         v-for="group in groups"
         :key="group.key"
@@ -126,43 +185,62 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
           <li
             v-for="item in group.items"
             :key="item.id"
-            class="flex items-center gap-2"
           >
-            <button
-              type="button"
-              class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
-              :aria-pressed="item.done"
-              :aria-label="item.done ? t('shopping.putBack', { name: item.name }) : t('shopping.take', { name: item.name })"
-              @click="store.setDone(item, !item.done)"
-            >
-              <span
-                class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
-                :class="item.done ? 'border-primary bg-primary text-inverted' : 'border-accented text-transparent'"
-                aria-hidden="true"
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
+                :aria-pressed="item.done"
+                :aria-label="item.done ? t('shopping.putBack', { name: item.name }) : t('shopping.take', { name: item.name })"
+                @click="store.setDone(item, !item.done)"
               >
-                <UIcon
-                  name="i-lucide-check"
-                  class="size-4"
-                />
-              </span>
-              <span class="min-w-0">
                 <span
-                  class="block"
-                  :class="item.done ? 'text-muted line-through decoration-1' : 'text-highlighted'"
-                >{{ item.name }}</span>
-                <span
-                  v-if="item.grams !== null || item.measure"
-                  class="block text-sm text-muted tabular-nums"
-                >{{ amountText(item) }}</span>
-              </span>
-            </button>
-            <UButton
-              icon="i-lucide-x"
-              color="neutral"
-              variant="ghost"
-              :aria-label="t('shopping.remove', { name: item.name })"
-              @click="store.remove([item.id])"
-            />
+                  class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+                  :class="item.done ? 'border-primary bg-primary text-inverted' : 'border-accented text-transparent'"
+                  aria-hidden="true"
+                >
+                  <UIcon
+                    name="i-lucide-check"
+                    class="size-4"
+                  />
+                </span>
+                <span class="min-w-0">
+                  <span
+                    class="block"
+                    :class="item.done ? 'text-muted line-through decoration-1' : 'text-highlighted'"
+                  >{{ item.name }}</span>
+                  <span
+                    v-if="item.grams !== null || item.measure"
+                    class="block text-sm text-muted tabular-nums"
+                  >{{ amountText(item) }}</span>
+                </span>
+              </button>
+              <UButton
+                v-if="item.done"
+                icon="i-lucide-receipt"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('price.ask', { name: item.name })"
+                @click="pricing = item"
+              />
+              <UButton
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('shopping.remove', { name: item.name })"
+                @click="store.remove([item.id])"
+              />
+            </div>
+            <div
+              v-if="!item.done && (regularCost(item) || offers.offersFor(kitchenName(item.name)).length > 0)"
+              class="grid gap-1 pb-2.5 pl-10"
+            >
+              <PriceLine
+                v-if="regularCost(item)"
+                :cost="regularCost(item)!"
+              />
+              <OfferMatches :name="item.name" />
+            </div>
           </li>
         </ul>
         <UButton
@@ -193,7 +271,21 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
           color="neutral"
           variant="outline"
         />
+        <UButton
+          to="/nutrition/offers"
+          :label="t('offers.title')"
+          icon="i-lucide-tag"
+          color="neutral"
+          variant="outline"
+        />
       </div>
     </div>
+
+    <PriceModal
+      v-if="pricing"
+      v-model:open="pricingOpen"
+      :item="pricing"
+      :chain="pricingChain"
+    />
   </div>
 </template>

@@ -7,9 +7,15 @@ import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
+import { db } from '../src/db/client'
+import { leafletSettings, leaflets, offerPictures } from '../src/db/schema'
+import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
+import { replaceShopCatalog } from '../src/shops/catalog'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
+import { PRODUCTS } from './setup/products'
+import { SHOPS } from './setup/shops'
 
 describe('profiles and progress', () => {
   it('belong to the person who is logged in', async () => {
@@ -392,6 +398,70 @@ describe('recipes and the shopping list', () => {
   })
 })
 
+describe('shops and offers', () => {
+  const DAY = '2026-06-10'
+
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    replaceShopCatalog(SHOPS)
+    replaceProductCatalog(PRODUCTS)
+    try {
+      const [shopId, offerId] = [newId(), newId()]
+      const offer = { chain: 'Lidl', name: 'Promocja tylko A', product: 'masło', category: null, amount: null, unit: null, priceGr: 499, regularPriceGr: null, condition: null, validFrom: DAY, validTo: DAY }
+      expect((await as(a).put(`/api/v1/shops/${shopId}`, { sourceId: 'node/1' })).status).toBe(200)
+      expect((await as(a).put('/api/v1/offers', { items: [{ id: offerId, offer }] })).status).toBe(200)
+
+      expect(await (await as(b).get('/api/v1/shops')).json()).toEqual({ items: [] })
+      expect(await (await as(b).get(`/api/v1/offers?date=${DAY}`)).json()).toEqual({ items: [] })
+
+      // B cannot change either or take over an id, also not next to an offer of their own; removing does nothing.
+      await db.insert(offerPictures).values({ offerId, userId: a.id, webp: Buffer.from('picture') })
+      for (const [person, status] of [[a, 200], [b, 404]] as const) for (const part of ['picture', 'products']) expect((await as(person).get(`/api/v1/offers/${offerId}/${part}`)).status).toBe(status)
+      expect((await as(b).put(`/api/v1/offers/${offerId}/product`, { barcode: '5900000000015', foodId: null })).status).toBe(404)
+      // Nor can A give it a product of B's.
+      const ofB = newId()
+      expect((await as(b).put(`/api/v1/foods/${ofB}`, { name: 'Masło B', brand: null, kcal: 740, proteinG: 1, fatG: 82, carbsG: 1, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })).status).toBe(200)
+      expect((await as(a).put(`/api/v1/offers/${offerId}/product`, { barcode: null, foodId: ofB })).status).toBe(404)
+      expect((await as(a).put(`/api/v1/offers/${offerId}/product`, { barcode: '5900000000015', foodId: null })).status).toBe(200)
+      expect((await as(b).put(`/api/v1/shops/${shopId}`, { sourceId: 'way/2' })).status).toBe(404)
+      expect((await as(b).put('/api/v1/offers', { items: [{ id: newId(), offer }, { id: offerId, offer: { ...offer, name: 'Przejęta' } }] })).status).toBe(404)
+      expect(await (await as(b).get(`/api/v1/offers?date=${DAY}`)).json()).toEqual({ items: [] })
+      expect((await as(b).delete(`/api/v1/shops/${shopId}`)).status).toBe(200)
+      expect((await as(b).delete(`/api/v1/offers/${offerId}`)).status).toBe(200)
+      // The same shop is B's own when B adds it.
+      expect((await as(b).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })).status).toBe(200)
+
+      // Leaflets loaded by themselves: what A chose, and what was read for A, says nothing to B.
+      await db.insert(leafletSettings).values({ userId: a.id, on: true, everyDays: 3, chains: ['Dino'] })
+      await db.insert(leaflets).values({ id: newId(), userId: a.id, chain: 'Dino', title: 'Gazetka tylko A', url: 'https://marketdino.pl/', validFrom: '2026-01-01', validTo: '2099-12-31', pages: 1 })
+      expect(await (await as(b).get('/api/v1/leaflets')).json()).toMatchObject({ settings: { on: false, chains: [] }, items: [] })
+      expect((await as(b).put('/api/v1/leaflets', { on: false, everyDays: 7, chains: [] })).status).toBe(200)
+      expect(await (await as(a).get('/api/v1/leaflets')).json()).toMatchObject({ settings: { on: true, everyDays: 3, chains: ['Dino'] }, items: [{ title: 'Gazetka tylko A' }] })
+
+      expect(await (await as(a).get('/api/v1/shops')).json()).toMatchObject({ items: [{ id: shopId, name: 'Lidl' }] })
+      expect(await (await as(a).get(`/api/v1/offers?date=${DAY}`)).json()).toMatchObject({ items: [{ id: offerId, name: 'Promocja tylko A' }] })
+    } finally {
+      replaceShopCatalog(null)
+      replaceProductCatalog(null)
+    }
+  })
+})
+
+describe('prices', () => {
+  it('are invisible and untouchable for anybody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const id = newId()
+    const price = { chain: 'Lidl', name: 'Cena tylko A', foodId: null, priceGr: 399, amount: null, unit: null, loose: false, paidOn: '2026-06-10' }
+    expect((await as(a).put(`/api/v1/prices/${id}`, price)).status).toBe(200)
+    expect(await (await as(b).get('/api/v1/prices?date=2026-06-10')).json()).toMatchObject({ items: [] })
+    expect((await as(b).put(`/api/v1/prices/${id}`, { ...price, name: 'Przejęta' })).status).toBe(404)
+    expect((await as(b).delete(`/api/v1/prices/${id}`)).status).toBe(200)
+    expect(await (await as(a).get('/api/v1/prices?date=2026-06-10')).json()).toMatchObject({ items: [{ id, name: 'Cena tylko A' }] })
+  })
+})
+
 describe('tasks, events and what the calendar shows', () => {
   const DAY = '2026-06-10'
   const task = { kind: 'task', title: 'tylko moje', notes: '', date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null }
@@ -426,7 +496,7 @@ describe('tasks, events and what the calendar shows', () => {
 
 describe('the assistant', () => {
   const DAY = '2026-06-10'
-  const allow = { plan: true, habits: true, training: true, nutrition: true, mood: true, journal: true }
+  const allow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true }
 
   it('finds and proposes only what its person may use', async () => {
     const a = await createPerson('A')
@@ -451,13 +521,15 @@ describe('the assistant', () => {
     const b = await createPerson('B')
     for (const person of [a, b]) await as(person).put('/api/v1/assistant/settings', { enabled: true, allow })
     await as(a).put(`/api/v1/journal/${newId()}`, { date: DAY, kind: 'free', title: null, body: 'tylko dla mnie', answers: {} })
+    await as(a).put('/api/v1/offers', { items: [{ id: newId(), offer: { chain: 'Lidl', name: 'sekretna promocja', product: 'ryż', category: 'grains', amount: null, unit: null, priceGr: 499, regularPriceGr: null, condition: null, validFrom: DAY, validTo: DAY } }] })
+    await as(a).put(`/api/v1/shopping/items/${newId()}`, { name: 'sekretne zakupy', foodId: null, category: null, grams: null, measure: null, done: false })
 
     const sent: string[] = []
     const script: Reply[] = [
       { content: [call('p', 'propose_plan', { items: [{ kind: 'task', title: 'sekret A', notes: null, date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null }] })] },
       { content: [text('Gotowe.')] },
       { content: [text('{"headline":"Dzień A","good":[],"noticed":[],"suggestions":[]}')] },
-      { content: [call('j', 'get_journal', { from: DAY, to: DAY }), call('l', 'get_plan', { from: DAY, to: DAY })] },
+      { content: [call('j', 'get_journal', { from: DAY, to: DAY }), call('l', 'get_plan', { from: DAY, to: DAY }), call('o', 'get_offers', { query: '', category: 'any', claims: [] }), call('s', 'get_shopping_list', {}), call('r', 'find_recipes', { query: 'ryż' })] },
       { content: [text('Nic tu nie ma.')] }
     ]
     const stand: typeof fetch = async (_, init) => {

@@ -45,6 +45,7 @@ class _AssistantSettingsFormState extends State<AssistantSettingsForm> {
       'habits': (_allow.habits, (on) => _allow.copyWith(habits: on)),
       'training': (_allow.training, (on) => _allow.copyWith(training: on)),
       'nutrition': (_allow.nutrition, (on) => _allow.copyWith(nutrition: on)),
+      'shopping': (_allow.shopping, (on) => _allow.copyWith(shopping: on)),
       'mood': (_allow.mood, (on) => _allow.copyWith(mood: on)),
       'journal': (_allow.journal, (on) => _allow.copyWith(journal: on)),
     };
@@ -211,6 +212,16 @@ class _ActionCardState extends ConsumerState<ActionCard> {
       AssistantProposalMeal(:final date, :final meal, :final foods) => (
         '${t('meals.${meal.wire}')} · ${weekdayDayMonthShort(date)}',
         [for (final food in foods) line(food.name, _foodLine(food))],
+      ),
+      AssistantProposalShopping(:final items) => (
+        t('assistant.action.shopping'),
+        [
+          for (final item in items)
+            if (amountText(item.grams, item.measure) case final amount when amount.isNotEmpty)
+              line(item.name, amount)
+            else
+              Text(item.name, style: context.body),
+        ],
       ),
       AssistantProposalExercise(:final exercise) => (
         t('assistant.action.exercise'),

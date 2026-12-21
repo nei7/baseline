@@ -83,6 +83,10 @@ describe('the headers of the pages', () => {
       expect(/script-src[^;]*/.exec(policy)![0]).not.toContain('unsafe')
       expect(policy).toContain("frame-ancestors 'none'")
       expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+      // Only the app itself may ask, and only for these two.
+      const permissions = response.headers.get('permissions-policy')!
+      for (const asked of ['camera', 'geolocation']) expect(permissions).toContain(`${asked}=(self)`)
+      for (const never of ['microphone', 'payment', 'usb']) expect(permissions).toContain(`${never}=()`)
     } finally {
       rmSync(root, { recursive: true })
     }

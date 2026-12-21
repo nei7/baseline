@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 import 'support/app.dart';
 
 const _stamp = '2026-12-17T18:00:00.000Z';
-const _allow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, mood: false, journal: false);
+const _allow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: false, journal: false);
 
 AssistantState _state({bool enabled = true}) =>
     AssistantState(available: true, enabled: enabled, allow: _allow, model: 'claude-test', spentUsd: 0.12, budgetUsd: 5);

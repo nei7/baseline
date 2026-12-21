@@ -57,6 +57,7 @@ import {
   putFoodRoute,
   putNutritionTargetsRoute,
   lookUpBarcodeRoute,
+  productPictureRoute,
   searchFoodsRoute
 } from './nutrition/contract'
 import {
@@ -75,8 +76,13 @@ import {
   putFoodHandler,
   putNutritionTargetsHandler,
   lookUpBarcodeHandler,
+  productPictureHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
+import { getLeafletsRoute, putLeafletsRoute } from './leaflets/contract'
+import { getLeafletsHandler, putLeafletsHandler } from './leaflets/handlers'
+import { chooseProductRoute, deleteOfferRoute, listOffersRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './offers/contract'
+import { chooseProductHandler, deleteOfferHandler, listOffersHandler, offerPictureHandler, putOffersHandler, readLeafletHandler, similarProductsHandler } from './offers/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
@@ -85,6 +91,10 @@ import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putRemind
 import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putReminderMailHandler, putRemindersHandler, testPushHandler, testReminderMailHandler } from './reminders/handlers'
 import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from './shopping/contract'
 import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
+import { deletePriceRoute, listPricesRoute, putPriceRoute } from './prices/contract'
+import { deletePriceHandler, listPricesHandler, putPriceHandler } from './prices/handlers'
+import { deleteShopRoute, findPlacesRoute, findShopsRoute, listShopsRoute, putShopRoute } from './shops/contract'
+import { deleteShopHandler, findPlacesHandler, findShopsHandler, listShopsHandler, putShopHandler } from './shops/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
 import { getTodayHandler, listCheckinsHandler, putCheckinHandler, putDayModeHandler } from './today/handlers'
 import {
@@ -210,6 +220,7 @@ export const endpoints: Endpoint[] = [
   endpoint(deleteJournalEntryRoute, deleteJournalEntryHandler),
   endpoint(searchFoodsRoute, searchFoodsHandler),
   endpoint(lookUpBarcodeRoute, lookUpBarcodeHandler),
+  endpoint(productPictureRoute, productPictureHandler),
   endpoint(getFoodRoute, getFoodHandler),
   endpoint(putFoodRoute, putFoodHandler),
   endpoint(deleteFoodRoute, deleteFoodHandler),
@@ -229,6 +240,25 @@ export const endpoints: Endpoint[] = [
   endpoint(listShoppingRoute, listShoppingHandler),
   endpoint(putShoppingItemRoute, putShoppingItemHandler),
   endpoint(deleteShoppingItemRoute, deleteShoppingItemHandler),
+
+  endpoint(findPlacesRoute, findPlacesHandler),
+  endpoint(findShopsRoute, findShopsHandler),
+  endpoint(listShopsRoute, listShopsHandler),
+  endpoint(putShopRoute, putShopHandler),
+  endpoint(deleteShopRoute, deleteShopHandler),
+  endpoint(listPricesRoute, listPricesHandler),
+  endpoint(putPriceRoute, putPriceHandler),
+  endpoint(deletePriceRoute, deletePriceHandler),
+
+  endpoint(readLeafletRoute, readLeafletHandler),
+  endpoint(listOffersRoute, listOffersHandler),
+  endpoint(offerPictureRoute, offerPictureHandler),
+  endpoint(similarProductsRoute, similarProductsHandler),
+  endpoint(chooseProductRoute, chooseProductHandler),
+  endpoint(putOffersRoute, putOffersHandler),
+  endpoint(deleteOfferRoute, deleteOfferHandler),
+  endpoint(getLeafletsRoute, getLeafletsHandler),
+  endpoint(putLeafletsRoute, putLeafletsHandler),
 
   endpoint(listPlannerRoute, listPlannerHandler),
   endpoint(putPlannerItemRoute, putPlannerItemHandler),

@@ -5,6 +5,8 @@ import type { FoodInput } from '@baseline/shared'
 const props = defineProps<{
   /** What the name starts with, for example what was typed into the search. */
   suggestedName?: string
+  /** What is known already, to be compared with the label. Its barcode is passed on. */
+  initial?: Partial<FoodInput>
   loading?: boolean
 }>()
 
@@ -12,19 +14,20 @@ const emit = defineEmits<{ submit: [food: FoodInput], cancel: [] }>()
 
 const { t } = useI18n()
 
+const { initial } = props
 const state = reactive({
-  name: props.suggestedName ?? '',
-  brand: '',
-  kcal: null as number | null,
-  proteinG: null as number | null,
-  fatG: null as number | null,
-  carbsG: null as number | null,
-  sugarsG: null as number | null,
-  satFatG: null as number | null,
-  fiberG: null as number | null,
-  saltG: null as number | null,
-  servingLabel: '',
-  servingG: null as number | null
+  name: initial?.name ?? props.suggestedName ?? '',
+  brand: initial?.brand ?? '',
+  kcal: initial?.kcal ?? null,
+  proteinG: initial?.proteinG ?? null,
+  fatG: initial?.fatG ?? null,
+  carbsG: initial?.carbsG ?? null,
+  sugarsG: initial?.sugarsG ?? null,
+  satFatG: initial?.satFatG ?? null,
+  fiberG: initial?.fiberG ?? null,
+  saltG: initial?.saltG ?? null,
+  servingLabel: initial?.servingLabel ?? '',
+  servingG: initial?.servingG ?? null
 })
 
 const problem = ref<string | null>(null)
@@ -49,7 +52,8 @@ function onSubmit() {
       fiberG: state.fiberG,
       saltG: state.saltG,
       servingLabel: state.servingLabel.trim() || null,
-      servingG: state.servingG
+      servingG: state.servingG,
+      ...(initial?.barcode ? { barcode: initial.barcode } : {})
     })
   }
 }

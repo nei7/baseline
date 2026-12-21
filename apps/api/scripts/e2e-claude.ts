@@ -15,9 +15,58 @@ function situation(request: SentRequest) {
   return { question: question ?? '', today: /(\d{4}-\d{2}-\d{2})/.exec(note ?? '')?.[1] ?? '', note: note ?? '', lookups: request.messages.slice(at + 1).filter((message) => message.role === 'user').length }
 }
 
+/** What the last tool answered. */
+const lastResult = (request: SentRequest): string => String(blocksOf(request.messages.at(-1)?.content ?? []).find((block) => block.type === 'tool_result')?.content ?? '')
+
 const task = (title: string, date: string, time: string | null) => ({ kind: 'task', title, notes: null, date, time, durationMin: 20, priority: 'normal', energy: 'low', repeat: null })
 
+/** What is on the pages of the leaflet in offers.spec.ts: an upright one, and one on its side, which is cut off the first time. */
+const PAGES = {
+  upright: [
+    { name: 'Marchew polska luz', product: 'marchew', category: 'vegetables', amount: 1000, unit: 'g', priceGr: 249, regularPriceGr: 399, condition: null, validFrom: null, validTo: null },
+    { name: 'Masło ekstra 82% Łąka', product: 'masło', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 599, regularPriceGr: null, condition: 'z aplikacją', validFrom: null, validTo: null },
+    { name: 'Papryka czerwona', product: 'papryka czerwona', category: 'vegetables', amount: 1000, unit: 'g', priceGr: null, regularPriceGr: null, condition: null, validFrom: null, validTo: null }
+  ],
+  onItsSide: [{ name: 'Kurczak, pierś bez skóry', product: 'pierś z kurczaka', category: 'poultry', amount: 1000, unit: 'g', priceGr: 1799, regularPriceGr: null, condition: null, validFrom: null, validTo: null }]
+}
+let cutOff = false
+
+/** On the pages of the leaflet the server loads by itself, which the stand-ins of the shops send as PNG. */
+let loaded = 0
+/** Where the cheese is on the page drawn in e2e-server.ts. */
+const BOX = { left: 95, top: 175, right: 430, bottom: 545 }
+const loadedPage = (): Reply => {
+  loaded++
+  return { content: [text(JSON.stringify({ offers: [{ name: `Twaróg półtłusty strona ${loaded}`, product: 'twaróg', category: 'dairy_eggs', amount: 250, unit: 'g', priceGr: 399, regularPriceGr: null, condition: null, validFrom: null, validTo: null, box: BOX }] }))] }
+}
+
+/** The width and height of a JPEG stand in its frame header, after the blocks before it. */
+function isUpright(jpeg: Buffer): boolean {
+  let at = 2
+  while (at < jpeg.length && ![0xc0, 0xc1, 0xc2].includes(jpeg[at + 1]!)) at += 2 + jpeg.readUInt16BE(at + 2)
+  return jpeg.readUInt16BE(at + 5) > jpeg.readUInt16BE(at + 7)
+}
+
+function leafletPage(image: Block): Reply {
+  const upright = isUpright(Buffer.from((image.source as { data: string }).data, 'base64'))
+  if (!upright && !cutOff) {
+    cutOff = true
+    return { content: [text('{"offers":[{"name":"Kur')], stop: 'max_tokens' }
+  }
+  return { content: [text(JSON.stringify({ offers: upright ? PAGES.upright : PAGES.onItsSide }))] }
+}
+
+/** Which product each offer of a loaded leaflet is: always the first that was found. */
+function matched(request: SentRequest): Reply {
+  const asked = String(blocksOf(request.messages[0]!.content)[0]?.text ?? '')
+  const offers = [...asked.matchAll(/^(\d+)\. .*\n {3}a: /gm)].map(([, number]) => ({ offer: Number(number), candidate: 'a' }))
+  return { content: [text(JSON.stringify({ matches: offers }))] }
+}
+
 function reply(request: SentRequest): Reply {
+  const image = request.messages.flatMap((message) => blocksOf(message.content)).find((block) => block.type === 'image')
+  if (image) return (image.source as { media_type: string }).media_type === 'image/png' ? loadedPage() : leafletPage(image)
+  if (JSON.stringify(request.system ?? '').includes('You match offers')) return matched(request)
   if (!request.stream) {
     return {
       content: [text(JSON.stringify({ headline: 'Dzień z kilkoma zrobionymi rzeczami.', good: ['Udało się odhaczyć zadania.'], noticed: ['Najwięcej działo się po południu.'], suggestions: ['Jutro zacznij od jednej małej rzeczy.'] }))]
@@ -47,6 +96,24 @@ function reply(request: SentRequest): Reply {
   if (question.includes('żyć')) {
     if (lookups === 0) return { content: [call(`toolu_help_${request.messages.length}`, 'show_crisis_resources')] }
     return { content: [text('Traktuję to poważnie. Czy jesteś teraz w bezpiecznym miejscu?')] }
+  }
+  if (question.includes('promocj')) {
+    if (lookups === 0) return { content: [call(`toolu_offers_${request.messages.length}`, 'get_offers', { query: 'marchew', category: 'any', claims: [] })] }
+    if (lookups === 1) {
+      const { count } = JSON.parse(lastResult(request)) as { count: number }
+      const items = [{ name: 'Marchew', foodId: '', grams: 1000, pieces: 0 }, { name: 'Imbir', foodId: '', grams: 0, pieces: 1 }]
+      return { content: [text(count > 0 ? 'Marchew jest teraz w promocji.' : 'Nie widzę promocji.'), call(`toolu_shop_${request.messages.length}`, 'propose_shopping', { items })] }
+    }
+    return { content: [text('Na karcie są zakupy na zupę.')] }
+  }
+  if (question.includes('przepis')) {
+    if (lookups === 0) return { content: [call(`toolu_find_${request.messages.length}`, 'search_foods', { name: 'marchew' })] }
+    if (lookups === 1) {
+      const [carrot] = JSON.parse(lastResult(request)) as { foodId: string }[]
+      const recipe = { name: 'Surówka z marchwi', servings: 2, minutes: 10, ingredients: [{ foodId: carrot!.foodId, grams: 300 }], steps: [{ text: 'Zetrzyj marchew.' }, { text: 'Dopraw do smaku.' }] }
+      return { content: [call(`toolu_recipe_${request.messages.length}`, 'propose_recipe', recipe)] }
+    }
+    return { content: [text('Na karcie jest przepis.')] }
   }
   if (question.includes('awaria') && !failed) {
     failed = true

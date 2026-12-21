@@ -134,6 +134,41 @@
       "when": 1797713944877,
       "tag": "0018_signals",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797786010024,
+      "tag": "0019_shops_and_offers",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797788831470,
+      "tag": "0020_leaflets",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797790762230,
+      "tag": "0021_offer_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797796776333,
+      "tag": "0022_offer_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797799979091,
+      "tag": "0023_prices",
+      "breakpoints": true
     }
   ]
 }

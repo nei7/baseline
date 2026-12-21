@@ -18,7 +18,7 @@ export const useRecipesStore = defineStore('recipes', () => {
   const ready = ref<ReadyRecipe[] | null>(null)
   const errorKey = ref<string | null>(null)
   /** How the ready-made ones were narrowed down, kept for coming back from one of them. */
-  const filters = reactive({ query: '', meal: null as MealSlot | null, quick: false, meatless: false })
+  const filters = reactive({ query: '', meal: null as MealSlot | null, quick: false, meatless: false, onOffer: false })
 
   const db = () => {
     const userId = session.me?.user.id
@@ -83,7 +83,7 @@ export const useRecipesStore = defineStore('recipes', () => {
     own.value = null
     ready.value = null
     errorKey.value = null
-    Object.assign(filters, { query: '', meal: null, quick: false, meatless: false })
+    Object.assign(filters, { query: '', meal: null, quick: false, meatless: false, onOffer: false })
   }
 
   return { own, ready, errorKey, filters, load, open, save, remove, reset }
