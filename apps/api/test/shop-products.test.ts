@@ -1,0 +1,251 @@
+/** What the shops of Biedronka and Lidl sell: read from stand-ins for their sites, kept in a folder, and given to the app. */
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { type Food, type Offer, type Price, type ShopProductList, newId } from '@baseline/shared'
+import { eq } from 'drizzle-orm'
+import sharp from 'sharp'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../src/db/client'
+import { foods, leafletSettings } from '../src/db/schema'
+import { loadSites } from '../src/leaflets/service'
+import { replaceLeafletSites } from '../src/leaflets/sources'
+import { replaceProductCatalog } from '../src/nutrition/product-catalog'
+import { SHOP_SOURCE, seedShopFoods, shopFoodId } from '../src/nutrition/shop-foods'
+import { shopProducts, useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
+import { refreshShopProducts } from '../src/products/refresh'
+import { apart, spoken, valuesOf } from '../src/products/sites'
+import { replaceShopCatalog } from '../src/shops/catalog'
+import { as, createPerson } from './helpers'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, LIDL_MAP, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaTable, biedronkaTiles, leafletSites, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { PRODUCTS } from './setup/products'
+import { shopProduct } from './setup/shop-products'
+import { SHOPS } from './setup/shops'
+
+const TODAY = '2026-12-21'
+const ROLLS: [string, string][] = [['Wartość energetyczna kcal', '441 kcal'], ['Zawartość tłuszczów (ogólnie)', '15 g'], ['Kwasy tłuszczowe nasycone', '1.6 g'], ['Zawartość węglowodanów', '63 g'], ['Cukry', '5,3 g'], ['Zawartość błonnika', '3.8 g'], ['Zawartość białek', '12 g'], ['Zawartość soli', '1.5 g']]
+const ROLLS_PER_100 = { kcal: 441, fatG: 15, satFatG: 1.6, carbsG: 63, sugarsG: 5.3, fiberG: 3.8, proteinG: 12, saltG: 1.5 }
+
+let folder: string
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'shop-products-'))
+  useShopProductsIn(folder)
+  replaceProductCatalog(PRODUCTS)
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+})
+afterEach(async () => {
+  useShopProductsIn(null)
+  replaceProductCatalog(null)
+  replaceLeafletSites(null)
+  vi.restoreAllMocks()
+  rmSync(folder, { recursive: true, force: true })
+  // One database for all the tests, and others count the catalogue.
+  await db.delete(foods).where(eq(foods.source, SHOP_SOURCE))
+})
+
+describe('the values on the page of a product of Biedronka', () => {
+  it('are read in all the ways the shop writes them', () => {
+    expect(valuesOf(`<table class="product-description__table"><tr><td>Inne</td></tr></table>${biedronkaTable(ROLLS)}`)).toEqual(ROLLS_PER_100)
+    expect(valuesOf(biedronkaTable([['Wartość energetyczna', '253 kJ / 60 kcal'], ['Tłuszcz', '0.9 g'], ['w tym kwasy tłuszczowe nasycone', '0.6 g'], ['Węglowodany', '10 g'], ['w tym cukry', '10 g'], ['Białko', '2.9 g'], ['Sól', '0.11 g']], 'W 100 ml'))).toEqual({ kcal: 60, fatG: 0.9, satFatG: 0.6, carbsG: 10, sugarsG: 10, fiberG: null, proteinG: 2.9, saltG: 0.11 })
+    const older: [string, string][] = [['Wartość odżywcza (w 100 g produktu)', '1731 kJ'], ['Wartość odżywcza (w 100 g produktu)', '414 kcal'], ['Tłuszcz', '21.4 g'], ['w tym kwasy tłuszczowe nasycone', '11.5 g'], ['węglowodany', '45.4 g'], ['w tym cukry', '16.8 g'], ['błonnik', '2.8 g'], ['Białko', '8.5 g'], ['Sól', '0.89 g']]
+    expect(valuesOf(biedronkaTable(older, null))).toMatchObject({ kcal: 414, fatG: 21.4, carbsG: 45.4, proteinG: 8.5 })
+  })
+
+  it('are left out when they are missing, of a portion, or impossible', () => {
+    expect(valuesOf('<html>')).toBeNull()
+    expect(valuesOf(biedronkaTable(ROLLS.slice(0, 6)))).toBeNull()
+    expect(valuesOf(biedronkaTable(ROLLS, 'W porcji'))).toBeNull()
+    expect(valuesOf(biedronkaTable(ROLLS, null))).toBeNull()
+    expect(valuesOf(biedronkaTable([['Wartość energetyczna', '44 kcal'], ...ROLLS.slice(1)]))).toBeNull()
+  })
+})
+
+describe('the brand of a product', () => {
+  it('is taken out of the name, however the shop wrote it there', () => {
+    expect(apart('7 Days Bake Rolls Pizza 150 g', '7 days')).toEqual({ name: 'Bake Rolls Pizza 150 g', brand: '7 days' })
+    expect(apart('Gusto Bello Sos pomidorowy 350 g', 'GustoBello')).toEqual({ name: 'Sos pomidorowy 350 g', brand: 'GustoBello' })
+    expect(apart('BakaD\'Or Selection Mieszanka 200 g', 'BakaD\'Or Sélection')).toEqual({ name: 'Mieszanka 200 g', brand: 'BakaD\'Or Sélection' })
+    expect(apart('masło ekstra', 'Pilos')).toEqual({ name: 'Masło ekstra', brand: 'Pilos' })
+    expect(apart('banan', null)).toEqual({ name: 'Banan', brand: null })
+  })
+
+  it('stays in the name when nothing but a size would be left', () => {
+    expect(apart('Kinder Crispy 34 g', 'Kinder Crispy')).toEqual({ name: 'Kinder Crispy 34 g', brand: null })
+    expect(apart('Merci', 'merci')).toEqual({ name: 'Merci', brand: null })
+  })
+
+  it('is not shouted', () => {
+    expect(['RYNECZEK LIDLA', 'PIEKARNIA W SERCU LIDLA', 'RZEŹNIK', 'OSM ŁOWICZ', 'W5', 'Mleczna Dolina', null].map(spoken)).toEqual(['Ryneczek Lidla', 'Piekarnia w Sercu Lidla', 'Rzeźnik', 'OSM Łowicz', 'W5', 'Mleczna Dolina', null])
+  })
+})
+
+const drawn = () => sharp({ create: { width: 600, height: 800, channels: 3, background: 'red' } }).png().toBuffer()
+
+/** Both shops: rolls, milk and bananas in one, butter and carrots in the other, and what is not wanted. */
+async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
+  const picture = await drawn()
+  const rolls = { id: '1', name: '7 Days Bake Rolls Pizza 150 g', pack: '0.15kg' }
+  const milk = { id: '2', name: 'Mleczna Dolina Mleko 3,2% (6 x 1 l) 6 l', pack: '6l' }
+  const site = leafletSites({
+    [BIEDRONKA_MAP]: biedronkaMap(...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slone-przekaski/krakersy', 'artykuly-spozywcze/slodycze', 'mrozone/lody', 'dla-domu/chemia'),
+    ...Object.fromEntries(BIEDRONKA_FOOD.map((part) => [biedronkaPart(part), '<html>'])),
+    [biedronkaPart('artykuly-spozywcze')]: biedronkaTiles(rolls),
+    [biedronkaPart('artykuly-spozywcze/slone-przekaski')]: biedronkaTiles(rolls),
+    [biedronkaPart('nabial')]: biedronkaTiles(milk),
+    [biedronkaPart('owoce')]: biedronkaTiles({ id: '3', name: 'Banan', pack: 'ok. 1,3 kg' }),
+    [biedronkaPageOf('1')]: biedronkaPage('7 days', biedronkaTable(ROLLS)),
+    [biedronkaPageOf('2')]: biedronkaPage('Mleczna Dolina'),
+    [biedronkaPageOf('3')]: biedronkaPage('Biedronka'),
+    ...Object.fromEntries(['1', '2', '3'].map((id) => [biedronkaPhoto(id), picture])),
+    [LIDL_MAP]: lidlMap('11000001', '11000002', '11000003', '11000004'),
+    [lidlPageOf('11000001')]: lidlProductPage(lidlProduct('11000001', 'Masło ekstra', { brand: 'PILOS', plus: true, highlight: '-60% przy zakupie 3', price: { price: 1.99, oldPrice: 4.99, basePrice: { text: 'cena poza promocją: 4,99/opak.' } } }), ['5900000000015']),
+    [lidlPageOf('11000002')]: lidlProductPage(lidlProduct('11000002', 'Polska marchew, luzem', { category: 'Owoce i warzywa/Warzywa', price: { price: 3.99, packaging: { text: '1 kg' }, discount: { discountText: 'Supercena', showDiscount: false } } }), ['2182060000000']),
+    [lidlPageOf('11000003')]: lidlProductPage(lidlProduct('11000003', 'Zestaw kluczy', { keyfacts: { title: 'Zestaw kluczy', wonCategoryPrimary: 'Światy potrzeb/Warsztat i auto/Narzędzia' } })),
+    ...Object.fromEntries(['11000001', '11000002'].map((id) => [lidlPhoto(id), picture])),
+    ...more
+  })
+  replaceLeafletSites(site)
+  return site
+}
+
+describe('a look at the shops', () => {
+  it('finds the food, with what each of them says of it', async () => {
+    const site = await shops()
+    expect(await refreshShopProducts(TODAY)).toEqual({ products: 5, read: 7, pictures: 5, missed: [] })
+    expect(shopProducts()).toMatchObject({ asOf: TODAY, busyUntil: null })
+    const found = Object.fromEntries(shopProducts().products.map(({ chain, id, url: _, photo: __, picture: ___, readOn: ____, ...rest }) => [`${chain} ${id}`, rest]))
+    const nothing = { barcode: null, priceGr: null, per100: null }
+    expect(found).toEqual({
+      // The brand stands apart, and the smaller part of the shop says more than the larger one.
+      'Biedronka 1': { ...nothing, name: 'Bake Rolls Pizza 150 g', brand: '7 days', category: 'snacks', aisle: 'sweets', amount: 150, unit: 'g', loose: false, per100: ROLLS_PER_100 },
+      'Biedronka 2': { ...nothing, name: 'Mleko 3,2% (6 x 1 l) 6 l', brand: 'Mleczna Dolina', category: 'dairy_eggs', aisle: 'dairy', amount: 6000, unit: 'ml', loose: false },
+      'Biedronka 3': { ...nothing, name: 'Banan', brand: null, category: 'fruits', aisle: 'produce', amount: 1300, unit: 'g', loose: true },
+      // What it costs without the offer.
+      'Lidl 11000001': { ...nothing, name: 'Masło ekstra', brand: 'Pilos', category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499 },
+      // The barcode was one of the shop's own scales.
+      'Lidl 11000002': { ...nothing, name: 'Polska marchew, luzem', brand: null, category: 'vegetables', aisle: 'produce', amount: 1000, unit: 'g', loose: true, priceGr: 399 }
+    })
+    // Only the parts that say more than the one above them, no drills and no food for cats.
+    const asked = (chain: string) => site.asked.filter((url) => url.startsWith(chain) && !url.includes('/dw/') && !url.includes('/assets/'))
+    expect(asked('https://zakupy.biedronka.pl')).toEqual([BIEDRONKA_MAP, ...[...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slodycze', 'mrozone/lody'].map(biedronkaPart), ...['1', '2', '3'].map(biedronkaPageOf)])
+    expect(asked('https://www.lidl.pl')).toEqual([LIDL_MAP, ...['11000001', '11000002', '11000003', '11000004'].map(lidlPageOf)])
+  })
+
+  it('asks later only for what is new or has a price, and forgets what is gone', async () => {
+    await shops()
+    await refreshShopProducts(TODAY)
+    const pictures = join(folder, 'shop-pictures')
+    expect(existsSync(join(pictures, 'biedronka-3.webp'))).toBe(true)
+    const site = await shops({
+      [biedronkaPart('owoce')]: biedronkaTiles({ id: '4', name: 'Kiwi', pack: '1szt.' }),
+      [biedronkaPageOf('4')]: biedronkaPage('Biedronka'),
+      [biedronkaPhoto('4')]: await drawn(),
+      [biedronkaPart('nabial')]: biedronkaTiles({ id: '2', name: 'Mleczna Dolina Mleko 3,2% 1 l', pack: '1l' }),
+      [LIDL_MAP]: lidlMap('11000001', '11000002')
+    })
+    expect(await refreshShopProducts('2026-12-28')).toEqual({ products: 5, read: 3, pictures: 1, missed: [] })
+    expect(site.asked.filter((url) => url.endsWith('.html'))).toEqual([biedronkaPageOf('4')])
+    expect(shopProducts().byKey.get('biedronka-2')).toMatchObject({ name: 'Mleko 3,2% 1 l', brand: 'Mleczna Dolina', amount: 1000, readOn: TODAY })
+    expect(shopProducts().byKey.get('lidl-11000001')).toMatchObject({ readOn: '2026-12-28' })
+    expect(shopProducts().byKey.has('biedronka-3')).toBe(false)
+    expect(existsSync(join(pictures, 'biedronka-3.webp'))).toBe(false)
+    expect(existsSync(join(pictures, 'biedronka-4.webp'))).toBe(true)
+  })
+
+  it('goes on from where it was stopped, and leaves a shop that does not answer as it was', async () => {
+    const down = Object.fromEntries(['1', '2', '3'].map((id) => [biedronkaPageOf(id), () => new Response('', { status: 500 })]))
+    await shops(down)
+    // Two of the five do not come, but not five in a row.
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 2, missed: [] })
+    writeShopProducts({ ...shopProducts(), asOf: '2026-12-14' })
+    const site = await shops({ [BIEDRONKA_MAP]: () => new Response('', { status: 500 }) })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 2, read: 2, missed: ['Biedronka'] })
+    expect(shopProducts().asOf).toBe('2026-12-14')
+    // Read today already.
+    expect(site.asked).not.toContain(lidlPageOf('11000001'))
+  })
+
+  it('does not believe a list that has far less than before', async () => {
+    await shops()
+    await refreshShopProducts(TODAY)
+    await shops({ [biedronkaPart('nabial')]: '<html>', [biedronkaPart('owoce')]: '<html>' })
+    expect(await refreshShopProducts('2026-12-28')).toMatchObject({ products: 5, missed: ['Biedronka'] })
+  })
+})
+
+describe('the products', () => {
+  const milk = shopProduct({ chain: 'Biedronka', id: '0000000001', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', per100: { kcal: 60, proteinG: 3, fatG: 3.2, carbsG: 4.7, fiberG: null, sugarsG: 4.7, satFatG: 2, saltG: 0.1 } })
+  const butter = shopProduct({ id: '11000001', name: 'Masło ekstra', brand: 'PILOS', category: 'dairy_eggs', aisle: 'dairy', barcode: '5900000000015', priceGr: 499, picture: null })
+  const load = (...products: (typeof milk)[]) => writeShopProducts({ asOf: TODAY, busyUntil: null, products })
+
+  it('are the same for everybody with a session, and are sent again only when they have changed', async () => {
+    expect((await as(null).get('/api/v1/shop-products')).status).toBe(401)
+    const person = await createPerson()
+    expect(await (await as(person).get('/api/v1/shop-products')).json()).toEqual({ items: [], asOf: null })
+
+    load(milk, butter)
+    const answer = await as(person).get('/api/v1/shop-products')
+    const { items, asOf } = (await answer.json()) as ShopProductList
+    expect(asOf).toBe(TODAY)
+    expect(items).toEqual([
+      { id: 'biedronka-0000000001', chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, priceGr: null, readOn: '2026-12-20', hasPicture: true, foodId: shopFoodId(milk.id), liquid: true, per100: milk.per100 },
+      // Its values and its size come from the copy of Open Food Facts, by the barcode.
+      { id: 'lidl-11000001', chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, priceGr: 499, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 } }
+    ])
+    const same = { 'If-None-Match': answer.headers.get('ETag')! }
+    expect((await as(person).get('/api/v1/shop-products', same)).status).toBe(304)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    load(milk)
+    expect((await as(person).get('/api/v1/shop-products', same)).status).toBe(200)
+  })
+
+  it('show their photographs', async () => {
+    const person = await createPerson()
+    load(milk, butter)
+    writePicture(milk, Buffer.from('webp'))
+    const picture = await as(person).get('/api/v1/shop-products/biedronka-0000000001/picture')
+    expect([picture.status, picture.headers.get('Content-Type'), await picture.text()]).toEqual([200, 'image/webp', 'webp'])
+    expect((await as(null).get('/api/v1/shop-products/biedronka-0000000001/picture')).status).toBe(401)
+    for (const id of ['lidl-11000001', 'lidl-99']) expect((await as(person).get(`/api/v1/shop-products/${id}/picture`)).status).toBe(404)
+    expect((await as(person).get(`/api/v1/shop-products/${encodeURIComponent('../shop-products')}/picture`)).status).toBe(422)
+  })
+
+  it('lend their prices to the shopping list of a person who goes to that chain', async () => {
+    replaceShopCatalog(SHOPS)
+    try {
+      const person = await createPerson()
+      load(milk, butter, { ...butter, id: '11000002', readOn: '2026-05-01' })
+      const prices = async () => ((await (await as(person).get(`/api/v1/prices?date=${TODAY}`)).json()) as { items: Price[] }).items.filter(({ source }) => source === 'site')
+      expect(await prices()).toEqual([])
+      await as(person).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })
+      expect(await prices()).toEqual([{ id: 'site:lidl-11000001', chain: 'Lidl', name: 'Masło ekstra (PILOS)', foodId: null, priceGr: 499, amount: null, unit: null, loose: false, source: 'site', seenOn: '2026-12-20', shopId: null }])
+    } finally {
+      replaceShopCatalog(null)
+    }
+  })
+
+  it('with values are food everybody finds, loaded again without a second row, and are what an offer of that name is about', async () => {
+    const seed = (...products: (typeof milk)[]) => {
+      load(...products)
+      return db.transaction((tx) => seedShopFoods(tx))
+    }
+    expect(await db.transaction((tx) => seedShopFoods(tx))).toBe(0)
+    // Those of Lidl are found by their barcodes instead.
+    expect(await seed(milk, butter)).toBe(1)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(await seed({ ...milk, per100: { ...milk.per100!, kcal: 61 } })).toBe(1)
+    const person = await createPerson()
+    const found = (await (await as(person).get(`/api/v1/foods?q=${encodeURIComponent('mleko testowe')}`)).json()) as { items: Food[] }
+    expect(found.items[0]).toMatchObject({ id: shopFoodId(milk.id), brand: 'Mleczna Dolina', kcal: 61, source: 'custom', custom: false })
+
+    replaceLeafletSites(leafletSites({}))
+    const offer = { chain: 'Biedronka', product: 'mleko', category: 'dairy_eggs', amount: 1000, unit: 'ml', priceGr: 299, regularPriceGr: null, condition: null, validFrom: '2026-12-20', validTo: '2026-12-23' }
+    const [same, other] = [newId(), newId()]
+    await as(person).put('/api/v1/offers', { items: [{ id: same, offer: { ...offer, name: 'Mleko testowe Mleczna Dolina, 1 l' } }, { id: other, offer: { ...offer, name: 'Mleko bez laktozy Mleczna Dolina, 1 l' } }] })
+    await db.insert(leafletSettings).values({ userId: person.id, on: true, everyDays: 2, chains: ['Biedronka'] })
+    await loadSites(person.id, ['Biedronka'], TODAY, () => new Date('2026-12-21T10:00:00Z'))
+    const { items } = (await (await as(person).get(`/api/v1/offers?date=${TODAY}`)).json()) as { items: Offer[] }
+    expect(items.find(({ id }) => id === same)?.matched).toMatchObject({ foodId: shopFoodId(milk.id), by: 'chain', per100: { kcal: 61 } })
+    expect(items.find(({ id }) => id === other)?.matched).toBeNull()
+  })
+})

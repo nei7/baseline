@@ -1,0 +1,48 @@
+/** What the shops of a chain sell, on offer or not, as their own sites have it. The same for everybody on a server. */
+import { z } from 'zod'
+import { FOOD_CATEGORIES } from '../domain/nutrition'
+import { OFFER_UNITS } from '../domain/offers'
+import { AISLES } from '../domain/shopping'
+import { IdSchema, LocalDateSchema, orNull } from './common'
+import { MacrosSchema } from './nutrition'
+
+export const ShopProductSchema = z
+  .object({
+    /** "biedronka-0000017529": GET /shop-products/{id}/picture. */
+    id: z.string(),
+    chain: z.string(),
+    /** Without the brand. */
+    name: z.string(),
+    brand: z.string().nullable(),
+    /** Its page on the site of the chain. */
+    url: z.string(),
+    category: z.enum(FOOD_CATEGORIES).nullable(),
+    aisle: z.enum(AISLES),
+    /** What the price is for or, without a price, how much is in a pack: 1 kg is 1000 g. */
+    amount: z.number().nullable(),
+    unit: z.enum(OFFER_UNITS).nullable(),
+    /** Sold by weight: a pack has about that much, or the price is for that much. */
+    loose: z.boolean(),
+    /** In grosze, outside an offer. null where the site does not say, as that of Biedronka never does. */
+    priceGr: z.number().int().nullable(),
+    /** The day its page was read, which is the day of the price. */
+    readOn: LocalDateSchema,
+    hasPicture: z.boolean(),
+    /** The food in the app that is this product. */
+    foodId: IdSchema.nullable(),
+    /** A drink: its values are for 100 ml, and so are the conditions of the claims (domain/claims.ts). */
+    liquid: z.boolean(),
+    /** From the page of the product or, by its barcode, from the copy of Open Food Facts. null when neither says. */
+    per100: orNull(MacrosSchema)
+  })
+  .meta({ id: 'ShopProduct' })
+export type ShopProduct = z.infer<typeof ShopProductSchema>
+
+export const ShopProductListSchema = z
+  .object({
+    items: z.array(ShopProductSchema),
+    /** The day the sites were last looked through; null while this server has no products, or not all of them. */
+    asOf: LocalDateSchema.nullable()
+  })
+  .meta({ id: 'ShopProductList' })
+export type ShopProductList = z.infer<typeof ShopProductListSchema>

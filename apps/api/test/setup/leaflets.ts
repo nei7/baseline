@@ -2,6 +2,7 @@
  * Stand-ins for the sites of the chains, in the shape they had on 2026-12-20, for the API tests
  * and the end-to-end server. The leaflets are made up.
  */
+import { gzipSync } from 'node:zlib'
 
 /** The smallest PNG there is. What is "printed" on it, the stand-in for the model knows. */
 export const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -99,7 +100,31 @@ export const lidlProduct = (id: string, title: string, { brand = '', category = 
 }
 export const lidlPage = (...products: object[]) => products.map((product) => `<div data-grid-data="${quoted(JSON.stringify(product))}"></div>`).join('')
 
+/** The map of its site: what the shops sell, and one thing that is only sent home. */
+export const LIDL_MAP = 'https://www.lidl.pl/p/export/PL/pl/product_sitemap.xml.gz'
+export const lidlMap = (...ids: string[]) => gzipSync(`<urlset>${[...ids.map((id) => `x/p${id}`), 'wiertarka/p100014881', 'mila-s-world-karma/p11000099'].map((path) => `<url>\n<loc>https://www.lidl.pl/p/${path}</loc>\n</url>`).join('')}</urlset>`)
+export const lidlPageOf = (id: string) => `https://www.lidl.pl/p/x/p${id}`
+/** The page of one product: the brand and the photograph are only in the part for search engines. */
+export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: string[] = []) => {
+  const { image, brand, ...rest } = { brand: undefined, ...product }
+  const linked = { '@type': 'Product', name: product.keyfacts.title, brand: brand ?? { '@type': 'Brand', name: "'" }, gtin13: eans.filter((code) => code.length === 13), image }
+  return `<script type="application/ld+json">${JSON.stringify(linked)}</script><script type="application/json" data-ssr="true" id="__NUXT_DATA__">${flat({ data: { ...rest, eans } })}</script>`
+}
+
+export const BIEDRONKA_MAP = 'https://zakupy.biedronka.pl/sitemap.xml'
+export const biedronkaMap = (...parts: string[]) => `<urlset>${parts.map((part) => `<url><loc>https://zakupy.biedronka.pl/${part}/</loc></url>`).join('')}<url><loc>https://zakupy.biedronka.pl/x-1.html</loc></url></urlset>`
+export const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa']
 export const biedronkaPart = (part: string) => `https://zakupy.biedronka.pl/${part}/`
-export const biedronkaTiles = (...products: { id: string, name: string }[]) =>
-  products.map(({ id, name }) => `<div class="product-tile" data-itemid="${id}"><a href="/x-${id}.html"></a><img class="tile-image__img" src="/dw/${id}.jpg?sw=370&amp;sm=fit"><div class="product-tile__name" itemprop="name">\n${quoted(name)}\n</div></div>`).join('')
+export const biedronkaTiles = (...products: { id: string, name: string, pack?: string }[]) =>
+  products
+    .map(
+      ({ id, name, pack = '' }) =>
+        `<div class="product-tile" data-itemid="${id}"><a href="/x-${id}.html"></a><img class="tile-image__img" src="/dw/${id}.jpg?sw=370&amp;sm=fit"><div class="product-tile__name" itemprop="name">\n${quoted(name)}\n</div><div class="packaging-details">${pack}</div></div>`
+    )
+    .join('')
 export const biedronkaPhoto = (id: string) => `https://zakupy.biedronka.pl/dw/${id}.jpg?sw=370&sm=fit`
+export const biedronkaPageOf = (id: string) => `https://zakupy.biedronka.pl/x-${id}.html`
+/** The table of values as the shop prints it: what for in the head, and a row for each. */
+export const biedronkaTable = (rows: [string, string][], per: string | null = 'W 100 g') =>
+  `<table class="product-description__table">${per ? `<thead><tr><th></th><th>${per}</th></tr></thead>` : ''}<tbody>${rows.map(([name, value]) => `<tr> <td>${name}</td> <td>${value}</td> </tr>`).join('')}</tbody></table>`
+export const biedronkaPage = (brand: string, table = '') => `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', brand: { name: brand } })}</script>${table}`

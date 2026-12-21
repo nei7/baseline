@@ -100,6 +100,25 @@ describe('priceFinder', () => {
     expect(find('Masło', 'Biedronka')).toMatchObject({ kind: 'regular', price: { priceGr: 729, source: 'paid' } })
   })
 
+  it('takes a price under just this name before a newer one of something like it', () => {
+    const find = priceFinder(
+      [],
+      [
+        price({ chain: 'Lidl', name: 'Masło klarowane', priceGr: 1299, seenOn: '2026-12-19' }),
+        price({ chain: 'Lidl', name: 'Masło ekstra (Pilos)', priceGr: 499, seenOn: '2026-12-10', source: 'site' }),
+        price({ chain: 'Lidl', name: 'Masło ekstra', priceGr: 899, seenOn: '2026-12-18' })
+      ],
+      today
+    )
+    expect(find('masło ekstra (pilos)', 'Lidl')).toMatchObject({ price: { priceGr: 499 } })
+  })
+
+  it('takes on the same day what the person paid before the site, and the site before a leaflet', () => {
+    const of = (...sources: PriceEntry['source'][]) => priceFinder([], sources.map((source, index) => price({ chain: 'Lidl', name: 'masło', priceGr: 100 + index, source })), today)('Masło', 'Lidl')
+    expect(of('open_prices', 'leaflet', 'site', 'paid')).toMatchObject({ price: { source: 'paid' } })
+    expect(of('open_prices', 'leaflet', 'site')).toMatchObject({ price: { source: 'site' } })
+  })
+
   it('finds a chain whatever its letters, and nothing for tap water or another chain', () => {
     const find = priceFinder([offer({ chain: 'Lidl', product: 'woda', priceGr: 99 })], [], today)
     expect(find('Woda', 'LIDL')).toMatchObject({ kind: 'offer' })

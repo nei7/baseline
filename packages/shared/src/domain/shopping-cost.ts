@@ -1,8 +1,8 @@
 /**
  * What a shopping list or a recipe costs in the shops a person goes to: from the offers that
  * hold, and otherwise from the last price known in that chain, which is one the person typed in,
- * the price before an offer, or one of Open Prices. Pure functions, web only for now, like
- * offers.ts: there is no version in Dart yet.
+ * one from the site of the chain, the price before an offer, or one of Open Prices. Pure
+ * functions, web only for now, like offers.ts: there is no version in Dart yet.
  *
  * Nothing here is exact. A pack is bought whole, a loose thing is weighed, and a price may be
  * months old: a screen says "about" and where each price comes from.
@@ -14,8 +14,8 @@ import { TAP_WATER } from './shopping'
 import { kitchenName } from './recipes'
 import { normaliseText } from './text'
 
-/** Where a price comes from: an offer that holds, the person, the price before an offer in a leaflet, Open Prices. */
-export const PRICE_SOURCES = ['paid', 'leaflet', 'open_prices'] as const
+/** Where a price outside an offer comes from: the person, the site of the chain, the price before an offer in a leaflet, Open Prices. */
+export const PRICE_SOURCES = ['paid', 'site', 'leaflet', 'open_prices'] as const
 export type PriceSource = (typeof PRICE_SOURCES)[number]
 
 /** A price known outside an offer. */
@@ -98,12 +98,13 @@ export function shareCost(need: Need, priced: Priced): number | null {
 
 // ---- where a price comes from -----------------------------------------------------------------
 
-const RANK: Record<PriceSource, number> = { paid: 0, leaflet: 1, open_prices: 2 }
+const RANK: Record<PriceSource, number> = { paid: 0, site: 1, leaflet: 2, open_prices: 3 }
 
 /**
  * Looks up the price of a thing in a chain. An offer that holds on the day comes first, the
- * cheapest of them. Otherwise the newest price known in the chain; on the same day one the person
- * paid, then the price before an offer, then Open Prices, of the person's own shop first.
+ * cheapest of them. Otherwise a price known in the chain: one under just this name before those of
+ * things like it, then the newest; on the same day one the person paid, then the site of the
+ * chain, then the price before an offer, then Open Prices, of the person's own shop first.
  */
 export function priceFinder(offers: readonly OfferForPrice[], prices: readonly PriceEntry[], date: LocalDate, myShops: ReadonlySet<string> = new Set()): (name: string, chain: string) => FoundPrice | null {
   const chainKey = (chain: string) => normaliseText(chain)
@@ -126,7 +127,8 @@ export function priceFinder(offers: readonly OfferForPrice[], prices: readonly P
     const key = chainKey(chain)
     const offer = offersIn.get(key)?.(wanted)[0]
     if (offer) return { kind: 'offer', chain, offer }
-    const price = pricesIn.get(key)?.(wanted).sort(newest)[0]
+    const other = (entry: PriceEntry) => (normaliseText(entry.name) === normaliseText(name) ? 0 : 1)
+    const price = pricesIn.get(key)?.(wanted).sort((a, b) => other(a) - other(b) || newest(a, b))[0]
     return price ? { kind: 'regular', chain, price, inMyShop: mine(price) === 0 } : null
   }
 }

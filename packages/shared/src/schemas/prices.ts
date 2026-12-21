@@ -1,4 +1,4 @@
-/** Prices outside offers: those the person typed in, the prices before an offer in their leaflets, and Open Prices. */
+/** Prices outside offers: those the person typed in, those on the site of a chain, the prices before an offer in their leaflets, and Open Prices. */
 import { z } from 'zod'
 import { OFFER_UNITS } from '../domain/offers'
 import { PRICE_SOURCES } from '../domain/shopping-cost'
@@ -32,7 +32,7 @@ export const PriceSchema = z
     ...priceFields,
     foodId: IdSchema.nullable(),
     source: z.enum(PRICE_SOURCES),
-    /** The day it was paid, the first day of the offer it stood next to, or the day of Open Prices. */
+    /** The day it was paid, the day the site was read, the first day of the offer it stood next to, or the day of Open Prices. */
     seenOn: LocalDateSchema,
     /** The shop of OpenStreetMap, for Open Prices: "node/123". */
     shopId: z.string().nullable()

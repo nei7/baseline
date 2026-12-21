@@ -14,7 +14,7 @@ import { type ProductRow, amountOf, productOf, productsAsOf, similarProducts } f
 export type FoodRow = typeof foods.$inferSelect
 
 /** A drink is counted per 100 ml: the offer is in millilitres, the pack says so, or it is a drink. */
-const isLiquid = (unit: OfferUnit | null, quantity: string | null, category: string | null): boolean => unit === 'ml' || amountOf(quantity)?.unit === 'ml' || category === 'beverages'
+export const isLiquid = (unit: OfferUnit | null, quantity: string | null, category: string | null): boolean => unit === 'ml' || amountOf(quantity)?.unit === 'ml' || category === 'beverages'
 
 export function factsOfRow([barcode, name, brand, quantity, kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG, picture]: ProductRow, foodId: string | null, unit: OfferUnit | null): ProductFacts {
   return { barcode, foodId, name, brand, quantity, hasPicture: picture !== null, liquid: isLiquid(unit, quantity, null), per100: { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG } }

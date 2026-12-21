@@ -4,7 +4,7 @@
  * marked as not checked by anybody. Off until it is switched on, because it costs. What the site
  * of a chain itself has on offer is saved the same way, without the model.
  */
-import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, localDateAt } from '@baseline/shared'
+import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { hasClaude } from '../assistant/claude'
@@ -17,9 +17,10 @@ import { ApiError } from '../http/errors'
 import { SHOP_SOURCE } from '../nutrition/shop-foods'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
 import { type ToMatch, chainProductsOf, matchOffers, waitingOffers } from '../offers/link'
+import { readPicture, shopProducts } from '../products/file'
 import { cut } from './picture'
-import { type SavedOffer, sameNamed, sameOffer } from './site'
-import { type ChainProduct, type Leaflet, type SiteOffer, catalogOf, fetchPage, fetchPhoto, hasCatalog, leafletsOf, siteOffersOf } from './sources'
+import { type SavedOffer, sameOffer } from './site'
+import { type ChainProduct, type Leaflet, type SiteOffer, fetchPage, fetchPhoto, leafletsOf, siteOffersOf } from './sources'
 
 const EVERY_DAYS = 2
 
@@ -172,7 +173,7 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
 
 const offersOf = (userId: string, chain: LeafletChain, today: LocalDate): Promise<SavedOffer[]> =>
   db
-    .select({ id: offers.id, name: offers.name, priceGr: offers.priceGr, validFrom: offers.validFrom, validTo: offers.validTo, removed: sql<boolean>`${isNotNull(offers.deletedAt)}`, hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
+    .select({ id: offers.id, name: offers.name, priceGr: offers.priceGr, amount: offers.amount, unit: offers.unit, validFrom: offers.validFrom, validTo: offers.validTo, removed: sql<boolean>`${isNotNull(offers.deletedAt)}`, hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
     .from(offers)
     .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
     .where(and(eq(offers.userId, userId), eq(offers.chain, chain), gte(offers.validTo, today)))
@@ -218,32 +219,30 @@ async function keepSite(userId: string, chain: LeafletChain, found: SiteOffer[],
   return true
 }
 
-/** Lends photographs from the shop of the chain to offers without a picture. The shop is asked only when there are such. */
-async function lendPhotos(userId: string, chain: LeafletChain, today: LocalDate, clock: () => Date): Promise<boolean> {
-  const bare = (await offersOf(userId, chain, today)).filter(({ removed, hasPicture }) => !removed && !hasPicture)
-  if (bare.length === 0) return true
-  const products = await catalogOf(chain)
-  const photo = photographer(chain)
-  for (const { id, name } of bare) {
-    const address = sameNamed(name, products)?.photo
-    if (!address) continue
-    if (!(await renew(userId, clock()))) return false
-    const webp = await photo(address)
-    if (webp) await db.insert(offerPictures).values({ offerId: id, userId, webp }).onConflictDoNothing()
+/** Lends photographs of the products of the chain's shop, where this server keeps them, to offers without a picture. Only under the same name and of the same size: a wrong picture is worse than none. */
+async function lendPhotos(userId: string, chain: LeafletChain, today: LocalDate): Promise<void> {
+  const pictured = shopProducts().products.filter((product) => product.chain === chain && product.picture !== null)
+  if (pictured.length === 0) return
+  const namesakes = namesakeFinder(pictured, ({ brand, name }) => `${brand ?? ''} ${name}`)
+  for (const offer of await offersOf(userId, chain, today)) {
+    if (offer.removed || offer.hasPicture) continue
+    const product = namesakes(offer.name).find((one) => sameSize(offer, one))
+    const webp = product && (await readPicture(product))
+    if (webp) await db.insert(offerPictures).values({ offerId: offer.id, userId, webp }).onConflictDoNothing()
   }
-  return true
 }
 
 /** Offers of Biedronka that carry the name of a product of its shop are about that product. What the person chose stays. */
 async function linkShopFoods(userId: string, today: LocalDate, now: Date): Promise<void> {
   const products = await db.select({ id: foods.id, name: sql<string>`concat_ws(' ', ${foods.brand}, ${foods.name})` }).from(foods).where(eq(foods.source, SHOP_SOURCE)).orderBy(asc(foods.id))
   if (products.length === 0) return
+  const namesakes = namesakeFinder(products, ({ name }) => name)
   const waiting = await db
     .select({ id: offers.id, name: offers.name })
     .from(offers)
     .where(and(eq(offers.userId, userId), eq(offers.chain, 'Biedronka'), isNull(offers.deletedAt), isNull(offers.productBy), gte(offers.validTo, today)))
   for (const { id, name } of waiting) {
-    const product = sameNamed(name, products)
+    const [product] = namesakes(name)
     if (product) await db.update(offers).set({ productFoodId: product.id, productBy: 'chain', productTriedAt: now }).where(and(eq(offers.id, id), eq(offers.userId, userId), isNull(offers.productBy)))
   }
 }
@@ -268,7 +267,7 @@ export async function loadSites(userId: string, chains: LeafletChain[], today: L
         if (!(await keepSite(userId, chain, offered, today, clock))) return null
       }
       if (chain === 'Biedronka') await linkShopFoods(userId, today, clock())
-      if (hasCatalog(chain) && !(await lendPhotos(userId, chain, today, clock))) return null
+      await lendPhotos(userId, chain, today)
     } catch (error) {
       found.missed.push(chain)
       warn(chain, error)

@@ -1004,7 +1004,7 @@
     "cheapest": "Najtaniej: {price} w {n} sklepie | Najtaniej: {price} w {n} sklepach | Najtaniej: {price} w {n} sklepach",
     "part": "{chain} {price} ({n} pozycja) | {chain} {price} ({n} pozycje) | {chain} {price} ({n} pozycji)",
     "missing": "{n} pozycja nie ma ceny w tych sklepach. Po zakupach możesz ją wpisać przy pozycji w koszyku. | {n} pozycje nie mają ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku. | {n} pozycji nie ma ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku.",
-    "sources": "Ceny pochodzą z promocji, Twoich wpisów, cen sprzed promocji w gazetkach i Open Prices. Mogą być nieaktualne.",
+    "sources": "Ceny pochodzą z promocji, Twoich wpisów, stron sieci, cen sprzed promocji w gazetkach i Open Prices. Mogą być nieaktualne.",
     "openPrices": "Open Prices: © autorzy Open Food Facts, licencja ODbL, stan na {date}.",
     "order": "Układ listy",
     "byAisle": "Według działów",
@@ -1013,6 +1013,7 @@
     "line": {
       "offer": "promocja do {date}",
       "paid": "Twoja cena z {date}",
+      "site": "cena ze strony sieci, {date}",
       "leaflet": "cena sprzed promocji, {date}",
       "open_prices": "Open Prices, {date}",
       "otherShop": "inny sklep tej sieci"

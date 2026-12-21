@@ -77,8 +77,12 @@
       "description": "Offers of shops: typed in, or read from the pages of a leaflet"
     },
     {
+      "name": "shop products",
+      "description": "What Biedronka and Lidl sell, on offer or not, from their own sites"
+    },
+    {
       "name": "prices",
-      "description": "Prices outside offers: those paid, those before an offer, and a copy of Open Prices"
+      "description": "Prices outside offers: those paid, those on the site of a chain, those before an offer, and a copy of Open Prices"
     },
     {
       "name": "planner",
@@ -6210,6 +6214,7 @@
             "type": "string",
             "enum": [
               "paid",
+              "site",
               "leaflet",
               "open_prices"
             ]
@@ -6301,6 +6306,169 @@
           "loose",
           "foodId",
           "paidOn"
+        ]
+      },
+      "ShopProductList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopProduct"
+            }
+          },
+          "asOf": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "items",
+          "asOf"
+        ]
+      },
+      "ShopProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vegetables",
+              "fruits",
+              "dairy_eggs",
+              "poultry",
+              "beef",
+              "pork",
+              "lamb_game",
+              "sausages",
+              "fish",
+              "legumes",
+              "nuts_seeds",
+              "grains",
+              "baked",
+              "fats_oils",
+              "sweets",
+              "snacks",
+              "beverages",
+              "soups_sauces",
+              "spices",
+              "meals",
+              null
+            ]
+          },
+          "aisle": {
+            "type": "string",
+            "enum": [
+              "produce",
+              "bakery",
+              "dairy",
+              "meat",
+              "fish",
+              "dry",
+              "canned",
+              "seasoning",
+              "sweets",
+              "drinks",
+              "frozen",
+              "other"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "g",
+              "ml",
+              "piece",
+              null
+            ]
+          },
+          "loose": {
+            "type": "boolean"
+          },
+          "priceGr": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "readOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "hasPicture": {
+            "type": "boolean"
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "liquid": {
+            "type": "boolean"
+          },
+          "per100": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Macros"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "chain",
+          "name",
+          "brand",
+          "url",
+          "category",
+          "aisle",
+          "amount",
+          "unit",
+          "loose",
+          "priceGr",
+          "readOn",
+          "hasPicture",
+          "foodId",
+          "liquid",
+          "per100"
         ]
       },
       "LeafletPage": {
@@ -15848,6 +16016,146 @@
           },
           "401": {
             "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shop-products": {
+      "get": {
+        "tags": [
+          "shop products"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listShopProducts",
+        "summary": "Food from the sites of Biedronka and Lidl, on offer or not; the same for everybody, and empty where nobody loaded it",
+        "responses": {
+          "200": {
+            "description": "All of them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopProductList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shop-products/{id}/picture": {
+      "get": {
+        "tags": [
+          "shop products"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getShopProductPicture",
+        "summary": "The photograph of a product, kept on this server",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z]+-\\d{1,20}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 480 pixels on a side",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such product, or it has no picture",
             "content": {
               "application/problem+json": {
                 "schema": {

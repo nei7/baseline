@@ -1,10 +1,12 @@
-/** Which products of the site of a chain are the ones its leaflet is about. Decided by names, and strictly: a wrong picture is worse than none. */
-import { type LocalDate, type OfferDraft, nameStems } from '@baseline/shared'
+/** Whether an offer on the site of a chain is the one that was read from its leaflet. */
+import { type LocalDate, type OfferDraft, type OfferUnit, nameStems } from '@baseline/shared'
 
 export interface SavedOffer {
   id: string
   name: string
   priceGr: number | null
+  amount: number | null
+  unit: OfferUnit | null
   validFrom: LocalDate
   validTo: LocalDate
   removed: boolean
@@ -20,20 +22,4 @@ export function sameOffer(a: Compared, b: Compared): boolean {
   if (a.priceGr === null || a.priceGr !== b.priceGr || a.validFrom > b.validTo || b.validFrom > a.validTo) return false
   const [fewer, more] = [nameStems(a.name), nameStems(b.name)].sort((x, y) => x.size - y.size) as [Set<string>, Set<string>]
   return fewer.size > 0 && (fewer.size > 1 || more.size === 1) && within(fewer, more)
-}
-
-/** How it is sold or cut, which changes nothing about how it looks. */
-const PACKING = nameStems('waga wagę plastry pakowany próżniowo paczkowane opak szt deserowa mega paka')
-const wordsOf = (name: string) => new Set([...nameStems(name)].filter((word) => !PACKING.has(word)))
-
-/** The product with just the words of the offer. */
-export function sameNamed<Product extends { name: string }>(name: string, products: Product[]): Product | null {
-  const words = wordsOf(name)
-  if (words.size === 0) return null
-  return (
-    products.find((product) => {
-      const own = wordsOf(product.name)
-      return own.size === words.size && within(own, words)
-    }) ?? null
-  )
 }

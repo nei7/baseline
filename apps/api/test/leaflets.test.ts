@@ -1,4 +1,7 @@
 /** Leaflets the server loads by itself, from stand-ins for the sites of the chains and for the Claude API. */
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
 import { type LeafletChain, type Leaflets, type Offer, newId } from '@baseline/shared'
 import { and, eq, isNotNull } from 'drizzle-orm'
@@ -10,16 +13,18 @@ import { db } from '../src/db/client'
 import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema'
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
-import { sameNamed, sameOffer } from '../src/leaflets/site'
+import { sameOffer } from '../src/leaflets/site'
 import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { chainProductsOf } from '../src/offers/link'
 import { replaceGenericFoods } from '../src/offers/products'
+import { useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
 import { foods, offers } from '../src/db/schema'
 import { type Person, as, createPerson, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
-import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, biedronkaPart, biedronkaPhoto, biedronkaTiles, dinoList, dinoPage, leafletSites, lidlPage, lidlPhoto, lidlProduct } from './setup/leaflets'
+import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, dinoList, dinoPage, leafletSites, lidlPage, lidlPhoto, lidlProduct } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
+import { shopProduct } from './setup/shop-products'
 
 const TODAY = '2026-12-20'
 const NOON = new Date('2026-12-20T11:00:00Z')
@@ -438,18 +443,28 @@ describe('a round', () => {
       expect(await saved()).toMatchObject([{ name: 'Masło ekstra Pilos', hasPicture: true }])
     })
 
-    it('Biedronka: photographs for offers without one, by the same name', async () => {
-      const site = leafletSites({
-        [biedronkaPart('nabial')]: biedronkaTiles({ id: '1', name: 'Mleczna Dolina Mleko bez laktozy 1 l' }, { id: '2', name: 'Mleczna Dolina Mleko 1 l' }),
-        [biedronkaPhoto('2')]: await drawn()
-      })
-      const parts = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'napoje-2', 'owoce', 'piekarnia', 'warzywa'].map(biedronkaPart)
-      replaceLeafletSites({ ...site, fetch: (async (input: string, init?: RequestInit) => (parts.includes(input) ? new Response('<html>') : site.fetch(input, init))) as typeof fetch })
-      const offer = { ...printed, chain: 'Biedronka', validFrom: '2026-12-20', validTo: '2026-12-23' }
-      await as(person).put('/api/v1/offers', { items: ['Mleko Mleczna Dolina, 1 l', 'Mleko łaciate'].map((name) => ({ id: newId(), offer: { ...offer, name } })) })
-      await switchOn(['Biedronka'])
-      await run()
-      expect(Object.fromEntries((await saved()).map(({ name, hasPicture }) => [name, hasPicture]))).toEqual({ 'Mleko Mleczna Dolina, 1 l': true, 'Mleko łaciate': false })
+    it('and photographs of the products this server keeps, for offers of the same name and size', async () => {
+      const folder = mkdtempSync(join(tmpdir(), 'shop-products-'))
+      useShopProductsIn(folder)
+      try {
+        const milk = { chain: 'Biedronka', brand: 'Mleczna Dolina', amount: 1000, unit: 'ml' } as const
+        const products = [shopProduct({ ...milk, id: '1', name: 'Mleko bez laktozy 1 l' }), shopProduct({ ...milk, id: '2', name: 'Mleko 1 l' }), shopProduct({ ...milk, id: '3', name: 'Kefir 1 l', picture: null })]
+        writeShopProducts({ asOf: '2026-12-20', busyUntil: null, products })
+        for (const product of products.slice(0, 2)) writePicture(product, await drawn())
+        const site = leafletSites({})
+        replaceLeafletSites(site)
+        const offer = { ...printed, chain: 'Biedronka', amount: 1000, unit: 'ml', validFrom: '2026-12-20', validTo: '2026-12-23' }
+        const sizes = { 'Mleko Mleczna Dolina, 1 l': 1000, 'Mleko łaciate': 1000, 'Kefir Mleczna Dolina': 1000, 'Mleko bez laktozy Mleczna Dolina': 500 }
+        await as(person).put('/api/v1/offers', { items: Object.entries(sizes).map(([name, amount]) => ({ id: newId(), offer: { ...offer, name, amount } })) })
+        await switchOn(['Biedronka'])
+        await run()
+        expect(Object.fromEntries((await saved()).map(({ name, hasPicture }) => [name, hasPicture]))).toEqual({ 'Mleko Mleczna Dolina, 1 l': true, 'Mleko łaciate': false, 'Kefir Mleczna Dolina': false, 'Mleko bez laktozy Mleczna Dolina': false })
+        // The shop itself is not asked for them.
+        expect(site.asked.filter((url) => url.includes('zakupy.biedronka.pl'))).toEqual([])
+      } finally {
+        useShopProductsIn(null)
+        rmSync(folder, { recursive: true, force: true })
+      }
     })
   })
 
@@ -671,15 +686,6 @@ describe('the same product under two names', () => {
     expect(sameOffer(butter, { ...butter, priceGr: 399 })).toBe(false)
     expect(sameOffer({ ...butter, priceGr: null }, { ...butter, priceGr: null })).toBe(false)
     expect(sameOffer(butter, { ...butter, validFrom: '2026-12-24', validTo: '2026-12-29' })).toBe(false)
-  })
-
-  it('lends a photograph only when no word is left over', () => {
-    const products = ['Kraina Wędlin Kiełbasa śląska z cheddarem 450 g', 'Banan', 'Kraina Wędlin Kiełbasa podwawelska kg'].map((name) => ({ name }))
-    const named = (name: string) => sameNamed(name, products)?.name ?? null
-    expect(named('Banany na wagę')).toBe('Banan')
-    expect(named('Kiełbasa Podwawelska Kraina Wędlin')).toBe('Kraina Wędlin Kiełbasa podwawelska kg')
-    expect(named('Kiełbasa śląska Kraina Wędlin')).toBeNull()
-    expect(named('10 szt.')).toBeNull()
   })
 })
 
