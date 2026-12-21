@@ -50,15 +50,25 @@ describe('the sites of the chains', () => {
 
   it('Biedronka: the groceries, with the pictures from its viewer', async () => {
     const url = 'https://www.biedronka.pl/pl/press,id,j49,title,codziennie-niskie-ceny-p-oferta-od-20-12'
+    const other = 'https://www.biedronka.pl/pl/press,id,j50,title,swiateczne-wypieki-oferta-od-18-12'
     const image = (name: string) => `https://images.biedronka.cloud/leaflet-prod/${name}.png`
     const viewer = 'd6eadabd-19c9-47b8-a1ba-9146c0029d13'
+    const [otherViewer, viewerApi] = ['00000000-0000-4000-8000-000000000050', (id: string) => `https://leaflet-api.prod.biedronka.cloud/api/leaflets/${id}?ctx=web`]
+    const pages = (...names: string[]) => JSON.stringify({ images_mobile: names.map((name, page) => ({ page, image: image(name) })) })
     expect(
       await listed('Biedronka', {
-        'https://www.biedronka.pl/pl/gazetki': `<a href="${url}#page=1"><a href="${url}"><a href="https://www.biedronka.pl/pl/press,id,j40,title,home-od-5-12">`,
-        [url]: `<script>window.galleryLeaflet.init("${viewer}");</script>`,
-        [`https://leaflet-api.prod.biedronka.cloud/api/leaflets/${viewer}?ctx=web`]: JSON.stringify({ images_mobile: ['FOOD_P01', 'GODZINY_OTWARCIA_21', 'FOOD_P02', 'T51C_NONFOOD'].map((name, page) => ({ page, image: image(name) })) })
+        'https://www.biedronka.pl/pl/gazetki': `<a href="${url}#page=1"><a href="${url}"><a href="https://www.biedronka.pl/pl/press,id,j40,title,home-od-5-12"><a href="${other}">`,
+        [url]: `<html><head><title>Codziennie niskie ceny P - oferta od 20.12 - Gazetka - Biedronka.pl</title></head><script>window.galleryLeaflet.init("${viewer}");</script>`,
+        // Cosmetics are not food, but Magnetic is a chocolate.
+        [viewerApi(viewer)]: pages('FOOD_P01', 'GODZINY_OTWARCIA_21', 'FOOD_P02', 'T51C_NONFOOD', 'T52_FOLDER_KOSMETYKI_ONLINE', 'T52_FOLDER_ONLINE_MAGNETIC'),
+        [other]: `<script>window.galleryLeaflet.init("${otherViewer}");</script>`,
+        [viewerApi(otherViewer)]: pages('WYPIEKI_1')
       })
-    ).toEqual([{ key: 'j49', title: 'Codziennie niskie ceny', url, validFrom: '2026-12-20', validTo: null, pages: [image('FOOD_P01'), image('FOOD_P02')] }])
+    ).toEqual([
+      { key: 'j49', title: 'Codziennie niskie ceny P - oferta od 20.12', url, validFrom: '2026-12-20', validTo: null, pages: [image('FOOD_P01'), image('FOOD_P02'), image('T52_FOLDER_ONLINE_MAGNETIC')] },
+      // Without a title, the words of its address.
+      { key: 'j50', title: 'Swiateczne wypieki oferta od 18 12', url: other, validFrom: '2026-12-18', validTo: null, pages: [image('WYPIEKI_1')] }
+    ])
   })
 
   it('Dino: without the pages with alcohol, and without what has ended or ends today', async () => {
