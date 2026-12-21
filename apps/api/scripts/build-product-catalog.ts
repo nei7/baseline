@@ -1,6 +1,6 @@
 /**
- * Builds data/products-pl.json, the products sold in Poland that Open Food Facts knows, from its
- * daily export (1.6 GB):
+ * Builds data/products-pl.json, the products sold in Poland that Open Food Facts knows, and
+ * data/product-ingredients-pl.json, what they are made of, from its daily export (1.6 GB):
  *
  *   https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
  *
@@ -8,24 +8,28 @@
  *
  * The export is meant for this: their search is not to be asked product by product, and it finds
  * few of the names that stand in leaflets. The data are © Open Food Facts contributors, under the
- * Open Database License (ODbL) 1.0. The file made here is a database derived from theirs and is
+ * Open Database License (ODbL) 1.0. The files made here are databases derived from theirs and are
  * under the same licence. The pictures are not in it, only where they are (CC BY-SA 3.0).
  *
  * What is kept: products marked as sold in Poland or with a Polish barcode (590), with a name and
  * the energy, protein, fat and carbohydrate of 100 g, for that is what the app shows of them. The
  * picture of the front is kept where there is one. On 2026-12-20 the copy without the barcodes
- * and with pictures only knew 65 of the 229 barcodes of food in a leaflet of Dino.
+ * and with pictures only knew 65 of the 229 barcodes of food in a leaflet of Dino. A list of
+ * ingredients is kept when at least half of it is in the table of ingredients of this app: those
+ * are the ones in Polish that somebody has typed in with care.
  *
- * The result is committed. The server reads it into memory when somebody looks at an offer
- * (src/nutrition/product-catalog.ts).
+ * The result is committed. The server reads it into memory when somebody looks at an offer or at
+ * the products of the shops (src/nutrition/product-catalog.ts).
  */
 import { createReadStream, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createGunzip } from 'node:zlib'
 import { barcodeOf } from '@baseline/shared'
+import { knownAs } from '../src/nutrition/composition'
+import { readIngredients } from '../src/nutrition/ingredient-list'
 import { toProduct } from '../src/nutrition/open-food-facts'
-import { type ProductFile, type ProductRow, pictureAddress } from '../src/nutrition/product-catalog'
+import { type IngredientListFile, type ProductFile, type ProductRow, pictureAddress } from '../src/nutrition/product-catalog'
 
 const [given] = process.argv.slice(2)
 if (!given) {
@@ -34,10 +38,22 @@ if (!given) {
 }
 const path = resolve(process.env.INIT_CWD ?? '.', given)
 
-const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'countries_tags', 'image_url', 'last_modified_datetime', 'energy-kcal_100g', 'energy-kj_100g', 'proteins_100g', 'fat_100g', 'carbohydrates_100g', 'fiber_100g', 'sugars_100g', 'saturated-fat_100g', 'salt_100g'] as const
+const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'countries_tags', 'image_url', 'last_modified_datetime', 'ingredients_text', 'energy-kcal_100g', 'energy-kj_100g', 'proteins_100g', 'fat_100g', 'carbohydrates_100g', 'fiber_100g', 'sugars_100g', 'saturated-fat_100g', 'salt_100g'] as const
 type Column = (typeof COLUMNS)[number]
 
+/** Longer than this it is a page of a shop, not a list. */
+const LONGEST_LIST = 1500
+
+/** Allergens stand between underscores there. null for a list that is not in Polish, or was not read well. */
+function listIn(text: string): string | null {
+  const list = text.replaceAll('_', '').replaceAll('&quot;', '"').replace(/\s+/g, ' ').trim().slice(0, LONGEST_LIST)
+  const things = readIngredients(list).filter(({ additive }) => !additive)
+  const known = things.filter(({ name, parts }) => knownAs(name) !== null || parts.some((part) => knownAs(part.name) !== null))
+  return things.length > 0 && known.length * 2 >= things.length ? list : null
+}
+
 const rows = new Map<string, ProductRow>()
+const lists = new Map<string, string>()
 /** noPicture are kept, without one. */
 const left = { noBarcode: 0, noName: 0, noValues: 0, noPicture: 0 }
 let places: Record<Column, number> | null = null
@@ -77,14 +93,22 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
     continue
   }
   const quantity = cell('quantity').replace(/\s+/g, ' ').trim()
+  const list = listIn(cell('ingredients_text'))
+  if (list) lists.set(barcode, list)
+  else lists.delete(barcode)
   rows.set(barcode, [barcode, product.name, product.brand, quantity === '' || quantity.length > 24 ? null : quantity, kcal, proteinG, fatG, carbsG, product.fiberG, product.sugarsG, product.satFatG, product.saltG, picture])
 }
 
 const file: Omit<ProductFile, 'products'> = {
   meta: { source: 'Open Food Facts', attribution: '© Open Food Facts contributors', license: 'ODbL-1.0', url: 'https://world.openfoodfacts.org/terms-of-use', asOf: newest.slice(0, 10) }
 }
-const out = resolve(import.meta.dirname, '../data/products-pl.json')
-// A product on a line and in order, so that a later version of the file can be compared with this one.
-const lines = [...rows.values()].sort((a, b) => a[0].localeCompare(b[0])).map((row) => JSON.stringify(row))
-writeFileSync(out, `${JSON.stringify(file).slice(0, -1)},"products":[\n${lines.join(',\n')}\n]}\n`)
-console.log(`${rows.size} products as of ${file.meta.asOf}, ${(statSync(out).size / 1_000_000).toFixed(1)} MB; left out: ${JSON.stringify(left)}`)
+
+/** A product on a line and in order, so that a later version of the file can be compared with this one. */
+function write(name: string, head: string, items: Iterable<ProductRow | IngredientListFile['lists'][number]>): string {
+  const out = resolve(import.meta.dirname, '../data', name)
+  const lines = [...items].sort((a, b) => a[0].localeCompare(b[0])).map((item) => JSON.stringify(item))
+  writeFileSync(out, `${JSON.stringify(file).slice(0, -1)},"${head}":[\n${lines.join(',\n')}\n]}\n`)
+  return `${(statSync(out).size / 1_000_000).toFixed(1)} MB`
+}
+console.log(`${rows.size} products as of ${file.meta.asOf}, ${write('products-pl.json', 'products', rows.values())}; left out: ${JSON.stringify(left)}`)
+console.log(`${lists.size} lists of ingredients, ${write('product-ingredients-pl.json', 'lists', lists)}`)

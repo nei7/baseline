@@ -1,12 +1,14 @@
 /**
- * Products sold in Poland, from Open Food Facts: data/products-pl.json, made by
- * scripts/build-product-catalog.ts. Like the shops it has no table, and is read into memory when
- * the first person looks at an offer. It answers one question: which products may an offer be
- * about. Names are all there is to go by, so the answer is a few candidates, never the product.
+ * Products sold in Poland, from Open Food Facts: data/products-pl.json and, for about a fifth of
+ * them, their ingredients in data/product-ingredients-pl.json, both made by
+ * scripts/build-product-catalog.ts. Like the shops they have no table, and are read into memory
+ * when somebody first looks at an offer. They answer which products an offer may be about: names
+ * are all there is to go by, so the answer is a few candidates, never the product. And which one a
+ * product of a shop surely is, by its barcode or by all the words of its name.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { type LocalDate, type OfferUnit, nameStems } from '@baseline/shared'
+import { type LocalDate, type OfferUnit, nameKey, nameStems } from '@baseline/shared'
 
 /** barcode, name, brand, quantity as printed, then per 100 g: kcal, protein, fat, carbohydrate, fibre, sugars, saturated fat, salt; and the name of the picture of the front, where there is one. */
 export type ProductRow = [barcode: string, name: string, brand: string | null, quantity: string | null, kcal: number, proteinG: number, fatG: number, carbsG: number, fiberG: number | null, sugarsG: number | null, satFatG: number | null, saltG: number | null, picture: string | null]
@@ -16,10 +18,19 @@ export interface ProductFile {
   products: ProductRow[]
 }
 
+export interface IngredientListFile {
+  meta: ProductFile['meta']
+  /** barcode, and the list as printed on the pack. */
+  lists: [barcode: string, list: string][]
+}
+
 interface Catalog {
   asOf: LocalDate
   rows: ProductRow[]
   byBarcode: Map<string, ProductRow>
+  /** Products with the same words in their name and brand. */
+  byName: Map<string, ProductRow[]>
+  lists: Map<string, string>
   /** The rows every word stands in. */
   holders: Map<string, number[]>
   /** How much the words of a row weigh together. */
@@ -36,10 +47,13 @@ export function pictureAddress(barcode: string, picture: string, size: 200 | 400
 
 const wordsOf = (name: string, brand: string | null): Set<string> => nameStems(`${brand ?? ''} ${name}`)
 
+const SIZE = /\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:kg|g|ml|l|szt)(?![\p{L}])\.?/giu
+const keyOf = (name: string, brand: string | null) => nameKey(`${brand ?? ''} ${name.replace(SIZE, ' ')}`)
+
 /** A word that few products have says more than one that many have. */
 const weightOf = (holders: number, all: number) => Math.log(1 + all / (1 + holders))
 
-function read({ meta, products: rows }: ProductFile): Catalog {
+function read({ meta, products: rows }: ProductFile, { lists }: Pick<IngredientListFile, 'lists'>): Catalog {
   const holders = new Map<string, number[]>()
   rows.forEach(([, name, brand], at) => {
     for (const word of wordsOf(name, brand)) {
@@ -50,18 +64,27 @@ function read({ meta, products: rows }: ProductFile): Catalog {
   })
   const weights = new Float32Array(rows.length)
   for (const list of holders.values()) for (const at of list) weights[at]! += weightOf(list.length, rows.length)
-  return { asOf: meta.asOf, rows, byBarcode: new Map(rows.map((row) => [row[0], row])), holders, weights }
+  const byName = new Map<string, ProductRow[]>()
+  for (const row of rows) {
+    const key = keyOf(row[1], row[2])
+    if (key !== null) byName.set(key, [...(byName.get(key) ?? []), row])
+  }
+  return { asOf: meta.asOf, rows, byBarcode: new Map(rows.map((row) => [row[0], row])), byName, lists: new Map(lists), holders, weights }
 }
 
 let loaded: Catalog | null = null
-const catalog = (): Catalog => (loaded ??= read(JSON.parse(readFileSync(resolve(import.meta.dirname, '../../data/products-pl.json'), 'utf8')) as ProductFile))
+const fileOf = (name: string): unknown => JSON.parse(readFileSync(resolve(import.meta.dirname, '../../data', name), 'utf8'))
+const catalog = (): Catalog => (loaded ??= read(fileOf('products-pl.json') as ProductFile, fileOf('product-ingredients-pl.json') as IngredientListFile))
 
 /** Tests look in a small file of their own. null: back to the real one. */
-export function replaceProductCatalog(file: ProductFile | null): void {
-  loaded = file && read(file)
+export function replaceProductCatalog(file: (ProductFile & Partial<Pick<IngredientListFile, 'lists'>>) | null): void {
+  loaded = file && read(file, { lists: file.lists ?? [] })
 }
 
 export const productOf = (barcode: string): ProductRow | undefined => catalog().byBarcode.get(barcode)
+export const ingredientsOf = (barcode: string): string | null => catalog().lists.get(barcode) ?? null
+/** Everything of which both the values and the ingredients are known. It is the same map until the catalogue is replaced. */
+export const listedProducts = (): Map<string, string> => catalog().lists
 export const productsAsOf = (): LocalDate => catalog().asOf
 
 /** "4 x 125 g" is 500 g, "0,5 l" is 500 ml. */
@@ -71,6 +94,19 @@ export function amountOf(quantity: string | null): { amount: number, unit: 'g' |
   const [, packs, number, unit] = found
   const [times, base] = ({ kg: [1000, 'g'], g: [1, 'g'], ml: [1, 'ml'], cl: [10, 'ml'], l: [1000, 'ml'] } as const)[unit!.toLowerCase() as 'kg' | 'g' | 'ml' | 'cl' | 'l']
   return { amount: Number(packs ?? 1) * Number(number!.replace(',', '.')) * times, unit: base }
+}
+
+/**
+ * The products that have just the words of this one in their name and brand, and are of the same
+ * size where both say it. Tried on 2026-12-21 on products of Biedronka whose page has the values:
+ * for 85 in 100 the values were the same, and the rest were older recipes or slips of a pen.
+ */
+export function sameProducts({ name, brand, amount, unit }: { name: string, brand: string | null, amount: number | null, unit: OfferUnit | null }): ProductRow[] {
+  const key = keyOf(name, brand)
+  return (key === null ? [] : (catalog().byName.get(key) ?? [])).filter(([, , , quantity]) => {
+    const size = amountOf(quantity)
+    return size === null || amount === null || (size.amount === amount && size.unit === unit)
+  })
 }
 
 export interface Wanted {
@@ -96,6 +132,14 @@ const ALIKE_UNNAMED = 0.6
 const SAME_SIZE = 0.08
 /** For the model, which looks at every one of them, a few less alike are shown too. */
 const LOOSER = 0.12
+
+/** How much two sets of words have in common, a rare word saying more than one many products have: from 0 to 1. */
+export function alikeInWords(a: Set<string>, b: Set<string>): number {
+  const { rows, holders } = catalog()
+  const sum = (words: Iterable<string>) => [...words].reduce((all, word) => all + weightOf(holders.get(word)?.length ?? 0, rows.length), 0)
+  const both = sum([...a].filter((word) => b.has(word)))
+  return both === 0 ? 0 : both / Math.sqrt(sum(a) * sum(b))
+}
 
 /** Products an offer may be about, the most alike first. `loose`: a few less alike too, for somebody who will look at each. */
 export function similarProducts({ name, product, amount, unit, pack = null }: Wanted, most = 4, loose = false): ProductRow[] {
