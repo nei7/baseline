@@ -127,8 +127,11 @@ export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: s
 }
 
 export const BIEDRONKA_MAP = 'https://zakupy.biedronka.pl/sitemap.xml'
-export const biedronkaMap = (...parts: string[]) => `<urlset>${parts.map((part) => `<url><loc>https://zakupy.biedronka.pl/${part}/</loc></url>`).join('')}<url><loc>https://zakupy.biedronka.pl/x-1.html</loc></url></urlset>`
+/** The map of the shop: its parts, the pages of the products with these numbers, and a page whose number is too short for a product. */
+export const biedronkaMap = (parts: string[], products: string[] = []) =>
+  `<urlset>${[...parts.map((part) => `${part}/`), ...products.map((id) => `x-${id}.html`), 'x-1.html'].map((path) => `<url><loc>https://zakupy.biedronka.pl/${path}</loc></url>`).join('')}</urlset>`
 export const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa', 'dla-dzieci/jedzenie-dla-dzieci']
+export const BIEDRONKA_NOT_FOOD = ['dla-domu', 'dla-dzieci', 'dla-zwierzat', 'drogeria']
 export const biedronkaPart = (part: string) => `https://zakupy.biedronka.pl/${part}/`
 export const biedronkaTiles = (...products: { id: string, name: string, pack?: string }[]) =>
   products
@@ -142,5 +145,28 @@ export const biedronkaPageOf = (id: string) => `https://zakupy.biedronka.pl/x-${
 /** The table of values as the shop prints it: what for in the head, and a row for each. */
 export const biedronkaTable = (rows: [string, string][], per: string | null = 'W 100 g') =>
   `<table class="product-description__table">${per ? `<thead><tr><th></th><th>${per}</th></tr></thead>` : ''}<tbody>${rows.map(([name, value]) => `<tr> <td>${name}</td> <td>${value}</td> </tr>`).join('')}</tbody></table>`
+const biedronkaIngredients = (list: string) => list && `<li><span class="product-description__attribute-label">Składniki: </span>\n<span class="product-description__attribute-value">\n<p>${list}</p>\n</span></li>`
 export const biedronkaPage = (brand: string, table = '', ingredients = '') =>
-  `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', brand: { name: brand } })}</script>${ingredients && `<li><span class="product-description__attribute-label">Składniki: </span>\n<span class="product-description__attribute-value">\n<p>${ingredients}</p>\n</span></li>`}${table}`
+  `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', brand: { name: brand } })}</script>${biedronkaIngredients(ingredients)}${table}`
+
+/** The photograph of a product as its page shows it to search engines: large, without a size. */
+export const biedronkaLargePhoto = (id: string) => `https://zakupy.biedronka.pl/dw/image/v2/hi-res/${id}.jpg`
+
+/**
+ * The page of a product as the shop has it for those no part lists: what it tells search engines,
+ * the parts above it, the tiles of other products, and its size under the name, now in a box of
+ * its own and now not. `sku` is the number of the product the address leads to.
+ */
+export function biedronkaProductPage(id: string, name: string, { trail, brand = 'Biedronka', sku = id, size = '<div class="packaging-details">0.1kg</div>', table = '', ingredients = '' }: { trail: string[], brand?: string, sku?: string, size?: string, table?: string, ingredients?: string }): string {
+  const linked = { '@context': 'https://schema.org', '@type': 'Product', name, brand: { '@type': 'Brand', name: brand }, image: [biedronkaLargePhoto(sku)], sku, url: biedronkaPageOf(sku) }
+  const crumb = (href: string, called: string) => `<div class="breadcrumb__element" itemprop="itemListElement" itemscope="" itemtype="https://schema.org/ListItem"><a class="breadcrumb__link" itemprop="item" title="Idź do ${quoted(called)}" href="${href}"><span itemprop="name">${called}</span></a></div>`
+  const crumbs = [crumb('/', 'Biedronka'), ...trail.map((part) => crumb(`/${part}/`, part)), crumb('javascript:void(0)', name)].join('')
+  return [
+    `<script type="application/ld+json">${JSON.stringify(linked)}</script>`,
+    `<div class="breadcrumb" itemscope="" itemtype="https://schema.org/BreadcrumbList">${crumbs}</div>`,
+    biedronkaTiles({ id: '0000000099', name: 'Polecany produkt 5 kg', pack: '5kg' }),
+    `<h1 class="js-product-name product-description__name">\n${name}\n</h1><div class="product-description__info">${size}</div>`,
+    biedronkaIngredients(ingredients),
+    table
+  ].join('\n')
+}

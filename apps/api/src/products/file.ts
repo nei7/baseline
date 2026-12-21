@@ -62,12 +62,21 @@ export interface ShopProduct extends ProductFacts {
   picture: string | null
 }
 
+/** A page of a product that had no food on it, or was not there any more. */
+export interface PageWithout {
+  chain: ShopSite
+  id: string
+  readOn: LocalDate
+}
+
 export interface ShopProductFile {
   /** The day the shops were last looked through; null when that has not come to an end yet. */
   asOf: LocalDate | null
   /** Somebody is looking through them, as far as anybody knows, until then: an instant. */
   busyUntil: string | null
   products: ShopProduct[]
+  /** Of a shop whose pages have no prices, so that they are not asked for again every week. Missing in a file of an earlier version. */
+  notFood?: PageWithout[]
 }
 
 let folder: string = config.dataDir

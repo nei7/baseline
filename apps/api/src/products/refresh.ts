@@ -3,14 +3,15 @@
  * (scripts/build-shop-products.ts), as it asks for well over two thousand pages and photographs,
  * one a second. After that the server looks once a week, by itself, and only for what is new:
  * the lists, the pages of products it does not know, those that carry a price, and the
- * photographs that are missing. Where nobody ran the script the server asks nobody. Dino names only
+ * photographs that are missing. A page found to have no food on it is known as well, where pages
+ * have no prices. Where nobody ran the script the server asks nobody. Dino names only
  * what is on offer, so its products gather week by week, and one not seen for long is forgotten.
  */
 import { type LocalDate, addDays, localDateAt } from '@baseline/shared'
 import { db } from '../db/client'
 import { fetchPhoto } from '../leaflets/sources'
 import { seedShopFoods } from '../nutrition/shop-foods'
-import { SHOP_SITES, type ShopProduct, type ShopSite, forgetPictures, haveShopProducts, keyOf, shopProducts, writePicture, writeShopProducts } from './file'
+import { type PageWithout, SHOP_SITES, type ShopProduct, type ShopProductFile, type ShopSite, forgetPictures, haveShopProducts, keyOf, shopProducts, writePicture, writeShopProducts } from './file'
 import { listShopProducts } from './service'
 import { type Listed, apart, isPassing, isPriced, listedAt, productAt } from './sites'
 
@@ -52,11 +53,13 @@ function patience(chain: ShopSite) {
 }
 
 export async function refreshShopProducts(today: LocalDate, tell: (text: string) => void = () => undefined): Promise<Refreshed> {
-  const { asOf, products: before } = shopProducts()
+  const { asOf, products: before, notFood: without = [] } = shopProducts()
   const done: Refreshed = { products: 0, read: 0, pictures: 0, missed: [] }
   const now = new Map<string, ShopProduct>(before.map((product) => [keyOf(product), product]))
+  const notFood = new Map<string, PageWithout>(without.map((page) => [keyOf(page), page]))
   const longAgo = addDays(today, -REREAD_DAYS)
-  const save = () => writeShopProducts({ asOf, busyUntil: new Date(Date.now() + BUSY_MS).toISOString(), products: [...now.values()] })
+  const written = (busyUntil: string | null): ShopProductFile => ({ asOf, busyUntil, products: [...now.values()], notFood: [...notFood.values()] })
+  const save = () => writeShopProducts(written(new Date(Date.now() + BUSY_MS).toISOString()))
   save()
 
   const look = async (chain: ShopSite) => {
@@ -76,18 +79,25 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
         now.set(key, withList(known, listed))
         continue
       }
+      // A page without food is read again as seldom, unless a list of food has it now.
+      const none = notFood.get(key)
+      if (none && listed.facts === null && none.readOn > longAgo) continue
       // Read already before it was stopped.
       if (whole && known.readOn === today) continue
       const facts = await attempt(listed.url, () => productAt(chain, listed))
       if (facts === undefined) continue
       done.read++
-      if (facts === null) now.delete(key)
-      else now.set(key, { chain, ...facts, readOn: today, picture: known?.picture ?? null })
+      notFood.delete(key)
+      if (facts === null) {
+        now.delete(key)
+        if (!isPriced(chain)) notFood.set(key, { chain, id: listed.id, readOn: today })
+      } else now.set(key, { chain, ...facts, readOn: today, picture: known?.picture ?? null })
       if (++since % SAVED_EVERY === 0) save()
       if ((at + 1) % 100 === 0) tell(`${chain}: ${at + 1} of ${all.length} looked at`)
     }
     // What the shop does not list any more is gone.
     for (const [key, product] of now) if (product.chain === chain && !seen.has(key) && (!isPassing(chain) || product.readOn <= longAgo)) now.delete(key)
+    for (const [key, page] of notFood) if (page.chain === chain && !seen.has(key)) notFood.delete(key)
     save()
 
     for (const [key, product] of [...now].filter(([, { chain: its, photo, picture }]) => its === chain && photo !== null && photo !== picture)) {
@@ -111,7 +121,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     )
   )
   // Next time comes in a week, unless a shop did not answer.
-  writeShopProducts({ asOf: done.missed.length === 0 ? today : asOf, busyUntil: null, products: [...now.values()] })
+  writeShopProducts({ ...written(null), asOf: done.missed.length === 0 ? today : asOf })
   forgetPictures([...now.values()])
   done.products = now.size
   return done

@@ -19,7 +19,7 @@ import { refreshShopProducts } from '../src/products/refresh'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, DINO, LIDL_MAP, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, DINO, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
@@ -88,14 +88,17 @@ const dinoWeek = (from: string, to: string, ...products: { id: number, name: str
 const CURD = { id: 21, name: 'Twaróg półtłusty 250g mix' }
 const SAUSAGE = { id: 22, name: 'Kiełbasa biała parzona kg BN26' }
 
+/** The parts the map of Biedronka names: those with food, smaller parts of some, and a smaller part of one without food. */
+const BIEDRONKA_PARTS = [...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slone-przekaski/krakersy', 'artykuly-spozywcze/slodycze', 'mrozone/lody', 'dla-domu/chemia']
+
 /** The three shops: rolls, milk and bananas in one, butter and carrots in another, curd and sausage on offer in the third, and what is not wanted. */
 async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
   const picture = await drawn()
   const rolls = { id: '1', name: '7 Days Bake Rolls Pizza 150 g', pack: '0.15kg' }
   const milk = { id: '2', name: 'Mleczna Dolina Mleko 3,2% (6 x 1 l) 6 l', pack: '6l' }
   const site = leafletSites({
-    [BIEDRONKA_MAP]: biedronkaMap(...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slone-przekaski/krakersy', 'artykuly-spozywcze/slodycze', 'mrozone/lody', 'dla-domu/chemia'),
-    ...Object.fromEntries(BIEDRONKA_FOOD.map((part) => [biedronkaPart(part), '<html>'])),
+    [BIEDRONKA_MAP]: biedronkaMap(BIEDRONKA_PARTS),
+    ...Object.fromEntries([...BIEDRONKA_FOOD, ...BIEDRONKA_NOT_FOOD].map((part) => [biedronkaPart(part), '<html>'])),
     [biedronkaPart('artykuly-spozywcze')]: biedronkaTiles(rolls),
     [biedronkaPart('artykuly-spozywcze/slone-przekaski')]: biedronkaTiles(rolls),
     [biedronkaPart('nabial')]: biedronkaTiles(milk),
@@ -139,9 +142,9 @@ describe('a look at the shops', () => {
       'Dino 21': { ...nothing, name: 'Twaróg półtłusty 250g', brand: null, category: 'dairy_eggs', aisle: 'dairy', amount: 250, unit: 'g', loose: false, barcode: '5900000000046', priceGr: 549 },
       'Dino 22': { ...nothing, name: 'Kiełbasa biała parzona', brand: null, category: 'sausages', aisle: 'meat', amount: 1000, unit: 'g', loose: true, priceGr: 1999 }
     })
-    // Only the parts that say more than the one above them, no drills, no food for cats, no wine and nothing for windows.
+    // Only the parts that say more than the one above them, those without food only for what they list, no drills, no food for cats, no wine and nothing for windows.
     const asked = (chain: string) => site.asked.filter((url) => url.startsWith(chain) && !url.includes('/dw/') && !url.includes('/assets/'))
-    expect(asked('https://zakupy.biedronka.pl')).toEqual([BIEDRONKA_MAP, ...[...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slodycze', 'mrozone/lody'].map(biedronkaPart), ...['1', '2', '3'].map(biedronkaPageOf)])
+    expect(asked('https://zakupy.biedronka.pl')).toEqual([BIEDRONKA_MAP, ...[...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slodycze', 'mrozone/lody', ...BIEDRONKA_NOT_FOOD].map(biedronkaPart), ...['1', '2', '3'].map(biedronkaPageOf)])
     expect(asked('https://www.lidl.pl')).toEqual([LIDL_MAP, ...['11000001', '11000002', '11000003', '11000004'].map(lidlPageOf)])
     expect(asked('https://marketdino.pl')).toEqual([DINO, dinoPageOf(21), dinoPageOf(22)])
   })
@@ -211,6 +214,72 @@ describe('a look at the shops', () => {
     await shops({ [biedronkaPart('nabial')]: '<html>', [biedronkaPart('owoce')]: '<html>' })
     expect(await refreshShopProducts('2026-12-28')).toMatchObject({ products: 7, missed: ['Biedronka'] })
   })
+})
+
+describe('the products of Biedronka that no part of its shop lists', () => {
+  const [CHOCOLATE, SPONGE, CLOTHS, MOUSSE, ELSEWHERE, PORRIDGE, GONE, ODD] = ['0000000005', '0000000006', '0000000007', '0000000008', '0000000009', '0000000011', '0000000012', '0000000013']
+  const tilePhoto = (id: string) => `${biedronkaLargePhoto(id)}?sw=370&sh=370&sm=fit`
+
+  /**
+   * The map names more than the parts do: chocolate; a sponge; cloths a part without food lists; a
+   * mousse on the shelf for small children, which a part lists as well; an address that leads to
+   * another product now; porridge for small children; a page that is gone; and one that is no page
+   * of a product at all.
+   */
+  async function withMap(more: Parameters<typeof leafletSites>[0] = {}, products = [CHOCOLATE, SPONGE, CLOTHS, MOUSSE, ELSEWHERE, PORRIDGE, GONE, ODD]) {
+    const picture = await drawn()
+    return shops({
+      [BIEDRONKA_MAP]: biedronkaMap(BIEDRONKA_PARTS, products),
+      [biedronkaPart('dla-domu')]: biedronkaTiles({ id: CLOTHS, name: 'Ściereczki uniwersalne 3 szt.' }),
+      [biedronkaPart('dla-dzieci/jedzenie-dla-dzieci')]: biedronkaTiles({ id: MOUSSE, name: 'Sadek Mus jabłko banan 100 g', pack: '0.1kg' }),
+      [biedronkaPageOf(CHOCOLATE)]: biedronkaProductPage(CHOCOLATE, 'Magnetic Czekolada mleczna z orzechami', { brand: 'Magnetic', trail: ['artykuly-spozywcze', 'artykuly-spozywcze/slodycze'], table: biedronkaTable(ROLLS), ingredients: 'cukier, <strong>mleko</strong> w proszku, orzechy laskowe 15 %' }),
+      [biedronkaPageOf(SPONGE)]: biedronkaProductPage(SPONGE, 'Gąbki kuchenne 5 szt.', { trail: ['drogeria', 'drogeria/srodki-czystosci'], size: '5szt.' }),
+      [biedronkaPageOf(MOUSSE)]: biedronkaPage('Sadek'),
+      [biedronkaPageOf(ELSEWHERE)]: biedronkaProductPage(ELSEWHERE, 'Ser żółty w plastrach 150 g', { sku: '0000000010', trail: ['nabial', 'nabial/sery'] }),
+      [biedronkaPageOf(PORRIDGE)]: biedronkaProductPage(PORRIDGE, 'Kaszka ryżowa jabłkowa', { trail: ['dla-dzieci', 'dla-dzieci/jedzenie-dla-dzieci', 'dla-dzieci/jedzenie-dla-dzieci/kaszki'], size: '0.18kg' }),
+      [biedronkaPageOf(ODD)]: '<html>',
+      [biedronkaPhoto(MOUSSE)]: picture,
+      ...Object.fromEntries([CHOCOLATE, PORRIDGE].map((id) => [tilePhoto(id), picture])),
+      ...more
+    })
+  }
+  const notFood = () => shopProducts().notFood?.map(({ id, readOn }) => `${id} ${readOn}`)
+
+  it('are read from their own pages, where these say they are food', async () => {
+    const site = await withMap()
+    expect(await refreshShopProducts(TODAY)).toEqual({ products: 10, read: 15, pictures: 10, missed: [] })
+    const nothing = { barcode: null, priceGr: null, per100: null, ingredients: null, loose: false }
+    const of = (id: string) => {
+      const { chain: _, id: __, readOn: ___, picture: ____, ...rest } = shopProducts().byKey.get(`biedronka-${id}`)!
+      return rest
+    }
+    // Its size is the one under its name, not that of a product it recommends.
+    expect(of(CHOCOLATE)).toEqual({ ...nothing, name: 'Czekolada mleczna z orzechami', brand: 'Magnetic', url: biedronkaPageOf(CHOCOLATE), photo: tilePhoto(CHOCOLATE), category: 'sweets', aisle: 'sweets', amount: 100, unit: 'g', per100: ROLLS_PER_100, ingredients: 'cukier, mleko w proszku, orzechy laskowe 15 %' })
+    expect(of(MOUSSE)).toMatchObject({ name: 'Mus jabłko banan 100 g', brand: 'Sadek', photo: biedronkaPhoto(MOUSSE), category: null, aisle: 'other', amount: 100, forChildren: true })
+    expect(of(PORRIDGE)).toEqual({ ...nothing, name: 'Kaszka ryżowa jabłkowa', brand: null, url: biedronkaPageOf(PORRIDGE), photo: tilePhoto(PORRIDGE), category: null, aisle: 'other', amount: 180, unit: 'g', forChildren: true })
+    // What a part without food lists is not asked for, nor what a part of food has already.
+    const pages = site.asked.filter((url) => url.endsWith('.html') && url.includes('-00000'))
+    expect(pages).toEqual([MOUSSE, CHOCOLATE, SPONGE, ELSEWHERE, PORRIDGE, GONE, ODD].map(biedronkaPageOf))
+    // Not the one that is no page of a product: that may be the site changing, and is asked again.
+    expect(notFood()).toEqual([`${SPONGE} ${TODAY}`, `${ELSEWHERE} ${TODAY}`, `${GONE} ${TODAY}`])
+  })
+
+  it('without food are asked for again only after long, or when a part of food lists them', async () => {
+    await withMap()
+    await refreshShopProducts(TODAY)
+    const later = { [biedronkaPart('piekarnia')]: biedronkaTiles({ id: ELSEWHERE, name: 'Chleb żytni 500 g', pack: '0.5kg' }), [biedronkaPageOf(ELSEWHERE)]: biedronkaPage('Biedronka'), [biedronkaPhoto(ELSEWHERE)]: await drawn() }
+    // The page that was gone is not on the map any more.
+    let site = await withMap(later, [CHOCOLATE, SPONGE, CLOTHS, MOUSSE, ELSEWHERE, PORRIDGE, ODD])
+    await refreshShopProducts('2026-12-28')
+    expect(site.asked.filter((url) => url.endsWith('.html'))).toEqual([ELSEWHERE, ODD].map(biedronkaPageOf))
+    expect(shopProducts().byKey.get(`biedronka-${ELSEWHERE}`)).toMatchObject({ name: 'Chleb żytni 500 g', category: 'baked' })
+    expect(notFood()).toEqual([`${SPONGE} ${TODAY}`])
+    site = await withMap(later, [CHOCOLATE, SPONGE, CLOTHS, MOUSSE, ELSEWHERE, PORRIDGE, ODD])
+    await refreshShopProducts('2027-03-29')
+    expect(site.asked).toContain(biedronkaPageOf(SPONGE))
+    expect(notFood()).toEqual([`${SPONGE} 2027-03-29`])
+  })
+
 })
 
 describe('what is known of a product', () => {

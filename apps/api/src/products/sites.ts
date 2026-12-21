@@ -2,7 +2,7 @@
  * What the online shop of Biedronka and the sites of Lidl and Dino sell, read by the decision of the
  * owner of this app. All are asked as slowly as in leaflets/sources.ts, and none is an official API.
  *
- * Biedronka lists all its food on the pages of its parts, with a photograph and the size of a
+ * Biedronka lists most of its food on the pages of its parts, with a photograph and the size of a
  * pack; the page of a product adds the brand, mostly the ingredients and, for about a third of
  * them, what 100 g has. It shows no prices. Lidl names what its shops sell only in the map of its
  * site, among thousands of things for the house, and the page of a product has the rest: often a
@@ -57,9 +57,12 @@ export const spoken = (brand: string | null): string | null =>
 
 interface LinkedData {
   '@type'?: string
+  name?: string
   brand?: { name?: string }
   image?: string | string[]
   gtin13?: string | string[]
+  /** Its number in the shop. */
+  sku?: string
 }
 
 /** What a page says of its product to search engines. */
@@ -87,6 +90,11 @@ const BIEDRONKA = 'https://zakupy.biedronka.pl/'
 
 /** The parts of the shop with food; each stands whole on one page. Food for small children is a part of the one for children, which has no other food. */
 const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa', 'dla-dzieci/jedzenie-dla-dzieci']
+
+/** The parts without food. They are read only so that the pages of what they list are not asked for one by one. */
+const BIEDRONKA_NOT_FOOD = ['dla-domu', 'dla-dzieci', 'dla-zwierzat', 'drogeria']
+
+const isFoodPart = (path: string) => BIEDRONKA_FOOD.some((part) => path === part || path.startsWith(`${part}/`))
 
 /** Food for small children, which the app does not score. On 2026-12-21 the names of 48 of the 51 there said so, and those of three fruit mousses did not. */
 const FOR_CHILDREN = /^dla-dzieci\//
@@ -142,6 +150,33 @@ function sizeOf(name: string, printed: string): Pick<ProductFacts, 'amount' | 'u
   return { ...packed(atEnd ?? printed), loose: /^ok\./i.test(printed) }
 }
 
+/** The page of a product in the map of the shop: "…/pano-pano-chleb-zytni-300-g-0000005895.html". */
+const PRODUCT_PAGE = /<loc>(https:\/\/zakupy\.biedronka\.pl\/[^/<]+-(\d{10})\.html)<\/loc>/g
+
+/** The size the parts of the shop show their photographs in. */
+const TILE_PHOTO = 'sw=370&sh=370&sm=fit'
+
+/**
+ * What the page of a product no part lists says of it, as a part would: its name and photograph as
+ * it tells search engines, its size under the name, and its place by the parts above it. null for
+ * what is not food, and where the address leads to another product now. The tiles under it are of
+ * other products. Throws where it is no page of a product: then the site has changed.
+ */
+function onItsPage(html: string, id: string, linked: LinkedData | null): ListedFacts | null {
+  const above = html.indexOf('schema.org/BreadcrumbList')
+  if (!linked?.name || above < 0) throw new Error('no product on its page')
+  if (linked.sku !== undefined && String(linked.sku) !== id) return null
+  const trail = [...html.slice(above).matchAll(/<a\b[^>]*\bbreadcrumb__link\b[^>]*>/g)].flatMap(([link]) => /\shref="\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)\/"/.exec(link)?.[1] ?? [])
+  if (!trail.some(isFoodPart)) return null
+  const name = plain(linked.name).replace(/\s+/g, ' ').trim()
+  const image = first(linked.image)
+  const photo = image ? new URL(plain(image), BIEDRONKA) : null
+  if (photo?.search === '') photo.search = TILE_PHOTO
+  // "0.4kg", now and then with a box of its own around it.
+  const printed = textOf(/<div class="product-description__info\b[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '')
+  return { name, photo: photo?.href ?? null, ...placeOf(trail.at(-1)!), ...sizeOf(name, printed) }
+}
+
 const biedronka: Site = {
   priced: false,
   async list() {
@@ -169,13 +204,21 @@ const biedronka: Site = {
         found.set(id, { id, url: page.href, facts: { name: title, photo: photo ? at(photo).href : null, ...placeOf(part), ...sizeOf(title, printed) } })
       }
     }
+    // A part that is gone costs only the pages of what it listed.
+    const elsewhere = new Set<string>()
+    for (const part of BIEDRONKA_NOT_FOOD) for (const tile of (await pageOf('Biedronka', `${BIEDRONKA}${part}/`).catch(unlessGone)).split('data-itemid="').slice(1)) elsewhere.add(tile.slice(0, tile.indexOf('"')))
+    // The map names more than the parts do: on 2026-12-21, 233 of 1709 products, mostly food. The page of each says where it belongs.
+    for (const [, url, id] of map.matchAll(PRODUCT_PAGE)) if (!found.has(id!) && !elsewhere.has(id!)) found.set(id!, { id: id!, url: new URL(plain(url!)).href, facts: null })
     return [...found.values()]
   },
   read(html, { id, url, facts }) {
-    const made = linkedData(html)?.brand?.name?.trim()
+    const linked = linkedData(html)
+    const listed = facts ?? onItsPage(html, id, linked)
+    if (!listed) return null
+    const made = linked?.brand?.name?.trim()
     // Its own things without a brand carry the name of the shop.
     const list = /Składniki:\s*<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/.exec(html)?.[1]
-    return facts && { ...facts, id, url, ...apart(facts.name, made && made !== 'Biedronka' ? made : null), barcode: null, priceGr: null, per100: valuesOf(html), ingredients: list ? ingredientsIn(`Składniki: ${textOf(list)}`) : null }
+    return { ...listed, id, url, ...apart(listed.name, made && made !== 'Biedronka' ? made : null), barcode: null, priceGr: null, per100: valuesOf(html), ingredients: list ? ingredientsIn(`Składniki: ${textOf(list)}`) : null }
   }
 }
 
