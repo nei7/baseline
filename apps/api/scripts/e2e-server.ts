@@ -7,13 +7,15 @@
  *
  * The mobile app's scenarios need only the API: with E2E_API_ONLY=1 the web app is left out.
  */
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import sharp from 'sharp'
 import { startCluster } from '../test/setup/cluster'
 import { DINO, dinoList, dinoPage, leafletSites } from '../test/setup/leaflets'
 import { KEFIR, KEFIR_CODE, openFoodFacts } from '../test/setup/open-food-facts'
 import { PRODUCTS } from '../test/setup/products'
+import { SHELF } from '../test/setup/shop-products'
 import { SHOPS } from '../test/setup/shops'
 import { OPEN_PRICES } from '../test/setup/open-prices'
 import { startClaude } from './e2e-claude'
@@ -31,11 +33,15 @@ if (webDist && !existsSync(resolve(webDist, 'index.html'))) {
 
 const cluster = await startCluster(`postgres://baseline@127.0.0.1:${process.env.E2E_DB_PORT ?? '54330'}/baseline_e2e`)
 
+/** For what the server keeps in files, instead of the products of the shops this computer may have. */
+const data = mkdtempSync(join(tmpdir(), 'baseline-e2e-'))
+
 let stopped = false
 function stop() {
   if (stopped) return
   stopped = true
   cluster.stop()
+  rmSync(data, { recursive: true, force: true })
 }
 process.on('exit', stop)
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0))
@@ -45,8 +51,7 @@ Object.assign(process.env, {
   PORT: port,
   PUBLIC_URL: origin,
   DATABASE_URL: cluster.url,
-  // Without the products of Biedronka this computer may have.
-  DATA_DIR: 'node_modules/.no-data',
+  DATA_DIR: data,
   BETTER_AUTH_SECRET: 'e2e-secret-e2e-secret-e2e-secret-0000',
   WEB_DIST: webDist,
   TRUSTED_PROXY_HOPS: '0',
@@ -91,6 +96,12 @@ replaceShopCatalog(SHOPS)
 // A few made-up prices of Open Prices instead of the copy; the real one is never asked.
 const { replaceOpenPrices } = await import('../src/prices/open-prices')
 replaceOpenPrices(OPEN_PRICES)
+
+// A few made-up products of Biedronka and Lidl, looked through today: the weekly look does not begin.
+const { writePicture, writeShopProducts } = await import('../src/products/file')
+const pack = await drawn(300, 300, '<rect x="90" y="40" width="120" height="220" rx="16" fill="#d08a3c"/><rect x="106" y="110" width="88" height="70" fill="#fff"/>').webp().toBuffer()
+writeShopProducts({ asOf: new Date().toISOString().slice(0, 10), busyUntil: null, products: SHELF })
+for (const product of SHELF) if (product.picture) writePicture(product, pack)
 
 // One chain has a leaflet of two pages; no site of a shop is ever asked.
 const { replaceLeafletSites } = await import('../src/leaflets/sources')

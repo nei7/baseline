@@ -1,0 +1,105 @@
+import type { Offer, Price, ShopProduct } from '@baseline/shared'
+import { describe, expect, it } from 'vitest'
+import { cardsOf, chosenCards, nameSaysSize, noFilters, proteinOfCard } from '../../app/utils/products'
+
+const TODAY = '2026-12-21'
+
+const values = (kcal: number, proteinG: number): NonNullable<ShopProduct['per100']> => ({ kcal, proteinG, fatG: 1, carbsG: 4, fiberG: null, sugarsG: 4, satFatG: null, saltG: 0.1 })
+
+const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
+  id: `lidl-${name}`, chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false,
+  priceGr: null, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: null, ...extra
+})
+
+const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
+  id: `offer-${name}`, chain: 'Lidl', name, product: name.toLowerCase(), category: 'dairy_eggs', amount: null, unit: null, priceGr: 500, regularPriceGr: null, condition: null,
+  validFrom: '2026-12-20', validTo: '2026-12-24', leafletUrl: null, hasPicture: false, matched: null, createdAt: '2026-12-20T10:00:00Z', ...extra
+})
+
+const paid = (name: string, priceGr: number, seenOn: string, extra: Partial<Price> = {}): Price => ({ id: `paid-${priceGr}`, chain: 'Lidl', name, foodId: null, priceGr, amount: null, unit: null, loose: false, source: 'paid', seenOn, shopId: null, ...extra })
+
+const matched = (by: 'chain' | 'model' | 'person', kcal: number, proteinG: number): NonNullable<Offer['matched']> => ({ barcode: '5900000000015', foodId: null, name: 'Twaróg', brand: null, quantity: null, hasPicture: false, liquid: false, per100: values(kcal, proteinG), by })
+
+describe('the cards of the products page', () => {
+  it('show an offer and its product as one, under the name of the leaflet', () => {
+    const cards = cardsOf([product('Masło ekstra', { brand: 'Pilos', aisle: 'dairy' }), product('Chleb', { aisle: 'bakery' })], [offer('Pilos Masło ekstra', { product: 'masło', category: null })], [], TODAY)
+    expect(cards.map(({ name, brand, aisle, listed }) => [name, brand, aisle, listed])).toEqual([
+      ['Pilos Masło ekstra', null, 'dairy', 'Masło'],
+      ['Chleb', null, 'bakery', 'Chleb']
+    ])
+    expect(cardsOf([product('Masło ekstra', { brand: 'Pilos' })], [], [], TODAY)[0]).toMatchObject({ name: 'Masło ekstra', brand: 'Pilos', listed: 'Masło ekstra (Pilos)' })
+  })
+
+  it('know an offer that has not begun', () => {
+    expect(cardsOf([], [offer('Ser'), offer('Mleko', { validFrom: '2026-12-22' })], [], TODAY).map(({ later }) => later)).toEqual([false, true])
+  })
+
+  it('take the price of the offer, else the one before it, else the last one known outside', () => {
+    const butter = product('Masło', { priceGr: 699, amount: 200, unit: 'g' })
+    const priceOf = (...args: Parameters<typeof cardsOf>) => cardsOf(...args)[0]!.price
+    expect(priceOf([butter], [offer('Masło')], [], TODAY)).toMatchObject({ priceGr: 500, source: 'offer' })
+    expect(priceOf([butter], [offer('Masło', { priceGr: null, regularPriceGr: 650, condition: '1 + 1 gratis' })], [], TODAY)).toMatchObject({ priceGr: 650, source: 'before' })
+    expect(priceOf([butter], [offer('Masło', { priceGr: null, condition: '1 + 1 gratis' })], [], TODAY)).toMatchObject({ priceGr: 699, source: 'site', seenOn: '2026-12-20' })
+    expect(priceOf([], [offer('Masło', { priceGr: null, condition: '1 + 1 gratis' })], [], TODAY)).toBeNull()
+  })
+
+  it('let the price the person paid stand until the site has a newer one', () => {
+    const butter = product('Masło', { brand: 'Pilos', priceGr: 699 })
+    const priceOf = (seenOn: string) => cardsOf([butter], [], [paid('masło (pilos)', 650, seenOn), paid('Masło', 100, '2026-12-21')], TODAY)[0]!.price
+    expect(priceOf('2026-12-20')).toMatchObject({ priceGr: 650, source: 'paid', paidId: 'paid-650' })
+    expect(priceOf('2026-12-19')).toMatchObject({ priceGr: 699, source: 'site', paidId: null })
+    // The same thing in another shop is another price.
+    expect(cardsOf([product('Masło')], [], [paid('Masło', 650, TODAY, { chain: 'Dino' })], TODAY)[0]!.price).toBeNull()
+  })
+
+  it('take the values the person chose, then those of the label, then what was matched by the name', () => {
+    const cheese = product('Twaróg', { per100: values(100, 20) })
+    const factsOf = (products: ShopProduct[], by: 'chain' | 'model' | 'person') => cardsOf(products, [offer('Twaróg', { matched: matched(by, 130, 18) })], [], TODAY)[0]!
+    expect(factsOf([cheese], 'model')).toMatchObject({ facts: { per100: { kcal: 100 } }, matched: null })
+    expect(factsOf([cheese], 'person')).toMatchObject({ facts: { per100: { kcal: 130 } }, matched: { name: 'Twaróg' } })
+    expect(factsOf([], 'model')).toMatchObject({ facts: { per100: { kcal: 130 } }, matched: { by: 'model' }, claims: expect.arrayContaining(['high_protein']) })
+  })
+})
+
+describe('looking for a product', () => {
+  const cards = cardsOf(
+    [product('Twaróg chudy', { chain: 'Biedronka', id: 'b1', per100: values(90, 18), amount: 250, unit: 'g' }), product('Kefir', { priceGr: 299, amount: 1000, unit: 'g', per100: values(50, 3.4) }), product('Chleb', { aisle: 'bakery', category: 'baked' })],
+    [offer('Ser gouda', { priceGr: 1200 }), offer('Banany', { chain: 'Dino', category: 'fruits', validFrom: '2026-12-23' })],
+    [],
+    TODAY
+  )
+  const found = (filters: Partial<ReturnType<typeof noFilters>>) => chosenCards(cards, { ...noFilters(), ...filters }).map(({ name }) => name)
+
+  it('starts with what is on offer, then what has a price', () => {
+    expect(found({})).toEqual(['Ser gouda', 'Banany', 'Kefir', 'Chleb', 'Twaróg chudy'])
+  })
+
+  it('narrows down by words, shops, offers, prices, aisles and claims', () => {
+    expect(found({ query: 'TWARÓG biedronka' })).toEqual(['Twaróg chudy'])
+    expect(found({ query: 'twarog dino' })).toEqual([])
+    expect(found({ chains: ['Biedronka', 'Dino'] })).toEqual(['Banany', 'Twaróg chudy'])
+    expect(found({ onOffer: true })).toEqual(['Ser gouda', 'Banany'])
+    expect(found({ priced: true })).toEqual(['Ser gouda', 'Banany', 'Kefir'])
+    expect(found({ aisle: 'bakery' })).toEqual(['Chleb'])
+    expect(found({ claims: ['high_protein'] })).toEqual(['Kefir', 'Twaróg chudy'])
+  })
+
+  it('puts the cheapest first, or the most protein for a złoty, and what is not known last', () => {
+    expect(found({ order: 'price' })).toEqual(['Kefir', 'Banany', 'Ser gouda', 'Chleb', 'Twaróg chudy'])
+    expect(found({ order: 'name' })).toEqual(['Banany', 'Chleb', 'Kefir', 'Ser gouda', 'Twaróg chudy'])
+    expect(found({ order: 'protein' })[0]).toBe('Kefir')
+    expect(proteinOfCard(cards.find(({ name }) => name === 'Kefir')!)).toBeCloseTo(11.4, 1)
+  })
+})
+
+describe('the size of a pack', () => {
+  it('is not said twice', () => {
+    expect(nameSaysSize('Masło ekstra 200 g', 200, 'g')).toBe(true)
+    expect(nameSaysSize('Woda 1,5 l', 1500, 'ml')).toBe(true)
+    expect(nameSaysSize('Woda 1.5L zgrzewka', 1500, 'ml')).toBe(true)
+    expect(nameSaysSize('Jaja z wolnego wybiegu 10 szt.', 10, 'piece')).toBe(true)
+    expect(nameSaysSize('Masło ekstra', 200, 'g')).toBe(false)
+    expect(nameSaysSize('Masło ekstra 1200 g', 200, 'g')).toBe(false)
+    expect(nameSaysSize('Szynka 200 gotowana', 200, 'g')).toBe(false)
+  })
+})

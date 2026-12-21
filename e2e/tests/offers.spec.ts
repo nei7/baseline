@@ -1,8 +1,9 @@
 /**
  * Shops and their offers: shops found around a typed place and around the person, a leaflet read
- * page by page and checked before it is saved, its offers on the shopping list, in recipes and
- * without a connection, and leaflets the server loads by itself. Runs after nutrition.spec.ts, as
- * the account first-day.spec.ts set up.
+ * page by page and checked before it is saved, its offers among the products of the shops, on the
+ * shopping list, in recipes and without a connection, and leaflets the server loads by itself.
+ * Runs after nutrition.spec.ts, as the account first-day.spec.ts set up. What the shops sell is in
+ * apps/api/test/setup/shop-products.ts.
  */
 import { type Locator, type Page, confirmed, expect, test } from './fixtures'
 
@@ -19,6 +20,16 @@ async function logIn(page: Page) {
 /** A day of the person, some days from now. */
 const day = (from: number) => new Date(Date.now() + from * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
 const said = (date: string) => `${Number(date.slice(8))}.${date.slice(5, 7)}`
+
+/** The cards of the products page: all that are shown, or those that say something. */
+const cards = (page: Page, text?: string) => {
+  const all = page.getByRole('region', { name: 'Produkty', exact: true }).getByRole('listitem')
+  return text === undefined ? all : all.filter({ hasText: text })
+}
+const pressed = async (button: Locator) => {
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+}
 
 /** A PDF with empty pages of the given sizes: what is "printed" on them, the stand-in for the model knows. */
 function pdf(sizes: [width: number, height: number][]): Buffer {
@@ -140,15 +151,17 @@ test('a leaflet is read page by page, checked, and only then saved', async ({ pa
   await expect(page.getByText('Podaj, od kiedy i do kiedy trwa gazetka.')).toHaveCount(0)
   await page.screenshot({ path: 'test-results/screens/leaflet-check.png', fullPage: true })
 
-  await page.getByRole('link', { name: 'Promocje' }).click()
+  await page.getByRole('link', { name: 'Produkty' }).click()
   await expect(page.getByRole('dialog').getByText('Promocje nie są zapisane')).toBeVisible()
   await page.getByRole('button', { name: 'Zostań' }).click()
 
   await save.click()
-  await expect(page).toHaveURL(/\/nutrition\/offers$/)
-  const lidl = page.getByRole('region', { name: 'Lidl' })
-  await expect(lidl.getByRole('listitem')).toHaveCount(4)
-  await expect(lidl.getByText('wcześniej 3,99 zł')).toBeVisible()
+  await expect(page).toHaveURL(/\/nutrition\/products$/)
+  await pressed(page.getByRole('button', { name: 'W promocji', exact: true }))
+  await expect(cards(page)).toHaveCount(4)
+  await expect(cards(page, 'Marchew polska luz')).toContainText('wcześniej 3,99 zł')
+  // What has to be done to get it stands on its own, not in the middle of the price.
+  await expect(cards(page, 'Masło ekstra 82% Łąka').getByText('Co trzeba zrobić: z aplikacją')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/offers.png', fullPage: true })
 
   // The decoders for rarer pictures are asked for by name, so they have to be at their address.
@@ -160,7 +173,9 @@ test('a leaflet is read page by page, checked, and only then saved', async ({ pa
 
 test('an offer is typed in by hand, changed and removed', async ({ page }) => {
   await logIn(page)
+  // The address offers used to have leads to all the products.
   await page.goto('/nutrition/offers')
+  await expect(page).toHaveURL(/\/nutrition\/products$/)
   await page.getByRole('button', { name: 'Wpisz promocję' }).click()
   const form = page.getByRole('dialog')
   await form.getByRole('button', { name: 'Zapisz' }).click()
@@ -172,31 +187,91 @@ test('an offer is typed in by hand, changed and removed', async ({ page }) => {
   await form.getByLabel('Od', { exact: true }).fill(day(1))
   await form.getByLabel('Do', { exact: true }).fill(day(5))
   await form.getByRole('button', { name: 'Zapisz' }).click()
-  const later = page.getByRole('region', { name: 'Dino, wkrótce' })
-  await expect(later.getByText(`od ${said(day(1))} do ${said(day(5))}`)).toBeVisible()
+  const coffee = cards(page, 'Kawa Poranna 500 g')
+  await expect(coffee.getByText('Wkrótce w promocji')).toBeVisible()
+  await expect(coffee.getByText(`od ${said(day(1))} do ${said(day(5))}`)).toBeVisible()
 
-  await later.getByRole('button', { name: 'Popraw: Kawa Poranna 500 g' }).click()
+  await coffee.getByRole('button', { name: 'Popraw: Kawa Poranna 500 g' }).click()
   await form.getByLabel('Od', { exact: true }).fill(day(0))
   await form.getByRole('button', { name: 'Zapisz' }).click()
-  const now = page.getByRole('region', { name: 'Dino', exact: true })
-  await expect(now.getByText('19,90 zł')).toBeVisible()
+  await expect(coffee.getByText('W promocji', { exact: true })).toBeVisible()
+  await expect(coffee.getByText('19,90 zł')).toBeVisible()
 
-  await now.getByRole('button', { name: 'Usuń promocję: Kawa Poranna 500 g' }).click()
-  await expect(now).toHaveCount(0)
+  await coffee.getByRole('button', { name: 'Usuń promocję: Kawa Poranna 500 g' }).click()
+  await expect(coffee).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Lidl' })).toBeVisible()
-  await expect(now).toHaveCount(0)
+  await expect(cards(page, 'Marchew polska luz')).toBeVisible()
+  await expect(coffee).toHaveCount(0)
+})
+
+test('what the shops sell stands next to what they have on offer', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/nutrition')
+  await page.getByRole('link', { name: 'Produkty', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Produkty' })).toBeVisible()
+  // Four offers and five products, of which the peppers are one of the four.
+  await expect(page.getByRole('status').filter({ hasText: '8 produktów' })).toBeVisible()
+  await expect(cards(page).first()).toContainText('W promocji')
+  await expect(cards(page, 'Papryka czerwona')).toHaveCount(1)
+  await expect(cards(page, 'Papryka czerwona')).toContainText('8,99 zł/kg')
+
+  // Outside an offer the site of the shop says what a thing costs, or nobody does.
+  await expect(cards(page, 'Chleb żytni')).toContainText(/4,99\szł · 9,98\szł\/kg · 500 g/)
+  await expect(cards(page, 'Chleb żytni')).toContainText('cena ze strony sieci')
+  await expect(cards(page, 'Chleb żytni').getByRole('link', { name: 'Zobacz na stronie sieci: Chleb żytni' })).toHaveAttribute('href', 'https://www.lidl.pl/p/x/p11000002')
+  await expect(cards(page, 'Banan')).toContainText('Bez ceny · na wagę')
+  const pasta = cards(page, 'Makaron pełnoziarnisty świderki 500 g')
+  await expect(pasta).toContainText('340 kcal, białko 13 g w 100 g')
+  await expect(pasta.getByText('Źródło błonnika', { exact: true })).toBeVisible()
+  await expect(pasta.getByText('Bez ceny')).toBeVisible()
+  await expect.poll(() => pasta.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(300)
+
+  // The person can say what it costs: the shop and the size of the pack are known already.
+  await pasta.getByRole('button', { name: 'Wpisz cenę: Makaron pełnoziarnisty świderki 500 g' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Cena: Makaron pełnoziarnisty świderki 500 g (Kłosek)')).toBeVisible()
+  await expect(dialog.getByLabel('Wielkość opakowania')).toHaveValue('500')
+  await dialog.getByLabel('Cena (zł)').fill('44,9')
+  await dialog.getByRole('button', { name: 'Zapisz cenę' }).click()
+  await expect(pasta).toContainText(`Twoja cena z ${said(day(0))}`)
+  // A slip is put right, not written down next to the first price.
+  await pasta.getByRole('button', { name: 'Popraw cenę: Makaron pełnoziarnisty świderki 500 g' }).click()
+  await dialog.getByLabel('Cena (zł)').fill('4,49')
+  await dialog.getByRole('button', { name: 'Zapisz cenę' }).click()
+  await expect(pasta).toContainText(/4,49\szł · 8,98\szł\/kg/)
+
+  await pressed(page.getByRole('button', { name: 'Z ceną' }))
+  await expect(cards(page, 'Banan')).toHaveCount(0)
+  await page.getByLabel('Kolejność').click()
+  await page.getByRole('option', { name: 'Najtańsze' }).click()
+  await expect(cards(page).first()).toContainText('Marchew polska luz')
+  await page.getByLabel('Dział').click()
+  await page.getByRole('option', { name: 'Pieczywo i wypieki' }).click()
+  await expect(cards(page)).toHaveCount(1)
+
+  // On the list it is at hand, with what the list costs; the filters are there on the way back.
+  await page.getByRole('button', { name: 'Dodaj do listy zakupów: Chleb żytni (Piekarnia)' }).click()
+  await expect(page.getByRole('button', { name: 'Jest na liście zakupów: Chleb żytni (Piekarnia)' })).toBeDisabled()
+  const bar = page.getByRole('region', { name: 'Lista zakupów' })
+  await expect(bar.getByText(/^Do kupienia: \d+ rzecz/)).toBeVisible()
+  await expect(bar.getByText(/ok\. [\d,]+\szł/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/products-bar.png' })
+  await bar.getByRole('link', { name: 'Lista zakupów' }).click()
+  await expect(page.getByText(/^Lidl · 4,99\szł · cena ze strony sieci, /)).toBeVisible()
+  await page.getByRole('button', { name: 'Usuń z listy: Chleb żytni (Piekarnia)' }).click()
+  await page.getByRole('link', { name: 'Produkty', exact: true }).click()
+  await expect(cards(page)).toHaveCount(1)
 })
 
 test('offers stand at the shopping list, also without a signal', async ({ page, context }) => {
   await logIn(page)
-  await page.goto('/nutrition/offers')
-  await page.getByLabel('Szukaj promocji').fill('papryka')
-  await expect(page.getByRole('region', { name: 'Lidl' }).getByRole('listitem')).toHaveCount(1)
+  await page.goto('/nutrition/products')
+  await page.getByLabel('Szukaj produktu').fill('papryka')
+  await expect(cards(page)).toHaveCount(1)
   const added = confirmed(page, 'PUT', '/api/v1/shopping/items/', 'Papryka czerwona')
-  await page.getByRole('button', { name: 'Dodaj do listy zakupów: papryka czerwona' }).click()
+  await page.getByRole('button', { name: 'Dodaj do listy zakupów: Papryka czerwona' }).click()
   await added
-  await expect(page.getByRole('button', { name: 'Jest na liście zakupów: papryka czerwona' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Jest na liście zakupów: Papryka czerwona' })).toBeDisabled()
 
   await page.goto('/nutrition/shopping')
   // The category of the offer puts it on the right shelf.
@@ -211,6 +286,10 @@ test('offers stand at the shopping list, also without a signal', async ({ page, 
   await page.screenshot({ path: 'test-results/screens/shopping-offers.png', fullPage: true })
   await page.getByRole('button', { name: 'W koszyku: Masło' }).click()
   await expect(page.getByText('Masło ekstra 82% Łąka')).toHaveCount(0)
+  // The products are on the device too: they are looked at in a shop.
+  await page.getByRole('link', { name: 'Produkty', exact: true }).click()
+  await expect(cards(page, 'Papryka czerwona')).toContainText('Na liście')
+  await page.goBack()
   await context.setOffline(false)
   await expect(page.getByText(/czeka na połączenie|czekają na połączenie/)).toHaveCount(0)
 })
@@ -238,7 +317,7 @@ test('recipes say what is on offer, and can be narrowed down to those', async ({
 
 test('the server loads leaflets by itself once it is told to', async ({ page }) => {
   await logIn(page)
-  await page.goto('/nutrition/offers')
+  await page.goto('/nutrition/products')
   await page.getByRole('link', { name: 'Wczytuj same' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Wczytuj same' })).toBeVisible()
   // It says where the pages go, what it may cost, and that nobody checks them, before it is switched on.
@@ -266,14 +345,14 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await expect(state.getByRole('status')).toHaveText(/^Ostatnio: \S+, \d\d:\d\d\. Następnym razem: \S+, \d\d:\d\d\.$/)
   await page.screenshot({ path: 'test-results/screens/leaflets-auto.png', fullPage: true })
 
-  await page.getByRole('link', { name: 'Promocje' }).click()
+  await page.getByRole('link', { name: 'Produkty' }).click()
   await expect(page.getByRole('link', { name: 'Wczytują się co 3 dni' })).toBeVisible()
-  const dino = page.getByRole('region', { name: 'Dino', exact: true })
-  await expect(dino.getByRole('listitem')).toHaveCount(2)
+  const dino = cards(page, 'Dino')
+  await expect(dino).toHaveCount(2)
   await expect(dino.getByText('Wczytana sama, niesprawdzona.')).toHaveCount(2)
   await expect(dino.getByRole('link', { name: 'Zobacz w źródle' }).first()).toHaveAttribute('href', 'https://marketdino.pl/gazetki/lista/standard')
   // The model chose a product among those found by the name, and the screen says it was the model.
-  const first = dino.getByRole('listitem').filter({ hasText: 'Twaróg półtłusty strona 1' })
+  const first = cards(page, 'Twaróg półtłusty strona 1')
   await expect(first).toContainText('Twaróg półtłusty · 115 kcal, białko 18 g w 100 g · dopasowane przez AI')
   // 18 g of protein in 115 kcal, 3,7 g of sugars and 0,1 g of salt in 100 g; 4 g of fat is more than "low".
   for (const claim of ['Dużo białka', 'Mało cukru', 'Mało soli']) await expect(first.getByText(claim, { exact: true })).toBeVisible()
@@ -283,32 +362,30 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   // The aisle stands on every card, and one shop or more can be looked at alone.
   await expect(first.getByText('Nabiał i jajka', { exact: true })).toBeVisible()
   const inShops = page.getByRole('group', { name: 'Z których sklepów' })
+  await pressed(inShops.getByRole('button', { name: 'Dino' }))
+  await expect(cards(page)).toHaveCount(2)
+  await pressed(inShops.getByRole('button', { name: 'Biedronka' }))
+  await expect(cards(page)).toHaveCount(4)
+  await inShops.getByRole('button', { name: 'Biedronka' }).click()
   await inShops.getByRole('button', { name: 'Dino' }).click()
-  await expect(inShops.getByRole('button', { name: 'Dino' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('region', { name: 'Lidl' })).toHaveCount(0)
-  await expect(dino.getByRole('listitem')).toHaveCount(2)
-  await inShops.getByRole('button', { name: 'Lidl' }).click()
-  await expect(page.getByRole('region', { name: 'Lidl' })).toBeVisible()
-  await inShops.getByRole('button', { name: 'Lidl' }).click()
-  await inShops.getByRole('button', { name: 'Dino' }).click()
+  await expect(cards(page, 'Lidl').first()).toBeVisible()
 
   // Side by side on a large screen, one under another on a phone.
-  const inFirstRow = () => page.getByRole('region', { name: 'Lidl' }).getByRole('listitem').evaluateAll(cards => cards.filter(card => card.getBoundingClientRect().top === cards[0]!.getBoundingClientRect().top).length)
+  const inFirstRow = () => cards(page).evaluateAll(cards => cards.filter(card => card.getBoundingClientRect().top === cards[0]!.getBoundingClientRect().top).length)
   expect(await inFirstRow()).toBe(1)
   const phone = page.viewportSize()!
   for (const [width, columns] of [[768, 2], [1366, 3], [1920, 4]] as const) {
     await page.setViewportSize({ width, height: 1000 })
     await expect.poll(inFirstRow).toBe(columns)
-    await page.screenshot({ path: `test-results/screens/offers-${width}.png`, fullPage: true })
+    await page.screenshot({ path: `test-results/screens/products-${width}.png`, fullPage: true })
   }
   await page.setViewportSize(phone)
 
-  // What a label may say of the product narrows the list: high in protein both are, low in fat none.
+  // What a label may say of the product narrows the list: high in protein are both cheeses and the chicken, low in fat none.
   const claims = page.getByRole('group', { name: 'Cechy produktu' })
-  await claims.getByRole('button', { name: 'Dużo białka' }).click()
-  await expect(claims.getByRole('button', { name: 'Dużo białka' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(dino.getByRole('listitem')).toHaveCount(2)
-  await expect(page.getByText('Widać tylko promocje, przy których wiadomo, jaki to produkt.')).toBeVisible()
+  await pressed(claims.getByRole('button', { name: 'Dużo białka' }))
+  await expect(cards(page)).toHaveCount(3)
+  await expect(page.getByText('Widać tylko produkty, o których wiadomo, co mają w 100 g.')).toBeVisible()
   await claims.getByRole('button', { name: 'Mało tłuszczu' }).click()
   await expect(page.getByText('Nic nie pasuje. Zmień słowo albo filtry.')).toBeVisible()
   await claims.getByRole('button', { name: 'Mało tłuszczu' }).click()
@@ -320,8 +397,8 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
 
   // What it looks like: cut out of the page, and next to it products of the same name.
   const isDrawn = (picture: Locator) => expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(100)
-  await isDrawn(dino.getByRole('listitem').first().locator('img'))
-  await dino.getByRole('button', { name: 'Podgląd: Twaróg półtłusty strona 1' }).click()
+  await isDrawn(first.locator('img'))
+  await first.getByRole('button', { name: 'Podgląd: Twaróg półtłusty strona 1' }).click()
   const preview = page.getByRole('dialog', { name: 'Twaróg półtłusty strona 1' })
   await isDrawn(preview.getByRole('img', { name: 'Zdjęcie z gazetki albo ze strony sieci' }))
   const product = preview.getByRole('region', { name: 'Co to za produkt' })
@@ -355,7 +432,7 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await expect(first).not.toContainText('dopasowane przez AI')
 
   // Saved by the person, it is checked.
-  await dino.getByRole('button', { name: 'Popraw: Twaróg półtłusty strona 1' }).click()
+  await first.getByRole('button', { name: 'Popraw: Twaróg półtłusty strona 1' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Zapisz' }).click()
   await expect(dino.getByText('Wczytana sama, niesprawdzona.')).toHaveCount(1)
 
