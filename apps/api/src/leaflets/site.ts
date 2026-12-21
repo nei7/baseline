@@ -1,6 +1,5 @@
 /** Which products of the site of a chain are the ones its leaflet is about. Decided by names, and strictly: a wrong picture is worse than none. */
 import { type LocalDate, type OfferDraft, nameStems } from '@baseline/shared'
-import type { CatalogProduct } from './sources'
 
 export interface SavedOffer {
   id: string
@@ -27,13 +26,14 @@ export function sameOffer(a: Compared, b: Compared): boolean {
 const PACKING = nameStems('waga wagę plastry pakowany próżniowo paczkowane opak szt deserowa mega paka')
 const wordsOf = (name: string) => new Set([...nameStems(name)].filter((word) => !PACKING.has(word)))
 
-/** The photograph of the product with just the words of the offer. */
-export function photoFor(name: string, products: CatalogProduct[]): string | null {
+/** The product with just the words of the offer. */
+export function sameNamed<Product extends { name: string }>(name: string, products: Product[]): Product | null {
   const words = wordsOf(name)
   if (words.size === 0) return null
-  const same = products.find((product) => {
-    const own = wordsOf(product.name)
-    return own.size === words.size && within(own, words)
-  })
-  return same?.photo ?? null
+  return (
+    products.find((product) => {
+      const own = wordsOf(product.name)
+      return own.size === words.size && within(own, words)
+    }) ?? null
+  )
 }

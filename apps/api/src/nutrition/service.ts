@@ -22,6 +22,7 @@ import { diaryEntries, foodUsage, foods, nutritionTargets } from '../db/schema'
 import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { recordActivity, revokeActivity } from '../progress/service'
+import { SHOP_SOURCE } from './shop-foods'
 
 type FoodRow = typeof foods.$inferSelect
 type EntryRow = typeof diaryEntries.$inferSelect
@@ -35,7 +36,8 @@ const SIMILARITY = 0.4
 export function toFood(row: FoodRow, lastGrams: number | null = null): Food {
   return {
     id: row.id,
-    source: row.source as Food['source'],
+    // An app installed earlier does not know the products of the shop. It only has to tell a recipe from the rest.
+    source: row.source === SHOP_SOURCE ? 'custom' : (row.source as Food['source']),
     name: row.name,
     namePl: row.namePl,
     brand: row.brand,
