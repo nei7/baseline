@@ -133,6 +133,24 @@ export interface Picked {
 
 export const pickOf = ({ id, listed, chain, aisle, matched, product }: ShelfCard): Picked => ({ id, name: listed, chain, aisle, foodId: matched?.foodId ?? product?.foodId ?? null })
 
+const placeOf = (offer: Offer): string[] => (offer.hasPicture ? [`/api/v1/offers/${offer.id}/picture`] : [])
+const matchedOf = (offer: Offer): string[] => (offer.matched?.hasPicture && offer.matched.barcode ? [`/api/v1/products/${offer.matched.barcode}/picture`] : [])
+
+/**
+ * Where the picture of a card may come from, the best first: the place on the page where its offer
+ * stood, the photo from the shop, the place where another offer for the same thing stood, else one
+ * of the product they are about.
+ */
+export function picturesOf({ offer, product, more }: Pick<ShelfCard, 'offer' | 'product' | 'more'>): string[] {
+  const others = more.map(other => other.offer)
+  return [
+    ...(offer ? placeOf(offer) : []),
+    ...(product?.hasPicture ? [`/api/v1/shop-products/${product.id}/picture`] : []),
+    ...others.flatMap(placeOf),
+    ...[...(offer ? [offer] : []), ...others].flatMap(matchedOf)
+  ]
+}
+
 // ---- what to look for ---------------------------------------------------------------------------
 
 export const SHELF_ORDERS = ['offers', 'score', 'price', 'name', 'protein'] as const
