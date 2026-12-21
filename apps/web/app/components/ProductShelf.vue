@@ -105,6 +105,11 @@ function look(card: ShelfCard) {
   lookedId.value = card.id
   looking.value = true
 }
+/** One of the other offers of a card: its form takes the place of the closer look. */
+function editLooked(offer: Offer) {
+  looking.value = false
+  edit(offer)
+}
 
 async function remove(offer: Offer) {
   try {
@@ -273,6 +278,8 @@ async function remove(offer: Offer) {
       v-model:open="looking"
       :card="looked"
       :offer="looked.offer"
+      @edit="editLooked"
+      @remove="remove"
     />
     <ProductPreview
       v-else-if="looked"

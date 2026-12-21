@@ -26,6 +26,8 @@ export interface ShelfCard {
   offer: Offer | null
   /** The offer has not begun yet. */
   later: boolean
+  /** Other offers about the same thing: at another price, on other days, or read twice. */
+  more: { offer: Offer, later: boolean }[]
   product: ShopProduct | null
   price: CardPrice | null
   facts: Pick<ProductFacts, 'per100' | 'liquid'> | null
@@ -57,7 +59,13 @@ function lastPaid(prices: readonly Price[]): Map<string, Price> {
   return last
 }
 
-/** Every offer and every product of the shops as a card. A product on offer is there once, with its offer. */
+/** Of offers about one thing, the one in front: what holds today, what a person has checked, the lowest price. */
+const inFront = (today: LocalDate) => (a: Offer, b: Offer): number =>
+  Number(!isValidOn(a, today)) - Number(!isValidOn(b, today))
+  || Number(a.leafletUrl !== null) - Number(b.leafletUrl !== null)
+  || ((a.priceGr ?? Infinity) - (b.priceGr ?? Infinity) || 0)
+
+/** Every offer and every product of the shops as a card. A product on offer is there once, with its offers. */
 export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer[], prices: readonly Price[], today: LocalDate): ShelfCard[] {
   const paid = lastPaid(prices)
 
@@ -71,7 +79,7 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
     return product.priceGr === null ? null : { priceGr: product.priceGr, amount: product.amount, unit: product.unit, source: 'site', seenOn: product.readOn, paidId: null }
   }
 
-  return shelf(products, offers).map((on): ShelfCard => {
+  return shelf(products, offers, inFront(today)).map((on): ShelfCard => {
     const { offer, product } = on
     const own = product?.per100 ? { per100: product.per100, liquid: product.liquid } : null
     // A copy kept on the device by an earlier version does not say where the values are from.
@@ -91,6 +99,7 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
       aisle: product?.aisle ?? aisleOf({ name: offer?.product ?? '', category: named.category }),
       offer,
       later: offer !== null && !isValidOn(offer, today),
+      more: on.more.map(other => ({ offer: other, later: !isValidOn(other, today) })),
       product,
       price: priceOf(offer, product),
       facts,
@@ -98,7 +107,7 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
       matched,
       score: matched?.score ?? product?.score ?? known?.score ?? null,
       claims: facts && factsFrom !== 'alike' ? claimsOf(facts.per100, facts.liquid) : [],
-      text: normaliseText([named.name, offer?.product, product?.name, product?.brand, named.chain].filter(Boolean).join(' '))
+      text: normaliseText([named.name, offer?.product, ...on.more.map(({ name }) => name), product?.name, product?.brand, named.chain].filter(Boolean).join(' '))
     }
   })
 }
