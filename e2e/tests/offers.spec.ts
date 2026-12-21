@@ -226,6 +226,44 @@ test('an offer is typed in by hand, changed and removed', async ({ page }) => {
   await page.reload()
   await expect(cards(page, 'Marchew polska luz')).toBeVisible()
   await expect(coffee).toHaveCount(0)
+
+  // A thing whose offer is over stays among the products, with what it cost before the offer.
+  await page.getByRole('button', { name: 'Wpisz promocję' }).click()
+  await form.getByLabel('Sklep').fill('Dino')
+  await form.getByLabel('Nazwa z gazetki').fill('Herbata Poranna 100 g')
+  await form.getByLabel('Co to jest').fill('herbata')
+  await form.getByLabel('Cena (zł)').fill('6,49')
+  await form.getByLabel('Wcześniej (zł)').fill('8,99')
+  await form.getByLabel('Od', { exact: true }).fill(day(-8))
+  await form.getByLabel('Do', { exact: true }).fill(day(-2))
+  await form.getByRole('button', { name: 'Zapisz' }).click()
+  const tea = cards(page, 'Herbata Poranna 100 g')
+  const isOver = async () => {
+    await expect(tea).toContainText(`Ostatnio w promocji: 6,49 zł · od ${said(day(-8))} do ${said(day(-2))}`)
+    await expect(tea).toContainText(`8,99 zł`)
+    await expect(tea).toContainText(`cena sprzed promocji, ${said(day(-8))}`)
+    await expect(tea.getByText('W promocji', { exact: true })).toHaveCount(0)
+  }
+  await isOver()
+  await tea.screenshot({ path: 'test-results/screens/product-ended.png' })
+  await pressed(page.getByRole('button', { name: 'W promocji', exact: true }))
+  await expect(cards(page, 'Marchew polska luz')).toBeVisible()
+  await expect(tea).toHaveCount(0)
+  await page.getByRole('button', { name: 'W promocji', exact: true }).click()
+  /** The server has said which things were on offer. */
+  const reloaded = async () => {
+    const ended = page.waitForResponse(response => response.ok() && response.url().includes('/api/v1/offers/ended'))
+    await page.reload()
+    await ended
+  }
+  await reloaded()
+  await isOver()
+  // Removed from the products, it is gone for good.
+  await tea.getByRole('button', { name: 'Usuń z produktów: Herbata Poranna 100 g' }).click()
+  await expect(tea).toHaveCount(0)
+  await reloaded()
+  await expect(cards(page, 'Marchew polska luz')).toBeVisible()
+  await expect(tea).toHaveCount(0)
 })
 
 test('what the shops sell stands next to what they have on offer', async ({ page }) => {
