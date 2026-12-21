@@ -124,18 +124,26 @@ describe('ended offers', () => {
     expect(ids(await ended(person))).toEqual([again])
   })
 
-  it('give nothing of a thing that is on offer now, or will be', async () => {
+  it('give of a thing on offer now, or soon, only the picture of an earlier offer, when the current one has none', async () => {
     const person = await createPerson()
     const other = { name: 'Masło ekstra Łaciate' }
+    const [before, now, otherBefore, soon] = [newId(), newId(), newId(), newId()]
     await save(
       person,
-      { id: newId(), offer: week('2026-12-07', '2026-12-13') },
-      { id: newId(), offer: week('2026-12-14', DAY) },
-      { id: newId(), offer: week('2026-12-07', '2026-12-13', other) },
-      { id: newId(), offer: week('2026-12-22', '2026-12-24', other) }
+      { id: before, offer: week('2026-12-07', '2026-12-13') },
+      { id: now, offer: week('2026-12-14', DAY) },
+      { id: otherBefore, offer: week('2026-12-07', '2026-12-13', other) },
+      { id: soon, offer: week('2026-12-22', '2026-12-24', other) }
     )
     expect(await ended(person)).toEqual([])
     expect(await list(person)).toHaveLength(2)
+    await picture(person, before)
+    await picture(person, otherBefore)
+    expect((await ended(person)).map(({ id, hasPicture }) => [id, hasPicture]).sort()).toEqual([[before, true], [otherBefore, true]].sort())
+    // With pictures of their own, they need none.
+    await picture(person, now)
+    await picture(person, soon)
+    expect(await ended(person)).toEqual([])
   })
 
   it(`reach back ${SEEN_DAYS} days`, async () => {

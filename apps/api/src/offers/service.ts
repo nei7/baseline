@@ -47,7 +47,7 @@ export const SEEN_DAYS = 90
  * Things that were on offer and are not now, as the products page tells them apart (`kindOf`):
  * the last offer of each, and the newest one with a picture when the last has none. A thing whose
  * last offer the person removed is left out: they removed the thing. One on offer now, or soon, is
- * in `listOffers`.
+ * in `listOffers`; of it comes only an earlier offer with a picture, when the current one has none.
  */
 export async function endedOffers(userId: string, date: LocalDate): Promise<Offer[]> {
   const rows = await db
@@ -74,8 +74,8 @@ export async function endedOffers(userId: string, date: LocalDate): Promise<Offe
   }
   const chosen: string[] = []
   for (const [last, ...before] of kinds.values()) {
-    if (last!.removed || last!.validTo >= date) continue
-    chosen.push(last!.id)
+    if (last!.removed) continue
+    if (last!.validTo < date) chosen.push(last!.id)
     const pictured = last!.hasPicture ? undefined : before.find(({ removed, hasPicture }) => !removed && hasPicture)
     if (pictured && pictured.validTo < date) chosen.push(pictured.id)
   }

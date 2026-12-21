@@ -1327,7 +1327,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Things that were on offer in the last 90 days and are not now: the last offer of each, and the newest with a picture when that one has none */
+        /** Things that were on offer in the last 90 days: the last offer of each that is not on offer now, and the newest with a picture when the last one has none */
         get: operations["listEndedOffers"];
         put?: never;
         post?: never;
