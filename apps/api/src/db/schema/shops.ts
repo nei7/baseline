@@ -72,7 +72,11 @@ export const offers = pgTable(
 
 const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' })
 
-/** What an offer looks like: the place on the page of a leaflet where it stood, as a small WebP. Kept as long as the offer holds. */
+/**
+ * What an offer looks like: the place on the page of a leaflet where it stood, or a photograph of
+ * the site of the chain, as a small WebP. Kept as long as the offer holds; after that only that of
+ * the newest offer of each thing, for as long as the thing stands among the products (`forgetPictures`).
+ */
 export const offerPictures = pgTable(
   'offer_pictures',
   {

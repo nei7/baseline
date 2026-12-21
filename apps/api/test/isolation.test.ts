@@ -459,6 +459,9 @@ describe('shops and offers', () => {
 
       expect(await (await as(a).get('/api/v1/shops')).json()).toMatchObject({ items: [{ id: shopId, name: 'Lidl' }] })
       expect(await (await as(a).get(`/api/v1/offers?date=${DAY}`)).json()).toMatchObject({ items: [{ id: offerId, name: 'Promocja tylko A' }] })
+      // Once it is over, it stands among A's products, and among nobody else's.
+      expect(await (await as(a).get('/api/v1/offers/ended?date=2026-06-11')).json()).toMatchObject({ items: [{ id: offerId, hasPicture: true }] })
+      expect(await (await as(b).get('/api/v1/offers/ended?date=2026-06-11')).json()).toEqual({ items: [] })
     } finally {
       replaceShopCatalog(null)
       replaceProductCatalog(null)

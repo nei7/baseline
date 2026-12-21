@@ -59,6 +59,13 @@ export const sameSize = (offer: Pick<OfferAbout, 'amount' | 'unit'>, { amount, u
 const numbersIn = (name: string) => [...new Set((name.match(/\d+(?:[.,]\d+)?/g) ?? []).map((number) => String(Number(number.replace(',', '.')))))].sort().join(' ')
 
 /**
+ * Which thing an offer is about when no product of a shop is: the chain, the words of the name
+ * whatever their order and endings, the numbers in it and the size. Offers of one kind are the
+ * same thing, read from two pages, at two prices or in two weeks. The server groups by it too.
+ */
+export const kindOf = ({ chain, name, amount, unit }: Pick<OfferAbout, 'chain' | 'name' | 'amount' | 'unit'>): string => [chain, nameKey(name) ?? name.toLowerCase(), numbersIn(name), amount, unit].join('\u0000')
+
+/**
  * Every offer, with the product it is about when that is certain: the offer was read from the page
  * of the product, somebody said which food it is, or both have just the same words. Offers about
  * one product stand together, and so do offers without one that have the chain, the words, the
@@ -90,7 +97,7 @@ export function shelf<Product extends ProductLike, Offer extends OfferAbout>(pro
   const together = new Map<Product | string, { offer: Offer, product: Product | null }[]>()
   for (const offer of offers) {
     const product = productOf(offer)
-    const key = product ?? [offer.chain, nameKey(offer.name) ?? offer.name.toLowerCase(), numbersIn(offer.name), offer.amount, offer.unit].join('\u0000')
+    const key = product ?? kindOf(offer)
     together.set(key, [...(together.get(key) ?? []), { offer, product }])
   }
   const onOffer = [...together.values()].map((group): OnShelf<Product, Offer> => {

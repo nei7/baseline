@@ -1,6 +1,6 @@
 /** Offers a person noted down. Which of them fit the shopping list is worked out by the app, also in a shop without a signal. */
-import type { LocalDate, Offer, OfferProduct, OffersInput } from '@baseline/shared'
-import { type SQL, and, asc, eq, getTableColumns, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { type LocalDate, type Offer, type OfferProduct, type OffersInput, addDays, kindOf } from '@baseline/shared'
+import { type SQL, and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { foods, offerPictures, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
@@ -39,6 +39,48 @@ async function select(where: SQL | undefined): Promise<Offer[]> {
 
 /** Those that still hold on the given day, and those that begin later. */
 export const listOffers = (userId: string, date: LocalDate): Promise<Offer[]> => select(and(own(userId), gte(offers.validTo, date)))
+
+/** How long a thing stays among the products after its last offer: as long as a product of Dino its site does not name any more. */
+export const SEEN_DAYS = 90
+
+/**
+ * Things that were on offer and are not now, as the products page tells them apart (`kindOf`):
+ * the last offer of each, and the newest one with a picture when the last has none. A thing whose
+ * last offer the person removed is left out: they removed the thing. One on offer now, or soon, is
+ * in `listOffers`.
+ */
+export async function endedOffers(userId: string, date: LocalDate): Promise<Offer[]> {
+  const rows = await db
+    .select({
+      id: offers.id,
+      chain: offers.chain,
+      name: offers.name,
+      amount: offers.amount,
+      unit: offers.unit,
+      validTo: offers.validTo,
+      removed: sql<boolean>`${isNotNull(offers.deletedAt)}`,
+      hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}`
+    })
+    .from(offers)
+    .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
+    .where(and(eq(offers.userId, userId), gte(offers.validTo, addDays(date, -SEEN_DAYS))))
+    .orderBy(desc(offers.validTo), desc(offers.createdAt), desc(offers.id))
+  const kinds = new Map<string, typeof rows>()
+  for (const row of rows) {
+    const kind = kindOf(row)
+    const known = kinds.get(kind)
+    if (known) known.push(row)
+    else kinds.set(kind, [row])
+  }
+  const chosen: string[] = []
+  for (const [last, ...before] of kinds.values()) {
+    if (last!.removed || last!.validTo >= date) continue
+    chosen.push(last!.id)
+    const pictured = last!.hasPicture ? undefined : before.find(({ removed, hasPicture }) => !removed && hasPicture)
+    if (pictured && pictured.validTo < date) chosen.push(pictured.id)
+  }
+  return chosen.length === 0 ? [] : select(and(own(userId), inArray(offers.id, chosen)))
+}
 
 export async function offerById(userId: string, id: string): Promise<Offer> {
   const [offer] = await select(and(own(userId), eq(offers.id, id)))

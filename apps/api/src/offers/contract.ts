@@ -35,6 +35,17 @@ export const listOffersRoute = createRoute({
   responses: { 200: json(OfferListSchema, 'The offers, by shop'), ...sessionProblems }
 })
 
+/** A route of its own, not a parameter of the list: copies of the app from before it never see an offer that is over. */
+export const listEndedOffersRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/offers/ended',
+  operationId: 'listEndedOffers',
+  summary: 'Things that were on offer in the last 90 days and are not now: the last offer of each, and the newest with a picture when that one has none',
+  request: { query: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(OfferListSchema, 'The offers, by shop'), ...sessionProblems }
+})
+
 export const offerPictureRoute = createRoute({
   ...guarded,
   method: 'get',

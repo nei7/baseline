@@ -3698,6 +3698,7 @@ abstract final class ApiPath {
   static String readLeaflet() => '/api/v1/offers/read';
   static String listOffers({required String date}) => _withQuery('/api/v1/offers', {'date': date});
   static String putOffers() => '/api/v1/offers';
+  static String listEndedOffers({required String date}) => _withQuery('/api/v1/offers/ended', {'date': date});
   static String getOfferPicture({required String id}) => '/api/v1/offers/${_segment(id)}/picture';
   static String listSimilarProducts({required String id}) => '/api/v1/offers/${_segment(id)}/products';
   static String chooseOfferProduct({required String id}) => '/api/v1/offers/${_segment(id)}/product';
@@ -3920,6 +3921,8 @@ abstract class ApiCalls {
   Future<OfferList> listOffers({required String date}) async => OfferList.fromJson(await send('GET', ApiPath.listOffers(date: date)) as Json);
   /// Save offers, all or none; the ids are chosen by the client.
   Future<OfferList> putOffers({required OffersInput body}) async => OfferList.fromJson(await send('PUT', ApiPath.putOffers(), body.toJson()) as Json);
+  /// Things that were on offer in the last 90 days and are not now: the last offer of each, and the newest with a picture when that one has none.
+  Future<OfferList> listEndedOffers({required String date}) async => OfferList.fromJson(await send('GET', ApiPath.listEndedOffers(date: date)) as Json);
   /// Products an offer may be about, from Open Food Facts and the catalogue of foods, found by the name.
   Future<SimilarProductList> listSimilarProducts({required String id}) async => SimilarProductList.fromJson(await send('GET', ApiPath.listSimilarProducts(id: id)) as Json);
   /// Say which product an offer is about, or that it is none of those found; the server does not change it afterwards.

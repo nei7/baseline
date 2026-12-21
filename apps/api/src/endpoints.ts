@@ -83,8 +83,8 @@ import {
 } from './nutrition/handlers'
 import { getLeafletsRoute, putLeafletsRoute } from './leaflets/contract'
 import { getLeafletsHandler, putLeafletsHandler } from './leaflets/handlers'
-import { chooseProductRoute, deleteOfferRoute, listOffersRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './offers/contract'
-import { chooseProductHandler, deleteOfferHandler, listOffersHandler, offerPictureHandler, putOffersHandler, readLeafletHandler, similarProductsHandler } from './offers/handlers'
+import { chooseProductRoute, deleteOfferRoute, listEndedOffersRoute, listOffersRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './offers/contract'
+import { chooseProductHandler, deleteOfferHandler, listEndedOffersHandler, listOffersHandler, offerPictureHandler, putOffersHandler, readLeafletHandler, similarProductsHandler } from './offers/handlers'
 import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPlannerItemRoute } from './planner/contract'
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
@@ -259,6 +259,7 @@ export const endpoints: Endpoint[] = [
 
   endpoint(readLeafletRoute, readLeafletHandler),
   endpoint(listOffersRoute, listOffersHandler),
+  endpoint(listEndedOffersRoute, listEndedOffersHandler),
   endpoint(offerPictureRoute, offerPictureHandler),
   endpoint(similarProductsRoute, similarProductsHandler),
   endpoint(chooseProductRoute, chooseProductHandler),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type OfferAbout, type ProductLike, listName, sameSize, shelf } from '../src'
+import { type OfferAbout, type ProductLike, kindOf, listName, sameSize, shelf } from '../src'
 
 const product = (name: string, extra: Partial<ProductLike> = {}): ProductLike => ({ chain: 'Biedronka', name, brand: null, url: `https://shop.test/${name}`, foodId: null, amount: null, unit: null, loose: false, ...extra })
 const offer = (name: string, extra: Partial<OfferAbout> = {}): OfferAbout => ({ chain: 'Biedronka', name, leafletUrl: null, matched: null, amount: null, unit: null, ...extra })
@@ -55,6 +55,32 @@ describe('shelf', () => {
     ])
     // Without an order they stand as they came.
     expect(shelf([], offers.slice(0, 2)).map((on) => [on.offer?.name, on.more.map(({ name }) => name)])).toEqual([['Płat z karpia Marinero', ['Marinero płat z karpia']]])
+  })
+
+  it('puts the same thing on offer in two weeks on one card', () => {
+    type Weekly = OfferAbout & { priceGr: number, validTo: string }
+    const yoghurt = (priceGr: number, validTo: string, name = 'Jogurt naturalny Pilos 400 g'): Weekly => ({ ...offer(name, { amount: 400, unit: 'g' }), priceGr, validTo })
+    const offers = [yoghurt(299, '2026-12-13'), yoghurt(249, '2026-12-20', 'Pilos jogurty naturalne 400 g')]
+    const found = shelf<ProductLike, Weekly>([], offers, (a, b) => b.validTo.localeCompare(a.validTo))
+    expect(found.map((on) => [on.offer?.priceGr, on.more.map(({ priceGr }) => priceGr)])).toEqual([[249, [299]]])
+  })
+})
+
+describe('kindOf', () => {
+  const kind = (name: string, extra: Partial<OfferAbout> = {}) => kindOf(offer(name, { amount: 1000, unit: 'g', ...extra }))
+
+  it('does not mind the order of the words or their endings', () => {
+    expect(kind('Marinero płaty z karpia')).toBe(kind('Płat z karpia Marinero'))
+    expect(kind('Jogurty naturalne Pilos')).toBe(kind('Pilos jogurt naturalny'))
+  })
+
+  it('tells apart other numbers in the name, another size and another chain', () => {
+    const carp = kind('Płat z karpia Marinero')
+    expect(kind('Płat z karpia Marinero 2 sztuki')).not.toBe(carp)
+    expect(kind('Napój Cola 0,5 l')).not.toBe(kind('Napój Cola 1,5 l'))
+    expect(kind('Płat z karpia Marinero', { amount: 500 })).not.toBe(carp)
+    expect(kind('Płat z karpia Marinero', { amount: 1000, unit: 'ml' })).not.toBe(carp)
+    expect(kind('Płat z karpia Marinero', { chain: 'Lidl' })).not.toBe(carp)
   })
 })
 
