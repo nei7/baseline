@@ -17,7 +17,7 @@ import type { ProductFacts, ShopSite, ShopValues } from './file'
 import { type ReadValues, ingredientsIn, possible, textOf, valuesIn } from './labels'
 
 /** What a list says of a product. The brand is still in the name. */
-type ListedFacts = Pick<ProductFacts, 'name' | 'photo' | 'category' | 'aisle' | 'amount' | 'unit' | 'loose'>
+type ListedFacts = Pick<ProductFacts, 'name' | 'photo' | 'category' | 'aisle' | 'amount' | 'unit' | 'loose' | 'forChildren'>
 
 export interface Listed {
   id: string
@@ -85,11 +85,15 @@ const barcodeAmong = (codes: string[]): string | null => codes.find((code) => pr
 
 const BIEDRONKA = 'https://zakupy.biedronka.pl/'
 
-/** The parts of the shop with food; each stands whole on one page. */
-const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa']
+/** The parts of the shop with food; each stands whole on one page. Food for small children is a part of the one for children, which has no other food. */
+const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa', 'dla-dzieci/jedzenie-dla-dzieci']
+
+/** Food for small children, which the app does not score. On 2026-12-21 the names of 48 of the 51 there said so, and those of three fruit mousses did not. */
+const FOR_CHILDREN = /^dla-dzieci\//
 
 /** What a part has, by its path; the first that fits. The aisle is there where it is not the usual one of the category. */
 const BIEDRONKA_PARTS: [RegExp, FoodCategory | null, Aisle?][] = [
+  [FOR_CHILDREN, null],
   [/^mrozone\/lody/, 'sweets', 'frozen'],
   [/^mrozone\/.*owoce/, 'fruits', 'frozen'],
   [/^mrozone\/.*ryb/, 'fish', 'frozen'],
@@ -126,9 +130,10 @@ const BIEDRONKA_PARTS: [RegExp, FoodCategory | null, Aisle?][] = [
 
 const placeAt = (path: string) => BIEDRONKA_PARTS.findIndex(([part]) => part.test(path))
 
-function placeOf(path: string): { category: FoodCategory | null, aisle: Aisle } {
+function placeOf(path: string): Pick<ProductFacts, 'category' | 'aisle' | 'forChildren'> {
   const [, category, aisle] = BIEDRONKA_PARTS[placeAt(path)] ?? [null, null]
-  return { category, aisle: aisle ?? aisleOf({ name: '', category }) }
+  // Not false: the file says it only of those, and a product moved to another part loses it all the same.
+  return { category, aisle: aisle ?? aisleOf({ name: '', category }), forChildren: FOR_CHILDREN.test(path) || undefined }
 }
 
 /** "… 6 x 100 g) 600 g": the size at the end of a name is of the whole pack. The size under the name is less exact: a pack of tea has "20szt." there. */

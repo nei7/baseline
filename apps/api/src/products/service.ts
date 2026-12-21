@@ -2,7 +2,7 @@
 import { type LocalDate, type Price, type ShopProduct as ShownProduct, type ShopProductList, listName, normaliseText } from '@baseline/shared'
 import { ApiError } from '../http/errors'
 import { inParts, readRecipes } from '../nutrition/alike'
-import { shopFoodId } from '../nutrition/shop-foods'
+import { isShopFood, shopFoodId } from '../nutrition/shop-foods'
 import { isLiquid } from '../offers/products'
 import { type ShopProduct, keyOf, readPicture, shopProducts } from './file'
 import { knownOf, sizeIn } from './known'
@@ -28,7 +28,7 @@ function toShown(product: ShopProduct): ShownProduct {
     priceGr,
     readOn,
     hasPicture: picture !== null,
-    foodId: chain === 'Biedronka' && product.per100 ? shopFoodId(id) : null,
+    foodId: isShopFood(product) ? shopFoodId(id) : null,
     liquid: isLiquid(unit, row?.[3] ?? null, category),
     per100,
     per100From,

@@ -50,6 +50,8 @@ export interface ProductFacts {
   per100: ShopValues | null
   /** As the page writes them out. */
   ingredients: string | null
+  /** Sold as food for small children, whatever its name says: it is not scored, nor guessed at from food for grown-ups. */
+  forChildren?: true
 }
 
 export interface ShopProduct extends ProductFacts {

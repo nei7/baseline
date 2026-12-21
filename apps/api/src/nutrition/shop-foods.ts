@@ -7,19 +7,22 @@ import { sql } from 'drizzle-orm'
 import { catalogId } from '../db/catalog-id'
 import type { Tx } from '../db/client'
 import { foods } from '../db/schema'
-import { shopProducts } from '../products/file'
+import { type ShopProduct, shopProducts } from '../products/file'
 
 export const SHOP_SOURCE = 'biedronka'
 
 export const shopFoodId = (id: string): string => catalogId(`${SHOP_SOURCE}:${id}`)
 
+/** Those of Biedronka with values, but for food for small children, which the catalogue leaves out as well. */
+export const isShopFood = ({ chain, per100, forChildren }: Pick<ShopProduct, 'chain' | 'per100' | 'forChildren'>): boolean => chain === 'Biedronka' && per100 !== null && forChildren !== true
+
 const CHUNK = 500
 
 /** Writes them to `foods`. Nothing is ever deleted: somebody may have eaten it. */
 export async function seedShopFoods(tx: Tx): Promise<number> {
-  const all = shopProducts().products.flatMap(({ chain, id, name, brand, category, per100 }) =>
-    chain === 'Biedronka' && per100 ? [{ id: shopFoodId(id), userId: null, source: SHOP_SOURCE, sourceId: id, name, brand, category, ...per100 }] : []
-  )
+  const all = shopProducts()
+    .products.filter(isShopFood)
+    .map(({ id, name, brand, category, per100 }) => ({ id: shopFoodId(id), userId: null, source: SHOP_SOURCE, sourceId: id, name, brand, category, ...per100! }))
   for (let start = 0; start < all.length; start += CHUNK) {
     const rows = all.slice(start, start + CHUNK)
     await tx
