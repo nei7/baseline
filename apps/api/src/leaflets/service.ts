@@ -155,7 +155,7 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
     // An offer without its picture is still an offer.
     const webp = box === null || known?.removed || known?.hasPicture ? null : await cut(image, box).catch(() => null)
     if (webp) pictures.set(known?.id ?? id, webp)
-    if (!known) before.push({ id, ...found, removed: false, hasPicture: webp !== null })
+    if (!known) before.push({ id, ...found, leafletUrl: leaflet.url, removed: false, hasPicture: webp !== null })
     else if (webp) known.hasPicture = true
   }
   const savedIds = await db.transaction(async (tx) => {
@@ -176,7 +176,7 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
 
 const offersOf = (userId: string, chain: LeafletChain, today: LocalDate): Promise<SavedOffer[]> =>
   db
-    .select({ id: offers.id, name: offers.name, priceGr: offers.priceGr, amount: offers.amount, unit: offers.unit, validFrom: offers.validFrom, validTo: offers.validTo, removed: sql<boolean>`${isNotNull(offers.deletedAt)}`, hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
+    .select({ id: offers.id, name: offers.name, priceGr: offers.priceGr, amount: offers.amount, unit: offers.unit, validFrom: offers.validFrom, validTo: offers.validTo, leafletUrl: offers.leafletUrl, removed: sql<boolean>`${isNotNull(offers.deletedAt)}`, hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
     .from(offers)
     .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
     .where(and(eq(offers.userId, userId), eq(offers.chain, chain), gte(offers.validTo, today)))
@@ -202,21 +202,35 @@ function photographer(chain: LeafletChain) {
 /**
  * Saves what the site of the chain has on offer, one by one: a stop in between loses nothing. One
  * that was already read from a leaflet is not saved again: it only gets the photograph when it has
- * no picture. What the person changed or removed stays as they left it. Every offer found goes to
- * `onSite`. false when loading was switched off meanwhile.
+ * no picture, and the address of the page of its product when the site has no other product it
+ * could be, so that it stands with that product. What the person changed or removed stays as they
+ * left it. Every offer found goes to `onSite`. false when loading was switched off meanwhile.
  */
 async function keepSite(userId: string, chain: LeafletChain, today: LocalDate, onSite: Compared[], clock: () => Date): Promise<boolean> {
   const before = await offersOf(userId, chain, today)
+  const printed = new Set((await db.select({ url: leaflets.url }).from(leaflets).where(and(eq(leaflets.userId, userId), eq(leaflets.chain, chain)))).map(({ url }) => url))
+  /** Of every offer read from a leaflet, the pages of the products on the site it may be about. */
+  const pagesOf = new Map<string, Set<string>>()
+  const compare = (url: string, found: Compared) => {
+    for (const offer of before) {
+      if (offer.removed || offer.leafletUrl === null || !printed.has(offer.leafletUrl) || !sameOffer(offer, found)) continue
+      pagesOf.set(offer.id, (pagesOf.get(offer.id) ?? new Set()).add(url))
+    }
+  }
   const photo = photographer(chain)
   const idOf = (key: string) => derivedId(`site-offer:${userId}:${chain}:${key}`)
   /** There is nothing to add to it, so its page is not asked for again. */
-  const isKept = (key: string): boolean => {
+  const isKept = (key: string, url: string): boolean => {
     const kept = before.find(({ id, removed, hasPicture }) => id === idOf(key) && (removed || hasPicture))
-    if (kept) onSite.push(kept)
+    if (kept) {
+      onSite.push(kept)
+      compare(url, kept)
+    }
     return kept !== undefined
   }
   for await (const { key, url, draft, photo: address, barcode } of siteOffersOf(chain, today, isKept)) {
     onSite.push(draft)
+    compare(url, draft)
     const id = idOf(key)
     const known = before.find((offer) => offer.id === id) ?? before.find((offer) => sameOffer(offer, draft))
     if (known && (known.removed || known.hasPicture)) continue
@@ -229,6 +243,14 @@ async function keepSite(userId: string, chain: LeafletChain, today: LocalDate, o
       if (webp) await tx.insert(offerPictures).values({ offerId: known?.id ?? id, userId, webp }).onConflictDoNothing()
     })
     if (known) known.hasPicture = webp !== null
+  }
+  // One the person has checked or removed meanwhile stays as they left it.
+  for (const [id, pages] of pagesOf) {
+    if (pages.size !== 1) continue
+    await db
+      .update(offers)
+      .set({ leafletUrl: [...pages][0]! })
+      .where(and(eq(offers.id, id), eq(offers.userId, userId), isNull(offers.deletedAt), inArray(offers.leafletUrl, [...printed])))
   }
   return true
 }

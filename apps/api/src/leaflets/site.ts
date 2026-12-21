@@ -9,6 +9,8 @@ export interface SavedOffer {
   unit: OfferUnit | null
   validFrom: LocalDate
   validTo: LocalDate
+  /** Where it was read: a leaflet, the page of a product, or nowhere when a person has checked it. */
+  leafletUrl: string | null
   removed: boolean
   hasPicture: boolean
 }

@@ -534,6 +534,34 @@ describe('a round', () => {
       expect(await saved()).toMatchObject([{ name: 'Masło ekstra Pilos', hasPicture: true }])
     })
 
+    it('and the page of its product, when the site has no other product it could be', async () => {
+      const read = (name: string, priceGr: number) => ({ ...printed, name, priceGr, box: null })
+      serve([{ ...WEEK, pages: ['p1'] }])
+      replies = () => answer(read('Agro Rydzyna Kiełbasa Krakowska', 3299), read('Aromat Emix różne rodzaje', 129), read('Ser gouda', 1999), read('Szynka Wykwintna', 3699))
+      await switchOn(['Dino'], 1)
+      await run()
+      // The person has checked one of them.
+      const ham = (await saved()).find(({ name }) => name === 'Szynka Wykwintna')!
+      const { id, leafletUrl: _, createdAt: __, hasPicture: ___, matched: ____, ...checked } = ham
+      expect((await as(person).put('/api/v1/offers', { items: [{ id, offer: checked }] })).status).toBe(200)
+
+      const products: [number, string, string][] = [[2, 'Kiełbasa Krakowska', '32.99'], [3, 'Aromat cytrynowy Emix 15ml', '1.29'], [4, 'Aromat waniliowy Emix 15ml', '1.29'], [5, 'Szynka Wykwintna', '36.99']]
+      serve([{ ...WEEK, pages: ['p1'], spots: { named: products.map(([id, name]) => ({ id, name })) } }], {
+        ...Object.fromEntries(products.map(([id, name, price]) => [dinoPageOf(id), dinoProductPage(id, name, { price })])),
+        ...Object.fromEntries(await Promise.all(products.map(async ([id]) => [dinoPhoto(id), await drawn()])))
+      })
+      await run(later(1))
+      expect(requests).toHaveLength(1)
+      expect((await saved()).map(({ name, leafletUrl, hasPicture }) => [name, leafletUrl, hasPicture]).sort()).toEqual([
+        // The site has it under one name only: it stands with that product, and looks like it.
+        ['Agro Rydzyna Kiełbasa Krakowska', dinoPageOf(2), true],
+        // Under two: it may be any of them, and is the only offer for both.
+        ['Aromat Emix różne rodzaje', DINO, true],
+        ['Ser gouda', DINO, false],
+        ['Szynka Wykwintna', null, true]
+      ])
+    })
+
     it('and photographs of the products this server keeps, for offers of the same name and size', async () => {
       const folder = mkdtempSync(join(tmpdir(), 'shop-products-'))
       useShopProductsIn(folder)

@@ -58,8 +58,8 @@ interface Source {
   offers?(get: Get, today: LocalDate, isKnown: IsKnown): AsyncGenerator<SiteOffer>
 }
 
-/** Whether an offer with this key was found before: its page need not be asked for again. */
-type IsKnown = (key: string) => boolean
+/** Whether an offer with this key, from the page at this address, was found before: the page need not be asked for again. */
+type IsKnown = (key: string, url: string) => boolean
 
 // ---- asking -----------------------------------------------------------------------------------
 
@@ -390,8 +390,8 @@ const dino: Source = {
       if (NOT_GROCERIES.test(leaflet.name) || !isLocalDate(validFrom) || !isLocalDate(validTo) || validFrom > today || validTo < today) continue
       for (const { id, slug } of dinoFood(leaflet)) {
         const key = `${leaflet.id}:${id}`
-        if (isKnown(key)) continue
         const url = dinoPage(slug)
+        if (isKnown(key, url)) continue
         const product = read.has(url) ? read.get(url)! : dinoProductOn(await get(url).catch(unlessGone))
         read.set(url, product)
         const price = product && isDinoFood(product) ? dinoPrice(product) : null
