@@ -198,6 +198,13 @@ describe('a look at the shops', () => {
     expect(site.asked).not.toContain(lidlPageOf('11000001'))
   })
 
+  it('takes the food for small children as such, whatever its name says', async () => {
+    await shops({ [biedronkaPart('dla-dzieci/jedzenie-dla-dzieci')]: biedronkaTiles({ id: '8', name: 'Sadek Mus jabłko banan 100 g', pack: '0.1kg' }), [biedronkaPageOf('8')]: biedronkaPage('Sadek') })
+    await refreshShopProducts(TODAY)
+    expect(shopProducts().byKey.get('biedronka-8')).toMatchObject({ name: 'Mus jabłko banan 100 g', brand: 'Sadek', category: null, aisle: 'other', amount: 100, forChildren: true })
+    expect(shopProducts().byKey.get('biedronka-1')).not.toHaveProperty('forChildren')
+  })
+
   it('does not believe a list that has far less than before', async () => {
     await shops()
     await refreshShopProducts(TODAY)
@@ -292,6 +299,13 @@ describe('what is known of a product', () => {
     expect(known({ name: 'Cola zero', category: 'beverages', barcode: '5900000000152' })).toEqual({ kcal: 0, from: 'barcode', ingredients: null, basis: null })
   })
 
+  it('of food for small children is what its label or its barcode says, but neither a guess nor scored', () => {
+    expect(known({ name: 'Twaróg półtłusty', barcode: BARCODE, per100, forChildren: true })).toEqual({ kcal: 120, from: 'label', ingredients: LIST, basis: null })
+    expect(known({ name: 'Twaróg półtłusty', barcode: BARCODE, forChildren: true })).toEqual({ kcal: 115, from: 'barcode', ingredients: LIST, basis: null })
+    // Biscuits like those for grown-ups.
+    expect(known({ name: 'Herbatniki maślane', category: 'sweets', forChildren: true })).toEqual({ kcal: null, from: null, ingredients: null, basis: null })
+  })
+
   it('is worked out again when the shop says something else', () => {
     expect(known({ name: 'Twaróg', barcode: BARCODE }).kcal).toBe(115)
     expect(known({ name: 'Twaróg', barcode: BARCODE, per100 }).kcal).toBe(120)
@@ -335,6 +349,14 @@ describe('the products', () => {
     expect(answer.headers.get('Content-Encoding')).toBe('gzip')
     expect((JSON.parse(gunzipSync(Buffer.from(await answer.arrayBuffer())).toString()) as ShopProductList).items).toHaveLength(2)
     expect((await as(person).get('/api/v1/shop-products', { ...squeezed, 'If-None-Match': answer.headers.get('ETag')! })).status).toBe(304)
+  })
+
+  it('for small children are not food everybody finds, and have no score', async () => {
+    const person = await createPerson()
+    load(milk, { ...milk, id: '0000000002', name: 'Mus jabłko banan 100 g', category: null, aisle: 'other', amount: 100, unit: 'g', forChildren: true })
+    expect(await db.transaction((tx) => seedShopFoods(tx))).toBe(1)
+    const { items } = (await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList
+    expect(items.map(({ foodId, per100From, score }) => [foodId, per100From, score === null])).toEqual([[shopFoodId(milk.id), 'label', false], [null, 'label', true]])
   })
 
   it('show their photographs', async () => {

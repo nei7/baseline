@@ -39,7 +39,7 @@ const rounded = ({ kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG
 }
 
 /** All that goes into the working out. */
-export interface ToKnow extends Pick<ShopProduct, 'name' | 'brand' | 'amount' | 'unit' | 'category' | 'aisle' | 'barcode' | 'per100' | 'ingredients'> {
+export interface ToKnow extends Pick<ShopProduct, 'name' | 'brand' | 'amount' | 'unit' | 'category' | 'aisle' | 'barcode' | 'per100' | 'ingredients' | 'forChildren'> {
   /** What it is in plain words, where the name has the brand in it. */
   what?: string
 }
@@ -47,11 +47,13 @@ export interface ToKnow extends Pick<ShopProduct, 'name' | 'brand' | 'amount' | 
 /** An entry without energy is one nobody has filled in, unless it is of a drink, of salt or of a sweetener. */
 const MAY_BE_ZERO: ReadonlySet<string | null> = new Set<FoodCategory>(['beverages', 'spices'])
 
-export function workedOut({ name, what, brand, amount, unit, category, aisle, barcode, per100: printed, ingredients: listed = null }: ToKnow): KnownProduct {
+export function workedOut({ name, what, brand, amount, unit, category, aisle, barcode, per100: printed, ingredients: listed = null, forChildren }: ToKnow): KnownProduct {
   const isFilledIn = ([, , , , kcal]: ProductRow) => kcal > 0 || MAY_BE_ZERO.has(category)
   const found = barcode === null ? undefined : productOf(barcode)
   const byBarcode = found && isFilledIn(found) ? found : null
-  const plain = isNotRated({ name, brand }) ? null : plainFood({ name, category, ingredients: listed })
+  // Where the shop sells it as food for small children, its name need not say so: on 2026-12-21 those of 3 of the 51 on that shelf of Biedronka did not.
+  const notRated = forChildren === true || isNotRated({ name, brand })
+  const plain = notRated ? null : plainFood({ name, category, ingredients: listed })
   const same = () => typical(sameProducts({ name, brand, amount, unit }).filter(isFilledIn)) ?? (listed === null ? null : typical(sameRecipe(listed, name).filter(isFilledIn)))
   const row = byBarcode ?? (plain?.fresh ? null : same())
   const ingredients = listed ?? (row && ingredientsOf(row[0]))
@@ -61,7 +63,7 @@ export function workedOut({ name, what, brand, amount, unit, category, aisle, ba
     per100From: per100 && from,
     ingredients,
     ingredientsFrom,
-    score: scoreOf({ name, what, brand, ingredients, per100, category, estimated: from === 'alike' }),
+    score: notRated ? null : scoreOf({ name, what, brand, ingredients, per100, category, estimated: from === 'alike' }),
     row
   })
   if (printed) return whole(printed, 'label')
@@ -69,12 +71,12 @@ export function workedOut({ name, what, brand, amount, unit, category, aisle, ba
   if (plain) return whole(rounded(asOnLabel(plain.known.composition)), 'table')
   // Too few of what is on these shelves are in the copy, and their names are also those of crisps, seeds and drinks.
   const saysEnough = listed !== null || (aisle !== 'produce' && category !== 'spices')
-  const guess = saysEnough && !isNotRated({ name, brand }) && !BY_THE_SPOON.test(normaliseText(name)) ? valuesLike({ name, what, brand, category, ingredients }) : null
+  const guess = saysEnough && !notRated && !BY_THE_SPOON.test(normaliseText(name)) ? valuesLike({ name, what, brand, category, ingredients }) : null
   return whole(guess && rounded(guess), 'alike')
 }
 
 /** The same again needs no working out. */
-const askedOf = ({ name, brand, amount, unit, category, barcode, per100, ingredients }: ToKnow) => JSON.stringify([name, brand, amount, unit, category, barcode, per100, ingredients])
+const askedOf = ({ name, brand, amount, unit, category, barcode, per100, ingredients, forChildren }: ToKnow) => JSON.stringify([name, brand, amount, unit, category, barcode, per100, ingredients, forChildren])
 
 let known: { by: Map<string, string>, answers: Map<string, { asked: string, answer: KnownProduct }> } | null = null
 

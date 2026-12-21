@@ -128,7 +128,7 @@ export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: s
 
 export const BIEDRONKA_MAP = 'https://zakupy.biedronka.pl/sitemap.xml'
 export const biedronkaMap = (...parts: string[]) => `<urlset>${parts.map((part) => `<url><loc>https://zakupy.biedronka.pl/${part}/</loc></url>`).join('')}<url><loc>https://zakupy.biedronka.pl/x-1.html</loc></url></urlset>`
-export const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa']
+export const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa', 'dla-dzieci/jedzenie-dla-dzieci']
 export const biedronkaPart = (part: string) => `https://zakupy.biedronka.pl/${part}/`
 export const biedronkaTiles = (...products: { id: string, name: string, pack?: string }[]) =>
   products
