@@ -1,4 +1,4 @@
-import type { Offer, Price, ShopProduct } from '@baseline/shared'
+import type { FoodScore, Offer, Price, ShopProduct } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { cardsOf, chosenCards, nameSaysSize, noFilters, pickOf, proteinOfCard } from '../../app/utils/products'
 
@@ -6,19 +6,21 @@ const TODAY = '2026-12-21'
 
 const values = (kcal: number, proteinG: number): NonNullable<ShopProduct['per100']> => ({ kcal, proteinG, fatG: 1, carbsG: 4, fiberG: null, sugarsG: 4, satFatG: null, saltG: 0.1 })
 
+const score = (value: number, basis: FoodScore['basis'] = 'counted'): FoodScore => ({ value, raises: [], lowers: [], industrial: [], basis })
+
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
   id: `lidl-${name}`, chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false,
-  priceGr: null, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: null, ...extra
+  priceGr: null, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
 })
 
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
   id: `offer-${name}`, chain: 'Lidl', name, product: name.toLowerCase(), category: 'dairy_eggs', amount: null, unit: null, priceGr: 500, regularPriceGr: null, condition: null,
-  validFrom: '2026-12-20', validTo: '2026-12-24', leafletUrl: null, hasPicture: false, matched: null, createdAt: '2026-12-20T10:00:00Z', ...extra
+  validFrom: '2026-12-20', validTo: '2026-12-24', leafletUrl: null, hasPicture: false, matched: null, known: null, createdAt: '2026-12-20T10:00:00Z', ...extra
 })
 
 const paid = (name: string, priceGr: number, seenOn: string, extra: Partial<Price> = {}): Price => ({ id: `paid-${priceGr}`, chain: 'Lidl', name, foodId: null, priceGr, amount: null, unit: null, loose: false, source: 'paid', seenOn, shopId: null, ...extra })
 
-const matched = (by: 'chain' | 'model' | 'person', kcal: number, proteinG: number): NonNullable<Offer['matched']> => ({ barcode: '5900000000015', foodId: null, name: 'Twaróg', brand: null, quantity: null, hasPicture: false, liquid: false, per100: values(kcal, proteinG), by })
+const matched = (by: 'chain' | 'model' | 'person', kcal: number, proteinG: number): NonNullable<Offer['matched']> => ({ barcode: '5900000000015', foodId: null, name: 'Twaróg', brand: null, quantity: null, hasPicture: false, liquid: false, per100: values(kcal, proteinG), score: score(80), by })
 
 describe('the cards of the products page', () => {
   it('show an offer and its product as one, under the name of the leaflet', () => {
@@ -58,6 +60,35 @@ describe('the cards of the products page', () => {
     expect(factsOf([cheese], 'model')).toMatchObject({ facts: { per100: { kcal: 100 } }, matched: null })
     expect(factsOf([cheese], 'person')).toMatchObject({ facts: { per100: { kcal: 130 } }, matched: { name: 'Twaróg' } })
     expect(factsOf([], 'model')).toMatchObject({ facts: { per100: { kcal: 130 } }, matched: { by: 'model' }, claims: expect.arrayContaining(['high_protein']) })
+    // An estimate comes after all of them.
+    expect(factsOf([product('Twaróg', { per100: values(100, 20), per100From: 'alike' })], 'model')).toMatchObject({ facts: { per100: { kcal: 130 } }, factsFrom: null, matched: { by: 'model' } })
+  })
+
+  it('say where the values are from, and make no claims out of an estimate', () => {
+    const cardOf = (extra: Partial<ShopProduct>) => cardsOf([product('Twaróg', { per100: values(100, 20), ...extra })], [], [], TODAY)[0]!
+    expect(cardOf({ per100From: 'table' })).toMatchObject({ factsFrom: 'table', claims: expect.arrayContaining(['high_protein']) })
+    expect(cardOf({ per100From: 'alike' })).toMatchObject({ factsFrom: 'alike', claims: [] })
+    // The device may still have a copy that does not know.
+    expect(cardOf({ per100From: undefined, score: undefined })).toMatchObject({ factsFrom: 'label', score: null })
+    expect(cardsOf([product('Kawa')], [], [], TODAY)[0]).toMatchObject({ facts: null, factsFrom: null, score: null, claims: [] })
+  })
+
+  it('carry the score of the product their values are of, or of the one the shop has', () => {
+    const cheese = product('Twaróg', { per100: values(100, 20), score: score(60) })
+    const scoreOf = (products: ShopProduct[], by: 'chain' | 'model' | 'person') => cardsOf(products, [offer('Twaróg', { matched: matched(by, 130, 18) })], [], TODAY)[0]!.score?.value
+    expect([scoreOf([cheese], 'model'), scoreOf([cheese], 'person'), scoreOf([], 'model')]).toEqual([60, 80, 80])
+    expect(cardsOf([cheese], [offer('Twaróg')], [], TODAY)[0]!.score?.value).toBe(60)
+  })
+
+  it('of an offer alone say what its name tells, when nothing more is known', () => {
+    const known = { liquid: false, per100: values(120, 18), per100From: 'alike', score: score(55) } as const
+    const cardOf = (products: ShopProduct[], extra: Partial<Offer>) => cardsOf(products, [offer('Twaróg', { known, ...extra })], [], TODAY)[0]!
+    expect(cardOf([], {})).toMatchObject({ facts: { per100: { kcal: 120 } }, factsFrom: 'alike', score: { value: 55 }, claims: [] })
+    expect(cardOf([], { known: { ...known, per100From: 'table' } })).toMatchObject({ factsFrom: 'table', claims: expect.arrayContaining(['high_protein']) })
+    expect(cardOf([product('Twaróg', { per100: values(100, 20), score: score(60) })], {})).toMatchObject({ facts: { per100: { kcal: 100 } }, score: { value: 60 } })
+    expect(cardOf([], { matched: matched('model', 130, 18) })).toMatchObject({ facts: { per100: { kcal: 130 } }, score: { value: 80 } })
+    // A copy kept by an earlier version has nothing of it.
+    expect(cardOf([], { known: undefined })).toMatchObject({ facts: null, factsFrom: null, score: null })
   })
 })
 
@@ -82,7 +113,7 @@ describe('a card picked to cook from', () => {
 
 describe('looking for a product', () => {
   const cards = cardsOf(
-    [product('Twaróg chudy', { chain: 'Biedronka', id: 'b1', per100: values(90, 18), amount: 250, unit: 'g' }), product('Kefir', { priceGr: 299, amount: 1000, unit: 'g', per100: values(50, 3.4) }), product('Chleb', { aisle: 'bakery', category: 'baked' })],
+    [product('Twaróg chudy', { chain: 'Biedronka', id: 'b1', per100: values(90, 18), amount: 250, unit: 'g', score: score(69) }), product('Kefir', { priceGr: 299, amount: 1000, unit: 'g', per100: values(50, 3.4), score: score(70) }), product('Chleb', { aisle: 'bakery', category: 'baked', score: score(35) })],
     [offer('Ser gouda', { priceGr: 1200 }), offer('Banany', { chain: 'Dino', category: 'fruits', validFrom: '2026-12-23' })],
     [],
     TODAY
@@ -93,17 +124,19 @@ describe('looking for a product', () => {
     expect(found({})).toEqual(['Ser gouda', 'Banany', 'Kefir', 'Chleb', 'Twaróg chudy'])
   })
 
-  it('narrows down by words, shops, offers, prices, aisles and claims', () => {
+  it('narrows down by words, shops, offers, prices, scores, aisles and claims', () => {
     expect(found({ query: 'TWARÓG biedronka' })).toEqual(['Twaróg chudy'])
     expect(found({ query: 'twarog dino' })).toEqual([])
     expect(found({ chains: ['Biedronka', 'Dino'] })).toEqual(['Banany', 'Twaróg chudy'])
     expect(found({ onOffer: true })).toEqual(['Ser gouda', 'Banany'])
     expect(found({ priced: true })).toEqual(['Ser gouda', 'Banany', 'Kefir'])
+    expect(found({ rated: true })).toEqual(['Kefir'])
     expect(found({ aisle: 'bakery' })).toEqual(['Chleb'])
     expect(found({ claims: ['high_protein'] })).toEqual(['Kefir', 'Twaróg chudy'])
   })
 
-  it('puts the cheapest first, or the most protein for a złoty, and what is not known last', () => {
+  it('puts the cheapest first, or the best score, or the most protein for a złoty, and what is not known last', () => {
+    expect(found({ order: 'score' })).toEqual(['Kefir', 'Twaróg chudy', 'Chleb', 'Banany', 'Ser gouda'])
     expect(found({ order: 'price' })).toEqual(['Kefir', 'Banany', 'Ser gouda', 'Chleb', 'Twaróg chudy'])
     expect(found({ order: 'name' })).toEqual(['Banany', 'Chleb', 'Kefir', 'Ser gouda', 'Twaróg chudy'])
     expect(found({ order: 'protein' })[0]).toBe('Kefir')

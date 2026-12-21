@@ -1,4 +1,4 @@
-import { type Aisle, type Claim, type FoodCategory, type LocalDate, type Offer, type OfferUnit, type Price, type ProductFacts, type ShopProduct, aisleOf, claimsOf, isValidOn, listName, normaliseText, proteinPerZloty, shelf } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, type FoodCategory, type FoodScore, type LocalDate, type Offer, type OfferUnit, type Price, type ProductFacts, type ShopProduct, type ValuesFrom, aisleOf, claimsOf, isValidOn, listName, normaliseText, proteinPerZloty, shelf } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -29,8 +29,13 @@ export interface ShelfCard {
   product: ShopProduct | null
   price: CardPrice | null
   facts: Pick<ProductFacts, 'per100' | 'liquid'> | null
+  /** Where the values are from; null when they are those of the product below, which says itself who named it. */
+  factsFrom: ValuesFrom | null
   /** The product somebody said the offer is about, when the values are those of it. */
   matched: Offer['matched']
+  /** null for what is not rated, and where too little is known. */
+  score: FoodScore | null
+  /** None out of an estimate: they are what a label may say. */
   claims: Claim[]
   /** Its name on the shopping list and in the price book. */
   listed: string
@@ -69,9 +74,15 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
   return shelf(products, offers).map((on): ShelfCard => {
     const { offer, product } = on
     const own = product?.per100 ? { per100: product.per100, liquid: product.liquid } : null
-    // The word of the person first, then the label of the product, then what the app matched by the name.
-    const matched = offer?.matched && (offer.matched.by === 'person' || !own) ? offer.matched : null
-    const facts = matched ?? own
+    // A copy kept on the device by an earlier version does not say where the values are from.
+    const ownFrom = own && (product!.per100From ?? 'label')
+    // What the name of the offer tells, where nothing more is known. A copy kept by an earlier version has nothing of it.
+    const known = offer?.known ?? null
+    const byName = !own && known?.per100 ? { per100: known.per100, liquid: known.liquid } : null
+    // The word of the person first, then what is known of the product, then what the app matched by the name, then an estimate.
+    const matched = offer?.matched && (offer.matched.by === 'person' || !own || ownFrom === 'alike') ? offer.matched : null
+    const facts = matched ?? own ?? byName
+    const factsFrom = matched ? null : (ownFrom || (byName && known!.per100From)) ?? null
     const named = on.offer
       ? { id: on.offer.id, chain: on.offer.chain, name: on.offer.name, brand: null, category: on.offer.category, listed: capitalised(on.offer.product) }
       : { id: on.product.id, chain: on.product.chain, name: on.product.name, brand: on.product.brand, category: on.product.category, listed: listName(on.product) }
@@ -83,8 +94,10 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
       product,
       price: priceOf(offer, product),
       facts,
+      factsFrom,
       matched,
-      claims: facts ? claimsOf(facts.per100, facts.liquid) : [],
+      score: matched?.score ?? product?.score ?? known?.score ?? null,
+      claims: facts && factsFrom !== 'alike' ? claimsOf(facts.per100, facts.liquid) : [],
       text: normaliseText([named.name, offer?.product, product?.name, product?.brand, named.chain].filter(Boolean).join(' '))
     }
   })
@@ -113,7 +126,7 @@ export const pickOf = ({ id, listed, chain, aisle, matched, product }: ShelfCard
 
 // ---- what to look for ---------------------------------------------------------------------------
 
-export const SHELF_ORDERS = ['offers', 'price', 'name', 'protein'] as const
+export const SHELF_ORDERS = ['offers', 'score', 'price', 'name', 'protein'] as const
 export type ShelfOrder = (typeof SHELF_ORDERS)[number]
 
 export interface ShelfFilters {
@@ -122,13 +135,15 @@ export interface ShelfFilters {
   chains: string[]
   onOffer: boolean
   priced: boolean
+  /** Only what the authors of the score would have people eat often. */
+  rated: boolean
   aisle: Aisle | 'all'
   /** All of them at once. */
   claims: Claim[]
   order: ShelfOrder
 }
 
-export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, aisle: 'all', claims: [], order: 'offers' })
+export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, rated: false, aisle: 'all', claims: [], order: 'offers' })
 
 export const proteinOfCard = ({ price, facts }: ShelfCard): number | null => (price && facts ? proteinPerZloty(price, facts.per100.proteinG) : null)
 
@@ -142,12 +157,14 @@ export function chosenCards(cards: readonly ShelfCard[], filters: ShelfFilters):
     && (filters.chains.length === 0 || filters.chains.includes(card.chain))
     && (!filters.onOffer || card.offer !== null)
     && (!filters.priced || card.price !== null)
+    && (!filters.rated || (card.score !== null && card.score.value >= BAND_FROM.often))
     && (filters.aisle === 'all' || card.aisle === filters.aisle)
     && filters.claims.every(claim => card.claims.includes(claim))
 
   const rank: Record<ShelfOrder, (card: ShelfCard) => number> = {
     // Offers that hold, those that begin soon, products with a price, the rest.
     offers: card => (card.offer ? (card.later ? 1 : 0) : card.price ? 2 : 3),
+    score: card => -(card.score?.value ?? -Infinity),
     price: card => card.price?.priceGr ?? Infinity,
     name: () => 0,
     protein: card => -(proteinOfCard(card) ?? -Infinity)

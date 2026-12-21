@@ -4,8 +4,8 @@ import type { ShelfCard } from '~/utils/products'
 
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
- * it costs, and for an offer until when and what has to be done to get it. A row with a small
- * picture on a phone, a card with a large one where there is room.
+ * it costs, for an offer until when and what has to be done to get it, and how good it is for
+ * health. A row with a small picture on a phone, a card with a large one where there is room.
  */
 const props = defineProps<{
   card: ShelfCard
@@ -75,15 +75,14 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
 
 <template>
   <li class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-default p-3 sm:flex sm:flex-col">
-    <!-- For an offer the same as "Podgląd" below, for a finger or a mouse: the keyboard and a screen reader have that one. -->
-    <component
-      :is="card.offer ? 'button' : 'div'"
-      :type="card.offer ? 'button' : undefined"
-      class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-default sm:h-44 sm:w-full"
-      :class="[picture ? 'bg-white' : 'bg-elevated/50 text-muted', card.offer ? 'cursor-pointer' : '']"
-      :tabindex="card.offer ? -1 : undefined"
+    <!-- The same as "Podgląd" below, for a finger or a mouse: the keyboard and a screen reader have that one. -->
+    <button
+      type="button"
+      class="flex size-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-default sm:h-44 sm:w-full"
+      :class="picture ? 'bg-white' : 'bg-elevated/50 text-muted'"
+      tabindex="-1"
       aria-hidden="true"
-      @click="card.offer && emit('look')"
+      @click="emit('look')"
     >
       <img
         v-if="picture"
@@ -99,7 +98,7 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         :name="AISLE_ICONS[card.aisle]"
         class="size-8 sm:size-12"
       />
-    </component>
+    </button>
 
     <div class="min-w-0 sm:mt-3">
       <div class="flex items-start justify-between gap-2">
@@ -209,11 +208,23 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         <span class="text-muted">{{ t('products.todo') }}</span> {{ card.offer.condition }}
       </p>
 
+      <ScoreLine
+        v-if="card.score"
+        :score="card.score"
+        class="mt-2"
+      />
+      <!-- Of an offer nobody has said anything about there is nothing to say either. -->
+      <p
+        v-else-if="card.product || card.facts"
+        class="mt-2 text-sm text-muted"
+      >
+        {{ t('foodScore.none') }}
+      </p>
       <template v-if="card.facts">
         <p class="mt-1 text-sm text-muted tabular-nums">
           <template v-if="card.matched">
             {{ card.matched.name }} ·
-          </template>{{ shortText(card.facts) }}<template v-if="card.matched?.by === 'model'">
+          </template>{{ shortText(card.facts, card.factsFrom) }}<template v-if="card.matched?.by === 'model'">
             · {{ t('offers.matchedByModel') }}
           </template>
         </p>
@@ -221,7 +232,7 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
           v-if="protein !== null"
           class="text-sm text-default tabular-nums"
         >
-          {{ t('products.proteinPerZloty', { n: formatDecimal(protein, 1) }) }}
+          {{ t(card.factsFrom === 'alike' ? 'products.proteinPerZlotyAbout' : 'products.proteinPerZloty', { n: formatDecimal(protein, 1) }) }}
         </p>
         <ProductClaims
           :claims="card.claims"
@@ -277,7 +288,6 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         @click="emit('pick')"
       />
       <UButton
-        v-if="card.offer"
         :label="t('offers.preview.open')"
         :aria-label="t('offers.preview.openNamed', { name: card.name })"
         icon="i-lucide-eye"
