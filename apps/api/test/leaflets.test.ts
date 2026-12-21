@@ -13,7 +13,7 @@ import { db } from '../src/db/client'
 import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema'
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
-import { sameOffer } from '../src/leaflets/site'
+import { sameInPrint, sameOffer } from '../src/leaflets/site'
 import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { chainProductsOf } from '../src/offers/link'
@@ -269,6 +269,9 @@ const answer = (...read: unknown[]): Reply => ({ content: [text(JSON.stringify({
 const isMatching = (request: SentRequest) => JSON.stringify(request.system).includes('You match offers')
 const chose = (...matches: { offer: number, candidate: string | null }[]): Reply => ({ content: [text(JSON.stringify({ matches }))] })
 
+/** Every page has another one: what is printed twice is one offer. */
+const KINDS = ['Łąka', 'Zagroda', 'Dolina', 'Polana', 'Obora']
+
 describe('a round', () => {
   /** Of pages; the questions which product an offer is go to `matchRequests`. */
   let requests: SentRequest[] = []
@@ -280,7 +283,7 @@ describe('a round', () => {
   beforeEach(async () => {
     requests = []
     matchRequests = []
-    replies = () => answer(printed)
+    replies = () => answer({ ...printed, name: `Masło ekstra ${KINDS[requests.length - 1]}` })
     matching = () => chose()
     const stand: typeof fetch = async (_, init) => {
       const request = JSON.parse(String(init?.body)) as SentRequest
@@ -348,6 +351,31 @@ describe('a round', () => {
     expect((await as(person).put('/api/v1/offers', { items: [{ id, offer: { ...offer, priceGr: 599 } }] })).status).toBe(200)
     await as(person).delete(`/api/v1/offers/${second!.id}`)
     expect(await saved()).toMatchObject([{ id, priceGr: 599, leafletUrl: null }])
+  })
+
+  it('saves what is printed twice only once, with the picture of any of its pages', async () => {
+    const offer = (name: string, more: object = {}) => ({ ...printed, name, box: null, ...more })
+    const pages: Record<string, unknown[]> = {
+      p1: [offer('Banan na wagę'), offer('Mleko 2%'), offer('Mleko 3,2%'), offer('Kiwi'), offer('Kiwi')],
+      p2: [offer('Banany na wagę', { box: RED }), offer('Banan na wagę', { priceGr: 599 })],
+      p3: [offer('Banany', { box: RED }), offer('Kiwi', { box: RED })]
+    }
+    const load = async (names: string[], now = NOON) => {
+      const left = [...names]
+      serve([{ ...WEEK, to: '2026-12-29', pages: Object.keys(pages).slice(0, Object.keys(pages).indexOf(names.at(-1)!) + 1) }], { [dinoPage('p2')]: await drawn(), [dinoPage('p3')]: await drawn() })
+      replies = () => answer(...pages[left.shift()!]!)
+      await run(now)
+      expect(left).toEqual([])
+      return (await saved()).map(({ name, priceGr, hasPicture }) => [name, priceGr, hasPicture]).sort()
+    }
+    await switchOn()
+    const rest = [['Banan na wagę', 499, true], ['Banan na wagę', 599, false]]
+    expect(await load(['p1', 'p2'])).toEqual([...rest, ['Kiwi', 499, false], ['Mleko 2%', 499, false], ['Mleko 3,2%', 499, false]])
+
+    // Another page does not bring back what the person removed.
+    await as(person).delete(`/api/v1/offers/${(await saved()).find(({ name }) => name === 'Kiwi')!.id}`)
+    expect(await load(['p3'], later(2))).toEqual([...rest, ['Mleko 2%', 499, false], ['Mleko 3,2%', 499, false]])
+    expect(await db.$count(offerPictures, eq(offerPictures.userId, person.id))).toBe(1)
   })
 
   it('keeps what an offer looks like, as long as there is an offer', async () => {
@@ -686,6 +714,14 @@ describe('the same product under two names', () => {
     expect(sameOffer(butter, { ...butter, priceGr: 399 })).toBe(false)
     expect(sameOffer({ ...butter, priceGr: null }, { ...butter, priceGr: null })).toBe(false)
     expect(sameOffer(butter, { ...butter, validFrom: '2026-12-24', validTo: '2026-12-29' })).toBe(false)
+  })
+
+  it('is one offer on two pages of a leaflet only with the same words', () => {
+    expect(sameInPrint(butter, { ...butter, name: 'Masło ekstra Pilos, 200 g, 83 %' })).toBe(true)
+    expect(sameInPrint(butter, { ...butter, name: 'Masło ekstra 83%' })).toBe(false)
+    expect(sameInPrint(butter, { ...butter, name: 'PILOS Masło ekstra 60%' })).toBe(false)
+    expect(sameInPrint(butter, { ...butter, priceGr: 399 })).toBe(false)
+    expect(sameInPrint({ ...butter, name: '200 g' }, { ...butter, name: '200 g' })).toBe(false)
   })
 })
 
