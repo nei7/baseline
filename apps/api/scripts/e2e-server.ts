@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import sharp from 'sharp'
 import { startCluster } from '../test/setup/cluster'
-import { DINO, dinoList, dinoPage, leafletSites } from '../test/setup/leaflets'
+import { DINO, dinoList, dinoPage, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites } from '../test/setup/leaflets'
 import { KEFIR, KEFIR_CODE, openFoodFacts } from '../test/setup/open-food-facts'
 import { PRODUCTS } from '../test/setup/products'
 import { SHELF } from '../test/setup/shop-products'
@@ -97,18 +97,27 @@ replaceShopCatalog(SHOPS)
 const { replaceOpenPrices } = await import('../src/prices/open-prices')
 replaceOpenPrices(OPEN_PRICES)
 
-// A few made-up products of Biedronka and Lidl, looked through today: the weekly look does not begin.
+// A few made-up products of the shops, looked through today: the weekly look does not begin.
 const { writePicture, writeShopProducts } = await import('../src/products/file')
 const pack = await drawn(300, 300, '<rect x="90" y="40" width="120" height="220" rx="16" fill="#d08a3c"/><rect x="106" y="110" width="88" height="70" fill="#fff"/>').webp().toBuffer()
 writeShopProducts({ asOf: new Date().toISOString().slice(0, 10), busyUntil: null, products: SHELF })
 for (const product of SHELF) if (product.picture) writePicture(product, pack)
 
-// One chain has a leaflet of two pages; no site of a shop is ever asked.
+// One chain has a leaflet of three pages, of which the last names its product; no site of a shop is ever asked.
 const { replaceLeafletSites } = await import('../src/leaflets/sources')
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 // A tub of cheese with its price, at the place the stand-in for the model names (BOX in e2e-claude.ts), and another offer next to it.
 const page = await drawn(900, 1200, '<rect width="900" height="110" fill="#f2c230"/><rect x="150" y="190" width="260" height="200" rx="24" fill="#dbe9f7" stroke="#3b82c4" stroke-width="10"/><rect x="190" y="250" width="180" height="70" fill="#3b82c4"/><rect x="110" y="420" width="200" height="110" fill="#c62f2f"/><circle cx="680" cy="300" r="110" fill="#e08a2e"/><rect x="560" y="440" width="200" height="90" fill="#c62f2f"/>').png().toBuffer()
-replaceLeafletSites(leafletSites({ [DINO]: dinoList({ id: 1, name: 'Gazetka testowa', from: inDays(-2), to: inDays(5), pages: ['p1', 'p2'] }), [dinoPage('p1')]: page, [dinoPage('p2')]: page }))
+const CURD = { id: 31, name: 'Twaróg chudy 250g mix' }
+replaceLeafletSites(
+  leafletSites({
+    [DINO]: dinoList({ id: 1, name: 'Gazetka testowa', from: inDays(-2), to: inDays(5), pages: ['p1', 'p2', 'named'], spots: { named: [CURD] } }),
+    [dinoPage('p1')]: page,
+    [dinoPage('p2')]: page,
+    [dinoPageOf(CURD.id)]: dinoProductPage(CURD.id, CURD.name, { shelf: ['Nabiał', 'Sery białe'], codes: ['5900000000053'], price: '2.99', oldPrice: '3.99' }),
+    [dinoPhoto(CURD.id)]: pack
+  })
+)
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()

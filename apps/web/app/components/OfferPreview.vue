@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { type FoodInput, type Offer, type ProductFacts, type SimilarProductList, newId } from '@baseline/shared'
+import type { ShelfCard } from '~/utils/products'
 
 /**
- * What an offer looks like in its leaflet, which product it is about, and products of a similar
- * name: of Open Food Facts and of the catalogue of the app. The person can say which of them it is,
+ * What an offer looks like in its leaflet, what is in it, which product it is about, and products of a
+ * similar name: of Open Food Facts and of the catalogue of the app. The person can say which of them it is,
  * or that it is none, and make one of Open Food Facts a product of their own after comparing its
  * values with the label.
  */
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ offer: Offer }>()
+const props = defineProps<{ card: ShelfCard, offer: Offer }>()
 
 const { t, d } = useI18n()
 const toast = useToast()
@@ -139,6 +140,11 @@ async function save(food: FoodInput) {
           </p>
         </div>
 
+        <ProductInside
+          v-if="card.product || card.facts"
+          :card="card"
+        />
+
         <section :aria-label="t('offers.preview.product')">
           <h3 class="font-medium text-highlighted">
             {{ t('offers.preview.product') }}
@@ -180,13 +186,6 @@ async function save(food: FoodInput) {
               >
                 {{ detailsOf(offer.matched) }}
               </p>
-              <p class="text-sm text-default tabular-nums">
-                {{ valuesText(offer.matched) }}
-              </p>
-              <ProductClaims
-                :claims="claimsFor(offer.matched)"
-                class="mt-1"
-              />
               <p class="mt-1 text-sm text-muted">
                 {{ t(`offers.preview.by.${offer.matched.by}`) }}
               </p>

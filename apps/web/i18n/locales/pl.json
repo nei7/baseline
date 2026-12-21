@@ -1049,7 +1049,7 @@
   },
   "products": {
     "title": "Produkty",
-    "lead": "To, co mają sklepy, razem z promocjami. Dodaj rzeczy do listy zakupów albo ułóż z nich posiłek.",
+    "lead": "To, co mają sklepy, razem z promocjami i oceną, jak dobre jest dla zdrowia. Dodaj rzeczy do listy zakupów albo ułóż z nich posiłek.",
     "empty": "Nie ma jeszcze produktów. Wczytaj gazetkę ze sklepu albo wpisz promocję, którą widzisz na półce.",
     "search": "Szukaj produktu",
     "filters": "Filtry produktów",
@@ -1062,6 +1062,7 @@
     "order": "Kolejność",
     "orders": {
       "offers": "Najpierw promocje",
+      "score": "Najwyższa ocena",
       "price": "Najtańsze",
       "name": "Po nazwie",
       "protein": "Najwięcej białka za 1 zł"
@@ -1072,6 +1073,7 @@
     "more": "Pokaż więcej",
     "noPrice": "Bez ceny",
     "loose": "na wagę",
+    "photo": "Zdjęcie ze strony sieci",
     "outsideOffer": "cena poza promocją",
     "todo": "Co trzeba zrobić:",
     "typePrice": "Wpisz cenę",
@@ -1081,14 +1083,15 @@
     "onSite": "Zobacz na stronie sieci",
     "onSiteNamed": "Zobacz na stronie sieci: {name}",
     "proteinPerZloty": "{n} g białka za 1 zł",
+    "proteinPerZlotyAbout": "ok. {n} g białka za 1 zł",
     "toList": "Dodaj do listy",
     "toListNamed": "Dodaj do listy zakupów: {name}",
     "onList": "Na liście",
     "onListNamed": "Jest na liście zakupów: {name}",
     "toMeal": "Do posiłku",
     "toMealNamed": "Do posiłku: {name}",
-    "source": "Produkty pochodzą ze stron Biedronki i Lidla, stan na {date}. Biedronka nie podaje tam cen, a Lidl podaje tylko część.",
-    "openFoodFacts": "Część wartości i zdjęć: © autorzy Open Food Facts (ODbL i CC BY-SA).",
+    "source": "Produkty pochodzą ze stron Biedronki, Lidla i Dino, stan na {date}. Biedronka nie podaje tam cen, Lidl podaje tylko część, a Dino pokazuje to, co ma w gazetkach.",
+    "openFoodFacts": "Część wartości, składów i zdjęć: © autorzy Open Food Facts (ODbL i CC BY-SA). Z ich danych robimy też szacunki.",
     "bar": {
       "title": "Lista zakupów i posiłek",
       "items": "Do kupienia: {n} rzecz | Do kupienia: {n} rzeczy | Do kupienia: {n} rzeczy",
@@ -1296,7 +1299,92 @@
     "per100g": "100 g",
     "per100ml": "100 ml",
     "values": "W {per}: {kcal} kcal, białko {protein} g, tłuszcz {fat} g, węglowodany {carbs} g",
-    "short": "{kcal} kcal, białko {protein} g w {per}"
+    "short": "{kcal} kcal, białko {protein} g w {per}",
+    "about": "ok. {values}"
+  },
+  "foodScore": {
+    "title": "Ocena dla zdrowia",
+    "value": "{n} na 100",
+    "about": "ok. {n} na 100",
+    "bands": {
+      "often": "na co dzień",
+      "moderate": "z umiarem",
+      "seldom": "od czasu do czasu"
+    },
+    "filter": "Ocena od {n}",
+    "none": "Bez oceny",
+    "noneWhy": "Bez oceny. Nie oceniamy wody, kawy, herbaty, przypraw, jedzenia dla małych dzieci ani suplementów. Innych rzeczy nie oceniamy wtedy, gdy za mało o nich wiemy.",
+    "raises": "Podnosi ocenę:",
+    "lowers": "Obniża ocenę:",
+    "industrial": "Składniki, których zwykle nie ma w domowej kuchni:",
+    "reasons": {
+      "fibre": "błonnik",
+      "protein": "białko",
+      "vitamins": "witaminy",
+      "minerals": "składniki mineralne",
+      "unsaturated": "tłuszcze nienasycone",
+      "omega3": "kwasy omega-3",
+      "fermented": "fermentacja",
+      "simple": "mało przetworzony",
+      "fruit": "owoce",
+      "vegetables": "warzywa",
+      "legumes": "rośliny strączkowe",
+      "wholeGrain": "pełne ziarno",
+      "nuts": "orzechy i nasiona",
+      "seafood": "ryby i owoce morza",
+      "yoghurt": "jogurt",
+      "plantOil": "olej roślinny",
+      "saturated": "tłuszcze nasycone",
+      "fewFibre": "mało błonnika",
+      "salt": "sól",
+      "sugar": "cukier",
+      "refined": "biała mąka i inne oczyszczone zboża",
+      "meat": "czerwone albo przetworzone mięso",
+      "nitrites": "azotyny",
+      "additives": "dodatki",
+      "processed": "mocno przetworzony",
+      "fried": "smażenie"
+    },
+    "basis": {
+      "estimated": "To szacunek: sklep nie podaje wartości, więc policzyliśmy je ze składu i z podobnych produktów.",
+      "alike": "To szacunek z podobnych produktów, bo nie znamy składu."
+    },
+    "how": "Jak liczymy ocenę",
+    "howBody": "Ocena od 1 do 100 powstaje metodą Food Compass 2.0. Liczy się to, co daje 100 kcal produktu: witaminy, składniki mineralne, błonnik, białko, rodzaj tłuszczu, sól, cukier, dodatki i stopień przetworzenia, a także to, ile jest w nim warzyw, owoców, pełnego ziarna, orzechów czy ryb.",
+    "howBands": "Autorzy metody dzielą jedzenie na trzy grupy: od 70 punktów można po nie sięgać często, od 31 do 69 z umiarem, a do 30 rzadziej.",
+    "howOurs": "U nas to przybliżenie, bo liczymy z etykiety i składu. Ile jest którego składnika, szacujemy, a witaminy bierzemy z tabel amerykańskiego Departamentu Rolnictwa (USDA). Pomijamy flawonoidy, bo skład ich nie podaje.",
+    "howSure": "Wśród 47 099 dorosłych w USA osoby, których jedzenie miało wyższą ocenę, rzadziej umierały w czasie badania. To związek, a nie dowód, że zmiana oceny coś da.",
+    "howWhole": "Ocena mówi o jednym produkcie, a nie o całym jedzeniu ani o Tobie."
+  },
+  "productInside": {
+    "values": "Wartości w {per}",
+    "unknown": "brak danych",
+    "kcal": "{n} kcal",
+    "grams": "{n} g",
+    "rows": {
+      "kcal": "Energia",
+      "fatG": "Tłuszcz",
+      "satFatG": "w tym kwasy nasycone",
+      "carbsG": "Węglowodany",
+      "sugarsG": "w tym cukry",
+      "fiberG": "Błonnik",
+      "proteinG": "Białko",
+      "saltG": "Sól"
+    },
+    "of": "Dla produktu: {name}.",
+    "valuesFrom": {
+      "label": "Ze strony sieci.",
+      "barcode": "Z Open Food Facts, po kodzie kreskowym.",
+      "same": "Z Open Food Facts, dla produktu o tej samej nazwie albo tym samym składzie.",
+      "table": "Typowe wartości z tabel USDA. Konkretna sztuka może się trochę różnić.",
+      "alike": "To szacunek z podobnych produktów. Dokładne wartości są na opakowaniu."
+    },
+    "ingredients": "Skład",
+    "ingredientsFrom": {
+      "label": "Ze strony sieci.",
+      "barcode": "Z Open Food Facts, po kodzie kreskowym.",
+      "same": "Z Open Food Facts, dla produktu o tej samej nazwie albo tym samym składzie."
+    }
   },
   "shops": {
     "title": "Sklepy",

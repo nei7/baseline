@@ -10,7 +10,8 @@ export const shopProduct = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'i
 
 /**
  * What the end-to-end server has: pasta whose price nobody knows, bananas sold by weight, and of
- * Lidl bread, eggs and the peppers that a leaflet of offers.spec.ts has on offer.
+ * Lidl bread, eggs and the peppers that a leaflet of offers.spec.ts has on offer. The pasta says
+ * all there is to say of it, the bread only what it is made of, and the rest needs no words.
  */
 export const SHELF: ShopProduct[] = [
   shopProduct({
@@ -22,10 +23,11 @@ export const SHELF: ShopProduct[] = [
     aisle: 'dry',
     amount: 500,
     unit: 'g',
-    per100: { kcal: 340, proteinG: 13, fatG: 2.5, carbsG: 62, fiberG: 9, sugarsG: 3, satFatG: 0.5, saltG: 0.01 }
+    per100: { kcal: 340, proteinG: 13, fatG: 2.5, carbsG: 62, fiberG: 9, sugarsG: 3, satFatG: 0.5, saltG: 0.01 },
+    ingredients: 'mąka pełnoziarnista z pszenicy durum 100 %'
   }),
   shopProduct({ chain: 'Biedronka', id: '0000000002', name: 'Banan', category: 'fruits', aisle: 'produce', amount: 1300, unit: 'g', loose: true, picture: null }),
   shopProduct({ id: '11000001', name: 'Papryka czerwona', category: 'vegetables', aisle: 'produce', amount: 1000, unit: 'g', loose: true, priceGr: 1199 }),
-  shopProduct({ id: '11000002', name: 'Chleb żytni', brand: 'Piekarnia', category: 'baked', aisle: 'bakery', amount: 500, unit: 'g', priceGr: 499 }),
+  shopProduct({ id: '11000002', name: 'Chleb żytni', brand: 'Piekarnia', category: 'baked', aisle: 'bakery', amount: 500, unit: 'g', priceGr: 499, ingredients: 'mąka żytnia 60 %, woda, syrop glukozowo-fruktozowy, sól, drożdże' }),
   shopProduct({ id: '11000003', name: 'Jaja z wolnego wybiegu', category: 'dairy_eggs', aisle: 'dairy', amount: 10, unit: 'piece', priceGr: 999 })
 ]

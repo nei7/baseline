@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AISLES, CLAIMS, MAX_PICKED, type Offer, type OfferInput, newId, normaliseText } from '@baseline/shared'
+import { AISLES, BAND_FROM, CLAIMS, MAX_PICKED, type Offer, type OfferInput, newId, normaliseText } from '@baseline/shared'
 import type { OfferFields } from '~/components/OfferForm.vue'
 import type { ShelfCard } from '~/utils/products'
 
@@ -25,7 +25,8 @@ const inChains = computed(() => filters.chains.filter(chain => chains.value.incl
 const chainChips = computed(() => chains.value.map(chain => ({ key: chain, label: chain, on: inChains.value.includes(chain), toggle: () => (filters.chains = toggled(inChains.value, chain)) })))
 const kindChips = computed(() => [
   { key: 'onOffer', label: t('products.onOffer'), on: filters.onOffer, toggle: () => (filters.onOffer = !filters.onOffer) },
-  { key: 'priced', label: t('products.priced'), on: filters.priced, toggle: () => (filters.priced = !filters.priced) }
+  { key: 'priced', label: t('products.priced'), on: filters.priced, toggle: () => (filters.priced = !filters.priced) },
+  { key: 'rated', label: t('foodScore.filter', { n: BAND_FROM.often }), on: filters.rated, toggle: () => (filters.rated = !filters.rated) }
 ])
 const claimChips = computed(() => CLAIMS.map(claim => ({ key: claim, label: t(`claims.${claim}`), on: filters.claims.includes(claim), toggle: () => (filters.claims = toggled(filters.claims, claim)) })))
 
@@ -45,7 +46,8 @@ const shown = computed(() => chosen.value.slice(0, count.value))
 
 const isEmpty = computed(() => store.cards.length === 0)
 const isLoading = computed(() => isEmpty.value && !(offers.loaded && store.loaded) && !offers.errorKey)
-const hasOpenFoodFacts = computed(() => store.cards.some(({ matched, product }) => matched?.barcode || (product?.chain === 'Lidl' && product.per100)))
+/** An estimate is made of its products too. */
+const hasOpenFoodFacts = computed(() => store.cards.some(({ matched, factsFrom, product, score }) => matched?.barcode || ['barcode', 'same', 'alike'].includes(factsFrom ?? '') || ['barcode', 'same'].includes(product?.ingredientsFrom ?? '') || score?.basis === 'alike'))
 
 // ---- to the shopping list ---------------------------------------------------------------------
 
@@ -96,9 +98,11 @@ async function save(offer: OfferFields) {
 }
 
 const looking = ref(false)
-const looked = ref<Offer | null>(null)
-function look(offer: Offer) {
-  looked.value = offer
+const lookedId = ref<string | null>(null)
+/** As it is now: saying which product an offer is about changes the card. */
+const looked = computed(() => store.cards.find(card => card.id === lookedId.value) ?? null)
+function look(card: ShelfCard) {
+  lookedId.value = card.id
   looking.value = true
 }
 
@@ -228,7 +232,7 @@ async function remove(offer: Offer) {
             :on-list="isOnList(card)"
             :picked="meals.pickedIds.has(card.id)"
             :show-protein="filters.order === 'protein'"
-            @look="look(card.offer!)"
+            @look="look(card)"
             @edit="edit(card.offer)"
             @remove="remove(card.offer!)"
             @add="addToList(card)"
@@ -264,10 +268,17 @@ async function remove(offer: Offer) {
     </template>
 
     <OfferPreview
-      v-if="looked"
+      v-if="looked?.offer"
       :key="looked.id"
       v-model:open="looking"
-      :offer="looked"
+      :card="looked"
+      :offer="looked.offer"
+    />
+    <ProductPreview
+      v-else-if="looked"
+      :key="looked.id"
+      v-model:open="looking"
+      :card="looked"
     />
 
     <PriceModal
