@@ -3,16 +3,18 @@
  *
  *   assets/i18n/pl.json            the texts of this app, word for word
  *   assets/content/content.json    crisis lines, the habit library, plans and the rest
+ *   assets/exercises/*.webp        the drawings of exercises, the same files as in public/exercises
+ *   assets/muscles/                the body and its muscles, the same files as in public/muscles
  *   test/fixtures/domain.json      what the rules written in TypeScript answer to many questions.
  *                                  The same rules are written in Dart, and have to answer the same.
  *
  *   tsx scripts/export-mobile.ts           write the files
  *   tsx scripts/export-mobile.ts --check   fail when the committed files are out of date
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import * as shared from '@baseline/shared'
-import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, TodayHabit, TrainingPack, Workout } from '@baseline/shared'
+import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, Signal, StepDay, TodayHabit, Tracker, TrainingPack, Workout } from '@baseline/shared'
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
@@ -20,6 +22,7 @@ import { NIGHT_METRICS, nightText, usualText } from '../app/utils/nights'
 import { formatDecimal, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
 import { polishPlural } from '../app/utils/plural'
+import { choicesFor, minuteText, stepLines } from '../app/utils/signals'
 import * as training from '../app/utils/training'
 
 const MOBILE = resolve(import.meta.dirname, '../../mobile')
@@ -30,11 +33,16 @@ const content = {
   crisis: shared.CRISIS_RESOURCES_PL,
   habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
   programs: shared.PROGRAM_TEMPLATES,
+  exercises: { drawings: shared.EXERCISE_DRAWINGS, guides: shared.EXERCISE_GUIDES },
+  muscleSides: shared.MUSCLE_SIDES,
   journal: shared.JOURNAL_TEMPLATES,
   reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
   sources: {
     bell2023: shared.BELL_2023,
     coleman2024: shared.COLEMAN_2024,
+    vigotsky2018: shared.VIGOTSKY_2018,
+    pelland2026: shared.PELLAND_2026,
+    remmert2026: shared.REMMERT_2026,
     mifflin1990: shared.MIFFLIN_1990,
     frankenfield2005: shared.FRANKENFIELD_2005,
     foodData: shared.FOOD_DATA_SOURCE,
@@ -43,9 +51,11 @@ const content = {
     miller2022: shared.MILLER_2022,
     chinoy2021: shared.CHINOY_2021,
     nunan2010: shared.NUNAN_2010,
-    vanHees2018: shared.VAN_HEES_2018,
-    vanHees2015: shared.VAN_HEES_2015
+    siepe2025: shared.SIEPE_2025,
+    vanDeVen2025: shared.VAN_DE_VEN_2025,
+    moghaddam2026: shared.MOGHADDAM_2026
   },
+  ownNightSources: shared.OWN_NIGHT_SOURCES,
   nutrientUnits: shared.NUTRIENT_UNITS
 }
 
@@ -126,6 +136,8 @@ for (const value of [null, 0, 1, 1.5, 1.005, 2.345, 82.5, 1234.5, 1_000_000, -0.
 for (const value of [0, 0.5, 1, 1.5, 2, 3, 4, 5, 11, 12, 13, 14, 21, 22, 25, 101, 102, 112, 122, -1, -2]) for (const forms of [1, 2, 3, 4]) ask('polishPlural', polishPlural, value, forms)
 for (const minutes of [0, 5, 45, 60, 75, 90, 120, 1440]) ask('formatMinutes', formatMinutes, minutes)
 for (const seconds of [0, 5, 59.6, 60, 65, 600, 3599, 3600, 3725, -4]) ask('formatClock', training.formatClock, seconds)
+for (const [primaryMuscles, secondaryMuscles] of [[['chest'], ['shoulders', 'triceps']], [['abdominals'], []], [['quadriceps', 'glutes'], ['glutes', 'calves']], [[], ['neck']]] as [shared.Muscle[], shared.Muscle[]][]) ask('musclesAtWork', shared.musclesAtWork, exercise('x', null, { primaryMuscles, secondaryMuscles }))
+for (const name of ['Plank', 'Clean & Jerk', '3/4 Sit-Up', 'Child\'s Pose (łydki)!']) ask('exerciseFilmSearch', shared.exerciseFilmSearch, name)
 times(12, () => ask('timeRange', timeRange, { time: orNull(0.2, clock), durationMin: orNull(0.3, () => int(5, 900)) }))
 times(12, () => ask('endTime', shared.endTime, clock(), int(5, 1440)))
 
@@ -341,6 +353,25 @@ for (const [days, step] of [[0, 1], [1, 1], [40, 1], [shared.WEEKS_FROM_DAYS, 1]
   ask('weeklyMeans', shared.weeklyMeans, nights.flatMap(({ date, value }) => (value === null ? [] : [{ date, value }])).reverse())
 }
 
+for (const minute of [0, 5, 425, 60, 719.5, 1440]) ask('minuteText', minuteText, minute)
+
+const choiceIds = (trackers: Tracker[], signal: Signal) => choicesFor(trackers, signal).map(({ id }) => id)
+const stepPoints = (days: StepDay[], trackers: Tracker[]) => stepLines(days, trackers).map(({ key, points }) => ({ tracker: key, points }))
+for (let round = 0; round < 20; round++) {
+  // Up to four trackers, where a later one may be joined to the first, and the main one for each signal is one that stands by itself.
+  const ids = ['strap', 'phone', 'watch', 'old'].slice(0, int(1, 4))
+  const free = ids.filter((_, index) => index === 0 || chance(0.7))
+  const main = Object.fromEntries(shared.SIGNALS.map(signal => [signal, free[int(0, free.length - 1)]]))
+  const trackers: Tracker[] = ids.map(id => ({
+    id, name: id.toUpperCase(), hasKey: chance(0.2), nights: 0, lastNight: null, syncedAt: null, main: main.sleep === id, joinedTo: free.includes(id) ? null : ids[0]!,
+    measures: shared.SIGNALS.filter(() => chance(0.5)), mainFor: shared.SIGNALS.filter(signal => main[signal] === id)
+  }))
+  for (const signal of shared.SIGNALS) ask('choicesFor', choiceIds, trackers, signal)
+  const none = Array.from({ length: shared.HOURS }, () => null)
+  const days: StepDay[] = times(5, index => ({ date: shared.addDays(TODAY, index - 5), total: 0, steps: none, trackers: none, sources: ids.filter(() => chance(0.7)).map(tracker => ({ tracker, total: int(0, 12_000) })) }))
+  ask('stepLines', stepPoints, days, trackers)
+}
+
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
@@ -348,28 +379,31 @@ cases.constants = [{
     PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
     TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
-    SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT
+    SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
+    HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS
   }
 }]
 
 // ---- the files --------------------------------------------------------------------------------
 
 const questions = Object.entries(cases).map(([name, list]) => `  ${JSON.stringify(name)}: [\n${list.map(item => `    ${JSON.stringify(item)}`).join(',\n')}\n  ]`)
-const files: Record<string, string> = {
+const PUBLIC = resolve(import.meta.dirname, '../public')
+const files: Record<string, string | Buffer> = {
   'assets/i18n/pl.json': readFileSync(resolve(import.meta.dirname, '../i18n/locales/pl.json'), 'utf8'),
   'assets/content/content.json': `${JSON.stringify(content, null, 2)}\n`,
-  'test/fixtures/domain.json': `{\n${questions.join(',\n')}\n}\n`
+  'test/fixtures/domain.json': `{\n${questions.join(',\n')}\n}\n`,
+  ...Object.fromEntries(['exercises', 'muscles'].flatMap(folder => readdirSync(resolve(PUBLIC, folder)).map(name => [`assets/${folder}/${name}`, readFileSync(resolve(PUBLIC, folder, name))])))
 }
 
 const stale: string[] = []
 for (const [name, text] of Object.entries(files)) {
   const path = resolve(MOBILE, name)
   if (process.argv.includes('--check')) {
-    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) stale.push(name)
+    if (!existsSync(path) || !readFileSync(path).equals(Buffer.from(text))) stale.push(name)
   } else {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, text)
-    console.log(`apps/mobile/${name}: ${Math.round(text.length / 1024)} kB`)
+    if (typeof text === 'string') console.log(`apps/mobile/${name}: ${Math.round(text.length / 1024)} kB`)
   }
 }
 if (stale.length > 0) {

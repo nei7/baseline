@@ -2,7 +2,7 @@
 import { type ExerciseInput, type ExerciseProgress, RECORD_KINDS, findStall } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
-/** One exercise: how it went over time, its bests, and the latest sessions. */
+/** One exercise: how it is done, which muscles it uses, how it went over time, its bests, and the latest sessions. */
 const { t, d } = useI18n()
 const route = useRoute()
 const toast = useToast()
@@ -139,6 +139,11 @@ async function remove() {
       </PageHeader>
 
       <div class="grid gap-6">
+        <ExerciseGuide
+          v-if="!exercise.custom"
+          :exercise="exercise"
+        />
+        <ExerciseMuscles :exercise="exercise" />
         <UAlert
           v-if="errorKey"
           color="warning"

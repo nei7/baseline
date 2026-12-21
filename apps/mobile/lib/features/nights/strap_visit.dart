@@ -12,6 +12,8 @@ import 'strap_talk.dart';
 /// [meet] is the address of one to be paired with, which takes the person: Android asks them.
 /// [until] says when there is no more time; the rest then waits in the strap. [onNews] is called
 /// when the strap or its nights have changed, and [onKept] with the moment up to which the seconds go.
+/// [over] is a talk that is open already, because the pulse is being listened to: a strap has only one
+/// at a time. It is not closed here.
 Future<void> visitStrap(
   StrapRadio radio,
   StrapDiary diary, {
@@ -20,13 +22,14 @@ Future<void> visitStrap(
   Future<void> Function()? onNews,
   void Function(DateTime upTo)? onKept,
   void Function(StrapTalk talk)? onOpen,
+  StrapTalk? over,
   StrapPace pace = const StrapPace(),
 }) async {
   final before = await diary.strap();
   final address = meet ?? before?.address;
   if (address == null) return;
   if (!await radio.allowed()) throw const StrapProblem(StrapTrouble.denied);
-  final talk = await StrapTalk.open(radio, address, mayPair: meet != null, pace: pace);
+  final talk = over ?? await StrapTalk.open(radio, address, mayPair: meet != null, pace: pace);
   onOpen?.call(talk);
   try {
     final facts = await talk.facts();
@@ -34,6 +37,8 @@ Future<void> visitStrap(
     final same = before?.serial == facts.serial;
     if (meet != null && !same) await diary.forget();
     var visitedAt = same ? before!.visitedAt : null;
+    // Up to then it has told all that it wrote down, and that stays so when this visit is cut short.
+    var told = same && before!.emptied ? visitedAt : null;
     Future<void> note({bool emptied = false}) => diary.setStrap(
       PairedStrap(address: address, serial: facts.serial, firmware: facts.firmware, battery: facts.battery, visitedAt: visitedAt, emptied: emptied),
     );
@@ -45,25 +50,25 @@ Future<void> visitStrap(
     var upTo = await diary.reaches();
     var emptied = false;
     try {
-      emptied = await talk.fetch((seconds) async {
-        final (before, now) = (upTo, await diary.keep(seconds));
+      emptied = await talk.fetch((seconds, notes) async {
+        final (before, now) = (upTo, await diary.keep(seconds, notes));
         visitedAt = DateTime.now();
         if (now == null) return;
         upTo = now;
         onKept?.call(now);
         // After days in a drawer there are many nights in it: they show up one by one.
         if (before == null || diary.dayOf(now) == diary.dayOf(before)) return;
-        await diary.workOut();
+        await diary.workOut(told: told);
         await onNews?.call();
       }, until: until);
-      if (emptied) visitedAt = DateTime.now();
+      if (emptied) told = visitedAt = DateTime.now();
     } finally {
-      await diary.workOut();
+      await diary.workOut(told: told);
       await note(emptied: emptied);
       await onNews?.call();
     }
   } finally {
-    await talk.close();
+    if (over == null) await talk.close();
   }
 }
 

@@ -20,6 +20,20 @@ const _restChoices = [45, 60, 90, 120, 150, 180, 240, 300];
 
 const _mostDays = 10;
 
+/// What a plan asks for in one exercise, on one line: "3 × 8–12 · przerwa 2:00 · +2,5 kg".
+String prescriptionText({
+  required int sets,
+  required int repMin,
+  required int repMax,
+  required int? restSec,
+  required Progression progression,
+  required bool timed,
+}) => [
+  '$sets × ${repMin == repMax ? '$repMin' : '$repMin–$repMax'}${timed ? ' s' : ''}',
+  if ((restSec ?? 0) > 0) t('training.programForm.restShort', {'time': formatClock(restSec!)}),
+  if (!timed && progression.type != ProgressionType.none && progression.incrementKg > 0) '+${formatDecimal(progression.incrementKg)} kg',
+].join(' · ');
+
 ProgramDay _emptyDay(int n) => ProgramDay(id: newId(), name: t('training.programForm.dayName', {'n': n}), weekdays: const [], exercises: const []);
 
 List<ProgramDay> _daysOf(ProgramTemplate template, Iterable<Exercise> exercises) {
@@ -126,16 +140,14 @@ class _ProgramFormState extends ConsumerState<ProgramForm> {
     _changeExercise(dayId, latest);
   }
 
-  String _describe(ProgramExercise planned) {
-    final timed = _timed(planned);
-    final range = planned.repMin == planned.repMax ? '${planned.repMin}' : '${planned.repMin}–${planned.repMax}';
-    return [
-      '${planned.sets} × $range${timed ? ' s' : ''}',
-      if ((planned.restSec ?? 0) > 0) t('training.programForm.restShort', {'time': formatClock(planned.restSec!)}),
-      if (!timed && planned.progression.type != ProgressionType.none && planned.progression.incrementKg > 0)
-        '+${formatDecimal(planned.progression.incrementKg)} kg',
-    ].join(' · ');
-  }
+  String _describe(ProgramExercise planned) => prescriptionText(
+    sets: planned.sets,
+    repMin: planned.repMin,
+    repMax: planned.repMax,
+    restSec: planned.restSec,
+    progression: planned.progression,
+    timed: _timed(planned),
+  );
 
   String? _whatIsWrong() => _name.trim().isEmpty
       ? 'training.programForm.nameRequired'

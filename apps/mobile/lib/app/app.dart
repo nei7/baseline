@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/assistant/assistant_store.dart';
 import '../features/nights/nights_store.dart';
+import '../features/nights/signals_store.dart';
 import '../features/nights/strap_store.dart';
 import '../features/reminders/reminder_keeper.dart';
 import '../widgets/overlays.dart';
@@ -56,9 +57,10 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).takeTicks();
   }
 
-  /// Opening the app is when somebody wants to see how they slept.
+  /// Opening the app is when somebody wants to see how they slept, and how much they walked.
   Future<void> _visitStrap() async {
     if (mounted && ref.read(userIdProvider) != null) await ref.read(strapProvider).visit();
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(signalsProvider).loadAnew();
   }
 
   /// The app may lie behind others for days without being closed.

@@ -128,6 +128,19 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
             ),
           ),
         ),
+        AppCard(
+          child: Heading(
+            t('signals.title'),
+            hint: t('signals.about'),
+            trailing: Btn(
+              t('signals.open'),
+              semanticLabel: t('signals.openLabel'),
+              look: Look.outline,
+              tone: Tone.neutral,
+              onPressed: () => context.push('/mind/signals'),
+            ),
+          ),
+        ),
       ],
     );
   }

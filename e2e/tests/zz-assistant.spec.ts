@@ -74,6 +74,32 @@ test('it looks into the plan, proposes tasks, and they appear only after a yes',
   await expect(page.getByRole('button', { name: 'Zrobione: Odkurzyć jeden pokój' })).toBeVisible()
 })
 
+test('it proposes a training plan, an exercise and a recipe, and each lands where it belongs', async ({ page }) => {
+  await openAssistant(page)
+  await say(page, 'Ułóż mi plan treningowy i coś do jedzenia')
+  await expect(conversation(page).getByText('Na kartach są plan, ćwiczenie i przepis.')).toBeVisible()
+  const card = (name: string) => page.getByRole('region', { name, exact: true })
+  const program = card('Nowy plan treningowy')
+  await expect(program.getByText('Przysiad goblet')).toBeVisible()
+  await expect(program.getByText('3 × 8–12 · przerwa 2:00 · +2,5 kg')).toBeVisible()
+  await expect(program.getByText('3 × 20–40 s · przerwa 1:00')).toBeVisible()
+  await expect(card('Nowe ćwiczenie').getByText('Pomocniczo: Pośladki')).toBeVisible()
+  await expect(card('Nowy przepis').getByText(/10 min · 2 porcje/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/assistant-proposals.png', fullPage: true })
+  for (const name of ['Nowy plan treningowy', 'Nowe ćwiczenie', 'Nowy przepis']) {
+    await card(name).getByRole('button', { name: 'Dodaj' }).click()
+    await expect(card(name).getByText('Dodano do aplikacji')).toBeVisible()
+  }
+
+  await page.goto('/training/programs')
+  await expect(page.getByText('Dwa dni w domu')).toBeVisible()
+  await page.goto('/training/exercises')
+  await page.getByRole('textbox').first().fill('plecakiem')
+  await expect(page.getByText('Przysiad z plecakiem')).toBeVisible()
+  await page.goto('/nutrition/recipes')
+  await expect(page.getByText('Ryż po treningu')).toBeVisible()
+})
+
 test('a question that failed can be asked again', async ({ page, context }) => {
   await openAssistant(page)
   await say(page, 'Czy jest awaria?')
@@ -135,9 +161,10 @@ test('it proposes shopping from offers and a recipe of the person\'s own, each o
   await expect(shopping.getByText('Dodano do aplikacji')).toBeVisible()
 
   await say(page, 'Wymyśl przepis z marchewką')
-  const recipe = page.getByRole('region', { name: 'Nowy przepis: Surówka z marchwi' })
-  await expect(recipe.getByText('2 porcje · 10 min')).toBeVisible()
-  await expect(recipe.getByText(/^Porcja: \d+ kcal/)).toBeVisible()
+  const recipe = page.getByRole('region', { name: 'Nowy przepis', exact: true })
+  await expect(recipe.getByText('Surówka z marchwi')).toBeVisible()
+  await expect(recipe.getByText('10 min · 2 porcje')).toBeVisible()
+  await expect(recipe.getByText(/\d+ kcal/)).toBeVisible()
   await expect(recipe.getByText('Zetrzyj marchew.')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/assistant-recipe.png', fullPage: true })
   await recipe.getByRole('button', { name: 'Dodaj' }).click()

@@ -59,6 +59,9 @@ class FakeStrap implements StrapRadio {
   List<StrapSecond> _written;
   int _forgotten = 0;
 
+  /// What it noted about itself. It gives that with the seconds from before and around it.
+  List<StrapNote> notes = [];
+
   /// What it has written down and not yet been told to forget, oldest first.
   Iterable<StrapSecond> get memory => _written.skip(_forgotten);
   set memory(Iterable<StrapSecond> seconds) {
@@ -70,7 +73,14 @@ class FakeStrap implements StrapRadio {
     while (_forgotten < _written.length && _written[_forgotten].at <= upTo) {
       _forgotten++;
     }
+    notes = notes.skip(_notesBefore(_forgotten).length).toList();
   }
+
+  /// The notes from before the second it would give at some place, and all of them after the last one.
+  List<StrapNote> _notesBefore(int place) => [
+    for (final note in notes)
+      if (place >= _written.length || note.at < _written[place].at) note,
+  ];
 
   String address = 'F0:E1:D2:C3:B4:A5';
   String serial = '5AG0000001';
@@ -147,13 +157,16 @@ class FakeStrap implements StrapRadio {
     await Completer<void>().future;
   }
 
+  /// The last connection there was.
+  FakeStrapLink? link;
+
   @override
   Future<StrapLink> connect(String address) async {
     connections++;
     await slow;
     if (!on) throw const StrapProblem(StrapTrouble.off);
     if (!near || address != this.address) throw const StrapProblem(StrapTrouble.away);
-    return FakeStrapLink(this);
+    return link = FakeStrapLink(this);
   }
 }
 
@@ -170,6 +183,18 @@ class FakeStrapLink implements StrapLink {
   int? _offered;
   int _own = 0;
 
+  /// Whether it was asked to tell the pulse.
+  bool tellsPulse = false;
+
+  /// The phone does one thing at a time, and refuses a second one.
+  bool _busy = false;
+  Future<void> _alone() async {
+    if (_busy) throw const StrapProblem(StrapTrouble.lost, 'another thing is still being done');
+    _busy = true;
+    await Future<void>.value();
+    _busy = false;
+  }
+
   /// How much of what it holds it has given since it was asked for the history.
   int _past = 0;
 
@@ -185,6 +210,7 @@ class FakeStrapLink implements StrapLink {
 
   @override
   Future<void> listen(StrapVoice voice) async {
+    await _alone();
     _strap.log.add('listen ${voice.name}');
     if (_strap.shy > 0) {
       _strap.shy--;
@@ -197,11 +223,14 @@ class FakeStrapLink implements StrapLink {
   Stream<(StrapVoice, Uint8List)> get heard => _air.stream;
 
   @override
-  Future<Uint8List> read(StrapFact fact) async => switch (fact) {
-    StrapFact.serial => utf8.encode(_strap.serial),
-    StrapFact.firmware => utf8.encode(_strap.firmware),
-    StrapFact.battery => Uint8List.fromList([_strap.battery]),
-  };
+  Future<Uint8List> read(StrapFact fact) async {
+    await _alone();
+    return switch (fact) {
+      StrapFact.serial => utf8.encode(_strap.serial),
+      StrapFact.firmware => utf8.encode(_strap.firmware),
+      StrapFact.battery => Uint8List.fromList([_strap.battery]),
+    };
+  }
 
   @override
   Future<void> close() async {
@@ -210,6 +239,11 @@ class FakeStrapLink implements StrapLink {
   }
 
   bool get isOpen => !_air.isClosed;
+
+  /// Tells the pulse, when it is listened to and was asked for it: one byte for the flags and one for the beats.
+  void beat(int pulse, {int flags = 0x16}) {
+    if (!_air.isClosed && tellsPulse && _speaks.contains(StrapVoice.heart)) _air.add((StrapVoice.heart, Uint8List.fromList([flags, pulse, 0xe8, 0x03])));
+  }
 
   void _say(StrapVoice voice, List<int> content, {int? losing}) {
     if (_air.isClosed || !_speaks.contains(voice)) return;
@@ -225,6 +259,7 @@ class FakeStrapLink implements StrapLink {
   @override
   Future<void> send(Uint8List frame) async {
     if (_air.isClosed) throw const StrapProblem(StrapTrouble.lost);
+    await _alone();
     final [kind, _, order, ...details] = FrameReader().take(frame).single;
     if (kind != 35) throw ArgumentError('not a request: $kind');
     _strap.log.add('order $order');
@@ -235,6 +270,10 @@ class FakeStrapLink implements StrapLink {
 
   void _obey(int order, List<int> details) {
     switch (order) {
+      case 3:
+        tellsPulse = details[0] == 1;
+        _strap.log.add('pulse ${tellsPulse ? 'on' : 'off'}');
+        _answer(order);
       case 145:
         _answer(order);
       case 11:
@@ -291,7 +330,11 @@ class FakeStrapLink implements StrapLink {
     final seconds = _strap.memory.skip(_past).take(_strap.burst).toList();
     if (seconds.isEmpty) return _say(StrapVoice.data, [49, 0, 3, ...List.filled(17, 0)]);
     final token = _wide([seconds.last.at, 7]);
+    final notes = _strap._notesBefore(_strap._forgotten + _past + seconds.length);
     _say(StrapVoice.data, [49, 0, 1, ...List.filled(17, 0)]);
+    for (final note in notes) {
+      _say(StrapVoice.data, noteOf(note));
+    }
     final lost = _strap.loses(_bursts, _tries);
     for (final (index, second) in seconds.indexed) {
       _say(StrapVoice.data, recordOf(second, layout: _strap.layout), losing: index == lost ? 1 : null);
@@ -303,7 +346,7 @@ class FakeStrapLink implements StrapLink {
       ..._wide([seconds.last.at]),
       0,
       0,
-      ..._wide([_strap.claims(seconds.length)]),
+      ..._wide([_strap.claims(seconds.length + notes.length)]),
       ...token,
     ];
     _offered = seconds.last.at;
@@ -320,6 +363,15 @@ List<int> _wide(List<int> numbers) {
   return bytes.buffer.asUint8List();
 }
 
+/// The content of a frame with something that happened to the strap: its number, when it was, and more that does not matter here.
+Uint8List noteOf(StrapNote note) =>
+    (ByteData(20)
+          ..setUint8(0, 48)
+          ..setUint16(2, note.event.number, Endian.little)
+          ..setUint32(4, note.at, Endian.little))
+        .buffer
+        .asUint8List();
+
 /// The content of a frame with one second, written down by the places known from the open projects.
 Uint8List recordOf(StrapSecond second, {int layout = 18}) {
   final content = ByteData(112)
@@ -332,6 +384,11 @@ Uint8List recordOf(StrapSecond second, {int layout = 18}) {
     ..setFloat32(37, second.down.$1, Endian.little)
     ..setFloat32(41, second.down.$2, Endian.little)
     ..setFloat32(45, second.down.$3, Endian.little);
+  if (second.steps case final steps?) {
+    content
+      ..setUint16(49, steps, Endian.little)
+      ..setUint8(55, second.gait.index);
+  }
   for (final (index, beat) in second.beats.indexed) {
     content.setUint16(16 + 2 * index, beat, Endian.little);
   }

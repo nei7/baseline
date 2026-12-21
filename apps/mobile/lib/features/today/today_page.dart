@@ -14,6 +14,8 @@ import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../habits/habit_row.dart';
 import '../nights/nights_store.dart';
+import '../nights/signals_page.dart';
+import '../nights/signals_store.dart';
 import '../nights/sleep_page.dart';
 import '../nutrition/macro_meters.dart';
 import '../plan/plan_today_card.dart';
@@ -32,7 +34,7 @@ class TodayPage extends ConsumerStatefulWidget {
 
 class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
   @override
-  Future<void> load() => (ref.read(todayProvider).load(), ref.read(nightsProvider).load()).wait;
+  Future<void> load() => (ref.read(todayProvider).load(), ref.read(nightsProvider).load(), ref.read(signalsProvider).load()).wait;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +87,7 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
           CheckinCard(checkin: day.checkin, measuredSleep: night == null ? null : sleepHoursOf(night.asleepMin), onSave: store.saveCheckin),
           _HabitsCard(day, hard: hard),
           NightTodayCard(day.date),
+          StepsTodayCard(day.date),
           PlanTodayCard(hard: hard),
           const TrainingTodayCard(),
           const NutritionTodayCard(),

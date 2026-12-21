@@ -10,12 +10,14 @@ import android.health.connect.HealthPermissions
 import android.health.connect.ReadRecordsRequestUsingFilters
 import android.health.connect.ReadRecordsResponse
 import android.health.connect.TimeInstantRangeFilter
+import android.health.connect.datatypes.HeartRateRecord
 import android.health.connect.datatypes.HeartRateVariabilityRmssdRecord
 import android.health.connect.datatypes.InstantRecord
 import android.health.connect.datatypes.Record
 import android.health.connect.datatypes.RespiratoryRateRecord
 import android.health.connect.datatypes.RestingHeartRateRecord
 import android.health.connect.datatypes.SleepSessionRecord
+import android.health.connect.datatypes.StepsRecord
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,8 +32,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * What straps and watches wrote down in Health Connect, handed to Dart as it is: which records make
- * a night is worked out there (lib/domain/nights.dart). Only the Health Connect that is a part of
+ * What straps, watches and the phone itself wrote down in Health Connect, handed to Dart as it is:
+ * which records make a night, and which hour steps belong to, is worked out there
+ * (lib/domain/nights.dart, lib/domain/signals.dart). Only the Health Connect that is a part of
  * Android is used, from version 14 on, so it takes neither a library nor anything of Google's.
  */
 class HealthReader(private val context: Context) {
@@ -46,8 +49,11 @@ class HealthReader(private val context: Context) {
     fun answer(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "available" -> result.success(available())
-            "allowed" -> result.success(allowed(HealthPermissions.READ_SLEEP))
-            "ask" -> ask(if (knowsBackground()) PERMISSIONS + IN_BACKGROUND else PERMISSIONS, HealthPermissions.READ_SLEEP, result)
+            "allowed" -> result.success(allowed(permissionsFor(call.arguments as String).first()))
+            "ask" -> {
+                val permissions = permissionsFor(call.arguments as String)
+                ask(if (knowsBackground()) permissions + IN_BACKGROUND else permissions, permissions.first(), result)
+            }
             "allowedWhileClosed" -> result.success(if (knowsBackground()) allowed(IN_BACKGROUND) else null)
             "askWhileClosed" -> ask(if (knowsBackground()) arrayOf(IN_BACKGROUND) else emptyArray(), IN_BACKGROUND, result)
             "syncHourly" -> {
@@ -63,6 +69,7 @@ class HealthReader(private val context: Context) {
                 result.success(null)
             }
             "read" -> read(Instant.ofEpochMilli(call.argument<Long>("from")!!), Instant.ofEpochMilli(call.argument<Long>("to")!!), result)
+            "signals" -> signals(call, result)
             else -> result.notImplemented()
         }
     }
@@ -107,17 +114,64 @@ class HealthReader(private val context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !allowed(HealthPermissions.READ_SLEEP)) {
             return result.error("not_allowed", "Sleep may not be read", null)
         }
-        reading.execute {
-            val found = runCatching { everything(from, to) }
-            main.post {
-                found.fold(result::success) { result.error("unreadable", it.message, null) }
-            }
+        handOver(result) { everything(from, to) }
+    }
+
+    private fun signals(call: MethodCall, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return result.error("not_allowed", "Nothing to read from", null)
+        val to = Instant.ofEpochMilli(call.argument<Long>("to")!!)
+        val stepsFrom = call.argument<Long>("stepsFrom")?.let(Instant::ofEpochMilli)
+        val heartFrom = call.argument<Long>("heartFrom")?.let(Instant::ofEpochMilli)
+        handOver(result) {
+            val steps = steps(stepsFrom, to)
+            val heart = heart(heartFrom, to)
+            val apps = steps.map { it["source"] as String } + heart.keys
+            mapOf("steps" to steps, "heart" to heart, "apps" to apps.distinct().associateWith(::nameOf))
+        }
+    }
+
+    /** Reads away from the screen, and answers on it. */
+    private fun handOver(result: MethodChannel.Result, what: () -> Map<String, Any>) = reading.execute {
+        val found = runCatching(what)
+        main.post {
+            found.fold(result::success) { result.error("unreadable", it.message, null) }
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun steps(from: Instant?, to: Instant): List<Map<String, Any>> {
+        if (from == null) return emptyList()
+        return all(StepsRecord::class.java, HealthPermissions.READ_STEPS, spanOf(from, to)).map {
+            mapOf<String, Any>(
+                "source" to it.metadata.dataOrigin.packageName.orEmpty(),
+                "start" to it.startTime.epochSecond,
+                "end" to it.endTime.epochSecond,
+                "count" to it.count,
+            )
+        }
+    }
+
+    /** A watch may write the pulse down every second, so the numbers of each app go side by side and not one by one. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun heart(from: Instant?, to: Instant): Map<String, Map<String, LongArray>> {
+        if (from == null) return emptyMap()
+        return all(HeartRateRecord::class.java, HealthPermissions.READ_HEART_RATE, spanOf(from, to))
+            .groupBy { it.metadata.dataOrigin.packageName.orEmpty() }
+            .mapValues { (_, records) ->
+                val samples = records.flatMap { it.samples }
+                mapOf(
+                    "at" to LongArray(samples.size) { samples[it].time.epochSecond },
+                    "beats" to LongArray(samples.size) { samples[it].beatsPerMinute },
+                )
+            }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun spanOf(from: Instant, to: Instant) = TimeInstantRangeFilter.Builder().setStartTime(from).setEndTime(to).build()
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun everything(from: Instant, to: Instant): Map<String, Any> {
-        val span = TimeInstantRangeFilter.Builder().setStartTime(from).setEndTime(to).build()
+        val span = spanOf(from, to)
         val sleep = all(SleepSessionRecord::class.java, HealthPermissions.READ_SLEEP, span)
         val packages = sleep.map { it.metadata.dataOrigin.packageName.orEmpty() }.toSet()
         return mapOf(
@@ -195,12 +249,18 @@ class HealthReader(private val context: Context) {
 
         /** Health Connect says the same after the last page: there is no page to ask for. */
         private const val FIRST_PAGE = -1L
-        private val PERMISSIONS = arrayOf(
-            HealthPermissions.READ_SLEEP,
-            HealthPermissions.READ_RESTING_HEART_RATE,
-            HealthPermissions.READ_HEART_RATE_VARIABILITY,
-            HealthPermissions.READ_RESPIRATORY_RATE,
-        )
+
+        /** What Android is asked for, by what the person switches on (HealthKind). Nothing can be read without the first. */
+        private fun permissionsFor(kind: String) = when (kind) {
+            "steps" -> arrayOf(HealthPermissions.READ_STEPS)
+            "heart" -> arrayOf(HealthPermissions.READ_HEART_RATE)
+            else -> arrayOf(
+                HealthPermissions.READ_SLEEP,
+                HealthPermissions.READ_RESTING_HEART_RATE,
+                HealthPermissions.READ_HEART_RATE_VARIABILITY,
+                HealthPermissions.READ_RESPIRATORY_RATE,
+            )
+        }
         private const val IN_BACKGROUND = HealthPermissions.READ_HEALTH_DATA_IN_BACKGROUND
     }
 }

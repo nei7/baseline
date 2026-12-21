@@ -42,7 +42,7 @@ export interface UsualRange {
 }
 
 /** The value below which the given share of the sorted values lies, between two of them when need be. */
-function quantile(sorted: readonly number[], share: number): number {
+export function quantile(sorted: readonly number[], share: number): number {
   const position = (sorted.length - 1) * share
   const below = Math.floor(position)
   const low = sorted[below]!

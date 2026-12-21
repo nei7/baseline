@@ -680,7 +680,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What measures the nights of the person, the main tracker first */
+        /** What measures the person, the main tracker for sleep first */
         get: operations["listTrackers"];
         put?: never;
         /** Add a tracker that sends its nights by itself; the key is in this answer only */
@@ -716,8 +716,31 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Say which tracker counts on a day measured by several */
+        /**
+         * Say which tracker counts where several measured the same
+         * @description For sleep, steps and the pulse apart. Where the main one measured nothing, the next one fills in.
+         */
         put: operations["chooseTracker"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trackers/{id}/joined": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show a tracker as one with another, or take it apart again
+         * @description For nights of the same person from one strap that came in two ways, or from a strap and the one before it. Every night stays that of the tracker which measured it.
+         */
+        put: operations["joinTracker"];
         post?: never;
         delete?: never;
         options?: never;
@@ -735,8 +758,93 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a tracker with its nights and its key; answers the same whether or not there was one */
+        /** Remove a tracker with all it measured and its key, and leave those joined to it; answers the same whether or not there was one */
         delete: operations["removeTracker"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The steps of every day between two that has any, in order of day
+         * @description Each hour is from one tracker: the main one, or the next where that one was not worn. What several counted is never added up.
+         */
+        get: operations["listSteps"];
+        /**
+         * Send the steps one tracker counted
+         * @description Sent again they change nothing. An hour left out stays as it was, and so does one the tracker was worn for longer when it counted it before.
+         */
+        put: operations["syncSteps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/heart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send the pulse one tracker measured through the day
+         * @description Sent again it changes nothing. A piece of the day left out stays as it was.
+         */
+        put: operations["syncHeart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/heart/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pulse of one day, what is usual for the person, and when the body was stirred up
+         * @description A day without any measurement is answered the same way, with nothing in it.
+         */
+        get: operations["getHeart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/{id}/heart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The pulse through a workout, from its beginning to its end */
+        get: operations["getWorkoutHeart"];
+        /**
+         * Send the pulse one tracker measured through a workout
+         * @description Sent again it changes nothing. What is left out stays as it was.
+         */
+        put: operations["putWorkoutHeart"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2088,7 +2196,7 @@ export interface components {
             nights: components["schemas"]["NightInput"][];
         };
         TrackerInput: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
             /** @description What the person calls it */
             name: string;
@@ -2137,7 +2245,7 @@ export interface components {
             items: components["schemas"]["Tracker"][];
         };
         Tracker: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
             /** @description What the person calls it */
             name: string;
@@ -2150,6 +2258,12 @@ export interface components {
             syncedAt: string | null;
             /** @description Its night counts on a day measured by several trackers. Always one of them */
             main: boolean;
+            /** @description What it has measured here so far */
+            measures: ("sleep" | "steps" | "heart")[];
+            /** @description What it is the main one for, among those that measure it. `main` says the same about sleep */
+            mainFor: ("sleep" | "steps" | "heart")[];
+            /** @description The tracker it is shown as one with: their nights share a line on the chart and a usual range. That one is never joined to another. null: it stands by itself */
+            joinedTo: string | null;
         };
         TrackerKey: {
             tracker: components["schemas"]["Tracker"];
@@ -2157,12 +2271,107 @@ export interface components {
             key: string;
         };
         TrackerChoice: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
+            /**
+             * @description What it is to be the main one for. Left out, it is sleep
+             * @default sleep
+             * @enum {string}
+             */
+            signal: "sleep" | "steps" | "heart";
+        };
+        TrackerJoin: {
+            /** @description The tracker to join it to. null takes it apart again */
+            to: string | null;
         };
         TrackerRemoved: {
-            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
             id: string;
+        };
+        StepList: {
+            items: components["schemas"]["StepDay"][];
+        };
+        StepDay: {
+            date: string;
+            /** @description The steps of the day, each hour from one tracker. Never a sum of what several counted */
+            total: number;
+            steps: (number | null)[];
+            /** @description Which tracker counted each hour */
+            trackers: (string | null)[];
+            /** @description What each tracker counted by itself, the main one first */
+            sources: components["schemas"]["StepSource"][];
+        };
+        StepSource: {
+            /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+            tracker: string;
+            total: number;
+        };
+        SignalsSaved: {
+            /** @description Days that were new or different */
+            saved: number;
+        };
+        StepsInput: {
+            tracker: components["schemas"]["TrackerInput"];
+            days: components["schemas"]["StepDayInput"][];
+        };
+        StepDayInput: {
+            /** @description A day by the calendar of the person, from midnight */
+            date: string;
+            /** @description Steps in each hour on the clock of the person. null: not measured. An hour that came twice, when the clocks went back, is one */
+            steps: (number | null)[];
+            /** @description Minutes the device was on the body in each hour. null: it cannot tell */
+            wornMin: (number | null)[];
+        };
+        HeartInput: {
+            tracker: components["schemas"]["TrackerInput"];
+            days: components["schemas"]["HeartDayInput"][];
+        };
+        HeartDayInput: {
+            /** @description A day by the calendar of the person, from midnight */
+            date: string;
+            /** @description The mean pulse in every 5 minutes, beats a minute. null: not measured */
+            beats: (number | null)[];
+            /** @description The same, only where the body was still the whole time. null also when the device cannot tell */
+            stillBeats: (number | null)[];
+            /** @description RMSSD in milliseconds where the body was still */
+            hrv: (number | null)[];
+        };
+        HeartDay: {
+            date: string;
+            beats: (number | null)[];
+            /** @description Which tracker measured each piece */
+            trackers: (string | null)[];
+            average: number | null;
+            highest: number | null;
+            /** @description Between which values the pulse of this person mostly is when they are awake and still. null: not known yet */
+            usual: components["schemas"]["PulseRange"] | null;
+            /** @description From how many days of the last four weeks that is known */
+            usualDays: number;
+            /** @description When the pulse was above and its variability below the usual although the body was still, in minutes since midnight */
+            aroused: components["schemas"]["ArousedStretch"][];
+        };
+        PulseRange: {
+            low: number;
+            high: number;
+        };
+        ArousedStretch: {
+            fromMin: number;
+            toMin: number;
+        };
+        WorkoutHeart: {
+            beats: (number | null)[];
+            everySec: number;
+            average: number | null;
+            highest: number | null;
+            /** @description Whose values these are, the main one first */
+            trackers: string[];
+        };
+        WorkoutHeartInput: {
+            tracker: components["schemas"]["TrackerInput"];
+            /** @description The moment the first value begins at */
+            startedAt: string;
+            /** @description The mean pulse in every 5 seconds. null: not measured */
+            beats: (number | null)[];
         };
         JournalEntryList: {
             items: components["schemas"]["JournalEntry"][];
@@ -2819,6 +3028,14 @@ export interface components {
             items: components["schemas"]["ProposedShoppingItem"][];
         } | {
             /** @enum {string} */
+            kind: "exercise";
+            exercise: components["schemas"]["ExerciseInput"];
+        } | {
+            /** @enum {string} */
+            kind: "program";
+            program: components["schemas"]["ProposedProgram"];
+        } | {
+            /** @enum {string} */
             kind: "recipe";
             recipe: components["schemas"]["ProposedRecipe"];
         };
@@ -2852,15 +3069,49 @@ export interface components {
             grams: number | null;
             measure: components["schemas"]["KitchenMeasure"] | null;
         };
+        ProposedProgram: {
+            name: string;
+            note: string | null;
+            days: components["schemas"]["ProposedProgramDay"][];
+        };
+        ProposedProgramDay: {
+            name: string;
+            weekdays: number[];
+            exercises: components["schemas"]["ProposedProgramExercise"][];
+        };
+        ProposedProgramExercise: {
+            exerciseId: string;
+            name: string;
+            /** @enum {string} */
+            tracking: "weight_reps" | "bodyweight_reps" | "duration";
+            supersetGroup: number | null;
+            note: string | null;
+            sets: number;
+            repMin: number;
+            repMax: number;
+            targetRir: number | null;
+            restSec: number | null;
+            progression: components["schemas"]["Progression"];
+        };
         ProposedRecipe: {
-            recipe: components["schemas"]["RecipeInput"];
-            names: string[];
-            perServing: {
-                kcal: number;
-                proteinG: number;
-                fatG: number;
-                carbsG: number;
-            };
+            name: string;
+            ingredients: components["schemas"]["ProposedIngredient"][];
+            steps: components["schemas"]["RecipeStep"][];
+            minutes: number | null;
+            servings: number;
+            portion: components["schemas"]["ProposedPortion"];
+        };
+        ProposedIngredient: {
+            foodId: string;
+            name: string;
+            grams: number;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+        };
+        ProposedPortion: {
+            kcal: number;
+            proteinG: number;
+            fatG: number;
+            carbsG: number;
         };
         AssistantEvent: {
             /** @enum {string} */
@@ -5711,7 +5962,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
                 id: string;
             };
             cookie?: never;
@@ -5825,12 +6076,75 @@ export interface operations {
             };
         };
     };
+    joinTracker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerJoin"];
+            };
+        };
+        responses: {
+            /** @description The trackers in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such tracker */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     removeTracker: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
+                /** @description Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else */
                 id: string;
             };
             cookie?: never;
@@ -5848,6 +6162,327 @@ export interface operations {
             };
             /** @description Not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSteps: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days with steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    syncSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepsInput"];
+            };
+        };
+        responses: {
+            /** @description How many days changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalsSaved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    syncHeart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeartInput"];
+            };
+        };
+        responses: {
+            /** @description How many days changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalsSaved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getHeart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeartDay"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getWorkoutHeart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pulse, empty when nothing measured it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutHeart"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such workout */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putWorkoutHeart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutHeartInput"];
+            };
+        };
+        responses: {
+            /** @description The pulse as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutHeart"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such workout */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

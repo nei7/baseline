@@ -8,6 +8,7 @@ import {
   NO_BESTS,
   type PastSession,
   type PerformedSet,
+  type Prescription,
   type Program,
   type ProgramDay,
   RECORD_KINDS,
@@ -297,6 +298,16 @@ function mergeBests(a: Bests, b: Bests): Bests {
     merged[kind] = values.length > 0 ? Math.max(...values) : null
   }
   return merged
+}
+
+/** What a plan asks for in one exercise, on one line: "3 × 8–12 · przerwa 2:00 · +2,5 kg". */
+export function prescriptionText(planned: Prescription, tracking: Tracking | undefined, t: (key: string, values: Record<string, string>) => string): string {
+  const timed = tracking === 'duration'
+  const range = planned.repMin === planned.repMax ? String(planned.repMin) : `${planned.repMin}–${planned.repMax}`
+  const parts = [`${planned.sets} × ${range}${timed ? ' s' : ''}`]
+  if (planned.restSec) parts.push(t('training.programForm.restShort', { time: formatClock(planned.restSec) }))
+  if (!timed && planned.progression.type !== 'none' && planned.progression.incrementKg > 0) parts.push(`+${formatDecimal(planned.progression.incrementKg)} kg`)
+  return parts.join(' · ')
 }
 
 /** Minutes and seconds of a timer: "1:05". */

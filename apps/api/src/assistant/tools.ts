@@ -15,19 +15,26 @@ import {
   AssistantProposalSchema,
   CRISIS_RESOURCES_PL,
   ENERGY_LEVELS,
+  EQUIPMENT,
+  type Exercise,
+  type Food,
   FOOD_CATEGORIES,
   HABIT_KINDS,
   type LocalDate,
   MEAL_SLOTS,
+  MEASURE_UNITS,
+  MUSCLES,
   PLANNER_KINDS,
   PRIORITIES,
   type ProposedFood,
   type ProposedShoppingItem,
   REPEAT_UNITS,
   TAP_WATER,
+  TRACKING,
   addDays,
   claimsOf,
   diffDays,
+  dishPer100,
   findJournalTemplate,
   findStall,
   isLocalDate,
@@ -73,6 +80,12 @@ interface Tool<S extends z.ZodType = z.ZodType> {
   name: string
   description: string
   schema: S
+  /**
+   * Whether the API guarantees the shape of the input. It compiles all the guaranteed schemas of a
+   * request into one grammar of limited size, and the nested, nullable fields of the proposals do
+   * not fit: they go without, and are checked here like everything else.
+   */
+  strict: boolean
   /** The switch that has to be on. */
   needs: AssistantData | null
   run: (context: ToolContext, input: z.output<S>) => Promise<ToolAnswer>
@@ -101,6 +114,7 @@ const getDayTool = tool({
   name: 'get_day',
   description: 'One day as the app shows it: habits and whether they were kept, tasks and events, the planned or finished workout, what was eaten against the targets, and the check-in. Use it for questions about today or another single day. Parts the person did not share are listed under notShared.',
   schema: z.object({ date: day }),
+  strict: true,
   needs: null,
   run: async ({ userId, today, allow }, { date }) => {
     if (!isLocalDate(date)) return refuse('Days are written as YYYY-MM-DD.')
@@ -142,6 +156,7 @@ const getPeriodTool = tool({
   name: 'get_period',
   description: `What the app counted between two days, at most ${MAX_DAYS} of them: habits kept, tasks done, workouts, the weight trend, average food against the targets, average mood, energy, stress and sleep, with the day-by-day values. Use it for questions about a week or a month, about how things are going, and for patterns. Days without a food entry are days nothing was written down, not days without eating.`,
   schema: z.object({ from: day, to: day }),
+  strict: true,
   needs: null,
   run: async ({ userId, allow }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_DAYS)
@@ -162,6 +177,7 @@ const getTrainingTool = tool({
   name: 'get_training',
   description: 'The active training plan with the last session of every exercise and the load the app suggests next, the latest workouts, and hard sets per muscle in the last four weeks. Use it for questions about training, progress and what to change in the plan.',
   schema: z.object({}),
+  strict: true,
   needs: 'training',
   run: async ({ userId, today }) => {
     const [pack, summary, exercises] = await Promise.all([getTrainingPack(userId, today), getTrainingSummary(userId, today, 4), listExercises(userId)])
@@ -180,6 +196,7 @@ const getTrainingTool = tool({
                 const last = past?.sessions[0]
                 const sessions = past?.sessions.map(({ workoutId, date, sets }) => ({ workoutId, date, sets: sets.map((set) => ({ ...set, completed: true })) })) ?? []
                 return {
+                  exerciseId: exercise.exerciseId,
                   name: names.get(exercise.exerciseId) ?? 'unknown exercise',
                   sets: exercise.sets,
                   reps: `${exercise.repMin}-${exercise.repMax}`,
@@ -203,6 +220,7 @@ const getPlanTool = tool({
   name: 'get_plan',
   description: `Tasks and events between two days, at most ${MAX_DAYS} of them, with the planned and finished workouts, and every task still to do: earlier ones and the ones without a day. Look here before proposing anything with an hour. An event with repeat also falls on later days by that rule.`,
   schema: z.object({ from: day, to: day }),
+  strict: true,
   needs: 'plan',
   run: async ({ userId, today, allow }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_DAYS)
@@ -220,6 +238,7 @@ const getHabitsTool = tool({
   name: 'get_habits',
   description: 'Every active habit with its schedule, target, what it is attached to in the day and its smallest version. Look here before proposing a new habit, so you do not propose one the person already has.',
   schema: z.object({}),
+  strict: true,
   needs: 'habits',
   run: async ({ userId }) =>
     say(
@@ -233,6 +252,7 @@ const getJournalTool = tool({
   name: 'get_journal',
   description: `Journal entries between two days, at most ${MAX_JOURNAL_DAYS} of them. Read them only when the question is about the journal or cannot be answered without it, and do not quote long passages back.`,
   schema: z.object({ from: day, to: day }),
+  strict: true,
   needs: 'journal',
   run: async ({ userId }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_JOURNAL_DAYS)
@@ -253,14 +273,16 @@ const getNutrientsTool = tool({
   name: 'get_nutrients',
   description: 'Average vitamins and minerals a day over the last 7 days next to reference values for adults, what most of each came from, and common foods rich in the low ones. coverage is the share of the energy from foods whose nutrients are known: when it is small, say the numbers are too low to judge by. Below the reference is not a deficiency; never call it one, and do not recommend supplements or doses.',
   schema: z.object({}),
+  strict: true,
   needs: 'nutrition',
   run: async ({ userId, today }) => say(await getNutrientReport(userId, today, 7))
 })
 
 const searchFoodsTool = tool({
   name: 'search_foods',
-  description: 'Foods of the app matching a name, in Polish or English, with values per 100 g and the amount the person ate last time. Use it before propose_meal, once per food, with a short plain name such as "ryż gotowany".',
+  description: 'Foods of the app matching a name, in Polish or English, with values per 100 g and the amount the person ate last time. Use it before propose_meal and propose_recipe, once per food, with a short plain name such as "ryż gotowany".',
   schema: z.object({ name: z.string() }),
+  strict: true,
   needs: 'nutrition',
   run: async ({ userId }, { name }) =>
     say(
@@ -289,6 +311,7 @@ const getOffersTool = tool({
   name: 'get_offers',
   description: 'Offers of food in the shops the person goes to, from leaflets and typed in, that hold today or begin later. Prices are in złoty; perUnit is per kilogram, litre or piece. unchecked means the app read it from a leaflet and nobody has looked at it: the price may be misread. food is the product of the app it was matched with, with values per 100 g and the claims EU law would allow its label (high_protein, source_of_fibre and so on). query: words of the name, or empty for all; category: any or one; claims: only offers whose product may carry all of them, or empty.',
   schema: z.object({ query: z.string(), category: z.enum(['any', ...FOOD_CATEGORIES]), claims: z.array(z.enum(CLAIMS)) }),
+  strict: true,
   needs: 'shopping',
   run: async ({ userId, today }, { query, category, claims }) => {
     const found = (await listOffers(userId, today))
@@ -320,10 +343,39 @@ const getOffersTool = tool({
   }
 })
 
+const plain = (text: string): string => text.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '')
+const nameOf = (exercise: Exercise): string => exercise.namePl ?? exercise.name
+const MAX_EXERCISES = 15
+
+const searchExercisesTool = tool({
+  name: 'search_exercises',
+  description: `Exercises of the app, at most ${MAX_EXERCISES}, the person's own and the common ones first. name is in Polish or English and may be empty, to list by muscle and equipment. tracking says what a set is counted in. Use it before propose_program and propose_exercise; you can call it several times at once, for example once per muscle.`,
+  schema: z.object({ name: z.string(), muscle: z.enum(['any', ...MUSCLES]), equipment: z.enum(['any', ...EQUIPMENT]) }),
+  strict: true,
+  needs: 'training',
+  run: async ({ userId }, { name, muscle, equipment }) => {
+    // Polish words change their endings: the beginning of each word is enough.
+    const stems = plain(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((word) => (word.length > 5 ? word.slice(0, -2) : word))
+    const rank = (exercise: Exercise) => (exercise.custom ? 0 : exercise.namePl ? 1 : 2)
+    const found = (await listExercises(userId))
+      .filter((exercise) => !exercise.archived && (muscle === 'any' || exercise.primaryMuscles.includes(muscle)) && (equipment === 'any' || exercise.equipment === equipment))
+      .filter((exercise) => {
+        const words = plain(`${exercise.namePl ?? ''} ${exercise.name}`)
+        return stems.every((stem) => words.includes(stem))
+      })
+      .sort((a, b) => rank(a) - rank(b))
+    return say({
+      exercises: found.slice(0, MAX_EXERCISES).map((exercise) => ({ exerciseId: exercise.id, name: nameOf(exercise), equipment: exercise.equipment, tracking: exercise.tracking, primaryMuscles: exercise.primaryMuscles, secondaryMuscles: exercise.secondaryMuscles, own: exercise.custom || undefined })),
+      more: Math.max(0, found.length - MAX_EXERCISES)
+    })
+  }
+})
+
 const getShoppingListTool = tool({
   name: 'get_shopping_list',
   description: 'What is on the shopping list and still to be bought.',
   schema: z.object({}),
+  strict: true,
   needs: 'shopping',
   run: async ({ userId }) =>
     say(
@@ -337,6 +389,7 @@ const findRecipesTool = tool({
   name: 'find_recipes',
   description: 'The person\'s own recipes and those that come with the app, found by words of their name or ingredients (empty for all), at most 15. perServing is worked out by the app. ingredientsOnOffer counts the ingredients some shop has on offer today; it is there only when the person shared offers.',
   schema: z.object({ query: z.string() }),
+  strict: true,
   needs: 'nutrition',
   run: async ({ userId, today, allow }, { query }) => {
     const [own, ready] = await Promise.all([listRecipes(userId), listReadyRecipes()])
@@ -358,6 +411,7 @@ const showCrisisTool = tool({
   name: 'show_crisis_resources',
   description: 'Shows the person the numbers to call right now, next to your answer, and tells you what they are. Call it right away whenever they speak of suicide, wanting to die, hurting themselves or danger to life.',
   schema: z.object({}),
+  strict: true,
   needs: null,
   run: async () => ({
     content: JSON.stringify({
@@ -380,6 +434,9 @@ function propose(proposal: unknown): ToolAnswer {
   return { content: PROPOSED, proposal: checked.data }
 }
 
+/** A field that may be null. Without the API's guarantee the model may leave such a field out, and means the same. */
+const orLeftOut = <S extends z.ZodType>(schema: S) => schema.nullable().default(null)
+
 const proposePlanTool = tool({
   name: 'propose_plan',
   description: 'Proposes tasks and events for the plan, up to 20 on one card. A task is something to do and can be ticked off; an event happens at its time. Give a day whenever the person means one; a task without a day goes to the inbox.',
@@ -388,23 +445,24 @@ const proposePlanTool = tool({
       z.object({
         kind: z.enum(PLANNER_KINDS),
         title: z.string().describe('Short, starting with what to do'),
-        notes: z.string().nullable(),
-        date: z.string().nullable().describe('YYYY-MM-DD; required for an event'),
-        time: z.string().nullable().describe('HH:MM, 24 hours; needs a date'),
-        durationMin: z.number().int().nullable().describe('5 to 1440'),
+        notes: orLeftOut(z.string()),
+        date: orLeftOut(z.string()).describe('YYYY-MM-DD; required for an event'),
+        time: orLeftOut(z.string()).describe('HH:MM, 24 hours; needs a date'),
+        durationMin: orLeftOut(z.number().int()).describe('5 to 1440'),
         priority: z.enum(PRIORITIES),
-        energy: z.enum(ENERGY_LEVELS).nullable().describe('How much energy the task takes; null for an event'),
-        repeat: z
-          .object({
+        energy: orLeftOut(z.enum(ENERGY_LEVELS)).describe('How much energy the task takes; null for an event'),
+        repeat: orLeftOut(
+          z.object({
             every: z.enum(REPEAT_UNITS),
             interval: z.number().int().describe('1 to 30'),
             weekdays: z.array(z.number().int()).describe('Only for week: 1 = Monday to 7 = Sunday; empty otherwise'),
-            until: z.string().nullable().describe('The last day, YYYY-MM-DD')
+            until: orLeftOut(z.string()).describe('The last day, YYYY-MM-DD')
           })
-          .nullable()
+        )
       })
     )
   }),
+  strict: false,
   needs: 'plan',
   run: async (_, { items }) =>
     propose({
@@ -427,15 +485,16 @@ const proposeHabitTool = tool({
     name: z.string(),
     kind: z.enum(HABIT_KINDS),
     area: z.enum(AREAS),
-    unit: z.string().nullable().describe('null for boolean'),
-    target: z.number().nullable().describe('null for boolean'),
-    minimalTarget: z.number().nullable().describe('Less than target; only for quantity and duration'),
-    cue: z.string().nullable(),
-    minimalLabel: z.string().nullable(),
+    unit: orLeftOut(z.string()).describe('null for boolean'),
+    target: orLeftOut(z.number()).describe('null for boolean'),
+    minimalTarget: orLeftOut(z.number()).describe('Less than target; only for quantity and duration'),
+    cue: orLeftOut(z.string()),
+    minimalLabel: orLeftOut(z.string()),
     schedule: z.enum(['daily', 'weekdays', 'timesPerWeek']),
     weekdays: z.array(z.number().int()).describe('For weekdays: 1 = Monday to 7 = Sunday; empty otherwise'),
-    timesPerWeek: z.number().int().nullable().describe('For timesPerWeek: 1 to 7; null otherwise')
+    timesPerWeek: orLeftOut(z.number().int()).describe('For timesPerWeek: 1 to 7; null otherwise')
   }),
+  strict: false,
   needs: 'habits',
   run: async (_, { schedule, weekdays, timesPerWeek, ...habit }) =>
     propose({
@@ -443,6 +502,19 @@ const proposeHabitTool = tool({
       habit: { ...habit, schedule: schedule === 'daily' ? { type: 'daily' } : schedule === 'weekdays' ? { type: 'weekdays', days: weekdays } : { type: 'timesPerWeek', times: timesPerWeek } }
     })
 })
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+/** The food the model names by id, or null when there is none: ids it makes up may not even be ids. */
+async function foodOf(userId: string, foodId: string): Promise<Food | null> {
+  if (!UUID.test(foodId)) return null
+  try {
+    return await getFood(userId, foodId)
+  } catch (error) {
+    if (error instanceof ApiError) return null
+    throw error
+  }
+}
 
 const proposeMealTool = tool({
   name: 'propose_meal',
@@ -452,13 +524,14 @@ const proposeMealTool = tool({
     meal: z.enum(MEAL_SLOTS),
     foods: z.array(
       z.object({
-        foodId: z.string().nullable(),
+        foodId: orLeftOut(z.string()),
         name: z.string(),
-        grams: z.number().nullable().describe('Required with a foodId'),
-        estimate: z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() }).nullable().describe('Only when foodId is null')
+        grams: orLeftOut(z.number()).describe('Required with a foodId'),
+        estimate: orLeftOut(z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() })).describe('Only when foodId is null')
       })
     )
   }),
+  strict: false,
   needs: 'nutrition',
   run: async ({ userId, today }, { date, meal, foods }) => {
     if (!isLocalDate(date) || date > addDays(today, 1)) return refuse('A meal is logged on the day it was eaten, not ahead.')
@@ -470,28 +543,14 @@ const proposeMealTool = tool({
         continue
       }
       if (food.grams === null) return refuse(`${food.name}: a food from the list needs grams.`)
-      try {
-        const known = await getFood(userId, food.foodId)
-        const { kcal, proteinG, fatG, carbsG } = portionOf(known, food.grams)
-        proposed.push({ foodId: known.id, name: known.namePl ?? known.name, grams: food.grams, kcal, proteinG, fatG, carbsG })
-      } catch (error) {
-        if (error instanceof ApiError || !/^[0-9a-f-]{36}$/.test(food.foodId)) return refuse(`${food.name}: no food with this foodId. Use one from search_foods.`)
-        throw error
-      }
+      const known = await foodOf(userId, food.foodId)
+      if (!known) return refuse(`${food.name}: no food with this foodId. Use one from search_foods.`)
+      const { kcal, proteinG, fatG, carbsG } = portionOf(known, food.grams)
+      proposed.push({ foodId: known.id, name: known.namePl ?? known.name, grams: food.grams, kcal, proteinG, fatG, carbsG })
     }
     return propose({ kind: 'meal', date, meal, foods: proposed })
   }
 })
-
-/** A food of the app by its foodId, or what to tell the model when there is none. */
-async function knownFood(userId: string, foodId: string): Promise<Awaited<ReturnType<typeof getFood>> | null> {
-  try {
-    return await getFood(userId, foodId)
-  } catch (error) {
-    if (error instanceof ApiError || !/^[0-9a-f-]{36}$/.test(foodId)) return null
-    throw error
-  }
-}
 
 const pieces = (count: number) => (count > 0 ? { count, unit: 'piece' as const } : null)
 
@@ -501,6 +560,7 @@ const proposeShoppingTool = tool({
   schema: z.object({
     items: z.array(z.object({ name: z.string(), foodId: z.string().describe('"" when none'), grams: z.number().describe('0 when none'), pieces: z.number().int().describe('0 when none') }))
   }),
+  strict: false,
   needs: 'shopping',
   run: async ({ userId }, { items }) => {
     const proposed: ProposedShoppingItem[] = []
@@ -511,7 +571,7 @@ const proposeShoppingTool = tool({
         proposed.push({ name: item.name, foodId: null, category: null, grams, measure })
         continue
       }
-      const known = await knownFood(userId, item.foodId)
+      const known = await foodOf(userId, item.foodId)
       if (!known) return refuse(`${item.name}: no food with this foodId. Use one from search_foods or get_offers, or "".`)
       proposed.push({ name: kitchenName(known.namePl ?? known.name), foodId: known.id, category: known.category, grams, measure })
     }
@@ -521,41 +581,108 @@ const proposeShoppingTool = tool({
 
 const proposeRecipeTool = tool({
   name: 'propose_recipe',
-  description: 'Proposes a new recipe to keep as the person\'s own. Every ingredient is a food from search_foods or of an offer, by foodId and grams for the whole recipe; pieces is how many, 0 when not counted in pieces. minutes is about how long it takes, 0 when unknown. Steps are short, in order. The app works out the numbers of a portion.',
+  description: 'Proposes one new recipe for the person\'s own recipes. Every ingredient is a food found with search_foods or the food of an offer, by foodId, with the grams for the whole dish; the app works out the numbers of a portion. Choose the raw food for what goes in raw. When a food is missing, take the closest one and say so, or leave it out if it weighs next to nothing.',
   schema: z.object({
     name: z.string(),
-    servings: z.number().int().describe('1 to 50'),
-    minutes: z.number().int().describe('0 when unknown'),
-    ingredients: z.array(z.object({ foodId: z.string(), grams: z.number(), pieces: z.number().int().describe('0 when none') })),
-    steps: z.array(z.string())
+    ingredients: z.array(
+      z.object({
+        foodId: z.string(),
+        grams: z.number().describe('For all the servings together'),
+        measure: orLeftOut(z.object({ count: z.number(), unit: z.enum(MEASURE_UNITS) })).describe('The same amount without a scale, such as 2 clove')
+      })
+    ),
+    steps: z.array(
+      z.object({
+        text: z.string().describe('One thing to do, in a sentence or two, without a number in front'),
+        timerMin: orLeftOut(z.number()).describe('Minutes to wait, only for a step with something to wait for')
+      })
+    ),
+    minutes: orLeftOut(z.number().int()).describe('About how long the whole dish takes'),
+    servings: z.number().int().describe('1 to 50')
   }),
+  strict: false,
   needs: 'nutrition',
-  run: async ({ userId }, { name, servings, minutes, ingredients, steps }) => {
-    const names: string[] = []
-    const total = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 }
-    for (const ingredient of ingredients) {
-      const known = await knownFood(userId, ingredient.foodId)
-      if (!known) return refuse(`${ingredient.foodId}: no food with this foodId. Use one from search_foods or get_offers.`)
-      if (!(ingredient.grams > 0)) return refuse(`${known.namePl ?? known.name}: give the grams.`)
-      const portion = portionOf(known, ingredient.grams)
-      for (const key of ['kcal', 'proteinG', 'fatG', 'carbsG'] as const) total[key] += portion[key]
-      names.push(known.namePl ?? known.name)
+  run: async ({ userId }, { ingredients, ...recipe }) => {
+    const known: { food: Food, grams: number, measure: (typeof ingredients)[number]['measure'] }[] = []
+    for (const { foodId, grams, measure } of ingredients) {
+      const food = await foodOf(userId, foodId)
+      if (!food) return refuse(`No food with the foodId ${foodId}. Use one from search_foods.`)
+      known.push({ food, grams, measure })
     }
-    const share = Math.max(1, servings)
-    const round = (value: number) => Math.round(value * 10) / 10
+    const weight = known.reduce((sum, { grams }) => sum + grams, 0)
+    if (weight <= 0 || recipe.servings < 1) return refuse('A recipe needs ingredients with a weight and at least one serving.')
+    const { kcal, proteinG, fatG, carbsG } = portionOf(dishPer100(known.map(({ food, grams }) => ({ per100: food, grams })), weight), weight / recipe.servings)
     return propose({
       kind: 'recipe',
-      recipe: {
-        recipe: {
-          name,
-          servings,
-          minutes: minutes > 0 ? minutes : null,
-          cookedG: null,
-          ingredients: ingredients.map(({ foodId, grams, pieces: count }) => ({ foodId, grams, measure: pieces(count) })),
-          steps: steps.map((step) => ({ text: step, timerMin: null }))
-        },
-        names,
-        perServing: { kcal: Math.round(total.kcal / share), proteinG: round(total.proteinG / share), fatG: round(total.fatG / share), carbsG: round(total.carbsG / share) }
+      recipe: { ...recipe, ingredients: known.map(({ food, grams, measure }) => ({ foodId: food.id, name: food.namePl ?? food.name, grams, measure })), portion: { kcal, proteinG, fatG, carbsG } }
+    })
+  }
+})
+
+const proposeExerciseTool = tool({
+  name: 'propose_exercise',
+  description: 'Proposes one new exercise of the person\'s own, for something search_exercises does not find, also under other names. tracking: weight_reps for an outside load, bodyweight_reps for the body with or without added weight, duration for time. Once accepted it can be used in a plan.',
+  schema: z.object({
+    name: z.string(),
+    equipment: z.enum(EQUIPMENT),
+    tracking: z.enum(TRACKING),
+    primaryMuscles: z.array(z.enum(MUSCLES)).describe('1 to 3'),
+    secondaryMuscles: z.array(z.enum(MUSCLES)).describe('Up to 8 that only assist; may be empty')
+  }),
+  strict: false,
+  needs: 'training',
+  run: async ({ userId }, exercise) => {
+    const name = plain(exercise.name.trim())
+    const same = (await listExercises(userId)).find((other) => !other.archived && (plain(other.name) === name || (other.namePl !== null && plain(other.namePl) === name)))
+    if (same) return refuse(`The app already has ${nameOf(same)}, exerciseId ${same.id}.`)
+    return propose({ kind: 'exercise', exercise: { ...exercise, secondaryMuscles: exercise.secondaryMuscles.filter((muscle) => !exercise.primaryMuscles.includes(muscle)) } })
+  }
+})
+
+const proposeProgramTool = tool({
+  name: 'propose_program',
+  description: 'Proposes one whole new training plan of 1 to 10 days. Every exercise is one found with search_exercises or get_training, by exerciseId. If the person already trains by a plan, the new one waits on the list of plans until they switch to it; otherwise it becomes the active one. Loads are not part of a plan: the app suggests them from what was lifted.',
+  schema: z.object({
+    name: z.string(),
+    note: orLeftOut(z.string()).describe('Up to 500 characters'),
+    days: z.array(
+      z.object({
+        name: z.string().describe('Such as "Góra A"'),
+        weekdays: z.array(z.number().int()).describe('1 = Monday to 7 = Sunday; empty when the days simply take turns'),
+        exercises: z.array(
+          z.object({
+            exerciseId: z.string(),
+            sets: z.number().int().describe('Working sets, 1 to 12'),
+            repMin: z.number().int().describe('Reps, or seconds when tracking is duration'),
+            repMax: z.number().int(),
+            targetRir: orLeftOut(z.number().int()).describe('Reps left before failure to aim for, 0 to 6; usually 2'),
+            restSec: orLeftOut(z.number().int()).describe('Up to 900'),
+            incrementKg: orLeftOut(z.number()).describe('Added once every set reaches repMax, usually 2.5; 0 to add no weight'),
+            supersetGroup: orLeftOut(z.number().int()).describe('The same number for exercises of a day done in turns'),
+            note: orLeftOut(z.string()).describe('Up to 200 characters')
+          })
+        )
+      })
+    )
+  }),
+  strict: false,
+  needs: 'training',
+  run: async ({ userId }, { days, ...program }) => {
+    const known = new Map((await listExercises(userId)).filter((exercise) => !exercise.archived).map((exercise) => [exercise.id, exercise]))
+    const missing = [...new Set(days.flatMap((planDay) => planDay.exercises.map(({ exerciseId }) => exerciseId)))].filter((id) => !known.has(id))
+    if (missing.length > 0) return refuse(`No exercise with the exerciseId ${missing.slice(0, 10).join(', ')}. Use ones from search_exercises.`)
+    return propose({
+      kind: 'program',
+      program: {
+        ...program,
+        days: days.map((planDay) => ({
+          ...planDay,
+          exercises: planDay.exercises.map(({ incrementKg, ...exercise }) => {
+            const found = known.get(exercise.exerciseId)!
+            const { tracking } = found
+            return { ...exercise, name: nameOf(found), tracking, progression: { type: 'double', incrementKg: incrementKg ?? (tracking === 'weight_reps' ? 2.5 : 0) } }
+          })
+        }))
       }
     })
   }
@@ -570,15 +697,18 @@ const TOOLS: readonly Tool[] = [
   getJournalTool,
   getNutrientsTool,
   searchFoodsTool,
+  searchExercisesTool,
   showCrisisTool,
   proposePlanTool,
   proposeHabitTool,
   proposeMealTool,
+  proposeRecipeTool,
+  proposeExerciseTool,
+  proposeProgramTool,
   getOffersTool,
   getShoppingListTool,
   findRecipesTool,
-  proposeShoppingTool,
-  proposeRecipeTool
+  proposeShoppingTool
 ]
 
 /** Parts of JSON Schema that guaranteed tool inputs do not support; the real limits are checked when the tool runs. */
@@ -595,10 +725,10 @@ function supported(schema: unknown): unknown {
 }
 
 /** The tools as the API takes them. Worked out once, in a fixed order: the bytes must not move between requests. */
-export const TOOL_DEFINITIONS: BetaTool[] = TOOLS.map(({ name, description, schema }) => ({
+export const TOOL_DEFINITIONS: BetaTool[] = TOOLS.map(({ name, description, strict, schema }) => ({
   name,
   description,
-  strict: true,
+  strict,
   input_schema: supported(z.toJSONSchema(schema)) as BetaTool['input_schema']
 }))
 

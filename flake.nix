@@ -75,8 +75,11 @@
               # The tests that run on this machine open a real SQLite database.
               export LD_LIBRARY_PATH="${pkgsAndroid.sqlite.out}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
               # The virtual phone of this project, apart from any others on this machine.
-              export ANDROID_USER_HOME="$PWD/.data/android"
-              export ANDROID_AVD_HOME="$PWD/.data/android/avd"
+              # The key that signs the app is in there. Opened in another folder, the shell would have a new one made,
+              # and a phone refuses an app signed with another key than the one it has.
+              android="$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")/.data/android"
+              export ANDROID_USER_HOME="$android"
+              export ANDROID_AVD_HOME="$android/avd"
             '';
           };
 

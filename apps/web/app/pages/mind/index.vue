@@ -156,6 +156,27 @@ function preview(entry: JournalEntry): string {
           />
         </div>
       </UCard>
+
+      <UCard>
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="font-medium text-highlighted">
+              {{ t('signals.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              {{ t('signals.about') }}
+            </p>
+          </div>
+          <UButton
+            to="/mind/signals"
+            :label="t('signals.open')"
+            :aria-label="t('signals.openLabel')"
+            color="neutral"
+            variant="outline"
+            class="shrink-0"
+          />
+        </div>
+      </UCard>
     </div>
   </div>
 </template>

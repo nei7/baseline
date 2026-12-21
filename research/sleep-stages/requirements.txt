@@ -1,0 +1,6 @@
+h5py==3.16.0
+numpy==2.5.5
+scipy==1.18.1
+sleepecg==1.0.0
+torch==2.16.0
+wfdb==6.3.0

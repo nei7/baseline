@@ -6,6 +6,7 @@ import '../../api/problem.dart';
 import '../../api/schema.g.dart';
 import '../../app/links.dart';
 import '../../app/theme.dart';
+import '../../domain/kitchen.dart';
 import '../../domain/planner.dart';
 import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
@@ -17,6 +18,8 @@ import '../../widgets/overlays.dart';
 import '../habits/habit_text.dart';
 import '../kitchen/kitchen_text.dart';
 import '../plan/plan_item_row.dart';
+import '../training/exercise_picker.dart';
+import '../training/program_form.dart';
 import 'assistant_store.dart';
 
 /// Consent, part by part: what the assistant may read, where it goes, and what it is not. Used for
@@ -138,25 +141,29 @@ String _foodLine(ProposedFood food) => [
   if (food.foodId == null) t('assistant.action.estimate'),
 ].join(' · ');
 
-/// Portions, time and one portion in numbers the app worked out.
-String _recipeLine(ProposedRecipe proposed) {
-  final ServingValues(:kcal, :proteinG, :fatG, :carbsG) = proposed.perServing;
-  final minutes = proposed.recipe.minutes;
-  return [
-    t('assistant.action.portions', {}, proposed.recipe.servings),
-    if (minutes != null) timeText(minutes.toDouble()),
-    t('assistant.action.perServing', {
-      'kcal': formatDecimal(kcal, 0),
-      'macros': t('nutrition.entry.macros', {'protein': formatDecimal(proteinG, 0), 'fat': formatDecimal(fatG, 0), 'carbs': formatDecimal(carbsG, 0)}),
-    }),
-  ].join(' · ');
-}
-
 String _habitLine(ProposedHabit habit) {
   final target = habit.target;
   final goal = target == null ? null : '${habit.kind == HabitKind.limit ? '≤ ' : ''}${formatDecimal(target)} ${habit.unit ?? ''}'.trim();
   return [scheduleLabel(habit.schedule), ?goal].join(' · ');
 }
+
+String _exerciseLine(ExerciseInput exercise) =>
+    [exercise.primaryMuscles.map(muscleName).join(', '), equipmentName(exercise.equipment), t('training.tracking.${exercise.tracking.wire}')].join(' · ');
+
+String _programLine(ProposedProgramExercise planned) => prescriptionText(
+  sets: planned.sets,
+  repMin: planned.repMin,
+  repMax: planned.repMax,
+  restSec: planned.restSec,
+  progression: planned.progression,
+  timed: planned.tracking == Tracking.duration,
+);
+
+String _recipeLine(ProposedRecipe recipe) =>
+    [if (recipe.minutes case final minutes?) formatMinutes(minutes), t('recipes.portions', const {}, recipe.servings)].join(' · ');
+
+String _portionLine(ProposedPortion portion) =>
+    '${t('recipes.portion')} ${t('nutrition.add.portion', {'kcal': formatDecimal(portion.kcal, 0), 'protein': formatDecimal(portion.proteinG, 0), 'fat': formatDecimal(portion.fatG, 0), 'carbs': formatDecimal(portion.carbsG, 0)})}';
 
 /// Something the assistant proposes, shown in full before anything happens: what exactly goes into
 /// the app, and two buttons. After the decision the card stays and says what was decided.
@@ -216,13 +223,48 @@ class _ActionCardState extends ConsumerState<ActionCard> {
               Text(item.name, style: context.body),
         ],
       ),
-      AssistantProposalRecipe(:final recipe) => (
-        t('assistant.action.recipe', {'name': recipe.recipe.name}),
+      AssistantProposalExercise(:final exercise) => (
+        t('assistant.action.exercise'),
         [
-          Text(_recipeLine(recipe), style: context.smallMuted.copyWith(fontFeatures: tabular)),
-          for (final (index, ingredient) in recipe.recipe.ingredients.indexed)
-            line(recipe.names.elementAtOrNull(index) ?? '', amountText(ingredient.grams, ingredient.measure)),
-          for (final (index, step) in recipe.recipe.steps.indexed) Text('${index + 1}. ${step.text}', style: context.small),
+          line(exercise.name, _exerciseLine(exercise)),
+          if (exercise.secondaryMuscles.isNotEmpty)
+            Text(t('assistant.action.secondary', {'muscles': exercise.secondaryMuscles.map(muscleName).join(', ')}), style: context.smallMuted),
+        ],
+      ),
+      AssistantProposalProgram(:final program) => (
+        t('assistant.action.program'),
+        [
+          Text(program.name, style: context.body),
+          if (program.note case final note?) Text(note, style: context.smallMuted),
+          for (final day in program.days) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text([day.name, if (day.weekdays.isNotEmpty) weekdayList(day.weekdays)].join(' · '), style: context.strong),
+            ),
+            for (final planned in day.exercises) ...[
+              line(planned.name, _programLine(planned)),
+              if (planned.note case final note?) Text(note, style: context.smallMuted),
+            ],
+          ],
+          if (action.status == ActionStatus.pending) Text(t('assistant.action.programNote'), style: context.smallMuted),
+        ],
+      ),
+      AssistantProposalRecipe(:final recipe) => (
+        t('assistant.action.recipe'),
+        [
+          line(recipe.name, _recipeLine(recipe)),
+          Text(_portionLine(recipe.portion), style: context.smallMuted),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(t('recipes.ingredients'), style: context.strong),
+          ),
+          for (final ingredient in recipe.ingredients) line(kitchenName(ingredient.name), amountText(ingredient.grams, ingredient.measure)),
+          if (recipe.steps.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(t('recipes.steps'), style: context.strong),
+            ),
+          for (final (index, step) in recipe.steps.indexed) Text('${index + 1}. ${step.text}', style: context.body),
         ],
       ),
     };

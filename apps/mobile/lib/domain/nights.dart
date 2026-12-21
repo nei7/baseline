@@ -118,11 +118,15 @@ double? nightValue(Night night, NightMetric metric) => switch (metric) {
   NightMetric.breaths => night.breathsPerMin,
 };
 
-/// What was usual for the person before a night, by one of its numbers.
-UsualRange? usualOf(Iterable<Night> nights, Night night, NightMetric metric) => usualRange(
-  [for (final item in nights) (date: item.date, tracker: item.tracker, value: nightValue(item, metric))],
+/// The tracker the nights of another are shown under: the one it is joined to, or itself.
+String shownUnder(Iterable<Tracker> trackers, String id) => trackers.where((tracker) => tracker.id == id).firstOrNull?.joinedTo ?? id;
+
+/// What was usual for the person before a night, by one of its numbers and the same tracker, with
+/// those joined to it.
+UsualRange? usualOf(Iterable<Night> nights, Night night, NightMetric metric, Iterable<Tracker> trackers) => usualRange(
+  [for (final item in nights) (date: item.date, tracker: shownUnder(trackers, item.tracker), value: nightValue(item, metric))],
   date: night.date,
-  tracker: night.tracker,
+  tracker: shownUnder(trackers, night.tracker),
 );
 
 int nightDigits(NightMetric metric) => metric == NightMetric.breaths ? 1 : 0;

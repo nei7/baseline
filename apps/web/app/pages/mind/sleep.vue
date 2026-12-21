@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHINOY_2021, MILLER_2022, NUNAN_2010, USUAL_MIN_NIGHTS, VAN_HEES_2015, VAN_HEES_2018, countedHere, diffDays, nightLines, sleepHoursOf } from '@baseline/shared'
+import { CHINOY_2021, MILLER_2022, NUNAN_2010, OWN_NIGHT_SOURCES, USUAL_MIN_NIGHTS, countedHere, diffDays, nightLines, sleepHoursOf } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
 /**
@@ -18,10 +18,32 @@ useHead({ title: () => `${t('nights.title')} · ${t('app.name')}` })
 
 const period = ref<NightPeriod>('months')
 
-onMounted(() => void store.load(period.value))
+onMounted(() => void openWide())
 useEventListener(document, 'visibilitychange', () => {
   if (document.visibilityState === 'visible') void store.load(period.value)
 })
+
+/** Whether some tracker has more nights than are shown. */
+const more = computed(() => store.trackers.some(({ id, nights }) => nights > store.nights.filter(item => item.tracker === id).length))
+
+/**
+ * The last months, unless there is hardly a night in them and there are more from before: a few alone
+ * would pass for all there is. Then as far back as it takes, until the person chooses for themselves.
+ */
+async function openWide() {
+  if (!await store.load(period.value)) return
+  for (const next of ['year', 'all'] as const) {
+    const before = period.value
+    if (store.nights.length >= USUAL_MIN_NIGHTS || !more.value) return
+    period.value = next
+    const loaded = await store.load(next)
+    if (period.value !== next) return
+    if (!loaded) {
+      period.value = before
+      return
+    }
+  }
+}
 
 async function choosePeriod(next: NightPeriod) {
   const before = period.value
@@ -60,7 +82,7 @@ const figures = computed(() => {
   return NIGHT_METRICS.flatMap((metric) => {
     const value = nightValue(shown, metric)
     if (value === null) return []
-    const usual = usualOf(store.nights, shown, metric)
+    const usual = usualOf(store.nights, shown, metric, store.trackers)
     return [{ metric, text: nightText(metric, value), usual: usual && usualText(metric, usual) }]
   })
 })
@@ -77,8 +99,8 @@ const clock = (moment: string) => d(new Date(moment), { hour: '2-digit', minute:
 // ---- many nights --------------------------------------------------------------------------------
 
 const periods = (Object.keys(NIGHT_PERIODS) as NightPeriod[]).map(value => ({ label: t(`nights.periods.${value}`), value }))
-/** Whether some tracker has more nights than are shown. Without any there is nothing to choose from. */
-const longer = computed(() => period.value !== 'months' || store.trackers.some(({ id, nights }) => nights > store.nights.filter(item => item.tracker === id).length))
+/** Without older nights there is nothing to choose from. */
+const longer = computed(() => period.value !== 'months' || more.value)
 
 const metric = ref<NightMetric>('asleep')
 /** Without what nothing here measures. */
@@ -86,7 +108,7 @@ const tabs = computed(() =>
   NIGHT_METRICS.filter(value => store.nights.some(item => nightValue(item, value) !== null)).map(value => ({ label: t(`nights.short.${value}`), value }))
 )
 const chart = computed(() =>
-  nightLines(store.nights.map(item => ({ date: item.date, tracker: item.tracker, value: metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value) })))
+  nightLines(store.nights.map(item => ({ date: item.date, tracker: shownUnder(store.trackers, item.tracker), value: metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value) })))
 )
 /** The main tracker first, with a whole line; those of the others are broken. */
 const series = computed(() => {
@@ -102,11 +124,20 @@ const series = computed(() => {
       points
     }))
 })
-const notes = computed(() => [...(chart.value.weekly ? [t('nights.weekly')] : []), ...(series.value.length > 1 ? [t('nights.severalLines')] : [])])
+/** Whether one line on the chart has nights of more than one tracker. */
+const mixed = computed(() => {
+  const measured = [...new Set(store.nights.filter(item => metric.value === 'asleep' || nightValue(item, metric.value) !== null).map(item => item.tracker))]
+  return new Set(measured.map(id => shownUnder(store.trackers, id))).size < measured.length
+})
+const notes = computed(() => [
+  ...(chart.value.weekly ? [t('nights.weekly')] : []),
+  ...(series.value.length > 1 ? [t('nights.severalLines')] : []),
+  ...(mixed.value ? [t('nights.joinedLine')] : [])
+])
 
 /** Whether some of the nights were worked out by the Android app, from a strap it reads by itself. */
 const own = computed(() => store.nights.some(item => countedHere(item.tracker)))
-const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.value ? [VAN_HEES_2018, VAN_HEES_2015] : [])])
+const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.value ? OWN_NIGHT_SOURCES : [])])
 </script>
 
 <template>

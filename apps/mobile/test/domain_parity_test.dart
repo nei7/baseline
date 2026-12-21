@@ -19,6 +19,7 @@ import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/nutrition.dart';
 import 'package:baseline/domain/planner.dart';
 import 'package:baseline/domain/progress.dart';
+import 'package:baseline/domain/signals.dart';
 import 'package:baseline/domain/training.dart';
 import 'package:baseline/domain/words.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,10 @@ void main() {
     'polishPlural': (a) => polishPlural(a[0] as num, a[1] as int),
     'formatMinutes': (a) => formatMinutes(a[0] as int),
     'formatClock': (a) => formatClock(a[0] as num),
+    'musclesAtWork': (a) => [
+      for (final (:muscle, :share) in musclesAtWork(Exercise.fromJson(a[0] as Json))) {'muscle': muscle.wire, 'share': share},
+    ],
+    'exerciseFilmSearch': (a) => exerciseFilmSearch(a[0] as String),
     'timeRange': (a) => timeRange((a[0] as Json)['time'] as String?, (a[0] as Json)['durationMin'] as int?),
     'endTime': (a) => endTime(a[0] as String, a[1] as int),
     'niceAxis': (a) {
@@ -281,6 +286,12 @@ void main() {
     },
     'nightText': (a) => nightText(NightMetric.values.byName(a[0] as String), number(a[1])!),
     'usualText': (a) => usualText(NightMetric.values.byName(a[0] as String), usual(a[1])),
+    'minuteText': (a) => minuteText(a[0] as num),
+    'choicesFor': (a) => [for (final tracker in choicesFor(list(a[0], Tracker.fromJson), Signal.of(a[1]))) tracker.id],
+    'stepLines': (a) => [
+      for (final (:tracker, :points) in stepLines(list(a[0], StepDay.fromJson), list(a[1], Tracker.fromJson)))
+        {'tracker': tracker, 'points': dayValues(points)},
+    ],
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,
@@ -306,6 +317,13 @@ void main() {
       'WEEKS_FROM_DAYS': weeksFromDays,
       'WEEK_MIN_NIGHTS': weekMinNights,
       'WHOOP_EXPORT': whoopExport,
+      'HOURS': hoursInDay,
+      'PIECE_MIN': pieceMin,
+      'WORKOUT_PIECE_SEC': workoutPieceSec,
+      'PULSE_RANGE': {'min': pulseRange.$1, 'max': pulseRange.$2},
+      'CALM_HRV_RANGE': {'min': calmHrvRange.$1, 'max': calmHrvRange.$2},
+      'MOST_STEPS_AN_HOUR': mostStepsAnHour,
+      'PHONE_STEPS': phoneStepsPrefix,
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

@@ -1,8 +1,8 @@
-/** Nights measured by straps and watches, and the trackers they come from. */
+/** Trackers, and the nights measured by them. What else they measure is in signals.ts. */
 import { date, doublePrecision, foreignKey, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { users } from './auth'
 
-/** What measures the nights of a person: an app their phone reads, or a program with a key of its own. */
+/** What measures a person: a strap or an app their phone reads, the phone itself, or a program with a key of its own. */
 export const trackers = pgTable(
   'trackers',
   {
@@ -16,12 +16,17 @@ export const trackers = pgTable(
     keyHash: text().unique(),
     /** When it was last heard of, also with nothing new. */
     syncedAt: timestamp({ withTimezone: true }),
-    /** When the person last said that this is the one that counts. */
+    /** When the person last said that this is the one whose nights count. */
     chosenAt: timestamp({ withTimezone: true }),
+    /** The same for steps and for the pulse. */
+    stepsChosenAt: timestamp({ withTimezone: true }),
+    heartChosenAt: timestamp({ withTimezone: true }),
+    /** The tracker it is shown as one with, which is never joined to another itself. null: it stands by itself. */
+    joinedTo: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
   },
-  (table) => [primaryKey({ columns: [table.userId, table.id] })]
+  (table) => [primaryKey({ columns: [table.userId, table.id] }), foreignKey({ columns: [table.userId, table.joinedTo], foreignColumns: [table.userId, table.id] })]
 )
 
 export const nights = pgTable(

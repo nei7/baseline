@@ -7,6 +7,7 @@
 #   nix develop .#mobile -c pnpm mobile:pair       pair a phone for wireless debugging, once
 #   nix develop .#mobile -c pnpm mobile:phone      the same on a phone, over Wi-Fi or USB, against `pnpm dev` in the network
 #   nix develop .#mobile -c pnpm mobile:build      build the APK to install on a phone
+#   nix develop .#mobile -c pnpm mobile:strap-check   build the app that looks at what a real strap says (tool/strap_check.dart)
 #   nix develop .#mobile -c pnpm mobile:release    build it and publish it as a release on GitHub
 #   nix develop .#mobile -c pnpm mobile:e2e        the scenarios, on the emulator and a real server
 #
@@ -53,7 +54,7 @@ cd "$app"
 case "${1:-}" in
   check)
     flutter pub get >/dev/null
-    dart format --output=none --set-exit-if-changed lib test integration_test
+    dart format --output=none --set-exit-if-changed lib test integration_test tool
     flutter analyze --no-pub
     flutter test --no-pub
     ;;
@@ -113,6 +114,21 @@ case "${1:-}" in
     flutter build apk --release $(url_define)
     [ -f android/key.properties ] || echo "Signed with the debug key: see README, \"Aplikacja na Androida\"."
     ;;
+  strap-check)
+    # It takes the place of the app, with its data, for as long as it is needed. A phone lets it in only
+    # when it is signed with the same key: otherwise the app would have to be removed first, and the
+    # strap does not give a second time what it gave already.
+    flutter build apk --release -t tool/strap_check.dart
+    apk=build/app/outputs/flutter-apk/app-release.apk
+    cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+    [ "$cert" = "$release_cert" ] || {
+      echo "Signed with another key ($cert) than the published releases: a phone would take this only after the app is removed, with all the strap gave. Nothing was copied." >&2
+      rm -f build/strap-check.apk
+      exit 1
+    }
+    cp "$apk" build/strap-check.apk
+    echo "Install $app/build/strap-check.apk over the app, and afterwards the app over it (pnpm mobile:build)."
+    ;;
   release)
     cd "$root"
     version="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' apps/mobile/pubspec.yaml)"
@@ -158,7 +174,7 @@ case "${1:-}" in
     flutter test integration_test -d "$serial" --dart-define=BASELINE_URL="http://10.0.2.2:$api_port"
     ;;
   *)
-    sed -n '2,15p' "$0"
+    sed -n '2,16p' "$0"
     exit 1
     ;;
 esac

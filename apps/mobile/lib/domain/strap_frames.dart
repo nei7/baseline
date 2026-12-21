@@ -24,7 +24,11 @@ enum StrapOrder {
   history(22),
 
   /// What came of a burst: kept for good, so the strap may forget it, or not whole, so once more.
-  burst(23);
+  burst(23),
+
+  /// Tell the pulse as it is now (1), or stop (0). It changes nothing the strap keeps. Asked only
+  /// while somebody trains with the screen on: a real 5.0 says nothing on [StrapVoice.heart] without it.
+  pulse(3);
 
   const StrapOrder(this.number);
   final int number;
@@ -34,9 +38,10 @@ const _request = 35;
 const _replies = {36, 38};
 const _boundaries = {49, 56};
 const _record = 47;
+const _event = 48;
 
 /// Everything that counts towards the number of parts a burst should have.
-const _parts = {_record, 48, 50, 53, 54, 55};
+const _parts = {_record, _event, 50, 53, 54, 55};
 
 /// Records that hold something else than the seconds of the day (raw signals, summaries). They are
 /// known, and nothing is lost for the nights when the strap forgets them.
@@ -149,6 +154,35 @@ class FrameReader {
   }
 }
 
+/// The pulse in a piece of [StrapVoice.heart]: flags, and the beats a minute in one byte or two. The
+/// times between beats may follow, and are in the history as well. null when there is none, or when
+/// the strap says that it does not touch the skin.
+int? pulseIn(Uint8List piece) {
+  if (piece.isEmpty) return null;
+  final wide = piece[0] & 1 == 1;
+  if (piece.length < (wide ? 3 : 2)) return null;
+  final offSkin = (piece[0] >> 1) & 3 == 2;
+  final pulse = wide ? piece[1] | piece[2] << 8 : piece[1];
+  return offSkin || pulse < _pulse.$1 || pulse > _pulse.$2 ? null : pulse;
+}
+
+/// What a wrist can have, in beats a minute.
+const _pulse = (25, 230);
+
+/// What the strap takes a movement for. It says [unknown] also before it has made up its mind.
+enum Gait { unknown, walk, run }
+
+/// What may happen to the strap so that it writes no seconds down, by the numbers it has for it.
+enum StrapEvent {
+  charging(7),
+
+  /// It found that it is on nobody's wrist. That may also be one it lies too loosely on.
+  unworn(10);
+
+  const StrapEvent(this.number);
+  final int number;
+}
+
 /// Something the strap said.
 sealed class StrapMessage {
   const StrapMessage();
@@ -172,6 +206,12 @@ sealed class StrapMessage {
     }
     if (kind == _record && content[1] == _secondLayout && content.length >= 49) return StrapSecond._read(content, fields);
     if (kind == _record && !_otherLayouts.contains(content[1])) return UnknownRecord(content[1]);
+    if (kind == _event && content.length >= 8) {
+      final number = fields.getUint16(2, Endian.little);
+      for (final event in StrapEvent.values) {
+        if (event.number == number) return StrapNote(wide(4), event);
+      }
+    }
     return _parts.contains(kind) ? const OtherPart() : null;
   }
 }
@@ -221,6 +261,15 @@ class HistoryEnds extends StrapMessage {
   const HistoryEnds();
 }
 
+/// What happened to the strap, written down among the seconds.
+class StrapNote extends StrapMessage {
+  const StrapNote(this.at, this.event);
+
+  /// Seconds since 1970.
+  final int at;
+  final StrapEvent event;
+}
+
 /// A part of a burst that is of no use here.
 class OtherPart extends StrapMessage {
   const OtherPart();
@@ -235,7 +284,7 @@ class UnknownRecord extends StrapMessage {
 
 /// One second on the wrist, or off it.
 class StrapSecond extends StrapMessage {
-  const StrapSecond({required this.at, required this.heart, this.beats = const [], required this.down});
+  const StrapSecond({required this.at, required this.heart, this.beats = const [], required this.down, this.steps, this.gait = Gait.unknown});
 
   factory StrapSecond._read(Uint8List content, ByteData fields) {
     // More than there is room for, or a pulse nobody has: it did not measure any.
@@ -246,11 +295,12 @@ class StrapSecond extends StrapMessage {
       heart: heart < _pulse.$1 || heart > _pulse.$2 ? 0 : heart,
       beats: [for (var index = 0; index < beats; index++) fields.getUint16(16 + 2 * index, Endian.little)],
       down: (fields.getFloat32(37, Endian.little), fields.getFloat32(41, Endian.little), fields.getFloat32(45, Endian.little)),
+      steps: content.length < 56 ? null : fields.getUint16(49, Endian.little),
+      gait: content.length < 56 ? Gait.unknown : Gait.values.elementAtOrNull(content[55]) ?? Gait.unknown,
     );
   }
 
   static const _mostBeats = 4;
-  static const _pulse = (25, 230);
 
   /// Seconds since 1970.
   final int at;
@@ -263,4 +313,9 @@ class StrapSecond extends StrapMessage {
 
   /// Which way is down, in the axes of the strap, in units of gravity.
   final (double, double, double) down;
+
+  /// Where the counter of steps stood. It only ever grows, and begins anew after 65535. null when the
+  /// record has none.
+  final int? steps;
+  final Gait gait;
 }

@@ -11,7 +11,7 @@ Gotowe:
 - **Fundament (etap 0):** logowanie na zaproszenie, profil i onboarding, księga aktywności z poziomami, powłoka aplikacji na telefon i komputer, instalacja jako PWA.
 - **Dziś, nawyki, check-in (etap 1):** nawyki z harmonogramem, intencją i wersją minimum, biblioteka nawyków ze źródłami i oceną siły dowodów, spójność i wybaczająca seria, check-in nastroju, tryb gorszego dnia, praca bez połączenia z kolejką zmian na urządzeniu, kopie zapasowe bazy.
 
-- **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą) i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
+- **Trening (etap 2):** katalog 887 ćwiczeń (152 z polską nazwą i opisem wykonania krok po kroku, w większości z rysunkami początku i końca ruchu), z pokazanymi na sylwetce mięśniami, które pracują i które pomagają, i własne ćwiczenia, plany z gotowych układów albo własne, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
 
 - **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), wykres nastroju z check-inów. Nawyki mogą zaliczać się same: treningiem, snem albo wpisem w dzienniku.
 
@@ -19,7 +19,7 @@ Gotowe:
 
 - **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
 
-- **Asystent AI (etap 6):** rozmowa, w której model sam zagląda do danych (tylko tych, na które jest zgoda, osobno dla każdej części), proponuje zadania, wydarzenia, nawyki, wpisy posiłków, zakupy i własne przepisy jako karty do zatwierdzenia (także na podstawie promocji), oraz podsumowania dnia i tygodnia z liczbami policzonymi przez aplikację. Numery pomocy pojawiają się od razu po słowach o śmierci lub samookaleczeniu, bez czekania na model. Miesięczny limit kosztu na osobę.
+- **Asystent AI (etap 6):** rozmowa, w której model sam zagląda do danych (tylko tych, na które jest zgoda, osobno dla każdej części), proponuje zadania, wydarzenia, nawyki, plany treningowe, ćwiczenia, przepisy, wpisy posiłków i zakupy jako karty do zatwierdzenia (także na podstawie promocji), oraz podsumowania dnia i tygodnia z liczbami policzonymi przez aplikację. Numery pomocy pojawiają się od razu po słowach o śmierci lub samookaleczeniu, bez czekania na model. Miesięczny limit kosztu na osobę.
 
   Sprawdzone na atrapie API mówiącej jego formatem, przez prawdziwe SDK. Rozmowy z prawdziwym modelem jeszcze nie było: wymaga klucza.
 
@@ -43,7 +43,8 @@ Gotowe:
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
-- **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
+- **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen i jego fazy, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Noc stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
+- **Tętno i kroki:** tętno na żywo podczas treningu z opaską WHOOP 5.0 i jego wykres po treningu, tętno i kroki z całego dnia z opaski, zegarka albo samego telefonu. Gdy mierzy kilka urządzeń, główne wybiera się osobno dla snu, kroków i tętna, a pozostałe wypełniają luki. Niczego nie sumujemy. Zamiast wyniku stresu jest „pobudzenie ciała” na tle tego, co u tej osoby zwykłe, a obok stres z check-inu. Więcej: niżej, w „Tętno i kroki”.
 
 Na później:
 
@@ -61,6 +62,7 @@ Na później:
 | `packages/shared` | Schematy Zod, logika domenowa i treści statyczne wspólne dla API i klientów. |
 | `packages/api-client` | Typy wygenerowane z `apps/api/openapi/openapi.json` i klient `openapi-fetch`. Ten sam dokument daje typy w Darcie dla aplikacji mobilnej. |
 | `apps/mobile` | Aplikacja na Androida we Flutterze. Bez `package.json`: `pnpm check` nie wymaga Fluttera. |
+| `research/sleep-stages` | Skrypty w Pythonie, którymi wytrenowano sieć liczącą fazy snu na telefonie, razem z opisem, na ile się myli. Aplikacja ich nie potrzebuje. |
 | `e2e` | Testy Playwright na zbudowanej aplikacji. |
 
 Przeglądarka rozmawia z jednym adresem. W pracy lokalnej serwer Nuxt przekazuje `/api` do API; na produkcji API samo serwuje zbudowaną aplikację.
@@ -119,6 +121,8 @@ Hasło bazy i sekret sesji powstają przy pierwszym uruchomieniu w `.env.docker`
 | `pnpm --filter @baseline/api catalog:products <plik>` | przebudowuje katalog produktów z dziennego eksportu Open Food Facts (adres jest w skrypcie) |
 | `pnpm --filter @baseline/api catalog:shops <pliki>` | przebudowuje katalog sklepów z pobranych odpowiedzi Overpass (zapytania są w skrypcie) |
 | `pnpm --filter @baseline/api catalog:prices` | pobiera ceny w złotych z Open Prices (publiczne API, strona na sekundę) i przebudowuje ich kopię |
+| `node apps/web/scripts/build-exercise-pictures.mjs <everkinetic> <workout-guide>` | rysuje od nowa obrazki ćwiczeń z dwóch pobranych repozytoriów (wymaga ImageMagick 7); potem `pnpm mobile:sync` |
+| `node apps/web/scripts/build-muscle-map.mjs <musclemap>` | rysuje od nowa sylwetkę i mięśnie z pobranego repozytorium MuscleMap (wymaga ImageMagick 7); potem `pnpm mobile:sync` |
 
 Testy API uruchamiają własny, tymczasowy klaster PostgreSQL i kasują go po zakończeniu.
 
@@ -224,21 +228,23 @@ Dalej nic nie trzeba robić. Baseline odwiedza opaskę po otwarciu aplikacji, ni
 Co z tego wynika:
 
 - **Dane dostaje albo Baseline, albo aplikacja WHOOP.** Opaska oddaje każdy zapis raz i potem go zapomina. Tego, co pobierze Baseline, nie będzie w aplikacji WHOOP, a nocy, które ona pobrała wcześniej, nie będzie tutaj. Nieodebrane dane opaska trzyma około 14 dni ([według NOOP](https://github.com/ryanbr/noop#what-to-expect-when-you-start)).
-- **Noc to sen, tętno spoczynkowe i HRV.** Faz snu i oddechów nie ma, bo z tych danych nie umiemy ich uczciwie policzyć. Nie ma też regeneracji, obciążenia ani drzemek.
-- **Długość snu jest oszacowaniem.** Sen to czas, gdy nadgarstek długo się nie obraca: tak liczą go van Hees i inni ([2018](https://doi.org/10.1038/s41598-018-31266-z), [2015](https://doi.org/10.1371/journal.pone.0142533)). U 22 zdrowych osób wynik różnił się od pomiaru w laboratorium średnio o 38 minut, w jedną lub drugą stronę. Na tej opasce nikt tego nie sprawdził, a leżenie bez ruchu liczy się jak sen.
-- **Zapis sekunda po sekundzie nie opuszcza telefonu.** Leży w bazie tej osoby około dwóch dni, czyli tyle, ile może jeszcze zmienić noc. Na serwer idzie sama noc.
-- **Opaska dostaje tylko sześć poleceń:** powitanie, odczyt i ustawienie zegara, pytanie, ile danych czeka, prośbę o nie i potwierdzenie odbioru. Poza zegarem Baseline nie zmienia w niej żadnych ustawień ani oprogramowania.
+- **Noc to sen z fazami, tętno spoczynkowe i HRV.** Oddechów nie ma, tak samo regeneracji, obciążenia i drzemek.
+- **Sen i fazy są oszacowaniem.** Początek i koniec nocy Baseline poznaje po tym, że nadgarstek długo się nie obraca: tak szukają jej van Hees i inni ([2018](https://doi.org/10.1038/s41598-018-31266-z)). Co działo się w środku, szacuje z tętna i ruchu mała sieć neuronowa, wytrenowana dla tej aplikacji na nocach z otwartych badań. Działa na samym telefonie. U 69 zdrowych osób, których nie znała, zgadzała się z pomiarem snu przez 76–83% czasu, zależnie od badania. Ludzie, którzy zawodowo opisują takie pomiary, zgadzają się ze sobą w około 88%. Najmniej pewny jest sen głęboki. Jak powstała i na ile się myli: [research/sleep-stages](research/sleep-stages/README.md). Na tej opasce nikt tego nie sprawdził.
+- **Baseline nie zgaduje, kiedy sen się zaczął lub skończył.** Zdarza się, że opaska przez kilka godzin nic nie zapisuje, na przykład zdjęta albo ładowana. Jeśli taka przerwa wypada w śnie albo tuż obok, tej nocy nie ma. Na telefonie widać wtedy, których godzin brakuje, a gdy opaska to zanotowała, także dlaczego. Godziny snu można wpisać w check-inie. Przerwa krótsza niż godzina w środku snu nie przeszkadza.
+- **Bez tętna nie ma faz.** Gdy było znane przez mniej niż 60% nocy, zostaje sama długość snu: czas, w którym nadgarstek długo się nie obraca ([van Hees i inni 2015](https://doi.org/10.1371/journal.pone.0142533)). Leżenie bez ruchu liczy się wtedy jak sen.
+- **Zapis sekunda po sekundzie nie opuszcza telefonu.** Leży w bazie tej osoby około dwóch dni, czyli tyle, ile może jeszcze zmienić noc. Na serwer idą noce, kroki z każdej godziny, tętno co 5 minut, a z treningów co 5 sekund.
+- **Opaska dostaje tylko siedem poleceń:** powitanie, odczyt i ustawienie zegara, pytanie, ile danych czeka, prośbę o nie, potwierdzenie odbioru oraz włączenie i wyłączenie tętna na żywo, używane tylko podczas treningu. Poza zegarem Baseline nie zmienia w niej żadnych ustawień ani oprogramowania.
 
 **Oprogramowanie 50.43.** Nowe wersje mogą nie oddawać historii innym aplikacjom, a bez niej nie ma nocy. Tak opisują to użytkownicy wersji 50.43.1.0 i 50.43.2.0 (stan z 18 grudnia 2026). Na 50.43.1.0 dane wróciły, gdy oficjalna aplikacja wgrała do opaski żeton podpisany przez WHOOP, ważny około 45 dni. Co dzieje się potem i bez abonamentu, nie jest potwierdzone. Takiego żetonu nie zrobi nikt poza WHOOP, więc NOOP i Edge mają to samo ograniczenie. Oficjalna aplikacja sama aktualizuje opaskę, dlatego na starszej wersji lepiej jej nie uruchamiać. Gdy opaska nie oddaje danych, Baseline mówi to wprost i podaje jej wersję. Szczegóły: [opis w Edge](https://github.com/OpenStrap/edge#whoop-firmware-compatibility), [zgłoszenie w NOOP](https://github.com/ryanbr/noop/issues/2890).
 
 WHOOP nie opisuje, jak rozmawiać z opaską. Ustaliły to osoby, które czytają własne: projekty [NOOP](https://github.com/ryanbr/noop), [goose](https://github.com/b-nnett/goose), [my-whoop](https://github.com/johnmiddleton12/my-whoop) i [OpenStrap](https://github.com/OpenStrap/protocol). Baseline korzysta z ich ustaleń i ma własny kod. Nie jest związany z firmą WHOOP.
 
-Połączenie sprawdzono na emulatorze z Androidem 16 i z wirtualną opaską, która mówi protokołem spisanym z tych projektów: parowanie, pobranie 20 godzin zapisu, pobieranie przy zamkniętej aplikacji, wyjście z niej w trakcie, gubione dane, opaska poza zasięgiem i opaska, która nie oddaje historii. Z prawdziwą opaską jeszcze nie.
+Połączenie sprawdzono na emulatorze z Androidem 16 i z wirtualną opaską, która mówi protokołem spisanym z tych projektów: parowanie, pobranie 20 godzin zapisu, pobieranie przy zamkniętej aplikacji, wyjście z niej w trakcie, gubione dane, opaska poza zasięgiem i opaska, która nie oddaje historii. Prawdziwa WHOOP 5.0 z oprogramowaniem 50.40.1.0 łączy się i oddaje zapis razem z licznikiem kroków. Dokładności nocy i kroków na niej nie sprawdzono, tak samo notatek o zdjęciu i ładowaniu.
 
 #### Inne opaski i zegarki
 
 1. W aplikacji opaski włącz zapisywanie snu w Health Connect.
-2. W Baseline otwórz Ustawienia → „Noce z innych opasek” i włącz „Czytaj na tym telefonie”. Android zapyta najpierw o sen, tętno spoczynkowe, HRV i oddechy, a potem osobno o czytanie ich w tle. Na obie rzeczy trzeba się zgodzić, żeby noce pobierały się same.
+2. W Baseline otwórz Ustawienia → „Inne opaski, zegarki i telefon” i włącz „Czytaj sen”. Android zapyta najpierw o sen, tętno spoczynkowe, HRV i oddechy, a potem osobno o czytanie ich w tle. Na obie rzeczy trzeba się zgodzić, żeby noce pobierały się same.
 
 Według swoich opisów (stan z 18 grudnia 2026) potrafią to:
 
@@ -262,7 +268,16 @@ Co z tego wynika:
 
 - **Plik odczytuje przeglądarka.** Na serwer idą z niego tylko noce: godziny, sen, fazy, tętno spoczynkowe, HRV i oddechy. Regeneracja, obciążenie, treningi i dziennik zostają w pliku.
 - **Te noce to osobne urządzenie, „WHOOP (z pliku)”.** Można je usunąć w Ustawieniach, nie ruszając pozostałych. Nowszy plik zastępuje noce z tych samych dni, a ten sam wczytany drugi raz niczego nie zmienia.
-- **Nie porównuj ich z nocami, które Baseline policzył sam z opaski.** Każde z nich liczy po swojemu, dlatego na wykresie mają osobne linie.
+- **Nie porównuj ich z nocami, które Baseline policzył sam z opaski.** Każde z nich liczy po swojemu, dlatego na wykresie mają osobne linie. Jeśli mimo to wolisz je razem, [połącz urządzenia](#łączenie-urządzeń).
+
+#### Łączenie urządzeń
+
+Noce z jednej opaski mogą przyjść dwiema drogami, na przykład z pliku WHOOP i prosto z opaski. W Ustawieniach → „Opaski i zegarki” wybierz przy jednym z nich „Połącz z: …”, w przeglądarce albo na telefonie.
+
+- Połączone urządzenia mają wspólną linię na wykresie i wspólne „zwykle”.
+- Każda noc zostaje przy urządzeniu, które ją zmierzyło. Dlatego „Rozłącz” przywraca wszystko, a ponowne wczytanie pliku połączenia nie rusza.
+- Gdy ten sam dzień zmierzyło kilka połączonych, liczy się noc z tego, do którego pozostałe są dołączone.
+- Każde liczy trochę inaczej, więc skok w miejscu zmiany urządzenia nie musi oznaczać zmiany u Ciebie.
 
 #### Noce w arkuszu
 
@@ -271,15 +286,40 @@ Na stronie „Sen” wybierz „Pobierz wszystkie noce (CSV)”, w przeglądarce
 #### Co warto wiedzieć
 
 - Dokładną porę pobierania w tle wybiera Android. Przy oszczędzaniu baterii albo gdy rzadko otwierasz Baseline, przerwy bywają dłuższe niż godzina. „Wymuś zatrzymanie” w ustawieniach Androida wyłącza pobieranie w tle do następnego otwarcia.
-- Gdy sen mierzy kilka urządzeń, każde ma swoje noce, a liczy się noc z głównego. Pozostałe uzupełniają te dni, których ono nie ma. Główne wybiera się w Ustawieniach, na telefonie i w przeglądarce. Bez wyboru jest nim pierwsze, które wysłało noce.
+- Gdy sen mierzy kilka urządzeń, każde ma swoje noce, a liczy się noc z głównego. Pozostałe uzupełniają te dni, których ono nie ma. Główne dla snu wybiera się w Ustawieniach, na telefonie i w przeglądarce. Bez wyboru jest nim pierwsze, które wysłało noce.
 - Z Health Connect telefon czyta ostatnie 30 dni. Starsze noce zostają na serwerze.
 - Sen krótszy niż 3 godziny to drzemka. Pomija ją i telefon, i wczytywanie pliku.
-- Strona „Sen” pokazuje ostatnie 2 miesiące, rok albo wszystkie noce. Gdy ostatnio żadnej nie było, pokazuje najnowsze, jakie są. Przy dłuższym czasie punkt na wykresie to średnia z tygodnia, jeśli zmierzono w nim co najmniej 3 noce.
+- Strona „Sen” pokazuje ostatnie 2 miesiące, rok albo wszystkie noce. Otwiera się na 2 miesiącach, a gdy jest w nich mniej niż 10 nocy, na dłuższym okresie. Gdy ostatnio żadnej nie było, pokazuje najnowsze, jakie są. Przy dłuższym czasie punkt na wykresie to średnia z tygodnia, jeśli zmierzono w nim co najmniej 3 noce.
 - Noc należy do dnia, w którym się obudzisz.
-- Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego nocami.
-- „Zwykle” porównuje tylko noce z tego samego urządzenia, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
+- Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego danymi.
+- „Zwykle” porównuje tylko noce z tego samego urządzenia i z połączonych z nim, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
 - Godziny wpisane w check-inie są ważniejsze niż te z opaski.
 - Serwer i aplikację na telefonie trzeba zaktualizować razem. Wersja sprzed pobierania w tle wysyła noce pod adres, którego już nie ma.
+
+### Tętno i kroki
+
+Strona „Tętno i kroki” pokazuje dzień z tętnem i krokami, a zakończony trening ma swój wykres tętna. Dane wysyła aplikacja na Androida:
+
+| Skąd | Co | Jak włączyć |
+|---|---|---|
+| WHOOP 5.0 i MG | kroki, tętno całego dnia, HRV w bezruchu, tętno na żywo w treningu | razem z nocami, po połączeniu opaski |
+| Inne opaski i zegarki, przez Health Connect | kroki i tętno | Ustawienia → „Inne opaski, zegarki i telefon” → „Czytaj kroki” i „Czytaj tętno” |
+| Sam telefon z Androidem 14 lub nowszym | kroki | „Czytaj kroki”. Android liczy je sam, a Baseline tylko czyta |
+
+Gdy mierzy kilka urządzeń:
+
+- Główne wybiera się osobno dla snu, kroków i tętna: Ustawienia → „Opaski i zegarki” → „Które urządzenie się liczy”. Bez wyboru jest nim pierwsze, które coś wysłało.
+- Każda godzina kroków i każde 5 minut tętna pochodzi z jednego urządzenia. Gdy główne nic wtedy nie zmierzyło, liczy się następne. Niczego nie sumujemy, nie uśredniamy i nie przeliczamy.
+- Godzina kroków z opaski liczy się, gdy była na ręce co najmniej pół godziny. Poza tym liczy się telefon albo zegarek. Gdy o żadnym nie wiadomo, że było noszone, liczy się to, które naliczyło najwięcej.
+
+Co warto wiedzieć:
+
+- **Kroki z WHOOP są szacunkiem.** Czytamy licznik z pamięci opaski, a co znaczy to pole, ustalili autorzy projektów wymienionych wyżej. Badania jego dokładności nie znaleźliśmy i na prawdziwej opasce nikt go jeszcze nie porównał z policzonymi krokami.
+- **Tętno na żywo** widać na ekranie trwającego treningu, gdy jest otwarty. Tego, czy prawdziwa opaska podaje je w ruchu, jeszcze nie sprawdzono. Wykres po treningu powstaje z pamięci opaski, więc wyjście z aplikacji niczego nie gubi. Gdy opaski nie ma w pobliżu, wykres pojawi się po następnym połączeniu.
+- **Pobudzenie ciała** to chwile bez ruchu, w których tętno było wyższe, a HRV niższe niż zwykle u tej samej osoby. Nie jest to wynik stresu: to samo robi radość, kawa, upał i infekcja. Obok jest stres wpisany w check-inie. Pokazuje się po 10 dniach danych z 4 tygodni i tylko z opaski WHOOP, bo Health Connect nie mówi, kiedy ciało było w bezruchu.
+- Kroki z Health Connect telefon czyta z 30 dni, a tętno za pierwszym razem z 30, potem z ostatnich 3.
+- Opaska zaczyna dawać kroki i tętno dnia od wersji aplikacji, która je czyta. Wcześniejszych nie da się odzyskać.
+- Najpierw zaktualizuj serwer, potem aplikację. Starszy serwer nie zna tych danych.
 
 ### API nocy
 
@@ -330,7 +370,7 @@ Pełny kontrakt serwer wystawia pod `/api/openapi.json`, a w wersji do czytania 
 
 ### Co zostaje na telefonie
 
-Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają w aplikacji, poza niewysłanymi zmianami. Z opaski WHOOP zostaje zapis z około dwóch dni i noce z ostatnich 30, bo opaska drugi raz ich nie odda. Noce z Health Connect nie zostają w aplikacji nigdy: telefon od razu je wysyła, a bez zasięgu czyta ponownie następnym razem. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
+Każda osoba ma na telefonie własną bazę z niewysłanymi zmianami i tym, co ma działać bez zasięgu. Wylogowanie ją kasuje. Dziennik i rozmowy z asystentem nie zostają w aplikacji, poza niewysłanymi zmianami. Z opaski WHOOP zostaje zapis z około dwóch dni, noce z ostatnich 30 oraz kroki i tętno z ostatnich 14, bo opaska drugi raz ich nie odda. To, co pochodzi z Health Connect, nie zostaje w aplikacji nigdy: telefon od razu to wysyła, a bez zasięgu czyta ponownie następnym razem. Token logowania leży w magazynie kluczy Androida, a kopia aplikacji w chmurze Google jest wyłączona.
 
 Aplikację sprawdzono na emulatorze z Androidem 16, z lokalnym serwerem i atrapą modelu. Na prawdziwym telefonie, z wdrożonym serwerem po HTTPS i z prawdziwym modelem jeszcze jej nie uruchamiano.
 
@@ -434,7 +474,9 @@ Lokalnie to samo robią `pnpm db:backup` i `pnpm db:restore <plik>` (do pustej b
 | Sklepy | [OpenStreetMap](https://www.openstreetmap.org/copyright) przez [Overpass API](https://overpass-api.de/) (2026-12-20) | ODbL 1.0, © autorzy OpenStreetMap | Nazwy, adresy, położenie i godziny supermarketów oraz sklepów osiedlowych w Polsce w `apps/api/data/shops-pl.json`, zbudowane skryptem `catalog:shops`. Ten plik też jest na ODbL 1.0. Aplikacja nie pyta OpenStreetMap o nic w czasie działania, a ekran sklepów podaje źródło i datę. |
 | Ceny poza promocjami | [Open Prices](https://prices.openfoodfacts.org) (Open Food Facts), kopia z 2026-12-20 | ODbL 1.0, © autorzy Open Food Facts | 1256 cen w złotych z ostatnich 12 miesięcy z 75 sklepów (najwięcej Żabka, Carrefour, Kaufland, Lidl i Dino) w `apps/api/data/prices-pl.json`, zbudowane skryptem `catalog:prices`. Ten plik też jest na ODbL 1.0. Zostaje najnowsza cena produktu albo kategorii w sklepie, a cena promocyjna tylko jako cena sprzed promocji. Nie zapisujemy, kto cenę wpisał, ani zdjęć paragonów. Osoba widzi tylko ceny sieci swoich sklepów, a aplikacja nie pyta Open Prices w czasie działania. Ceny wpisują ochotnicy, więc jest ich mało i bywają stare: przy każdej widać datę. Inne źródła sprawdziliśmy 2026-12-20 i odrzuciliśmy: Biedronka, Lidl, Dino, Netto i Aldi nie publikują cennika poza gazetkami, seria cen w GUS BDL kończy się na 2019 r. i podaje średnie krajowe, aplikacje dostaw mają wyższe ceny i blokują programy, a sklepów internetowych właściciel aplikacji nie wybrał. |
 | Promocje | gazetki, które osoba ma i sama wybiera, oraz, gdy to włączy, gazetki ze stron siedmiu sieci (adresy w `apps/api/src/leaflets/sources.ts`) | prawa do gazetki ma sieć | Zapisujemy nazwę, cenę, daty i adres gazetki, tylko dla osoby, która je dodała albo włączyła wczytywanie. Przy promocji wczytanej w tle zostaje mały wycinek strony (do 480 pikseli), widoczny tylko dla tej osoby i usuwany po końcu promocji. Całych stron nie zapisujemy. To nie są oficjalne API, więc po zmianie strony sieć może przestać działać i ekran to powie. Pominięte: Kaufland (odrzuca programy) i Carrefour (`robots.txt` wyklucza AI). Lidl jest na liście z decyzji właściciela aplikacji, choć regulamin sklepu internetowego Lidla (XIII.8) zabrania kopiowania serwisu bez zgody. Regulamin Biedronki pozwala zapisywać treści na własny użytek osobisty; regulaminów Dino, Netto, Stokrotki, Aldi i POLOmarketu nie sprawdziliśmy do końca. |
-| Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy są własne (`exercise-names-pl.json`). |
+| Ćwiczenia | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) 1.1.0 | Unlicense | Nazwy, sprzęt i partie mięśni w `apps/api/data/exercise-catalog.json`. Bez zdjęć (niepewne pochodzenie) i bez angielskich instrukcji. Polskie nazwy (`exercise-names-pl.json`) i opisy wykonania (`packages/shared/src/content/exercise-guides.ts`) są własne. |
+| Rysunki ćwiczeń | [Everkinetic](https://github.com/everkinetic/data) i [Workout Guide](https://github.com/bryllim/workout-guide) (Bryl Lim, na podstawie Everkinetic) | CC BY-SA 4.0 | 123 rysunki w `apps/web/public/exercises`, przycięte, pomniejszone i przebarwione, na tej samej licencji. Autorów i licencję podaje ekran ćwiczenia. Ćwiczenie bez rysunku dokładnie tego ruchu ma sam opis. Film otwiera się jako wyszukiwanie w YouTube, dopiero po kliknięciu: aplikacja niczego stamtąd nie wczytuje. |
+| Sylwetka i mięśnie | [MuscleMap](https://github.com/melihcolpan/MuscleMap), w większości za [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) | MIT | Obrysy w `apps/web/public/muscles`, obie licencje w `LICENSE.txt` obok nich. Które mięśnie pracują, a które pomagają, mówi katalog ćwiczeń. Procentów nie podajemy, bo nikt ich dla tych ćwiczeń nie zmierzył; ekran ćwiczenia podaje badania. |
 
 ## Konwencje
 

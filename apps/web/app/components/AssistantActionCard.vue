@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AssistantAction, PlannerItemInput, ProposedFood } from '@baseline/shared'
+import { type AssistantAction, type PlannerItemInput, type ProposedFood, type ProposedProgram, kitchenName } from '@baseline/shared'
 
 /**
  * Something the assistant proposes, shown in full before anything happens: what exactly goes into
@@ -39,24 +39,23 @@ const habitLine = computed(() => {
   return [scheduleLabel(schedule, t), goal].filter(Boolean).join(' · ')
 })
 
-/** For a recipe: portions, time, and one portion in numbers worked out by the app. */
-const recipeLines = computed(() => {
-  if (proposal.value.kind !== 'recipe') return []
-  const { recipe, perServing } = proposal.value.recipe
-  const portions = t('assistant.action.portions', { n: recipe.servings }, recipe.servings)
-  return [
-    [portions, recipe.minutes === null ? null : timeText(recipe.minutes)].filter(Boolean).join(' · '),
-    t('assistant.action.perServing', { kcal: formatDecimal(perServing.kcal, 0), macros: t('nutrition.entry.macros', { protein: formatDecimal(perServing.proteinG, 0), fat: formatDecimal(perServing.fatG, 0), carbs: formatDecimal(perServing.carbsG, 0) }) })
-  ]
+const exerciseLine = computed(() => {
+  if (proposal.value.kind !== 'exercise') return ''
+  const { primaryMuscles, equipment, tracking } = proposal.value.exercise
+  return [primaryMuscles.map(muscle => t(`muscles.${muscle}`)).join(', '), t(`equipment.${equipment}`), t(`training.tracking.${tracking}`)].join(' · ')
+})
+
+const dayLine = ({ name, weekdays }: ProposedProgram['days'][number]) => [name, [...weekdays].sort((a, b) => a - b).map(weekdayShort).join(', ')].filter(Boolean).join(' · ')
+
+const recipeLine = computed(() => {
+  if (proposal.value.kind !== 'recipe') return ''
+  const { minutes, servings } = proposal.value.recipe
+  return [minutes === null ? null : timeText(minutes), t('recipes.portions', { n: servings }, servings)].filter(Boolean).join(' · ')
 })
 
 const title = computed(() => {
   const { value } = proposal
-  if (value.kind === 'plan') return t('assistant.action.plan')
-  if (value.kind === 'habit') return t('assistant.action.habit')
-  if (value.kind === 'shopping') return t('assistant.action.shopping')
-  if (value.kind === 'recipe') return t('assistant.action.recipe', { name: value.recipe.recipe.name })
-  return `${t(`meals.${value.meal}`)} · ${day(value.date)}`
+  return value.kind === 'meal' ? `${t(`meals.${value.meal}`)} · ${day(value.date)}` : t(`assistant.action.${value.kind}`)
 })
 
 async function decide(accept: boolean) {
@@ -122,6 +121,124 @@ async function decide(accept: boolean) {
       </p>
     </div>
 
+    <div
+      v-else-if="proposal.kind === 'exercise'"
+      class="mt-2"
+    >
+      <p class="text-default">
+        {{ proposal.exercise.name }}
+      </p>
+      <p class="text-sm text-muted">
+        {{ exerciseLine }}
+      </p>
+      <p
+        v-if="proposal.exercise.secondaryMuscles.length > 0"
+        class="mt-1 text-sm text-muted"
+      >
+        {{ t('assistant.action.secondary', { muscles: proposal.exercise.secondaryMuscles.map(muscle => t(`muscles.${muscle}`)).join(', ') }) }}
+      </p>
+    </div>
+
+    <div
+      v-else-if="proposal.kind === 'program'"
+      class="mt-2 grid gap-4"
+    >
+      <div>
+        <p class="text-default">
+          {{ proposal.program.name }}
+        </p>
+        <p
+          v-if="proposal.program.note"
+          class="text-sm text-muted"
+        >
+          {{ proposal.program.note }}
+        </p>
+      </div>
+      <div
+        v-for="(planDay, dayIndex) in proposal.program.days"
+        :key="dayIndex"
+      >
+        <h4 class="text-sm font-medium text-highlighted">
+          {{ dayLine(planDay) }}
+        </h4>
+        <ul class="mt-1 grid gap-2">
+          <li
+            v-for="(exercise, index) in planDay.exercises"
+            :key="index"
+          >
+            <p class="text-default">
+              {{ exercise.name }}
+            </p>
+            <p class="text-sm text-muted tabular-nums">
+              {{ prescriptionText(exercise, exercise.tracking, t) }}
+            </p>
+            <p
+              v-if="exercise.note"
+              class="text-sm text-muted"
+            >
+              {{ exercise.note }}
+            </p>
+          </li>
+        </ul>
+      </div>
+      <p
+        v-if="action.status === 'pending'"
+        class="text-sm text-muted"
+      >
+        {{ t('assistant.action.programNote') }}
+      </p>
+    </div>
+
+    <div
+      v-else-if="proposal.kind === 'recipe'"
+      class="mt-2 grid gap-4"
+    >
+      <div>
+        <p class="text-default">
+          {{ proposal.recipe.name }}
+        </p>
+        <p class="text-sm text-muted tabular-nums">
+          {{ recipeLine }}
+        </p>
+        <p class="text-sm text-muted tabular-nums">
+          {{ t('recipes.portion') }} {{ t('nutrition.add.portion', { kcal: formatDecimal(proposal.recipe.portion.kcal, 0), protein: formatDecimal(proposal.recipe.portion.proteinG, 0), fat: formatDecimal(proposal.recipe.portion.fatG, 0), carbs: formatDecimal(proposal.recipe.portion.carbsG, 0) }) }}
+        </p>
+      </div>
+      <div>
+        <h4 class="text-sm font-medium text-highlighted">
+          {{ t('recipes.ingredients') }}
+        </h4>
+        <ul class="mt-1 grid gap-1">
+          <li
+            v-for="(ingredient, index) in proposal.recipe.ingredients"
+            :key="index"
+          >
+            <div class="flex flex-wrap justify-between gap-x-3">
+              <span class="text-default">{{ kitchenName(ingredient.name) }}</span>
+              <span class="text-sm text-muted tabular-nums">{{ amountText(ingredient) }}</span>
+            </div>
+            <OfferMatches
+              :name="ingredient.name"
+              class="mt-1"
+            />
+          </li>
+        </ul>
+      </div>
+      <div v-if="proposal.recipe.steps.length > 0">
+        <h4 class="text-sm font-medium text-highlighted">
+          {{ t('recipes.steps') }}
+        </h4>
+        <ol class="mt-1 grid list-decimal gap-1 pl-5">
+          <li
+            v-for="(step, index) in proposal.recipe.steps"
+            :key="index"
+          >
+            {{ step.text }}
+          </li>
+        </ol>
+      </div>
+    </div>
+
     <ul
       v-else-if="proposal.kind === 'shopping'"
       class="mt-2 grid gap-2"
@@ -145,47 +262,6 @@ async function decide(accept: boolean) {
         />
       </li>
     </ul>
-
-    <div
-      v-else-if="proposal.kind === 'recipe'"
-      class="mt-2 grid gap-3"
-    >
-      <div>
-        <p
-          v-for="line in recipeLines"
-          :key="line"
-          class="text-sm text-muted tabular-nums"
-        >
-          {{ line }}
-        </p>
-      </div>
-      <ul class="grid gap-2">
-        <li
-          v-for="(ingredient, index) in proposal.recipe.recipe.ingredients"
-          :key="index"
-        >
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="min-w-0 text-default">{{ proposal.recipe.names[index] }}</span>
-            <span class="shrink-0 text-right text-sm text-muted tabular-nums">{{ amountText(ingredient) }}</span>
-          </div>
-          <OfferMatches
-            :name="proposal.recipe.names[index] ?? ''"
-            class="mt-1"
-          />
-        </li>
-      </ul>
-      <ol
-        v-if="proposal.recipe.recipe.steps.length > 0"
-        class="grid list-decimal gap-1 pl-5 text-sm text-default"
-      >
-        <li
-          v-for="(step, index) in proposal.recipe.recipe.steps"
-          :key="index"
-        >
-          {{ step.text }}
-        </li>
-      </ol>
-    </div>
 
     <ul
       v-else

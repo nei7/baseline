@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
+import { runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
 import { leafletSettings, leaflets, offerPictures } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
@@ -253,6 +254,12 @@ describe('nights and the trackers they come from', () => {
     const { key } = (await (await as(a).post('/api/v1/trackers', { id, name: 'Skrypt' })).json()) as { key: string }
     expect((await as(b).post(`/api/v1/trackers/${id}/key`)).status).toBe(404)
     expect((await as(b).put('/api/v1/trackers/main', { id })).status).toBe(404)
+    // Neither A's tracker to one of B, nor one of B to A's.
+    await sendNights(b, [])
+    expect((await as(b).put(`/api/v1/trackers/${id}/joined`, { to: EDGE.id })).status).toBe(404)
+    expect((await as(b).put(`/api/v1/trackers/${EDGE.id}/joined`, { to: id })).status).toBe(404)
+    expect((await trackersOf(a))[0]!.joinedTo).toBeNull()
+    await as(b).delete(`/api/v1/trackers/${EDGE.id}`)
     expect((await as(b).delete(`/api/v1/trackers/${id}`)).status).toBe(200)
 
     // The key of A still works, for A, also when the session of B comes with it.
@@ -263,6 +270,44 @@ describe('nights and the trackers they come from', () => {
     // The same id is free for B, and is another tracker.
     expect((await as(b).post('/api/v1/trackers', { id, name: 'Moja' })).status).toBe(200)
     expect([(await trackersOf(a))[0]!.name, (await trackersOf(b))[0]!.name]).toEqual(['Skrypt', 'Moja'])
+  })
+})
+
+describe('steps and the pulse', () => {
+  const DAY = '2026-06-10'
+  const from = (value: number, length: number) => Array.from({ length }, () => value)
+
+  it('belong to the one whose body it was', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const workout = newId()
+    const body = { date: DAY, name: 'Trening', startedAt: `${DAY}T16:00:00.000Z`, finishedAt: `${DAY}T17:00:00.000Z`, programId: null, programDayId: null, bodyweightKg: null, note: null, rev: 1, exercises: [] }
+    expect((await as(a).put(`/api/v1/workouts/${workout}`, body)).status).toBe(200)
+
+    const steps = { tracker: EDGE, days: [{ date: DAY, steps: from(100, 24), wornMin: from(60, 24) }] }
+    const heart = { tracker: EDGE, days: [{ date: DAY, beats: from(60, 288), stillBeats: from(60, 288), hrv: from(50, 288) }] }
+    const inWorkout = { tracker: EDGE, startedAt: body.startedAt, beats: from(120, 12) }
+    expect((await as(a).put('/api/v1/steps', steps)).status).toBe(200)
+    expect((await as(a).put('/api/v1/heart', heart)).status).toBe(200)
+    expect((await as(a).put(`/api/v1/workouts/${workout}/heart`, inWorkout)).status).toBe(200)
+
+    const stepsOf = async (who: Person) => ((await (await as(who).get(`/api/v1/steps?from=${DAY}&to=${DAY}`)).json()) as { items: { total: number }[] }).items.map(({ total }) => total)
+    const pulseOf = async (who: Person) => ((await (await as(who).get(`/api/v1/heart/${DAY}`)).json()) as { average: number | null }).average
+    // B sees none of it and cannot add to the workout of A.
+    expect([await stepsOf(b), await pulseOf(b), await trackersOf(b)]).toEqual([[], null, []])
+    expect((await as(b).get(`/api/v1/workouts/${workout}/heart`)).status).toBe(404)
+    expect((await as(b).put(`/api/v1/workouts/${workout}/heart`, inWorkout)).status).toBe(404)
+    expect(await trackersOf(b)).toEqual([])
+
+    // The same strap on the wrist of B is another tracker: its days, its choice and its end are not those of A.
+    await as(b).put('/api/v1/steps', { ...steps, days: [{ ...steps.days[0], steps: from(10, 24) }] })
+    await as(b).put('/api/v1/heart', { ...heart, days: [{ ...heart.days[0], beats: from(80, 288) }] })
+    expect([await stepsOf(a), await pulseOf(a), await stepsOf(b), await pulseOf(b)]).toEqual([[2400], 60, [240], 80])
+    await as(b).delete(`/api/v1/trackers/${EDGE.id}`)
+    expect([await stepsOf(a), await pulseOf(a), await stepsOf(b), await pulseOf(b)]).toEqual([[2400], 60, [], null])
+    expect(await (await as(a).get(`/api/v1/workouts/${workout}/heart`)).json()).toMatchObject({ average: 120, trackers: [EDGE.id] })
+
+    for (const path of [`/api/v1/steps?from=${DAY}&to=${DAY}`, `/api/v1/heart/${DAY}`, `/api/v1/workouts/${workout}/heart`]) expect((await as(null).get(path)).status).toBe(401)
   })
 })
 
@@ -452,6 +497,24 @@ describe('tasks, events and what the calendar shows', () => {
 describe('the assistant', () => {
   const DAY = '2026-06-10'
   const allow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true }
+
+  it('finds and proposes only what its person may use', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const exercise = newId()
+    const food = newId()
+    expect((await as(a).put(`/api/v1/exercises/${exercise}`, { name: 'Tajne ćwiczenie', equipment: 'other', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: [] })).status).toBeLessThan(300)
+    expect((await as(a).put(`/api/v1/foods/${food}`, { name: 'Tajny produkt', brand: null, kcal: 100, proteinG: 1, fatG: 1, carbsG: 1, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })).status).toBeLessThan(300)
+    const program = { name: 'Plan', days: [{ name: 'A', weekdays: [], exercises: [{ exerciseId: exercise, sets: 3, repMin: 5, repMax: 8 }] }] }
+    const recipe = { name: 'Danie', ingredients: [{ foodId: food, grams: 100 }], steps: [], servings: 1 }
+    const asPerson = (userId: string) => ({ userId, today: DAY, allow })
+    for (const [person, mine] of [[a, true], [b, false]] as const) {
+      const context = asPerson(person.id)
+      expect((await runTool(context, 'search_exercises', { name: 'tajne', muscle: 'any', equipment: 'any' })).content.includes(exercise)).toBe(mine)
+      expect((await runTool(context, 'propose_program', program)).proposal !== undefined).toBe(mine)
+      expect((await runTool(context, 'propose_recipe', recipe)).proposal !== undefined).toBe(mine)
+    }
+  })
 
   it('keeps conversations, proposals, summaries and the bill to their person', async () => {
     const a = await createPerson('A')

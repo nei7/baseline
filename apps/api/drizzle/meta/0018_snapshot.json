@@ -1,6 +1,6 @@
 {
-  "id": "b14a9eca-641d-4af3-ad4d-9d390c101cbd",
-  "prevId": "373c083d-f9c0-4838-929e-3027fd958df2",
+  "id": "11409c94-1df5-41b8-823d-dc04bb08255b",
+  "prevId": "2ac7435a-a637-4d51-a7e3-640277ec2708",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4579,6 +4579,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "steps_chosen_at": {
+          "name": "steps_chosen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "heart_chosen_at": {
+          "name": "heart_chosen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "joined_to": {
+          "name": "joined_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4608,6 +4626,21 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "trackers_user_id_joined_to_trackers_user_id_id_fk": {
+          "name": "trackers_user_id_joined_to_trackers_user_id_id_fk",
+          "tableFrom": "trackers",
+          "tableTo": "trackers",
+          "columnsFrom": [
+            "user_id",
+            "joined_to"
+          ],
+          "columnsTo": [
+            "user_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4632,189 +4665,45 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.followed_shops": {
-      "name": "followed_shops",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chain": {
-          "name": "chain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lat": {
-          "name": "lat",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lon": {
-          "name": "lon",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "opening_hours": {
-          "name": "opening_hours",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "followed_shops_user_id_source_id_unique": {
-          "name": "followed_shops_user_id_source_id_unique",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "deleted_at is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "followed_shops_user_id_users_id_fk": {
-          "name": "followed_shops_user_id_users_id_fk",
-          "tableFrom": "followed_shops",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.leaflet_settings": {
-      "name": "leaflet_settings",
+    "public.heart_days": {
+      "name": "heart_days",
       "schema": "",
       "columns": {
         "user_id": {
           "name": "user_id",
           "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "on": {
-          "name": "on",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "every_days": {
-          "name": "every_days",
-          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "chains": {
-          "name": "chains",
-          "type": "text[]",
+        "local_date": {
+          "name": "local_date",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
-        "next_at": {
-          "name": "next_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_at": {
-          "name": "last_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_until": {
-          "name": "lease_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "problem": {
-          "name": "problem",
+        "tracker_id": {
+          "name": "tracker_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "unreachable": {
-          "name": "unreachable",
-          "type": "text[]",
+        "beats": {
+          "name": "beats",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
+          "notNull": true
+        },
+        "still_beats": {
+          "name": "still_beats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hrv": {
+          "name": "hrv",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -4833,9 +4722,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "leaflet_settings_user_id_users_id_fk": {
-          "name": "leaflet_settings_user_id_users_id_fk",
-          "tableFrom": "leaflet_settings",
+        "heart_days_user_id_users_id_fk": {
+          "name": "heart_days_user_id_users_id_fk",
+          "tableFrom": "heart_days",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -4845,86 +4734,71 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "heart_days_user_id_tracker_id_trackers_user_id_id_fk": {
+          "name": "heart_days_user_id_tracker_id_trackers_user_id_id_fk",
+          "tableFrom": "heart_days",
+          "tableTo": "trackers",
+          "columnsFrom": [
+            "user_id",
+            "tracker_id"
+          ],
+          "columnsTo": [
+            "user_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "heart_days_user_id_local_date_tracker_id_pk": {
+          "name": "heart_days_user_id_local_date_tracker_id_pk",
+          "columns": [
+            "user_id",
+            "local_date",
+            "tracker_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.leaflets": {
-      "name": "leaflets",
+    "public.step_days": {
+      "name": "step_days",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "chain": {
-          "name": "chain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_from": {
-          "name": "valid_from",
+        "local_date": {
+          "name": "local_date",
           "type": "date",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "valid_to": {
-          "name": "valid_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pages": {
-          "name": "pages",
-          "type": "integer",
+        "tracker_id": {
+          "name": "tracker_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "pages_done": {
-          "name": "pages_done",
-          "type": "text[]",
+        "steps": {
+          "name": "steps",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
+          "notNull": true
         },
-        "pages_failed": {
-          "name": "pages_failed",
-          "type": "integer",
+        "worn_min": {
+          "name": "worn_min",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "offers": {
-          "name": "offers",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -4941,27 +4815,11 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "leaflets_user_id_index": {
-          "name": "leaflets_user_id_index",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "leaflets_user_id_users_id_fk": {
-          "name": "leaflets_user_id_users_id_fk",
-          "tableFrom": "leaflets",
+        "step_days_user_id_users_id_fk": {
+          "name": "step_days_user_id_users_id_fk",
+          "tableFrom": "step_days",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -4971,107 +4829,71 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "step_days_user_id_tracker_id_trackers_user_id_id_fk": {
+          "name": "step_days_user_id_tracker_id_trackers_user_id_id_fk",
+          "tableFrom": "step_days",
+          "tableTo": "trackers",
+          "columnsFrom": [
+            "user_id",
+            "tracker_id"
+          ],
+          "columnsTo": [
+            "user_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "step_days_user_id_local_date_tracker_id_pk": {
+          "name": "step_days_user_id_local_date_tracker_id_pk",
+          "columns": [
+            "user_id",
+            "local_date",
+            "tracker_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.offers": {
-      "name": "offers",
+    "public.workout_hearts": {
+      "name": "workout_hearts",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "chain": {
-          "name": "chain",
+        "workout_id": {
+          "name": "workout_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tracker_id": {
+          "name": "tracker_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "product": {
-          "name": "product",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unit": {
-          "name": "unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_gr": {
-          "name": "price_gr",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "regular_price_gr": {
-          "name": "regular_price_gr",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "condition": {
-          "name": "condition",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "valid_from": {
-          "name": "valid_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_to": {
-          "name": "valid_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "leaflet_url": {
-          "name": "leaflet_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_at": {
-          "name": "deleted_at",
+        "started_at": {
+          "name": "started_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
+        },
+        "beats": {
+          "name": "beats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -5088,33 +4910,11 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "offers_user_id_valid_to_index": {
-          "name": "offers_user_id_valid_to_index",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "valid_to",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "offers_user_id_users_id_fk": {
-          "name": "offers_user_id_users_id_fk",
-          "tableFrom": "offers",
+        "workout_hearts_user_id_users_id_fk": {
+          "name": "workout_hearts_user_id_users_id_fk",
+          "tableFrom": "workout_hearts",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -5124,9 +4924,45 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "workout_hearts_workout_id_workouts_id_fk": {
+          "name": "workout_hearts_workout_id_workouts_id_fk",
+          "tableFrom": "workout_hearts",
+          "tableTo": "workouts",
+          "columnsFrom": [
+            "workout_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workout_hearts_user_id_tracker_id_trackers_user_id_id_fk": {
+          "name": "workout_hearts_user_id_tracker_id_trackers_user_id_id_fk",
+          "tableFrom": "workout_hearts",
+          "tableTo": "trackers",
+          "columnsFrom": [
+            "user_id",
+            "tracker_id"
+          ],
+          "columnsTo": [
+            "user_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "workout_hearts_workout_id_tracker_id_pk": {
+          "name": "workout_hearts_workout_id_tracker_id_pk",
+          "columns": [
+            "workout_id",
+            "tracker_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

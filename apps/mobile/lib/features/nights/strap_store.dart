@@ -7,7 +7,9 @@ import '../../app/personal_store.dart';
 import '../../app/strap.dart';
 import '../../domain/dates.dart';
 import 'nights_store.dart';
+import 'signals_store.dart';
 import 'strap_diary.dart';
+import 'strap_pulse.dart';
 import 'strap_talk.dart';
 import 'strap_visit.dart';
 
@@ -22,8 +24,8 @@ const _longestLook = Duration(minutes: 1);
 /// Opening the app again within this time is no reason to visit the strap again.
 const _oftenEnough = Duration(minutes: 10);
 
-/// The strap this phone reads over Bluetooth: finding and pairing it, and visiting it while the app
-/// is open. Its nights are shown with all the others (NightsStore).
+/// The strap this phone reads over Bluetooth: finding and pairing it, visiting it while the app is
+/// open, and listening to the pulse while somebody trains. Its nights are shown with all the others (NightsStore).
 class StrapStore extends PersonalStore {
   StrapStore(super.ref) : _ref = ref, _radio = ref.read(strapRadioProvider), _pace = ref.read(strapPaceProvider);
 
@@ -39,6 +41,12 @@ class StrapStore extends PersonalStore {
 
   /// null when none is paired.
   PairedStrap? strap;
+
+  /// The moment of the last second there is of it on this phone.
+  DateTime? reaches;
+
+  /// What is missing next to the nights of the last days, by the day, so that there is no night.
+  Map<LocalDate, List<MissingHours>> missing = const {};
 
   /// Whether one is being looked for, and those that were found.
   bool looking = false;
@@ -56,6 +64,9 @@ class StrapStore extends PersonalStore {
 
   bool get hasNews => visiting || trouble != null;
 
+  /// The pulse now, while somebody trains ([follow]). null when there is none, or none any more.
+  late final StrapPulse pulse = StrapPulse(open: _listen, visit: () => _visit, pace: _pace);
+
   Future<void>? _visit;
   StrapTalk? _talk;
   StreamSubscription<FoundStrap>? _look;
@@ -64,9 +75,13 @@ class StrapStore extends PersonalStore {
   Future<void> load() async {
     final can = await _radio.available();
     final paired = await fromPhone(_diary.strap);
+    final last = await fromPhone(_diary.reaches);
+    final holes = await fromPhone(_diary.missing);
     if (isGone) return;
     available = can;
     strap = paired;
+    reaches = last;
+    missing = holes ?? const {};
     changed();
   }
 
@@ -84,6 +99,33 @@ class StrapStore extends PersonalStore {
     } else if (!emptied || visitedAt == null || DateTime.now().difference(visitedAt) >= _oftenEnough) {
       await _go();
     }
+  }
+
+  /// Shows the pulse until [unfollow]. Whatever it needs has to be there already: nobody is asked
+  /// for anything in the middle of a workout.
+  Future<void> follow() async {
+    if (available == null || strap == null) await load();
+    if (!isGone && available == true && strap != null) pulse.start();
+  }
+
+  Future<void> unfollow() => pulse.stop();
+
+  Future<StrapTalk?> _listen() async {
+    try {
+      final address = strap?.address;
+      if (isGone || address == null || !await _radio.allowed()) return null;
+      return await StrapTalk.open(_radio, address, mayPair: false, pace: _pace);
+    } on Object catch (error) {
+      debugPrint('The strap cannot be listened to: $error');
+      return null;
+    }
+  }
+
+  /// Fetches the last minutes of a workout right after it, whenever the strap was visited last.
+  Future<void> afterWorkout() async {
+    await _visit;
+    if (isGone || available != true || strap == null) return;
+    await (_visit ??= _go().whenComplete(() => _visit = null));
   }
 
   /// Android may ask the person two things first: whether the app may use Bluetooth, and whether to switch it on.
@@ -104,13 +146,18 @@ class StrapStore extends PersonalStore {
     trouble = null;
     changed();
     try {
+      final over = meet == null ? await pulse.held : null;
       await visitStrap(
         _radio,
         _diary,
         meet: meet,
         pace: _pace,
         until: () => isGone,
-        onOpen: (talk) => _talk = talk,
+        over: over,
+        onOpen: (talk) {
+          _talk = talk;
+          if (over == null) pulse.joined(talk);
+        },
         onNews: _takeIn,
         onKept: (moment) {
           upTo = moment;
@@ -132,11 +179,16 @@ class StrapStore extends PersonalStore {
   /// The strap does not wait for long, so the server hears of it on the side.
   Future<void> _takeIn() async {
     final paired = await fromPhone(_diary.strap);
+    final last = await fromPhone(_diary.reaches);
+    final holes = await fromPhone(_diary.missing);
     if (isGone) return;
     strap = paired;
+    reaches = last;
+    missing = holes ?? const {};
     if (paired != null) pairing = null;
     changed();
     unawaited(_ref.read(nightsProvider).loadAnew());
+    unawaited(_ref.read(signalsProvider).loadAnew());
   }
 
   /// Looks for straps within reach.
@@ -174,6 +226,7 @@ class StrapStore extends PersonalStore {
     stopLooking();
     pairing = found.address;
     changed();
+    await unfollow();
     await _talk?.close();
     await _visit;
     if (isGone) return;
@@ -185,11 +238,13 @@ class StrapStore extends PersonalStore {
   Future<void> leave() async {
     strap = null;
     changed();
+    await unfollow();
     await _talk?.close();
     await _visit;
     await _diary.forget();
     if (isGone) return;
-    strap = trouble = null;
+    strap = trouble = reaches = null;
+    missing = const {};
     changed();
     await _ref.read(nightsProvider).loadAnew();
   }
@@ -203,6 +258,7 @@ class StrapStore extends PersonalStore {
     unawaited(_look?.cancel());
     _lookEnds?.cancel();
     unawaited(_talk?.close());
+    pulse.dispose();
     super.dispose();
   }
 }

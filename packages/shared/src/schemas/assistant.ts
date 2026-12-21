@@ -7,6 +7,7 @@ import { HabitKindSchema, HabitScheduleSchema, habitTargetProblem } from './habi
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { KitchenMeasureSchema, MealSlotSchema, RecipeInputSchema } from './nutrition'
 import { PlannerItemInputSchema } from './planner'
+import { ExerciseInputSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
 
 // ---- settings ---------------------------------------------------------------------------------
 
@@ -90,16 +91,47 @@ export const ProposedShoppingItemSchema = z
   .meta({ id: 'ProposedShoppingItem' })
 export type ProposedShoppingItem = z.infer<typeof ProposedShoppingItemSchema>
 
-/** A recipe to keep as one's own, with what the card shows of it: worked out by the app, not by the model. */
+/** An exercise of a proposed plan. The app fills in the name and how it is tracked, for the card. */
+export const ProposedProgramExerciseSchema = z
+  .object({
+    exerciseId: IdSchema,
+    name: z.string(),
+    tracking: TrackingSchema,
+    supersetGroup: ProgramExerciseSchema.shape.supersetGroup,
+    note: ProgramExerciseSchema.shape.note,
+    ...PrescriptionSchema.shape
+  })
+  .refine((exercise) => exercise.repMin <= exercise.repMax, { path: ['repMax'], message: 'The top of the rep range is below its bottom' })
+  .meta({ id: 'ProposedProgramExercise' })
+export type ProposedProgramExercise = z.infer<typeof ProposedProgramExerciseSchema>
+
+/** A training plan as the assistant proposes it. Its days and exercises get their ids when it is accepted. */
+export const ProposedProgramSchema = z
+  .object({
+    name: ProgramInputSchema.shape.name,
+    note: ProgramInputSchema.shape.note,
+    days: z
+      .array(z.object({ name: ProgramDaySchema.shape.name, weekdays: ProgramDaySchema.shape.weekdays, exercises: z.array(ProposedProgramExerciseSchema).min(1).max(30) }).meta({ id: 'ProposedProgramDay' }))
+      .min(1)
+      .max(10)
+  })
+  .meta({ id: 'ProposedProgram' })
+export type ProposedProgram = z.infer<typeof ProposedProgramSchema>
+
+/** A recipe as the assistant proposes it, made of foods of the app. */
 export const ProposedRecipeSchema = z
   .object({
-    recipe: RecipeInputSchema,
-    /** The names of the ingredients, in their order. */
-    names: z.array(z.string()),
-    /** One portion. */
-    perServing: z.object({ kcal: amount(20_000), proteinG: amount(2000), fatG: amount(2000), carbsG: amount(2000) })
+    name: RecipeInputSchema.shape.name,
+    ingredients: z
+      .array(z.object({ foodId: IdSchema, name: z.string(), grams: RecipeInputSchema.shape.ingredients.element.shape.grams, measure: orNull(KitchenMeasureSchema) }).meta({ id: 'ProposedIngredient' }))
+      .min(1)
+      .max(60),
+    steps: RecipeInputSchema.shape.steps,
+    minutes: RecipeInputSchema.shape.minutes,
+    servings: RecipeInputSchema.shape.servings,
+    /** One portion, worked out by the app from the ingredients. */
+    portion: z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() }).meta({ id: 'ProposedPortion' })
   })
-  .refine(({ recipe, names }) => recipe.ingredients.length === names.length, { path: ['names'], message: 'A name for every ingredient' })
   .meta({ id: 'ProposedRecipe' })
 export type ProposedRecipe = z.infer<typeof ProposedRecipeSchema>
 
@@ -110,6 +142,8 @@ export const AssistantProposalSchema = z
     z.object({ kind: z.literal('habit'), habit: ProposedHabitSchema }),
     z.object({ kind: z.literal('meal'), date: LocalDateSchema, meal: MealSlotSchema, foods: z.array(ProposedFoodSchema).min(1).max(20) }),
     z.object({ kind: z.literal('shopping'), items: z.array(ProposedShoppingItemSchema).min(1).max(30) }),
+    z.object({ kind: z.literal('exercise'), exercise: ExerciseInputSchema }),
+    z.object({ kind: z.literal('program'), program: ProposedProgramSchema }),
     z.object({ kind: z.literal('recipe'), recipe: ProposedRecipeSchema })
   ])
   .meta({ id: 'AssistantProposal' })

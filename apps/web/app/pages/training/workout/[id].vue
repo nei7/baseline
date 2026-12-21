@@ -277,6 +277,10 @@ const recordText = (record: WorkoutRecord) =>
       />
 
       <div class="grid gap-4">
+        <WorkoutHeartCard
+          v-if="!inProgress"
+          :workout="workout"
+        />
         <WorkoutExerciseCard
           v-for="(entry, index) in workout.exercises"
           :key="entry.id"

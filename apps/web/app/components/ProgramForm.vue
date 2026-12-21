@@ -68,14 +68,7 @@ function toggleWeekday(day: ProgramDay, weekday: number) {
 
 const exerciseOf = (planned: ProgramExercise): Exercise | undefined => store.exerciseById.get(planned.exerciseId)
 const timed = (planned: ProgramExercise) => exerciseOf(planned)?.tracking === 'duration'
-
-function describe(planned: ProgramExercise): string {
-  const range = planned.repMin === planned.repMax ? String(planned.repMin) : `${planned.repMin}–${planned.repMax}`
-  const parts = [`${planned.sets} × ${range}${timed(planned) ? ' s' : ''}`]
-  if (planned.restSec) parts.push(t('training.programForm.restShort', { time: formatClock(planned.restSec) }))
-  if (!timed(planned) && planned.progression.type !== 'none' && planned.progression.incrementKg > 0) parts.push(`+${formatDecimal(planned.progression.incrementKg)} kg`)
-  return parts.join(' · ')
-}
+const describe = (planned: ProgramExercise) => prescriptionText(planned, exerciseOf(planned)?.tracking, t)
 
 function move<T>(list: T[], index: number, by: number) {
   const target = index + by

@@ -45,8 +45,9 @@ class StrapProblem implements Exception {
 /// A strap within reach, or one this phone is already paired with.
 typedef FoundStrap = ({String address, String name});
 
-/// The characteristics the strap speaks on.
-enum StrapVoice { replies, data, events }
+/// The characteristics the strap speaks on. The last one is the pulse at this moment, which any strap
+/// for the heart tells the same way (Heart Rate Measurement of the Bluetooth SIG).
+enum StrapVoice { replies, data, events, heart }
 
 /// What it says about itself to anybody.
 enum StrapFact { serial, firmware, battery }

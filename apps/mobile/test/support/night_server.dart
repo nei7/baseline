@@ -12,9 +12,36 @@ class NightServer {
   final Map<String, Map<LocalDate, Json>> nights = {};
   final Map<String, String> _names = {};
 
+  /// What a tracker is joined to.
+  final Map<String, String> joined = {};
+
+  /// The main tracker first, and each followed by those joined to it.
+  List<String> get _order => [
+    for (final id in nights.keys)
+      if (!joined.containsKey(id)) ...[
+        id,
+        for (final other in nights.keys)
+          if (joined[other] == id) other,
+      ],
+  ];
+
   /// What the phone sent, each time.
   final List<NightsInput> got = [];
   final List<Json> checkins = [];
+
+  /// Steps and the pulse it was sent, each time, the workouts it knows, and the pulse of those.
+  final List<StepsInput> steps = [];
+  final List<HeartInput> hearts = [];
+  final List<WorkoutSummary> workouts = [];
+  final List<(String, WorkoutHeartInput)> workoutHearts = [];
+
+  /// What it answers about steps, the pulse of days, and trackers that measure those and no nights.
+  List<StepDay> counted = const [];
+  final Map<LocalDate, HeartDay> pulse = {};
+  List<Tracker> others = const [];
+
+  /// Which tracker was chosen for what.
+  final List<(String, String)> chosen = [];
 
   /// A tracker whose nights it does not take.
   String? refuses;
@@ -45,16 +72,20 @@ class NightServer {
 
   Json get _trackers => {
     'items': [
-      for (final (index, MapEntry(key: id, value: kept)) in nights.entries.indexed)
+      for (final (index, id) in _order.indexed)
         Tracker(
           id: id,
           name: _names[id] ?? id,
           hasKey: !id.contains('.'),
-          nights: kept.length,
-          lastNight: kept.keys.lastOrNull,
+          nights: nights[id]!.length,
+          lastNight: nights[id]!.keys.lastOrNull,
           syncedAt: at,
           main: index == 0,
+          measures: [if (nights[id]!.isNotEmpty) Signal.sleep],
+          mainFor: [if (index == 0) Signal.sleep],
+          joinedTo: joined[id],
         ).toJson(),
+      for (final tracker in others) tracker.toJson(),
     ],
   };
 
@@ -62,8 +93,8 @@ class NightServer {
     'GET /api/v1/nights': (http.Request request) {
       final {'from': from, 'to': to} = request.url.queryParameters;
       final counted = <LocalDate, Json>{};
-      for (final kept in nights.values) {
-        for (final MapEntry(key: date, value: night) in kept.entries) {
+      for (final id in _order) {
+        for (final MapEntry(key: date, value: night) in nights[id]!.entries) {
           if (date >= from && date <= to) counted.putIfAbsent(date, () => night);
         }
       }
@@ -74,13 +105,22 @@ class NightServer {
     'PUT /api/v1/nights': _take,
     'GET /api/v1/trackers': (http.Request _) => _trackers,
     'PUT /api/v1/trackers/main': (http.Request request) {
-      final id = (jsonDecode(request.body) as Json)['id']! as String;
+      final {'id': id as String, 'signal': signal as String} = jsonDecode(request.body) as Json;
+      chosen.add((id, signal));
+      if (signal != 'sleep') return _trackers;
       final rest = {...nights}..remove(id);
       final main = nights[id]!;
       nights
         ..clear()
         ..[id] = main
         ..addAll(rest);
+      return _trackers;
+    },
+    // Only what something is joined to has a longer path.
+    'PUT /api/v1/trackers/*': (http.Request request) {
+      final id = request.url.pathSegments[request.url.pathSegments.length - 2];
+      final to = (jsonDecode(request.body) as Json)['to'] as String?;
+      to == null ? joined.remove(id) : joined[id] = to;
       return _trackers;
     },
     'DELETE /api/v1/trackers/*': (http.Request request) {
@@ -104,6 +144,29 @@ class NightServer {
     'PUT /api/v1/checkins/*': (http.Request request) {
       checkins.add(jsonDecode(request.body) as Json);
       return <String, Object?>{};
+    },
+    'PUT /api/v1/steps': (http.Request request) {
+      steps.add(StepsInput.fromJson(jsonDecode(request.body) as Json));
+      return {'saved': steps.last.days.length};
+    },
+    'GET /api/v1/steps': (http.Request _) => StepList(items: counted).toJson(),
+    'PUT /api/v1/heart': (http.Request request) {
+      hearts.add(HeartInput.fromJson(jsonDecode(request.body) as Json));
+      return {'saved': hearts.last.days.length};
+    },
+    'GET /api/v1/heart/*': (http.Request request) {
+      final date = request.url.pathSegments.last;
+      const none = <int?>[];
+      return (pulse[date] ?? HeartDay(date: date, beats: none, trackers: const [], average: null, highest: null, usual: null, usualDays: 0, aroused: const []))
+          .toJson();
+    },
+    'GET /api/v1/workouts': (http.Request request) {
+      final {'from': from, 'to': to} = request.url.queryParameters;
+      return WorkoutList(items: [...workouts.where((workout) => workout.date >= from && workout.date <= to)]).toJson();
+    },
+    'PUT /api/v1/workouts/*': (http.Request request) {
+      workoutHearts.add((request.url.pathSegments[3], WorkoutHeartInput.fromJson(jsonDecode(request.body) as Json)));
+      return const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: []).toJson();
     },
     'GET /api/v1/journal': {'items': <Object>[]},
     'GET /api/v1/checkins': {'items': <Object>[]},

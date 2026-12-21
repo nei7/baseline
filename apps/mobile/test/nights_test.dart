@@ -495,7 +495,7 @@ void main() {
       test('all go to the server, and the person says which counts', () async {
         expect(store().trackers.map((tracker) => (tracker.name, tracker.main, tracker.nights)), [('Edge', true, 3), ('Zegarek', false, 2)]);
         expect(store().nights.map((night) => night.tracker), [_edge, _edge, _edge]);
-        await store().choose(store().trackers.last);
+        await store().choose(store().trackers.last, Signal.sleep);
         expect(store().trackers.map((tracker) => tracker.name), ['Zegarek', 'Edge']);
         expect(store().nights.map((night) => night.tracker), [_edge, _watch, _watch]);
 
@@ -709,6 +709,12 @@ void main() {
       expect([for (final line in chart().series) (line.label, line.dashed)], [(_edge, false), (whoopExport, true)]);
       expect(find.text('${t('nights.weekly')} ${t('nights.severalLines')}'), findsOneWidget);
 
+      // Joined to the strap, the copy goes on in the same line, and a night still says what measured it.
+      server.joined[whoopExport] = _edge;
+      await begin(tester, phone.container.read(nightsProvider).load);
+      expect(chart().series.single.dashed, isFalse);
+      expect(find.text('${t('nights.weekly')} ${t('nights.joinedLine')}'), findsOneWidget);
+
       // To a day, by the calendar. The day without a night is in the middle of a hole, and the 100th is nearer.
       final day = addDays(today, -80);
       tester.widget<DateBox>(find.byType(DateBox)).onChanged(day);
@@ -746,6 +752,35 @@ void main() {
       expect(find.text(capitalised(weekdayDayMonth(last, today: today))), findsOneWidget);
       expect(weekdayDayMonth(last, today: today), endsWith(' ${last.substring(0, 4)}'));
       expect(phone.container.read(nightsProvider).nights, hasLength(61));
+      await close(tester, phone);
+    });
+
+    testWidgets('a few recent nights do not pass for all there is', (tester) async {
+      final server = NightServer();
+      final phone = await openAt(tester, '/mind', server.answers);
+      final today = phone.container.read(sessionProvider).today();
+      NightsStore store() => phone.container.read(nightsProvider);
+      server.nights[_edge] = {
+        for (final ago in [43, 42]) addDays(today, -ago): _stored(addDays(today, -ago), asleepMin: 431),
+      };
+      // Two nights are all there is: there is nowhere further to look.
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      expect((store().period, store().nights.length), (NightPeriod.months, 2));
+      phone.container.read(routerProvider).go('/mind');
+      await settle(tester);
+
+      server.nights[whoopExport] = {
+        for (var ago = 300; ago >= 150; ago--) addDays(today, -ago): _stored(addDays(today, -ago), asleepMin: 420, tracker: whoopExport),
+      };
+      phone.container.read(routerProvider).go('/mind/sleep');
+      await settle(tester);
+      expect((store().period, store().nights.length), (NightPeriod.year, 153));
+
+      // What the person chooses stays, also when the nights are asked for again.
+      await tap(tester, find.descendant(of: find.byType(Segments<NightPeriod>), matching: find.text(t('nights.periods.months'))));
+      await begin(tester, store().load);
+      expect((store().period, store().nights.length), (NightPeriod.months, 2));
       await close(tester, phone);
     });
 
@@ -791,14 +826,16 @@ void main() {
       final card = find.byType(NightsCard);
       Finder inCard(Finder what) => find.descendant(of: card, matching: what);
       Finder btn(String key) => inCard(find.widgetWithText(Btn, t(key)));
-      bool on() => tester.widget<Switch>(inCard(find.byType(Switch))).value;
+      // The first of the three, before those for steps and the pulse.
+      final sleep = inCard(find.byType(Switch)).first;
+      bool on() => tester.widget<Switch>(sleep).value;
       expect(inCard(find.text(t('health.howTo'))), findsOneWidget);
       // Even a tall phone does not hold all the settings.
       await tester.ensureVisible(card);
       await settle(tester);
 
       phone.health.agrees = false;
-      await tap(tester, inCard(find.byType(Switch)));
+      await tap(tester, sleep);
       expect((on(), phone.health.asked), (false, 1));
       expect(find.text(t('health.denied')), findsOneWidget);
       await tap(tester, find.text(t('health.settings')));
@@ -808,7 +845,7 @@ void main() {
       phone.health
         ..agrees = true
         ..agreesWhileClosed = false;
-      await tap(tester, inCard(find.byType(Switch)));
+      await tap(tester, sleep);
       expect(on(), isTrue);
       expect(inCard(find.text(t('health.none', {'n': 30}))), findsOneWidget);
       expect(inCard(find.text(t('health.closed.off'))), findsOneWidget);
@@ -834,7 +871,7 @@ void main() {
       await tap(tester, btn('common.retry'));
       expect(inCard(find.byType(Notice)), findsNothing);
 
-      await tap(tester, inCard(find.byType(Switch)));
+      await tap(tester, sleep);
       expect((on(), phone.health.hourly), (false, false));
       await close(tester, phone);
     });
@@ -858,13 +895,24 @@ void main() {
       await tester.ensureVisible(card);
       await settle(tester);
       // The order on the screen is that of the server.
-      double top(String name) => tester.getTopLeft(inCard(find.text(name))).dy;
-      expect(top(_edge), lessThan(top('Zegarek')));
+      expect(tester.getTopLeft(inCard(find.text(_edge)).first).dy, lessThan(tester.getTopLeft(inCard(find.text('Zegarek')).first).dy));
       expect(inCard(find.text(t('trackers.main'))), findsOneWidget);
-      expect(inCard(find.text(t('trackers.several'))), findsOneWidget);
+      expect(inCard(find.textContaining(t('trackers.several'))), findsOneWidget);
 
-      await tap(tester, inCard(find.text(t('trackers.choose'))));
-      expect(top('Zegarek'), lessThan(top(_edge)));
+      // Joined, the two are one, so there is nothing to choose between. Each can still go by itself.
+      await tap(tester, inCard(find.text(t('trackers.join', {'name': _edge}))));
+      expect(server.joined, {_watch: _edge});
+      expect(inCard(find.byType(Choice<String>)), findsNothing);
+      await tap(tester, inCard(find.text(t('trackers.part'))));
+      expect(server.joined, isEmpty);
+
+      await tap(tester, inCard(find.byType(Choice<String>)));
+      await tap(tester, find.text('Zegarek').last);
+      expect(server.chosen, [(_watch, 'sleep')]);
+      expect(
+        tester.getTopLeft(find.byTooltip(t('trackers.remove.open', {'name': 'Zegarek'}))).dy,
+        lessThan(tester.getTopLeft(find.byTooltip(t('trackers.remove.open', {'name': _edge}))).dy),
+      );
       expect(phone.container.read(nightsProvider).nightOf(today)!.tracker, _watch);
 
       // Read on this phone, it has to be left out here as well.

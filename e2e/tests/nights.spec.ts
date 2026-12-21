@@ -2,7 +2,7 @@
  * Nights measured by straps and watches. The phone of the person reads and sends those of an app
  * (apps/mobile), and any other program sends them with a key; here both are done the same way, and
  * then looked at in the browser. Runs after first-day.spec.ts, as the person who was invited there:
- * nothing else of the suite belongs to her.
+ * nothing else of the suite but signals.spec.ts belongs to them.
  */
 import { readFile } from 'node:fs/promises'
 import { deflateRawSync } from 'node:zlib'
@@ -106,7 +106,7 @@ test('anything else sends its nights with a key, and the person says which track
   await expect(card.getByText('OpenStrap Edge')).toBeVisible()
   await expect(card.getByText(/^13 nocy · ostatnio dziś o \d\d:\d\d$/)).toBeVisible()
   // There is nothing to choose from yet.
-  await expect(card.getByText('Główne', { exact: true })).toBeHidden()
+  await expect(card.getByRole('combobox')).toBeHidden()
 
   await card.getByRole('button', { name: 'Podłącz' }).click()
   const dialog = page.getByRole('dialog')
@@ -132,10 +132,12 @@ test('anything else sends its nights with a key, and the person says which track
   await expect(page.getByRole('heading', { name: 'Ostatnia noc: 7 h 11 min' })).toBeVisible()
   await page.goto('/settings')
   await expect(card.getByText(/^2 noce · ostatnio dziś o/)).toBeVisible()
-  await expect(card.getByText('Główne', { exact: true })).toBeVisible()
+  const main = card.getByRole('combobox', { name: 'Sen' })
+  await expect(main).toHaveText('OpenStrap Edge')
   await page.screenshot({ path: 'test-results/screens/trackers.png', fullPage: true })
-  await card.getByRole('button', { name: 'Ustaw jako główne: Zegarek' }).click()
-  await expect(card.getByRole('button', { name: 'Ustaw jako główne: OpenStrap Edge' })).toBeVisible()
+  await main.click()
+  await page.getByRole('option', { name: 'Zegarek' }).click()
+  await expect(main).toHaveText('Zegarek')
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Ostatnia noc: 6 h 42 min' })).toBeVisible()
 
@@ -208,7 +210,7 @@ function copyFromWhoop(): Buffer {
 }
 
 test('nights come in from a copy WHOOP made, and go out as a table', async ({ page }) => {
-  await logIn(page)
+  const today = await logIn(page)
   await page.goto('/settings')
   const card = page.getByRole('region', { name: 'Opaski i zegarki' })
   const part = page.getByRole('region', { name: 'Noce z kopii danych WHOOP' })
@@ -246,6 +248,20 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await expect(night.getByText('22:48 – 07:12 · WHOOP (z pliku)')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/sleep-all.png', fullPage: true })
 
+  // Joined, the two have one line, and every night still says what measured it.
+  await page.goto('/settings')
+  await card.getByRole('button', { name: 'Połącz WHOOP (z pliku) z: OpenStrap Edge' }).click()
+  await expect(card.getByRole('button', { name: 'Rozłącz: WHOOP (z pliku)' })).toBeVisible()
+  await expect(card.getByRole('combobox')).toBeHidden()
+  await page.screenshot({ path: 'test-results/screens/trackers-joined.png', fullPage: true })
+  await page.goto('/mind/sleep')
+  await many.getByRole('tab', { name: 'Wszystkie' }).click()
+  await expect(many.getByText(/Połączone urządzenia mają wspólną linię/)).toBeVisible()
+  await expect(many.getByText('WHOOP (z pliku)')).toBeHidden()
+  await page.screenshot({ path: 'test-results/screens/sleep-joined.png', fullPage: true })
+  await night.getByLabel('Przejdź do dnia').fill('2024-07-18')
+  await expect(night.getByText('22:48 – 07:12 · WHOOP (z pliku)')).toBeVisible()
+
   const saved = page.waitForEvent('download')
   await many.getByRole('link', { name: 'Pobierz wszystkie noce (CSV)' }).click()
   const download = await saved
@@ -260,6 +276,7 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await dialog.getByRole('button', { name: 'Wczytaj noce' }).click()
   await expect(dialog).toBeHidden()
   await expect(card.getByText(/^400 nocy ·/)).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Rozłącz: WHOOP (z pliku)' })).toBeVisible()
 
   // Without the strap nothing is recent, so the last nights there are stand in.
   const removal = page.getByRole('dialog', { name: /^Usunąć/ })
@@ -270,6 +287,16 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await expect(night.getByRole('heading', { name: 'sobota, 5 lipca 2025' })).toBeVisible()
   await expect(many.getByRole('tab', { name: '2 miesiące' })).toHaveAttribute('aria-selected', 'true')
   await page.screenshot({ path: 'test-results/screens/sleep-copy.png', fullPage: true })
+
+  // A strap put on again has two nights, which alone would pass for all there is. So the page opens on more.
+  await sendNights(page, [1, 0].map(ago => nightOf(before(today, ago), { asleepMin: 420 })))
+  await page.reload()
+  await expect(many.getByRole('tab', { name: 'Wszystkie' })).toHaveAttribute('aria-selected', 'true')
+  await expect(many.getByText('Każdy punkt to średnia z jednego tygodnia.')).toBeVisible()
+  // What the person chooses stays.
+  await many.getByRole('tab', { name: '2 miesiące' }).click()
+  await expect(many.getByText('Każdy punkt to średnia z jednego tygodnia.')).toBeHidden()
+  await expect(many.getByRole('tab', { name: '2 miesiące' })).toHaveAttribute('aria-selected', 'true')
 
   await page.goto('/settings')
   await card.getByRole('button', { name: 'Usuń: WHOOP (z pliku)' }).click()

@@ -1,11 +1,14 @@
 // The strap read over Bluetooth: its language, the talk with it, and the nights made of its seconds.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/strap.dart';
 import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/sleep_stages.dart';
 import 'package:baseline/domain/strap_frames.dart';
 import 'package:baseline/domain/strap_sleep.dart';
 import 'package:baseline/features/nights/strap_diary.dart';
@@ -13,6 +16,7 @@ import 'package:baseline/features/nights/strap_talk.dart';
 import 'package:baseline/features/nights/strap_visit.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
 
 import 'support/app.dart';
@@ -49,7 +53,7 @@ void main() {
 
     test('knows no order that would harm the strap', () {
       // Erase, restart, change the software, switch off: these and others do exist.
-      expect(StrapOrder.values.map((order) => order.number), unorderedEquals([145, 11, 10, 34, 22, 23]));
+      expect(StrapOrder.values.map((order) => order.number), unorderedEquals([145, 11, 10, 34, 22, 23, 3]));
     });
 
     test('frames come together from pieces of any size, also around rubbish', () {
@@ -106,6 +110,34 @@ void main() {
       }
       frame.setUint8(23, 5);
       expect(read().beats, isEmpty);
+
+      expect((read().steps, read().gait), (0, Gait.unknown));
+      for (final (kind, gait) in [(1, Gait.walk), (2, Gait.run), (0, Gait.unknown), (7, Gait.unknown), (255, Gait.unknown)]) {
+        frame
+          ..setUint16(57, 65534, Endian.little)
+          ..setUint8(63, kind);
+        expect((read().steps, read().gait), (65534, gait));
+      }
+      // A shorter record ends before the steps, and is as good without them.
+      final short = StrapMessage.read(Uint8List.sublistView(frame, 8, 8 + 49))! as StrapSecond;
+      expect((short.at, short.steps, short.gait), (1765000000, null, Gait.unknown));
+    });
+
+    test('the pulse of this moment is read the way every strap for the heart tells it', () {
+      int? read(List<int> bytes) => pulseIn(Uint8List.fromList(bytes));
+      expect(read([0x00, 72]), 72);
+      // With the times between beats after it, and with two bytes for the pulse.
+      expect((read([0x16, 141, 0xa8, 0x01]), read([0x01, 0x8d, 0x00])), (141, 141));
+      // Not on the skin, though it still tells a number.
+      expect(read([0x04, 72]), isNull);
+      expect([
+        read([]),
+        read([0x00]),
+        read([0x01, 72]),
+        read([0x00, 0]),
+        read([0x00, 240]),
+        read([0x01, 0x48, 0x01]),
+      ], everyElement(isNull));
     });
 
     test('other records are no loss, and unknown ones are told apart', () {
@@ -116,6 +148,24 @@ void main() {
       // Shorter than it has to be, it is not what it says it is.
       expect(StrapMessage.read(Uint8List.fromList([47, 18, 0, 0, 0])), isA<UnknownRecord>());
       expect(read(52, 0), isNull);
+    });
+
+    test('what happened to the strap is told apart from what does not matter here', () {
+      // By the places in the whole frame, the way the open projects describe it.
+      StrapMessage? read(int number, {int length = 20}) {
+        final frame = ByteData(32)
+          ..setUint8(8, 48)
+          ..setUint8(9, 0xfc)
+          ..setUint16(10, number, Endian.little)
+          ..setUint32(12, 1765000000, Endian.little);
+        return StrapMessage.read(Uint8List.sublistView(frame, 8, 8 + length));
+      }
+
+      for (final (number, event) in [(7, StrapEvent.charging), (10, StrapEvent.unworn)]) {
+        expect(read(number), isA<StrapNote>().having((note) => (note.at, note.event), 'when and what', (1765000000, event)));
+      }
+      // The state of the battery, back on the wrist, a double tap, and one cut short: still parts of a burst.
+      expect([read(3), read(9), read(14), read(10, length: 6)], everyElement(isA<OtherPart>()));
     });
 
     test('what waits is counted around the end of the memory', () {
@@ -140,13 +190,18 @@ void main() {
     final night = DateTime.utc(2026, 12, 18, 1);
     late FakeStrap strap;
     late List<StrapSecond> kept;
+    late List<StrapNote> noted;
     setUp(() {
       strap = FakeStrap(seconds: wrist(night, night.add(const Duration(minutes: 12)), asleep: const []));
       kept = [];
+      noted = [];
     });
 
     Future<StrapTalk> open({bool mayPair = true}) => StrapTalk.open(strap, strap.address, mayPair: mayPair, pace: quick);
-    Future<bool> fetch(StrapTalk talk, {bool Function() until = _never}) => talk.fetch((seconds) async => kept.addAll(seconds), until: until);
+    Future<bool> fetch(StrapTalk talk, {bool Function() until = _never}) => talk.fetch((seconds, notes) async {
+      kept.addAll(seconds);
+      noted.addAll(notes);
+    }, until: until);
     Matcher trouble(StrapTrouble trouble) => throwsA(isA<StrapProblem>().having((problem) => problem.trouble, 'trouble', trouble));
     List<int> moments(Iterable<StrapSecond> seconds) => [for (final second in seconds) second.at];
 
@@ -172,7 +227,7 @@ void main() {
       final talk = await open();
       var bursts = 0;
       await expectLater(
-        talk.fetch((seconds) async {
+        talk.fetch((seconds, _) async {
           // Nothing of what is being stored is gone yet.
           expect(moments(strap.memory.take(seconds.length)), moments(seconds));
           if (++bursts == 3) throw Exception('the disk is full');
@@ -182,6 +237,18 @@ void main() {
       );
       expect((kept.length, strap.memory.length), (100, 720 - 100));
       expect(strap.log.where((line) => line.startsWith('forget')), hasLength(2));
+    });
+
+    test('what happened to the strap comes along, once, and is a part of its burst', () async {
+      final second = strap.memory.elementAt(120).at;
+      strap
+        ..notes = [StrapNote(second, StrapEvent.unworn), StrapNote(second + 3, StrapEvent.charging), StrapNote(second + 9000, StrapEvent.unworn)]
+        ..loses = (burst, attempt) => burst == 2 && attempt == 0 ? 7 : null;
+      expect(await open().then(fetch), isTrue);
+      expect(strap.log.where((line) => line == 'again'), hasLength(1));
+      expect(kept, hasLength(720));
+      expect([for (final note in noted) (note.at - second, note.event)], [(0, StrapEvent.unworn), (3, StrapEvent.charging), (9000, StrapEvent.unworn)]);
+      expect(strap.notes, isEmpty);
     });
 
     test('a burst that lost something on the way is asked for again', () async {
@@ -264,6 +331,48 @@ void main() {
       expect(kept, hasLength(720));
     });
 
+    test('the pulse is heard while the history is fetched, once it is asked for', () async {
+      final talk = await open();
+      final pulses = <int?>[];
+      final ended = talk.pulses.listen(pulses.add).asFuture<void>();
+      strap.link!.beat(70);
+      await pumpEventQueue();
+      expect(pulses, isEmpty, reason: 'nobody has asked to hear it yet');
+      await talk.listenToHeart();
+      strap.link!.beat(70);
+      await pumpEventQueue();
+      expect(pulses, isEmpty, reason: 'a real strap is silent until it is asked to tell it');
+      await talk.tellPulse(on: true);
+      await pumpEventQueue();
+      strap.link!.beat(71);
+      final all = moments(strap.memory);
+      final fetched = talk.fetch((seconds, _) async {
+        strap.link!.beat(90);
+        kept.addAll(seconds);
+      }, until: _never);
+      expect(await fetched, isTrue);
+      strap.link!.beat(72, flags: 0x04);
+      await pumpEventQueue();
+      expect((pulses.first, pulses.where((pulse) => pulse == 90).length, pulses.last), (71, 15, null));
+      expect(moments(kept), all);
+      expect(strap.orders.toSet(), {3, 34, 22, 23});
+      await talk.close();
+      await ended;
+    });
+
+    test('what is asked for at the same moment goes to the strap one after another', () async {
+      final talk = await open();
+      final fetched = talk.fetch((seconds, _) async {
+        unawaited(talk.tellPulse(on: kept.length.isEven));
+        kept.addAll(seconds);
+      }, until: _never);
+      unawaited(talk.listenToHeart());
+      await talk.tellPulse(on: true);
+      expect((await talk.facts()).serial, strap.serial);
+      expect(await fetched, isTrue);
+      expect(kept, hasLength(720));
+    });
+
     test('when time runs out, the rest waits in the strap', () async {
       final talk = await open();
       expect(await fetch(talk, until: () => kept.length >= 200), isFalse);
@@ -317,6 +426,16 @@ void main() {
     final evening = addDays(day, -1);
     final (asleep, awake) = (at('23:12', evening), at('06:48'));
     Iterable<Uint8List> pack(List<StrapSecond> seconds) => [packSeconds(seconds)];
+    List<StrapSecond> without(List<StrapSecond> seconds, DateTime from, DateTime to) => [
+      for (final second in seconds)
+        if (second.at < from.millisecondsSinceEpoch ~/ 1000 || second.at >= to.millisecondsSinceEpoch ~/ 1000) second,
+    ];
+    SeenNight seen(List<StrapSecond> seconds, {DateTime? told}) => strapNight(pack(seconds), day: day, zone: warsaw, told: told);
+    void expectMissing(SeenNight seen, List<(DateTime, DateTime)> holes) {
+      String written(List<(DateTime, DateTime)> holes) => [for (final (from, to) in holes) '$from – $to'].join(', ');
+      expect((seen.night, written(seen.holes)), (null, written(holes)));
+    }
+
     void near(String? moment, DateTime expected, {int minutes = 4}) =>
         expect(DateTime.parse(moment!).difference(expected).inSeconds.abs(), lessThanOrEqualTo(minutes * 60), reason: '$moment is not about $expected');
 
@@ -324,19 +443,30 @@ void main() {
       const second = StrapSecond(at: 1765000000, heart: 57, beats: [1020, 998], down: (-0.5, 0.25, 1));
       final fields = ByteData.sublistView(packSeconds([second, second]));
       expect(fields.lengthInBytes, 2 * secondBytes);
-      expect((fields.getUint32(20), fields.getUint8(24), fields.getUint8(25)), (1765000000, 57, 2));
-      expect([for (var place = 26; place < 40; place += 2) fields.getInt16(place)], [1020, 998, 0, 0, -8192, 4096, 16384]);
+      expect((fields.getUint32(23), fields.getUint8(27), fields.getUint8(28)), (1765000000, 57, 2));
+      expect([for (var place = 29; place < 43; place += 2) fields.getInt16(place)], [1020, 998, 0, 0, -8192, 4096, 16384]);
+      expect((fields.getUint16(43), fields.getUint8(45)), (0, 255), reason: 'it had no counter');
+      final walking = ByteData.sublistView(packSeconds([const StrapSecond(at: 1, heart: 60, down: (0, 0, 1), steps: 65535, gait: Gait.run)]));
+      expect((walking.getUint16(20), walking.getUint8(22)), (65535, 2));
       // Four at most, whatever came, and no number that does not fit.
       const odd = StrapSecond(at: 1, heart: 60, beats: [1, 2, 3, 4, 5], down: (double.nan, 9, -9));
       expect(packSeconds([odd]), hasLength(secondBytes));
     });
 
+    test('is read from seconds kept before the steps were', () {
+      const seconds = [
+        StrapSecond(at: 1765000000, heart: 57, beats: [1020], down: (-0.5, 0.25, 1)),
+        StrapSecond(at: 1765000001, heart: 58, down: (0, 0, 1)),
+      ];
+      final packed = packSeconds(seconds);
+      final old = Uint8List.fromList([...packed.sublist(0, 20), ...packed.sublist(secondBytes, secondBytes + 20)]);
+      expect(secondsOf(old, 20), packed);
+      expect(secondsOf(packed, secondBytes), same(packed));
+    });
+
     test('begins and ends with lying still, and the turns in it are no sleep', () {
-      final night = strapNight(
-        pack(wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)])),
-        day: day,
-        zone: warsaw,
-      )!;
+      final (:night!, :holes) = seen(wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)]));
+      expect(holes, isEmpty);
       expect(night.date, day);
       near(night.startedAt, asleep);
       near(night.endedAt, awake);
@@ -347,19 +477,44 @@ void main() {
       expect(night.restingHr, closeTo(52, 0.3));
     });
 
+    group('with the network', () {
+      final model = StageModel.read(ByteData.sublistView(File('assets/sleep/stages.bin').readAsBytesSync()));
+      NightInput night(StrapSecond Function(StrapSecond second) change) => strapNight(
+        pack([
+          for (final second in wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)])) change(second),
+        ]),
+        day: day,
+        zone: warsaw,
+        model: model,
+      ).night!;
+
+      test('has stages that add up to its sleep, and is otherwise the same', () {
+        final (staged, still) = (night((second) => second), seen(wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)])).night!);
+        final NightInput(:asleepMin, :deepMin, :remMin, :lightMin) = staged;
+        expect(deepMin! + remMin! + lightMin!, asleepMin);
+        expect([deepMin, remMin, lightMin].every((minutes) => minutes >= 0), isTrue);
+        // Between lying down and getting up there are 456 minutes.
+        expect(asleepMin, inInclusiveRange(0, 460));
+        expect(staged.copyWith(asleepMin: still.asleepMin, deepMin: null, remMin: null, lightMin: null).toJson(), still.toJson());
+      });
+
+      test('has none when the pulse was lost for too long, and its sleep is told by lying still', () {
+        final lost = night((second) => second.at % 300 < 120 ? second : StrapSecond(at: second.at, heart: 0, down: second.down));
+        expect((lost.deepMin, lost.remMin, lost.lightMin), (null, null, null));
+        expect(lost.asleepMin, inInclusiveRange(444, 462));
+      });
+    });
+
     test('is the same whatever the order of the seconds, and when some came twice', () {
       final seconds = wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)]);
-      final whole = strapNight(pack(seconds), day: day, zone: warsaw)!;
+      final whole = seen(seconds).night!;
       final parts = [for (var start = 0; start < seconds.length; start += 1000) packSeconds(seconds.sublist(start, min(start + 1200, seconds.length)))];
-      expect(strapNight(parts.reversed, day: day, zone: warsaw)!.toJson(), whole.toJson());
+      expect(strapNight(parts.reversed, day: day, zone: warsaw).night!.toJson(), whole.toJson());
     });
 
     test('goes on after a short break, and not after a long one', () {
-      NightInput? slept(String first, String second) => strapNight(
-        pack(wrist(at('19:00', evening), at('11:00'), asleep: [(asleep, at(first)), (at(second), at('08:00'))])),
-        day: day,
-        zone: warsaw,
-      );
+      NightInput? slept(String first, String second) =>
+          seen(wrist(at('19:00', evening), at('11:00'), asleep: [(asleep, at(first)), (at(second), at('08:00'))])).night;
       final short = slept('03:00', '03:40')!;
       near(short.startedAt, asleep);
       near(short.endedAt, at('08:00'));
@@ -369,56 +524,121 @@ void main() {
     });
 
     test('is not there until it is over', () {
-      NightInput? seenUntil(DateTime end) => strapNight(
-        pack(wrist(at('19:00', evening), end, asleep: [(asleep, awake)])),
-        day: day,
-        zone: warsaw,
-      );
-      expect(seenUntil(at('05:00')), isNull);
-      expect(seenUntil(awake), isNull);
-      near(seenUntil(awake.add(const Duration(minutes: 6)))!.endedAt, awake);
+      SeenNight seenUntil(DateTime end) => seen(wrist(at('19:00', evening), end, asleep: [(asleep, awake)]), told: end);
+      for (final end in [at('05:00'), awake]) {
+        // The strap has told all it has, so nothing is missing either.
+        expectMissing(seenUntil(end), const []);
+      }
+      near(seenUntil(awake.add(const Duration(minutes: 6))).night!.endedAt, awake);
     });
 
     test('is not there when the strap did not see it begin or end', () {
       final seconds = wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)]);
-      Iterable<StrapSecond> without(DateTime from, DateTime to) =>
-          seconds.where((second) => second.at < from.millisecondsSinceEpoch ~/ 1000 || second.at >= to.millisecondsSinceEpoch ~/ 1000);
-      NightInput? night(Iterable<StrapSecond> seconds) => strapNight(pack(seconds.toList()), day: day, zone: warsaw);
       // The rest went to another app, or the battery was empty.
-      expect(night(without(at('19:00', evening), at('02:00'))), isNull);
-      expect(night(without(at('05:00'), at('08:00'))), isNull);
+      expectMissing(seen(without(seconds, at('20:00', evening), at('02:00'))), [(at('20:00', evening), at('02:00'))]);
+      expectMissing(seen(without(seconds, at('05:00'), at('08:00'))), [(at('05:00'), at('08:00'))]);
       // A hole in the middle is another thing: both ends are known.
-      final holed = night(without(at('02:00'), at('02:20')))!;
+      final (night: holed!, :holes) = seen(without(seconds, at('02:00'), at('02:20')));
+      expect(holes, isEmpty);
       near(holed.startedAt, asleep);
       near(holed.endedAt, awake);
       expect(holed.asleepMin, inInclusiveRange(420, 442));
     });
 
+    group('where the record breaks off', () {
+      // They stirred at 6:57, slept on until eleven, and from 7:27 the strap wrote nothing down for four hours.
+      final slept = wrist(at('19:00', evening), at('12:00'), asleep: [(asleep, at('06:57')), (at('07:01'), at('11:00'))]);
+
+      test('a stir shortly before is not taken for the end', () {
+        near(seen(slept).night!.endedAt, at('11:00'));
+        expectMissing(seen(without(slept, at('07:27'), at('11:27'))), [(at('07:27'), at('11:27'))]);
+      });
+
+      test('nor a stir shortly after for the beginning', () {
+        final seconds = wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, at('02:20')), (at('02:24'), awake)]);
+        near(seen(seconds).night!.startedAt, asleep);
+        expectMissing(seen(without(seconds, at('23:40', evening), at('02:00'))), [(at('23:40', evening), at('02:00'))]);
+      });
+
+      test('somebody who was up by then has their night', () {
+        List<StrapSecond> until(String end, {List<(DateTime, DateTime)> still = const []}) =>
+            without(wrist(at('19:00', evening), at('12:00'), asleep: [(asleep, awake), ...still]), at(end), at('11:27'));
+        // Out of bed and moving, with the strap taken off to be charged.
+        near(seen(until('06:55')).night!.endedAt, awake);
+        near(seen(until('07:27')).night!.endedAt, awake);
+        // Sitting still for a while after half an hour on their feet is no sleep.
+        near(seen(until('07:27', still: [(at('07:15'), at('07:27'))])).night!.endedAt, awake);
+      });
+
+      test('a few minutes in the last hour spoil nothing', () {
+        final (:night!, :holes) = seen(without(wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)]), at('06:20'), at('06:26')));
+        near(night.startedAt, asleep);
+        near(night.endedAt, awake);
+        expect(holes, isEmpty);
+      });
+
+      test('sleep on both sides of a longer hole is one night, also after some stirring', () {
+        // They got up for a few minutes just after the strap came back, or just before it went silent.
+        for (final (parts, hole) in [
+          ([(asleep, at('03:00')), (at('03:07'), awake)], (at('01:00'), at('03:00'))),
+          ([(asleep, at('04:00')), (at('04:06'), at('08:30'))], (at('04:06'), at('07:30'))),
+        ]) {
+          final seconds = wrist(at('19:00', evening), at('12:00'), asleep: parts);
+          near(seen(seconds).night!.startedAt, asleep);
+          expectMissing(seen(without(seconds, hole.$1, hole.$2)), [hole]);
+        }
+      });
+
+      test('a hole in the evening, after which they were up for long enough, spoils nothing', () {
+        final seconds = wrist(at('19:00', evening), at('09:00'), asleep: [(at('20:00', evening), at('22:20', evening)), (asleep, awake)]);
+        final (:night!, :holes) = seen(without(seconds, at('21:00', evening), at('22:20', evening)));
+        near(night.startedAt, asleep);
+        near(night.endedAt, awake);
+        expect(holes, isEmpty);
+      });
+
+      test('two naps around a day without the strap do not hide the night', () {
+        final seconds = wrist(at('19:00', evening), at('23:00'), asleep: [(asleep, awake), (at('09:00'), at('10:00')), (at('20:00'), at('21:00'))]);
+        near(seen(without(seconds, at('10:00'), at('20:00'))).night!.endedAt, awake);
+      });
+
+      test('what was slept afterwards does not pass for the night', () {
+        final seconds = wrist(at('19:00', evening), at('12:00'), asleep: [(asleep, at('05:30')), (at('05:45'), at('09:00'))]);
+        expectMissing(seen(without(seconds, at('04:00'), at('05:30'))), [(at('04:00'), at('05:30'))]);
+      });
+
+      test('it is told once the strap has been silent for long enough', () {
+        final silent = without(slept, at('07:27'), at('12:00'));
+        // Not asked since, or only just: the rest may still be in the strap.
+        expectMissing(seen(silent), const []);
+        expectMissing(seen(silent, told: at('07:40')), const []);
+        expectMissing(seen(silent, told: at('10:10')), [(at('07:27'), at('10:10'))]);
+      });
+
+      test('of one that began before noon nothing is known, nor what is missing', () {
+        final seconds = wrist(at('11:00', evening), at('03:00'), asleep: [(at('11:30', evening), at('00:40'))]);
+        expectMissing(seen(seconds), const []);
+      });
+
+      test('a nap that broke off is no night', () {
+        final seconds = wrist(at('10:00'), at('20:00'), asleep: [(at('15:00'), at('16:00'))]);
+        expectMissing(seen(without(seconds, at('15:40'), at('16:40'))), const []);
+      });
+    });
+
     test('a strap on the bedside table sleeps alone', () {
-      final table = [(at('22:00', evening), at('09:00'))];
-      expect(
-        strapNight(
-          pack(wrist(at('19:00', evening), at('10:00'), asleep: const [], off: table)),
-          day: day,
-          zone: warsaw,
-        ),
-        isNull,
-      );
+      expectMissing(seen(wrist(at('19:00', evening), at('10:00'), asleep: const [], off: [(at('22:00', evening), at('09:00'))])), const []);
       // Put away for the first half, it knows only the second, and that it was put on then.
-      final late = strapNight(
-        pack(wrist(at('19:00', evening), at('10:00'), asleep: [(at('01:30'), awake)], off: [(at('22:00', evening), at('01:30'))])),
-        day: day,
-        zone: warsaw,
-      )!;
+      final late = seen(wrist(at('19:00', evening), at('10:00'), asleep: [(at('01:30'), awake)], off: [(at('22:00', evening), at('01:30'))])).night!;
       near(late.startedAt, at('01:30'), minutes: 6);
     });
 
     test('a nap is none, and neither is the evening after', () {
       final seconds = wrist(at('19:00', evening), at('23:59'), asleep: [(asleep, awake), (at('14:00'), at('15:30')), (at('22:00'), at('23:59'))]);
-      near(strapNight(pack(seconds), day: day, zone: warsaw)!.endedAt, awake);
+      near(seen(seconds).night!.endedAt, awake);
       // On a short night it must not be taken for one either.
       final tired = wrist(at('19:00', evening), at('23:59'), asleep: [(at('03:00'), at('06:20')), (at('19:30'), at('23:59'))]);
-      near(strapNight(pack(tired), day: day, zone: warsaw)!.startedAt, at('03:00'));
+      near(seen(tired).night!.startedAt, at('03:00'));
     });
 
     test('the night the clocks change is as long as it was', () {
@@ -426,7 +646,7 @@ void main() {
       const day = '2026-10-25';
       final (from, to) = (momentOf(addDays(day, -1), '23:00', warsaw), momentOf(day, '07:00', warsaw));
       final seconds = wrist(from.subtract(const Duration(hours: 4)), to.add(const Duration(hours: 2)), asleep: [(from, to)]);
-      final night = strapNight(pack(seconds), day: day, zone: warsaw)!;
+      final night = strapNight(pack(seconds), day: day, zone: warsaw).night!;
       expect(to.difference(from).inHours, 9);
       expect(night.asleepMin, inInclusiveRange(525, 542));
     });
@@ -524,6 +744,27 @@ void main() {
       await expectTold([], from: 0, to: 0);
     }, skip: DateTime.now().isBefore(at(0, '00:10')) ? 'the day has only just begun' : false);
 
+    test('seconds kept by an earlier version are still there', () async {
+      final path = '${await databaseFactory.getDatabasesPath()}/earlier.db';
+      final packed = packSeconds([const StrapSecond(at: 1765000000, heart: 57, down: (0, 0, 1))]);
+      final earlier = await databaseFactory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: (db, _) async {
+            await db.execute('create table strap_seconds (first integer not null, last integer not null, packed blob not null)');
+            await db.insert('strap_seconds', {'first': 1765000000, 'last': 1765000000, 'packed': packed.sublist(0, 20)});
+          },
+        ),
+      );
+      await earlier.close();
+      final now = LocalDb(path);
+      addTearDown(now.close);
+      await now.keepSeconds(1765000000, 1765000000, packed, size: secondBytes);
+      final found = await now.seconds(1765000000, 1765000001);
+      expect([for (final (:packed, :size) in found) secondsOf(packed, size)], [packed, packed]);
+    });
+
     test('seconds dated by a clock gone wrong belong to no day', () async {
       await keep([
         const StrapSecond(at: 12, heart: 60, down: (0, 0, 1)),
@@ -607,6 +848,45 @@ void main() {
         await visit(meet: radio.address);
         await expectTold([]);
         expect((await diary.strap())!.serial, '5AG0000002');
+      });
+
+      test('a night the record breaks off in is missing, with the hours and the reason', () async {
+        final (from, to) = (at(1, '05:00'), at(1, '09:00'));
+        int second(DateTime moment) => moment.millisecondsSinceEpoch ~/ 1000;
+        final all = days(2, 1);
+        Future<String> missing() async => [
+          for (final MapEntry(key: day, value: holes) in (await diary.missing()).entries)
+            for (final (:from, :to, :why) in holes) '${diffDays(day, today)}: $from – $to, ${why?.name}',
+        ].join('; ');
+        radio
+          ..memory = all.where((second) => second.at < from.millisecondsSinceEpoch ~/ 1000)
+          ..notes = [StrapNote(second(from) - 40, StrapEvent.unworn), StrapNote(second(from) + 20, StrapEvent.charging)];
+        await visit(meet: radio.address);
+        // The strap has nothing more to say about that day, and the server is told that there is no night.
+        await expectTold([], from: 1, to: 1);
+        expect(await missing(), '1: $from – ${at(0, '00:00')}, charging');
+        // That stays known when it goes out of reach in the middle of the next visit.
+        radio.leavesAfter = 0;
+        await expectLater(visit(), throwsA(isA<StrapProblem>()));
+        expect(await missing(), '1: $from – ${at(0, '00:00')}, charging');
+        radio.leavesAfter = null;
+
+        // On the wrist again, it is known when the hole ended.
+        radio.memory = all.where((second) => second.at >= to.millisecondsSinceEpoch ~/ 1000);
+        await visit();
+        await expectTold([], from: 1, to: 1);
+        expect(await missing(), '1: $from – $to, charging');
+        await diary.forget();
+        expect(await diary.missing(), isEmpty);
+      });
+
+      test('what happened long before the hole is no reason for it', () async {
+        final from = at(1, '05:00').millisecondsSinceEpoch ~/ 1000;
+        radio
+          ..memory = days(2, 1).where((second) => second.at < from || second.at >= from + 2 * 3600)
+          ..notes = [StrapNote(from - 3600, StrapEvent.unworn)];
+        await visit(meet: radio.address);
+        expect((await diary.missing()).values.single.single.why, isNull);
       });
 
       test('it is not tried without the permission', () async {

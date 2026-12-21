@@ -57,7 +57,7 @@
   },
   "strap": {
     "card": "Opaska WHOOP 5.0",
-    "lead": "Baseline łączy się z nią sam, przez Bluetooth. Pobiera tętno i ruch, liczy z nich noc i wysyła ją tylko na Twój serwer.",
+    "lead": "Baseline łączy się z nią sam, przez Bluetooth. Pobiera tętno, ruch i kroki, liczy z nich noc i dzień i wysyła je tylko na Twój serwer. Podczas treningu pokazuje tętno na żywo.",
     "unavailable": "Ten telefon tego nie potrafi. Potrzebny jest Bluetooth i Android 12 lub nowszy.",
     "connect": "Połącz opaskę",
     "before": "Zanim zaczniesz",
@@ -80,18 +80,26 @@
     "battery": "Bateria {n}%",
     "visited": "pobrano {when}",
     "never": "jeszcze nic nie pobrano",
+    "reaches": "Zapis z opaski sięga do: {when}",
     "more": "Reszta danych czeka w opasce. Baseline pobierze ją następnym razem.",
     "first": "Pierwsza noc pojawi się, gdy opaska zapisze ją całą, od zaśnięcia do przebudzenia.",
+    "missing": {
+      "title": "Brakuje części nocy",
+      "silent": "Od {from} do {to} opaska nic nie zapisała. Może tak być, gdy jest zdjęta, ładuje się albo się rozładowała.",
+      "unworn": "Od {from} do {to} opaska nic nie zapisała, bo według niej nie było jej na ręce. Jeśli była, załóż ją trochę ciaśniej.",
+      "charging": "Od {from} do {to} opaska nic nie zapisała, bo się ładowała.",
+      "so": "Nie wiadomo, ile trwał sen, więc tej nocy tu nie ma. Godziny snu możesz wpisać w check-inie."
+    },
     "byItself": "Nowe dane pobierają się same: gdy otworzysz Baseline i mniej więcej co godzinę w tle.",
     "now": "Pobierz teraz",
     "leave": {
       "open": "Odłącz",
       "title": "Odłączyć opaskę?",
-      "body": "Baseline przestanie się z nią łączyć i skasuje to, co ma z niej na telefonie. Noce, które są już na serwerze, zostaną.",
+      "body": "Baseline przestanie się z nią łączyć i skasuje to, co ma z niej na telefonie. To, co jest już na serwerze, zostanie.",
       "submit": "Odłącz",
       "done": "Odłączono"
     },
-    "removeHere": "Znikną też wszystkie noce z tej opaski, a Baseline przestanie się z nią łączyć.",
+    "removeHere": "Znikną też wszystkie dane z tej opaski, a Baseline przestanie się z nią łączyć.",
     "settings": {
       "app": "Ustawienia aplikacji",
       "bluetooth": "Ustawienia Bluetooth"
@@ -136,25 +144,38 @@
     }
   },
   "health": {
-    "card": "Noce z innych opasek",
-    "lead": "Aplikacje opasek i zegarków zapisują sen, tętno spoczynkowe, HRV i oddechy w Health Connect, czyli w jednym miejscu w Androidzie. Baseline może je stamtąd czytać.",
-    "here": "Czytaj na tym telefonie",
-    "privacy": "Baseline niczego tam nie zapisuje. Noce wysyła tylko na Twój serwer, także w tle, jeśli na to pozwolisz.",
+    "card": "Inne opaski, zegarki i telefon",
+    "lead": "Aplikacje opasek i zegarków zapisują sen, kroki i tętno w Health Connect, czyli w jednym miejscu w Androidzie. Telefon zapisuje tam też kroki, które sam policzył. Baseline może je stamtąd czytać.",
+    "here": "Czytaj sen",
+    "privacy": "Baseline niczego tam nie zapisuje. To, co przeczyta, wysyła tylko na Twój serwer, także w tle, jeśli na to pozwolisz.",
     "howTo": "Najpierw włącz zapisywanie do Health Connect w aplikacji opaski lub zegarka. Urządzenie, którego aplikacja tego nie potrafi, podłączysz w przeglądarce: Ustawienia, „Opaski i zegarki”. Tam też wczytasz noce z kopii danych WHOOP.",
     "unavailable": "Ten telefon tego nie potrafi. Potrzebny jest Android 14 lub nowszy.",
     "none": "Nie ma tam jeszcze żadnej nocy z ostatnich {n} dni.",
     "closed": {
-      "on": "Nowe noce pobierają się same, mniej więcej co godzinę, także gdy Baseline jest zamknięty.",
-      "off": "Nowe noce pobierają się tylko, gdy otworzysz Baseline",
-      "never": "Nowe noce pobierają się, gdy otworzysz Baseline. Ten telefon nie pozwala czytać ich w tle.",
+      "on": "Nowe dane pobierają się same, mniej więcej co godzinę, także gdy Baseline jest zamknięty.",
+      "off": "Nowe dane pobierają się tylko, gdy otworzysz Baseline",
+      "never": "Nowe dane pobierają się, gdy otworzysz Baseline. Ten telefon nie pozwala czytać ich w tle.",
       "allow": "Pobieraj też w tle",
-      "denied": "Android nie pozwala czytać nocy w tle"
+      "denied": "Android nie pozwala czytać danych w tle"
     },
-    "removeHere": "Znikną też wszystkie noce z tej aplikacji, a ten telefon przestanie je czytać.",
+    "removeHere": "Znikną też wszystkie dane z tej aplikacji, a ten telefon przestanie je czytać.",
     "denied": "Android nie pozwala czytać snu",
     "deniedBody": "Możesz to zmienić w Health Connect, w uprawnieniach aplikacji Baseline.",
     "settings": "Otwórz",
-    "unreadable": "Nie udało się odczytać nocy z tego telefonu"
+    "unreadable": "Nie udało się odczytać danych z tego telefonu"
+  },
+  "signals": {
+    "phone": "Telefon",
+    "emptyBody": "Połącz opaskę WHOOP 5.0 albo włącz czytanie kroków i tętna. Jedno i drugie jest w ustawieniach.",
+    "readSteps": "Czytaj kroki",
+    "readHeart": "Czytaj tętno",
+    "denied": {
+      "steps": "Android nie pozwala czytać kroków",
+      "heart": "Android nie pozwala czytać tętna"
+    },
+    "workout": {
+      "now": "Tętno teraz"
+    }
   },
   "nights": {
     "emptyBody": "Połącz opaskę WHOOP 5.0 albo włącz czytanie nocy z innych opasek. Jedno i drugie jest w ustawieniach.",
@@ -162,9 +183,9 @@
     "downloaded": "Noce zapisane"
   },
   "trackers": {
-    "unsent": "Nie wszystkie noce dotarły na serwer",
+    "unsent": "Nie wszystkie dane dotarły na serwer",
     "remove": {
-      "leadPhone": "Znikną też wszystkie noce z tego urządzenia. Jeśli czyta je inny telefon, wyśle je ponownie."
+      "leadPhone": "Znikną też wszystkie dane z tego urządzenia. Jeśli czyta je inny telefon, wyśle je ponownie."
     }
   },
   "unsaved": {

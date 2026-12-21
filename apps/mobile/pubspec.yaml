@@ -41,4 +41,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/content/
+    - assets/exercises/
+    - assets/muscles/
     - assets/i18n/
+    - assets/sleep/

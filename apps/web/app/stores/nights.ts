@@ -1,4 +1,4 @@
-import { type Night, type NightInput, type Tracker, type TrackerInput, type TrackerKey, addDays, newId } from '@baseline/shared'
+import { type Night, type NightInput, type Signal, type Tracker, type TrackerInput, type TrackerKey, addDays, newId } from '@baseline/shared'
 
 /** How many days back the nights go. Two months make a chart, and have the usual range of every night in their second half. */
 export const NIGHT_PERIODS = { months: 60, year: 365, all: 36_500 }
@@ -67,8 +67,15 @@ export const useNightsStore = defineStore('nights', () => {
     return made
   }
 
-  async function chooseTracker(id: string): Promise<void> {
-    trackers.value = (await unwrap(api.PUT('/api/v1/trackers/main', { body: { id } }))).items
+  /** Makes a tracker the main one for sleep, steps or the pulse. */
+  async function chooseTracker(id: string, signal: Signal): Promise<void> {
+    trackers.value = (await unwrap(api.PUT('/api/v1/trackers/main', { body: { id, signal } }))).items
+    await load()
+  }
+
+  /** Shows a tracker as one with another, or takes it apart when `to` is null. */
+  async function joinTracker(id: string, to: string | null): Promise<void> {
+    trackers.value = (await unwrap(api.PUT('/api/v1/trackers/{id}/joined', { params: { path: { id } }, body: { to } }))).items
     await load()
   }
 
@@ -90,5 +97,5 @@ export const useNightsStore = defineStore('nights', () => {
     errorKey.value = null
   }
 
-  return { nights, trackers, loaded, errorKey, syncedAt, load, nightOf, trackerOf, addTracker, renewKey, chooseTracker, addNights, removeTracker, reset }
+  return { nights, trackers, loaded, errorKey, syncedAt, load, nightOf, trackerOf, addTracker, renewKey, chooseTracker, joinTracker, addNights, removeTracker, reset }
 })

@@ -1,4 +1,4 @@
-import { type LocalDate, MAX_NIGHTS_AT_ONCE, type Night, type NightInput, type UsualRange, addDays, usualRange } from '@baseline/shared'
+import { type LocalDate, MAX_NIGHTS_AT_ONCE, type Night, type NightInput, type Tracker, type UsualRange, addDays, usualRange } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { formatMinutes } from './plan'
 
@@ -13,9 +13,15 @@ export function nightValue(night: Night, metric: NightMetric): number | null {
   return metric === 'restingHr' ? night.restingHr : night.breathsPerMin
 }
 
-/** What was usual for the person before a night, by one of its numbers and the same tracker. */
-export const usualOf = (nights: readonly Night[], night: Night, metric: NightMetric): UsualRange | null =>
-  usualRange(nights.map(item => ({ date: item.date, tracker: item.tracker, value: nightValue(item, metric) })), night)
+/** The tracker the nights of another are shown under: the one it is joined to, or itself. */
+export const shownUnder = (trackers: readonly Tracker[], id: string): string => trackers.find(tracker => tracker.id === id)?.joinedTo ?? id
+
+/** What was usual for the person before a night, by one of its numbers and the same tracker, with those joined to it. */
+export const usualOf = (nights: readonly Night[], night: Night, metric: NightMetric, trackers: readonly Tracker[]): UsualRange | null =>
+  usualRange(
+    nights.map(item => ({ date: item.date, tracker: shownUnder(trackers, item.tracker), value: nightValue(item, metric) })),
+    { date: night.date, tracker: shownUnder(trackers, night.tracker) }
+  )
 
 export const nightDigits = (metric: NightMetric): number => (metric === 'breaths' ? 1 : 0)
 export const nightUnit = (metric: NightMetric): string => (metric === 'asleep' ? 'h' : metric === 'hrv' ? 'ms' : '/min')

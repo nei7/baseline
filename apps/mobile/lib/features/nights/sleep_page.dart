@@ -23,6 +23,7 @@ import '../../widgets/overlays.dart';
 import 'nights_card.dart';
 import 'nights_store.dart';
 import 'strap_card.dart';
+import 'strap_diary.dart';
 import 'strap_store.dart';
 
 /// Nights measured by a strap or a watch: one night at a time, next to what is usual for the same
@@ -40,6 +41,9 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   LocalDate? _chosen;
   NightMetric _metric = NightMetric.asleep;
   bool _saving = false;
+
+  /// Whether it is settled how far back the nights go: by what there is, or by the person.
+  bool _settled = false;
   late final NightsStore _store;
 
   @override
@@ -49,7 +53,24 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   }
 
   @override
-  Future<void> load() => _store.load();
+  Future<void> load() async {
+    await _store.load();
+    await _widen();
+  }
+
+  /// The last months, unless there is hardly a night in them and there are more from before: a few
+  /// alone would pass for all there is. Then as far back as it takes, until the person chooses.
+  Future<void> _widen() async {
+    // Without the server nobody knows what there is.
+    while (mounted && !_settled && _store.trackers.isNotEmpty) {
+      final next = NightPeriod.values.elementAtOrNull(_store.period.index + 1);
+      if (next == null || _store.nights.length >= usualMinNights || !_store.hasMore) {
+        _settled = true;
+      } else if (!await _store.show(next)) {
+        return;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -64,6 +85,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   }
 
   Future<void> _show(NightPeriod period) async {
+    _settled = true;
     if (!await _store.show(period)) toast(t('nights.periodFailed'), icon: LucideIcons.cloudOff);
   }
 
@@ -96,6 +118,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
       onRefresh: _refresh,
       children: [
         if (strap.strap != null && strap.hasNews) const StrapNews(),
+        if (_missingOn(ref, ref.watch(sessionProvider).today()) case final holes?) _MissingNight(holes),
         if (store.unreadable) Unreadable(onRetry: load),
         if (!store.loaded)
           Waiting(errorKey: store.errorKey, onRetry: load)
@@ -131,7 +154,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     final session = ref.watch(sessionProvider);
     final figures = [
       for (final metric in NightMetric.values)
-        if (nightValue(night, metric) case final value?) (metric: metric, value: value, usual: usualOf(nights, night, metric)),
+        if (nightValue(night, metric) case final value?) (metric: metric, value: value, usual: usualOf(nights, night, metric, store.trackers)),
     ];
     final stages = [
       for (final (stage, minutes) in [('deep', night.deepMin), ('rem', night.remMin), ('light', night.lightMin)])
@@ -190,13 +213,23 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     final nights = store.nights;
     final (:weekly, :lines) = nightLines([
       for (final night in nights)
-        (date: night.date, tracker: night.tracker, value: _metric == NightMetric.asleep ? sleepHoursOf(night.asleepMin) : nightValue(night, _metric)),
+        (
+          date: night.date,
+          tracker: shownUnder(store.trackers, night.tracker),
+          value: _metric == NightMetric.asleep ? sleepHoursOf(night.asleepMin) : nightValue(night, _metric),
+        ),
     ]);
     // The main tracker first, with a whole line; those of the others are broken.
     final order = [for (final tracker in store.trackers.reversed) tracker.id];
     final ordered = sortedBy(lines, (a, b) => order.indexOf(b.tracker).compareTo(order.indexOf(a.tracker)));
     final label = t('nights.metrics.${_metric.name}');
-    final notes = [if (weekly) t('nights.weekly'), if (lines.length > 1) t('nights.severalLines')];
+    // Whether one line has nights of more than one tracker.
+    final measured = {
+      for (final night in nights)
+        if (nightValue(night, _metric) != null) night.tracker,
+    };
+    final mixed = {for (final id in measured) shownUnder(store.trackers, id)}.length < measured.length;
+    final notes = [if (weekly) t('nights.weekly'), if (lines.length > 1) t('nights.severalLines'), if (mixed) t('nights.joinedLine')];
     return AppCard(
       child: Gaps(12, [
         Heading(t('nights.many')),
@@ -224,7 +257,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
         else
           Text(t('nights.chartEmpty'), style: context.smallMuted),
         // Without older nights there is nothing to choose from.
-        if (store.period != NightPeriod.months || store.trackers.any((tracker) => tracker.nights > nights.where((night) => night.tracker == tracker.id).length))
+        if (store.period != NightPeriod.months || store.hasMore)
           Segments<NightPeriod>(
             label: t('nights.period'),
             value: store.period,
@@ -246,13 +279,8 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
         child: Gaps(8, [
           for (final part in ['sleep', 'stages', if (own) 'own', 'hrv', 'limits']) Text(t('nights.evidence.$part'), style: context.smallMuted),
           Sources([
-            for (final key in [
-              'miller2022',
-              'chinoy2021',
-              'nunan2010',
-              if (own) ...['vanHees2018', 'vanHees2015'],
-            ])
-              content.source(key),
+            for (final key in ['miller2022', 'chinoy2021', 'nunan2010']) content.source(key),
+            if (own) ...content.ownNightSources,
           ]),
         ]),
       ),
@@ -281,6 +309,32 @@ class _Measured extends StatelessWidget {
   );
 }
 
+/// The hours for which there is no night of [date], because the strap wrote nothing down in them.
+/// null when there is one after all, perhaps from another tracker, or nothing is missing.
+List<MissingHours>? _missingOn(WidgetRef ref, LocalDate date) =>
+    ref.watch(nightsProvider).nightOf(date) == null ? ref.watch(strapProvider.select((store) => store.missing[date])) : null;
+
+/// Why last night is not there. Half of it would look like a short night, and it was not one.
+class _MissingNight extends ConsumerWidget {
+  const _MissingNight(this.holes);
+  final List<MissingHours> holes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zone = ref.watch(sessionProvider).timeZone;
+    String clock(DateTime moment) => clockTime(moment.toIso8601String(), zone);
+    return AppCard(
+      child: Heading(
+        t('strap.missing.title'),
+        hint: [
+          for (final (:from, :to, :why) in holes) t('strap.missing.${why?.name ?? 'silent'}', {'from': clock(from), 'to': clock(to)}),
+          t('strap.missing.so'),
+        ].join(' '),
+      ),
+    );
+  }
+}
+
 /// Last night on the first screen, when a strap measured one. The number stands next to what is
 /// usual for the same person; the app does not say whether it is good.
 class NightTodayCard extends ConsumerWidget {
@@ -294,9 +348,11 @@ class NightTodayCard extends ConsumerWidget {
     if (night == null) {
       // In the morning the night is still on its way for a while.
       final coming = ref.watch(strapProvider.select((strap) => strap.visiting && strap.strap != null));
-      return coming ? AppCard(child: Busy(t('strap.today'))) : const SizedBox.shrink();
+      if (coming) return AppCard(child: Busy(t('strap.today')));
+      final holes = _missingOn(ref, date);
+      return holes == null ? const SizedBox.shrink() : _MissingNight(holes);
     }
-    final usual = usualOf(store.nights, night, NightMetric.asleep);
+    final usual = usualOf(store.nights, night, NightMetric.asleep, store.trackers);
     final rest = [
       if (night.restingHr case final value?) '${t('nights.metrics.restingHr')} ${nightText(NightMetric.restingHr, value)}',
       if (night.hrvMs case final value?) '${t('nights.short.hrv')} ${nightText(NightMetric.hrv, value)}',

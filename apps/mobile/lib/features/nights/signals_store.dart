@@ -1,0 +1,138 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../api/problem.dart';
+import '../../api/schema.g.dart';
+import '../../app/health.dart';
+import '../../app/personal_store.dart';
+import '../../app/providers.dart';
+import '../../domain/dates.dart';
+import 'nights_store.dart';
+import 'signal_sync.dart';
+import 'strap_diary.dart';
+
+final signalsProvider = personalStore(SignalsStore.new);
+
+/// How many days of steps are on the screen: two months, like the nights.
+const stepDaysShown = 60;
+
+/// Steps and the pulse through the day. What this phone has of them, from its strap and from Health
+/// Connect, is passed on to the server; what the server made of everything it got is shown. No copy
+/// of it is kept on the phone.
+class SignalsStore extends PersonalStore {
+  SignalsStore(super.ref) : _ref = ref, _health = ref.read(healthProvider), _device = ref.read(deviceProvider);
+
+  final Ref _ref;
+  final HealthStore _health;
+  final DeviceSettings _device;
+
+  /// The days that have any, oldest first.
+  List<StepDay> steps = const [];
+
+  /// What the person said of those days. Their stress stands next to what was measured.
+  List<Checkin> checkins = const [];
+
+  /// The days whose pulse was asked for, by day.
+  final Map<LocalDate, HeartDay> hearts = {};
+  bool loaded = false;
+  String? errorKey;
+
+  /// Whether this phone reads each of them from Health Connect: the person wants it, and Android lets the app.
+  ({bool steps, bool heart}) here = (steps: false, heart: false);
+
+  /// Whether Android failed to hand over what it has.
+  bool unreadable = false;
+
+  /// Why the server did not get what is on this phone, when it did not.
+  String? unsentKey;
+
+  Future<void>? _loading;
+
+  StepDay? stepsOn(LocalDate date) => steps.where((day) => day.date == date).firstOrNull;
+  int? stressOn(LocalDate date) => checkins.where((checkin) => checkin.date == date).firstOrNull?.stress;
+
+  /// Two screens may ask at once; they wait for the same answer.
+  Future<void> load() => _loading ??= _load().whenComplete(() => _loading = null);
+
+  /// After something changed here: a load that began before may not have seen it.
+  Future<void> loadAnew() async {
+    await _loading;
+    if (!isGone) await load();
+  }
+
+  Future<void> _load() async {
+    errorKey = null;
+    final problem = await _send();
+    if (isGone) return;
+    unsentKey = problem == null ? null : problemMessageKey(problem);
+    try {
+      if (problem case ApiProblem(isNetwork: true)) throw ApiProblem.network;
+      final today = currentDate;
+      // The day of the person may begin later than midnight, and steps go by the calendar.
+      final (from, to) = (addDays(today, -stepDaysShown), addDays(today, 1));
+      final all = (await api.listSteps(from: from, to: to)).items;
+      final said = (await api.listCheckins(from: from, to: to)).items;
+      final asked = [for (final date in hearts.keys) await api.getHeart(date: date)];
+      if (isGone) return;
+      steps = all;
+      checkins = said;
+      for (final day in asked) {
+        hearts[day.date] = day;
+      }
+      loaded = true;
+    } on Object catch (error) {
+      if (!loaded) errorKey = problemMessageKey(error);
+    }
+    changed();
+  }
+
+  Future<Object?> _send() async {
+    final reads = await signalsRead(_health, _device);
+    if (isGone) return null;
+    here = reads;
+    final diary = StrapDiary(db, zoneNamed(session.timeZone));
+    final strap = await fromPhone(diary.strap);
+    Object? problem;
+    if (strap != null) problem = await fromPhone(() => sendStrapSignals(api, diary, strap));
+    if (isGone) return null;
+    try {
+      problem = await sendAppSignals(api, _health, session, _device) ?? problem;
+      unreadable = false;
+    } on PlatformException catch (error) {
+      debugPrint('Steps and the pulse could not be read: $error');
+      unreadable = true;
+    }
+    return problem;
+  }
+
+  /// The pulse of a day, asked for anew each time it is looked at. False when it is not there.
+  Future<bool> loadHeart(LocalDate date) async {
+    try {
+      final day = await api.getHeart(date: date);
+      if (isGone) return false;
+      hearts[date] = day;
+      changed();
+    } on Object catch (error) {
+      debugPrint('The pulse of $date could not be read: $error');
+    }
+    return hearts.containsKey(date);
+  }
+
+  /// False when Android does not let the app read it, now or since before.
+  Future<bool> switchOn(HealthKind kind) async {
+    if (!await _health.ask(kind)) return false;
+    await _set(kind, on: true);
+    return true;
+  }
+
+  /// What the server has stays there.
+  Future<void> switchOff(HealthKind kind) => _set(kind, on: false);
+
+  Future<void> _set(HealthKind kind, {required bool on}) async {
+    await (kind == HealthKind.steps ? _device.setHealthSteps(on: on) : _device.setHealthHeart(on: on));
+    await loadAnew();
+    // New trackers may have come, and whether the phone is read every hour depends on this too.
+    if (!isGone) await _ref.read(nightsProvider).loadAnew();
+  }
+}

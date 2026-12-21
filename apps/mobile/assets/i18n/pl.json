@@ -501,6 +501,28 @@
       "removeTitle": "Usunąć „{name}”?",
       "removeBody": "Zniknie z list wyboru. Zapisane treningi zostają."
     },
+    "guide": {
+      "title": "Jak to zrobić",
+      "start": "Początek",
+      "end": "Koniec ruchu",
+      "hold": "Pozycja",
+      "none": "Tego ćwiczenia jeszcze nie opisaliśmy. Możesz poszukać filmu.",
+      "film": "Szukaj filmu na YouTube",
+      "drawings": "Rysunki (zmienione):"
+    },
+    "muscleMap": {
+      "title": "Jakie mięśnie pracują",
+      "stretchTitle": "Jakie mięśnie rozciągasz",
+      "front": "Przód",
+      "back": "Tył",
+      "main": "główna praca",
+      "helps": "pomaga",
+      "also": "także",
+      "note": "Za każdą serię partia główna dostaje całą serię, a pomocnicza pół. Tak samo liczymy serie w tygodniu.",
+      "evidence": "Dlaczego bez procentów?",
+      "evidenceSignal": "Pracę mięśni mierzy się elektrodami na skórze (EMG). Przegląd takich badań ostrzega, że wnioski z porównywania sygnałów różnych mięśni często nie mają podstaw. Procenty wyglądałyby więc dokładniej, niż wiadomo naprawdę.",
+      "evidenceHalf": "Pół serii to umowa. W analizie 67 badań taki sposób liczenia wypadł najlepiej z trzech sprawdzanych, ale samej połówki nikt nie zmierzył."
+    },
     "programs": {
       "title": "Plany treningowe",
       "lead": "Jeden plan jest aktywny: z niego podpowiadamy następny trening.",
@@ -622,7 +644,8 @@
     "showTable": "Pokaż jako tabelę",
     "hideTable": "Ukryj tabelę",
     "date": "Dzień",
-    "week": "Tydzień od {date}"
+    "week": "Tydzień od {date}",
+    "time": "Godzina"
   },
   "nutrition": {
     "title": "Jedzenie",
@@ -1487,9 +1510,11 @@
       "plan": "Do planu",
       "habit": "Nowy nawyk",
       "shopping": "Na listę zakupów",
-      "recipe": "Nowy przepis: {name}",
-      "portions": "{n} porcja | {n} porcje | {n} porcji",
-      "perServing": "Porcja: {kcal} kcal · {macros}",
+      "exercise": "Nowe ćwiczenie",
+      "program": "Nowy plan treningowy",
+      "recipe": "Nowy przepis",
+      "secondary": "Pomocniczo: {muscles}",
+      "programNote": "Jeśli masz już aktywny plan, ten poczeka na liście planów.",
       "noDay": "bez dnia",
       "estimate": "szacunek",
       "accept": "Dodaj",
@@ -1597,6 +1622,7 @@
     "periodFailed": "Nie udało się wczytać starszych nocy",
     "weekly": "Każdy punkt to średnia z jednego tygodnia.",
     "severalLines": "Każde urządzenie ma swoją linię, bo każde mierzy trochę inaczej.",
+    "joinedLine": "Połączone urządzenia mają wspólną linię. Każde liczy trochę inaczej, więc skok w miejscu zmiany urządzenia nie musi oznaczać zmiany u Ciebie.",
     "chartEmpty": "Wykres pojawi się po dwóch nocach.",
     "download": "Pobierz wszystkie noce (CSV)",
     "emptyTitle": "Nie ma tu jeszcze żadnej nocy",
@@ -1605,22 +1631,81 @@
       "title": "Na ile ufać tym liczbom",
       "sleep": "W badaniach zdrowych dorosłych takie urządzenia dobrze wykrywały sen, a gorzej to, że ktoś leży i nie śpi.",
       "stages": "Fazy snu są najmniej pewne. W jednym badaniu sześć urządzeń zgadzało się z pomiarem w laboratorium przez 50–65% czasu. Zespół, który je zrobił, dostaje wsparcie od firmy WHOOP; firma nie brała w nim udziału.",
-      "own": "Noce z opaski, z którą telefon łączy się sam przez Bluetooth, liczy Baseline. Sen to dla niego czas, gdy nadgarstek długo się nie obraca. U 22 zdrowych osób tak wyliczona długość nocy różniła się od pomiaru w laboratorium średnio o 38 minut, w jedną lub drugą stronę. Na opasce WHOOP nikt tego nie sprawdził, a leżenie bez ruchu liczy się jak sen. Faz snu Baseline nie zgaduje.",
+      "own": "Noce z opaski, z którą telefon łączy się sam przez Bluetooth, liczy Baseline. Początek i koniec nocy poznaje po tym, że nadgarstek długo się nie obraca. Długość snu i fazy szacuje z tętna i ruchu mała sieć neuronowa. Uczyła się na nocach ponad 1400 osób, którym w tym czasie mierzono sen elektrodami na głowie. U 69 zdrowych osób, których nie znała, zgadzała się z tym pomiarem przez 76–83% czasu, zależnie od badania. Ludzie, którzy zawodowo opisują takie pomiary, zgadzają się ze sobą w około 88%. Gdy początek i koniec nocy były znane, myliła się średnio o 12 min w długości snu, o 17 min w REM i o 26 min w śnie głębokim. Minutom snu głębokiego ufaj najmniej. Na opasce WHOOP nikt tego nie sprawdził.",
       "hrv": "HRV mocno różni się między zdrowymi ludźmi. Dlatego porównuj je ze swoimi nocami, a nie z cudzymi.",
       "limits": "Te badania sprawdzały konkretne, starsze urządzenia. Twoja opaska i jej aplikacja mogą mierzyć inaczej. Traktuj liczby jako przybliżenie, a nie wynik badania lekarskiego."
     }
   },
+  "signals": {
+    "title": "Tętno i kroki",
+    "lead": "Każda część dnia pochodzi z jednego urządzenia. Niczego nie sumujemy.",
+    "about": "Tętno przez cały dzień i kroki z opaski, zegarka lub telefonu.",
+    "open": "Zobacz",
+    "openLabel": "Zobacz tętno i kroki",
+    "asOf": "Stan: {when}",
+    "previous": "Poprzedni dzień",
+    "next": "Następny dzień",
+    "goTo": "Przejdź do dnia",
+    "emptyTitle": "Nie ma tu jeszcze tętna ani kroków",
+    "emptyBody": "Wysyła je Baseline na Androidzie: z opaski WHOOP 5.0, z innych zegarków i z samego telefonu. Włącz to w telefonie, w Ustawieniach.",
+    "heart": {
+      "title": "Tętno",
+      "unit": "uderzeń na minutę",
+      "average": "Średnie",
+      "highest": "Najwyższe",
+      "usual": "Zwykle w spokoju",
+      "empty": "Tego dnia nic nie mierzyło tętna.",
+      "failed": "Nie udało się wczytać tętna z tego dnia."
+    },
+    "arousal": {
+      "title": "Pobudzenie ciała",
+      "none": "Tego dnia nic nie odbiegało od tego, co u Ciebie zwykłe.",
+      "later": "Pokażemy je, gdy zbierze się {n} dni z 4 tygodni. Wtedy będzie wiadomo, co jest u Ciebie zwykłe.",
+      "cannot": "To urządzenie nie mówi, kiedy ciało było w bezruchu, więc nie da się go tu pokazać.",
+      "stress": "Twój stres w check-inie: {n} na 5",
+      "what": "To chwile bez ruchu, w których tętno było wyższe, a HRV niższe niż u Ciebie zwykle. Tak działa stres, ale też radość, kawa, upał, posiłek i infekcja. Urządzenie ich nie odróżni."
+    },
+    "steps": {
+      "title": "Kroki",
+      "unit": "kroków",
+      "hours": "Kroki godzina po godzinie",
+      "empty": "Tego dnia nic nie liczyło kroków.",
+      "weeks": "Kroki w ostatnich tygodniach",
+      "weeksEmpty": "Wykres pojawi się po dwóch pełnych dniach.",
+      "severalLines": "Każde urządzenie ma swoją linię i pokazuje tylko to, co samo policzyło.",
+      "whole": "Bez dzisiejszego dnia, bo jeszcze trwa."
+    },
+    "workout": {
+      "title": "Tętno w treningu",
+      "sets": "Zakończona seria",
+      "note": "Przy gwałtownym ruchu nadgarstek myli się najbardziej, więc traktuj to jako przybliżenie.",
+      "source": "Badanie"
+    },
+    "evidence": {
+      "one": "Każda godzina kroków i każde 5 minut tętna pochodzi z jednego urządzenia: głównego, a gdy ono nic nie zmierzyło, z następnego. Godzina kroków z opaski liczy się, gdy była na ręce co najmniej pół godziny.",
+      "usual": "„Zwykle w spokoju” to zakres, w którym mieści się około 8 na 10 Twoich chwil bez ruchu z poprzednich 4 tygodni, bez nocy i treningów. HRV mocno różni się między zdrowymi ludźmi, dlatego porównujemy Cię tylko z Tobą.",
+      "stress": "Nie pokazujemy wyniku stresu. W badaniu 781 studentów z zegarkami stres z pomiaru u większości nie pokrywał się z tym, co sami zgłaszali. Dlatego obok jest Twoja ocena z check-inu.",
+      "laboratory": "W laboratorium u 197 osób nawet tętno poprawione o ruch tylko w ograniczonym stopniu odróżniało stres od wysiłku. To, od kiedy mówimy o pobudzeniu, jest naszym wyborem, a nie progiem z badań.",
+      "wrist": "Opaska WHOOP 4.0 na nadgarstku 28 zdrowych, aktywnych osób myliła się średnio o 3% w spoczynku, 6% na rowerze i bieżni i 17% przy burpees. Ćwiczeń siłowych tam nie było i nie znaleźliśmy badania, które by je sprawdziło.",
+      "steps": "Kroki z opaski WHOOP 5.0 traktuj jako szacunek: czytamy jej licznik i nie znaleźliśmy badania jego dokładności. Telefon liczy tylko wtedy, gdy masz go przy sobie."
+    }
+  },
   "trackers": {
     "title": "Opaski i zegarki",
-    "lead": "Skąd biorą się Twoje noce.",
+    "lead": "Skąd biorą się Twoje noce, kroki i tętno.",
     "empty": "Jeszcze nic tu nie wysyła nocy. Baseline na Androidzie sam czyta opaskę WHOOP 5.0 przez Bluetooth, a noce z innych opasek z ich aplikacji: włącz to w telefonie, w Ustawieniach. Wszystko inne podłączysz kluczem.",
     "nights": "{n} noc | {n} noce | {n} nocy",
     "synced": "ostatnio {when}",
     "never": "jeszcze nic nie przyszło",
-    "main": "Główne",
-    "choose": "Ustaw jako główne",
-    "chooseLabel": "Ustaw jako główne: {name}",
-    "several": "Gdy tę samą noc zmierzy kilka urządzeń, liczy się ta z głównego. Pozostałe uzupełniają noce, których ono nie ma.",
+    "main": "Które urządzenie się liczy",
+    "join": "Połącz z: {name}",
+    "joinLabel": "Połącz {name} z: {to}",
+    "joinNote": "Połączone urządzenia mają wspólną linię na wykresie i wspólne „zwykle”. Możesz je potem rozłączyć.",
+    "joined": "Połączono",
+    "part": "Rozłącz",
+    "partLabel": "Rozłącz: {name}",
+    "parted": "Rozłączono",
+    "several": "Liczy się wybrane urządzenie, a pozostałe uzupełniają to, czego ono nie zmierzyło. Niczego nie sumujemy ani nie uśredniamy.",
     "add": {
       "open": "Podłącz",
       "title": "Podłącz inną opaskę",
@@ -1647,11 +1732,20 @@
     "remove": {
       "open": "Usuń: {name}",
       "title": "Usunąć „{name}”?",
-      "lead": "Znikną też wszystkie noce z tego urządzenia, a jego klucz przestanie działać.",
-      "leadPhone": "Znikną też wszystkie noce z tego urządzenia. Jeśli telefon nadal je czyta, wyśle je ponownie. Wtedy usuń je w telefonie, w Ustawieniach.",
+      "lead": "Znikną też wszystkie dane z tego urządzenia, a jego klucz przestanie działać.",
+      "leadPhone": "Znikną też wszystkie dane z tego urządzenia. Jeśli telefon nadal je czyta, wyśle je ponownie. Wtedy usuń je w telefonie, w Ustawieniach.",
       "leadFile": "Znikną też wszystkie noce z tego pliku. Możesz go potem wczytać ponownie.",
       "submit": "Usuń",
       "done": "Usunięto"
+    },
+    "signals": {
+      "sleep": "Sen",
+      "steps": "Kroki",
+      "heart": "Tętno"
+    },
+    "measures": {
+      "steps": "kroki",
+      "heart": "tętno"
     }
   },
   "whoopImport": {

@@ -14,6 +14,7 @@ import '../kitchen/shopping_store.dart';
 import '../nutrition/nutrition_store.dart';
 import '../plan/planner_store.dart';
 import '../today/today_store.dart';
+import '../training/training_store.dart';
 import 'event_stream.dart';
 
 final assistantProvider = personalStore(AssistantStore.new);
@@ -241,6 +242,8 @@ class AssistantStore extends PersonalStore {
         unawaited(_ref.read(shoppingProvider).load());
       case AssistantProposalRecipe():
         unawaited(_ref.read(recipesProvider).load());
+      case AssistantProposalExercise() || AssistantProposalProgram():
+        unawaited(_ref.read(trainingProvider).reload());
     }
   }
 

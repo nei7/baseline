@@ -16,6 +16,9 @@ import '../../domain/strap_frames.dart';
 /// What a strap says about itself.
 typedef StrapFacts = ({String serial, String firmware, int? battery});
 
+/// Takes the seconds of a burst, and what happened to the strap meanwhile.
+typedef KeepBurst = Future<void> Function(List<StrapSecond> seconds, List<StrapNote> notes);
+
 /// How long to wait for what. Only tests are in more of a hurry.
 class StrapPace {
   const StrapPace({
@@ -62,11 +65,13 @@ class StrapTalk {
         final (voice, piece) = heard;
         // What happens on the strap right now (a tap, the charger) is no part of the history.
         if (voice == StrapVoice.events) return;
+        if (voice == StrapVoice.heart) return _pulses.add(pulseIn(piece));
         _readers[voice]!.take(piece).map(StrapMessage.read).nonNulls.forEach(_said.add);
         if (_said.isNotEmpty) _news();
       },
       onDone: () {
         _gone = true;
+        unawaited(_pulses.close());
         _news();
       },
     );
@@ -75,10 +80,12 @@ class StrapTalk {
   final StrapLink _link;
   final StrapPace _pace;
   final _readers = {StrapVoice.replies: FrameReader(), StrapVoice.data: FrameReader()};
+  final _pulses = StreamController<int?>.broadcast();
   final _said = Queue<StrapMessage>();
   Completer<void>? _waiting;
   bool _gone = false;
   int _orders = 0;
+  Future<void> _busy = Future.value();
 
   /// Connects to a strap and has it speak. Pairing takes the person, whom Android asks, so it
   /// happens only when they are there ([mayPair]). Throws a [StrapProblem], with nothing left open.
@@ -91,7 +98,7 @@ class StrapTalk {
       }
       await Future<void>.delayed(pace.settle);
       final talk = StrapTalk._(link, pace);
-      for (final voice in StrapVoice.values) {
+      for (final voice in const [StrapVoice.replies, StrapVoice.data, StrapVoice.events]) {
         await talk._listen(voice);
       }
       await Future<void>.delayed(pace.settle);
@@ -104,10 +111,27 @@ class StrapTalk {
 
   Future<void> close() => _link.close();
 
+  /// The pulse as it is now, about every second, until the connection ends. null while none is found.
+  /// It has to be listened to ([listenToHeart]) and asked for ([tellPulse]), and may be while the
+  /// strap gives its history. A strap may stop telling it by itself, and has to be asked again then.
+  Stream<int?> get pulses => _pulses.stream;
+  Future<void> listenToHeart() => _listen(StrapVoice.heart);
+
+  /// Whatever the strap answers is not waited for: that would take the history out of the hands of a visit.
+  Future<void> tellPulse({required bool on}) => _order(StrapOrder.pulse, [if (on) 1 else 0]);
+
+  /// The phone does one thing at a time with a connection and refuses a second one, but a visit and
+  /// the pulse may share it. So each waits for the one before.
+  Future<T> _alone<T>(Future<T> Function() what) {
+    final mine = _busy.then((_) => what());
+    _busy = mine.then((_) {}, onError: (_) {});
+    return mine;
+  }
+
   /// A strap that has just been paired may refuse for a moment.
   Future<void> _listen(StrapVoice voice, {int tries = 3}) async {
     try {
-      await _link.listen(voice);
+      await _alone(() => _link.listen(voice));
     } on StrapProblem catch (problem) {
       if (problem.trouble != StrapTrouble.refused || tries == 1) rethrow;
       await Future<void>.delayed(_pace.again);
@@ -131,7 +155,7 @@ class StrapTalk {
     return null;
   }
 
-  Future<void> _order(StrapOrder order, [List<int> details = const []]) => _link.send(orderFrame(order, ++_orders, details));
+  Future<void> _order(StrapOrder order, [List<int> details = const []]) => _alone(() => _link.send(orderFrame(order, ++_orders, details)));
 
   /// What the strap answers; null when it does not.
   Future<StrapReply?> _ask(StrapOrder order, [List<int> details = const []]) async {
@@ -146,8 +170,12 @@ class StrapTalk {
   }
 
   Future<StrapFacts> facts() async {
-    Future<String> text(StrapFact fact) async => utf8.decode(await _link.read(fact), allowMalformed: true).replaceAll('\u0000', '').trim();
-    return (serial: await text(StrapFact.serial), firmware: await text(StrapFact.firmware), battery: (await _link.read(StrapFact.battery)).firstOrNull);
+    Future<String> text(StrapFact fact) async => utf8.decode(await _alone(() => _link.read(fact)), allowMalformed: true).replaceAll('\u0000', '').trim();
+    return (
+      serial: await text(StrapFact.serial),
+      firmware: await text(StrapFact.firmware),
+      battery: (await _alone(() => _link.read(StrapFact.battery))).firstOrNull,
+    );
   }
 
   /// Introduces the app and puts the clock of the strap right.
@@ -163,7 +191,7 @@ class StrapTalk {
   /// Fetches what the strap has written down since it was last asked, oldest first. [keep] stores a
   /// burst for good, and only then may the strap forget it. False when [until] came before the end:
   /// the rest stays in the strap for another time.
-  Future<bool> fetch(Future<void> Function(List<StrapSecond> seconds) keep, {required bool Function() until}) async {
+  Future<bool> fetch(KeepBurst keep, {required bool Function() until}) async {
     // Asked before anything is handed over, too: that is the order real straps are known to follow.
     var left = await _pages();
     var (all, inVain) = (0, 0);
@@ -193,8 +221,8 @@ class StrapTalk {
 
   /// Until the strap has nothing more to say: how many parts came, and whether it said that this was
   /// the end. null when there was no more time.
-  Future<({int parts, bool ended})?> _round(Future<void> Function(List<StrapSecond> seconds) keep, bool Function() until) async {
-    final seconds = <StrapSecond>[];
+  Future<({int parts, bool ended})?> _round(KeepBurst keep, bool Function() until) async {
+    final (seconds, notes) = (<StrapSecond>[], <StrapNote>[]);
     var begun = false;
     var (parts, all) = (0, 0);
     int? strange;
@@ -205,6 +233,7 @@ class StrapTalk {
 
     void startAnew() {
       seconds.clear();
+      notes.clear();
       parts = 0;
       strange = null;
     }
@@ -223,6 +252,9 @@ class StrapTalk {
           startAnew();
         case final StrapSecond second:
           seconds.add(second);
+          parts++;
+        case final StrapNote note:
+          notes.add(note);
           parts++;
         case UnknownRecord(:final layout):
           strange = layout;
@@ -243,7 +275,7 @@ class StrapTalk {
             // As many every time: it is the number that is wrong, and not the way over the air.
             exact = came.toSet().length > 1;
           }
-          await keep(seconds);
+          await keep(seconds, notes);
           await _order(StrapOrder.burst, burstKept(token));
           kept = token;
           all += parts;

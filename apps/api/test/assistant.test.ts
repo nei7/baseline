@@ -7,7 +7,7 @@ import { replaceClaude } from '../src/assistant/claude'
 import { costOf } from '../src/assistant/prices'
 import { CHAT_INSTRUCTIONS } from '../src/assistant/prompt'
 import { sendable } from '../src/assistant/service'
-import { TOOL_DEFINITIONS } from '../src/assistant/tools'
+import { TOOL_DEFINITIONS, runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
 import { assistantConversations, assistantMessages, assistantUsage } from '../src/db/schema'
 import { type Person, as, createPerson } from './helpers'
@@ -368,6 +368,98 @@ describe('proposals', () => {
     expect(await (await as(person).get(`/api/v1/nutrition/days/${DAY}`)).json()).toMatchObject({ totals: { kcal: 410 }, entries: [{ meal: 'lunch', kind: 'food', grams: 200 }, { kind: 'quick', name: 'Sos z baru' }] })
   })
 
+  const accept = (person: Person, id: string) => as(person).put(`/api/v1/assistant/actions/${id}/decision`, { accept: true, date: DAY })
+  const programsOf = async (person: Person) => ((await (await as(person).get('/api/v1/programs')).json()) as { items: { id: string, name: string, active: boolean, days: { id: string, exercises: { id: string, exerciseId: string }[] }[] }[] }).items
+
+  it('become a training plan of exercises the app has, which never takes over from the one in use', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    const found: Record<string, string> = {}
+    const look = (id: string, name: string) => call(id, 'search_exercises', { name, muscle: 'any', equipment: 'any' })
+    const planOf = (name: string, exercises: unknown[]) => ({ name, days: [{ name: 'Całe ciało', weekdays: [1, 4], exercises }] })
+    script = [
+      { content: [look('a', 'przysiady ze sztangą'), look('b', 'plank'), call('c', 'search_exercises', { name: '', muscle: 'chest', equipment: 'barbell' })] },
+      (request) => {
+        const [squats, planks, chest] = blocks(request, -1).map((block) => JSON.parse(String(block.content)) as { exercises: { exerciseId: string, name: string, tracking: string, equipment: string, primaryMuscles: string[] }[] })
+        expect(chest!.exercises.length).toBeGreaterThan(0)
+        for (const exercise of chest!.exercises) expect(exercise).toMatchObject({ equipment: 'barbell', primaryMuscles: expect.arrayContaining(['chest']) })
+        found.squat = squats!.exercises.find((exercise) => exercise.name === 'Przysiad ze sztangą na plecach')!.exerciseId
+        found.plank = planks!.exercises.find((exercise) => exercise.tracking === 'duration')!.exerciseId
+        return {
+          content: [
+            call('x', 'propose_program', planOf('Zły', [{ exerciseId: 'przysiad', sets: 3, repMin: 5, repMax: 8 }])),
+            call('y', 'propose_program', planOf('Odwrócony', [{ exerciseId: found.squat, sets: 3, repMin: 8, repMax: 5 }])),
+            call('z', 'propose_program', planOf('Dwa dni', [{ exerciseId: found.squat, sets: 3, repMin: 5, repMax: 8, targetRir: 2, restSec: 180 }, { exerciseId: found.plank, sets: 3, repMin: 30, repMax: 45 }])),
+            call('w', 'propose_program', planOf('Drugi', [{ exerciseId: found.squat, sets: 4, repMin: 6, repMax: 10, incrementKg: 5 }]))
+          ]
+        }
+      },
+      { content: [text('Na kartach są dwa plany.')] },
+      { content: [text('Super.')] }
+    ]
+    const { message } = await askAs(person, conversation, 'Ułóż mi plan na dwa dni')
+    const results = blocks(requests[2], -1)
+    expect(results[0]).toMatchObject({ is_error: true, content: expect.stringContaining('No exercise with the exerciseId przysiad') })
+    expect(results[1]).toMatchObject({ is_error: true, content: expect.stringContaining('repMax') })
+    const [first, second] = ['Dwa dni', 'Drugi'].map((name) => message!.actions.find(({ proposal }) => proposal.kind === 'program' && proposal.program.name === name)!)
+    expect(message!.actions).toHaveLength(2)
+    expect(first!.proposal).toMatchObject({
+      program: {
+        note: null,
+        days: [{ exercises: [{ name: 'Przysiad ze sztangą na plecach', tracking: 'weight_reps', progression: { type: 'double', incrementKg: 2.5 } }, { tracking: 'duration', targetRir: null, progression: { incrementKg: 0 } }] }]
+      }
+    })
+    expect(await programsOf(person)).toEqual([])
+
+    expect((await accept(person, first!.id)).status).toBe(200)
+    expect((await accept(person, first!.id)).status).toBe(200)
+    expect((await accept(person, second!.id)).status).toBe(200)
+    const programs = await programsOf(person)
+    expect(programs.map(({ name, active }) => ({ name, active }))).toEqual(expect.arrayContaining([{ name: 'Dwa dni', active: true }, { name: 'Drugi', active: false }]))
+    expect(programs).toHaveLength(2)
+    expect(programs.find(({ active }) => active)!.days[0]!.exercises.map(({ exerciseId }) => exerciseId)).toEqual([found.squat, found.plank])
+
+    await askAs(person, conversation, 'Dzięki')
+    expect(blocks(requests[3], -1)[0]!.text).toContain('The person accepted the training plan "Dwa dni"')
+  })
+
+  it('become an exercise of their own, unless the app has it already', async () => {
+    const person = await personWith()
+    const exercise = { name: 'Przysiad z plecakiem', equipment: 'other', tracking: 'weight_reps', primaryMuscles: ['quadriceps'], secondaryMuscles: ['glutes', 'quadriceps'] }
+    script = [{ content: [call('a', 'propose_exercise', { ...exercise, name: 'przysiad goblet' }), call('b', 'propose_exercise', exercise)] }, { content: [text('Na karcie.')] }]
+    const { message } = await askAs(person, newId(), 'Dodaj przysiad z plecakiem')
+    expect(blocks(requests[1], -1)[0]).toMatchObject({ is_error: true, content: expect.stringContaining('The app already has Przysiad goblet') })
+    expect(message!.actions).toHaveLength(1)
+    await accept(person, message!.actions[0]!.id)
+    const { items } = (await (await as(person).get('/api/v1/exercises')).json()) as { items: { name: string, custom: boolean }[] }
+    expect(items.filter((item) => item.custom)).toMatchObject([{ name: 'Przysiad z plecakiem', primaryMuscles: ['quadriceps'], secondaryMuscles: ['glutes'] }])
+  })
+
+  it('become a recipe whose numbers are the app\'s', async () => {
+    const person = await personWith()
+    script = [
+      { content: [call('s', 'search_foods', { name: 'ryż biały gotowany' })] },
+      (request) => {
+        const [rice] = JSON.parse(resultOf(request)) as { foodId: string }[]
+        const recipe = { name: 'Ryż z ryżem', steps: [{ text: 'Podgrzej ryż.', timerMin: 5 }, { text: 'Podaj.' }], minutes: 10, servings: 2 }
+        return {
+          content: [
+            call('x', 'propose_recipe', { ...recipe, ingredients: [{ foodId: newId(), grams: 100 }] }),
+            call('y', 'propose_recipe', { ...recipe, ingredients: [{ foodId: rice!.foodId, grams: 400, measure: { count: 2, unit: 'cup' } }] })
+          ]
+        }
+      },
+      { content: [text('Na karcie jest przepis.')] }
+    ]
+    const { message } = await askAs(person, newId(), 'Wymyśl przepis z ryżem')
+    expect(blocks(requests[2], -1)[0]).toMatchObject({ is_error: true, content: expect.stringContaining('Use one from search_foods') })
+    const [action] = message!.actions
+    expect(action!.proposal).toMatchObject({ kind: 'recipe', recipe: { ingredients: [{ name: 'Ryż biały, gotowany', grams: 400 }], portion: { kcal: 260 } } })
+    await accept(person, action!.id)
+    const { items } = (await (await as(person).get('/api/v1/recipes')).json()) as { items: unknown[] }
+    expect(items).toMatchObject([{ name: 'Ryż z ryżem', servings: 2, minutes: 10, steps: [{ text: 'Podgrzej ryż.', timerMin: 5 }, { text: 'Podaj.', timerMin: null }], ingredients: [{ grams: 400, measure: { count: 2, unit: 'cup' } }], food: { servingG: 200 } }])
+  })
+
   it('can be turned down, and the model is told', async () => {
     const person = await personWith()
     const conversation = newId()
@@ -405,20 +497,6 @@ describe('proposals for the kitchen', () => {
     await decide()
     expect(await shoppingOf(person)).toMatchObject([{ name: 'Ryż', foodId: rice, grams: 300 }, { name: 'Papier do pieczenia' }, { name: 'Cytryny', measure: { count: 2, unit: 'piece' } }])
     expect(await shoppingOf(person)).toHaveLength(3)
-  })
-
-  it('keep a recipe as one\'s own, with the numbers of the app', async () => {
-    const person = await personWith()
-    const rice = await riceOf(person)
-    const recipe = { name: 'Ryż na dwa dni', servings: 2, minutes: 0, ingredients: [{ foodId: rice, grams: 400, pieces: 0 }], steps: ['Ugotuj ryż.'] }
-    script = [{ content: [call('a', 'propose_recipe', { ...recipe, ingredients: [{ foodId: rice, grams: 0, pieces: 0 }] }), call('b', 'propose_recipe', recipe)] }, { content: [text('Na karcie jest przepis.')] }]
-    const { message } = await askAs(person, newId(), 'Wymyśl przepis z ryżem')
-    expect(blocks(requests[1], -1)[0]).toMatchObject({ is_error: true, content: expect.stringContaining('give the grams') })
-    const [action] = message!.actions
-    expect(action!.proposal).toMatchObject({ kind: 'recipe', recipe: { names: ['Ryż biały, gotowany'], perServing: { kcal: 260 }, recipe: { name: 'Ryż na dwa dni', minutes: null, steps: [{ text: 'Ugotuj ryż.', timerMin: null }] } } })
-    for (let time = 0; time < 2; time++) await as(person).put(`/api/v1/assistant/actions/${action!.id}/decision`, { accept: true, date: DAY })
-    const { items } = (await (await as(person).get('/api/v1/recipes')).json()) as { items: { name: string, servings: number }[] }
-    expect(items).toMatchObject([{ name: 'Ryż na dwa dni', servings: 2 }])
   })
 })
 
@@ -516,7 +594,7 @@ describe('summaries', () => {
 })
 
 describe('what is sent', () => {
-  it('names every tool strictly, with schemas the API supports', () => {
+  it('describes every tool with a schema the API supports', () => {
     const unsupported = /"(minimum|maximum|minLength|maxLength|minItems|maxItems|pattern|oneOf|\$schema)":/
     expect(JSON.stringify(TOOL_DEFINITIONS)).not.toMatch(unsupported)
     const walk = (schema: unknown): void => {
@@ -524,10 +602,24 @@ describe('what is sent', () => {
       if ((schema as { type?: unknown }).type === 'object') expect(schema).toMatchObject({ additionalProperties: false })
       for (const value of Object.values(schema)) walk(value)
     }
-    for (const tool of TOOL_DEFINITIONS) {
-      expect(tool.strict).toBe(true)
-      walk(tool.input_schema)
-    }
+    for (const tool of TOOL_DEFINITIONS) walk(tool.input_schema)
+  })
+
+  it('asks for guaranteed inputs only where the schemas are simple enough to compile together', () => {
+    // The API turned all twelve down at once: "The compiled grammar is too large". Nullable fields cost the most.
+    const strict = TOOL_DEFINITIONS.filter((tool) => tool.strict)
+    expect(TOOL_DEFINITIONS.filter((tool) => !tool.strict).map((tool) => tool.name)).toEqual(['propose_plan', 'propose_habit', 'propose_meal', 'propose_recipe', 'propose_exercise', 'propose_program', 'propose_shopping'])
+    expect(JSON.stringify(strict.map((tool) => tool.input_schema))).not.toMatch(/"anyOf"|"type":\[/)
+  })
+
+  it('takes a field the model left out of a proposal as null, and a wrong one back to the model', async () => {
+    const context = { userId: newId(), today: DAY, allow: EVERYTHING }
+    const item = { kind: 'task', title: 'Spacer', priority: 'normal' }
+    const taken = await runTool(context, 'propose_plan', { items: [item] })
+    expect(taken.proposal).toMatchObject({ kind: 'plan', items: [{ title: 'Spacer', date: null, time: null, repeat: null }] })
+    const wrong = await runTool(context, 'propose_plan', { items: [{ ...item, kind: 'chore' }] })
+    expect(wrong).toMatchObject({ isError: true, content: expect.stringContaining('items.0.kind') })
+    expect(wrong.proposal).toBeUndefined()
   })
 
   it('stays within the limits of strict tool use', () => {
@@ -545,8 +637,9 @@ describe('what is sent', () => {
       }
       for (const value of Object.values(schema)) walk(value)
     }
-    for (const tool of TOOL_DEFINITIONS) walk(tool.input_schema)
-    expect(TOOL_DEFINITIONS.length).toBeLessThanOrEqual(20)
+    const strict = TOOL_DEFINITIONS.filter((tool) => tool.strict)
+    for (const tool of strict) walk(tool.input_schema)
+    expect(strict.length).toBeLessThanOrEqual(20)
     expect(optional).toBe(0)
     expect(unions).toBeLessThanOrEqual(16)
   })

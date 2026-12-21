@@ -5,6 +5,7 @@ import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/theme.dart';
 import 'package:baseline/domain/training.dart';
+import 'package:baseline/features/training/exercise_pages.dart';
 import 'package:baseline/features/training/rest_timer.dart';
 import 'package:baseline/features/training/training_store.dart';
 import 'package:baseline/features/training/workout_card.dart';
@@ -12,6 +13,7 @@ import 'package:baseline/features/training/workout_page.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/widgets/inputs.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -246,6 +248,103 @@ void main() {
     await settle(tester);
     final second = store.active!.exercises.first.sets.last;
     expect((second.weightKg, second.completedAt != null), (62.5, true));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async => phone.container.dispose());
+  });
+
+  test('every drawing a guide names is in the app', () async {
+    for (final MapEntry(:key, value: guide) in content.exerciseGuides.entries) {
+      expect(guide.steps, isNotEmpty, reason: key);
+      for (final picture in guide.pictures) {
+        expect((await rootBundle.load(picture)).lengthInBytes, greaterThan(0), reason: key);
+      }
+    }
+  });
+
+  test('every muscle is on the drawing of the body', () async {
+    for (final side in const ['front', 'back']) {
+      await rootBundle.load('assets/muscles/body-$side.webp');
+    }
+    for (final muscle in Muscle.values) {
+      expect(content.muscleSides[muscle], isNotEmpty, reason: muscle.wire);
+      for (final side in content.muscleSides[muscle]!) {
+        await rootBundle.load('assets/muscles/${muscle.wire}-$side.webp');
+      }
+    }
+  });
+
+  testWidgets('an exercise shows which muscles do the work and which help', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final phone = (await tester.runAsync(() => Phone.start(_answers())))!;
+    Future<void> show(Exercise exercise) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: phone.container,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: Scaffold(body: SingleChildScrollView(child: MuscleCard(exercise))),
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    await show(_bench);
+    expect(tester.takeException(), isNull);
+    expect(find.text(t('muscles.chest')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.main')), findsOneWidget);
+    expect(find.text(t('muscles.triceps')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.helps')), findsOneWidget);
+    // The body from both sides, the chest from the front, the triceps from both.
+    expect(find.byType(Image), findsNWidgets(5));
+    await tester.tap(find.text(t('training.muscleMap.evidence')));
+    await settle(tester);
+    expect(find.textContaining('Vigotsky'), findsOneWidget);
+
+    // A stretch is not counted in sets.
+    await show(_bench.copyWith(category: ExerciseCategory.stretching));
+    expect(find.text(t('training.muscleMap.stretchTitle')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.also')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.note')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async => phone.container.dispose());
+  });
+
+  testWidgets('an exercise shows how it is done, also without a connection', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final phone = (await tester.runAsync(() => Phone.start(_answers())))!;
+    Future<void> show(Exercise exercise) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: phone.container,
+          child: MaterialApp(
+            theme: appTheme(Brightness.dark),
+            home: Scaffold(body: SingleChildScrollView(child: GuideCard(exercise))),
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    phone.server.online = false;
+    await show(_bench.copyWith(sourceKey: 'Barbell_Bench_Press_-_Medium_Grip'));
+    expect(tester.takeException(), isNull);
+    expect(find.bySemanticsLabel('Wyciskanie sztangi leżąc: ${t('training.guide.start')}'), findsOneWidget);
+    expect(find.bySemanticsLabel('Wyciskanie sztangi leżąc: ${t('training.guide.end')}'), findsOneWidget);
+    expect(find.textContaining('Połóż się na ławce'), findsOneWidget);
+    expect(find.text('CC BY-SA 4.0'), findsOneWidget);
+
+    // Nobody has described this one: it says so, and a film can still be looked for.
+    await show(_bench);
+    expect(find.byType(Image), findsNothing);
+    expect(find.text(t('training.guide.none')), findsOneWidget);
+    expect(find.text(t('training.guide.film')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async => phone.container.dispose());

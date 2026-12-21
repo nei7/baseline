@@ -12,6 +12,7 @@ import 'package:baseline/app/session.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/nights.dart';
+import 'package:baseline/domain/signals.dart';
 import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
@@ -83,9 +84,9 @@ class _Strap implements HealthStore {
   @override
   Future<bool> available() async => true;
   @override
-  Future<bool> allowed() async => _allowed;
+  Future<bool> allowed([HealthKind kind = HealthKind.sleep]) async => kind == HealthKind.sleep && _allowed;
   @override
-  Future<bool> ask() async => _allowed = true;
+  Future<bool> ask([HealthKind kind = HealthKind.sleep]) async => _allowed = true;
   @override
   Future<bool?> allowedWhileClosed() async => _allowed;
   @override
@@ -98,6 +99,8 @@ class _Strap implements HealthStore {
   Future<void> openSettings() async {}
   @override
   Future<HealthRecords> read(DateTime from, DateTime to) async => records;
+  @override
+  Future<SignalRecords> signals({required DateTime to, DateTime? stepsFrom, DateTime? heartFrom}) async => const SignalRecords();
 }
 
 final _network = _Network();
@@ -201,6 +204,20 @@ void main() {
     await tester.enterText(fields.at(2), _password);
     await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
     await _tap(tester, find.text(t('nav.training')));
+    await _until(tester, find.text(t('training.freeWorkout')));
+
+    // An exercise says how it is done and which muscles it uses, with the drawings the app carries.
+    await _tap(tester, find.text(t('training.links.exercises')));
+    await _until(tester, find.byType(TextField));
+    await tester.enterText(find.byType(TextField).first, 'deska plank');
+    await _tap(tester, find.text('Deska (plank)'));
+    await _until(tester, find.text(t('training.guide.title')));
+    await _until(tester, find.text(t('training.muscleMap.title')));
+    expect(find.byType(Image), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.binding.handlePopRoute();
+    await _until(tester, find.byType(TextField));
+    await tester.binding.handlePopRoute();
     await _until(tester, find.text(t('training.freeWorkout')));
 
     _network.online = false;
