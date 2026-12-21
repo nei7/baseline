@@ -1,5 +1,5 @@
 /** Products an offer may be about, from the copy of Open Food Facts. */
-import { type SimilarProductList, barcodeOf, newId } from '@baseline/shared'
+import { type FoodScore, type SimilarProductList, barcodeOf, newId } from '@baseline/shared'
 import { replaceGenericFoods } from '../src/offers/products'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
@@ -86,7 +86,7 @@ describe('the routes', () => {
     const { items, asOf } = await productsOf(person, id)
     expect(asOf).toBe('2026-12-20')
     expect(items).toHaveLength(2)
-    expect(items[0]).toEqual({ barcode: '5900000000015', foodId: null, name: 'Masło ekstra', brand: 'Łąka', quantity: '200 g', hasPicture: true, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 } })
+    expect(items[0]).toEqual({ barcode: '5900000000015', foodId: null, name: 'Masło ekstra', brand: 'Łąka', quantity: '200 g', hasPicture: true, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, score: expect.objectContaining({ lowers: ['saturated'], industrial: [], basis: 'counted' }) as FoodScore })
 
     const { barcode, name, brand, per100 } = items[0]!
     const foodId = newId()

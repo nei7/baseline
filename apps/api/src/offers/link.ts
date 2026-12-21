@@ -1,14 +1,13 @@
 /**
- * Which product each offer of a leaflet is about. A barcode the chain gives (Dino does) decides,
- * when the copy of Open Food Facts knows it. Otherwise the model chooses among a few candidates
- * found by the name, of Open Food Facts and of the catalogue, or none: it only ever answers with a
- * key it was given, so nothing it says can point at a product nobody found. Nothing about the
- * person goes with the names. Another size of the same product counts as the same, because what
- * 100 g of it has is what the app shows.
+ * Which product each offer is about, where the chain does not say so with a barcode
+ * (leaflets/service.ts). The model chooses among a few candidates found by the name, of Open Food
+ * Facts and of the catalogue, or none: it only ever answers with a key it was given, so nothing it
+ * says can point at a product nobody found. Nothing about the person goes with the names. Another
+ * size of the same product counts as the same, because what 100 g of it has is what the app shows.
  */
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages'
-import { type OfferDraft, nameStems } from '@baseline/shared'
+import type { OfferDraft } from '@baseline/shared'
 import { and, asc, eq, gte, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { FALLBACK, claude } from '../assistant/claude'
@@ -16,9 +15,7 @@ import { type Feature, assertBudget, modelProblem, recordUsage } from '../assist
 import { db } from '../db/client'
 import { offers } from '../db/schema'
 import { ApiError } from '../http/errors'
-import type { Box } from '../leaflets/picture'
-import type { ChainProduct } from '../leaflets/sources'
-import { type ProductRow, productOf, similarProducts } from '../nutrition/product-catalog'
+import { type ProductRow, similarProducts } from '../nutrition/product-catalog'
 import { type GenericFood, genericFoods, genericLike } from './products'
 
 /** An offer that has been saved and is to be matched, with what else is known of it. */
@@ -27,34 +24,7 @@ export interface ToMatch {
   draft: Pick<OfferDraft, 'name' | 'product' | 'amount' | 'unit'>
   brand: string | null
   pack: string | null
-  /** What the chain says is this offer. */
-  chain: ChainProduct[]
 }
-
-// ---- what the chain says ----------------------------------------------------------------------
-
-/** Around the place the model named, as a share of the page: the chain's points are not always on it. */
-const NEAR = 0.02
-
-/**
- * Gives each product the chain names on a page to the offer it is: the one whose name has most of
- * its words, and of two alike the one whose place on the page holds it. A product that shares no
- * word with any offer is left out: the model may not have listed it.
- */
-export function chainProductsOf(read: { draft: Pick<OfferDraft, 'name' | 'product'>, box: Box | null, brand: string | null }[], products: ChainProduct[], size: { width: number, height: number }): ChainProduct[][] {
-  const given: ChainProduct[][] = read.map(() => [])
-  const words = read.map(({ draft, brand }) => nameStems(`${draft.name} ${draft.product} ${brand ?? ''}`))
-  const holds = (box: Box | null, { x, y }: ChainProduct) => box !== null && x * size.width >= box.left - NEAR * size.width && x * size.width <= box.right + NEAR * size.width && y * size.height >= box.top - NEAR * size.height && y * size.height <= box.bottom + NEAR * size.height
-  for (const product of products) {
-    const own = nameStems(product.name)
-    const scored = read.map(({ box }, at) => ({ at, shared: [...own].filter((word) => words[at]!.has(word)).length, inside: holds(box, product) }))
-    const best = scored.filter(({ shared }) => shared > 0).sort((a, b) => b.shared - a.shared || Number(b.inside) - Number(a.inside))[0]
-    if (best) given[best.at]!.push(product)
-  }
-  return given
-}
-
-// ---- the model's choice -----------------------------------------------------------------------
 
 const INSTRUCTIONS = `You match offers from the leaflet of a Polish shop with products, for an app that shows what 100 g of a product has. Every offer comes with a few candidates found by their names, each with a key.
 
@@ -85,25 +55,18 @@ interface Reading {
 interface Found {
   barcode: string | null
   foodId: string | null
-  by: 'chain' | 'model' | null
+  by: 'model' | null
 }
 
-/** Candidates for one offer: of Open Food Facts by its name and what the chain calls it, then foods of the catalogue. */
-function candidatesOf({ draft, brand, pack, chain }: ToMatch, generic: GenericFood[]): Candidate[] {
-  const name = [draft.name, brand, ...chain.map((product) => product.name)].filter(Boolean).join(' ')
+/** Candidates for one offer: of Open Food Facts by its name, then foods of the catalogue. */
+function candidatesOf({ draft, brand, pack }: ToMatch, generic: GenericFood[]): Candidate[] {
+  const name = [draft.name, brand].filter(Boolean).join(' ')
   const products = similarProducts({ name, product: draft.product, amount: draft.amount, unit: draft.unit, pack }, 6, true)
   return [...products.map((row): Candidate => ({ kind: 'product', row })), ...genericLike(draft.product, generic).map((food): Candidate => ({ kind: 'food', food }))].slice(0, KEYS.length)
 }
 
-const offerLine = ({ draft, brand, pack, chain }: ToMatch, at: number): string =>
-  [
-    `${at + 1}. "${draft.name}": ${draft.product}`,
-    brand && `brand ${brand}`,
-    pack && `one pack ${pack}`,
-    chain.length > 0 && `the shop calls it ${chain.map((product) => `"${product.name}"`).join(', ')}`
-  ]
-    .filter(Boolean)
-    .join('; ')
+const offerLine = ({ draft, brand, pack }: ToMatch, at: number): string =>
+  [`${at + 1}. "${draft.name}": ${draft.product}`, brand && `brand ${brand}`, pack && `one pack ${pack}`].filter(Boolean).join('; ')
 
 /** Asks the model which candidate each offer is. null when it answered without choosing, which costs as much. */
 async function choose(userId: string, asked: { offer: ToMatch, candidates: Candidate[] }[], { model: name, feature, now }: Reading): Promise<(Candidate | null)[] | null> {
@@ -160,11 +123,6 @@ export async function matchOffers(userId: string, toMatch: ToMatch[], reading: R
   const asked: { offer: ToMatch, candidates: Candidate[] }[] = []
   const generic = await genericFoods()
   for (const offer of toMatch.slice(0, MATCHED_AT_ONCE)) {
-    const known = offer.chain.find(({ barcode }) => barcode !== null && productOf(barcode))
-    if (known) {
-      found.set(offer.id, { barcode: known.barcode, foodId: null, by: 'chain' })
-      continue
-    }
     const candidates = candidatesOf(offer, generic)
     if (candidates.length === 0) found.set(offer.id, { barcode: null, foodId: null, by: null })
     else asked.push({ offer, candidates })
@@ -190,5 +148,5 @@ export async function waitingOffers(userId: string, today: string): Promise<ToMa
     .where(and(eq(offers.userId, userId), isNull(offers.deletedAt), isNull(offers.productTriedAt), isNull(offers.productBy), gte(offers.validTo, today)))
     .orderBy(asc(offers.validTo), asc(offers.id))
     .limit(MATCHED_AT_ONCE)
-  return rows.map(({ id, ...draft }) => ({ id, draft, brand: null, pack: null, chain: [] }))
+  return rows.map(({ id, ...draft }) => ({ id, draft, brand: null, pack: null }))
 }

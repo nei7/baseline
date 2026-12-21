@@ -4,34 +4,55 @@
  * person's own. Fruit, vegetables and meat have no barcode, so they are found among the foods of
  * the catalogue, by their Polish names.
  */
-import { type FoodCategory, type OfferProductInput, type OfferUnit, type ProductFacts, type SimilarProductList, nameStems } from '@baseline/shared'
+import { type FoodCategory, type FoodScore, type Macros, type OfferProductInput, type OfferUnit, type ProductFacts, type SimilarProductList, nameStems } from '@baseline/shared'
 import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { foods, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { type ProductRow, amountOf, productOf, productsAsOf, similarProducts } from '../nutrition/product-catalog'
+import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, productsAsOf, similarProducts } from '../nutrition/product-catalog'
+import { scoreOf } from '../nutrition/rated'
 
 export type FoodRow = typeof foods.$inferSelect
 
 /** A drink is counted per 100 ml: the offer is in millilitres, the pack says so, or it is a drink. */
 export const isLiquid = (unit: OfferUnit | null, quantity: string | null, category: string | null): boolean => unit === 'ml' || amountOf(quantity)?.unit === 'ml' || category === 'beverages'
 
+/** Scores of the last products asked for: a list of offers names the same ones each time. */
+let scores: { by: Map<string, string>, of: Map<string, FoodScore | null> } | null = null
+const MOST_SCORES = 2000
+
+function scoreFor(food: { name: string, brand: string | null, category: string | null, barcode: string | null, per100: Macros }): FoodScore | null {
+  const by = listedProducts()
+  if (scores?.by !== by || scores.of.size >= MOST_SCORES) scores = { by, of: new Map() }
+  const asked = JSON.stringify(food)
+  const before = scores.of.get(asked)
+  if (before !== undefined) return before
+  const { barcode, ...rest } = food
+  const score = scoreOf({ ...rest, ingredients: barcode && ingredientsOf(barcode), estimated: false })
+  scores.of.set(asked, score)
+  return score
+}
+
 export function factsOfRow([barcode, name, brand, quantity, kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG, picture]: ProductRow, foodId: string | null, unit: OfferUnit | null): ProductFacts {
-  return { barcode, foodId, name, brand, quantity, hasPicture: picture !== null, liquid: isLiquid(unit, quantity, null), per100: { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG } }
+  const per100 = { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG }
+  return { barcode, foodId, name, brand, quantity, hasPicture: picture !== null, liquid: isLiquid(unit, quantity, null), per100, score: scoreFor({ name, brand, category: null, barcode, per100 }) }
 }
 
 export function factsOfFood(food: FoodRow, unit: OfferUnit | null): ProductFacts {
   const { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG } = food
   const row = food.barcode ? productOf(food.barcode) : undefined
+  const per100 = { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG }
+  const name = food.namePl ?? food.name
   return {
     barcode: food.barcode,
     foodId: food.id,
-    name: food.namePl ?? food.name,
+    name,
     brand: food.brand,
     quantity: food.servingLabel && food.servingG ? `${food.servingLabel} (${food.servingG} g)` : null,
     hasPicture: Boolean(row?.[12]),
     liquid: isLiquid(unit, row?.[3] ?? null, food.category),
-    per100: { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG }
+    per100,
+    score: scoreFor({ name, brand: food.brand, category: food.category, barcode: food.barcode, per100 })
   }
 }
 

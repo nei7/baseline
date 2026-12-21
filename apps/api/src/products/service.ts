@@ -1,19 +1,21 @@
 /** The products of the shops, as the app shows them. The same for everybody: nothing here is about a person. */
 import { type LocalDate, type Price, type ShopProduct as ShownProduct, type ShopProductList, listName, normaliseText } from '@baseline/shared'
 import { ApiError } from '../http/errors'
-import { amountOf, productOf } from '../nutrition/product-catalog'
+import { inParts, readRecipes } from '../nutrition/alike'
 import { shopFoodId } from '../nutrition/shop-foods'
-import { factsOfRow, isLiquid } from '../offers/products'
+import { isLiquid } from '../offers/products'
 import { type ShopProduct, keyOf, readPicture, shopProducts } from './file'
+import { knownOf, sizeIn } from './known'
 
 function toShown(product: ShopProduct): ShownProduct {
-  const { chain, id, name, brand, url, category, aisle, loose, priceGr, readOn, picture, per100 } = product
-  // Lidl gives a barcode instead of the values: the copy of Open Food Facts may have them.
-  const known = per100 === null && product.barcode !== null ? productOf(product.barcode) : undefined
-  const size = product.amount === null && known ? amountOf(known[3]) : null
+  const { chain, id, name, brand, url, category, aisle, loose, priceGr, readOn, picture } = product
+  const key = keyOf(product)
+  const known = knownOf(key, product)
+  const { per100, per100From, ingredients, ingredientsFrom, score, row } = known
+  const size = product.amount === null ? sizeIn(known) : null
   const unit = product.unit ?? size?.unit ?? null
   return {
-    id: keyOf(product),
+    id: key,
     chain,
     name,
     brand,
@@ -26,15 +28,36 @@ function toShown(product: ShopProduct): ShownProduct {
     priceGr,
     readOn,
     hasPicture: picture !== null,
-    foodId: chain === 'Biedronka' && per100 ? shopFoodId(id) : null,
-    liquid: known ? factsOfRow(known, null, unit).liquid : isLiquid(unit, null, category),
-    per100: per100 ?? (known ? factsOfRow(known, null, unit).per100 : null)
+    foodId: chain === 'Biedronka' && product.per100 ? shopFoodId(id) : null,
+    liquid: isLiquid(unit, row?.[3] ?? null, category),
+    per100,
+    per100From,
+    ingredients,
+    ingredientsFrom,
+    score
   }
 }
 
-export function listShopProducts(): ShopProductList {
-  const { asOf, products } = shopProducts()
-  return { items: products.map(toShown), asOf }
+function* allShown(): Generator<ShownProduct> {
+  for (const product of shopProducts().products) yield toShown(product)
+}
+
+let working: Promise<void> | null = null
+
+/** Works out what is not known yet, which the first time takes a few seconds, while the server goes on answering. Whoever asks meanwhile waits for the same work. */
+const workOut = (): Promise<void> =>
+  (working ??= (async () => {
+    // Only where there are products: the lists of thousands of others are read for them.
+    if (shopProducts().products.length === 0) return
+    await readRecipes()
+    await inParts(allShown())
+  })().finally(() => {
+    working = null
+  }))
+
+export async function listShopProducts(): Promise<ShopProductList> {
+  await workOut()
+  return { items: [...allShown()], asOf: shopProducts().asOf }
 }
 
 export async function pictureOfShopProduct(key: string): Promise<Buffer> {

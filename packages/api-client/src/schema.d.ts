@@ -1258,7 +1258,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Food from the sites of Biedronka and Lidl, on offer or not; the same for everybody, and empty where nobody loaded it */
+        /** Food from the sites of Biedronka, Lidl and Dino, on offer or not, with what is known of it; the same for everybody, and empty where nobody loaded it */
         get: operations["listShopProducts"];
         put?: never;
         post?: never;
@@ -2868,6 +2868,20 @@ export interface components {
             foodId: string | null;
             liquid: boolean;
             per100: components["schemas"]["Macros"] | null;
+            /** @enum {string|null} */
+            per100From: "label" | "barcode" | "same" | "table" | "alike" | null;
+            ingredients: string | null;
+            /** @enum {string|null} */
+            ingredientsFrom: "label" | "barcode" | "same" | null;
+            score: components["schemas"]["FoodScore"] | null;
+        };
+        FoodScore: {
+            value: number;
+            raises: ("fibre" | "protein" | "vitamins" | "minerals" | "unsaturated" | "omega3" | "fermented" | "simple" | "fruit" | "vegetables" | "legumes" | "wholeGrain" | "nuts" | "seafood" | "yoghurt" | "plantOil" | "saturated" | "fewFibre" | "salt" | "sugar" | "refined" | "meat" | "nitrites" | "additives" | "processed" | "fried")[];
+            lowers: ("fibre" | "protein" | "vitamins" | "minerals" | "unsaturated" | "omega3" | "fermented" | "simple" | "fruit" | "vegetables" | "legumes" | "wholeGrain" | "nuts" | "seafood" | "yoghurt" | "plantOil" | "saturated" | "fewFibre" | "salt" | "sugar" | "refined" | "meat" | "nitrites" | "additives" | "processed" | "fried")[];
+            industrial: string[];
+            /** @enum {string} */
+            basis: "counted" | "estimated" | "alike";
         };
         LeafletPage: {
             offers: components["schemas"]["OfferDraft"][];
@@ -2922,6 +2936,7 @@ export interface components {
             hasPicture: boolean;
             liquid: boolean;
             per100: components["schemas"]["Macros"];
+            score: components["schemas"]["FoodScore"] | null;
             /** @enum {string} */
             by: "chain" | "model" | "person";
         };
@@ -2938,6 +2953,7 @@ export interface components {
             hasPicture: boolean;
             liquid: boolean;
             per100: components["schemas"]["Macros"];
+            score: components["schemas"]["FoodScore"] | null;
         };
         OfferProductInput: {
             barcode: string | null;

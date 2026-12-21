@@ -8,27 +8,19 @@
  * AI. Looked at on 2026-12-20. Lidl is here by the decision of the owner of this app, although the
  * terms of its site ask for consent before anything is copied from it.
  *
- * The site of Lidl also shows the food on offer with its price, days and photograph, so no model is
- * needed for it. Its robots.txt keeps programs from the further parts of a list, so only the plain
- * pages are read. Everything else the shops of Lidl and Biedronka have is in products/sites.ts.
+ * The sites of Lidl and Dino also show the food on offer with its price, days and photograph, so no
+ * model is needed for it. The robots.txt of Lidl keeps programs from the further parts of a list, so
+ * only the plain pages are read; that of Dino from its search and from the lists people keep there.
+ * The pages of Dino carry a key its own site asks its server with: it is not ours to use. What else
+ * the shops have is in products/sites.ts.
  */
 import { request } from 'node:https'
 import { Readable } from 'node:stream'
 import { gunzipSync } from 'node:zlib'
-import { type FoodCategory, type LeafletChain, type LocalDate, type OfferDraft, type OfferUnit, addDays, barcodeOf, isLocalDate, localDateAt } from '@baseline/shared'
+import { type Aisle, type FoodCategory, type LeafletChain, type LocalDate, type OfferDraft, type OfferUnit, addDays, aisleOf, barcodeOf, isLocalDate, localDateAt } from '@baseline/shared'
 import { config } from '../config'
 import type { PageImage } from '../offers/leaflet'
 import { fitted, small } from './picture'
-
-/** A product the chain itself says is on a page, with the place on it. Only Dino says so. */
-export interface ChainProduct {
-  /** Checked: 8 or 13 digits. The chain's own numbers for goods sold by weight are not barcodes. */
-  barcode: string | null
-  name: string
-  /** As a share of the width and the height of the page, from its top left corner. */
-  x: number
-  y: number
-}
 
 export interface Leaflet {
   /** The same for as long as the leaflet is the same. */
@@ -40,8 +32,6 @@ export interface Leaflet {
   validTo: LocalDate | null
   /** Addresses of the pictures, in order. */
   pages: string[]
-  /** What the chain says is on them, by the address of the page. */
-  products?: Record<string, ChainProduct[]>
 }
 
 /** An offer as the site of a chain has it, with nothing left to read by the model. */
@@ -52,17 +42,24 @@ export interface SiteOffer {
   url: string
   draft: OfferDraft & { validFrom: LocalDate, validTo: LocalDate }
   photo: string | null
+  /** Checked, where the site gives it. */
+  barcode: string | null
 }
 
 type Get = (url: string) => Promise<string>
 
 interface Source {
+  /** Its leaflets may have nothing left to read: the rest of them is among its offers. */
+  readBySite?: true
   /** The only hosts asked, also when a page or a redirect points elsewhere. */
   hosts: string[]
   list(get: Get, today: LocalDate): Promise<Leaflet[]>
-  /** Of the site itself, next to the leaflets. */
-  offers?(get: Get): Promise<SiteOffer[]>
+  /** Of the site itself, next to the leaflets, one after another as they are found. Throws when there is nothing to be seen: then the site has changed. */
+  offers?(get: Get, today: LocalDate, isKnown: IsKnown): AsyncGenerator<SiteOffer>
 }
+
+/** Whether an offer with this key was found before: its page need not be asked for again. */
+type IsKnown = (key: string) => boolean
 
 // ---- asking -----------------------------------------------------------------------------------
 
@@ -104,6 +101,12 @@ export class Refused extends Error {
   constructor(host: string, readonly status: number) {
     super(`${host} answered ${status}`)
   }
+}
+
+/** A page that is not there any more is an empty one. */
+export function unlessGone(error: unknown): string {
+  if (error instanceof Refused && (error.status === 404 || error.status === 410)) return ''
+  throw error
 }
 
 async function ask(address: string, hosts: string[], largest: number): Promise<Buffer> {
@@ -162,8 +165,9 @@ export async function fetchPhoto(chain: LeafletChain, url: string): Promise<Buff
 /** Leaflets without groceries, by what the chains call them. Reading them would only cost. */
 const NOT_GROCERIES = /alkohol|wina|mocne|fajerwerk|wystrza[łl]|zabawk|non-?food|dekorac|prezent/i
 
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', oacute: 'ó', Oacute: 'Ó', ndash: '–', mdash: '—', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', hellip: '…', deg: '°' }
 /** Text out of an attribute or an element. */
-export const plain = (html: string) => html.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&nbsp;', ' ').replaceAll('&amp;', '&')
+export const plain = (html: string) => html.replace(/&(?:#(\d{1,6})|([a-zA-Z]+));/g, (all, code?: string, name?: string) => (code ? String.fromCodePoint(Number(code)) : (ENTITIES[name!] ?? all)))
 const unescaped = (html: string) => html.replaceAll('\\u002F', '/').replaceAll('&amp;', '&')
 const unique = <T>(items: Iterable<T>): T[] => [...new Set(items)]
 
@@ -174,6 +178,24 @@ export function nearest(today: LocalDate, day: string, month: string): LocalDate
   const dates = [year - 1, year, year + 1].map((y) => `${y}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`).filter(isLocalDate)
   return dates.sort((a, b) => distance(a) - distance(b))[0] ?? null
 }
+
+/** Nuxt writes the data of a page as one flat list, with places in that list in place of values. */
+export function nuxtData(html: string): unknown[] | null {
+  const payload = /<script[^>]*id="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]
+  return payload ? (JSON.parse(payload) as unknown[]) : null
+}
+
+/** The value at a place of that list, with all that is in it. */
+export function whole(flat: unknown[], at: unknown, depth = 0): unknown {
+  const value = flat[at as number]
+  if (typeof value !== 'object' || value === null || depth > 8) return value
+  // ["Reactive", 7] only says how the page holds what is at 7.
+  if (Array.isArray(value)) return typeof value[0] === 'string' ? whole(flat, value[1], depth) : value.map((inner) => whole(flat, inner, depth + 1))
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, whole(flat, inner, depth + 1)]))
+}
+
+/** Where the first thing with all these fields stands in that list. */
+export const placeWith = (flat: unknown[], ...fields: string[]): number => flat.findIndex((entry) => typeof entry === 'object' && entry !== null && fields.every((field) => field in entry))
 
 /** The array or object that starts at `at`, out of a longer text. */
 function jsonAt(text: string, at: number): unknown {
@@ -215,43 +237,170 @@ const biedronka: Source = {
  */
 const NOT_FOOD = /^(zabawk|kwiat|drzewko|jodła|świerk|choink[ai] sztuczn|lampki|girlanda|bombka choinkow|długopis|kolorowank|naklejki|ozdoby do włosów|dekoracja (ceramiczn|z filcu)|czapka|świec|latarenk|czubek na choink|rękawiczki|termofor|bateri|zimne ognie|petard|rzymskie ognie|bieżnik|ręcznik|rajstopy|skarpet|uchwyt|torba|znicz|wkład|płyn|proszek do prania|kapsułki do (prania|zmyw)|żel do (prania|mycia)|mydło|szampon|pasta do zębów|papier|serwetki|worki|zmywak|gąbk|pierogownica|rękaw do pieczenia|folia|karma|żwirek|przekąska dla (psa|kota)|pieluch|chusteczki|wkładki|podpaski|maszynk|dezodorant|krem do (rąk|twarzy)|balsam)/i
 
-const products = (flat: unknown[], read: (holder: unknown, key: string) => unknown, page: unknown): ChainProduct[] =>
-  ((read(page, 'hotspots') as number[] | undefined) ?? []).flatMap((at) => {
-    const spot = flat[at]
-    const product = read(spot, 'product')
-    const [x, y] = [Number(read(spot, 'xPosition')), Number(read(spot, 'yPosition'))]
-    if (!product || read(spot, 'isAlcohol') === true || !(x >= 0 && x <= 100 && y >= 0 && y <= 100)) return []
-    return [{ barcode: barcodeOf(String(read(spot, 'ean'))), name: String(read(product, 'name')).trim().slice(0, 160), x: x / 100, y: y / 100 }]
-  })
+interface DinoSpot {
+  isAlcohol?: boolean
+  product?: { id: number, name?: string, slug?: string } | null
+}
+interface DinoLeaflet {
+  id: number
+  name: string
+  promoNewsType: string
+  activeFrom: string
+  activeTo: string
+  pages: { isAlcohol?: boolean, file: { file: string }, hotspots?: DinoSpot[] }[]
+}
+
+const DINO = 'https://marketdino.pl/'
+const DINO_LIST = `${DINO}gazetki/lista/standard`
+
+/** Every leaflet of Dino names the products on its pages. That of alcohol is not for this app. */
+function dinoLeaflets(html: string): DinoLeaflet[] {
+  const flat = nuxtData(html)
+  if (!flat) throw new Error('no data on the page')
+  return flat
+    .flatMap((entry, at) => (typeof entry === 'object' && entry !== null && 'promoNewsType' in entry && 'pages' in entry ? [whole(flat, at) as DinoLeaflet] : []))
+    .filter(({ promoNewsType }) => promoNewsType !== 'alcohol_catalog')
+}
+
+/** What the page of a product of Dino says of it. */
+export interface DinoProduct {
+  details: { name: string, isAlcohol?: boolean }
+  photos?: { main?: boolean, file?: { url?: string } }[]
+  barcodes?: { value: string, type: string }[]
+  category?: { name?: string | null, parentName?: string | null } | null
+  price?: { price?: string | null, oldPrice?: string | null, specialPriceConditions?: string | null, xyPromo?: string | null, unit?: string | null } | null
+}
+
+const dinoPage = (slug: string): string => `${DINO}produkt/${slug}`
+
+/** The products of a leaflet, once each, without those a name tells are not food. */
+const dinoFood = ({ pages }: DinoLeaflet): { id: string, slug: string }[] => {
+  const spots = pages.filter(({ isAlcohol }) => !isAlcohol).flatMap(({ hotspots = [] }) => hotspots)
+  const food = spots.flatMap(({ isAlcohol, product }) => (product?.slug && /^[\w-]+$/.test(product.slug) && !isAlcohol && !NOT_FOOD.test(product.name ?? '') ? [{ id: String(product.id), slug: product.slug }] : []))
+  return [...new Map(food.map((product) => [product.id, product])).values()]
+}
+
+/** The products of all leaflets of Dino, once each: it names no others. */
+export async function dinoListed(get: Get): Promise<{ id: string, url: string }[]> {
+  const food = dinoLeaflets(await get(DINO_LIST)).flatMap(dinoFood)
+  return [...new Map(food.map(({ id, slug }) => [id, { id, url: dinoPage(slug) }])).values()]
+}
+
+export function dinoProductOn(html: string): DinoProduct | null {
+  const flat = nuxtData(html)
+  const at = flat ? placeWith(flat, 'barcodes', 'categoryPath', 'price') : -1
+  return at < 0 ? null : (whole(flat!, at) as DinoProduct)
+}
+
+/** By the part of the shop and the shelf in it; the first that fits. null: food of no category. The aisle is there where it is not the usual one. */
+const DINO_SHELVES: [RegExp, FoodCategory | null, Aisle?][] = [
+  [/dzieci/, null],
+  [/^lody i mrożonki > lody/, 'sweets', 'frozen'],
+  [/^lody i mrożonki > .*ryb/, 'fish', 'frozen'],
+  [/^lody i mrożonki > .*warzyw/, 'vegetables', 'frozen'],
+  [/^lody i mrożonki > .*owoc/, 'fruits', 'frozen'],
+  [/^lody i mrożonki|> mrożone/, 'meals', 'frozen'],
+  [/^artykuły garmażeryjne|> sałatki/, 'meals'],
+  [/^ryby/, 'fish'],
+  [/^mięso.*> wieprz/, 'pork'],
+  [/^mięso.*> (wołow|cielęc)/, 'beef'],
+  [/^mięso.*> (kurcz|indyk|drób|drob|kacz|gęś|gęsi)/, 'poultry'],
+  [/^mięso/, 'sausages'],
+  [/^nabiał > (tłuszcz|kostki|margaryn|miks)/, 'fats_oils', 'dairy'],
+  [/^nabiał/, 'dairy_eggs'],
+  [/^warzywa i owoce > (owoce|grusz|jabł|malin|mandaryn|pomarań|nektaryn|brzoskw|śliw|grejpf|cytr|banan|winogr|truskaw|borów|kiwi|arbuz|melon|ananas|mango)/, 'fruits'],
+  [/^warzywa/, 'vegetables'],
+  [/^pieczywo| piec$|piec | wypieki/, 'baked'],
+  [/drożdż/, 'spices', 'dairy'],
+  [/^przekąski > .*orzech/, 'nuts_seeds'],
+  [/^przekąski > .*słodk/, 'sweets'],
+  [/^przekąski/, 'snacks'],
+  [/^wody|^bezalkoholowe|> (kaw|herbat|napoj|sok|syrop|wod|kakao)/, 'beverages'],
+  [/> .*(rybne|ryby)/, 'fish', 'canned'],
+  [/> (pasztet|konserwy mięs)/, 'sausages', 'canned'],
+  [/> (owoce konserw|przetwory owoc)/, 'fruits', 'canned'],
+  [/> (przetwory|konserwy|przeciery|.*strączk)/, 'vegetables', 'canned'],
+  [/> (zup|dania|nudle|gorące)/, 'meals', 'dry'],
+  [/> (sos|ketchup|majonez|musztard|chrzan|oct|bulion)/, 'soups_sauces'],
+  [/> (mąk|makaron|ryż|kasz|płatk|bułka tarta)/, 'grains'],
+  [/> (olej|oliw)/, 'fats_oils'],
+  [/> (przypraw|sól|dodatki do ciast)/, 'spices'],
+  [/> (bakalie)/, 'fruits', 'dry'],
+  [/> /, 'sweets']
+]
+const NOT_FOOD_SHELVES = /przemysłowe|chemia|kosmetyk|szkolne|samochod|choink|fajerwerk|zabawk|zwierz|kwiat/
+
+const shelfOf = ({ category }: DinoProduct) => `${category?.parentName ?? ''} > ${category?.name ?? ''}`.toLowerCase().replace(/^ > $/, '').trim()
+
+export const isDinoFood = (product: DinoProduct): boolean => product.details.isAlcohol !== true && !NOT_FOOD.test(product.details.name) && !NOT_FOOD_SHELVES.test(shelfOf(product))
+
+export function dinoPlace(product: DinoProduct): { category: FoodCategory | null, aisle: Aisle } {
+  const [, category, aisle] = DINO_SHELVES.find(([shelf]) => shelf.test(shelfOf(product))) ?? [null, null]
+  return { category, aisle: aisle ?? aisleOf({ name: product.details.name, category }) }
+}
+
+/** Its name without what is meant for the shop: codes of a season, "mix", "kg" of what is weighed. And how much the price is for. */
+export function dinoSize({ details: { name }, price }: DinoProduct): { title: string, amount: number | null, unit: OfferUnit | null, loose: boolean } {
+  const title = name.replace(/(?<!\d)\s+(mix|(ZI|BN|WL|LA|JE)\d{2}|(zł\/)?kg|luz|szt)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
+  const size = packed(title)
+  // Without a size in its name it is weighed, and the price is that of a kilogram.
+  if (size.amount === null && /^(kg|kilogram)/i.test(price?.unit ?? '')) return { title, amount: 1000, unit: 'g', loose: true }
+  return { title, ...size, loose: /\s(kg|luz)(\s|$)/.test(name) }
+}
+
+/** What it costs now, what it did before, and what has to be done for that. null without a price. */
+export function dinoPrice({ price }: DinoProduct): Pick<OfferDraft, 'regularPriceGr' | 'condition'> & { priceGr: number } | null {
+  const now = grosze(Number(price?.price))
+  if (now === null) return null
+  const before = grosze(Number(price?.oldPrice))
+  const [, paid, free] = /^(\d+)\s*\+\s*(\d+)$/.exec(price?.xyPromo ?? '') ?? []
+  const several = /przy zakupie (\d+)/i.exec(price?.specialPriceConditions ?? '')?.[1]
+  return { priceGr: now, regularPriceGr: before !== null && before > now ? before : null, condition: paid ? `${paid} + ${free} gratis` : several ? `przy zakupie ${several}` : null }
+}
+
+/** Those of a maker. A number of 13 digits that begins with 2 is a shop's own, for its scales, and one of 4 or 5 is no barcode at all. */
+export const barcodesOf = (codes: string[]): string[] => codes.map(barcodeOf).filter((code): code is string => code !== null && !(code.length === 13 && code.startsWith('2')))
+
+export const dinoBarcodes = ({ barcodes = [] }: DinoProduct): string[] => barcodesOf(barcodes.map(({ value }) => value))
+
+export const dinoPhoto = ({ photos = [] }: DinoProduct): string | null => (photos.find(({ main }) => main) ?? photos[0])?.file?.url ?? null
 
 const dino: Source = {
   hosts: ['marketdino.pl', 'api.marketdino.pl'],
+  readBySite: true,
   async list(get) {
-    const url = 'https://marketdino.pl/gazetki/lista/standard'
-    const payload = /<script[^>]*id="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(await get(url))?.[1]
-    if (!payload) throw new Error('no data on the page')
-    // One flat list: a number inside an object is the place of the value in that list.
-    const flat = JSON.parse(payload) as unknown[]
-    const read = (holder: unknown, key: string): unknown => (holder && typeof holder === 'object' ? flat[(holder as Record<string, number>)[key]!] : undefined)
-    return flat
-      .filter((entry) => typeof entry === 'object' && entry !== null && 'promoNewsType' in entry && 'pages' in entry)
-      .filter((entry) => read(entry, 'promoNewsType') !== 'alcohol_catalog')
-      .map((entry) => {
-        const pages = (read(entry, 'pages') as number[])
-          .map((at) => flat[at])
-          .filter((page) => read(page, 'isAlcohol') !== true)
-          .map((page) => ({ url: String(read(read(page, 'file'), 'file')), products: products(flat, read, page) }))
-          .filter(({ products: on }) => on.length === 0 || !on.every(({ name }) => NOT_FOOD.test(name)))
-        return {
-          key: String(read(entry, 'id')),
-          title: String(read(entry, 'name')),
-          url,
-          validFrom: String(read(entry, 'activeFrom')).slice(0, 10),
-          validTo: String(read(entry, 'activeTo')).slice(0, 10),
-          pages: pages.map(({ url: page }) => page),
-          products: Object.fromEntries(pages.filter(({ products: on }) => on.length > 0).map(({ url: page, products: on }) => [page, on]))
-        }
-      })
+    return dinoLeaflets(await get(DINO_LIST)).map((leaflet) => ({
+      key: String(leaflet.id),
+      title: leaflet.name,
+      url: DINO_LIST,
+      validFrom: leaflet.activeFrom.slice(0, 10),
+      validTo: leaflet.activeTo.slice(0, 10),
+      // What stands on a page that names its products is on the site, with a price nobody has to read.
+      pages: leaflet.pages.filter(({ isAlcohol, hotspots = [] }) => !isAlcohol && !hotspots.some(({ product }) => product)).map(({ file }) => file.file)
+    }))
+  },
+  async *offers(get, today, isKnown) {
+    const leaflets = dinoLeaflets(await get(DINO_LIST))
+    if (!leaflets.some((leaflet) => dinoFood(leaflet).length > 0)) throw new Error('no products in the leaflets')
+    // One thing may be in two leaflets.
+    const read = new Map<string, DinoProduct | null>()
+    for (const leaflet of leaflets) {
+      const [validFrom, validTo] = [leaflet.activeFrom.slice(0, 10), leaflet.activeTo.slice(0, 10)]
+      // The page of a product has the price of today: a leaflet that has not begun waits.
+      if (NOT_GROCERIES.test(leaflet.name) || !isLocalDate(validFrom) || !isLocalDate(validTo) || validFrom > today || validTo < today) continue
+      for (const { id, slug } of dinoFood(leaflet)) {
+        const key = `${leaflet.id}:${id}`
+        if (isKnown(key)) continue
+        const url = dinoPage(slug)
+        const product = read.has(url) ? read.get(url)! : dinoProductOn(await get(url).catch(unlessGone))
+        read.set(url, product)
+        const price = product && isDinoFood(product) ? dinoPrice(product) : null
+        if (!product || !price) continue
+        const { title, amount, unit } = dinoSize(product)
+        const what = title.replace(/\s*\d+([.,]\d+)?\s*(kg|g|ml|l|szt)\b.*$/i, '')
+        yield { key, url, photo: dinoPhoto(product), barcode: dinoBarcodes(product)[0] ?? null, draft: { name: title.slice(0, 160), product: (what || title).toLowerCase().slice(0, 80), category: dinoPlace(product).category, amount, unit, ...price, validFrom, validTo } }
+      }
+    }
   }
 }
 
@@ -372,7 +521,7 @@ export interface LidlProduct {
   image?: string
   brand?: { name?: string }
   ageRestriction?: boolean
-  keyfacts?: { title?: string, wonCategoryPrimary?: string }
+  keyfacts?: { title?: string, wonCategoryPrimary?: string, description?: string }
   regionsPrices?: Record<string, { currentPrice?: LidlPrice, currentLidlPlusPrice?: { price?: LidlPrice, highlightText?: string } }>
   /** Seconds. */
   storeStartDate?: number
@@ -469,6 +618,7 @@ function lidlOffer(product: LidlProduct): SiteOffer | null {
     key: `${product.erpNumber}:${ends[0]}`,
     url: new URL(product.canonicalPath, 'https://www.lidl.pl').href,
     photo: product.image ?? null,
+    barcode: null,
     draft: {
       name: title.slice(0, 160),
       product: what.toLowerCase().slice(0, 80),
@@ -485,19 +635,18 @@ function lidlOffer(product: LidlProduct): SiteOffer | null {
 
 const lidl: Source = {
   hosts: ['www.lidl.pl', 'endpoints.leaflets.schwarz', 'imgproxy.leaflets.schwarz'],
-  async offers(get) {
-    const found = new Map<string, SiteOffer>()
+  async *offers(get) {
+    const found = new Set<string>()
     for (const page of LIDL_FOOD) {
-      const html = await get(`https://www.lidl.pl/${page}`).catch((error: unknown) => {
-        if (error instanceof Refused && error.status === 404) return ''
-        throw error
-      })
+      const html = await get(`https://www.lidl.pl/${page}`).catch(unlessGone)
       for (const [, data] of html.matchAll(/data-grid-data="([^"]*)"/g)) {
         const offer = lidlOffer(JSON.parse(plain(data!)) as LidlProduct)
-        if (offer) found.set(offer.key, offer)
+        if (!offer || found.has(offer.key)) continue
+        found.add(offer.key)
+        yield offer
       }
     }
-    return [...found.values()]
+    if (found.size === 0) throw new Error('no offers found on the site')
   },
   async list(get) {
     const links = (await get('https://www.lidl.pl/c/nasze-gazetki/s10008614')).matchAll(/\/l\/pl\/gazetki\/(gazetka-[a-z0-9-]+)\/ar\/0/g)
@@ -526,9 +675,9 @@ const isCurrent = ({ validFrom, validTo }: Pick<Leaflet, 'validFrom' | 'validTo'
 
 /** The leaflets of a chain that still hold tomorrow. Throws when there are none to be seen at all: then the site has changed. */
 export async function leafletsOf(chain: LeafletChain, today: LocalDate): Promise<Leaflet[]> {
-  const { hosts, list } = SOURCES[chain]
+  const { hosts, list, readBySite } = SOURCES[chain]
   const all = (await list(asked(hosts), today)).filter(({ pages }) => pages.length > 0)
-  if (all.length === 0) throw new Error(`no leaflets found at ${chain}`)
+  if (all.length === 0 && !readBySite) throw new Error(`no leaflets found at ${chain}`)
   const day = (date: LocalDate | null) => (isLocalDate(date) ? date : null)
   return all.map((leaflet) => ({ ...leaflet, title: leaflet.title.slice(0, 120), validFrom: day(leaflet.validFrom), validTo: day(leaflet.validTo) })).filter((leaflet) => !NOT_GROCERIES.test(leaflet.title) && isCurrent(leaflet, today))
 }
@@ -543,11 +692,8 @@ const asked = (hosts: string[]): Get => async (url) => {
 /** A page of a chain as text, asked for as everything here is: slowly, and only of its own hosts. */
 export const pageOf = (chain: LeafletChain, url: string): Promise<string> => asked(SOURCES[chain].hosts)(url)
 
-/** What the site of a chain has on offer today and later. null for a chain whose site is not read. Throws when nothing is found: then it has changed. */
-export async function siteOffersOf(chain: LeafletChain, today: LocalDate): Promise<SiteOffer[] | null> {
+/** What the site of a chain has on offer today and later, one after another; nothing for a chain whose site is not read. */
+export async function* siteOffersOf(chain: LeafletChain, today: LocalDate, isKnown: IsKnown = () => false): AsyncGenerator<SiteOffer> {
   const { hosts, offers } = SOURCES[chain]
-  if (!offers) return null
-  const all = await offers(asked(hosts))
-  if (all.length === 0) throw new Error(`no offers found on the site of ${chain}`)
-  return all.filter(({ draft }) => draft.validTo >= today)
+  if (offers) for await (const offer of offers(asked(hosts), today, isKnown)) if (offer.draft.validTo >= today) yield offer
 }

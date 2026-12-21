@@ -569,6 +569,75 @@ enum ShopAisle implements Wire {
   static ShopAisle of(Object? value) => _enumOf(values, value, 'ShopAisle');
 }
 
+enum ValuesFrom implements Wire {
+  label('label'),
+  barcode('barcode'),
+  same('same'),
+  table('table'),
+  alike('alike');
+
+  const ValuesFrom(this.wire);
+  @override
+  final String wire;
+  static ValuesFrom of(Object? value) => _enumOf(values, value, 'ValuesFrom');
+}
+
+enum IngredientsFrom implements Wire {
+  label('label'),
+  barcode('barcode'),
+  same('same');
+
+  const IngredientsFrom(this.wire);
+  @override
+  final String wire;
+  static IngredientsFrom of(Object? value) => _enumOf(values, value, 'IngredientsFrom');
+}
+
+enum ScoreReason implements Wire {
+  fibre('fibre'),
+  protein('protein'),
+  vitamins('vitamins'),
+  minerals('minerals'),
+  unsaturated('unsaturated'),
+  omega3('omega3'),
+  fermented('fermented'),
+  simple('simple'),
+  fruit('fruit'),
+  vegetables('vegetables'),
+  legumes('legumes'),
+  wholeGrain('wholeGrain'),
+  nuts('nuts'),
+  seafood('seafood'),
+  yoghurt('yoghurt'),
+  plantOil('plantOil'),
+  saturated('saturated'),
+  fewFibre('fewFibre'),
+  salt('salt'),
+  sugar('sugar'),
+  refined('refined'),
+  meat('meat'),
+  nitrites('nitrites'),
+  additives('additives'),
+  processed('processed'),
+  fried('fried');
+
+  const ScoreReason(this.wire);
+  @override
+  final String wire;
+  static ScoreReason of(Object? value) => _enumOf(values, value, 'ScoreReason');
+}
+
+enum ScoreBasis implements Wire {
+  counted('counted'),
+  estimated('estimated'),
+  alike('alike');
+
+  const ScoreBasis(this.wire);
+  @override
+  final String wire;
+  static ScoreBasis of(Object? value) => _enumOf(values, value, 'ScoreBasis');
+}
+
 enum OfferProductSource implements Wire {
   chain('chain'),
   model('model'),
@@ -2740,8 +2809,8 @@ final class ShopProductList {
 }
 
 final class ShopProduct {
-  const ShopProduct({required this.id, required this.chain, required this.name, required this.brand, required this.url, required this.category, required this.aisle, required this.amount, required this.unit, required this.loose, required this.priceGr, required this.readOn, required this.hasPicture, required this.foodId, required this.liquid, required this.per100});
-  factory ShopProduct.fromJson(Json json) => ShopProduct(id: json['id'] as String, chain: json['chain'] as String, name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, url: json['url'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), aisle: ShopAisle.of(json['aisle']), amount: json['amount'] == null ? null : (json['amount'] as num).toDouble(), unit: json['unit'] == null ? null : OfferUnit.of(json['unit']), loose: json['loose'] as bool, priceGr: json['priceGr'] == null ? null : (json['priceGr'] as num).toInt(), readOn: json['readOn'] as String, hasPicture: json['hasPicture'] as bool, foodId: json['foodId'] == null ? null : json['foodId'] as String, liquid: json['liquid'] as bool, per100: json['per100'] == null ? null : Macros.fromJson(json['per100'] as Json));
+  const ShopProduct({required this.id, required this.chain, required this.name, required this.brand, required this.url, required this.category, required this.aisle, required this.amount, required this.unit, required this.loose, required this.priceGr, required this.readOn, required this.hasPicture, required this.foodId, required this.liquid, required this.per100, required this.per100From, required this.ingredients, required this.ingredientsFrom, required this.score});
+  factory ShopProduct.fromJson(Json json) => ShopProduct(id: json['id'] as String, chain: json['chain'] as String, name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, url: json['url'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), aisle: ShopAisle.of(json['aisle']), amount: json['amount'] == null ? null : (json['amount'] as num).toDouble(), unit: json['unit'] == null ? null : OfferUnit.of(json['unit']), loose: json['loose'] as bool, priceGr: json['priceGr'] == null ? null : (json['priceGr'] as num).toInt(), readOn: json['readOn'] as String, hasPicture: json['hasPicture'] as bool, foodId: json['foodId'] == null ? null : json['foodId'] as String, liquid: json['liquid'] as bool, per100: json['per100'] == null ? null : Macros.fromJson(json['per100'] as Json), per100From: json['per100From'] == null ? null : ValuesFrom.of(json['per100From']), ingredients: json['ingredients'] == null ? null : json['ingredients'] as String, ingredientsFrom: json['ingredientsFrom'] == null ? null : IngredientsFrom.of(json['ingredientsFrom']), score: json['score'] == null ? null : FoodScore.fromJson(json['score'] as Json));
   final String id;
   final String chain;
   final String name;
@@ -2758,8 +2827,24 @@ final class ShopProduct {
   final String? foodId;
   final bool liquid;
   final Macros? per100;
-  Json toJson() => {'id': id, 'chain': chain, 'name': name, 'brand': brand, 'url': url, 'category': category == null ? null : category!.wire, 'aisle': aisle.wire, 'amount': amount == null ? null : _number(amount!), 'unit': unit == null ? null : unit!.wire, 'loose': loose, 'priceGr': priceGr, 'readOn': readOn, 'hasPicture': hasPicture, 'foodId': foodId, 'liquid': liquid, 'per100': per100 == null ? null : per100!.toJson()};
-  ShopProduct copyWith({String? id, String? chain, String? name, Object? brand = _keep, String? url, Object? category = _keep, ShopAisle? aisle, Object? amount = _keep, Object? unit = _keep, bool? loose, Object? priceGr = _keep, String? readOn, bool? hasPicture, Object? foodId = _keep, bool? liquid, Object? per100 = _keep}) => ShopProduct(id: id ?? this.id, chain: chain ?? this.chain, name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, url: url ?? this.url, category: identical(category, _keep) ? this.category : category as FoodCategory?, aisle: aisle ?? this.aisle, amount: identical(amount, _keep) ? this.amount : (amount as num?)?.toDouble(), unit: identical(unit, _keep) ? this.unit : unit as OfferUnit?, loose: loose ?? this.loose, priceGr: identical(priceGr, _keep) ? this.priceGr : priceGr as int?, readOn: readOn ?? this.readOn, hasPicture: hasPicture ?? this.hasPicture, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, liquid: liquid ?? this.liquid, per100: identical(per100, _keep) ? this.per100 : per100 as Macros?);
+  final ValuesFrom? per100From;
+  final String? ingredients;
+  final IngredientsFrom? ingredientsFrom;
+  final FoodScore? score;
+  Json toJson() => {'id': id, 'chain': chain, 'name': name, 'brand': brand, 'url': url, 'category': category == null ? null : category!.wire, 'aisle': aisle.wire, 'amount': amount == null ? null : _number(amount!), 'unit': unit == null ? null : unit!.wire, 'loose': loose, 'priceGr': priceGr, 'readOn': readOn, 'hasPicture': hasPicture, 'foodId': foodId, 'liquid': liquid, 'per100': per100 == null ? null : per100!.toJson(), 'per100From': per100From == null ? null : per100From!.wire, 'ingredients': ingredients, 'ingredientsFrom': ingredientsFrom == null ? null : ingredientsFrom!.wire, 'score': score == null ? null : score!.toJson()};
+  ShopProduct copyWith({String? id, String? chain, String? name, Object? brand = _keep, String? url, Object? category = _keep, ShopAisle? aisle, Object? amount = _keep, Object? unit = _keep, bool? loose, Object? priceGr = _keep, String? readOn, bool? hasPicture, Object? foodId = _keep, bool? liquid, Object? per100 = _keep, Object? per100From = _keep, Object? ingredients = _keep, Object? ingredientsFrom = _keep, Object? score = _keep}) => ShopProduct(id: id ?? this.id, chain: chain ?? this.chain, name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, url: url ?? this.url, category: identical(category, _keep) ? this.category : category as FoodCategory?, aisle: aisle ?? this.aisle, amount: identical(amount, _keep) ? this.amount : (amount as num?)?.toDouble(), unit: identical(unit, _keep) ? this.unit : unit as OfferUnit?, loose: loose ?? this.loose, priceGr: identical(priceGr, _keep) ? this.priceGr : priceGr as int?, readOn: readOn ?? this.readOn, hasPicture: hasPicture ?? this.hasPicture, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, liquid: liquid ?? this.liquid, per100: identical(per100, _keep) ? this.per100 : per100 as Macros?, per100From: identical(per100From, _keep) ? this.per100From : per100From as ValuesFrom?, ingredients: identical(ingredients, _keep) ? this.ingredients : ingredients as String?, ingredientsFrom: identical(ingredientsFrom, _keep) ? this.ingredientsFrom : ingredientsFrom as IngredientsFrom?, score: identical(score, _keep) ? this.score : score as FoodScore?);
+}
+
+final class FoodScore {
+  const FoodScore({required this.value, required this.raises, required this.lowers, required this.industrial, required this.basis});
+  factory FoodScore.fromJson(Json json) => FoodScore(value: (json['value'] as num).toInt(), raises: [for (final item in json['raises'] as List) ScoreReason.of(item)], lowers: [for (final item in json['lowers'] as List) ScoreReason.of(item)], industrial: [for (final item in json['industrial'] as List) item as String], basis: ScoreBasis.of(json['basis']));
+  final int value;
+  final List<ScoreReason> raises;
+  final List<ScoreReason> lowers;
+  final List<String> industrial;
+  final ScoreBasis basis;
+  Json toJson() => {'value': value, 'raises': [for (final item in raises) item.wire], 'lowers': [for (final item in lowers) item.wire], 'industrial': industrial, 'basis': basis.wire};
+  FoodScore copyWith({int? value, List<ScoreReason>? raises, List<ScoreReason>? lowers, List<String>? industrial, ScoreBasis? basis}) => FoodScore(value: value ?? this.value, raises: raises ?? this.raises, lowers: lowers ?? this.lowers, industrial: industrial ?? this.industrial, basis: basis ?? this.basis);
 }
 
 final class LeafletPage {
@@ -2828,8 +2913,8 @@ final class Offer {
 }
 
 final class OfferProduct {
-  const OfferProduct({required this.barcode, required this.foodId, required this.name, required this.brand, required this.quantity, required this.hasPicture, required this.liquid, required this.per100, required this.by});
-  factory OfferProduct.fromJson(Json json) => OfferProduct(barcode: json['barcode'] == null ? null : json['barcode'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, quantity: json['quantity'] == null ? null : json['quantity'] as String, hasPicture: json['hasPicture'] as bool, liquid: json['liquid'] as bool, per100: Macros.fromJson(json['per100'] as Json), by: OfferProductSource.of(json['by']));
+  const OfferProduct({required this.barcode, required this.foodId, required this.name, required this.brand, required this.quantity, required this.hasPicture, required this.liquid, required this.per100, required this.score, required this.by});
+  factory OfferProduct.fromJson(Json json) => OfferProduct(barcode: json['barcode'] == null ? null : json['barcode'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, quantity: json['quantity'] == null ? null : json['quantity'] as String, hasPicture: json['hasPicture'] as bool, liquid: json['liquid'] as bool, per100: Macros.fromJson(json['per100'] as Json), score: json['score'] == null ? null : FoodScore.fromJson(json['score'] as Json), by: OfferProductSource.of(json['by']));
   final String? barcode;
   final String? foodId;
   final String name;
@@ -2838,9 +2923,10 @@ final class OfferProduct {
   final bool hasPicture;
   final bool liquid;
   final Macros per100;
+  final FoodScore? score;
   final OfferProductSource by;
-  Json toJson() => {'barcode': barcode, 'foodId': foodId, 'name': name, 'brand': brand, 'quantity': quantity, 'hasPicture': hasPicture, 'liquid': liquid, 'per100': per100.toJson(), 'by': by.wire};
-  OfferProduct copyWith({Object? barcode = _keep, Object? foodId = _keep, String? name, Object? brand = _keep, Object? quantity = _keep, bool? hasPicture, bool? liquid, Macros? per100, OfferProductSource? by}) => OfferProduct(barcode: identical(barcode, _keep) ? this.barcode : barcode as String?, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, quantity: identical(quantity, _keep) ? this.quantity : quantity as String?, hasPicture: hasPicture ?? this.hasPicture, liquid: liquid ?? this.liquid, per100: per100 ?? this.per100, by: by ?? this.by);
+  Json toJson() => {'barcode': barcode, 'foodId': foodId, 'name': name, 'brand': brand, 'quantity': quantity, 'hasPicture': hasPicture, 'liquid': liquid, 'per100': per100.toJson(), 'score': score == null ? null : score!.toJson(), 'by': by.wire};
+  OfferProduct copyWith({Object? barcode = _keep, Object? foodId = _keep, String? name, Object? brand = _keep, Object? quantity = _keep, bool? hasPicture, bool? liquid, Macros? per100, Object? score = _keep, OfferProductSource? by}) => OfferProduct(barcode: identical(barcode, _keep) ? this.barcode : barcode as String?, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, quantity: identical(quantity, _keep) ? this.quantity : quantity as String?, hasPicture: hasPicture ?? this.hasPicture, liquid: liquid ?? this.liquid, per100: per100 ?? this.per100, score: identical(score, _keep) ? this.score : score as FoodScore?, by: by ?? this.by);
 }
 
 final class SimilarProductList {
@@ -2853,8 +2939,8 @@ final class SimilarProductList {
 }
 
 final class ProductFacts {
-  const ProductFacts({required this.barcode, required this.foodId, required this.name, required this.brand, required this.quantity, required this.hasPicture, required this.liquid, required this.per100});
-  factory ProductFacts.fromJson(Json json) => ProductFacts(barcode: json['barcode'] == null ? null : json['barcode'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, quantity: json['quantity'] == null ? null : json['quantity'] as String, hasPicture: json['hasPicture'] as bool, liquid: json['liquid'] as bool, per100: Macros.fromJson(json['per100'] as Json));
+  const ProductFacts({required this.barcode, required this.foodId, required this.name, required this.brand, required this.quantity, required this.hasPicture, required this.liquid, required this.per100, required this.score});
+  factory ProductFacts.fromJson(Json json) => ProductFacts(barcode: json['barcode'] == null ? null : json['barcode'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, quantity: json['quantity'] == null ? null : json['quantity'] as String, hasPicture: json['hasPicture'] as bool, liquid: json['liquid'] as bool, per100: Macros.fromJson(json['per100'] as Json), score: json['score'] == null ? null : FoodScore.fromJson(json['score'] as Json));
   final String? barcode;
   final String? foodId;
   final String name;
@@ -2863,8 +2949,9 @@ final class ProductFacts {
   final bool hasPicture;
   final bool liquid;
   final Macros per100;
-  Json toJson() => {'barcode': barcode, 'foodId': foodId, 'name': name, 'brand': brand, 'quantity': quantity, 'hasPicture': hasPicture, 'liquid': liquid, 'per100': per100.toJson()};
-  ProductFacts copyWith({Object? barcode = _keep, Object? foodId = _keep, String? name, Object? brand = _keep, Object? quantity = _keep, bool? hasPicture, bool? liquid, Macros? per100}) => ProductFacts(barcode: identical(barcode, _keep) ? this.barcode : barcode as String?, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, quantity: identical(quantity, _keep) ? this.quantity : quantity as String?, hasPicture: hasPicture ?? this.hasPicture, liquid: liquid ?? this.liquid, per100: per100 ?? this.per100);
+  final FoodScore? score;
+  Json toJson() => {'barcode': barcode, 'foodId': foodId, 'name': name, 'brand': brand, 'quantity': quantity, 'hasPicture': hasPicture, 'liquid': liquid, 'per100': per100.toJson(), 'score': score == null ? null : score!.toJson()};
+  ProductFacts copyWith({Object? barcode = _keep, Object? foodId = _keep, String? name, Object? brand = _keep, Object? quantity = _keep, bool? hasPicture, bool? liquid, Macros? per100, Object? score = _keep}) => ProductFacts(barcode: identical(barcode, _keep) ? this.barcode : barcode as String?, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, name: name ?? this.name, brand: identical(brand, _keep) ? this.brand : brand as String?, quantity: identical(quantity, _keep) ? this.quantity : quantity as String?, hasPicture: hasPicture ?? this.hasPicture, liquid: liquid ?? this.liquid, per100: per100 ?? this.per100, score: identical(score, _keep) ? this.score : score as FoodScore?);
 }
 
 final class OfferProductInput {
@@ -3813,7 +3900,7 @@ abstract class ApiCalls {
   Future<Price> putPrice({required String id, required PriceInput body}) async => Price.fromJson(await send('PUT', ApiPath.putPrice(id: id), body.toJson()) as Json);
   /// Take a price paid off; answers the same whether or not it was there.
   Future<Removed> deletePrice({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deletePrice(id: id)) as Json);
-  /// Food from the sites of Biedronka and Lidl, on offer or not; the same for everybody, and empty where nobody loaded it.
+  /// Food from the sites of Biedronka, Lidl and Dino, on offer or not, with what is known of it; the same for everybody, and empty where nobody loaded it.
   Future<ShopProductList> listShopProducts() async => ShopProductList.fromJson(await send('GET', ApiPath.listShopProducts()) as Json);
   /// Read the offers on one page of a leaflet with the model; nothing is saved, and the picture is not kept.
   Future<LeafletPage> readLeaflet({required LeafletPageInput body}) async => LeafletPage.fromJson(await send('POST', ApiPath.readLeaflet(), body.toJson()) as Json);

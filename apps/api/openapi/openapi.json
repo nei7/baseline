@@ -6657,6 +6657,48 @@
                 "type": "null"
               }
             ]
+          },
+          "per100From": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "label",
+              "barcode",
+              "same",
+              "table",
+              "alike",
+              null
+            ]
+          },
+          "ingredients": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ingredientsFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "label",
+              "barcode",
+              "same",
+              null
+            ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6675,7 +6717,110 @@
           "hasPicture",
           "foodId",
           "liquid",
-          "per100"
+          "per100",
+          "per100From",
+          "ingredients",
+          "ingredientsFrom",
+          "score"
+        ]
+      },
+      "FoodScore": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "raises": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "fibre",
+                "protein",
+                "vitamins",
+                "minerals",
+                "unsaturated",
+                "omega3",
+                "fermented",
+                "simple",
+                "fruit",
+                "vegetables",
+                "legumes",
+                "wholeGrain",
+                "nuts",
+                "seafood",
+                "yoghurt",
+                "plantOil",
+                "saturated",
+                "fewFibre",
+                "salt",
+                "sugar",
+                "refined",
+                "meat",
+                "nitrites",
+                "additives",
+                "processed",
+                "fried"
+              ]
+            }
+          },
+          "lowers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "fibre",
+                "protein",
+                "vitamins",
+                "minerals",
+                "unsaturated",
+                "omega3",
+                "fermented",
+                "simple",
+                "fruit",
+                "vegetables",
+                "legumes",
+                "wholeGrain",
+                "nuts",
+                "seafood",
+                "yoghurt",
+                "plantOil",
+                "saturated",
+                "fewFibre",
+                "salt",
+                "sugar",
+                "refined",
+                "meat",
+                "nitrites",
+                "additives",
+                "processed",
+                "fried"
+              ]
+            }
+          },
+          "industrial": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "counted",
+              "estimated",
+              "alike"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "raises",
+          "lowers",
+          "industrial",
+          "basis"
         ]
       },
       "LeafletPage": {
@@ -7022,6 +7167,16 @@
           "per100": {
             "$ref": "#/components/schemas/Macros"
           },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "by": {
             "type": "string",
             "enum": [
@@ -7040,6 +7195,7 @@
           "hasPicture",
           "liquid",
           "per100",
+          "score",
           "by"
         ]
       },
@@ -7101,6 +7257,16 @@
           },
           "per100": {
             "$ref": "#/components/schemas/Macros"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7111,7 +7277,8 @@
           "quantity",
           "hasPicture",
           "liquid",
-          "per100"
+          "per100",
+          "score"
         ]
       },
       "OfferProductInput": {
@@ -16334,7 +16501,7 @@
           }
         ],
         "operationId": "listShopProducts",
-        "summary": "Food from the sites of Biedronka and Lidl, on offer or not; the same for everybody, and empty where nobody loaded it",
+        "summary": "Food from the sites of Biedronka, Lidl and Dino, on offer or not, with what is known of it; the same for everybody, and empty where nobody loaded it",
         "responses": {
           "200": {
             "description": "All of them",

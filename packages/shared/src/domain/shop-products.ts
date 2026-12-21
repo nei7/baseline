@@ -27,6 +27,19 @@ export interface OfferAbout {
   unit: OfferUnit | null
 }
 
+/**
+ * Where what 100 g of a product has is from, the surest first: the page of the shop; the copy of
+ * Open Food Facts, by the barcode, or by all the words of its name or all of its ingredients; the
+ * table of USDA, for what is the same whoever sells it: fruit, meat, flour, milk. The last is an
+ * estimate, from products that are like it.
+ */
+export const VALUES_FROM = ['label', 'barcode', 'same', 'table', 'alike'] as const
+export type ValuesFrom = (typeof VALUES_FROM)[number]
+
+/** Where its list of ingredients is from. There is no estimate of a list. */
+export const INGREDIENTS_FROM = ['label', 'barcode', 'same'] as const satisfies readonly ValuesFrom[]
+export type IngredientsFrom = (typeof INGREDIENTS_FROM)[number]
+
 /** What stands on a shelf: a product, an offer, or an offer with the product it is about. */
 export type OnShelf<Product, Offer> = { offer: Offer, product: Product | null } | { offer: null, product: Product }
 

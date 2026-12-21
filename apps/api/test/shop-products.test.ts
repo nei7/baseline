@@ -1,8 +1,9 @@
-/** What the shops of Biedronka and Lidl sell: read from stand-ins for their sites, kept in a folder, and given to the app. */
+/** What the shops of Biedronka, Lidl and Dino sell: read from stand-ins for their sites, kept in a folder, and given to the app. */
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Food, type Offer, type Price, type ShopProductList, newId } from '@baseline/shared'
+import { gunzipSync } from 'node:zlib'
+import { type Food, type FoodScore, type Offer, type Price, type ShopProductList, newId } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,14 +11,15 @@ import { db } from '../src/db/client'
 import { foods, leafletSettings } from '../src/db/schema'
 import { loadSites } from '../src/leaflets/service'
 import { replaceLeafletSites } from '../src/leaflets/sources'
-import { replaceProductCatalog } from '../src/nutrition/product-catalog'
+import { type ProductRow, replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { SHOP_SOURCE, seedShopFoods, shopFoodId } from '../src/nutrition/shop-foods'
-import { shopProducts, useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
+import { type ShopProduct, keyOf, shopProducts, useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
+import { knownOf } from '../src/products/known'
 import { refreshShopProducts } from '../src/products/refresh'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, LIDL_MAP, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaTable, biedronkaTiles, leafletSites, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, DINO, LIDL_MAP, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
@@ -81,7 +83,12 @@ describe('the brand of a product', () => {
 
 const drawn = () => sharp({ create: { width: 600, height: 800, channels: 3, background: 'red' } }).png().toBuffer()
 
-/** Both shops: rolls, milk and bananas in one, butter and carrots in the other, and what is not wanted. */
+/** What Dino has on offer in a week. */
+const dinoWeek = (from: string, to: string, ...products: { id: number, name: string }[]) => dinoList({ id: 51, name: 'Gazetka', from, to, pages: ['food', 'alcohol'], spots: { food: products, alcohol: [{ id: 99, name: 'Wino' }] } })
+const CURD = { id: 21, name: 'Twaróg półtłusty 250g mix' }
+const SAUSAGE = { id: 22, name: 'Kiełbasa biała parzona kg BN26' }
+
+/** The three shops: rolls, milk and bananas in one, butter and carrots in another, curd and sausage on offer in the third, and what is not wanted. */
 async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
   const picture = await drawn()
   const rolls = { id: '1', name: '7 Days Bake Rolls Pizza 150 g', pack: '0.15kg' }
@@ -93,15 +100,19 @@ async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
     [biedronkaPart('artykuly-spozywcze/slone-przekaski')]: biedronkaTiles(rolls),
     [biedronkaPart('nabial')]: biedronkaTiles(milk),
     [biedronkaPart('owoce')]: biedronkaTiles({ id: '3', name: 'Banan', pack: 'ok. 1,3 kg' }),
-    [biedronkaPageOf('1')]: biedronkaPage('7 days', biedronkaTable(ROLLS)),
+    [biedronkaPageOf('1')]: biedronkaPage('7 days', biedronkaTable(ROLLS), 'mąka <strong>pszenna</strong> (72 %), olej słonecznikowy, s&oacute;l, drożdże'),
     [biedronkaPageOf('2')]: biedronkaPage('Mleczna Dolina'),
-    [biedronkaPageOf('3')]: biedronkaPage('Biedronka'),
+    [biedronkaPageOf('3')]: biedronkaPage('Biedronka', '', 'brak'),
     ...Object.fromEntries(['1', '2', '3'].map((id) => [biedronkaPhoto(id), picture])),
     [LIDL_MAP]: lidlMap('11000001', '11000002', '11000003', '11000004'),
     [lidlPageOf('11000001')]: lidlProductPage(lidlProduct('11000001', 'Masło ekstra', { brand: 'PILOS', plus: true, highlight: '-60% przy zakupie 3', price: { price: 1.99, oldPrice: 4.99, basePrice: { text: 'cena poza promocją: 4,99/opak.' } } }), ['5900000000015']),
     [lidlPageOf('11000002')]: lidlProductPage(lidlProduct('11000002', 'Polska marchew, luzem', { category: 'Owoce i warzywa/Warzywa', price: { price: 3.99, packaging: { text: '1 kg' }, discount: { discountText: 'Supercena', showDiscount: false } } }), ['2182060000000']),
     [lidlPageOf('11000003')]: lidlProductPage(lidlProduct('11000003', 'Zestaw kluczy', { keyfacts: { title: 'Zestaw kluczy', wonCategoryPrimary: 'Światy potrzeb/Warsztat i auto/Narzędzia' } })),
     ...Object.fromEntries(['11000001', '11000002'].map((id) => [lidlPhoto(id), picture])),
+    [DINO]: dinoWeek('2026-12-17', '2026-12-23', CURD, SAUSAGE, { id: 23, name: 'Płyn do szyb 1l' }),
+    [dinoPageOf(21)]: dinoProductPage(21, CURD.name, { shelf: ['Nabiał', 'Sery białe'], codes: ['5900000000046'], price: '3.99', oldPrice: '5.49' }),
+    [dinoPageOf(22)]: dinoProductPage(22, SAUSAGE.name, { shelf: ['Mięso i wędliny', 'Kiełbasy'], codes: ['270604'], price: '19.99', unit: 'Kilogramy' }),
+    ...Object.fromEntries([21, 22].map((id) => [dinoPhoto(id), picture])),
     ...more
   })
   replaceLeafletSites(site)
@@ -111,24 +122,28 @@ async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
 describe('a look at the shops', () => {
   it('finds the food, with what each of them says of it', async () => {
     const site = await shops()
-    expect(await refreshShopProducts(TODAY)).toEqual({ products: 5, read: 7, pictures: 5, missed: [] })
+    expect(await refreshShopProducts(TODAY)).toEqual({ products: 7, read: 9, pictures: 7, missed: [] })
     expect(shopProducts()).toMatchObject({ asOf: TODAY, busyUntil: null })
     const found = Object.fromEntries(shopProducts().products.map(({ chain, id, url: _, photo: __, picture: ___, readOn: ____, ...rest }) => [`${chain} ${id}`, rest]))
-    const nothing = { barcode: null, priceGr: null, per100: null }
+    const nothing = { barcode: null, priceGr: null, per100: null, ingredients: null }
     expect(found).toEqual({
       // The brand stands apart, and the smaller part of the shop says more than the larger one.
-      'Biedronka 1': { ...nothing, name: 'Bake Rolls Pizza 150 g', brand: '7 days', category: 'snacks', aisle: 'sweets', amount: 150, unit: 'g', loose: false, per100: ROLLS_PER_100 },
+      'Biedronka 1': { ...nothing, name: 'Bake Rolls Pizza 150 g', brand: '7 days', category: 'snacks', aisle: 'sweets', amount: 150, unit: 'g', loose: false, per100: ROLLS_PER_100, ingredients: 'mąka pszenna (72 %), olej słonecznikowy, sól, drożdże' },
       'Biedronka 2': { ...nothing, name: 'Mleko 3,2% (6 x 1 l) 6 l', brand: 'Mleczna Dolina', category: 'dairy_eggs', aisle: 'dairy', amount: 6000, unit: 'ml', loose: false },
       'Biedronka 3': { ...nothing, name: 'Banan', brand: null, category: 'fruits', aisle: 'produce', amount: 1300, unit: 'g', loose: true },
       // What it costs without the offer.
       'Lidl 11000001': { ...nothing, name: 'Masło ekstra', brand: 'Pilos', category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499 },
       // The barcode was one of the shop's own scales.
-      'Lidl 11000002': { ...nothing, name: 'Polska marchew, luzem', brand: null, category: 'vegetables', aisle: 'produce', amount: 1000, unit: 'g', loose: true, priceGr: 399 }
+      'Lidl 11000002': { ...nothing, name: 'Polska marchew, luzem', brand: null, category: 'vegetables', aisle: 'produce', amount: 1000, unit: 'g', loose: true, priceGr: 399 },
+      // On offer now, and what it costs otherwise is known. The brand stands somewhere in the name.
+      'Dino 21': { ...nothing, name: 'Twaróg półtłusty 250g', brand: null, category: 'dairy_eggs', aisle: 'dairy', amount: 250, unit: 'g', loose: false, barcode: '5900000000046', priceGr: 549 },
+      'Dino 22': { ...nothing, name: 'Kiełbasa biała parzona', brand: null, category: 'sausages', aisle: 'meat', amount: 1000, unit: 'g', loose: true, priceGr: 1999 }
     })
-    // Only the parts that say more than the one above them, no drills and no food for cats.
+    // Only the parts that say more than the one above them, no drills, no food for cats, no wine and nothing for windows.
     const asked = (chain: string) => site.asked.filter((url) => url.startsWith(chain) && !url.includes('/dw/') && !url.includes('/assets/'))
     expect(asked('https://zakupy.biedronka.pl')).toEqual([BIEDRONKA_MAP, ...[...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slodycze', 'mrozone/lody'].map(biedronkaPart), ...['1', '2', '3'].map(biedronkaPageOf)])
     expect(asked('https://www.lidl.pl')).toEqual([LIDL_MAP, ...['11000001', '11000002', '11000003', '11000004'].map(lidlPageOf)])
+    expect(asked('https://marketdino.pl')).toEqual([DINO, dinoPageOf(21), dinoPageOf(22)])
   })
 
   it('asks later only for what is new or has a price, and forgets what is gone', async () => {
@@ -141,25 +156,43 @@ describe('a look at the shops', () => {
       [biedronkaPageOf('4')]: biedronkaPage('Biedronka'),
       [biedronkaPhoto('4')]: await drawn(),
       [biedronkaPart('nabial')]: biedronkaTiles({ id: '2', name: 'Mleczna Dolina Mleko 3,2% 1 l', pack: '1l' }),
-      [LIDL_MAP]: lidlMap('11000001', '11000002')
+      [LIDL_MAP]: lidlMap('11000001', '11000002'),
+      [DINO]: dinoWeek('2026-12-24', '2026-12-30', SAUSAGE)
     })
-    expect(await refreshShopProducts('2026-12-28')).toEqual({ products: 5, read: 3, pictures: 1, missed: [] })
+    expect(await refreshShopProducts('2026-12-28')).toEqual({ products: 7, read: 4, pictures: 1, missed: [] })
     expect(site.asked.filter((url) => url.endsWith('.html'))).toEqual([biedronkaPageOf('4')])
     expect(shopProducts().byKey.get('biedronka-2')).toMatchObject({ name: 'Mleko 3,2% 1 l', brand: 'Mleczna Dolina', amount: 1000, readOn: TODAY })
     expect(shopProducts().byKey.get('lidl-11000001')).toMatchObject({ readOn: '2026-12-28' })
     expect(shopProducts().byKey.has('biedronka-3')).toBe(false)
     expect(existsSync(join(pictures, 'biedronka-3.webp'))).toBe(false)
     expect(existsSync(join(pictures, 'biedronka-4.webp'))).toBe(true)
+    // Dino names only what is on offer: what it named last week is still sold, until it has not been seen for long.
+    expect(shopProducts().byKey.get('dino-21')).toMatchObject({ priceGr: 549, readOn: TODAY })
+    expect(shopProducts().byKey.get('dino-22')).toMatchObject({ readOn: '2026-12-28' })
+    await shops({ [DINO]: dinoWeek('2027-03-25', '2027-03-31', SAUSAGE) })
+    await refreshShopProducts('2027-03-29')
+    expect([...shopProducts().byKey.keys()].filter((key) => key.startsWith('dino'))).toEqual(['dino-22'])
+  })
+
+  it('reads once more what it read before it cared for the ingredients', async () => {
+    await shops()
+    await refreshShopProducts(TODAY)
+    const { asOf, busyUntil, products } = shopProducts()
+    writeShopProducts({ asOf, busyUntil, products: products.map(({ ingredients, ...rest }) => (rest.id === '1' ? (rest as typeof products[number]) : { ...rest, ingredients })) })
+    const site = await shops()
+    await refreshShopProducts('2026-12-22')
+    expect(site.asked.filter((url) => url.endsWith('.html'))).toEqual([biedronkaPageOf('1')])
+    expect(shopProducts().byKey.get('biedronka-1')).toMatchObject({ ingredients: expect.stringContaining('olej') as string, readOn: '2026-12-22' })
   })
 
   it('goes on from where it was stopped, and leaves a shop that does not answer as it was', async () => {
     const down = Object.fromEntries(['1', '2', '3'].map((id) => [biedronkaPageOf(id), () => new Response('', { status: 500 })]))
     await shops(down)
     // Two of the five do not come, but not five in a row.
-    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 2, missed: [] })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 4, missed: [] })
     writeShopProducts({ ...shopProducts(), asOf: '2026-12-14' })
     const site = await shops({ [BIEDRONKA_MAP]: () => new Response('', { status: 500 }) })
-    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 2, read: 2, missed: ['Biedronka'] })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 4, read: 2, missed: ['Biedronka'] })
     expect(shopProducts().asOf).toBe('2026-12-14')
     // Read today already.
     expect(site.asked).not.toContain(lidlPageOf('11000001'))
@@ -169,7 +202,79 @@ describe('a look at the shops', () => {
     await shops()
     await refreshShopProducts(TODAY)
     await shops({ [biedronkaPart('nabial')]: '<html>', [biedronkaPart('owoce')]: '<html>' })
-    expect(await refreshShopProducts('2026-12-28')).toMatchObject({ products: 5, missed: ['Biedronka'] })
+    expect(await refreshShopProducts('2026-12-28')).toMatchObject({ products: 7, missed: ['Biedronka'] })
+  })
+})
+
+describe('what is known of a product', () => {
+  /** Biscuits of three makers, made of about the same; a drink without energy; and an entry nobody has filled in. */
+  const biscuits = (code: string, name: string, brand: string, kcal: number, list: string): [ProductRow, [string, string]] => [[code, name, brand, '200 g', kcal, 6, 20, 65, 3, 24, 9, 0.8, null], [code, list]]
+  const OTHERS = [
+    biscuits('5900000000114', 'Herbatniki maślane', 'Zbożowe', 480, 'mąka pszenna, cukier, masło 12 %, tłuszcz palmowy, serwatka, sól, substancja spulchniająca: węglany sodu'),
+    biscuits('5900000000121', 'Herbatniki maślane klasyczne', 'Kruche', 470, 'mąka pszenna, cukier, tłuszcz palmowy, masło 10 %, sól'),
+    biscuits('5900000000138', 'Ciastka maślane', 'Domowe', 490, 'mąka pszenna, masło 15 %, cukier, jaja, sól')
+  ]
+  const EMPTY: ProductRow[] = [
+    ['5900000000145', 'Baton zbożowy', 'Zbożowe', '40 g', 0, 0, 0, 0, null, null, null, null, null],
+    ['5900000000152', 'Cola zero', 'Sad', '1 l', 0, 0, 0, 0, null, 0, 0, 0.02, null]
+  ]
+  beforeEach(() => replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, ...OTHERS.map(([row]) => row), ...EMPTY], lists: [...PRODUCTS.lists, ...OTHERS.map(([, list]) => list)] }))
+  const known = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'name'>) => {
+    const product = shopProduct({ id: '1', ...changes })
+    const { per100, per100From, ingredients, ingredientsFrom, score } = knownOf(keyOf(product), product)
+    // A list is from the page of the product where that has one, and always says where it is from.
+    expect(ingredientsFrom === null).toBe(ingredients === null)
+    expect(ingredientsFrom === 'label').toBe(changes.ingredients != null)
+    return { kcal: per100?.kcal ?? null, from: per100From, ingredients, basis: score?.basis ?? null }
+  }
+  const BARCODE = '5900000000046'
+  const LIST = 'mleko pasteryzowane, kultury bakterii mlekowych'
+  const per100 = { kcal: 120, proteinG: 17, fatG: 5, carbsG: 3.5, fiberG: null, sugarsG: 3.5, satFatG: 3, saltG: 0.1 }
+
+  it('is what its page says, and only then what Open Food Facts has under its barcode', () => {
+    const curd = { name: 'Twaróg półtłusty', barcode: BARCODE }
+    expect(known({ ...curd, per100, ingredients: 'mleko, kultury bakterii' })).toEqual({ kcal: 120, from: 'label', ingredients: 'mleko, kultury bakterii', basis: 'counted' })
+    // The list may be from there when the values are from the page.
+    expect(known({ ...curd, per100 })).toEqual({ kcal: 120, from: 'label', ingredients: LIST, basis: 'counted' })
+    expect(known(curd)).toEqual({ kcal: 115, from: 'barcode', ingredients: LIST, basis: 'counted' })
+  })
+
+  it('may be what the same words have there, of the same size, or the same ingredients', () => {
+    const curd = { name: 'Twaróg półtłusty 250 g', brand: 'Mleczarnia Testowa', amount: 250, unit: 'g' } as const
+    expect(known(curd)).toEqual({ kcal: 115, from: 'same', ingredients: LIST, basis: 'counted' })
+    expect(known({ ...curd, amount: 500 }).from).not.toBe('same')
+    expect(known({ ...curd, brand: 'Inna' }).from).not.toBe('same')
+    expect(known({ name: 'Herbatniki sklepowe', ingredients: 'Mąka PSZENNA, cukier, tłuszcz palmowy, masło (10%), sól.' })).toMatchObject({ kcal: 470, from: 'same' })
+    // Too short to tell one thing from another.
+    expect(known({ name: 'Kefir', ingredients: LIST }).from).not.toBe('same')
+  })
+
+  it('is taken from the table for what is the same whoever sells it', () => {
+    expect(known({ name: 'Banan', category: 'fruits', aisle: 'produce' })).toEqual({ kcal: 89, from: 'table', ingredients: null, basis: 'counted' })
+    expect(known({ name: 'Mąka pszenna typ 450', category: 'grains', aisle: 'dry' })).toMatchObject({ from: 'table', basis: 'counted' })
+  })
+
+  it('is an estimate from products like it, and says so, or nothing', () => {
+    const like = known({ name: 'Ciastka maślane kruche', category: 'sweets', ingredients: 'mąka pszenna, cukier, masło, tłuszcz palmowy, jaja, sól' })
+    expect(like).toMatchObject({ from: 'alike', basis: 'estimated' })
+    expect(like.kcal).toBeGreaterThanOrEqual(470)
+    expect(like.kcal).toBeLessThanOrEqual(490)
+    const nothing = { kcal: null, from: null, ingredients: null, basis: null }
+    expect(known({ name: 'Sernik' })).toEqual(nothing)
+    // By its name alone, but not where the names are those of other things.
+    expect(known({ name: 'Herbatniki maślane', category: 'sweets' })).toMatchObject({ from: 'alike', ingredients: null })
+    expect(known({ name: 'Herbatniki maślane', category: 'spices' })).toEqual(nothing)
+    expect(known({ name: 'Kawa mielona', category: 'beverages' })).toEqual(nothing)
+  })
+
+  it('is not an entry nobody has filled in, unless a drink really has nothing', () => {
+    expect(known({ name: 'Baton zbożowy', category: 'sweets', barcode: '5900000000145' }).kcal).not.toBe(0)
+    expect(known({ name: 'Cola zero', category: 'beverages', barcode: '5900000000152' })).toEqual({ kcal: 0, from: 'barcode', ingredients: null, basis: null })
+  })
+
+  it('is worked out again when the shop says something else', () => {
+    expect(known({ name: 'Twaróg', barcode: BARCODE }).kcal).toBe(115)
+    expect(known({ name: 'Twaróg', barcode: BARCODE, per100 }).kcal).toBe(120)
   })
 })
 
@@ -183,20 +288,33 @@ describe('the products', () => {
     const person = await createPerson()
     expect(await (await as(person).get('/api/v1/shop-products')).json()).toEqual({ items: [], asOf: null })
 
-    load(milk, butter)
+    // The file of an earlier version does not say whether there are ingredients.
+    const { ingredients: _, ...older } = butter
+    load(milk, older as typeof butter)
     const answer = await as(person).get('/api/v1/shop-products')
     const { items, asOf } = (await answer.json()) as ShopProductList
     expect(asOf).toBe(TODAY)
     expect(items).toEqual([
-      { id: 'biedronka-0000000001', chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, priceGr: null, readOn: '2026-12-20', hasPicture: true, foodId: shopFoodId(milk.id), liquid: true, per100: milk.per100 },
+      { id: 'biedronka-0000000001', chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, priceGr: null, readOn: '2026-12-20', hasPicture: true, foodId: shopFoodId(milk.id), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
       // Its values and its size come from the copy of Open Food Facts, by the barcode.
-      { id: 'lidl-11000001', chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, priceGr: 499, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 } }
+      { id: 'lidl-11000001', chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, priceGr: 499, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
     ])
+    expect(items.map(({ score }) => score!.value > 30)).toEqual([true, false])
     const same = { 'If-None-Match': answer.headers.get('ETag')! }
     expect((await as(person).get('/api/v1/shop-products', same)).status).toBe(304)
     await new Promise((resolve) => setTimeout(resolve, 5))
     load(milk)
     expect((await as(person).get('/api/v1/shop-products', same)).status).toBe(200)
+  })
+
+  it('are squeezed on the way, and still sent again only when they have changed', async () => {
+    const person = await createPerson()
+    load(milk, butter)
+    const squeezed = { 'Accept-Encoding': 'gzip' }
+    const answer = await as(person).get('/api/v1/shop-products', squeezed)
+    expect(answer.headers.get('Content-Encoding')).toBe('gzip')
+    expect((JSON.parse(gunzipSync(Buffer.from(await answer.arrayBuffer())).toString()) as ShopProductList).items).toHaveLength(2)
+    expect((await as(person).get('/api/v1/shop-products', { ...squeezed, 'If-None-Match': answer.headers.get('ETag')! })).status).toBe(304)
   })
 
   it('show their photographs', async () => {
