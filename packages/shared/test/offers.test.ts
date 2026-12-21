@@ -65,7 +65,7 @@ describe('isOfferFor', () => {
 })
 
 describe('namesakeFinder', () => {
-  const things = ['Kraina Wędlin Kiełbasa podwawelska kg', 'Banan', 'Mleko UHT 3,2% 1 l', 'Mleko UHT 1,5% 1 l', 'Baton', 'baton'].map((name) => ({ name }))
+  const things = ['Kraina Wędlin Kiełbasa podwawelska kg', 'Banan', 'Mleko UHT 3,2% 1 l', 'Mleko UHT 1,5% 1 l', 'Mąka pszenna typ 500 1 kg', 'Mąka pszenna typ 650 1 kg', 'Baton', 'baton'].map((name) => ({ name }))
   const find = namesakeFinder(things, ({ name }) => name)
   const named = (name: string) => find(name).map((thing) => thing.name)
 
@@ -75,11 +75,13 @@ describe('namesakeFinder', () => {
     expect(named('Baton')).toEqual(['Baton', 'baton'])
   })
 
-  it('finds nothing with a word more, a word less or another share of fat', () => {
+  it('finds nothing with a word more, a word less, another share of fat or another type of flour', () => {
     expect(named('Kiełbasa śląska Kraina Wędlin')).toEqual([])
     expect(named('Kiełbasa podwawelska')).toEqual([])
     expect(named('mleko uht 3.2%')).toEqual(['Mleko UHT 3,2% 1 l'])
     expect(named('Mleko UHT')).toEqual([])
+    expect(named('Mąka Typ 650 pszenna, 1000 g')).toEqual(['Mąka pszenna typ 650 1 kg'])
+    expect(named('Mąka pszenna typ 450')).toEqual([])
     expect(named('10 szt.')).toEqual([])
   })
 })

@@ -25,5 +25,15 @@ export function sameOffer(a: Compared, b: Compared): boolean {
   return fewer.size > 0 && (fewer.size > 1 || more.size === 1) && within(fewer, more)
 }
 
-/** An offer printed twice, as on the cover and inside. Stricter than with the site: two kinds of a thing often stand side by side at one price. */
-export const sameInPrint = (a: Compared, b: Compared): boolean => samePrice(a, b) && nameKey(a.name) !== null && nameKey(a.name) === nameKey(b.name)
+const numbersIn = (name: string) => new Set((name.match(/\d+(?:[.,]\d+)?/g) ?? []).map((number) => String(Number(number.replace(',', '.')))))
+
+/**
+ * An offer printed twice, as on the cover and inside: the same words at the same price. Stricter
+ * than with the site, for two kinds of a thing often stand side by side at one price. Numbers may
+ * be left out on one of the pages, but not differ: a small bottle is not the large one.
+ */
+export function sameInPrint(a: Compared, b: Compared): boolean {
+  if (!samePrice(a, b) || nameKey(a.name) === null || nameKey(a.name) !== nameKey(b.name)) return false
+  const [x, y] = [numbersIn(a.name), numbersIn(b.name)]
+  return within(x, y) || within(y, x)
+}

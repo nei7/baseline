@@ -717,11 +717,15 @@ describe('the same product under two names', () => {
   })
 
   it('is one offer on two pages of a leaflet only with the same words', () => {
-    expect(sameInPrint(butter, { ...butter, name: 'Masło ekstra Pilos, 200 g, 83 %' })).toBe(true)
+    expect(sameInPrint(butter, { ...butter, name: 'Masło ekstra Pilos, 3 x 200 g, 83 %' })).toBe(true)
     expect(sameInPrint(butter, { ...butter, name: 'Masło ekstra 83%' })).toBe(false)
     expect(sameInPrint(butter, { ...butter, name: 'PILOS Masło ekstra 60%' })).toBe(false)
     expect(sameInPrint(butter, { ...butter, priceGr: 399 })).toBe(false)
     expect(sameInPrint({ ...butter, name: '200 g' }, { ...butter, name: '200 g' })).toBe(false)
+    const cola = { ...butter, name: 'Coca-Cola 1,75 l' }
+    expect(sameInPrint(cola, { ...cola, name: 'Coca-Cola' })).toBe(true)
+    expect(sameInPrint(cola, { ...cola, name: 'Coca-Cola, 1.75 l' })).toBe(true)
+    expect(sameInPrint(cola, { ...cola, name: 'Coca-Cola 0,85 l' })).toBe(false)
   })
 })
 

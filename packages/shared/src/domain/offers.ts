@@ -142,11 +142,11 @@ export function goesInto(wanted: string, { name, aisle }: OnHand): boolean {
 /** How a thing is sold or cut, which changes nothing about which product it is. */
 const PACKING = stems('waga wage plastry pakowany prozniowo paczkowane opak szt deserowa mega paka')
 
-/** What the names of one product have in common: just its words, in any order, and its share of fat or cocoa ("3,2%"). null when it has no words. */
+/** What the names of one product have in common: just its words, in any order, its share of fat or cocoa ("3,2%") and the type of a flour ("typ 500"). null when it has no words. */
 export function nameKey(name: string): string | null {
   const words = [...nameStems(name)].filter((word) => !PACKING.has(word)).sort()
-  const shares = [...name.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map(([, share]) => `${Number(share!.replace(',', '.'))}%`).sort()
-  return words.length === 0 ? null : [...words, ...shares].join(' ')
+  const numbers = [...name.matchAll(/(\d+(?:[.,]\d+)?)\s*%|\btyp\s*(\d+)/gi)].map(([, share, type]) => (share ? `${Number(share.replace(',', '.'))}%` : type!)).sort()
+  return words.length === 0 ? null : [...words, ...numbers].join(' ')
 }
 
 /**
