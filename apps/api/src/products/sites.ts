@@ -6,8 +6,9 @@
  * pack; the page of a product adds the brand, mostly the ingredients and, for about a third of
  * them, what 100 g has. It shows no prices. Lidl names what its shops sell only in the map of its
  * site, among thousands of things for the house, and the page of a product has the rest: often a
- * price and a barcode, and in the description of its bread and snacks the ingredients or the
- * values. The parts of its lists its robots.txt keeps programs from are not asked for. Dino names
+ * price and a barcode, the kinds it is sold in, and in the description of its bread and snacks the
+ * ingredients or the values. The parts of its lists its robots.txt keeps programs from are not
+ * asked for. Dino names
  * only what is in its leaflets now, with a price and mostly a barcode, but nothing of what is in it.
  */
 import { type Aisle, type FoodCategory, aisleOf, normaliseText, soldLoose } from '@baseline/shared'
@@ -30,6 +31,8 @@ interface Site {
   list(): Promise<Listed[]>
   /** null for what is not food. */
   read(html: string, listed: Listed): ProductFacts | null
+  /** The other products on the page of one, with numbers of their own. */
+  kinds?(html: string, product: ProductFacts): ProductFacts[]
   /** Its pages have prices, so they are read every time. */
   priced: boolean
   /** It names only what is on offer now: what it does not name may still be sold. */
@@ -265,17 +268,84 @@ export function valuesOf(html: string): ShopValues | null {
 
 // ---- Lidl -------------------------------------------------------------------------------------
 
+const LIDL = 'https://www.lidl.pl/'
+
 /** Food for pets is most of what is left out of the list by its address: every page costs a second. */
 const LIDL_PETS = /\/p\/(?:mil+a-s-world|max-s-world|max-mila)/
 
+/** One of the kinds a product is sold in ("z grzybami", "Trufle"), with a number of 11 digits, a barcode and at times a photograph of its own. */
+interface LidlKind extends LidlProduct {
+  title?: string
+  ean?: string
+  media?: { gallery?: { havingOwnImages?: boolean, images?: unknown[] }, imageMap?: Record<string, { largeUrl?: string } | undefined> }
+}
+
+interface LidlPage extends LidlProduct {
+  eans?: string[]
+  variants?: Record<string, LidlKind>
+  /** The number of the kind the page shows first. */
+  selected?: string
+}
+
 /** The product a page is about. The brand and the photograph are only in what is meant for search engines. */
-function lidlProductOn(html: string): (LidlProduct & { eans?: string[] }) | null {
+function lidlProductOn(html: string): LidlPage | null {
   const flat = nuxtData(html)
   const at = flat ? placeWith(flat, 'regionsPrices', 'keyfacts') : -1
   if (at < 0) return null
-  const product = whole(flat!, at) as LidlProduct & { eans?: string[] }
+  const product = whole(flat!, at) as LidlPage
+  const store = placeWith(flat!, 'selected', 'byId')
+  const selected = store < 0 ? null : whole(flat!, (flat![store] as { selected: unknown }).selected)
   const { brand, image, gtin13 } = linkedData(html) ?? {}
-  return { ...product, fullTitle: product.fullTitle ?? '', brand, image: first(image), eans: [...(product.eans ?? []), ...[gtin13 ?? []].flat()] }
+  return { ...product, fullTitle: product.fullTitle ?? '', brand, image: first(image), eans: [...(product.eans ?? []), ...[gtin13 ?? []].flat()], selected: typeof selected === 'string' ? selected : undefined }
+}
+
+/**
+ * The kinds of the product of a page. The product of the page is itself one of them when it is the
+ * only one, or the one the page shows first ("Coca-Cola (regularny)"); otherwise it stands for all
+ * of them ("Pierogi z łososiem" of four kinds).
+ */
+function lidlKinds({ variants, selected }: LidlPage): { all: LidlKind[], itself: LidlKind | null, others: LidlKind[] } {
+  const all = Object.values(variants ?? {}).filter((kind) => /^\d{11}$/.test(kind.erpNumber ?? ''))
+  const itself = all.length === 1 ? all[0]! : (all.find((kind) => kind.erpNumber === selected) ?? null)
+  return { all, itself, others: all.filter((kind) => kind !== itself && kind.canonicalPath?.endsWith(`/p${kind.erpNumber}`)) }
+}
+
+/** What it costs outside an offer, and how much that is for. */
+function lidlRegular(product: LidlProduct, pack?: string): Pick<ProductFacts, 'amount' | 'unit' | 'priceGr'> {
+  const priced = lidlPrice(product)
+  const reduced = priced !== null && (priced.condition !== null || priced.price.oldPrice !== undefined || priced.price.discount?.showDiscount === true)
+  // An offer that does not say what it costs otherwise says nothing about that.
+  return { ...packed(priced?.price.packaging?.text ?? pack), priceGr: priced === null ? null : (priced.regularPriceGr ?? (reduced ? null : priced.priceGr)) }
+}
+
+/** "Skórka miodowa" and "Brzoskwinia-marakuja" after another word; "Coca-Cola" and "BIO" stay as they are. */
+const lowered = (text: string) => text.replace(/^\p{Lu}(?=\p{Ll}*(?:[\s,]|-\p{Ll}|$))/u, (letter) => letter.toLowerCase())
+
+/**
+ * A kind as a product of its own. Its name says which kind it is outside the brackets, where the
+ * names of offers do not look. The description, and the values in it, are of the page, so of no
+ * kind in particular; the photographs of the page show one kind only, so a kind without its own
+ * has none.
+ */
+function lidlKind(kind: LidlKind, page: ProductFacts, pack: string | undefined): ProductFacts | null {
+  const { brand, bare: title } = lidlName({ ...kind, fullTitle: kind.fullTitle ?? kind.title ?? '', keyfacts: undefined })
+  const name = title.replace(/\s*\(([^()]+?)\.?\)$/, (_, which: string) => `, ${lowered(which)}`)
+  if (!/\p{L}{3}/u.test(name)) return null
+  const { gallery, imageMap } = kind.media ?? {}
+  const photo = gallery?.havingOwnImages ? (imageMap?.[String(gallery.images?.[0])]?.largeUrl ?? null) : null
+  return {
+    ...page,
+    id: kind.erpNumber,
+    ...apart(name, spoken(brand) ?? page.brand),
+    url: new URL(kind.canonicalPath, LIDL).href,
+    photo,
+    ...lidlRegular(kind, pack),
+    loose: soldLoose(name),
+    barcode: barcodeAmong(barcodesOf(kind.ean ? [kind.ean] : [])),
+    per100: null,
+    ingredients: null,
+    kindOf: page.id
+  }
 }
 
 const lidl: Site = {
@@ -290,8 +360,9 @@ const lidl: Site = {
     if (!product || !isLidlFood(product)) return null
     const { brand, bare: name } = lidlName(product)
     const category = lidlCategory(product)
-    const priced = lidlPrice(product)
-    const reduced = priced !== null && (priced.condition !== null || priced.price.oldPrice !== undefined || priced.price.discount?.showDiscount === true)
+    const { all, itself } = lidlKinds(product)
+    // The barcodes of a page with kinds are theirs: only that of the kind it is about is its own.
+    const codes = all.length === 0 ? (product.eans ?? []) : itself?.ean ? [itself.ean] : []
     const description = textOf(product.keyfacts?.description ?? '')
     return {
       id,
@@ -300,14 +371,18 @@ const lidl: Site = {
       photo: product.image ?? null,
       category,
       aisle: /mrożon/i.test(product.keyfacts?.wonCategoryPrimary ?? '') ? 'frozen' : aisleOf({ name: '', category }),
-      ...packed(priced?.price.packaging?.text),
+      ...lidlRegular(product),
       loose: soldLoose(name),
-      barcode: barcodeAmong(barcodesOf(product.eans ?? [])),
-      // An offer that does not say what it costs otherwise says nothing about that.
-      priceGr: priced === null ? null : (priced.regularPriceGr ?? (reduced ? null : priced.priceGr)),
+      barcode: barcodeAmong(barcodesOf(codes)),
       per100: valuesIn(description),
       ingredients: ingredientsIn(description)
     }
+  },
+  kinds(html, page) {
+    const product = lidlProductOn(html)
+    if (!product) return []
+    const pack = lidlPrice(product)?.price.packaging?.text
+    return lidlKinds(product).others.flatMap((kind) => lidlKind(kind, page, pack) ?? [])
   }
 }
 
@@ -343,8 +418,10 @@ export async function listedAt(chain: ShopSite): Promise<Listed[]> {
   return all
 }
 
-/** What the page of a product says. null when it is gone, or is not food. */
-export async function productAt(chain: ShopSite, listed: Listed): Promise<ProductFacts | null> {
+/** What the page of a product says, of it and of its kinds. None when it is gone, or is not food. */
+export async function productAt(chain: ShopSite, listed: Listed): Promise<ProductFacts[]> {
   const html = await pageOf(chain, listed.url).catch(unlessGone)
-  return html === '' ? null : SITES[chain].read(html, listed)
+  const site = SITES[chain]
+  const product = html === '' ? null : site.read(html, listed)
+  return product === null ? [] : [product, ...(site.kinds?.(html, product) ?? [])]
 }

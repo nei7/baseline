@@ -68,36 +68,53 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     if (!isPassing(chain) && all.length * 2 < before.filter((product) => product.chain === chain).length) throw new Error('it lists far less than before')
     tell(`${chain}: ${all.length} products listed`)
     const seen = new Set<string>()
+    // The kinds of a product stand on its page: they stay and go with it.
+    const kinds = new Map<string, string[]>()
+    for (const [key, { chain: its, kindOf }] of now) if (its === chain && kindOf !== undefined) kinds.set(kindOf, [...(kinds.get(kindOf) ?? []), key])
+    const onPage = (id: string) => [keyOf({ chain, id }), ...(kinds.get(id) ?? [])]
+    const keep = (id: string) => onPage(id).forEach((key) => seen.add(key))
     let since = 0
     for (const [at, listed] of all.entries()) {
       const key = keyOf({ chain, id: listed.id })
       const known = now.get(key)
-      seen.add(key)
       // One read before the ingredients were of any use is read once more.
       const whole = known !== undefined && known.ingredients !== undefined
       if (whole && !isPriced(chain) && known.readOn > longAgo) {
         now.set(key, withList(known, listed))
+        keep(listed.id)
         continue
       }
       // A page without food is read again as seldom, unless a list of food has it now.
       const none = notFood.get(key)
       if (none && listed.facts === null && none.readOn > longAgo) continue
       // Read already before it was stopped.
-      if (whole && known.readOn === today) continue
-      const facts = await attempt(listed.url, () => productAt(chain, listed))
-      if (facts === undefined) continue
+      if (whole && known.readOn === today) {
+        keep(listed.id)
+        continue
+      }
+      const found = await attempt(listed.url, () => productAt(chain, listed))
+      if (found === undefined) {
+        keep(listed.id)
+        continue
+      }
       done.read++
       notFood.delete(key)
-      if (facts === null) {
-        now.delete(key)
-        if (!isPriced(chain)) notFood.set(key, { chain, id: listed.id, readOn: today })
-      } else now.set(key, { chain, ...facts, readOn: today, picture: known?.picture ?? null })
+      const fresh = new Set(found.map(({ id }) => keyOf({ chain, id })))
+      for (const gone of onPage(listed.id)) if (!fresh.has(gone)) now.delete(gone)
+      for (const facts of found) {
+        const its = keyOf({ chain, id: facts.id })
+        seen.add(its)
+        now.set(its, { chain, ...facts, readOn: today, picture: now.get(its)?.picture ?? null })
+      }
+      if (found.length === 0 && !isPriced(chain)) notFood.set(key, { chain, id: listed.id, readOn: today })
       if (++since % SAVED_EVERY === 0) save()
       if ((at + 1) % 100 === 0) tell(`${chain}: ${at + 1} of ${all.length} looked at`)
     }
     // What the shop does not list any more is gone.
     for (const [key, product] of now) if (product.chain === chain && !seen.has(key) && (!isPassing(chain) || product.readOn <= longAgo)) now.delete(key)
-    for (const [key, page] of notFood) if (page.chain === chain && !seen.has(key)) notFood.delete(key)
+    // A page without food that the shop does not list any more is forgotten.
+    const listedNow = new Set(all.map(({ id }) => keyOf({ chain, id })))
+    for (const [key, page] of notFood) if (page.chain === chain && !listedNow.has(key)) notFood.delete(key)
     save()
 
     for (const [key, product] of [...now].filter(([, { chain: its, photo, picture }]) => its === chain && photo !== null && photo !== picture)) {

@@ -52,6 +52,8 @@ export interface ProductFacts {
   ingredients: string | null
   /** Sold as food for small children, whatever its name says: it is not scored, nor guessed at from food for grown-ups. */
   forChildren?: true
+  /** The number of the product on whose page it stands as one of its kinds ("z grzybami"), where it has a number of its own. */
+  kindOf?: string
 }
 
 export interface ShopProduct extends ProductFacts {

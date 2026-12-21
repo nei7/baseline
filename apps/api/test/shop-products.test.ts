@@ -19,7 +19,7 @@ import { refreshShopProducts } from '../src/products/refresh'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, DINO, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, DINO, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlKind, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
@@ -147,6 +147,49 @@ describe('a look at the shops', () => {
     expect(asked('https://zakupy.biedronka.pl')).toEqual([BIEDRONKA_MAP, ...[...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slodycze', 'mrozone/lody', ...BIEDRONKA_NOT_FOOD].map(biedronkaPart), ...['1', '2', '3'].map(biedronkaPageOf)])
     expect(asked('https://www.lidl.pl')).toEqual([LIDL_MAP, ...['11000001', '11000002', '11000003', '11000004'].map(lidlPageOf)])
     expect(asked('https://marketdino.pl')).toEqual([DINO, dinoPageOf(21), dinoPageOf(22)])
+  })
+
+  it('takes every kind of a product of Lidl as a product, but the one its page is about only once', async () => {
+    const picture = await drawn()
+    const pierogi = lidlProduct('11000005', 'Pierogi z łososiem', { brand: 'DELUXE', category: 'Dania gotowe/Pierogi', price: { price: 8.99, packaging: { text: '350 g' } } })
+    const cola = lidlProduct('11000006', 'Coca-Cola', { category: 'Napoje/Napoje gazowane', price: { price: 19.96, packaging: { text: 'Czterosztuk, 4 x 1 L' } } })
+    const kinds = [
+      lidlKind(pierogi, '001', 'Łosoś i twaróg', { ean: '5900000000305' }),
+      lidlKind(pierogi, '002', 'Łosoś i boczek', { ean: '5900000000312', own: true, price: { price: 9.49 } }),
+      lidlKind(pierogi, '003', 'Łosoś i szpinak', { ean: '5900000000336' })
+    ]
+    const pages = (shown: typeof kinds) => ({
+      [LIDL_MAP]: lidlMap('11000001', '11000005', '11000006'),
+      [lidlPageOf('11000005')]: lidlProductPage(pierogi, ['5900000000305', '5900000000312', '5900000000336'], { kinds: shown }),
+      // The page shows its only kind first.
+      [lidlPageOf('11000006')]: lidlProductPage(cola, ['5900000000329'], { kinds: [lidlKind(cola, '001', 'regularny', { ean: '5900000000329', own: true })], selected: '11000006001' }),
+      ...Object.fromEntries(['11000005', '11000005002-front', '11000006'].map((photo) => [lidlPhoto(photo), picture]))
+    })
+    await shops(pages(kinds))
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
+    const lidl = () => Object.fromEntries(shopProducts().products.flatMap(({ chain, id, name, brand, url, photo, amount, unit, priceGr, barcode, kindOf }) => (chain === 'Lidl' ? [[id, { name, brand, url, photo, amount, unit, priceGr, barcode, kindOf }]] : [])))
+    const salmon = { brand: 'Deluxe', amount: 350, unit: 'g', priceGr: 899, kindOf: '11000005' }
+    expect(lidl()).toEqual({
+      '11000001': expect.objectContaining({ name: 'Masło ekstra' }) as object,
+      // It stands for all its kinds, so their barcodes are not its own.
+      '11000005': { ...salmon, name: 'Pierogi z łososiem', url: lidlPageOf('11000005'), photo: lidlPhoto('11000005'), barcode: null, kindOf: undefined },
+      // The photograph of the page shows one kind only, so a kind without its own has none.
+      '11000005001': { ...salmon, name: 'Pierogi z łososiem, łosoś i twaróg', url: lidlPageOf('11000005001'), photo: null, barcode: '5900000000305' },
+      '11000005002': { ...salmon, name: 'Pierogi z łososiem, łosoś i boczek', url: lidlPageOf('11000005002'), photo: lidlPhoto('11000005002-front'), barcode: '5900000000312', priceGr: 949 },
+      '11000005003': { ...salmon, name: 'Pierogi z łososiem, łosoś i szpinak', url: lidlPageOf('11000005003'), photo: null, barcode: '5900000000336' },
+      '11000006': { name: 'Coca-Cola', brand: null, url: lidlPageOf('11000006'), photo: lidlPhoto('11000006'), amount: 4000, unit: 'ml', priceGr: 1996, barcode: '5900000000329', kindOf: undefined }
+    })
+    const pictured = join(folder, 'shop-pictures', 'lidl-11000005002.webp')
+    expect(existsSync(pictured)).toBe(true)
+
+    // The kinds stay with a page that did not come, and go with a kind the page does not show any more.
+    await shops({ ...pages(kinds), [lidlPageOf('11000005')]: () => new Response('', { status: 500 }) })
+    expect(await refreshShopProducts('2026-12-28')).toMatchObject({ missed: [] })
+    expect(Object.keys(lidl()).sort()).toEqual(['11000001', '11000005', '11000005001', '11000005002', '11000005003', '11000006'])
+    await shops(pages([kinds[0]!, kinds[2]!]))
+    expect(await refreshShopProducts('2027-01-04')).toMatchObject({ missed: [] })
+    expect(Object.keys(lidl()).sort()).toEqual(['11000001', '11000005', '11000005001', '11000005003', '11000006'])
+    expect(existsSync(pictured)).toBe(false)
   })
 
   it('asks later only for what is new or has a price, and forgets what is gone', async () => {

@@ -119,11 +119,30 @@ export const lidlPage = (...products: object[]) => products.map((product) => `<d
 export const LIDL_MAP = 'https://www.lidl.pl/p/export/PL/pl/product_sitemap.xml.gz'
 export const lidlMap = (...ids: string[]) => gzipSync(`<urlset>${[...ids.map((id) => `x/p${id}`), 'wiertarka/p100014881', 'mila-s-world-karma/p11000099'].map((path) => `<url>\n<loc>https://www.lidl.pl/p/${path}</loc>\n</url>`).join('')}</urlset>`)
 export const lidlPageOf = (id: string) => `https://www.lidl.pl/p/x/p${id}`
-/** The page of one product: the brand and the photograph are only in the part for search engines. */
-export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: string[] = []) => {
+
+/** One of the kinds a product is sold in: a number of 11 digits, a barcode, and the photographs of the page unless it has its own. */
+export const lidlKind = (product: ReturnType<typeof lidlProduct>, number: string, which: string, { ean, own = false, price }: { ean?: string, own?: boolean, price?: object } = {}) => {
+  const id = `${product.erpNumber}${number}`
+  const photos = own ? [`${id}-front`, `${id}-back`] : [product.erpNumber]
+  return {
+    erpNumber: id,
+    fullTitle: `${product.fullTitle} (${which})`,
+    canonicalPath: `/p/x/p${id}`,
+    ...(product.brand && { brand: product.brand }),
+    ...(ean && { ean }),
+    media: { gallery: { havingOwnImages: own, images: photos.map((_, at) => -1 - at) }, imageMap: Object.fromEntries(photos.map((photo, at) => [-1 - at, { largeUrl: lidlPhoto(photo) }])) },
+    regionsPrices: price ? { 1: { currentPrice: price } } : product.regionsPrices
+  }
+}
+
+/** The page of one product, with the kinds it is sold in: the brand and the photograph are only in the part for search engines. */
+export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: string[] = [], { kinds = [], selected = product.erpNumber }: { kinds?: ReturnType<typeof lidlKind>[], selected?: string } = {}) => {
   const { image, brand, ...rest } = { brand: undefined, ...product }
   const linked = { '@type': 'Product', name: product.keyfacts.title, brand: brand ?? { '@type': 'Brand', name: "'" }, gtin13: eans.filter((code) => code.length === 13), image }
-  return `<script type="application/ld+json">${JSON.stringify(linked)}</script><script type="application/json" data-ssr="true" id="__NUXT_DATA__">${flat({ data: { ...rest, eans } })}</script>`
+  // The page keeps its products by their numbers, and says which kind it shows first.
+  const variants = Object.fromEntries(kinds.map((kind) => [kind.erpNumber, kind]))
+  const products = { productId: product.erpNumber, selected, byId: { [product.erpNumber]: { ...rest, eans, variants } } }
+  return `<script type="application/ld+json">${JSON.stringify(linked)}</script><script type="application/json" data-ssr="true" id="__NUXT_DATA__">${flat({ pinia: { products } })}</script>`
 }
 
 export const BIEDRONKA_MAP = 'https://zakupy.biedronka.pl/sitemap.xml'
