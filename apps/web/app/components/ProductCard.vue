@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Aisle } from '@baseline/shared'
-import type { ShelfCard } from '~/utils/products'
+import { type ShelfCard, picturesOf } from '~/utils/products'
 
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
@@ -36,18 +36,8 @@ const AISLE_ICONS: Record<Aisle, string> = {
   other: 'i-lucide-package'
 }
 
-/**
- * The place on the page where the offer stood, the photo from the shop, else one of the product it
- * is about; the next one when a picture does not come.
- */
-const pictures = computed(() => {
-  const { offer, product } = props.card
-  return [
-    ...(offer?.hasPicture ? [`/api/v1/offers/${offer.id}/picture`] : []),
-    ...(product?.hasPicture ? [`/api/v1/shop-products/${product.id}/picture`] : []),
-    ...(offer?.matched?.hasPicture && offer.matched.barcode ? [`/api/v1/products/${offer.matched.barcode}/picture`] : [])
-  ]
-})
+/** The next one when a picture does not come. */
+const pictures = computed(() => picturesOf(props.card))
 const missing = ref<string[]>([])
 const picture = computed(() => pictures.value.find(url => !missing.value.includes(url)) ?? null)
 

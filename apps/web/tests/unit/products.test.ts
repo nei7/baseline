@@ -1,6 +1,6 @@
 import type { FoodScore, Offer, Price, ShopProduct } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { cardsOf, chosenCards, nameSaysSize, noFilters, pickOf, proteinOfCard } from '../../app/utils/products'
+import { cardsOf, chosenCards, nameSaysSize, noFilters, pickOf, picturesOf, proteinOfCard } from '../../app/utils/products'
 
 const TODAY = '2026-12-21'
 
@@ -42,6 +42,15 @@ describe('the cards of the products page', () => {
     const [card, ...rest] = cardsOf([product('Masło ekstra', { brand: 'Pilos' })], offers, [], TODAY)
     expect(rest).toEqual([])
     expect([card!.offer!.id, card!.price!.priceGr, card!.more.map(({ offer: { id }, later }) => [id, later])]).toEqual(['checked', 549, [['cheap', false], ['dear', false], ['later', true]]])
+  })
+
+  it('show the place of their offer, the photo of the shop, the place of another offer for the same thing, then the product they are about', () => {
+    const read = (id: string, extra: Partial<Offer>) => offer('Pilos Masło ekstra', { id, leafletUrl: 'https://leaflet.test/1', ...extra })
+    const offers = [read('front', { leafletUrl: null }), read('placed', { priceGr: 599, hasPicture: true }), read('matched', { priceGr: 699, matched: { ...matched('model', 740, 1), hasPicture: true } })]
+    const picturesFor = (products: ShopProduct[]) => picturesOf(cardsOf(products, offers, [], TODAY)[0]!)
+    expect(picturesFor([product('Masło ekstra', { brand: 'Pilos', hasPicture: true })])).toEqual(['/api/v1/shop-products/lidl-Masło ekstra/picture', '/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture'])
+    expect(picturesFor([])).toEqual(['/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture'])
+    expect(picturesOf(cardsOf([], [read('front', { hasPicture: true })], [], TODAY)[0]!)).toEqual(['/api/v1/offers/front/picture'])
   })
 
   it('take the price of the offer, else the one before it, else the last one known outside', () => {
