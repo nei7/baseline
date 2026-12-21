@@ -10,14 +10,15 @@ import { db } from '../src/db/client'
 import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema'
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
-import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites } from '../src/leaflets/sources'
+import { photoFor, sameOffer } from '../src/leaflets/site'
+import { dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { chainProductsOf } from '../src/offers/link'
 import { replaceGenericFoods } from '../src/offers/products'
 import { foods, offers } from '../src/db/schema'
 import { type Person, as, createPerson, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
-import { DINO, type DinoLeaflet, PICTURE, dinoList, dinoPage, leafletSites } from './setup/leaflets'
+import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, biedronkaPart, biedronkaPhoto, biedronkaTiles, dinoList, dinoPage, leafletSites, lidlPage, lidlPhoto, lidlProduct } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
 
 const TODAY = '2026-12-20'
@@ -155,6 +156,38 @@ describe('the sites of the chains', () => {
         [`https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}&region_id=0`]: JSON.stringify({ success: true, flyer: { id: '01a289b8', name: 'Gazetka', title: '21.12', offerStartDate: '2026-12-21', offerEndDate: '2026-12-24', pages } })
       })
     ).toEqual([{ key: '01a289b8', title: 'Gazetka 21.12', url: `https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0`, validFrom: '2026-12-21', validTo: '2026-12-24', pages: ['a', 'e', 'f', 'g'].map(image) }])
+  })
+
+  it('Lidl: the food on offer on its site, with the price a person pays', async () => {
+    const site = leafletSites({
+      [LIDL_FOOD]: lidlPage(
+        lidlProduct('1', 'Masło "ekstra" 83%', { brand: 'PILOS', plus: true, highlight: '-60% przy zakupie 2', price: { price: 1.99, oldPrice: 4.99, basePrice: { text: 'Cena przed obniżką/cena poza promocją: 4,99/opak. * cena za 1 opak. przy zakupie 3 opak.' } } }),
+        lidlProduct('2', 'Twaróg', { plus: true, highlight: '1 + 1 gratis', price: { price: 9.79, packaging: { text: '1 kg' } } }),
+        lidlProduct('3', 'Pomarańcze, XXL, luzem', { category: 'Owoce i warzywa/Owoce', price: { price: 6.99, oldPrice: 8.99, basePrice: { text: 'Najniższa cena z 30 dni przed obniżką: 8,99' }, packaging: { text: '1 kg' } }, storeEndDate: 1797893999 }),
+        lidlProduct('4', 'Coca-Cola', { category: 'Napoje/Napoje bezalkoholowe', price: { price: 23.96, packaging: { text: 'Czterosztuk, 4 x 1,5 L' } } }),
+        lidlProduct('5', 'Karma', { category: 'Artykuły dla zwierząt/Karma dla kotów' }),
+        lidlProduct('6', 'Wino', { category: 'Napoje/Wino' }),
+        lidlProduct('7', 'Bez końca', { price: { endDate: undefined } }),
+        lidlProduct('8', 'Skończone', { storeStartDate: 1797200000, price: { endDate: '2026-12-19T22:59:59Z' } })
+      ),
+      // The same one stands on several pages.
+      'https://www.lidl.pl/h/owoce-i-warzywa/h10071012': lidlPage(lidlProduct('4', 'Coca-Cola', { category: 'Napoje/Napoje bezalkoholowe', price: { price: 23.96, packaging: { text: 'Czterosztuk, 4 x 1,5 L' } } }))
+    })
+    replaceLeafletSites(site)
+    const days = { validFrom: '2026-12-21', validTo: '2026-12-23' }
+    const found = (await siteOffersOf('Lidl', TODAY))!
+    expect(found.map(({ draft }) => draft)).toEqual([
+      { name: 'PILOS Masło "ekstra" 83%', product: 'masło "ekstra" 83%', category: 'dairy_eggs', amount: 200, unit: 'g', priceGr: 199, regularPriceGr: 499, condition: 'przy zakupie 3, z aplikacją Lidl Plus', ...days },
+      { name: 'Twaróg', product: 'twaróg', category: 'dairy_eggs', amount: 1000, unit: 'g', priceGr: 489, regularPriceGr: 979, condition: '1 + 1 gratis, z aplikacją Lidl Plus', ...days },
+      { name: 'Pomarańcze, XXL, luzem', product: 'pomarańcze', category: 'fruits', amount: 1000, unit: 'g', priceGr: 699, regularPriceGr: null, condition: null, ...days, validTo: '2026-12-21' },
+      { name: 'Coca-Cola', product: 'coca-cola', category: 'beverages', amount: 6000, unit: 'ml', priceGr: 2396, regularPriceGr: null, condition: null, ...days }
+    ])
+    expect(found[0]).toMatchObject({ key: '1:2026-12-23', url: 'https://www.lidl.pl/p/x/p1', photo: lidlPhoto('1') })
+    // What its robots.txt keeps programs from.
+    for (const url of site.asked) expect(url).not.toMatch(/[?]/)
+    expect(await siteOffersOf('Dino', TODAY)).toBeNull()
+    replaceLeafletSites(leafletSites({ [LIDL_FOOD]: '<html>Nowa strona</html>' }))
+    await expect(siteOffersOf('Lidl', TODAY)).rejects.toThrow('no offers')
   })
 
   it('are reported when nothing is found on them', async () => {
@@ -341,6 +374,83 @@ describe('a round', () => {
     expect((await look(id)).status).toBe(404)
     await forgetPictures(new Date('2026-12-23T12:00:00Z'))
     expect(await left()).toBe(0)
+  })
+
+  describe('takes what the site of a chain gives', () => {
+    const slug = 'gazetka-21-12-pon-kw52'
+    const leafletPage = 'https://imgproxy.leaflets.schwarz/a.jpg'
+    const lidl = async (products: object[], more: Parameters<typeof leafletSites>[0] = {}) => {
+      const site = leafletSites({
+        [LIDL_FOOD]: lidlPage(...products),
+        [lidlPhoto('1')]: await drawn(),
+        [lidlPhoto('2')]: await drawn(),
+        'https://www.lidl.pl/c/nasze-gazetki/s10008614': `<a href="https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0">`,
+        [`https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}&region_id=0`]: JSON.stringify({ flyer: { id: 'f', name: 'Gazetka', title: '21.12', offerStartDate: '2026-12-21', offerEndDate: '2026-12-23', pages: [{ image: leafletPage }] } }),
+        [leafletPage]: PICTURE,
+        ...more
+      })
+      replaceLeafletSites(site)
+      return site
+    }
+    const butter = lidlProduct('1', 'Masło ekstra', { brand: 'PILOS' })
+    const tea = lidlProduct('2', 'Herbata', { category: 'Kawa, herbata i kakao' })
+
+    it('without the model, with photographs, and not a second time from the leaflet', async () => {
+      const site = await lidl([butter, tea])
+      replies = () => answer({ ...printed, name: 'Masło ekstra Pilos' }, { ...printed, name: 'Ser gouda', product: 'ser gouda' })
+      await switchOn(['Lidl'])
+      await run()
+      const found = await saved()
+      expect(found.map(({ name, hasPicture, leafletUrl }) => [name, hasPicture, leafletUrl]).sort()).toEqual([
+        ['Herbata', true, 'https://www.lidl.pl/p/x/p2'],
+        ['PILOS Masło ekstra', true, 'https://www.lidl.pl/p/x/p1'],
+        ['Ser gouda', false, `https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0`]
+      ])
+      expect(await state()).toMatchObject({ unreachable: [], problem: null })
+
+      // Next time nothing is saved twice, and what was removed stays away.
+      await as(person).delete(`/api/v1/offers/${found.find(({ name }) => name === 'Herbata')!.id}`)
+      await run(later(2))
+      expect(await saved()).toHaveLength(2)
+      expect(site.asked.filter((url) => url === lidlPhoto('1'))).toHaveLength(1)
+    })
+
+    it('also when the money has ended', async () => {
+      await lidl([butter])
+      await db.insert(assistantUsage).values({ messageId: newId(), userId: person.id, feature: 'leaflets_auto', model: 'x', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costMicroUsd: 100_000_000, createdAt: NOON })
+      await switchOn(['Lidl'])
+      await run()
+      expect(requests).toHaveLength(0)
+      expect(await saved()).toMatchObject([{ name: 'PILOS Masło ekstra', hasPicture: true }])
+      expect(await state()).toMatchObject({ problem: 'budget' })
+    })
+
+    it('and gives its photograph to the offer a leaflet already had', async () => {
+      await lidl([])
+      replies = () => answer({ ...printed, name: 'Masło ekstra Pilos' })
+      await switchOn(['Lidl'])
+      await run()
+      expect(await saved()).toMatchObject([{ hasPicture: false }])
+      // Without its offers the site has changed: the leaflet was read all the same.
+      expect(await state()).toMatchObject({ unreachable: ['Lidl'], problem: null })
+      await lidl([butter])
+      await run(later(2))
+      expect(await saved()).toMatchObject([{ name: 'Masło ekstra Pilos', hasPicture: true }])
+    })
+
+    it('Biedronka: photographs for offers without one, by the same name', async () => {
+      const site = leafletSites({
+        [biedronkaPart('nabial')]: biedronkaTiles({ id: '1', name: 'Mleczna Dolina Mleko bez laktozy 1 l' }, { id: '2', name: 'Mleczna Dolina Mleko 1 l' }),
+        [biedronkaPhoto('2')]: await drawn()
+      })
+      const parts = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'napoje-2', 'owoce', 'piekarnia', 'warzywa'].map(biedronkaPart)
+      replaceLeafletSites({ ...site, fetch: (async (input: string, init?: RequestInit) => (parts.includes(input) ? new Response('<html>') : site.fetch(input, init))) as typeof fetch })
+      const offer = { ...printed, chain: 'Biedronka', validFrom: '2026-12-20', validTo: '2026-12-23' }
+      await as(person).put('/api/v1/offers', { items: ['Mleko Mleczna Dolina, 1 l', 'Mleko łaciate'].map((name) => ({ id: newId(), offer: { ...offer, name } })) })
+      await switchOn(['Biedronka'])
+      await run()
+      expect(Object.fromEntries((await saved()).map(({ name, hasPicture }) => [name, hasPicture]))).toEqual({ 'Mleko Mleczna Dolina, 1 l': true, 'Mleko łaciate': false })
+    })
   })
 
   it('forgets the pictures of offers that are over', async () => {
@@ -546,6 +656,29 @@ describe('a round', () => {
     await switchOn()
     await run()
     expect(JSON.stringify(requests[0]!.messages)).toContain('Today is 2026-12-21')
+  })
+})
+
+describe('the same product under two names', () => {
+  const days = { validFrom: '2026-12-21', validTo: '2026-12-23' }
+  const butter = { name: 'PILOS Masło ekstra 83%', priceGr: 499, ...days }
+
+  it('is one offer at the same price on a common day', () => {
+    expect(sameOffer(butter, { ...butter, name: 'Masło ekstra' })).toBe(true)
+    expect(sameOffer(butter, { ...butter, name: 'Masło' })).toBe(false)
+    expect(sameOffer({ ...butter, name: 'Kiwi' }, { ...butter, name: 'Kiwi luzem' })).toBe(true)
+    expect(sameOffer(butter, { ...butter, name: 'Masło klarowane Pilos' })).toBe(false)
+    expect(sameOffer(butter, { ...butter, priceGr: 399 })).toBe(false)
+    expect(sameOffer({ ...butter, priceGr: null }, { ...butter, priceGr: null })).toBe(false)
+    expect(sameOffer(butter, { ...butter, validFrom: '2026-12-24', validTo: '2026-12-29' })).toBe(false)
+  })
+
+  it('lends a photograph only when no word is left over', () => {
+    const products = ['Kraina Wędlin Kiełbasa śląska z cheddarem 450 g', 'Banan', 'Kraina Wędlin Kiełbasa podwawelska kg'].map((name) => ({ name, photo: name }))
+    expect(photoFor('Banany na wagę', products)).toBe('Banan')
+    expect(photoFor('Kiełbasa Podwawelska Kraina Wędlin', products)).toBe('Kraina Wędlin Kiełbasa podwawelska kg')
+    expect(photoFor('Kiełbasa śląska Kraina Wędlin', products)).toBeNull()
+    expect(photoFor('10 szt.', products)).toBeNull()
   })
 })
 

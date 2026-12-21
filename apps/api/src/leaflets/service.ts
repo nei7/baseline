@@ -1,7 +1,8 @@
 /**
  * Leaflets loaded by themselves: every few days the server looks for new leaflets of the chains a
  * person chose, has the model read their pages, and saves the offers for that person. They are
- * marked as not checked by anybody. Off until it is switched on, because it costs.
+ * marked as not checked by anybody. Off until it is switched on, because it costs. What the site
+ * of a chain itself has on offer is saved the same way, without the model.
  */
 import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, localDateAt } from '@baseline/shared'
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
@@ -16,7 +17,8 @@ import { ApiError } from '../http/errors'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
 import { type ToMatch, chainProductsOf, matchOffers, waitingOffers } from '../offers/link'
 import { cut } from './picture'
-import { type ChainProduct, type Leaflet, fetchPage, leafletsOf } from './sources'
+import { type SavedOffer, photoFor, sameOffer } from './site'
+import { type ChainProduct, type Leaflet, type SiteOffer, catalogOf, fetchPage, fetchPhoto, hasCatalog, leafletsOf, siteOffersOf } from './sources'
 
 const EVERY_DAYS = 2
 
@@ -128,7 +130,7 @@ async function usualEnd(userId: string, { url, chain }: Begun): Promise<LocalDat
  * knows is left out: it would stay forever. Answers with the offers saved now, to be matched with
  * products, and what the chain says each of them is.
  */
-async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate, products: ChainProduct[]): Promise<ToMatch[]> {
+async function keep(userId: string, leaflet: Begun, page: string, image: Required<PageImage>, read: ReadOffer[] | null, today: LocalDate, products: ChainProduct[], onSite: SiteOffer[]): Promise<ToMatch[]> {
   const key = keyOf(page)
   const idOf = (index: number) => derivedId(`leaflet-offer:${userId}:${key}:${index}`)
   const near = (date: LocalDate | null) => (date !== null && date >= addDays(today, -FARTHEST_DAYS) && date <= addDays(today, FARTHEST_DAYS) ? date : null)
@@ -138,6 +140,8 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
     const validTo = near(to) ?? end
     const validFrom = near(from) ?? leaflet.validFrom ?? today
     if (validTo === null || validTo < today || validFrom > validTo || (draft.priceGr === null && draft.condition === null)) return []
+    // The site of the chain has it with a price nobody had to read.
+    if (onSite.some((offer) => sameOffer(offer.draft, { ...draft, validFrom, validTo }))) return []
     return [{ id: idOf(index), userId, chain: leaflet.chain, ...draft, validFrom, validTo, leafletUrl: leaflet.url }]
   })
   const kept = new Set(rows.map(({ id }) => id))
@@ -163,6 +167,100 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
   return (read ?? []).flatMap(({ draft, brand, pack }, index) => (savedIds.has(idOf(index)) ? [{ id: idOf(index), draft, brand, pack, chain: given[index]! }] : []))
 }
 
+// ---- what the site of a chain has -------------------------------------------------------------
+
+const offersOf = (userId: string, chain: LeafletChain, today: LocalDate): Promise<SavedOffer[]> =>
+  db
+    .select({ id: offers.id, name: offers.name, priceGr: offers.priceGr, validFrom: offers.validFrom, validTo: offers.validTo, removed: sql<boolean>`${isNotNull(offers.deletedAt)}`, hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
+    .from(offers)
+    .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
+    .where(and(eq(offers.userId, userId), eq(offers.chain, chain), gte(offers.validTo, today)))
+    .orderBy(asc(offers.id))
+
+/** Photographs, one by one, until too many in a row do not come: an offer without one is still an offer. */
+function photographer(chain: LeafletChain) {
+  let missedInARow = 0
+  return async (url: string | null): Promise<Buffer | null> => {
+    if (url === null || missedInARow >= MOST_MISSED) return null
+    try {
+      const webp = await fetchPhoto(chain, url)
+      missedInARow = 0
+      return webp
+    } catch (error) {
+      missedInARow++
+      console.warn(`[leaflets] ${chain}: a photograph is skipped: ${error instanceof Error ? error.message : String(error)}`)
+      return null
+    }
+  }
+}
+
+/**
+ * Saves what the site of the chain has on offer. One that was already read from a leaflet is not
+ * saved again: it only gets the photograph when it has no picture. What the person changed or
+ * removed stays as they left it. false when loading was switched off meanwhile.
+ */
+async function keepSite(userId: string, chain: LeafletChain, found: SiteOffer[], today: LocalDate, clock: () => Date): Promise<boolean> {
+  const before = await offersOf(userId, chain, today)
+  const photo = photographer(chain)
+  for (const { key, url, draft, photo: address } of found) {
+    const id = derivedId(`site-offer:${userId}:${chain}:${key}`)
+    const known = before.find((offer) => offer.id === id) ?? before.find((offer) => sameOffer(offer, draft))
+    if (known && (known.removed || known.hasPicture)) continue
+    if (!(await renew(userId, clock()))) return false
+    const webp = await photo(address)
+    await db.transaction(async (tx) => {
+      if (!known) await tx.insert(offers).values({ id, userId, chain, ...draft, leafletUrl: url }).onConflictDoNothing()
+      if (webp) await tx.insert(offerPictures).values({ offerId: known?.id ?? id, userId, webp }).onConflictDoNothing()
+    })
+    if (known) known.hasPicture = webp !== null
+  }
+  return true
+}
+
+/** Lends photographs from the shop of the chain to offers without a picture. The shop is asked only when there are such. */
+async function lendPhotos(userId: string, chain: LeafletChain, today: LocalDate, clock: () => Date): Promise<boolean> {
+  const bare = (await offersOf(userId, chain, today)).filter(({ removed, hasPicture }) => !removed && !hasPicture)
+  if (bare.length === 0) return true
+  const products = await catalogOf(chain)
+  const photo = photographer(chain)
+  for (const { id, name } of bare) {
+    const address = photoFor(name, products)
+    if (address === null) continue
+    if (!(await renew(userId, clock()))) return false
+    const webp = await photo(address)
+    if (webp) await db.insert(offerPictures).values({ offerId: id, userId, webp }).onConflictDoNothing()
+  }
+  return true
+}
+
+interface OnSites {
+  offers: Map<LeafletChain, SiteOffer[]>
+  /** Whose site did not answer as it should. */
+  missed: LeafletChain[]
+}
+
+const warn = (chain: LeafletChain, error: unknown) => console.warn(`[leaflets] ${chain}: ${error instanceof Error ? error.message : String(error)}`)
+
+/** Everything the sites of the chains give without the model. null when loading was switched off meanwhile. */
+export async function loadSites(userId: string, chains: LeafletChain[], today: LocalDate, clock: () => Date): Promise<OnSites | null> {
+  const found: OnSites = { offers: new Map(), missed: [] }
+  for (const chain of chains) {
+    if (!(await renew(userId, clock()))) return null
+    try {
+      const offered = await siteOffersOf(chain, today)
+      if (offered) {
+        found.offers.set(chain, offered)
+        if (!(await keepSite(userId, chain, offered, today, clock))) return null
+      }
+      if (hasCatalog(chain) && !(await lendPhotos(userId, chain, today, clock))) return null
+    } catch (error) {
+      found.missed.push(chain)
+      warn(chain, error)
+    }
+  }
+  return found
+}
+
 interface Outcome {
   problem: LeafletProblem | null
   unreachable: LeafletChain[]
@@ -172,11 +270,13 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
   const dayOf = await zoneOf(userId)
   const today = dayOf(clock())
   const unreachable = new Set<LeafletChain>()
+  /** Whose leaflets came, but not the rest of the site. */
+  const partly = new Set<LeafletChain>()
   const lost = (chain: LeafletChain, error: unknown) => {
     unreachable.add(chain)
-    console.warn(`[leaflets] ${chain}: ${error instanceof Error ? error.message : String(error)}`)
+    warn(chain, error)
   }
-  const end = (problem: LeafletProblem | null): Outcome => ({ problem, unreachable: [...unreachable] })
+  const end = (problem: LeafletProblem | null): Outcome => ({ problem, unreachable: chains.filter((chain) => unreachable.has(chain) || partly.has(chain)) })
   const missed = new Map<LeafletChain, number>()
   const within = async (now: Date) => (await spentThisMonth(userId, now, 'leaflets_auto')) < config.assistant.leafletsBudgetUsd * 1_000_000
   const problemOf = (error: unknown): LeafletProblem => {
@@ -206,6 +306,11 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     }
   }
 
+  // Before the pages, for it costs nothing and is still there when the money has ended.
+  const site = await loadSites(userId, chains, today, clock)
+  if (!site) return end(null)
+  for (const chain of site.missed) partly.add(chain)
+
   for (const { leaflet, page } of inTurns(begun)) {
     if (leaflet.done.has(keyOf(page)) || unreachable.has(leaflet.chain)) continue
     const now = clock()
@@ -228,7 +333,7 @@ async function round(userId: string, chains: LeafletChain[], clock: () => Date):
     } catch (error) {
       return end(problemOf(error))
     }
-    const problem = await match(await keep(userId, leaflet, page, image, read, today, leaflet.products?.[page] ?? []))
+    const problem = await match(await keep(userId, leaflet, page, image, read, today, leaflet.products?.[page] ?? [], site.offers.get(leaflet.chain) ?? []))
     if (problem) return end(problem)
   }
 
