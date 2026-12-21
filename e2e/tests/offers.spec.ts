@@ -18,8 +18,10 @@ async function logIn(page: Page) {
   await expect(page).toHaveURL(/\/$/)
 }
 
+/** The hour the person's day begins, as the first day leaves it: before it, it is still yesterday. */
+const DAY_STARTS = 3
 /** A day of the person, some days from now. */
-const day = (from: number) => new Date(Date.now() + from * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
+const day = (from: number) => new Date(Date.now() - DAY_STARTS * 3_600_000 + from * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
 const said = (date: string) => `${Number(date.slice(8))}.${date.slice(5, 7)}`
 
 /** The cards of the products page: all that are shown, or those that say something. */
