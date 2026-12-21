@@ -5,7 +5,7 @@ import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, ErrorCodeSchema, orNull } from './common'
 import { HabitKindSchema, HabitScheduleSchema, habitTargetProblem } from './habits'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
-import { KitchenMeasureSchema, MealSlotSchema, RecipeInputSchema } from './nutrition'
+import { KitchenMeasureSchema, MealSlotSchema, ProposedPortionSchema, RecipeInputSchema } from './nutrition'
 import { PlannerItemInputSchema } from './planner'
 import { ExerciseInputSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
 
@@ -129,8 +129,7 @@ export const ProposedRecipeSchema = z
     steps: RecipeInputSchema.shape.steps,
     minutes: RecipeInputSchema.shape.minutes,
     servings: RecipeInputSchema.shape.servings,
-    /** One portion, worked out by the app from the ingredients. */
-    portion: z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() }).meta({ id: 'ProposedPortion' })
+    portion: ProposedPortionSchema
   })
   .meta({ id: 'ProposedRecipe' })
 export type ProposedRecipe = z.infer<typeof ProposedRecipeSchema>

@@ -5750,6 +5750,213 @@
           "carbsG"
         ]
       },
+      "RecipeIdeaList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeIdea"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "RecipeIdea": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeIdeaIngredient"
+            },
+            "minItems": 1,
+            "maxItems": 60
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeStep"
+            },
+            "maxItems": 40
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2880
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "portion": {
+            "$ref": "#/components/schemas/ProposedPortion"
+          }
+        },
+        "required": [
+          "name",
+          "ingredients",
+          "steps",
+          "minutes",
+          "servings",
+          "portion"
+        ]
+      },
+      "RecipeIdeaIngredient": {
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "grams": {
+            "type": "number"
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KitchenMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vegetables",
+              "fruits",
+              "dairy_eggs",
+              "poultry",
+              "beef",
+              "pork",
+              "lamb_game",
+              "sausages",
+              "fish",
+              "legumes",
+              "nuts_seeds",
+              "grains",
+              "baked",
+              "fats_oils",
+              "sweets",
+              "snacks",
+              "beverages",
+              "soups_sauces",
+              "spices",
+              "meals",
+              null
+            ]
+          },
+          "product": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "foodId",
+          "name",
+          "grams",
+          "measure",
+          "category",
+          "product"
+        ]
+      },
+      "ProposedPortion": {
+        "type": "object",
+        "properties": {
+          "kcal": {
+            "type": "number"
+          },
+          "proteinG": {
+            "type": "number"
+          },
+          "fatG": {
+            "type": "number"
+          },
+          "carbsG": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG"
+        ]
+      },
+      "RecipeIdeasInput": {
+        "type": "object",
+        "properties": {
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickedProduct"
+            },
+            "minItems": 1,
+            "maxItems": 15
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "without": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 30
+          }
+        },
+        "required": [
+          "products",
+          "servings",
+          "without"
+        ]
+      },
+      "PickedProduct": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "name",
+          "foodId"
+        ]
+      },
       "RecipeInput": {
         "type": "object",
         "properties": {
@@ -8808,29 +9015,6 @@
           "name",
           "grams",
           "measure"
-        ]
-      },
-      "ProposedPortion": {
-        "type": "object",
-        "properties": {
-          "kcal": {
-            "type": "number"
-          },
-          "proteinG": {
-            "type": "number"
-          },
-          "fatG": {
-            "type": "number"
-          },
-          "carbsG": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "kcal",
-          "proteinG",
-          "fatG",
-          "carbsG"
         ]
       },
       "AssistantEvent": {
@@ -15148,6 +15332,95 @@
           },
           "500": {
             "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/ideas": {
+      "post": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "composeRecipes",
+        "summary": "Have the model compose new recipes out of picked products; nothing is saved",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeIdeasInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "At most three recipes made of foods of the app, or none when the products make no dish",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeIdeaList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The budget of this month is used up, or the model is busy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This server has no key to the model, or the model did not compose any",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -445,6 +445,24 @@ describe('recipes and the shopping list', () => {
     expect(await (await as(a).get(`/api/v1/recipes/${recipeId}`)).json()).toMatchObject({ name: 'Danie tylko A' })
     expect(await (await as(a).get('/api/v1/shopping/items')).json()).toMatchObject({ items: [{ id: itemId, name: 'Kupuje tylko A', done: false }] })
   })
+
+  it('new recipes are never made of a food of somebody else', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const foodId = newId()
+    expect((await as(a).put(`/api/v1/foods/${foodId}`, { name: 'Tajny makaron', brand: null, kcal: 100, proteinG: 1, fatG: 1, carbsG: 1, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })).status).toBe(200)
+    const dish = { name: 'Makaron', minutes: 10, ingredients: [{ food: 1, product: 1, grams: 100, measure: null }], steps: [{ text: 'Ugotuj.', timerMin: null }] }
+    const stand: typeof fetch = async (_, init) => respond(JSON.parse(String(init?.body)) as SentRequest, { content: [text(JSON.stringify({ recipes: [dish] }))] })
+    replaceClaude(new Anthropic({ apiKey: 'stand-in', fetch: stand, maxRetries: 0 }))
+    try {
+      for (const [person, mine] of [[a, true], [b, false]] as const) {
+        const { items } = (await (await as(person).post('/api/v1/recipes/ideas', { products: [{ name: 'makaron', foodId }], servings: 1, without: [] })).json()) as { items: { ingredients: { foodId: string, name: string }[] }[] }
+        expect([items[0]!.ingredients[0]!.foodId === foodId, items[0]!.ingredients[0]!.name === 'Tajny makaron']).toEqual([mine, mine])
+      }
+    } finally {
+      replaceClaude(null)
+    }
+  })
 })
 
 describe('shops and offers', () => {

@@ -59,3 +59,5 @@ export function datesOf(draft: Pick<OfferDraft, 'validFrom' | 'validTo'>, leafle
 export const saysEnough = ({ priceGr, condition }: Pick<OfferDraft, 'priceGr' | 'condition'>): boolean => priceGr !== null || condition !== null
 
 export const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase('pl-PL') + text.slice(1)
+/** For the name of a food in the middle of a sentence. */
+export const uncapitalised = (text: string): string => text.charAt(0).toLocaleLowerCase('pl-PL') + text.slice(1)

@@ -1,6 +1,6 @@
 import type { Offer, Price, ShopProduct } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { cardsOf, chosenCards, nameSaysSize, noFilters, proteinOfCard } from '../../app/utils/products'
+import { cardsOf, chosenCards, nameSaysSize, noFilters, pickOf, proteinOfCard } from '../../app/utils/products'
 
 const TODAY = '2026-12-21'
 
@@ -58,6 +58,25 @@ describe('the cards of the products page', () => {
     expect(factsOf([cheese], 'model')).toMatchObject({ facts: { per100: { kcal: 100 } }, matched: null })
     expect(factsOf([cheese], 'person')).toMatchObject({ facts: { per100: { kcal: 130 } }, matched: { name: 'Twaróg' } })
     expect(factsOf([], 'model')).toMatchObject({ facts: { per100: { kcal: 130 } }, matched: { by: 'model' }, claims: expect.arrayContaining(['high_protein']) })
+  })
+})
+
+describe('a card picked to cook from', () => {
+  const [ownFood, matchedFood] = ['019b0000-0000-7000-8000-000000000001', '019b0000-0000-7000-8000-000000000002']
+
+  it('keeps the name it has on the shopping list, and its shelf', () => {
+    const cards = cardsOf([product('Makaron świderki', { brand: 'Kłosek', chain: 'Biedronka', aisle: 'dry', category: 'grains' })], [offer('Papryka Świeża Super Cena', { product: 'papryka czerwona', category: 'vegetables' })], [], TODAY)
+    expect(cards.map(pickOf)).toEqual([
+      { id: 'offer-Papryka Świeża Super Cena', name: 'Papryka czerwona', chain: 'Lidl', aisle: 'produce', foodId: null },
+      { id: 'lidl-Makaron świderki', name: 'Makaron świderki (Kłosek)', chain: 'Biedronka', aisle: 'dry', foodId: null }
+    ])
+  })
+
+  it('is the food its values are of, when the app has it', () => {
+    const cheese = product('Twaróg', { per100: values(100, 20), foodId: ownFood })
+    const foodOf = (by: 'model' | 'person') => pickOf(cardsOf([cheese], [offer('Twaróg', { matched: { ...matched(by, 130, 18), foodId: matchedFood } })], [], TODAY)[0]!).foodId
+    expect(foodOf('model')).toBe(ownFood)
+    expect(foodOf('person')).toBe(matchedFood)
   })
 })
 

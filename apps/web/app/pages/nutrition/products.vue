@@ -1,15 +1,16 @@
 <script setup lang="ts">
-/** The products of the shops, on offer or not, with the shopping list at hand. */
+/** The products of the shops, on offer or not, with the shopping list at hand; and what to cook out of them. */
 definePageMeta({ wide: true })
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const store = useProductsStore()
 const offers = useOffersStore()
 const prices = usePricesStore()
 const shops = useShopsStore()
 const shopping = useShoppingStore()
-
-useHead({ title: () => `${t('products.title')} · ${t('app.name')}` })
+const meals = useMealsStore()
 
 onMounted(() => {
   void store.load()
@@ -19,7 +20,21 @@ onMounted(() => {
   void prices.load()
   void shops.load()
   void shopping.load()
+  void meals.load()
 })
+
+type Tab = 'shelf' | 'meals'
+const tab = computed<Tab>({
+  get: () => (route.query.tab === 'meals' ? 'meals' : 'shelf'),
+  set: value => void router.replace({ query: value === 'meals' ? { tab: value } : {} })
+})
+const tabs = computed(() => [
+  { label: t('products.title'), value: 'shelf' as const },
+  { label: t('mealCreator.title'), value: 'meals' as const, badge: meals.picked.length || undefined }
+])
+
+// Below `tab`: opened by its address, the page needs its title at once.
+useHead({ title: () => `${tab.value === 'meals' ? t('mealCreator.title') : t('products.title')} · ${t('app.name')}` })
 
 const shelf = useTemplateRef('shelf')
 
@@ -42,7 +57,13 @@ const byItself = computed(() => (offers.leaflets?.settings.on ? t('offers.auto.o
     />
 
     <div class="grid gap-5">
-      <ButtonRow>
+      <UTabs
+        v-model="tab"
+        :items="tabs"
+        :content="false"
+        class="w-full sm:max-w-md"
+      />
+      <ButtonRow v-if="tab === 'shelf'">
         <UButton
           to="/nutrition/offers/new"
           :label="t('offers.fromLeaflet')"
@@ -73,9 +94,19 @@ const byItself = computed(() => (offers.leaflets?.settings.on ? t('offers.auto.o
         />
       </ButtonRow>
 
-      <ProductShelf ref="shelf" />
+      <!-- Coming back from the meals finds the shelf as it was left, with everything that was unfolded. -->
+      <KeepAlive>
+        <ProductShelf
+          v-if="tab === 'shelf'"
+          ref="shelf"
+        />
+        <MealCreator
+          v-else
+          @choose="tab = 'shelf'"
+        />
+      </KeepAlive>
     </div>
 
-    <BasketBar />
+    <BasketBar :creating="tab === 'meals'" />
   </div>
 </template>

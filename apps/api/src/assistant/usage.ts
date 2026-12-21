@@ -9,7 +9,7 @@ import { assistantUsage } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { costOf } from './prices'
 
-export type Feature = 'chat' | 'summary' | 'leaflet' | 'leaflets_auto'
+export type Feature = 'chat' | 'summary' | 'leaflet' | 'leaflets_auto' | 'recipes'
 
 /** What this person's use cost since the first of the month, in millionths of a dollar: all of it, or that of one feature. */
 export async function spentThisMonth(userId: string, now: Date, feature?: Feature): Promise<number> {

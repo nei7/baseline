@@ -11,6 +11,8 @@ import {
   ExpenditureSchema,
   NutrientReportSchema,
   ReadyRecipeListSchema,
+  RecipeIdeaListSchema,
+  RecipeIdeasInputSchema,
   RecipeInputSchema,
   RecipeListSchema,
   RecipeSchema,
@@ -154,6 +156,21 @@ export const listReadyRecipesRoute = createRoute({
   operationId: 'listReadyRecipes',
   summary: 'The recipes that come with the app, by name; the steps are in the recipe itself',
   responses: { 200: json(ReadyRecipeListSchema, 'Recipes with what to choose by'), ...sessionProblems }
+})
+
+export const composeRecipesRoute = createRoute({
+  ...guarded,
+  method: 'post',
+  path: '/api/v1/recipes/ideas',
+  operationId: 'composeRecipes',
+  summary: 'Have the model compose new recipes out of picked products; nothing is saved',
+  request: { body: jsonBody(RecipeIdeasInputSchema) },
+  responses: {
+    200: json(RecipeIdeaListSchema, 'At most three recipes made of foods of the app, or none when the products make no dish'),
+    429: problem('The budget of this month is used up, or the model is busy'),
+    503: problem('This server has no key to the model, or the model did not compose any'),
+    ...sessionProblems
+  }
 })
 
 export const getRecipeRoute = createRoute({

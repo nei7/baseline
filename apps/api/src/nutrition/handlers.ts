@@ -1,4 +1,4 @@
-import { BarcodeLookupSchema, ExpenditureSchema, NutrientReportSchema, ReadyRecipeListSchema, RecipeListSchema, RecipeSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
+import { BarcodeLookupSchema, ExpenditureSchema, NutrientReportSchema, ReadyRecipeListSchema, RecipeIdeaListSchema, RecipeListSchema, RecipeSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -6,6 +6,7 @@ import { RemovedSchema } from '../http/schemas'
 import { getProgress } from '../progress/service'
 import {
   NutritionTargetsStateSchema,
+  type composeRecipesRoute,
   type deleteDiaryEntryRoute,
   type deleteFoodRoute,
   type getExpenditureRoute,
@@ -25,6 +26,7 @@ import {
   type searchFoodsRoute
 } from './contract'
 import { lookUpBarcode, pictureOfProduct } from './barcodes'
+import { composeRecipes } from './ideas'
 import { getNutrientReport } from './nutrients'
 import { getExpenditure, getRecipe, listReadyRecipes, listRecipes, saveRecipe } from './recipes'
 import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
@@ -78,6 +80,9 @@ export const getNutrientReportHandler: RouteHandler<typeof getNutrientReportRout
 export const listRecipesHandler: RouteHandler<typeof listRecipesRoute, AppEnv> = async (c) => ok(c, RecipeListSchema, { items: await listRecipes(c.get('user').id) })
 
 export const listReadyRecipesHandler: RouteHandler<typeof listReadyRecipesRoute, AppEnv> = async (c) => ok(c, ReadyRecipeListSchema, { items: await listReadyRecipes() })
+
+export const composeRecipesHandler: RouteHandler<typeof composeRecipesRoute, AppEnv> = async (c) =>
+  ok(c, RecipeIdeaListSchema, { items: await composeRecipes(c.get('user').id, c.req.valid('json')) })
 
 export const getRecipeHandler: RouteHandler<typeof getRecipeRoute, AppEnv> = async (c) => ok(c, RecipeSchema, await getRecipe(c.get('user').id, c.req.valid('param').id))
 

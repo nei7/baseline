@@ -68,6 +68,10 @@ export const useRecipesStore = defineStore('recipes', () => {
   async function save(id: string, input: RecipeInput): Promise<Recipe> {
     const saved = await unwrap(api.PUT('/api/v1/recipes/{id}', { params: { path: { id } }, body: input }))
     await keep(recipeKey(id), saved)
+    if (own.value) {
+      own.value = [...own.value.filter(recipe => recipe.id !== id), saved].sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+      await keep(OWN_KEY, own.value)
+    }
     return saved
   }
 
