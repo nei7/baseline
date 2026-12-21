@@ -171,7 +171,7 @@ describe('the sites of the chains', () => {
     expect(found[0]!.pages[2]).toBe(`${url}files/assets/common/page-html5-substrates/page0003_4.jpg`)
   })
 
-  it('Lidl: without the catalogue, and without the pages that sell nothing or no groceries', async () => {
+  it('Lidl: every leaflet but the catalogues, without the pages that sell nothing or no groceries', async () => {
     const link = (slug: string) => `<a href="https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0?_ab=1" class="flyer"></a>`
     const image = (name: string) => `https://imgproxy.leaflets.schwarz/${name}/rs:fit:1200:1200:1/g:no/x.jpg`
     const page = (name: string, altText: string | null) => ({ image: image(name), zoom: image(`${name}-large`), altText })
@@ -182,15 +182,24 @@ describe('the sites of the chains', () => {
       page('d', 'Oferta narzędzi warsztatowych, w tym wiertarka Parkside.'),
       page('e', 'Porównanie cenowe i oferta na pierogi Chef Select.'),
       page('f', 'Promocja na kosmetyki Nivea oraz piwo Lech w ofercie wielosztukowej.'),
-      page('g', null)
+      page('g', null),
+      page('h', 'Promocja na karmę i przysmaki dla kotów oraz żwirek.'),
+      page('i', 'Oferta pieluszek i chusteczek nawilżanych dla dzieci.'),
+      page('j', 'Promocja na ser gouda oraz karmę dla psów.')
     ]
-    const slug = 'gazetka-21-12-pon-kw52'
+    const every = [page('k', 'Grafika informująca o niskich cenach każdego dnia.'), page('l', 'Oferta promocyjna na środki do prania tkanin.'), page('m', 'Promocja na mleko, jogurty i masło.')]
+    const flyer = (slug: string, leaflet: object) => ({ [`https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}&region_id=0`]: JSON.stringify({ success: true, flyer: leaflet }) })
+    const [slug, cheap] = ['gazetka-21-12-pon-kw52', 'rewolucja-cenowa-oszczedzaj-kazdego-dnia-13122026']
     expect(
       await listed('Lidl', {
-        'https://www.lidl.pl/c/nasze-gazetki/s10008614': link(slug) + link(slug) + link('gazetka-21-12-katalog-kw52') + link('katalog-alkoholi-i-win-katalog-od-11-12'),
-        [`https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}&region_id=0`]: JSON.stringify({ success: true, flyer: { id: '01a289b8', name: 'Gazetka', title: '21.12', offerStartDate: '2026-12-21', offerEndDate: '2026-12-24', pages } })
+        'https://www.lidl.pl/c/nasze-gazetki/s10008614': [slug, slug, 'gazetka-21-12-katalog-kw52', 'katalog-alkoholi-i-win-katalog-od-11-12', cheap, 'katalog-zabawek-kw51'].map(link).join(''),
+        ...flyer(slug, { id: '01a289b8', name: 'Gazetka', title: '21.12', offerStartDate: '2026-12-21', offerEndDate: '2026-12-24', pages }),
+        ...flyer(cheap, { id: '5c0ffee1', name: 'Rewolucja cenowa!', title: 'Każdego dnia tanio!', offerStartDate: '2026-12-13', offerEndDate: '2027-01-31', pages: every })
       })
-    ).toEqual([{ key: '01a289b8', title: 'Gazetka 21.12', url: `https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0`, validFrom: '2026-12-21', validTo: '2026-12-24', pages: ['a', 'e', 'f', 'g'].map(image) }])
+    ).toEqual([
+      { key: '01a289b8', title: 'Gazetka 21.12', url: `https://www.lidl.pl/l/pl/gazetki/${slug}/ar/0`, validFrom: '2026-12-21', validTo: '2026-12-24', pages: ['a', 'e', 'f', 'g', 'j'].map(image) },
+      { key: '5c0ffee1', title: 'Rewolucja cenowa! Każdego dnia tanio!', url: `https://www.lidl.pl/l/pl/gazetki/${cheap}/ar/0`, validFrom: '2026-12-13', validTo: '2027-01-31', pages: [image('m')] }
+    ])
   })
 
   it('Lidl: the food on offer on its site, with the price a person pays', async () => {
