@@ -45,7 +45,7 @@ class _CheckState extends ConsumerState<_Check> {
   StrapTalk? _talk;
   int? _pulse;
   int _heard = 0;
-  final _kinds = <String, int>{};
+  final _frames = _Frames();
   DateTime? _from;
   bool _busy = false;
 
@@ -66,7 +66,7 @@ class _CheckState extends ConsumerState<_Check> {
   Future<void> _connect() => _attempt(() async {
     final strap = await _diary.strap();
     if (strap == null) return _say('Ten telefon nie ma sparowanej opaski.');
-    final talk = _talk = await StrapTalk.open(_Overheard(ref.read(strapRadioProvider), _kinds), strap.address, mayPair: false);
+    final talk = _talk = await StrapTalk.open(_Overheard(ref.read(strapRadioProvider), _frames), strap.address, mayPair: false);
     talk.pulses.listen(
       (pulse) => setState(() {
         _pulse = pulse;
@@ -75,22 +75,36 @@ class _CheckState extends ConsumerState<_Check> {
       onDone: () => _say('Połączenie się skończyło.'),
     );
     await talk.greet(DateTime.now);
-    await talk.listenToHeart();
+    try {
+      await talk.listenToHeart();
+    } on StrapProblem catch (problem) {
+      _say('Standardowego tętna (2A37) nie da się słuchać: $problem');
+    }
+    _frames.clear();
     _say('Połączono z ${strap.name}, wersja ${strap.firmware}. Słucham minutę bez polecenia.');
     await _listen('Bez polecenia');
     await talk.tellPulse(on: true);
     _say('Polecenie wysłane. Słucham minutę: poruszaj ręką albo pochodź.');
-    await _listen('Z poleceniem');
+    await _listen('Z poleceniem', asked: true);
     _say('Gotowe. Tętno zostaje włączone, możesz iść i liczyć kroki.');
   });
 
-  Future<void> _listen(String how) async {
+  /// A minute of what the strap says. [asked]: for its pulse, so there is an answer to it to show.
+  Future<void> _listen(String how, {bool asked = false}) async {
     final before = _heard;
-    _kinds.clear();
     await Future<void>.delayed(const Duration(minutes: 1));
-    _say(
-      '$how: ${_heard - before} odczytów tętna. Ramki: ${_kinds.isEmpty ? 'żadne' : _kinds.entries.map((kind) => '${kind.key} × ${kind.value}').join(', ')}.',
-    );
+    final _Frames(:kinds, :answers, :tells, :unread) = _frames;
+    _say('$how: ${_heard - before} odczytów tętna. Ramki: ${kinds.isEmpty ? 'żadne' : kinds.entries.map((kind) => '${kind.key} × ${kind.value}').join(', ')}.');
+    if (asked) {
+      _say('Odpowiedź na polecenie 3: ${answers.isEmpty ? 'brak' : answers.map(_resultInWords).join(', ')}.');
+      _say('Zdarzenie 33 (tętno włączone): ${tells ? 'przyszło' : 'nie przyszło'}.');
+    }
+    for (final MapEntry(key: kind, value: frames) in unread.entries) {
+      for (final frame in frames) {
+        _say('Nieznana ramka $kind, długość ${frame.length}: ${_hex(frame)}');
+      }
+    }
+    _frames.clear();
   }
 
   /// Fetches all there is, keeps it, and counts the steps made since [from].
@@ -157,15 +171,68 @@ class _CheckState extends ConsumerState<_Check> {
   }
 }
 
-/// Counts the kinds of frames the strap sends, also those the app has no use for: if the pulse does
-/// not come where it is expected, this says where else to look. Nothing of their content is kept.
+String _resultInWords(int result) => switch (result) {
+  0 => '0 (błąd)',
+  1 => '1 (przyjęte)',
+  2 => '2 (w toku)',
+  3 => '3 (nieobsługiwane)',
+  _ => '$result (nieznany wynik)',
+};
+
+/// Of each kind the app cannot read, so many frames are shown, and so many bytes of each.
+const _examples = 3;
+const _shownBytes = 40;
+
+String _hex(Uint8List frame) =>
+    [for (final byte in frame.take(_shownBytes)) byte.toRadixString(16).padLeft(2, '0'), if (frame.length > _shownBytes) '…'].join(' ');
+
+/// A frame of this kind says what happened to the strap, by a number in two bytes. By this one: it
+/// tells the pulse from now on.
+const _event = 48;
+const _pulseOn = 33;
+
+/// What the strap sent since this was last cleared, also what the app has no use for: if the pulse
+/// does not come where it is expected, this says where else to look. Nothing of it is stored.
+class _Frames {
+  /// How many came of each kind, on each characteristic.
+  final kinds = <String, int>{};
+
+  /// The results in its answers to being asked for the pulse.
+  final answers = <int>[];
+
+  /// Whether it said, with event 33, that it tells the pulse from now on.
+  bool tells = false;
+
+  /// The first frames of each kind the app has no reader for.
+  final unread = <String, List<Uint8List>>{};
+
+  void clear() {
+    kinds.clear();
+    answers.clear();
+    tells = false;
+    unread.clear();
+  }
+
+  void take(StrapVoice voice, Uint8List content) {
+    final kind = '${voice.name} ${content.first}';
+    kinds.update(kind, (times) => times + 1, ifAbsent: () => 1);
+    final said = StrapMessage.read(content);
+    if (said is StrapReply && said.order == StrapOrder.pulse.number) answers.add(content[4]);
+    if (content.first == _event && content.length >= 4 && ByteData.sublistView(content).getUint16(2, Endian.little) == _pulseOn) tells = true;
+    if (said != null || LivePulse.read(content) != null) return;
+    final examples = unread.putIfAbsent(kind, () => []);
+    if (examples.length < _examples) examples.add(content);
+  }
+}
+
+/// The Bluetooth of the phone, with every frame of the strap shown to [_Frames] on its way to the app.
 class _Overheard implements StrapRadio {
-  _Overheard(this._radio, this._kinds);
+  _Overheard(this._radio, this._frames);
   final StrapRadio _radio;
-  final Map<String, int> _kinds;
+  final _Frames _frames;
 
   @override
-  Future<StrapLink> connect(String address) async => _OverheardLink(await _radio.connect(address), _kinds);
+  Future<StrapLink> connect(String address) async => _OverheardLink(await _radio.connect(address), _frames);
   @override
   Future<bool> available() => _radio.available();
   @override
@@ -183,9 +250,9 @@ class _Overheard implements StrapRadio {
 }
 
 class _OverheardLink implements StrapLink {
-  _OverheardLink(this._link, this._kinds);
+  _OverheardLink(this._link, this._frames);
   final StrapLink _link;
-  final Map<String, int> _kinds;
+  final _Frames _frames;
   final _readers = {for (final voice in StrapVoice.values) voice: FrameReader()};
 
   @override
@@ -193,7 +260,7 @@ class _OverheardLink implements StrapLink {
     final (voice, piece) = heard;
     if (voice != StrapVoice.heart) {
       for (final content in _readers[voice]!.take(piece)) {
-        _kinds.update('${voice.name} ${content.first}', (times) => times + 1, ifAbsent: () => 1);
+        _frames.take(voice, content);
       }
     }
     return heard;
