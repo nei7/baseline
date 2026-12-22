@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/load.dart';
+import 'package:baseline/domain/signals.dart';
 import 'package:http/http.dart' as http;
 
 import 'fake_server.dart';
@@ -45,6 +47,13 @@ class NightServer {
 
   /// A tracker whose nights it does not take.
   String? refuses;
+
+  /// What it answers about the load of the days that end on one, by that day. Of other days it knows
+  /// which had a pulse, and nothing to work a load out from.
+  final Map<LocalDate, LoadReport> loads = {};
+
+  /// Between which days the load was asked for, each time.
+  final List<(LocalDate, LocalDate)> loadsAsked = [];
 
   static const at = '2026-12-18T08:00:00.000Z';
 
@@ -168,6 +177,30 @@ class NightServer {
       const none = <int?>[];
       return (pulse[date] ?? HeartDay(date: date, beats: none, trackers: const [], average: null, highest: null, usual: null, usualDays: 0, aroused: const []))
           .toJson();
+    },
+    'GET /api/v1/load': (http.Request request) {
+      final {'from': from, 'to': to} = request.url.queryParameters;
+      loadsAsked.add((from, to));
+      LoadDay unknown(HeartDay day) {
+        final measured = day.beats.nonNulls.length * pieceMin.toDouble();
+        return LoadDay(date: day.date, load: null, zoneMin: null, measuredMin: measured, whole: measured >= wholeDayMin);
+      }
+
+      final report =
+          loads[to] ??
+          LoadReport(
+            items: [
+              for (final date in pulse.keys.toList()..sort())
+                if (date >= from && date <= to && pulse[date]!.average != null) unknown(pulse[date]!),
+            ],
+            basis: null,
+            missing: const [LoadMissing.resting, LoadMissing.highest],
+            usual: null,
+            usualDays: 0,
+            recent: null,
+            before: null,
+          );
+      return report.toJson();
     },
     'GET /api/v1/workouts': (http.Request request) {
       final {'from': from, 'to': to} = request.url.queryParameters;

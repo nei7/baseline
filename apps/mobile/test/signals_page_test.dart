@@ -16,6 +16,7 @@ import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/widgets/basics.dart';
 import 'package:baseline/widgets/day_chart.dart';
 import 'package:baseline/widgets/inputs.dart';
+import 'package:baseline/widgets/zone_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -120,7 +121,7 @@ void main() {
 
     // The day before had steps and no pulse.
     await tap(tester, find.byTooltip(t('signals.previous')));
-    expect(find.text(t('signals.heart.empty')), findsOneWidget);
+    expect(find.descendant(of: heart, matching: find.text(t('signals.heart.empty'))), findsOneWidget);
     expect(find.text('5600'), findsOneWidget);
     phone.server.online = false;
     await tap(tester, find.byTooltip(t('signals.previous')));
@@ -179,7 +180,7 @@ void main() {
       exercises: const [],
       updatedAt: begun.toIso8601String(),
     );
-    Map<String, Object?> answers({required bool over, WorkoutHeart? heart}) => {
+    Map<String, Object?> answers({required bool over, WorkoutHeart? heart, Json Function(Json answer)? said}) => {
       ...server.answers,
       'GET /api/v1/training/pack': const TrainingPack(
         programs: [],
@@ -191,8 +192,9 @@ void main() {
       ).toJson(),
       'GET /api/v1/exercises': const ExerciseList(items: []).toJson(),
       'GET /api/v1/workouts/one': workout(over: over).toJson(),
-      'GET /api/v1/workouts/one/heart':
-          (heart ?? const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null)).toJson(),
+      'GET /api/v1/workouts/one/heart': (said ?? (answer) => answer)(
+        (heart ?? const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null)).toJson(),
+      ),
     };
 
     testWidgets('shows the pulse now, and a dash when it is not heard', (tester) async {
@@ -232,32 +234,78 @@ void main() {
       await close(tester, phone);
     });
 
-    testWidgets('has a chart of it when it is over', (tester) async {
+    WorkoutHeart measured({double? load, ZoneMinutes? zoneMin}) => WorkoutHeart(
+      beats: [for (var piece = 0; piece < 120; piece++) piece == 60 ? null : 110 + piece % 30],
+      everySec: workoutPieceSec,
+      average: 124,
+      highest: 139,
+      trackers: const [_strap],
+      load: load,
+      zoneMin: zoneMin,
+    );
+    final card = find.byType(WorkoutHeartCard);
+    Finder inCard(Finder what) => find.descendant(of: card, matching: what);
+
+    testWidgets('has a chart of it when it is over, and its load with the minutes in the zones', (tester) async {
+      final phone = await openAt(
+        tester,
+        '/training/workout/one',
+        answers(over: true, heart: measured(load: 66.6, zoneMin: const ZoneMinutes(light: 0, moderate: 5.25, vigorous: 14, nearMax: 0))),
+      );
+      for (final text in [
+        'WHOOP 5.0',
+        '124/min',
+        '139/min',
+        t('signals.workout.note'),
+        t('signals.load.workout.title'),
+        '67',
+        '5,3 min',
+        '14 min',
+        t('signals.load.workout.note'),
+      ]) {
+        expect(inCard(find.text(text)), findsOneWidget, reason: text);
+      }
+      expect(inCard(find.byType(DayChart)), findsOneWidget);
+      // The load stands under the chart of the pulse it is worked out from.
+      expect(tester.getTopLeft(inCard(find.byType(ZoneBar))).dy, greaterThan(tester.getBottomLeft(inCard(find.byType(DayChart))).dy));
+      expect(inCard(find.text(t('signals.load.workout.missing'))), findsNothing);
+      // Where the seven beats a minute are from.
+      await tester.ensureVisible(inCard(find.text(t('signals.load.workout.source'))));
+      await tap(tester, inCard(find.text(t('signals.load.workout.source'))));
+      expect(inCard(find.text(content.source('zhang2020').citation)), findsOneWidget);
+      await close(tester, phone);
+    });
+
+    testWidgets('says so when its load is not known, with a way to what is missing', (tester) async {
+      final phone = await openAt(tester, '/training/workout/one', answers(over: true, heart: measured()));
+      expect(inCard(find.text('124/min')), findsOneWidget);
+      expect(inCard(find.text(t('signals.load.workout.title'))), findsOneWidget);
+      expect(inCard(find.text(t('signals.load.workout.missing'))), findsOneWidget);
+      expect(inCard(find.byType(ZoneBar)), findsNothing);
+      expect(inCard(find.text(t('signals.load.workout.note'))), findsNothing);
+      await tester.ensureVisible(inCard(find.text(t('signals.load.workout.more'))));
+      await tap(tester, inCard(find.text(t('signals.load.workout.more'))));
+      expect(find.byType(SignalsPage), findsOneWidget);
+      await close(tester, phone);
+    });
+
+    testWidgets('says nothing of a load with a server from before there was one', (tester) async {
       final phone = await openAt(
         tester,
         '/training/workout/one',
         answers(
           over: true,
-          heart: WorkoutHeart(
-            beats: [for (var piece = 0; piece < 120; piece++) piece == 60 ? null : 110 + piece % 30],
-            everySec: workoutPieceSec,
-            average: 124,
-            highest: 139,
-            trackers: const [_strap],
-            load: null,
-            zoneMin: null,
-          ),
+          heart: measured(),
+          said: (answer) => {...answer}
+            ..remove('load')
+            ..remove('zoneMin'),
         ),
       );
-      final card = find.byType(WorkoutHeartCard);
-      for (final text in ['WHOOP 5.0', '124/min', '139/min', t('signals.workout.note')]) {
-        expect(
-          find.descendant(of: card, matching: find.text(text)),
-          findsOneWidget,
-          reason: text,
-        );
-      }
-      expect(find.descendant(of: card, matching: find.byType(DayChart)), findsOneWidget);
+      expect(inCard(find.text('124/min')), findsOneWidget);
+      expect(inCard(find.byType(DayChart)), findsOneWidget);
+      expect(inCard(find.text(t('signals.load.workout.title'))), findsNothing);
+      expect(inCard(find.text(t('signals.load.workout.missing'))), findsNothing);
+      expect(tester.takeException(), isNull);
       await close(tester, phone);
     });
   });
