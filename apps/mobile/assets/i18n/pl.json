@@ -1090,6 +1090,7 @@
     "onOffer": "W promocji",
     "soon": "Wkrótce w promocji",
     "priced": "Z ceną",
+    "withList": "Ze składem",
     "aisle": "Dział",
     "allAisles": "Wszystkie działy",
     "order": "Kolejność",
@@ -1458,15 +1459,16 @@
     "of": "Dla produktu: {name}.",
     "valuesFrom": {
       "label": "Ze strony sieci.",
-      "maker": "Ze strony producenta.",
+      "maker": "Ze strony producenta:",
       "barcode": "Z Open Food Facts, po kodzie kreskowym.",
-      "elsewhere": "Ze strony innego sklepu.",
+      "elsewhere": "Ze strony innego sklepu, po kodzie kreskowym:",
       "same": "Z Open Food Facts, dla produktu o tej samej nazwie albo tym samym składzie.",
       "table": "Typowe wartości z tabel USDA. Konkretna sztuka może się trochę różnić.",
       "alike": "To szacunek z podobnych produktów. Dokładne wartości są na opakowaniu."
     },
     "ingredients": "Skład",
     "noIngredients": "Nie znamy go. Sprawdź na opakowaniu albo zapytaj w sklepie.",
+    "plainFood": "To prosty produkt, więc nie ma tu czego rozpisywać. Jeśli jest w opakowaniu, dokładny skład znajdziesz na nim.",
     "ingredientOrder": "Na początku jest to, czego w produkcie najwięcej.",
     "allIngredients": "Pokaż cały skład",
     "asPrinted": "Skład słowo w słowo",
@@ -1485,9 +1487,9 @@
     },
     "ingredientsFrom": {
       "label": "Ze strony sieci.",
-      "maker": "Ze strony producenta.",
+      "maker": "Ze strony producenta:",
       "barcode": "Z Open Food Facts, po kodzie kreskowym.",
-      "elsewhere": "Ze strony innego sklepu.",
+      "elsewhere": "Ze strony innego sklepu, po kodzie kreskowym:",
       "same": "Z Open Food Facts, dla produktu o tej samej nazwie albo tym samym składzie."
     }
   },

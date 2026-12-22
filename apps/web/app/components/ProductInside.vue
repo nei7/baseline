@@ -197,18 +197,18 @@ const listSource = computed(() => {
           </tr>
         </tbody>
       </table>
-      <p
+      <SourceLine
         v-if="card.facts"
-        class="mt-2 text-sm text-muted"
-      >
-        {{ valuesSource }}
-      </p>
+        :text="valuesSource"
+        :page="card.factsPage"
+      />
     </section>
 
     <ProductIngredients
       v-if="card.ingredients"
       :text="card.ingredients"
       :source="listSource"
+      :page="card.ingredientsPage"
     />
     <section
       v-else

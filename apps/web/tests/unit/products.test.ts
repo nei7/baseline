@@ -199,6 +199,20 @@ describe('what a thing on a card is made of', () => {
     expect(listOf([])).toEqual([null, null])
   })
 
+  it('goes with the page it is from, as the values do', () => {
+    const [maker, shop] = [{ name: 'Mleczarnia', url: 'https://mleczarnia.test/twarog' }, { name: 'Sklep', url: 'https://sklep.test/twarog' }]
+    const pagesOf = (products: ShopProduct[], extra: Partial<Offer> = {}) => {
+      const { ingredientsPage, factsPage } = cardsOf(products, [offer('Twaróg', extra)], [], TODAY)[0]!
+      return [ingredientsPage, factsPage]
+    }
+    const said = { per100: values(100, 20), per100From: 'elsewhere', per100Page: shop, ingredients: 'mleko, sól', ingredientsFrom: 'maker', ingredientsPage: maker } as const
+    expect(pagesOf([product('Twaróg', said)])).toEqual([maker, shop])
+    expect(pagesOf([], { known: { ...said, liquid: false, score: null } })).toEqual([maker, shop])
+    // Of the product the person named, nothing is from there. A copy kept by an earlier version does not know the pages.
+    expect(pagesOf([product('Twaróg', said)], { matched: matched('person', 130, 18) })).toEqual([null, null])
+    expect(pagesOf([product('Twaróg', { ...said, per100Page: undefined, ingredientsPage: undefined })])).toEqual([null, null])
+  })
+
   it('is not that of the shop when the person said the offer is about something else', () => {
     expect(listOf([product('Twaróg', { ingredients: 'mleko pasteryzowane' })], { matched: matched('person', 130, 18) })).toEqual(['mleko', null])
     expect(listOf([product('Twaróg', { ingredients: 'mleko pasteryzowane' })], { matched: { ...matched('person', 130, 18), ingredients: null } })).toEqual([null, null])

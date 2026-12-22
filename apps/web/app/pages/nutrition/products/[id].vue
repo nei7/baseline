@@ -60,8 +60,8 @@ function askPrice(paid: PaidEntry | null) {
   pricing.value = true
 }
 
-/** What the shop prints on it, or what is under its barcode, is as good as it gets: nobody has to say what the offer is about. */
-const isLabelled = computed(() => card.value!.offer?.matched === null && card.value!.product !== null && ['label', 'barcode'].includes(card.value!.factsFrom ?? ''))
+/** What the shop or its maker says of it, or what is under its barcode, is as good as it gets: nobody has to say what the offer is about. */
+const isLabelled = computed(() => card.value!.offer?.matched === null && card.value!.product !== null && ['label', 'maker', 'elsewhere', 'barcode'].includes(card.value!.factsFrom ?? ''))
 
 /**
  * Where to buy it stands next to what is in it or, when that is short, below, so that no column

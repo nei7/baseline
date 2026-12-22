@@ -1,4 +1,4 @@
-import { type Aisle, BAND_FROM, type Claim, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type Twin, type UnitPrice, type ValuesFrom, aisleOf, claimsOf, listName, nameKey, nameStems, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, unitPrice } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, aisleOf, claimsOf, listName, nameKey, nameStems, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, unitPrice } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -42,12 +42,16 @@ export interface ShelfCard {
   facts: Pick<ProductFacts, 'per100' | 'liquid'> | null
   /** Where the values are from; null when they are those of the product below, which says itself who named it. */
   factsFrom: ValuesFrom | null
+  /** The page of its maker or of another shop, where they are from one. */
+  factsPage: SourcePage | null
   /** The product somebody said the offer is about, when the values are those of it. */
   matched: Offer['matched']
   /** What it is made of, as printed. */
   ingredients: string | null
   /** Where that is from; null when it is of the product below. */
   ingredientsFrom: IngredientsFrom | null
+  /** As factsPage, for the ingredients. */
+  ingredientsPage: SourcePage | null
   /** null for what is not rated, and where too little is known. */
   score: FoodScore | null
   /** None out of an estimate: they are what a label may say. */
@@ -136,10 +140,11 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
     const matched = offer?.matched && (offer.matched.by === 'person' || !its || itsFrom === 'alike') ? offer.matched : null
     const facts = matched ?? its ?? byName
     const factsFrom = matched ? null : (itsFrom || (byName && known!.per100From)) ?? null
+    const factsPage = matched ? null : (its ? product!.per100Page : byName && known!.per100Page) ?? null
     // When the person said the offer is about another product, the list of the shop is not of that.
-    const list: Pick<ShelfCard, 'ingredients' | 'ingredientsFrom'> = matched?.by !== 'person' && product?.ingredients
-      ? { ingredients: product.ingredients, ingredientsFrom: product.ingredientsFrom ?? 'label' }
-      : { ingredients: (matched ?? known)?.ingredients ?? null, ingredientsFrom: matched ? null : (known?.ingredientsFrom ?? null) }
+    const list: Pick<ShelfCard, 'ingredients' | 'ingredientsFrom' | 'ingredientsPage'> = matched?.by !== 'person' && product?.ingredients
+      ? { ingredients: product.ingredients, ingredientsFrom: product.ingredientsFrom ?? 'label', ingredientsPage: product.ingredientsPage ?? null }
+      : { ingredients: (matched ?? known)?.ingredients ?? null, ingredientsFrom: matched ? null : (known?.ingredientsFrom ?? null), ingredientsPage: matched ? null : (known?.ingredientsPage ?? null) }
     const named = on.offer
       ? { id: on.offer.id, chain: on.offer.chain, name: on.offer.name, brand: null, category: on.offer.category, listed: capitalised(on.offer.product) }
       : { id: on.product.id, chain: on.product.chain, name: on.product.name, brand: on.product.brand, category: on.product.category, listed: listName(on.product) }
@@ -158,6 +163,7 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
       paid: own,
       facts,
       factsFrom,
+      factsPage,
       matched,
       ...list,
       score: matched?.score ?? product?.score ?? known?.score ?? null,

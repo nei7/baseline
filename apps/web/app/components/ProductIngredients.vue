@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { substancesOf } from '@baseline/shared'
+import { type SourcePage, substancesOf } from '@baseline/shared'
 
 /**
  * What a product is made of, taken apart: every substance by itself, in the order of the label,
@@ -10,13 +10,15 @@ const props = defineProps<{
   text: string
   /** Where the list is from, in words. */
   source: string
+  /** The page of its maker or of another shop, where it is from one. */
+  page: SourcePage | null
 }>()
 
 const { t } = useI18n()
 
 const list = computed(() => substancesOf(props.text))
-const page = computed(() => laidOut(list.value.items))
-const rows = computed(() => page.value.rows)
+const laid = computed(() => laidOut(list.value.items))
+const rows = computed(() => laid.value.rows)
 
 /** Rows shown before the rest is asked for. */
 const ENOUGH = 14
@@ -59,8 +61,8 @@ watch(() => props.text, () => (whole.value = false))
     />
 
     <SubstanceGroups
-      v-if="page.groups.length > 0"
-      :groups="page.groups"
+      v-if="laid.groups.length > 0"
+      :groups="laid.groups"
       class="mt-3 text-sm"
     />
 
@@ -85,8 +87,9 @@ watch(() => props.text, () => (whole.value = false))
         {{ text }}
       </p>
     </details>
-    <p class="mt-2 text-sm text-muted">
-      {{ source }}
-    </p>
+    <SourceLine
+      :text="source"
+      :page="page"
+    />
   </section>
 </template>

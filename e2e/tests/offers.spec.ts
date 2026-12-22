@@ -1265,12 +1265,17 @@ test('an offer read from the page of a product stays there when it is saved, and
   const curd = items.find(({ name }) => name === 'Twaróg chudy 250g')!
   expect(curd.productUrl).toBe('https://marketdino.pl/produkt/x-31')
   // The chain calls it something else, so only the address of the page holds the two together. The site also says until when its price for the bread holds.
+  // Of the bread its maker says what it is made of, and another shop what 100 g of it has.
+  const elsewhere = {
+    ingredientsFrom: 'maker', ingredientsPage: { name: 'Piekarnia Testowa', url: 'https://piekarnia.test/chleb-zytni' },
+    per100: { kcal: 215, proteinG: 6, fatG: 1.2, carbsG: 43, fiberG: 7, sugarsG: 3, satFatG: 0.2, saltG: 1.1 }, per100From: 'elsewhere', per100Page: { name: 'Sklep Testowy', url: 'https://sklep.test/5900000000015' }
+  }
   await context.route(/\/api\/v1\/shop-products$/, async (route) => {
     const response = await route.fetch()
     const list = (await response.json()) as { items: { id: string, name: string }[] }
     const [pasta, bread] = ['Makaron', 'Chleb'].map(word => list.items.find(({ name }) => name.startsWith(word))!) as [object, object]
     const lump = { ...pasta, id: 'dino-31', chain: 'Dino', name: 'Grudka Domowa', brand: 'Krasula', url: curd.productUrl, category: 'dairy_eggs', aisle: 'dairy', amount: 250, ingredients: 'twaróg, sól', hasPicture: false, pictureFrom: null, foodId: null }
-    await route.fulfill({ response, json: { ...list, items: [...list.items.filter(item => item !== bread), { ...bread, priceTo: personDay(2) }, lump] } })
+    await route.fulfill({ response, json: { ...list, items: [...list.items.filter(item => item !== bread), { ...bread, ...elsewhere, priceTo: personDay(2) }, lump] } })
   })
   await page.goto('/nutrition/products/dino-31')
   await expect(title(page, curd.name)).toBeVisible()
@@ -1289,6 +1294,13 @@ test('an offer read from the page of a product stays there when it is saved, and
   await expect(cards(page, 'Chleb żytni')).toContainText(`cena ze strony sieci, do ${said(personDay(2))}`)
   await openCard(page, cards(page, 'Chleb żytni'), 'Chleb żytni')
   await expect(page.getByRole('main')).toContainText(`cena ze strony sieci, do ${said(personDay(2))}`)
+  for (const [name, from, { name: whose, url }] of [
+    ['Skład', 'Ze strony producenta:', elsewhere.ingredientsPage],
+    ['Wartości odżywcze', 'Ze strony innego sklepu, po kodzie kreskowym:', elsewhere.per100Page]
+  ] as const) {
+    await expect(page.getByRole('region', { name })).toContainText(`${from} ${whose}`)
+    await expect(page.getByRole('region', { name }).getByRole('link', { name: whose })).toHaveAttribute('href', url)
+  }
 })
 
 test('the focus stays where something was done, and a small screen holds it all', async ({ page }) => {
