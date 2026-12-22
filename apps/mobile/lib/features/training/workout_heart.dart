@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../domain/load.dart';
 import '../../domain/signals.dart';
 import '../../domain/words.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/day_chart.dart';
 import '../../widgets/more.dart';
+import '../../widgets/zone_bar.dart';
 import '../nights/nights_store.dart';
 import '../nights/strap_store.dart';
 
@@ -74,8 +77,9 @@ class _PulseNowState extends ConsumerState<PulseNow> with WidgetsBindingObserver
   }
 }
 
-/// The pulse of a finished workout, with the moments its sets were ticked off. It comes from the memory
-/// of the strap and may arrive hours later, so a workout without it says nothing about it.
+/// The pulse of a finished workout, with the moments its sets were ticked off, and the load worked out
+/// from that pulse. It comes from the memory of the strap and may arrive hours later, so a workout
+/// without it says nothing about it. The load knows nothing of sets and weights, and the card says so.
 class WorkoutHeartCard extends ConsumerStatefulWidget {
   const WorkoutHeartCard(this.workout, {super.key});
   final Workout workout;
@@ -87,13 +91,22 @@ class WorkoutHeartCard extends ConsumerStatefulWidget {
 class _WorkoutHeartCardState extends ConsumerState<WorkoutHeartCard> with Reloading {
   WorkoutHeart? _heart;
 
+  /// Whether the server said anything of a load, even that it is not known. An older one does not,
+  /// and then neither does the card.
+  bool _knowsLoad = false;
+
   @override
   Future<void> load() async {
     try {
-      final heart = await ref.read(apiProvider).getWorkoutHeart(id: widget.workout.id);
+      final answer = await ref.read(apiProvider).send('GET', ApiPath.getWorkoutHeart(id: widget.workout.id)) as Json;
+      final heart = WorkoutHeart.fromJson(answer);
       if (!mounted || heart.average == null) return;
       if (!ref.read(nightsProvider).loaded) await ref.read(nightsProvider).load();
-      if (mounted) setState(() => _heart = heart);
+      if (!mounted) return;
+      setState(() {
+        _heart = heart;
+        _knowsLoad = answer.containsKey('load');
+      });
     } on Object catch (error) {
       // Without a connection the workout itself is still here, and that is what the page is about.
       debugPrint('The pulse of the workout could not be read: $error');
@@ -107,6 +120,8 @@ class _WorkoutHeartCardState extends ConsumerState<WorkoutHeartCard> with Reload
     final every = heart.everySec / 60;
     final minutes = heart.beats.length * every;
     final nights = ref.watch(nightsProvider);
+    final content = ref.watch(contentProvider);
+    final WorkoutHeart(:load, :zoneMin) = heart;
     return AppCard(
       child: Gaps(12, [
         Heading(t('signals.workout.title'), hint: heart.trackers.map(nights.nameOf).join(', ')),
@@ -133,7 +148,32 @@ class _WorkoutHeartCardState extends ConsumerState<WorkoutHeartCard> with Reload
           momentsLabel: t('signals.workout.sets'),
         ),
         Text(t('signals.workout.note'), style: context.smallMuted),
-        Fold(t('signals.workout.source'), child: Sources([ref.watch(contentProvider).source('moghaddam2026')])),
+        Fold(t('signals.workout.source'), child: Sources([content.source('moghaddam2026')])),
+        if (_knowsLoad) ...[
+          const Divider(),
+          if (load != null && zoneMin != null) ...[
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t('signals.load.workout.title'), style: context.smallMuted),
+                  Text(amountText(load), style: context.title.copyWith(fontFeatures: tabular)),
+                ],
+              ),
+            ),
+            ZoneBar(zoneMin),
+            Text(t('signals.load.workout.note'), style: context.smallMuted),
+            Fold(t('signals.load.workout.source'), child: Sources([content.source('zhang2020')])),
+          ] else
+            Gaps(4, [
+              Text(t('signals.load.workout.title'), style: context.smallMuted),
+              Text(t('signals.load.workout.missing'), style: context.smallMuted),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Btn(t('signals.load.workout.more'), look: Look.link, tone: Tone.neutral, small: true, onPressed: () => context.push('/mind/signals')),
+              ),
+            ]),
+        ],
       ]),
     );
   }
