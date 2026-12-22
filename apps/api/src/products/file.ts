@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { type Aisle, type FoodCategory, type LocalDate, type OfferUnit, addDays } from '@baseline/shared'
+import { type Aisle, type FoodCategory, type ListedBy, type LocalDate, type OfferUnit, addDays } from '@baseline/shared'
 import { config } from '../config'
 
 /** Per 100 g, or 100 ml of a drink. */
@@ -29,8 +29,12 @@ export type ShopSite = (typeof SHOP_SITES)[number]
 
 /** What the shop says of a product. */
 export interface ProductFacts {
-  /** Its number in the shop. */
+  /** Its number in the shop, at Glovo, or its barcode: whoever lists it. */
   id: string
+  /** Who says that the chain has it. Missing: its own site. */
+  listedBy?: Exclude<ListedBy, 'site'>
+  /** Of one only Open Food Facts knows of: the day of its last photograph there. */
+  photographedOn?: LocalDate
   /** Without the brand, as that is shown next to it. */
   name: string
   brand: string | null
@@ -66,12 +70,16 @@ export interface SeenPrice extends Pick<ProductFacts, 'amount' | 'unit'> {
   to: LocalDate
   /** The site itself named its days, so it is a price for that time only. */
   onOffer?: true
+  /** Missing: the site of the chain. */
+  by?: 'glovo'
 }
 
 export interface ShopProduct extends ProductFacts {
   chain: ShopSite
-  /** The day its page was read, which is the day of the price. */
+  /** The day its page was read, or the list it stands in; of a price of the site also the day of that. */
   readOn: LocalDate
+  /** Of a product Glovo has: its number there, and the day of its price, null where the price above is not from there. The barcode above is from there too, where the site has none. */
+  glovo?: { id: string, pricedOn: LocalDate | null }
   /** The address of the photograph that is kept here, of the shop or, where that has none, of Open Food Facts; null while there is none. */
   picture: string | null
   /** Its prices so far, the last one last. Missing where there was none, and in a file of an earlier version, which knows only the last. */

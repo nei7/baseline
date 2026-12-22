@@ -1383,6 +1383,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shop-products/others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Products of Open Food Facts by the words of their names, without those among the products of the shops: nobody knows who sells them, nor for how much */
+        get: operations["listOtherProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shop-products/{id}/picture": {
         parameters: {
             query?: never;
@@ -3141,7 +3158,7 @@ export interface components {
             product: string | null;
             foodId: string | null;
             /** @enum {string} */
-            source: "paid" | "site" | "leaflet" | "open_prices";
+            source: "paid" | "site" | "glovo" | "leaflet" | "open_prices";
             seenOn: string;
             shopId: string | null;
         };
@@ -3151,7 +3168,7 @@ export interface components {
         PastPrice: {
             id: string;
             /** @enum {string} */
-            source: "offer" | "paid" | "site" | "leaflet" | "open_prices";
+            source: "offer" | "paid" | "site" | "glovo" | "leaflet" | "open_prices";
             priceGr: number;
             amount: number | null;
             /** @enum {string|null} */
@@ -3181,6 +3198,9 @@ export interface components {
             id: string;
             sameAs: components["schemas"]["ShopProductTwin"][];
             chain: string;
+            /** @enum {string} */
+            listedBy: "site" | "glovo" | "brand";
+            photographedOn: string | null;
             name: string;
             brand: string | null;
             url: string;
@@ -3194,6 +3214,9 @@ export interface components {
             loose: boolean;
             barcode: string | null;
             priceGr: number | null;
+            /** @enum {string|null} */
+            pricedBy: "site" | "glovo" | null;
+            pricedOn: string | null;
             priceTo: string | null;
             readOn: string;
             hasPicture: boolean;
@@ -3229,6 +3252,21 @@ export interface components {
             industrial: string[];
             /** @enum {string} */
             basis: "counted" | "estimated" | "alike";
+        };
+        SimilarProductList: {
+            items: components["schemas"]["ProductFacts"][];
+            asOf: string;
+        };
+        ProductFacts: {
+            barcode: string | null;
+            foodId: string | null;
+            name: string;
+            brand: string | null;
+            quantity: string | null;
+            hasPicture: boolean;
+            liquid: boolean;
+            per100: components["schemas"]["Macros"];
+            score: components["schemas"]["FoodScore"] | null;
         };
         LeafletPage: {
             offers: components["schemas"]["OfferDraft"][];
@@ -3309,21 +3347,6 @@ export interface components {
         EarlierOffers: {
             last: string;
             ids: string[];
-        };
-        SimilarProductList: {
-            items: components["schemas"]["ProductFacts"][];
-            asOf: string;
-        };
-        ProductFacts: {
-            barcode: string | null;
-            foodId: string | null;
-            name: string;
-            brand: string | null;
-            quantity: string | null;
-            hasPicture: boolean;
-            liquid: boolean;
-            per100: components["schemas"]["Macros"];
-            score: components["schemas"]["FoodScore"] | null;
         };
         OfferProductInput: {
             barcode: string | null;
@@ -9385,6 +9408,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShopProductList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listOtherProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 24, the closest first; none for fewer than three letters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarProductList"];
                 };
             };
             /** @description Not logged in */

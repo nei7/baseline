@@ -1,7 +1,7 @@
 /**
  * What a shopping list or a recipe costs in the shops a person goes to: from the offers that
  * hold, and otherwise from the last price known in that chain, which is one the person typed in,
- * one from the site of the chain, the price before an offer, or one of Open Prices. Pure
+ * one from the site of the chain or from Glovo, the price before an offer, or one of Open Prices. Pure
  * functions, web only for now, like offers.ts: there is no version in Dart yet.
  *
  * Nothing here is exact. A pack is bought whole, a loose thing is weighed, and a price may be
@@ -14,8 +14,8 @@ import { TAP_WATER } from './shopping'
 import { kitchenName } from './recipes'
 import { normaliseText } from './text'
 
-/** Where a price outside an offer comes from: the person, the site of the chain, the price before an offer in a leaflet, Open Prices. */
-export const PRICE_SOURCES = ['paid', 'site', 'leaflet', 'open_prices'] as const
+/** Where a price outside an offer comes from: the person, the site of the chain, its shop at Glovo, the price before an offer in a leaflet, Open Prices. */
+export const PRICE_SOURCES = ['paid', 'site', 'glovo', 'leaflet', 'open_prices'] as const
 export type PriceSource = (typeof PRICE_SOURCES)[number]
 
 /** A price known outside an offer. */
@@ -100,13 +100,13 @@ export function shareCost(need: Need, priced: Priced): number | null {
 
 // ---- where a price comes from -----------------------------------------------------------------
 
-const RANK: Record<PriceSource, number> = { paid: 0, site: 1, leaflet: 2, open_prices: 3 }
+const RANK: Record<PriceSource, number> = { paid: 0, site: 1, glovo: 2, leaflet: 3, open_prices: 4 }
 
 /**
  * Looks up the price of a thing in a chain. An offer that holds on the day comes first, the
  * cheapest of them. Otherwise a price known in the chain: one under just this name, its own or the
  * plain one, before those of things like it, then the newest; on the same day one the person paid,
- * then the site of the chain, then the price before an offer, then Open Prices, of the person's
+ * then the site of the chain, then Glovo, then the price before an offer, then Open Prices, of the person's
  * own shop first.
  */
 export function priceFinder(offers: readonly OfferForPrice[], prices: readonly PriceEntry[], date: LocalDate, myShops: ReadonlySet<string> = new Set()): (name: string, chain: string) => FoundPrice | null {

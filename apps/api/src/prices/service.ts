@@ -98,7 +98,7 @@ export async function pricesOfThing(userId: string, id: string, today: LocalDate
   const items = [
     ...about.flatMap((offer) => pricesOfOffer(offer, product?.loose)),
     ...listed.flatMap(({ id: key }) =>
-      sitePricesOfOne(key).map(({ onOffer, ...seen }): PastPrice => ({ id: `site:${key}:${seen.from}`, source: onOffer ? 'offer' : 'site', loose: product!.loose, condition: null, ...seen }))
+      sitePricesOfOne(key).map(({ onOffer, by, ...seen }): PastPrice => ({ id: `site:${key}:${seen.from}`, source: onOffer ? 'offer' : (by ?? 'site'), loose: product!.loose, condition: null, ...seen }))
     ),
     ...paid.map((entry) => priceOfDay(toPrice(entry))),
     ...(barcode === null ? [] : openPricesOfProduct(chain, barcode)).map((price) => priceOfDay({ ...price, ...pack }))

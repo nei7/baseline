@@ -1066,6 +1066,7 @@
       "paid": "Twoja cena z {date}",
       "site": "cena ze strony sieci, {date}",
       "siteUntil": "cena ze strony sieci, do {date}",
+      "glovo": "cena w Glovo, {date}",
       "leaflet": "cena sprzed promocji, {date}",
       "open_prices": "Open Prices, {date}",
       "otherShop": "inny sklep tej sieci"
@@ -1117,6 +1118,7 @@
       "offer": "promocja",
       "paid": "Twoja cena",
       "site": "strona sieci",
+      "glovo": "Glovo",
       "leaflet": "cena sprzed promocji",
       "open_prices": "Open Prices"
     },

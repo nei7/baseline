@@ -64,6 +64,14 @@ export type IngredientsFrom = (typeof INGREDIENTS_FROM)[number]
 export const PICTURES_FROM = ['shop', 'barcode', 'same'] as const
 export type PictureFrom = (typeof PICTURES_FROM)[number]
 
+/**
+ * Who says that a chain has a product, the surest first: the site of the chain; Glovo, which
+ * delivers from its shops; and Open Food Facts, where it is of a brand only that chain has, or
+ * somebody noted that it was bought there. The last knows nothing of whether it is still sold.
+ */
+export const LISTED_BY = ['site', 'glovo', 'brand'] as const
+export type ListedBy = (typeof LISTED_BY)[number]
+
 /** What stands on a shelf: a product, an offer, or an offer with the product it is about. Other offers about the same thing stand with it, in `more`. */
 export type OnShelf<Product, Offer> = { offer: Offer, more: Offer[], product: Product | null } | { offer: null, more: [], product: Product }
 

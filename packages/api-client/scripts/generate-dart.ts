@@ -105,8 +105,10 @@ const ENUM_NAMES: Record<string, string> = {
   'shop|barcode|same': 'PictureFrom',
   'fibre|protein|vitamins|minerals|unsaturated|omega3|fermented|simple|fruit|vegetables|legumes|wholeGrain|nuts|seafood|yoghurt|plantOil|saturated|fewFibre|salt|sugar|refined|meat|nitrites|additives|processed|fried': 'ScoreReason',
   'counted|estimated|alike': 'ScoreBasis',
-  'offer|paid|site|leaflet|open_prices': 'PastPriceSource',
-  'paid|site|leaflet|open_prices': 'PriceSource',
+  'offer|paid|site|glovo|leaflet|open_prices': 'PastPriceSource',
+  'paid|site|glovo|leaflet|open_prices': 'PriceSource',
+  'site|glovo|brand': 'ListedBy',
+  'site|glovo': 'PricedBy',
   'produce|bakery|dairy|meat|fish|dry|canned|seasoning|sweets|drinks|frozen|other': 'ShopAisle'
 }
 

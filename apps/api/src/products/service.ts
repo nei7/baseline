@@ -1,11 +1,11 @@
 /** The products of the shops, as the app shows them. The same for everybody: nothing here is about a person. */
-import { type LocalDate, type PictureFrom, type Price, type ShopProduct as ShownProduct, type ShopProductList, listName, namedTheSame, normaliseText, withoutDoubles } from '@baseline/shared'
+import { type LocalDate, type PictureFrom, type Price, type ShopProduct as ShownProduct, type ShopProductList, type SimilarProductList, listName, namedTheSame, normaliseText, withoutDoubles } from '@baseline/shared'
 import { db } from '../db/client'
 import { ApiError } from '../http/errors'
 import { inParts, readRecipes } from '../nutrition/alike'
-import { picturedAt } from '../nutrition/product-catalog'
+import { picturedAt, productsAsOf, productsNamed } from '../nutrition/product-catalog'
 import { isShopFood, seedShopFoods, shopFoodId } from '../nutrition/shop-foods'
-import { isLiquid } from '../offers/products'
+import { factsOfRow, isLiquid } from '../offers/products'
 import { type SeenPrice, type ShopProduct, keyOf, readPicture, shopProducts, sitePrices } from './file'
 import { knownOf, sizeIn } from './known'
 import { type MakerProductFile, makerProducts } from './maker-file'
@@ -20,6 +20,12 @@ function pictureFrom({ picture, barcode }: ShopProduct): PictureFrom | null {
   return code === null ? 'shop' : code === barcode?.padStart(13, '0') ? 'barcode' : 'same'
 }
 
+/** Who has its price, and of which day that is. */
+function priceOf({ priceGr, glovo, readOn }: ShopProduct): Pick<ShownProduct, 'pricedBy' | 'pricedOn'> {
+  if (priceGr === null) return { pricedBy: null, pricedOn: null }
+  return glovo?.pricedOn ? { pricedBy: 'glovo', pricedOn: glovo.pricedOn } : { pricedBy: 'site', pricedOn: readOn }
+}
+
 function toShown(product: ShopProduct): Listed {
   const { chain, id, name, brand, url, category, aisle, loose, barcode, priceGr, priceTo, readOn } = product
   const key = keyOf(product)
@@ -30,6 +36,8 @@ function toShown(product: ShopProduct): Listed {
   return {
     id: key,
     chain,
+    listedBy: product.listedBy ?? 'site',
+    photographedOn: product.photographedOn ?? null,
     name,
     brand,
     url,
@@ -40,6 +48,7 @@ function toShown(product: ShopProduct): Listed {
     loose,
     barcode,
     priceGr,
+    ...priceOf(product),
     priceTo: priceTo ?? null,
     readOn,
     hasPicture: product.picture !== null,
@@ -100,6 +109,15 @@ export async function listShopProducts(): Promise<ShopProductList> {
   return { items: withoutDoubles(items, samePhoto), asOf }
 }
 
+/** The most of them at once: whoever wants another one adds a word. */
+const MOST_OTHERS = 24
+
+/** Products of Open Food Facts with these words in their names, but for those the page of products has as those of a shop. */
+export function otherProducts(query: string): SimilarProductList {
+  const there = new Set(shopProducts().products.flatMap(({ barcode }) => (barcode === null ? [] : [barcode.padStart(13, '0')])))
+  return { items: productsNamed(query, MOST_OTHERS, (barcode) => !there.has(barcode.padStart(13, '0'))).map((row) => factsOfRow(row, null, null)), asOf: productsAsOf() }
+}
+
 export async function pictureOfShopProduct(key: string): Promise<Buffer> {
   const product = shopProducts().byKey.get(key)
   const webp = product && (await readPicture(product))
@@ -107,7 +125,7 @@ export async function pictureOfShopProduct(key: string): Promise<Buffer> {
   return webp
 }
 
-/** The prices the site had for one product, week by week. */
+/** The prices the site, or Glovo, had for one product, week by week. */
 export function sitePricesOfOne(key: string): SeenPrice[] {
   const product = shopProducts().byKey.get(key)
   return product ? sitePrices(product) : []
@@ -117,8 +135,9 @@ export function sitePricesOfOne(key: string): SeenPrice[] {
 export function sitePricesOf(chains: readonly string[], since: LocalDate, today: LocalDate): Price[] {
   const wanted = new Set(chains.map(normaliseText))
   return shopProducts().products.flatMap((product): Price[] => {
-    const { chain, priceGr, priceTo, amount, unit, loose, readOn } = product
-    if (priceGr === null || readOn < since || (priceTo !== undefined && priceTo < today) || !wanted.has(normaliseText(chain))) return []
-    return [{ id: `site:${keyOf(product)}`, chain, name: listName(product), product: null, foodId: null, priceGr, amount, unit, loose, source: 'site', seenOn: readOn, shopId: null }]
+    const { chain, priceGr, priceTo, amount, unit, loose } = product
+    const { pricedBy, pricedOn } = priceOf(product)
+    if (priceGr === null || pricedBy === null || pricedOn === null || pricedOn < since || (priceTo !== undefined && priceTo < today) || !wanted.has(normaliseText(chain))) return []
+    return [{ id: `site:${keyOf(product)}`, chain, name: listName(product), product: null, foodId: null, priceGr, amount, unit, loose, source: pricedBy, seenOn: pricedOn, shopId: null }]
   })
 }

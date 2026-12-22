@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { type LocalDate, type OfferUnit, nameKey, nameStems } from '@baseline/shared'
+import { type LocalDate, type OfferUnit, nameKey, nameStems, normaliseText } from '@baseline/shared'
 
 /** barcode, name, brand, quantity as printed, then per 100 g: kcal, protein, fat, carbohydrate, fibre, sugars, saturated fat, salt; and the name of the picture of the front, where there is one. */
 export type ProductRow = [barcode: string, name: string, brand: string | null, quantity: string | null, kcal: number, proteinG: number, fatG: number, carbsG: number, fiberG: number | null, sugarsG: number | null, satFatG: number | null, saltG: number | null, picture: string | null]
@@ -35,6 +35,8 @@ interface Catalog {
   holders: Map<string, number[]>
   /** How much the words of a row weigh together. */
   weights: Float32Array
+  /** The names with their brands, to be looked through letter by letter. Made when somebody first does. */
+  texts: string[] | null
 }
 
 const PICTURES = 'https://images.openfoodfacts.org/images/products/'
@@ -78,7 +80,7 @@ function read({ meta, products: rows }: ProductFile, { lists }: Pick<IngredientL
     const key = keyOf(row[1], row[2])
     if (key !== null) byName.set(key, [...(byName.get(key) ?? []), row])
   }
-  return { asOf: meta.asOf, rows, byBarcode: new Map(rows.map((row) => [row[0], row])), byName, lists: new Map(lists), holders, weights }
+  return { asOf: meta.asOf, rows, byBarcode: new Map(rows.map((row) => [row[0], row])), byName, lists: new Map(lists), holders, weights, texts: null }
 }
 
 let loaded: Catalog | null = null
@@ -116,6 +118,37 @@ export function sameProducts({ name, brand, amount, unit }: { name: string, bran
     const size = amountOf(quantity)
     return size === null || amount === null || (size.amount === amount && size.unit === unit)
   })
+}
+
+/** Fewer letters find something in every other name. */
+const LEAST_LETTERS = 3
+
+/**
+ * The products with every word of the query in their name or brand, as somebody types it: "czek
+ * gorz" finds "Czekolada gorzka". First those where the words begin a word, then the shortest
+ * names, which have the least besides; those with a photograph before the others. Many are there
+ * more than once, under barcodes of older packs: of one name and size only the first is taken.
+ */
+export function productsNamed(query: string, most: number, isWanted: (barcode: string) => boolean = () => true): ProductRow[] {
+  const words = normaliseText(query).split(/[^\p{L}\p{N}%]+/u).filter(Boolean)
+  if (words.join('').length < LEAST_LETTERS) return []
+  const known = catalog()
+  const texts = (known.texts ??= known.rows.map(([, name, brand]) => ` ${normaliseText(`${name} ${brand ?? ''}`)}`))
+  const twice = new Set<string>()
+  return known.rows
+    .flatMap((row, at) => {
+      const text = texts[at]!
+      if (!words.every((word) => text.includes(word)) || !isWanted(row[0])) return []
+      return [{ row, inside: words.filter((word) => !text.includes(` ${word}`)).length, length: text.length }]
+    })
+    .sort((a, b) => a.inside - b.inside || Number(a.row[12] === null) - Number(b.row[12] === null) || a.length - b.length || a.row[0].localeCompare(b.row[0]))
+    .filter(({ row: [, name, brand, quantity] }) => {
+      const size = amountOf(quantity)
+      const key = [keyOf(name, brand) ?? name, size?.amount, size?.unit].join(' ')
+      return !twice.has(key) && twice.add(key)
+    })
+    .slice(0, most)
+    .map(({ row }) => row)
 }
 
 export interface Wanted {

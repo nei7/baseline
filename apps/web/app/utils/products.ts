@@ -8,8 +8,8 @@ export interface CardPrice {
   priceGr: number
   amount: number | null
   unit: OfferUnit | null
-  /** The offer, the price before it (an offer may be a condition alone), the site of the chain, or the person. */
-  source: 'offer' | 'before' | 'site' | 'paid'
+  /** The offer, the price before it (an offer may be a condition alone), the site of the chain, its shop at Glovo, or the person. */
+  source: 'offer' | 'before' | 'site' | 'glovo' | 'paid'
   /** The day of a price outside an offer; for the price before an offer that is over, the day it began. */
   seenOn: LocalDate | null
   /** The last day of a price of the site, where the site names one. */
@@ -84,7 +84,9 @@ function lastPaid(prices: readonly Price[]): Map<string, Price> {
   return last
 }
 
-/** What the site of the chain asks for it on a day. What it costs after the last day of a price nobody knows. A copy kept by an earlier version says of no last day. */
+/** Who has the price of a product outside offers, and of which day it is. A copy kept by an earlier version knew only the site. */
+const siteSource = ({ pricedBy, pricedOn, readOn }: ShopProduct) => ({ source: pricedBy ?? 'site', seenOn: pricedOn ?? readOn }) as const
+/** What the site of the chain, or Glovo, asks for it on a day. What it costs after the last day of a price nobody knows. A copy kept by an earlier version says of no last day. */
 const siteAsks = ({ priceGr, priceTo }: ShopProduct, day: LocalDate) => priceGr !== null && (priceTo ?? day) >= day
 
 const isOver = (offer: Offer, today: LocalDate) => offer.validTo < today
@@ -111,8 +113,8 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
   function outsideOffers(own: Price | null, product: ShopProduct | null): CardPrice | null {
     const site = product !== null && siteAsks(product, today) ? product : null
     // What the person saw at the till counts until the site has something newer.
-    if (own && (!site || own.seenOn >= site.readOn)) return { priceGr: own.priceGr, amount: own.amount, unit: own.unit, source: 'paid', seenOn: own.seenOn, until: null }
-    return site && { priceGr: site.priceGr!, amount: site.amount, unit: site.unit, source: 'site', seenOn: site.readOn, until: site.priceTo ?? null }
+    if (own && (!site || own.seenOn >= siteSource(site).seenOn)) return { priceGr: own.priceGr, amount: own.amount, unit: own.unit, source: 'paid', seenOn: own.seenOn, until: null }
+    return site && { priceGr: site.priceGr!, amount: site.amount, unit: site.unit, ...siteSource(site), until: site.priceTo ?? null }
   }
 
   /**
@@ -346,10 +348,11 @@ export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[]): ShelfC
 }
 
 /** The price on the page of a product, which was read on one day. One with a last day is an offer until then. */
-function sitePricesOf({ id, priceGr, priceTo, amount, unit, loose, readOn }: ShopProduct): PastPrice[] {
+function sitePricesOf(product: ShopProduct): PastPrice[] {
+  const { id, priceGr, priceTo, amount, unit, loose, readOn } = product
   if (priceGr === null) return []
   const price = { id: `site:${id}`, priceGr, amount, unit, loose }
-  return [priceTo ? { ...price, source: 'offer', from: readOn, to: priceTo, condition: null } : priceOfDay({ ...price, source: 'site', seenOn: readOn })]
+  return [priceTo ? { ...price, source: 'offer', from: readOn, to: priceTo, condition: null } : priceOfDay({ ...price, ...siteSource(product) })]
 }
 
 /**

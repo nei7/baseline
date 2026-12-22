@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
-import { INGREDIENTS_FROM, PICTURES_FROM, type Twin, VALUES_FROM } from '../domain/shop-products'
+import { INGREDIENTS_FROM, LISTED_BY, PICTURES_FROM, type Twin, VALUES_FROM } from '../domain/shop-products'
 import { AISLES } from '../domain/shopping'
 import { IdSchema, LocalDateSchema, orNull } from './common'
 import { FoodScoreSchema } from './food-score'
@@ -10,6 +10,9 @@ import { MacrosSchema } from './nutrition'
 
 /** What a product that is listed twice is known by where it is left out. */
 export const ShopProductTwinSchema = z.object({ id: z.string(), name: z.string(), brand: z.string().nullable(), url: z.string(), foodId: IdSchema.nullable() }).meta({ id: 'ShopProductTwin' }) satisfies z.ZodType<Twin>
+
+/** Who has the price of a product outside an offer: the site of the chain, or Glovo, which delivers from its shops. */
+export const PRICED_BY = ['site', 'glovo'] as const
 
 /** The page of a maker or of another shop that says what a product is made of or what 100 g of it has, for a person to look at. */
 export const SourcePageSchema = z.object({ name: z.string(), url: z.string() }).meta({ id: 'SourcePage' })
@@ -22,10 +25,14 @@ export const ShopProductSchema = z
     /** The very same product under other numbers of the shop. They are not in the list, but an address, an offer or a price typed in may have one. */
     sameAs: z.array(ShopProductTwinSchema),
     chain: z.string(),
+    /** Who says that the chain has it. */
+    listedBy: z.enum(LISTED_BY),
+    /** The day of its last photograph in Open Food Facts, for one that only they know of: it was sold then. null for the others. */
+    photographedOn: LocalDateSchema.nullable(),
     /** Without the brand. */
     name: z.string(),
     brand: z.string().nullable(),
-    /** Its page on the site of the chain. */
+    /** Its page on the site of the chain; where that does not list it, the shop at Glovo, or its page in Open Food Facts. */
     url: z.string(),
     category: z.enum(FOOD_CATEGORIES).nullable(),
     aisle: z.enum(AISLES),
@@ -34,13 +41,17 @@ export const ShopProductSchema = z
     unit: z.enum(OFFER_UNITS).nullable(),
     /** Sold by weight: a pack has about that much, or the price is for that much. */
     loose: z.boolean(),
-    /** As the site of the chain says it; that of Biedronka never does. */
+    /** As the site of the chain says it; for Biedronka, whose site never does, as Glovo does. */
     barcode: z.string().nullable(),
-    /** In grosze, outside an offer. null where the site does not say, as that of Biedronka never does. */
+    /** In grosze, outside an offer. null where nobody says. */
     priceGr: z.number().int().nullable(),
+    /** null without a price. */
+    pricedBy: z.enum(PRICED_BY).nullable(),
+    /** The day the price was read; null without one. */
+    pricedOn: LocalDateSchema.nullable(),
     /** The last day of the price, where the site names one, as that of Lidl does: what it costs after that nobody knows yet. */
     priceTo: LocalDateSchema.nullable(),
-    /** The day its page was read, which is the day of the price. */
+    /** The day its page was read, or the list it stands in. */
     readOn: LocalDateSchema,
     hasPicture: z.boolean(),
     /** Whose picture that is; null without one. That of Open Food Facts is shown with a word about them (CC BY-SA). */

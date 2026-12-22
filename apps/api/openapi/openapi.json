@@ -6914,6 +6914,7 @@
             "enum": [
               "paid",
               "site",
+              "glovo",
               "leaflet",
               "open_prices"
             ]
@@ -6970,6 +6971,7 @@
               "offer",
               "paid",
               "site",
+              "glovo",
               "leaflet",
               "open_prices"
             ]
@@ -7138,6 +7140,21 @@
           "chain": {
             "type": "string"
           },
+          "listedBy": {
+            "type": "string",
+            "enum": [
+              "site",
+              "glovo",
+              "brand"
+            ]
+          },
+          "photographedOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
           "name": {
             "type": "string"
           },
@@ -7228,6 +7245,24 @@
               "integer",
               "null"
             ]
+          },
+          "pricedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "site",
+              "glovo",
+              null
+            ]
+          },
+          "pricedOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "priceTo": {
             "type": [
@@ -7346,6 +7381,8 @@
           "id",
           "sameAs",
           "chain",
+          "listedBy",
+          "photographedOn",
           "name",
           "brand",
           "url",
@@ -7356,6 +7393,8 @@
           "loose",
           "barcode",
           "priceGr",
+          "pricedBy",
+          "pricedOn",
           "priceTo",
           "readOn",
           "hasPicture",
@@ -7517,6 +7556,88 @@
           "lowers",
           "industrial",
           "basis"
+        ]
+      },
+      "SimilarProductList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductFacts"
+            }
+          },
+          "asOf": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "items",
+          "asOf"
+        ]
+      },
+      "ProductFacts": {
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasPicture": {
+            "type": "boolean"
+          },
+          "liquid": {
+            "type": "boolean"
+          },
+          "per100": {
+            "$ref": "#/components/schemas/Macros"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "barcode",
+          "foodId",
+          "name",
+          "brand",
+          "quantity",
+          "hasPicture",
+          "liquid",
+          "per100",
+          "score"
         ]
       },
       "LeafletPage": {
@@ -8053,88 +8174,6 @@
         "required": [
           "last",
           "ids"
-        ]
-      },
-      "SimilarProductList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProductFacts"
-            }
-          },
-          "asOf": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          }
-        },
-        "required": [
-          "items",
-          "asOf"
-        ]
-      },
-      "ProductFacts": {
-        "type": "object",
-        "properties": {
-          "barcode": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "foodId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-          },
-          "name": {
-            "type": "string"
-          },
-          "brand": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "quantity": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hasPicture": {
-            "type": "boolean"
-          },
-          "liquid": {
-            "type": "boolean"
-          },
-          "per100": {
-            "$ref": "#/components/schemas/Macros"
-          },
-          "score": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FoodScore"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "barcode",
-          "foodId",
-          "name",
-          "brand",
-          "quantity",
-          "hasPicture",
-          "liquid",
-          "per100",
-          "score"
         ]
       },
       "OfferProductInput": {
@@ -18697,6 +18736,77 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ShopProductList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shop-products/others": {
+      "get": {
+        "tags": [
+          "shop products"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listOtherProducts",
+        "summary": "Products of Open Food Facts by the words of their names, without those among the products of the shops: nobody knows who sells them, nor for how much",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "default": ""
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 24, the closest first; none for fewer than three letters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarProductList"
                 }
               }
             }

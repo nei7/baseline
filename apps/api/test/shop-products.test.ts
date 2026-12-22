@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { type Food, type FoodScore, type Offer, type Price, type ShopProductList, newId } from '@baseline/shared'
+import { type Food, type FoodScore, type Offer, type Price, type ShopProductList, type SimilarProductList, newId } from '@baseline/shared'
 import { eq, inArray } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -798,9 +798,9 @@ describe('the products', () => {
     const { items, asOf } = (await answer.json()) as ShopProductList
     expect(asOf).toBe(TODAY)
     expect(items).toEqual([
-      { id: 'biedronka-0000000001', sameAs: [], chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, priceTo: null, readOn: '2026-12-20', hasPicture: true, pictureFrom: 'shop', foodId: shopFoodId(milk), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
+      { id: 'biedronka-0000000001', sameAs: [], chain: 'Biedronka', listedBy: 'site', photographedOn: null, name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, pricedBy: null, pricedOn: null, priceTo: null, readOn: '2026-12-20', hasPicture: true, pictureFrom: 'shop', foodId: shopFoodId(milk), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
       // Its values and its size come from the copy of Open Food Facts, by the barcode.
-      { id: 'lidl-11000001', sameAs: [], chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: shopFoodId(butter), liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
+      { id: 'lidl-11000001', sameAs: [], chain: 'Lidl', listedBy: 'site', photographedOn: null, name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, pricedBy: 'site', pricedOn: '2026-12-20', priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: shopFoodId(butter), liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
     ])
     expect(items.map(({ score }) => score!.value > 30)).toEqual([true, false])
     const same = { 'If-None-Match': answer.headers.get('ETag')! }
@@ -818,6 +818,19 @@ describe('the products', () => {
     expect(answer.headers.get('Content-Encoding')).toBe('gzip')
     expect((JSON.parse(gunzipSync(Buffer.from(await answer.arrayBuffer())).toString()) as ShopProductList).items).toHaveLength(2)
     expect((await as(person).get('/api/v1/shop-products', { ...squeezed, 'If-None-Match': answer.headers.get('ETag')! })).status).toBe(304)
+  })
+
+  it('of Open Food Facts are found by the words of their names, but for those a shop has', async () => {
+    const person = await createPerson()
+    const found = async (q: string) => ((await (await as(person).get(`/api/v1/shop-products/others?q=${encodeURIComponent(q)}`)).json()) as SimilarProductList).items.map(({ name, quantity }) => `${name} ${quantity}`)
+    expect((await as(null).get('/api/v1/shop-products/others?q=twarog')).status).toBe(401)
+    // Of two names that fit as well, the shorter one first.
+    expect(await found('maslo')).toEqual(['Masło ekstra 200 g', 'Masło ekstra 300 g', 'Masło orzechowe 350 g'])
+    expect(await found('TWARÓG tłusty')).toEqual(['Twaróg półtłusty 250 g'])
+    expect(await found('sad')).toEqual(['Ser gouda null', 'Sok jabłkowy 1 l'])
+    for (const none of ['', 'se', 'maslo sad']) expect(await found(none)).toEqual([])
+    load(milk, butter)
+    expect(await found('maslo ekstra')).toEqual(['Masło ekstra 300 g'])
   })
 
   it('for small children are not food everybody finds, and have no score', async () => {
