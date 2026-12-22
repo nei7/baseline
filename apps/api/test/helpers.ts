@@ -84,8 +84,8 @@ export async function createInviteAs(person: Person, input: { email?: string | n
 /** The app of a strap, as the phone names it. */
 export const EDGE: TrackerInput = { id: 'wtf.openstrap.openstrap_edge', name: 'OpenStrap Edge' }
 
-/** A night with everything a strap measures, seven hours and eleven minutes of it asleep. */
-export const nightOn = (date: string, extra: Partial<NightInput> = {}): NightInput => ({
+/** A night with everything a strap measures, seven hours and eleven minutes of it asleep. It has a timeline only when one is given. */
+export const nightOn = (date: string, extra: Partial<NightInput> = {}): Omit<NightInput, 'stages'> & Pick<Partial<NightInput>, 'stages'> => ({
   date,
   startedAt: `${addDays(date, -1)}T21:30:00.000Z`,
   endedAt: `${date}T05:30:00.000Z`,

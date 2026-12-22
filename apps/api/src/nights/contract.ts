@@ -1,5 +1,5 @@
 /** Routes of nights measured by straps and watches, and of the trackers they come from. No logic here. */
-import { LocalDateSchema, NightListSchema, NightsInputSchema, NightsSavedSchema, TrackerChoiceSchema, TrackerIdSchema, TrackerInputSchema, TrackerJoinSchema, TrackerKeySchema, TrackerListSchema } from '@baseline/shared'
+import { LocalDateSchema, NightDetailSchema, NightListSchema, NightsInputSchema, NightsSavedSchema, TrackerChoiceSchema, TrackerIdSchema, TrackerInputSchema, TrackerJoinSchema, TrackerKeySchema, TrackerListSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -29,6 +29,17 @@ export const exportNightsRoute = createRoute({
   responses: { 200: { description: 'The table', content: { 'text/csv': { schema: z.string() } } }, ...sessionProblems }
 })
 
+export const getNightRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/nights/{date}',
+  operationId: 'getNight',
+  summary: 'One night with what was measured through it: its stages by the half minute and the pulse',
+  description: 'Of a day measured by several trackers it is the night that counts. Each piece of the pulse is from one tracker, the main one for the pulse or the next where that one measured nothing, whichever of them measured the night.',
+  request: { params: z.object({ date: LocalDateSchema.describe('The day the person woke up on') }) },
+  responses: { 200: json(NightDetailSchema, 'The night'), 404: problem('No night on this day'), ...sessionProblems }
+})
+
 export const syncNightsRoute = createRoute({
   tags: ['nights'],
   security: [{ trackerKey: [] }, ...sessionSecurity],
@@ -41,7 +52,7 @@ export const syncNightsRoute = createRoute({
     'The one route a tracker needs. With the key of a tracker the nights are its own; with a session `tracker` says whose they are.',
     '',
     'A night that is known already is replaced, and the same nights sent again change nothing, so it is fine to send the last weeks every time.',
-    'A heart rate, its variability or breaths left out do not erase those sent before.'
+    'A heart rate, its variability or breaths left out do not erase those sent before. The timeline of the stages is not kept that way: a night sent without one has none.'
   ].join('\n'),
   request: { body: jsonBody(NightsInputSchema) },
   responses: { 200: json(NightsSavedSchema, 'How many nights changed'), ...sessionProblems, 401: problem('Not logged in, or the key does not work') }

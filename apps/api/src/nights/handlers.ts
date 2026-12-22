@@ -1,4 +1,4 @@
-import { NightListSchema, NightsSavedSchema, TrackerKeySchema, TrackerListSchema } from '@baseline/shared'
+import { NightDetailSchema, NightListSchema, NightsSavedSchema, TrackerKeySchema, TrackerListSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -7,6 +7,7 @@ import {
   type addTrackerRoute,
   type chooseTrackerRoute,
   type exportNightsRoute,
+  type getNightRoute,
   type joinTrackerRoute,
   type listNightsRoute,
   type listTrackersRoute,
@@ -14,6 +15,7 @@ import {
   type renewTrackerKeyRoute,
   type syncNightsRoute
 } from './contract'
+import { getNight } from './detail'
 import { listNights, syncNights } from './service'
 import { nightsTable } from './spreadsheet'
 import { addTracker, chooseTracker, joinTracker, listTrackers, removeTracker, renewKey } from './trackers'
@@ -29,6 +31,8 @@ export const exportNightsHandler: RouteHandler<typeof exportNightsRoute, AppEnv>
     'Content-Disposition': `attachment; filename="baseline-noce-${new Date().toISOString().slice(0, 10)}.csv"`,
     'Cache-Control': 'no-store'
   })
+
+export const getNightHandler: RouteHandler<typeof getNightRoute, AppEnv> = async (c) => ok(c, NightDetailSchema, await getNight(c.get('user').id, c.req.valid('param').date))
 
 export const syncNightsHandler: RouteHandler<typeof syncNightsRoute, AppEnv> = async (c) => ok(c, NightsSavedSchema, await syncNights(c.get('sender'), c.req.valid('json')))
 

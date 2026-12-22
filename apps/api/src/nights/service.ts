@@ -12,7 +12,7 @@ import { ApiError } from '../http/errors'
 import { type NightRow, countedNights } from './counted'
 import { heardOf, oneAtATime } from './trackers'
 
-const toNight = (row: NightRow): Night => ({
+export const toNight = (row: NightRow): Night => ({
   date: row.localDate,
   tracker: row.trackerId,
   startedAt: row.startedAt.toISOString(),
@@ -34,7 +34,8 @@ export async function listNights(userId: string, from: LocalDate, to: LocalDate)
 
 /**
  * What is stored of a night. A number the tracker sent before and now leaves out stays: the apps
- * of straps write the pulse down apart from the sleep, and the phone may be told to hide it.
+ * of straps write the pulse down apart from the sleep, and the phone may be told to hide it. The
+ * timeline does not: it is counted from the beginning of the night, and that may be another now.
  */
 const measuredIn = (night: NightInput, known: NightRow | undefined) => ({
   startedAt: new Date(night.startedAt),
@@ -43,6 +44,7 @@ const measuredIn = (night: NightInput, known: NightRow | undefined) => ({
   deepMin: night.deepMin,
   remMin: night.remMin,
   lightMin: night.lightMin,
+  stages: night.stages,
   restingHr: night.restingHr ?? known?.restingHr ?? null,
   hrvMs: night.hrvMs ?? known?.hrvMs ?? null,
   breathsPerMin: night.breathsPerMin ?? known?.breathsPerMin ?? null

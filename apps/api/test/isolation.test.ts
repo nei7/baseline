@@ -3,7 +3,7 @@
  * create something as A, then try everything on it as B.
  */
 import Anthropic from '@anthropic-ai/sdk'
-import { newId } from '@baseline/shared'
+import { addDays, newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
@@ -245,6 +245,26 @@ describe('nights and the trackers they come from', () => {
     const fileOf = async (who: Person) => (await (await as(who).get('/api/v1/nights/export')).text()).split('\r\n').length - 2
     expect([await fileOf(a), await fileOf(b)]).toEqual([1, 0])
     expect((await as(null).get('/api/v1/nights/export')).status).toBe(401)
+  })
+
+  it('are looked at closely only by the one who slept', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const all = (value: number, length: number) => Array.from({ length }, () => value)
+    const pulse = { tracker: EDGE, days: [addDays(DAY, -1), DAY].map((date) => ({ date, beats: all(60, 288), stillBeats: all(60, 288), hrv: all(50, 288) })) }
+    await sendNights(a, [nightOn(DAY, { stages: 'l'.repeat(960) })])
+    expect((await as(a).put('/api/v1/heart', pulse)).status).toBe(200)
+    const closely = async (who: Person) => {
+      const response = await as(who).get(`/api/v1/nights/${DAY}`)
+      return [response.status, await response.json()]
+    }
+    expect(await closely(a)).toMatchObject([200, { stages: 'l'.repeat(960), heart: { beats: all(60, 96), hrv: all(50, 96) } }])
+    expect((await closely(b))[0]).toBe(404)
+
+    // B slept through the same hours with the same strap: the timeline and the pulse of A are not in that night.
+    await sendNights(b, [nightOn(DAY, { asleepMin: 400 })])
+    expect(await closely(b)).toMatchObject([200, { night: { asleepMin: 400 }, stages: null, heart: null }])
+    expect((await as(null).get(`/api/v1/nights/${DAY}`)).status).toBe(401)
   })
 
   it('cannot be sent, chosen or given a key by somebody else', async () => {

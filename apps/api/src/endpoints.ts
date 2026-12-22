@@ -37,8 +37,8 @@ import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
 import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJournalEntryRoute } from './mind/contract'
 import { deleteJournalEntryHandler, getJournalEntryHandler, listJournalHandler, putJournalEntryHandler } from './mind/handlers'
-import { addTrackerRoute, chooseTrackerRoute, exportNightsRoute, joinTrackerRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
-import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, joinTrackerHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
+import { addTrackerRoute, chooseTrackerRoute, exportNightsRoute, getNightRoute, joinTrackerRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
+import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, getNightHandler, joinTrackerHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
 import { getHeartRoute, getWorkoutHeartRoute, listStepsRoute, putWorkoutHeartRoute, syncHeartRoute, syncStepsRoute } from './signals/contract'
 import { getHeartHandler, getWorkoutHeartHandler, listStepsHandler, putWorkoutHeartHandler, syncHeartHandler, syncStepsHandler } from './signals/handlers'
 import {
@@ -198,7 +198,9 @@ export const endpoints: Endpoint[] = [
   endpoint(deleteMeasurementRoute, deleteMeasurementHandler),
 
   endpoint(listNightsRoute, listNightsHandler),
+  // Registered before /api/v1/nights/{date}, which would otherwise read "export" as a day.
   endpoint(exportNightsRoute, exportNightsHandler),
+  endpoint(getNightRoute, getNightHandler),
   endpoint(syncNightsRoute, syncNightsHandler),
   endpoint(listTrackersRoute, listTrackersHandler),
   endpoint(addTrackerRoute, addTrackerHandler),

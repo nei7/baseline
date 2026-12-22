@@ -1,5 +1,5 @@
 /** Nights measured by straps and watches: what a tracker sends, what is kept of it, and which night counts. */
-import { ACTIVITY_RULES, MAX_NIGHTS_AT_ONCE, type NightInput, type NightsSaved, type TrackerKey, addDays, newId } from '@baseline/shared'
+import { ACTIVITY_RULES, MAX_NIGHTS_AT_ONCE, MAX_STAGES, type NightDetail, type NightInput, type NightsSaved, PIECES, PIECE_MIN, type TrackerKey, addDays, newId } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { endpointId, endpoints, needsSession } from '../src/endpoints'
 import { EDGE, type Person, app, as, createPerson, nightOn, nightsOf, sendNights, trackersOf, validProfile } from './helpers'
@@ -145,6 +145,118 @@ describe('nights', () => {
     // Nights from before the habit earn nothing: the two days since it began do.
     const { progress } = (await (await as(person).get(`/api/v1/today?date=${DAY}`)).json()) as { progress: { overall: { xp: number } } }
     expect(progress.overall.xp).toBe(2 * ACTIVITY_RULES.habit_kept.xp)
+  })
+})
+
+describe('one night', () => {
+  // The eight hours of a night are 960 half minutes.
+  const STAGES = `${'a'.repeat(10)}${'l'.repeat(500)}${'d'.repeat(200)}${'r'.repeat(240)}${'a'.repeat(10)}`
+  const STRAP = { id: 'baseline.strap.5AB', name: 'WHOOP 5.0' }
+
+  const closely = async (person: Person, date = DAY): Promise<NightDetail> => {
+    const response = await as(person).get(`/api/v1/nights/${date}`)
+    if (response.status !== 200) throw new Error(`${response.status} ${await response.text()}`)
+    return (await response.json()) as NightDetail
+  }
+  /** Nothing but the values given, by their place. */
+  const only = (length: number, values: Record<number, number>) => Array.from({ length }, (_, index) => values[index] ?? null)
+  const heartDay = (date: string, beats: Record<number, number>, hrv: Record<number, number> = {}) => ({ date, beats: only(PIECES, beats), stillBeats: only(PIECES, {}), hrv: only(PIECES, hrv) })
+  const sendHeart = async (person: Person, tracker: typeof STRAP, ...days: ReturnType<typeof heartDay>[]) => expect((await as(person).put('/api/v1/heart', { tracker, days })).status).toBe(200)
+
+  it('keeps its timeline as it came, and loses it when the night comes without one', async () => {
+    const person = await createPerson()
+    const night = nightOn(DAY, { stages: STAGES })
+    expect(await saved(sendNights(person, [night]))).toEqual({ saved: 1, removed: 0 })
+    expect(await saved(sendNights(person, [night]))).toEqual({ saved: 0, removed: 0 })
+    expect(await closely(person)).toEqual({ night: (await nightsOf(person, DAY))[0], stages: STAGES, heart: null })
+    expect(await saved(sendNights(person, [nightOn(DAY, { stages: STAGES.replace('d', 'r') })]))).toEqual({ saved: 1, removed: 0 })
+
+    // It is counted from the beginning of the night: left out, the old one is not kept the way a pulse is.
+    expect(await saved(sendNights(person, [nightOn(DAY)]))).toEqual({ saved: 1, removed: 0 })
+    expect(await closely(person)).toMatchObject({ night: nightOn(DAY), stages: null })
+    expect(await saved(sendNights(person, [nightOn(DAY, { stages: null })]))).toEqual({ saved: 0, removed: 0 })
+  })
+
+  it('is listed without its timeline: the list is asked for a year at once', async () => {
+    const person = await createPerson()
+    await sendNights(person, [nightOn(DAY, { stages: STAGES })])
+    const [listed] = await nightsOf(person, DAY)
+    expect(listed).toMatchObject(nightOn(DAY))
+    expect(listed).not.toHaveProperty('stages')
+  })
+
+  it('has no timeline of other letters, or longer than itself', async () => {
+    const person = await createPerson()
+    const problems = async (stages: string, extra: Partial<NightInput> = {}) => {
+      const response = await sendNights(person, [nightOn(DAY, { stages, ...extra })])
+      const body = (await response.json()) as { issues?: { path: string }[] }
+      return [response.status, [...new Set(body.issues?.map((issue) => issue.path))]]
+    }
+    for (const stages of ['', 'lldx', 'LLD', 'l d']) expect(await problems(stages), stages).toEqual([422, ['nights.0.stages']])
+    expect(await problems('l'.repeat(961))).toEqual([422, ['nights.0.stages']])
+    // A whole day is the longest night there is, and its timeline the longest too.
+    const whole = { startedAt: `${day(-1)}T05:30:00.000Z` }
+    expect(await problems('l'.repeat(MAX_STAGES + 1), whole)).toEqual([422, ['nights.0.stages']])
+    expect(await nightsOf(person, DAY)).toEqual([])
+    expect((await problems('l'.repeat(MAX_STAGES), whole))[0]).toBe(200)
+  })
+
+  it('is the one that counts on its day, and there has to be one', async () => {
+    const person = await createPerson()
+    await sendNights(person, [nightOn(DAY, { stages: STAGES })])
+    await sendNights(person, [nightOn(DAY, { asleepMin: 300, stages: 's'.repeat(900) })], { tracker: WATCH })
+    expect(await closely(person)).toMatchObject({ night: { tracker: EDGE.id, asleepMin: 431 }, stages: STAGES })
+    await as(person).put('/api/v1/trackers/main', { id: WATCH.id })
+    expect(await closely(person)).toMatchObject({ night: { tracker: WATCH.id, asleepMin: 300 }, stages: 's'.repeat(900) })
+
+    const missing = await as(person).get(`/api/v1/nights/${day(1)}`)
+    expect([missing.status, await missing.json()]).toMatchObject([404, { code: 'not_found' }])
+    expect((await as(person).get('/api/v1/nights/yesterday')).status).toBe(422)
+    // The table for a spreadsheet lives next door, and is not taken for a day.
+    expect((await as(person).get('/api/v1/nights/export')).headers.get('content-type')).toBe('text/csv; charset=utf-8')
+  })
+
+  it('comes with the pulse from falling asleep to waking up, each piece from one tracker', async () => {
+    const person = await createPerson()
+    await sendNights(person, [nightOn(DAY)])
+    expect((await closely(person)).heart).toBeNull()
+    // In Warsaw the night began at 23:30, in piece 282 of the evening, and ended at 7:30, where piece 90 of the morning begins.
+    await sendHeart(person, STRAP, heartDay(day(-1), { 281: 80, 282: 62, 287: 58 }, { 282: 40, 287: 45 }), heartDay(DAY, { 0: 55, 1: 54, 89: 60, 90: 75 }, { 0: 50, 89: 48 }))
+    await sendHeart(person, WATCH, heartDay(day(-1), { 282: 99, 283: 70 }, { 282: 9, 283: 30, 287: 9 }), heartDay(DAY, { 1: 99, 2: 66 }, { 0: 9, 1: 9, 2: 33 }))
+    const { night, heart } = await closely(person)
+    expect(heart).toEqual({
+      startedAt: night.startedAt,
+      everyMin: PIECE_MIN,
+      beats: only(96, { 0: 62, 1: 70, 5: 58, 6: 55, 7: 54, 8: 66, 95: 60 }),
+      // That of the tracker whose pulse counts in the piece, or none: never what another one measured.
+      hrv: only(96, { 0: 40, 1: 30, 5: 45, 6: 50, 8: 33, 95: 48 })
+    })
+
+    // The main tracker for the pulse goes first, whichever of them measured the night.
+    await as(person).put('/api/v1/trackers/main', { id: WATCH.id, signal: 'heart' })
+    const chosen = await closely(person)
+    expect(chosen.night.tracker).toBe(EDGE.id)
+    expect([0, 1, 7, 8].map((piece) => [chosen.heart!.beats[piece], chosen.heart!.hrv[piece]])).toEqual([[99, 9], [70, 30], [99, 9], [66, 33]])
+  })
+
+  it('begins its pulse where a piece of the day does', async () => {
+    const person = await createPerson()
+    await sendNights(person, [nightOn(DAY, { startedAt: `${day(-1)}T21:33:20.000Z`, endedAt: `${DAY}T05:26:40.000Z` })])
+    await sendHeart(person, STRAP, heartDay(day(-1), { 281: 80, 282: 62 }), heartDay(DAY, { 89: 60, 90: 75 }))
+    expect((await closely(person)).heart).toMatchObject({ startedAt: `${day(-1)}T21:30:00.000Z`, beats: only(96, { 0: 62, 95: 60 }) })
+  })
+
+  it('follows real time through the nights the clocks are changed in', async () => {
+    const person = await createPerson()
+    // On 29 March 2026 two o'clock in Warsaw became three: from 23:30 to 7:00 it was six and a half hours.
+    await sendNights(person, [nightOn('2026-03-29', { startedAt: '2026-03-28T22:30:00.000Z', endedAt: '2026-03-29T05:00:00.000Z', asleepMin: 380 })])
+    await sendHeart(person, STRAP, heartDay('2026-03-29', { 23: 50, 24: 99, 36: 52, 83: 54, 84: 99 }))
+    expect((await closely(person, '2026-03-29')).heart!.beats).toEqual(only(78, { 29: 50, 30: 52, 77: 54 }))
+
+    // On 26 October 2025 three o'clock became two again, and the hour between them came twice. A day keeps it once.
+    await sendNights(person, [nightOn('2025-10-26', { startedAt: '2025-10-25T21:30:00.000Z', endedAt: '2025-10-26T06:00:00.000Z' })])
+    await sendHeart(person, STRAP, heartDay('2025-10-26', { 24: 50, 35: 51, 36: 52 }))
+    expect((await closely(person, '2025-10-26')).heart!.beats).toEqual(only(102, { 30: 50, 41: 51, 42: 50, 53: 51, 54: 52 }))
   })
 })
 
@@ -301,6 +413,9 @@ describe('the key of a tracker', () => {
       if (response.status !== 401) opened.push(endpointId(endpoint))
     }
     expect(opened).toEqual(['syncNights'])
+    // Not even the night it sent itself.
+    expect((await as(null).get(`/api/v1/nights/${DAY}`, { Authorization: `Bearer ${key}` })).status).toBe(401)
+    expect((await as(person).get(`/api/v1/nights/${DAY}`)).status).toBe(200)
   })
 
   it('is told once, can be replaced, and goes away with its tracker', async () => {
