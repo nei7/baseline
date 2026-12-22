@@ -1,6 +1,6 @@
 import { MAX_NIGHTS_AT_ONCE, type Night, type NightInput, NightsInputSchema, type Tracker, addDays } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { NIGHT_METRICS, inPieces, nightText, nightValue, usualOf, usualText, yearSaid } from '../../app/utils/nights'
+import { NIGHT_METRICS, clockText, inPieces, nightText, nightValue, usualOf, usualText, valuesOf, yearSaid } from '../../app/utils/nights'
 
 const night: Night = {
   date: '2026-12-18',
@@ -49,6 +49,35 @@ describe('a night in words', () => {
 
   it('says the year of a night only when it is not this one', () => {
     expect([yearSaid('2026-01-01', '2026-12-18'), yearSaid('2025-12-31', '2026-12-18')]).toEqual([undefined, 'numeric'])
+  })
+
+  it('says when the night began and ended on the clock of the person, and how much of it was sleep', () => {
+    // In December Warsaw is an hour ahead of UTC: asleep at 22:40 and up at 6:10, seven and a half hours later.
+    const said = (['fellAsleep', 'wokeUp', 'awake', 'share', 'deep', 'rem', 'light'] as const).map(number => nightText(number, nightValue(night, number, 'Europe/Warsaw')!))
+    expect(said).toEqual(['22:40', '06:10', '19 min', '96%', '1 h 22 min', '1 h 37 min', '4 h 12 min'])
+    expect(nightText('fellAsleep', nightValue(night, 'fellAsleep', 'America/New_York')!)).toBe('16:40')
+    expect(nightValue({ ...night, deepMin: null }, 'deep')).toBeNull()
+  })
+
+  it('writes an hour of the clock from the minutes since noon, around midnight too', () => {
+    expect([0, 690, 719.6, 720, 750, 1140, 1439].map(clockText)).toEqual(['12:00', '23:30', '00:00', '00:00', '00:30', '07:00', '11:59'])
+  })
+
+  it('names what is usual for an hour, a share and a length the way each is written', () => {
+    expect(usualText('fellAsleep', { low: 690.4, high: 745 })).toBe('23:30–00:25')
+    expect(usualText('wokeUp', { low: 1139.6, high: 1140.2 })).toBe('07:00')
+    expect(usualText('share', { low: 0.884, high: 0.931 })).toBe('88–93%')
+    expect(usualText('share', { low: 0.931, high: 0.934 })).toBe('93%')
+    expect(usualText('awake', { low: 18.2, high: 61 })).toBe('18\u00A0min – 1\u00A0h\u00A01\u00A0min')
+    expect(usualText('deep', { low: 70, high: 70.3 })).toBe('1\u00A0h\u00A010\u00A0min')
+  })
+
+  it('hands the rules for many nights one number of each, under the tracker it is shown under', () => {
+    const strap: Tracker = { id: night.tracker, name: 'Opaska', hasKey: false, nights: 1, lastNight: night.date, syncedAt: null, main: true, measures: ['sleep'], mainFor: ['sleep'], joinedTo: null }
+    const old: Tracker = { ...strap, id: 'old', main: false, mainFor: [], joinedTo: strap.id }
+    const nights = [{ ...night, date: '2026-12-17', tracker: 'old' }, night]
+    expect(valuesOf(nights, 'awake', [strap, old])).toEqual([{ date: '2026-12-17', tracker: night.tracker, value: 19 }, { date: '2026-12-18', tracker: night.tracker, value: 19 }])
+    expect(valuesOf(nights, 'wokeUp', [strap], 'Europe/Warsaw').map(({ tracker, value }) => [tracker, value])).toEqual([['old', 1090], [night.tracker, 1090]])
   })
 })
 

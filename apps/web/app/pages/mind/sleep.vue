@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { CHINOY_2021, MILLER_2022, NUNAN_2010, OWN_NIGHT_SOURCES, USUAL_MIN_NIGHTS, countedHere, diffDays, nightLines, sleepHoursOf } from '@baseline/shared'
+import { CHINOY_2021, LEOTA_2026, MILLER_2022, NUNAN_2010, OHAYON_2017, OWN_NIGHT_SOURCES, SLETTEN_2023, USUAL_MIN_NIGHTS, addDays, awakenings, countedHere, diffDays, latelyAndBefore, nightLines, sleepHoursOf } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
+import type { NightBar } from '~/components/NightBars.vue'
 
 /**
- * Nights measured by a strap or a watch: one night at a time, next to what is usual for the same
- * person, and the last months, the last year or all of them as a chart. No score and no verdict: the
- * devices are not that exact, and the page says how exact they are.
+ * Nights measured by a strap or a watch: one night at a time, minute by minute where the tracker
+ * says so, next to what is usual for the same person, and the nights before it as charts. No score
+ * and no verdict: the devices are not that exact, and the page says how exact they are.
  */
 const { t, d } = useI18n()
 const toast = useToast()
@@ -17,10 +18,12 @@ const momentText = useMomentText()
 useHead({ title: () => `${t('nights.title')} · ${t('app.name')}` })
 
 const period = ref<NightPeriod>('months')
+const timeZone = computed(() => session.me?.profile?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
 
 onMounted(() => void openWide())
 useEventListener(document, 'visibilitychange', () => {
-  if (document.visibilityState === 'visible') void store.load(period.value)
+  // The pulse of a night may come later than the night itself, so it is asked for again as well.
+  if (document.visibilityState === 'visible') void store.load(period.value).then(loadDetail)
 })
 
 /** Whether some tracker has more nights than are shown. */
@@ -76,25 +79,59 @@ function goTo(day: string) {
   chosen.value = store.nights.reduce((nearest, item) => (away(item.date) < away(nearest.date) ? item : nearest)).date
 }
 
+/** The timeline and the pulse of the night. Without them the night is shown as the list has it. */
+const detail = computed(() => (night.value ? store.detailOf(night.value.date) : null))
+/** The day whose timeline was asked for and has not come yet. */
+const asking = ref<string | null>(null)
+
+async function loadDetail() {
+  const date = night.value?.date
+  if (!date) return
+  asking.value = date
+  await store.loadDetail(date)
+  if (asking.value === date) asking.value = null
+}
+watch(() => night.value && `${night.value.date} ${night.value.updatedAt}`, () => void loadDetail(), { immediate: true })
+
+/** What is said of the night in numbers, in this order. Waking up is counted on its timeline, and the mean pulse from its pulse. */
+const FIGURES = ['fellAsleep', 'wokeUp', 'asleep', 'awake', 'share', 'awakenings', 'restingHr', 'meanHr', 'hrv', 'breaths'] as const
+
 const figures = computed(() => {
   const shown = night.value
   if (!shown) return []
-  return NIGHT_METRICS.flatMap((metric) => {
-    const value = nightValue(shown, metric)
+  const { stages = null, heart = null } = detail.value ?? {}
+  const meanHr = heart && meanPulse(heart.beats)
+  return FIGURES.flatMap((metric): { metric: (typeof FIGURES)[number], text: string, usual: string | null }[] => {
+    if (metric === 'awakenings') return stages === null ? [] : [{ metric, text: `${awakenings(stages)}`, usual: null }]
+    if (metric === 'meanHr') return meanHr === null ? [] : [{ metric, text: nightText('restingHr', meanHr), usual: null }]
+    const value = nightValue(shown, metric, timeZone.value)
     if (value === null) return []
-    const usual = usualOf(store.nights, shown, metric, store.trackers)
+    const usual = usualOf(store.nights, shown, metric, store.trackers, timeZone.value)
     return [{ metric, text: nightText(metric, value), usual: usual && usualText(metric, usual) }]
   })
 })
 
-const stages = computed(() => {
+/** The stages as parts of the night, when the tracker told all of them, each next to what is usual. */
+const stageParts = computed(() => {
+  const shown = night.value
+  const minutes = shown && stageMinutes(shown)
+  if (!shown || !minutes) return null
+  return STAGE_KEYS.map((key) => {
+    const usual = usualOf(store.nights, shown, key, store.trackers)
+    return { key, minutes: minutes[key], usual: usual && usualText(key, usual) }
+  })
+})
+/** What a tracker that told only some of them says. */
+const someStages = computed(() => {
   const shown = night.value
   if (!shown) return []
   return ([['deep', shown.deepMin], ['rem', shown.remMin], ['light', shown.lightMin]] as const).flatMap(([stage, minutes]) => (minutes === null ? [] : [{ stage, text: formatMinutes(minutes) }]))
 })
+/** A timeline worked out by the Android app shows the likeliest stage, and its minutes add up how likely each was. */
+const ownTimeline = computed(() => night.value !== null && countedHere(night.value.tracker) && (detail.value?.stages ?? null) !== null)
 
 const dayLabel = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', year: yearSaid(date, today.currentDate()), timeZone: 'UTC' })
-const clock = (moment: string) => d(new Date(moment), { hour: '2-digit', minute: '2-digit', timeZone: session.me?.profile?.timeZone })
+const clock = (moment: string) => d(new Date(moment), { hour: '2-digit', minute: '2-digit', timeZone: timeZone.value })
 
 // ---- many nights --------------------------------------------------------------------------------
 
@@ -102,10 +139,17 @@ const periods = (Object.keys(NIGHT_PERIODS) as NightPeriod[]).map(value => ({ la
 /** Without older nights there is nothing to choose from. */
 const longer = computed(() => period.value !== 'months' || more.value)
 
-const metric = ref<NightMetric>('asleep')
+/** The mean sleep of the week that ends on the night, next to that of the four weeks before it. */
+const lately = computed(() => {
+  const shown = night.value
+  const found = shown && latelyAndBefore(valuesOf(store.nights, 'asleep', store.trackers), { date: shown.date, tracker: shownUnder(store.trackers, shown.tracker) })
+  return found ? t('nights.lately', { lately: unbroken(nightText('asleep', found.lately.mean)), n: found.lately.nights, before: unbroken(nightText('asleep', found.before.mean)), m: found.before.nights }) : null
+})
+
+const metric = ref<ChartMetric>('asleep')
 /** Without what nothing here measures. */
 const tabs = computed(() =>
-  NIGHT_METRICS.filter(value => store.nights.some(item => nightValue(item, value) !== null)).map(value => ({ label: t(`nights.short.${value}`), value }))
+  CHART_METRICS.filter(value => store.nights.some(item => nightValue(item, value) !== null)).map(value => ({ label: t(`nights.short.${value}`), value }))
 )
 const chart = computed(() =>
   nightLines(store.nights.map(item => ({ date: item.date, tracker: shownUnder(store.trackers, item.tracker), value: metric.value === 'asleep' ? sleepHoursOf(item) : nightValue(item, metric.value) })))
@@ -126,7 +170,7 @@ const series = computed(() => {
 })
 /** Whether one line on the chart has nights of more than one tracker. */
 const mixed = computed(() => {
-  const measured = [...new Set(store.nights.filter(item => metric.value === 'asleep' || nightValue(item, metric.value) !== null).map(item => item.tracker))]
+  const measured = [...new Set(store.nights.filter(item => nightValue(item, metric.value) !== null).map(item => item.tracker))]
   return new Set(measured.map(id => shownUnder(store.trackers, id))).size < measured.length
 })
 const notes = computed(() => [
@@ -135,9 +179,41 @@ const notes = computed(() => [
   ...(mixed.value ? [t('nights.joinedLine')] : [])
 ])
 
+/** Bars cannot be told apart by their line as lines can, so they show the nights of one line: that of the night on the screen. */
+const line = computed(() => (night.value ? lineOf(store.nights, store.trackers, night.value.tracker) : []))
+/** The name of that line, when there is another one to take it for. */
+const lineName = computed(() => {
+  const shown = night.value
+  if (!shown || new Set(store.nights.map(item => shownUnder(store.trackers, item.tracker))).size < 2) return null
+  return store.trackers.find(({ id }) => id === shownUnder(store.trackers, shown.tracker))?.name ?? null
+})
+/** The days single nights are shown for: the thirty that end on the night on the screen. */
+const shownDays = computed(() => (night.value ? { from: addDays(night.value.date, 1 - BARS_DAYS), to: night.value.date } : {}))
+
+const stageNames = computed(() => STAGE_KEYS.map(key => ({ label: t(`nights.stages.${key}`), color: stageColor(key) })))
+const stageBars = computed(() => {
+  const { weekly, columns } = stageColumns(line.value, night.value?.date ?? '')
+  const bars = columns.map(({ date, minutes }): NightBar => {
+    // From the bottom up: deep, light, REM, awake.
+    const tops = [...STAGE_KEYS].reverse().map((_, at, keys) => keys.slice(0, at + 1).reduce((sum, key) => sum + minutes[key], 0) / 60)
+    return { date, parts: [...STAGE_KEYS].reverse().map((key, at) => ({ color: stageColor(key), low: tops[at - 1] ?? 0, high: tops[at]! })), cells: STAGE_KEYS.map(key => formatMinutes(Math.round(minutes[key]))) }
+  })
+  return { weekly, bars, axis: hoursAxis(Math.max(0, ...bars.map(bar => bar.parts.at(-1)!.high))), ...(weekly ? {} : shownDays.value) }
+})
+
+const hourNames = computed(() => [{ label: t('nights.metrics.fellAsleep') }, { label: t('nights.metrics.wokeUp') }])
+const hours = computed(() => {
+  const shown = night.value
+  if (!shown) return null
+  const bands = (['fellAsleep', 'wokeUp'] as const).flatMap(hour => usualOf(store.nights, shown, hour, store.trackers, timeZone.value) ?? [])
+  const bars = hoursBars(line.value, shown.date, timeZone.value).map(({ date, from, to }): NightBar => ({ date, parts: [{ color: areaColor('mind'), low: from, high: to }], cells: [clockText(from), clockText(to)] }))
+  const ends = [...bars.flatMap(({ parts }) => [parts[0]!.low, parts[0]!.high]), ...bands.flatMap(({ low, high }) => [low, high])]
+  return { bars, bands, axis: clockAxis(Math.min(...ends), Math.max(...ends)) }
+})
+
 /** Whether some of the nights were worked out by the Android app, from a strap it reads by itself. */
 const own = computed(() => store.nights.some(item => countedHere(item.tracker)))
-const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.value ? OWN_NIGHT_SOURCES : [])])
+const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, OHAYON_2017, SLETTEN_2023, LEOTA_2026, ...(own.value ? OWN_NIGHT_SOURCES : [])])
 </script>
 
 <template>
@@ -241,7 +317,22 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
           />
         </UFormField>
 
-        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
+        <USkeleton
+          v-if="!detail && asking === night.date"
+          class="mt-4 h-64 rounded-lg"
+        />
+        <NightChart
+          v-else-if="detail && (detail.stages !== null || detail.heart)"
+          :started-at="night.startedAt"
+          :ended-at="night.endedAt"
+          :stages="detail.stages"
+          :heart="detail.heart"
+          :time-zone="timeZone"
+          :label="`${t('nights.chart.title')}, ${dayLabel(night.date)}`"
+          class="mt-4"
+        />
+
+        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
           <div
             v-for="figure in figures"
             :key="figure.metric"
@@ -260,15 +351,40 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
         </dl>
         <p class="mt-4 text-sm text-muted">
           {{ figures.some(figure => figure.usual) ? t('nights.usualNote') : t('nights.usualLater', { n: USUAL_MIN_NIGHTS }) }}
+          {{ t('nights.shareNote') }}
+        </p>
+        <p
+          v-if="detail && detail.stages === null"
+          class="mt-2 text-sm text-muted"
+        >
+          {{ t('nights.chart.noStages') }}
         </p>
 
-        <template v-if="stages.length > 0">
+        <template v-if="stageParts || someStages.length > 0">
           <h3 class="mt-5 border-t border-default pt-4 text-sm font-medium text-highlighted">
             {{ t('nights.stagesTitle') }}
           </h3>
-          <dl class="mt-2 grid grid-cols-3 gap-4">
+          <template v-if="stageParts">
+            <NightStages
+              :parts="stageParts"
+              class="mt-3"
+            />
+            <p class="mt-3 text-sm text-muted">
+              {{ t('nights.stageShares') }}
+            </p>
+            <p
+              v-if="ownTimeline"
+              class="mt-2 text-sm text-muted"
+            >
+              {{ t('nights.chart.own') }}
+            </p>
+          </template>
+          <dl
+            v-else
+            class="mt-2 grid grid-cols-3 gap-4"
+          >
             <div
-              v-for="stage in stages"
+              v-for="stage in someStages"
               :key="stage.stage"
             >
               <dt class="text-sm text-muted">
@@ -301,14 +417,24 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
             @update:model-value="value => void choosePeriod(value as NightPeriod)"
           />
         </div>
-        <UTabs
-          v-model="metric"
-          :items="tabs"
-          :content="false"
-          color="neutral"
-          size="sm"
-          class="mt-3"
-        />
+        <p
+          v-if="lately"
+          class="mt-3 text-sm text-default"
+        >
+          {{ lately }}
+        </p>
+
+        <!-- More numbers than fit side by side on a phone: there the row can be moved sideways. -->
+        <div class="mt-3 overflow-x-auto">
+          <UTabs
+            v-model="metric"
+            :items="tabs"
+            :content="false"
+            color="neutral"
+            size="sm"
+            class="min-w-max"
+          />
+        </div>
         <LineChart
           v-if="series.reduce((count, { points }) => count + points.length, 0) >= 2"
           :series="series"
@@ -330,6 +456,57 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
         >
           {{ notes.join(' ') }}
         </p>
+
+        <template v-if="stageBars.bars.length >= 2">
+          <h3 class="mt-5 border-t border-default pt-4 text-sm font-medium text-highlighted">
+            {{ stageBars.weekly ? t('nights.stageWeeks') : t('nights.stageBars') }}
+          </h3>
+          <p class="mt-1 text-sm text-muted">
+            {{ stageBars.weekly ? t('nights.weeklyBars') : t('nights.window') }}
+          </p>
+          <NightBars
+            kind="stacked"
+            :bars="stageBars.bars"
+            :columns="stageNames"
+            :axis="stageBars.axis"
+            :tick-text="tick => `${tick} h`"
+            :from="stageBars.from"
+            :to="stageBars.to"
+            :weekly="stageBars.weekly"
+            :label="stageBars.weekly ? t('nights.stageWeeks') : t('nights.stageBars')"
+            class="mt-3"
+          />
+        </template>
+
+        <template v-if="hours && hours.bars.length >= 2">
+          <h3 class="mt-5 border-t border-default pt-4 text-sm font-medium text-highlighted">
+            {{ t('nights.hours.title') }}
+          </h3>
+          <p class="mt-1 text-sm text-muted">
+            {{ t('nights.hours.what') }} {{ t('nights.window') }}
+          </p>
+          <NightBars
+            kind="hanging"
+            :bars="hours.bars"
+            :columns="hourNames"
+            :axis="hours.axis"
+            :tick-text="clockText"
+            :from="shownDays.from"
+            :to="shownDays.to"
+            :bands="hours.bands"
+            :bands-label="t('nights.hours.usual')"
+            :band-color="areaColor('mind')"
+            :label="t('nights.hours.title')"
+            class="mt-3"
+          />
+        </template>
+        <p
+          v-if="lineName && (stageBars.bars.length >= 2 || (hours && hours.bars.length >= 2))"
+          class="mt-3 text-sm text-muted"
+        >
+          {{ t('nights.oneLine', { name: lineName }) }}
+        </p>
+
         <!-- A plain link: the browser saves the file itself, also in the installed app. -->
         <UButton
           href="/api/v1/nights/export"
@@ -349,12 +526,15 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, ...(own.va
             {{ t('nights.evidence.title') }}
           </summary>
           <div class="mt-3 grid gap-2">
-            <p>{{ t('nights.evidence.sleep') }}</p>
+            <p>{{ t('nights.evidence.sleep') }} {{ t('nights.evidence.awake') }}</p>
             <p>{{ t('nights.evidence.stages') }}</p>
             <p v-if="own">
               {{ t('nights.evidence.own') }}
             </p>
             <p>{{ t('nights.evidence.hrv') }}</p>
+            <p>{{ t('nights.evidence.quality') }}</p>
+            <p>{{ t('nights.evidence.regular') }}</p>
+            <p>{{ t('nights.evidence.means') }}</p>
             <p>{{ t('nights.evidence.limits') }}</p>
             <ul class="grid gap-1">
               <li
