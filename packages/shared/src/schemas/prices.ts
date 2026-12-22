@@ -1,6 +1,8 @@
 /** Prices outside offers: those the person typed in, those on the site of a chain, the prices before an offer in their leaflets, and Open Prices. */
 import { z } from 'zod'
+import type { LocalDate } from '../dates'
 import { OFFER_UNITS } from '../domain/offers'
+import { PAST_PRICE_SOURCES, type PastPrice } from '../domain/price-history'
 import { PRICE_SOURCES } from '../domain/shopping-cost'
 import { IdSchema, LocalDateSchema } from './common'
 
@@ -18,9 +20,21 @@ const priceFields = {
   loose: z.boolean()
 }
 
+/** What it is in plain words, where the name is that of one product: "Masło" for "Masło ekstra (Pilos)". The list finds the price by either. */
+const plainName = z.string().trim().min(1).max(120).nullable()
+
+/** Nobody types in older ones: a day before it is a slip, as the year 226 is. */
+export const FIRST_PRICE_DAY: LocalDate = '2000-01-01'
+
 /** A price the person paid. */
 export const PriceInputSchema = z
-  .object({ ...priceFields, foodId: IdSchema.nullable(), paidOn: LocalDateSchema })
+  .object({
+    ...priceFields,
+    /** Left out, it stays as it was. */
+    product: plainName.optional(),
+    foodId: IdSchema.nullable(),
+    paidOn: LocalDateSchema.refine((day) => day >= FIRST_PRICE_DAY, 'Too long ago')
+  })
   .refine((entry) => (entry.amount === null) === (entry.unit === null), { path: ['amount'], message: 'An amount needs a unit, and a unit an amount' })
   .meta({ id: 'PriceInput' })
 export type PriceInput = z.infer<typeof PriceInputSchema>
@@ -30,6 +44,8 @@ export const PriceSchema = z
     /** Of the person's own entry; for the others one that follows from where they come from. */
     id: z.string(),
     ...priceFields,
+    /** Only of what the person typed in. */
+    product: plainName,
     foodId: IdSchema.nullable(),
     source: z.enum(PRICE_SOURCES),
     /** The day it was paid, the day the site was read, the first day of the offer it stood next to, or the day of Open Prices. */
@@ -48,3 +64,22 @@ export const PriceListSchema = z
   })
   .meta({ id: 'PriceList' })
 export type PriceList = z.infer<typeof PriceListSchema>
+
+export const PastPriceSchema = z
+  .object({
+    id: z.string(),
+    source: z.enum(PAST_PRICE_SOURCES),
+    priceGr: price,
+    amount: priceFields.amount,
+    unit: priceFields.unit,
+    loose: z.boolean(),
+    /** The days of the offer; of any other price the first and the last day it was seen. */
+    from: LocalDateSchema,
+    to: LocalDateSchema,
+    condition: z.string().nullable()
+  })
+  .meta({ id: 'PastPrice' }) satisfies z.ZodType<PastPrice>
+
+/** Everything known of what one thing has cost, in no order: `priceHistory` makes a history of it. */
+export const PriceHistorySchema = z.object({ items: z.array(PastPriceSchema) }).meta({ id: 'PriceHistory' })
+export type PriceHistory = z.infer<typeof PriceHistorySchema>

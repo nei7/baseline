@@ -510,7 +510,9 @@ describe('shops and offers', () => {
       expect(await (await as(a).get(`/api/v1/offers?date=${DAY}`)).json()).toMatchObject({ items: [{ id: offerId, name: 'Promocja tylko A' }] })
       // Once it is over, it stands among A's products, and among nobody else's.
       expect(await (await as(a).get('/api/v1/offers/ended?date=2026-06-11')).json()).toMatchObject({ items: [{ id: offerId, hasPicture: true }] })
-      expect(await (await as(b).get('/api/v1/offers/ended?date=2026-06-11')).json()).toEqual({ items: [] })
+      expect(await (await as(b).get('/api/v1/offers/ended?date=2026-06-11')).json()).toEqual({ items: [], earlier: [] })
+      expect((await as(a).get(`/api/v1/prices/history/${offerId}?date=2026-06-11`)).status).toBe(200)
+      expect((await as(b).get(`/api/v1/prices/history/${offerId}?date=2026-06-11`)).status).toBe(404)
     } finally {
       replaceShopCatalog(null)
       replaceProductCatalog(null)

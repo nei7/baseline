@@ -113,6 +113,18 @@ describe('priceFinder', () => {
     expect(find('masło ekstra (pilos)', 'Lidl')).toMatchObject({ price: { priceGr: 499 } })
   })
 
+  it('finds a price typed in for one product by its plain name too, which is what its card puts on the list', () => {
+    const typed = price({ chain: 'Dino', name: 'Napój Tymbark jabłko-mięta 1 l', product: 'Sok', priceGr: 449, seenOn: '2026-12-19' })
+    expect(priceFinder([], [typed], today)('Sok', 'Dino')).toMatchObject({ price: { priceGr: 449 } })
+    expect(priceFinder([], [{ ...typed, product: null }], today)('Sok', 'Dino')).toBeNull()
+    // Under both it is still one price, and under neither none.
+    expect(priceFinder([], [typed], today)('Napój Tymbark jabłko-mięta 1 l', 'Dino')).toMatchObject({ price: { priceGr: 449 } })
+    expect(priceFinder([], [typed], today)('Mleko', 'Dino')).toBeNull()
+    // It is as good as one under just this name, so the newer one counts.
+    const before = price({ chain: 'Dino', name: 'sok', priceGr: 599, seenOn: '2026-12-15', source: 'leaflet' })
+    expect(priceFinder([], [before, typed], today)('Sok', 'Dino')).toMatchObject({ price: { priceGr: 449 } })
+  })
+
   it('takes on the same day what the person paid before the site, and the site before a leaflet', () => {
     const of = (...sources: PriceEntry['source'][]) => priceFinder([], sources.map((source, index) => price({ chain: 'Lidl', name: 'masło', priceGr: 100 + index, source })), today)('Masło', 'Lidl')
     expect(of('open_prices', 'leaflet', 'site', 'paid')).toMatchObject({ price: { source: 'paid' } })

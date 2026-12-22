@@ -1273,6 +1273,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prices/history/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What one thing has cost: in its offers, also those long over, and outside them; named by a product of a shop or by an offer about it */
+        get: operations["getPriceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prices/{id}": {
         parameters: {
             query?: never;
@@ -2973,11 +2990,28 @@ export interface components {
             /** @enum {string|null} */
             unit: "g" | "ml" | "piece" | null;
             loose: boolean;
+            product: string | null;
             foodId: string | null;
             /** @enum {string} */
             source: "paid" | "site" | "leaflet" | "open_prices";
             seenOn: string;
             shopId: string | null;
+        };
+        PriceHistory: {
+            items: components["schemas"]["PastPrice"][];
+        };
+        PastPrice: {
+            id: string;
+            /** @enum {string} */
+            source: "offer" | "paid" | "site" | "leaflet" | "open_prices";
+            priceGr: number;
+            amount: number | null;
+            /** @enum {string|null} */
+            unit: "g" | "ml" | "piece" | null;
+            loose: boolean;
+            from: string;
+            to: string;
+            condition: string | null;
         };
         PriceInput: {
             chain: string;
@@ -2987,6 +3021,7 @@ export interface components {
             /** @enum {string|null} */
             unit: "g" | "ml" | "piece" | null;
             loose: boolean;
+            product?: string | null;
             foodId: string | null;
             paidOn: string;
         };
@@ -2996,6 +3031,7 @@ export interface components {
         };
         ShopProduct: {
             id: string;
+            sameAs: components["schemas"]["ShopProductTwin"][];
             chain: string;
             name: string;
             brand: string | null;
@@ -3010,8 +3046,11 @@ export interface components {
             loose: boolean;
             barcode: string | null;
             priceGr: number | null;
+            priceTo: string | null;
             readOn: string;
             hasPicture: boolean;
+            /** @enum {string|null} */
+            pictureFrom: "shop" | "barcode" | "same" | null;
             foodId: string | null;
             liquid: boolean;
             per100: components["schemas"]["Macros"] | null;
@@ -3021,6 +3060,13 @@ export interface components {
             /** @enum {string|null} */
             ingredientsFrom: "label" | "barcode" | "same" | null;
             score: components["schemas"]["FoodScore"] | null;
+        };
+        ShopProductTwin: {
+            id: string;
+            name: string;
+            brand: string | null;
+            url: string;
+            foodId: string | null;
         };
         FoodScore: {
             value: number;
@@ -3070,6 +3116,7 @@ export interface components {
             validFrom: string;
             validTo: string;
             leafletUrl: string | null;
+            productUrl: string | null;
             hasPicture: boolean;
             matched: components["schemas"]["OfferProduct"] | null;
             known: components["schemas"]["OfferKnown"] | null;
@@ -3087,13 +3134,25 @@ export interface components {
             score: components["schemas"]["FoodScore"] | null;
             /** @enum {string} */
             by: "chain" | "model" | "person";
+            ingredients: string | null;
         };
         OfferKnown: {
             liquid: boolean;
             per100: components["schemas"]["Macros"] | null;
             /** @enum {string|null} */
             per100From: "label" | "barcode" | "same" | "table" | "alike" | null;
+            ingredients: string | null;
+            /** @enum {string|null} */
+            ingredientsFrom: "label" | "barcode" | "same" | null;
             score: components["schemas"]["FoodScore"] | null;
+        };
+        EndedOffers: {
+            items: components["schemas"]["Offer"][];
+            earlier: components["schemas"]["EarlierOffers"][];
+        };
+        EarlierOffers: {
+            last: string;
+            ids: string[];
         };
         SimilarProductList: {
             items: components["schemas"]["ProductFacts"][];
@@ -8602,6 +8661,66 @@ export interface operations {
             };
         };
     };
+    getPriceHistory: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All prices known up to the day, in no order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceHistory"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such product and no such offer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     putPrice: {
         parameters: {
             query?: never;
@@ -9025,13 +9144,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The offers, by shop */
+            /** @description The offers, by shop, and the ids of older ones of the same things */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OfferList"];
+                    "application/json": components["schemas"]["EndedOffers"];
                 };
             };
             /** @description Not logged in */
