@@ -1,22 +1,24 @@
 <script setup lang="ts">
-import { type LocalDate, addDays, diffDays } from '@baseline/shared'
+import { type LocalDate, addDays, dateRange, diffDays } from '@baseline/shared'
 
 /**
- * A small chart of values over days: lines, dots, or both. Colour only fills the marks; axis
- * labels, the legend and the numbers stay in the text colours. Pointing at the chart (or tapping
- * it) shows the values of the nearest day, and the same data is there as a table.
+ * A small chart of values over days: lines, dots, days a value held for, or all of them. Colour
+ * only fills the marks; axis labels, the legend and the numbers stay in the text colours. Pointing
+ * at the chart (or tapping it) shows the values of the nearest day, and the same data is there as
+ * a table.
  */
 export interface ChartSeries {
   key: string
   label: string
   /** A CSS colour for the marks. */
   color: string
-  mark: 'line' | 'dots'
+  /** Spans: every value from its day until its last one, with nothing in between. */
+  mark: 'line' | 'dots' | 'spans'
   /** A line without a marker on each point: for a computed line drawn among measured dots. */
   plain?: boolean
   /** A broken line: for another source of the same thing, which has the same colour. */
   dashed?: boolean
-  points: { date: LocalDate, value: number }[]
+  points: { date: LocalDate, value: number, until?: LocalDate }[]
 }
 
 const props = withDefaults(
@@ -29,8 +31,12 @@ const props = withDefaults(
     digits?: number
     /** Each point stands for the week that begins on its day. */
     weekly?: boolean
+    /** Every number has at least this many decimal places, as prices do. */
+    places?: number
+    /** The screen has all the values next to the chart. */
+    noTable?: boolean
   }>(),
-  { height: 220, digits: 1, weekly: false }
+  { height: 220, digits: 1, places: 0, weekly: false, noTable: false }
 )
 
 const { t, d } = useI18n()
@@ -43,7 +49,7 @@ const PAD = { left: 44, right: 14, top: 12, bottom: 26 }
 
 const points = computed(() => props.series.flatMap(series => series.points))
 const firstDate = computed(() => points.value.reduce((earliest, point) => (point.date < earliest ? point.date : earliest), points.value[0]?.date ?? '1970-01-01'))
-const lastDate = computed(() => points.value.reduce((latest, point) => (point.date > latest ? point.date : latest), points.value[0]?.date ?? '1970-01-01'))
+const lastDate = computed(() => points.value.reduce((latest, { date, until = date }) => (until > latest ? until : latest), points.value[0]?.date ?? '1970-01-01'))
 const spanDays = computed(() => diffDays(firstDate.value, lastDate.value))
 
 const axis = computed(() => {
@@ -56,7 +62,7 @@ const xOf = (date: LocalDate) => x.value(diffDays(firstDate.value, date))
 
 const drawn = computed(() =>
   props.series.map((series) => {
-    const marks = [...series.points].sort((a, b) => (a.date < b.date ? -1 : 1)).map(point => ({ ...point, x: xOf(point.date), y: y.value(point.value) }))
+    const marks = [...series.points].sort((a, b) => (a.date < b.date ? -1 : 1)).map(point => ({ ...point, x: xOf(point.date), end: xOf(point.until ?? point.date), y: y.value(point.value) }))
     return { ...series, marks, path: series.mark === 'line' ? linePath(marks) : '' }
   })
 )
@@ -65,9 +71,9 @@ const shortDate = (date: LocalDate) => d(new Date(`${date}T12:00:00Z`), { day: '
 const monthAndYear = (date: LocalDate) => d(new Date(`${date}T12:00:00Z`), { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const longDate = (date: LocalDate) => d(new Date(`${date}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const pointDate = (date: LocalDate) => (props.weekly ? t('chart.week', { date: longDate(date) }) : longDate(date))
-const number = (value: number) => formatDecimal(value, props.digits)
+const number = (value: number) => formatDecimal(value, props.digits, props.places)
 /** A tick may lie between two values the chart would show, such as 7.25, and is not rounded to one of them. */
-const tickNumber = (tick: number) => formatDecimal(tick, Math.max(props.digits, 2))
+const tickNumber = (tick: number) => formatDecimal(tick, Math.max(props.digits, 2), props.places)
 
 /** Over this many days the same day comes round again, or nearly, and only the year tells which it is. */
 const YEARS_FROM_DAYS = 300
@@ -89,21 +95,21 @@ const dateTicks = computed(() => {
 // ---- pointing at a day ------------------------------------------------------------------------
 
 const dates = computed(() => [...new Set(points.value.map(point => point.date))].sort())
+/** A value that held for a week is there on each of its days. */
+const days = computed(() => [...new Set(points.value.flatMap(({ date, until }) => (until ? dateRange(date, until) : [date])))].sort())
 const pointed = ref<LocalDate | null>(null)
+const holdsOn = ({ date, until = date }: ChartSeries['points'][number], day: LocalDate | null) => day !== null && date <= day && day <= until
 
 function onPointer(event: PointerEvent) {
   const box = (event.currentTarget as SVGElement).getBoundingClientRect()
-  const index = nearestIndex(dates.value.map(xOf), event.clientX - box.left)
-  pointed.value = dates.value[index] ?? null
+  const index = nearestIndex(days.value.map(xOf), event.clientX - box.left)
+  pointed.value = days.value[index] ?? null
 }
 
 const readout = computed(() => {
   const date = pointed.value
   if (!date) return null
-  const rows = props.series.flatMap((series) => {
-    const point = series.points.find(item => item.date === date)
-    return point ? [{ key: series.key, label: series.label, color: series.color, value: point.value }] : []
-  })
+  const rows = props.series.flatMap(series => series.points.filter(point => holdsOn(point, date)).map((point, index) => ({ key: `${series.key} ${index}`, label: series.label, color: series.color, value: point.value })))
   const left = Math.min(Math.max(xOf(date), 70), width.value - 70)
   return { date, x: xOf(date), left, rows }
 })
@@ -185,7 +191,25 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
             :stroke-dasharray="line.dashed ? '4 5' : undefined"
           />
           <!-- A ring in the colour of the surface keeps marks apart where they overlap. -->
-          <template v-if="line.mark === 'dots' || (!line.plain && line.marks.length <= 24)">
+          <template v-if="line.mark === 'spans'">
+            <template
+              v-for="mark in line.marks"
+              :key="`${mark.date} ${mark.value}`"
+            >
+              <line
+                v-for="ring in [true, false]"
+                :key="String(ring)"
+                :x1="mark.x"
+                :x2="mark.end + 0.01"
+                :y1="mark.y"
+                :y2="mark.y"
+                :stroke="ring ? 'var(--ui-bg)' : line.color"
+                :stroke-width="(holdsOn(mark, pointed) ? 9 : 6) + (ring ? 4 : 0)"
+                stroke-linecap="round"
+              />
+            </template>
+          </template>
+          <template v-else-if="line.mark === 'dots' || (!line.plain && line.marks.length <= 24)">
             <circle
               v-for="mark in line.marks"
               :key="mark.date"
@@ -234,7 +258,7 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
         >
           <span
             class="shrink-0 rounded-full"
-            :class="item.mark === 'line' ? 'h-0.5 w-4' : 'size-2'"
+            :class="{ line: 'h-0.5 w-4', dots: 'size-2', spans: 'h-1.5 w-4' }[item.mark]"
             :style="{ background: item.dashed ? `repeating-linear-gradient(90deg, ${item.color} 0 4px, transparent 4px 6px)` : item.color }"
           />
           <!-- A tracker is called what the person called it, and that may be long. -->
@@ -242,6 +266,7 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
         </li>
       </ul>
       <UButton
+        v-if="!noTable"
         :label="showTable ? t('chart.hideTable') : t('chart.showTable')"
         color="neutral"
         variant="link"

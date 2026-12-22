@@ -2,6 +2,10 @@ import type { ShopProduct, ShopProductList } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'products:items'
+/** The server looks through the shops once a week, and the list is long: going to a product and back does not ask again. */
+const FRESH_MS = 10 * 60_000
+/** How many cards are shown at first, and with every "more": there are well over a thousand. */
+export const SHELF_STEP = 48
 
 /**
  * What the shops sell, and the offers, as cards of one page. They are looked at in a shop,
@@ -10,7 +14,6 @@ const ITEMS_KEY = 'products:items'
  */
 export const useProductsStore = defineStore('products', () => {
   const session = useSessionStore()
-  const today = useTodayStore()
   const offers = useOffersStore()
   const prices = usePricesStore()
   const api = useApi()
@@ -20,11 +23,19 @@ export const useProductsStore = defineStore('products', () => {
   /** The day the sites of the shops were last looked through. */
   const asOf = ref<string | null>(null)
   const loaded = ref(false)
+  /** Why the last answer did not come, as the key of a text; null when it came. What is here then is the copy on the device, or nothing. */
+  const problem = ref<string | null>(null)
   /** How the page was narrowed down, kept for coming back from the list. */
   const filters = reactive(noFilters())
+  /** How many cards are unfolded, for coming back to the same place. */
+  const count = ref(SHELF_STEP)
+  watch(filters, () => (count.value = SHELF_STEP))
+  /** How far down the page was when a product was opened from it. */
+  const place = ref(0)
+  let freshAt = 0
 
   /** With the things whose offers are over: they stay as products, with the last offer. */
-  const cards = computed(() => cardsOf(items.value, offers.all, prices.items, today.currentDate()))
+  const cards = computed(() => cardsOf(items.value, offers.all, prices.items, offers.day))
 
   const db = () => {
     const userId = session.me?.user.id
@@ -44,12 +55,15 @@ export const useProductsStore = defineStore('products', () => {
       const stored = await readCached<ShopProductList>(local, ITEMS_KEY)
       if (stored && !loaded.value) take(stored)
     }
+    if (Date.now() - freshAt < FRESH_MS) return
     try {
       const list = await unwrap(api.GET('/api/v1/shop-products'))
+      problem.value = null
       take(list)
+      freshAt = Date.now()
       if (local) await writeCached(local, ITEMS_KEY, list)
-    } catch {
-      // Without a signal the copy stays, and without a copy there are still the offers.
+    } catch (error) {
+      problem.value = problemMessageKey(error)
     }
   }
 
@@ -57,8 +71,12 @@ export const useProductsStore = defineStore('products', () => {
     items.value = []
     asOf.value = null
     loaded.value = false
+    problem.value = null
+    freshAt = 0
+    count.value = SHELF_STEP
+    place.value = 0
     Object.assign(filters, noFilters())
   }
 
-  return { items, asOf, loaded, filters, cards, load, reset }
+  return { items, asOf, loaded, problem, filters, count, place, cards, load, reset }
 })

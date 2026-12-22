@@ -1,6 +1,7 @@
-import type { FoodScore, Offer, Price, ShopProduct } from '@baseline/shared'
+import type { FoodScore, Offer, Price, ReadyRecipe, Recipe, ShopProduct, Twin } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { type ShelfCard, cardsOf, chosenCards, nameSaysSize, noFilters, pickOf, picturesOf, proteinOfCard } from '../../app/utils/products'
+import { type ShelfCard, alikeCards, cardAt, cardsOf, chosenCards, elsewhere, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, knownPrices, leftOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere } from '../../app/utils/products'
+import { recipeRows } from '../../app/utils/recipes'
 
 const TODAY = '2026-12-21'
 
@@ -9,18 +10,21 @@ const values = (kcal: number, proteinG: number): NonNullable<ShopProduct['per100
 const score = (value: number, basis: FoodScore['basis'] = 'counted'): FoodScore => ({ value, raises: [], lowers: [], industrial: [], basis })
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
-  id: `lidl-${name}`, chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false,
-  priceGr: null, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
+  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
+  priceGr: null, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
 })
 
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
   id: `offer-${name}`, chain: 'Lidl', name, product: name.toLowerCase(), category: 'dairy_eggs', amount: null, unit: null, priceGr: 500, regularPriceGr: null, condition: null,
-  validFrom: '2026-12-20', validTo: '2026-12-24', leafletUrl: null, hasPicture: false, matched: null, known: null, createdAt: '2026-12-20T10:00:00Z', ...extra
+  validFrom: '2026-12-20', validTo: '2026-12-24', leafletUrl: null, productUrl: null, hasPicture: false, matched: null, known: null, createdAt: '2026-12-20T10:00:00Z', ...extra
 })
 
-const paid = (name: string, priceGr: number, seenOn: string, extra: Partial<Price> = {}): Price => ({ id: `paid-${priceGr}`, chain: 'Lidl', name, foodId: null, priceGr, amount: null, unit: null, loose: false, source: 'paid', seenOn, shopId: null, ...extra })
+/** The same product under another number of its shop. */
+const twin = (name: string, extra: Partial<Twin> = {}): Twin => ({ id: 'lidl-7', name, brand: null, url: 'https://shop.test/7', foodId: null, ...extra })
 
-const matched = (by: 'chain' | 'model' | 'person', kcal: number, proteinG: number): NonNullable<Offer['matched']> => ({ barcode: '5900000000015', foodId: null, name: 'Twaróg', brand: null, quantity: null, hasPicture: false, liquid: false, per100: values(kcal, proteinG), score: score(80), by })
+const paid = (name: string, priceGr: number, seenOn: string, extra: Partial<Price> = {}): Price => ({ id: `paid-${priceGr}`, chain: 'Lidl', name, product: null, foodId: null, priceGr, amount: null, unit: null, loose: false, source: 'paid', seenOn, shopId: null, ...extra })
+
+const matched = (by: 'chain' | 'model' | 'person', kcal: number, proteinG: number): NonNullable<Offer['matched']> => ({ barcode: '5900000000015', foodId: null, name: 'Twaróg', brand: null, quantity: null, hasPicture: false, liquid: false, per100: values(kcal, proteinG), score: score(80), by, ingredients: 'mleko' })
 
 describe('the cards of the products page', () => {
   it('show an offer and its product as one, under the name of the leaflet', () => {
@@ -54,15 +58,40 @@ describe('the cards of the products page', () => {
     expect([card!.offer!.id, card!.price!.priceGr, card!.more.map(({ offer: { id }, later }) => [id, later])]).toEqual(['checked', 549, [['cheap', false], ['dear', false], ['later', true]]])
   })
 
-  it('show the place of their offer, the photo of the shop, the place of another offer for the same thing, then the product they are about', () => {
+  it('show the photo of the shop, the place of their offer, the place of another offer for the same thing, the product they are about, then the photo people took', () => {
     const read = (id: string, extra: Partial<Offer>) => offer('Pilos Masło ekstra', { id, leafletUrl: 'https://leaflet.test/1', ...extra })
     const offers = [read('front', { leafletUrl: null }), read('placed', { priceGr: 599, hasPicture: true }), read('matched', { priceGr: 699, matched: { ...matched('model', 740, 1), hasPicture: true } })]
     const picturesFor = (products: ShopProduct[]) => picturesOf(cardsOf(products, offers, [], TODAY)[0]!)
-    expect(picturesFor([product('Masło ekstra', { brand: 'Pilos', hasPicture: true })])).toEqual(['/api/v1/shop-products/lidl-Masło ekstra/picture', '/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture'])
+    expect(picturesFor([product('Masło ekstra', { brand: 'Pilos', hasPicture: true })])).toEqual(['/api/v1/shop-products/lidl-Masło ekstra/picture?of=shop', '/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture'])
     expect(picturesFor([])).toEqual(['/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture'])
+    // The shop has none, so that is one of Open Food Facts.
+    expect(picturesFor([product('Masło ekstra', { brand: 'Pilos', hasPicture: true, pictureFrom: 'same' })])).toEqual(['/api/v1/offers/placed/picture', '/api/v1/products/5900000000015/picture', '/api/v1/shop-products/lidl-Masło ekstra/picture?of=same'])
+    expect(picturesOf(cardsOf([product('Kefir', { hasPicture: true, pictureFrom: 'barcode' })], [], [], TODAY)[0]!)).toEqual(['/api/v1/shop-products/lidl-Kefir/picture?of=barcode'])
+    // The device may still have a copy that does not say whose it is.
+    expect(picturesOf(cardsOf([product('Kefir', { hasPicture: true, pictureFrom: undefined })], [], [], TODAY)[0]!)).toEqual(['/api/v1/shop-products/lidl-Kefir/picture'])
+    const placed = [read('front', { leafletUrl: null, hasPicture: true }), offers[1]!]
+    expect(picturesOf(cardsOf([product('Masło ekstra', { brand: 'Pilos', hasPicture: true })], placed, [], TODAY)[0]!)).toEqual(['/api/v1/shop-products/lidl-Masło ekstra/picture?of=shop', '/api/v1/offers/front/picture', '/api/v1/offers/placed/picture'])
     expect(picturesOf(cardsOf([], [read('front', { hasPicture: true })], [], TODAY)[0]!)).toEqual(['/api/v1/offers/front/picture'])
     // The place of an offer that is over shows what the thing looks like just as well.
     expect(picturesOf(cardsOf([], [read('front', { leafletUrl: null }), read('over', { validFrom: '2026-12-08', validTo: '2026-12-14', hasPicture: true })], [], TODAY)[0]!)).toEqual(['/api/v1/offers/over/picture'])
+  })
+
+  it('say when the photo shown is one people took, and credit whatever is of Open Food Facts', () => {
+    const cardFor = (products: ShopProduct[], offers: Offer[] = []) => cardsOf(products, offers, [], TODAY)[0]!
+    const about = (cards: ShelfCard[]) => cards.map(card => [isPictureBorrowed(card), isOfOpenFoodFacts(card)])
+    const taken = product('Masło ekstra', { hasPicture: true, pictureFrom: 'same' })
+    const placed = offer('Masło ekstra', { hasPicture: true })
+    const found = offer('Masło ekstra', { matched: { ...matched('model', 740, 1), hasPicture: true } })
+    expect(about([cardFor([taken]), cardFor([{ ...taken, pictureFrom: 'barcode' }]), cardFor([], [found])])).toEqual([[true, true], [true, true], [true, true]])
+    // The place on the leaflet is shown first, and the other is there for when it does not load.
+    expect(about([cardFor([taken], [placed])])).toEqual([[false, true]])
+    expect(about([cardFor([product('Masło ekstra', { hasPicture: true })]), cardFor([], [placed]), cardFor([product('Masło ekstra')])])).toEqual([[false, false], [false, false], [false, false]])
+    // A copy kept by an earlier version does not say whose the photo is, and had only those of the shops.
+    expect(about([cardFor([product('Masło ekstra', { hasPicture: true, pictureFrom: undefined })])])).toEqual([[false, false]])
+    // Their values, a list of theirs, and an estimate made of their products. What has no barcode is of the app's own catalogue.
+    const known = (extra: Partial<ShopProduct>) => cardFor([product('Masło ekstra', { per100: values(740, 1), ...extra })])
+    expect(about([known({ per100From: 'barcode' }), known({ per100From: 'alike' }), known({ ingredients: 'masło', ingredientsFrom: 'same' }), known({ score: score(30, 'alike') })]).map(([, theirs]) => theirs)).toEqual([true, true, true, true])
+    expect(about([known({ ingredients: 'masło', ingredientsFrom: 'label', score: score(30) }), known({ per100From: 'table' }), cardFor([], [offer('Masło', { matched: { ...matched('person', 740, 1), barcode: null } })])]).map(([, theirs]) => theirs)).toEqual([false, false, false])
   })
 
   it('take the price of the offer, else the one before it, else the last one known outside', () => {
@@ -78,9 +107,9 @@ describe('the cards of the products page', () => {
     const over = { validFrom: '2026-12-14', validTo: '2026-12-20', priceGr: 399, regularPriceGr: 599 }
     const priceOf = (...args: Parameters<typeof cardsOf>) => cardsOf(...args)[0]!.price
     expect(priceOf([product('Masło', { priceGr: 699, amount: 200, unit: 'g' })], [offer('Masło', over)], [paid('Masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 699, source: 'site', seenOn: '2026-12-20' })
-    // The card goes by what the thing is: that is its name on the list and in the price book.
-    expect(priceOf([], [offer('Pilos Masło ekstra', { ...over, product: 'masło' })], [paid('masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 649, source: 'paid', seenOn: '2026-12-19', paidId: 'paid-649' })
-    expect(priceOf([], [offer('Masło', over)], [], TODAY)).toEqual({ priceGr: 599, amount: null, unit: null, source: 'before', seenOn: '2026-12-14', paidId: null })
+    // A price in the book is of this very butter: "Masło" there, from the shopping list, may be of any other.
+    expect(priceOf([], [offer('Pilos Masło ekstra', { ...over, product: 'masło' })], [paid('pilos masło ekstra', 649, '2026-12-19'), paid('Masło', 100, '2026-12-20')], TODAY)).toMatchObject({ priceGr: 649, source: 'paid', seenOn: '2026-12-19' })
+    expect(priceOf([], [offer('Masło', over)], [], TODAY)).toEqual({ priceGr: 599, amount: null, unit: null, source: 'before', seenOn: '2026-12-14', until: null })
     expect(priceOf([], [offer('Masło', { ...over, regularPriceGr: null })], [paid('Masło', 649, '2026-12-19', { chain: 'Dino' })], TODAY)).toBeNull()
     // While it holds, the price is that of the offer, as ever.
     expect(priceOf([], [offer('Masło', { ...over, validTo: TODAY })], [paid('Masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 399, source: 'offer' })
@@ -88,11 +117,31 @@ describe('the cards of the products page', () => {
 
   it('let the price the person paid stand until the site has a newer one', () => {
     const butter = product('Masło', { brand: 'Pilos', priceGr: 699 })
-    const priceOf = (seenOn: string) => cardsOf([butter], [], [paid('masło (pilos)', 650, seenOn), paid('Masło', 100, '2026-12-21')], TODAY)[0]!.price
-    expect(priceOf('2026-12-20')).toMatchObject({ priceGr: 650, source: 'paid', paidId: 'paid-650' })
-    expect(priceOf('2026-12-19')).toMatchObject({ priceGr: 699, source: 'site', paidId: null })
+    const cardOf = (seenOn: string) => cardsOf([butter], [], [paid('masło (pilos)', 650, seenOn), paid('Masło', 100, '2026-12-21')], TODAY)[0]!
+    expect(cardOf('2026-12-20')).toMatchObject({ price: { priceGr: 650, source: 'paid' }, paid: { id: 'paid-650' } })
+    expect(cardOf('2026-12-19')).toMatchObject({ price: { priceGr: 699, source: 'site' }, paid: { id: 'paid-650' } })
+    // Typed in while the shop had it under another number, and another name.
+    const again = { ...butter, sameAs: [twin('Masło ekstra 82%', { brand: 'Pilos' })] }
+    expect(cardsOf([again], [], [paid('Masło ekstra 82% (Pilos)', 640, TODAY)], TODAY)[0]).toMatchObject({ price: { priceGr: 640, source: 'paid' }, priced: 'Masło (Pilos)' })
     // The same thing in another shop is another price.
     expect(cardsOf([product('Masło')], [], [paid('Masło', 650, TODAY, { chain: 'Dino' })], TODAY)[0]!.price).toBeNull()
+  })
+
+  it('know the last price the person typed in, whichever price they show', () => {
+    const paidOf = (offers: Offer[], prices: Price[]) => cardsOf([product('Masło ekstra', { brand: 'Pilos', priceGr: 699 })], offers, prices, TODAY)[0]!.paid?.id
+    const [old, next] = [paid('Pilos masło ekstra', 599, '2026-12-01'), paid('Masło ekstra (Pilos)', 649, TODAY)]
+    expect(paidOf([offer('Pilos Masło ekstra')], [old, next])).toBe('paid-649')
+    expect(paidOf([offer('Pilos Masło ekstra')], [next, old])).toBe('paid-649')
+    expect(paidOf([], [])).toBeUndefined()
+  })
+
+  it('take the price of the site until its last day, and none after that', () => {
+    const until = (priceTo: string | null | undefined, prices: Price[] = []) => cardsOf([product('Masło', { priceGr: 699, priceTo: priceTo as null })], [], prices, TODAY)[0]!.price
+    expect(until(TODAY)).toMatchObject({ priceGr: 699, source: 'site', until: TODAY })
+    expect(until('2026-12-20')).toBeNull()
+    expect(until('2026-12-20', [paid('Masło', 649, '2026-12-01')])).toMatchObject({ priceGr: 649, source: 'paid' })
+    // Most have no last day, and a copy kept by an earlier version does not say.
+    expect([until(null), until(undefined)]).toEqual([expect.objectContaining({ priceGr: 699, until: null }), expect.objectContaining({ priceGr: 699, until: null })])
   })
 
   it('take the values the person chose, then those of the label, then what was matched by the name', () => {
@@ -133,6 +182,45 @@ describe('the cards of the products page', () => {
   })
 })
 
+describe('what a thing on a card is made of', () => {
+  const listOf = (products: ShopProduct[], extra: Partial<Offer> = {}) => {
+    const { ingredients, ingredientsFrom } = cardsOf(products, [offer('Twaróg', extra)], [], TODAY)[0]!
+    return [ingredients, ingredientsFrom]
+  }
+  const known: NonNullable<Offer['known']> = { liquid: false, per100: null, per100From: null, ingredients: 'mleko, sól', ingredientsFrom: 'same', score: null }
+
+  it('is what the shop says, then the product it was matched with, then one of the same name', () => {
+    const cheese = product('Twaróg', { per100: values(100, 20), ingredients: 'mleko pasteryzowane', ingredientsFrom: 'label' })
+    expect(listOf([cheese], { matched: matched('model', 130, 18) })).toEqual(['mleko pasteryzowane', 'label'])
+    // A list from there is that of the product named next to it.
+    expect(listOf([], { matched: matched('model', 130, 18) })).toEqual(['mleko', null])
+    expect(listOf([], { known })).toEqual(['mleko, sól', 'same'])
+    expect(listOf([product('Twaróg')], { known })).toEqual(['mleko, sól', 'same'])
+    expect(listOf([])).toEqual([null, null])
+  })
+
+  it('is not that of the shop when the person said the offer is about something else', () => {
+    expect(listOf([product('Twaróg', { ingredients: 'mleko pasteryzowane' })], { matched: matched('person', 130, 18) })).toEqual(['mleko', null])
+    expect(listOf([product('Twaróg', { ingredients: 'mleko pasteryzowane' })], { matched: { ...matched('person', 130, 18), ingredients: null } })).toEqual([null, null])
+  })
+
+  it('is of one of them, when the offer is about several: then it says of which', () => {
+    const at = 'https://shop.test/jogurt'
+    const strawberry = product('Jogurt truskawkowy', { brand: 'Pilos', url: at })
+    const nameOf = (products: ShopProduct[], offers: Offer[] = []) => otherNameOf(cardsOf(products, offers, [], TODAY)[0]!)
+    expect(nameOf([strawberry], [offer('Pilos Jogurt owocowy, różne smaki', { productUrl: at })])).toBe('Jogurt truskawkowy (Pilos)')
+    // The same words in another order, and a word on how it is sold, are no other name. Nor is that of the same product listed again.
+    expect(nameOf([strawberry], [offer('Jogurt Pilos truskawkowy, opak.', { productUrl: at })])).toBeNull()
+    expect(nameOf([{ ...strawberry, sameAs: [twin('Jogurt z truskawkami', { brand: 'Pilos' })] }], [offer('Pilos Jogurt z truskawkami')])).toBeNull()
+    expect([nameOf([strawberry]), nameOf([], [offer('Pilos Jogurt owocowy')])]).toEqual([null, null])
+  })
+
+  it('may be missing from a copy an earlier version kept on the device', () => {
+    expect(listOf([product('Twaróg', { ingredients: 'mleko', ingredientsFrom: undefined })])).toEqual(['mleko', 'label'])
+    expect(listOf([], { matched: { ...matched('model', 130, 18), ingredients: undefined as unknown as null } })).toEqual([null, null])
+  })
+})
+
 describe('a card picked to cook from', () => {
   const [ownFood, matchedFood] = ['019b0000-0000-7000-8000-000000000001', '019b0000-0000-7000-8000-000000000002']
 
@@ -149,6 +237,63 @@ describe('a card picked to cook from', () => {
     const foodOf = (by: 'model' | 'person') => pickOf(cardsOf([cheese], [offer('Twaróg', { matched: { ...matched(by, 130, 18), foodId: matchedFood } })], [], TODAY)[0]!).foodId
     expect(foodOf('model')).toBe(ownFood)
     expect(foodOf('person')).toBe(matchedFood)
+  })
+})
+
+describe('the page of a product', () => {
+  const butter = product('Masło ekstra', { brand: 'Pilos' })
+  const read = (id: string, extra: Partial<Offer> = {}) => offer('Pilos Masło ekstra', { id, ...extra })
+  const [now, next] = [read('now'), read('next', { validFrom: '2026-12-23' })]
+
+  it('is at the address of the product of the shop, else at that of the offer in front', () => {
+    const pathOf = (products: ShopProduct[]) => productPath(cardsOf(products, [next, now], [], TODAY)[0]!)
+    expect(pathOf([butter])).toBe('/nutrition/products/lidl-Mas%C5%82o%20ekstra')
+    expect(pathOf([])).toBe('/nutrition/products/now')
+    expect(productPath({ id: 'a/b c', product: null })).toBe('/nutrition/products/a%2Fb%20c')
+  })
+
+  it('is found by any of them, and by the same product listed again: another offer may be in front by now', () => {
+    const cards = cardsOf([{ ...butter, sameAs: [twin('Masło ekstra')] }, product('Chleb')], [now, next, offer('Ser')], [], TODAY)
+    expect(['lidl-Masło ekstra', 'lidl-7', 'now', 'next', 'lidl-Chleb', 'offer-Ser'].map(id => cardAt(cards, id)?.name)).toEqual([...Array(4).fill('Pilos Masło ekstra'), 'Chleb', 'Ser'])
+    expect(cardAt(cards, 'gone')).toBeNull()
+    // The device may still have a copy that does not know the other ones, or has nothing but their numbers.
+    for (const sameAs of [undefined, ['lidl-7']] as unknown as Twin[][]) {
+      const old = cardsOf([{ ...butter, sameAs }], [now], [paid('Masło ekstra (Pilos)', 650, TODAY)], TODAY)
+      expect([cardAt(old, 'lidl-7'), cardAt(old, 'now')?.name]).toEqual([null, 'Pilos Masło ekstra'])
+    }
+  })
+
+  it('is found by an older offer that is not on it any more, through the last one', () => {
+    const cards = cardsOf([], [next, offer('Ser')], [], TODAY)
+    const earlier = [{ last: 'offer-Ser', ids: ['ser-1'] }, { last: 'next', ids: ['autumn', 'summer'] }]
+    expect(['summer', 'autumn', 'ser-1'].map(id => cardAt(cards, id, earlier)?.id)).toEqual(['next', 'next', 'offer-Ser'])
+    expect([cardAt(cards, 'summer'), cardAt(cards, 'winter', earlier)]).toEqual([null, null])
+    // The last one was removed a moment ago, and the thing with it.
+    expect(cardAt(cardsOf([], [offer('Ser')], [], TODAY), 'summer', earlier)).toBeNull()
+  })
+
+  it('says once what a leaflet and the site of the chain both say', () => {
+    const [app, two] = [{ condition: 'z aplikacją' }, { condition: 'przy zakupie 2' }]
+    expect(isSameOffer(now, next)).toBe(true)
+    expect(isSameOffer(now, read('app', app))).toBe(true)
+    expect(isSameOffer(now, read('dearer', { priceGr: 599 }))).toBe(false)
+    expect(isSameOffer(now, read('bigger', { amount: 300, unit: 'g' }))).toBe(false)
+    expect(isSameOffer(now, read('after', { validFrom: '2026-12-25', validTo: '2026-12-31' }))).toBe(false)
+    // Without a price what one has to do is the whole offer.
+    expect(isSameOffer(read('a', { priceGr: null, ...two }), read('b', { priceGr: null, ...two }))).toBe(true)
+    expect(isSameOffer(read('a', { priceGr: null, ...two }), read('b', { priceGr: null, ...app }))).toBe(false)
+    expect(isSameOffer(read('a', { priceGr: null }), now)).toBe(false)
+  })
+
+  it('leads to what is left of the thing when an offer went, and nowhere when nothing is', () => {
+    const leftPath = (products: ShopProduct[], offers: Offer[], gone: Offer) => {
+      const left = leftOf(cardAt(cardsOf(products, offers, [], TODAY), gone.id)!, cardsOf(products, offers.filter(other => other !== gone), [], TODAY))
+      return left && productPath(left)
+    }
+    expect(leftPath([], [now, next], now)).toBe('/nutrition/products/next')
+    expect(leftPath([], [now, next], next)).toBe('/nutrition/products/now')
+    expect(leftPath([butter], [now], now)).toBe('/nutrition/products/lidl-Mas%C5%82o%20ekstra')
+    expect(leftPath([product('Chleb')], [now, offer('Ser')], now)).toBeNull()
   })
 })
 
@@ -203,5 +348,166 @@ describe('the size of a pack', () => {
     expect(nameSaysSize('Masło ekstra', 200, 'g')).toBe(false)
     expect(nameSaysSize('Masło ekstra 1200 g', 200, 'g')).toBe(false)
     expect(nameSaysSize('Szynka 200 gotowana', 200, 'g')).toBe(false)
+  })
+})
+
+describe('what the device knows a thing has cost', () => {
+  const known = (products: ShopProduct[], offers: Offer[], prices: Price[]) =>
+    knownPrices(cardsOf(products, offers, prices, TODAY)[0]!, prices, TODAY).map(({ source, priceGr, from, to }) => [source, priceGr, from, to])
+
+  it('is in its offers, next to them, on the site and in the book of the person', () => {
+    const butter = product('Masło ekstra', { brand: 'Pilos', priceGr: 649 })
+    const lastWeek = { validFrom: '2026-12-14', validTo: '2026-12-19' }
+    const offers = [offer('Pilos Masło ekstra', { regularPriceGr: 699 }), offer('Pilos Masło ekstra', { id: 'last-week', priceGr: 450, ...lastWeek }), offer('Pilos Masło ekstra', { id: 'next-week', priceGr: 100, validFrom: '2026-12-27', validTo: '2026-12-31' })]
+    // Typed in from the page of the product, and from the card while there was only a leaflet.
+    const prices = [paid('Masło ekstra (Pilos)', 719, '2026-12-10'), paid('Pilos masło ekstra', 599, '2026-12-01'), paid('Masło', 499, '2026-12-21'), paid('Masło ekstra (Pilos)', 199, '2026-12-21', { chain: 'Dino' })]
+    expect(known([butter], offers, prices)).toEqual([
+      ['offer', 500, '2026-12-20', '2026-12-24'],
+      ['leaflet', 699, '2026-12-20', '2026-12-20'],
+      ['offer', 450, '2026-12-14', '2026-12-19'],
+      ['site', 649, '2026-12-20', '2026-12-20'],
+      ['paid', 719, '2026-12-10', '2026-12-10'],
+      ['paid', 599, '2026-12-01', '2026-12-01']
+    ])
+    expect(known([], [offer('Ser gouda')], [])).toEqual([['offer', 500, '2026-12-20', '2026-12-24']])
+    expect(known([product('Kasza')], [], [])).toEqual([])
+  })
+
+  it('has a price of the site with a last day as an offer until then', () => {
+    expect(known([product('Masło', { priceGr: 699, priceTo: '2026-12-24' })], [], [])).toEqual([['offer', 699, '2026-12-20', '2026-12-24']])
+  })
+
+  it('is noted down with its plain name, by which the shopping list finds it, unless that is all there is', () => {
+    const plain = (...args: Parameters<typeof cardsOf>) => plainNameOf(cardsOf(...args)[0]!)
+    expect(plain([product('Masło ekstra', { brand: 'Pilos' })], [offer('Pilos Masło ekstra', { product: 'masło' })], [], TODAY)).toBe('Masło')
+    expect(plain([product('Masło ekstra', { brand: 'Pilos' })], [], [], TODAY)).toBeNull()
+    expect(plain([], [offer('Marchew', { product: 'marchew' })], [], TODAY)).toBeNull()
+  })
+
+  it('is noted down under the name the shop has for it, else under that of the leaflet', () => {
+    const pricedAs = (...args: Parameters<typeof cardsOf>) => cardsOf(...args)[0]!.priced
+    expect(pricedAs([product('Masło ekstra', { brand: 'Pilos' })], [offer('Pilos Masło ekstra', { product: 'masło' })], [], TODAY)).toBe('Masło ekstra (Pilos)')
+    expect(pricedAs([], [offer('Pilos Masło ekstra', { product: 'masło' })], [], TODAY)).toBe('Pilos Masło ekstra')
+  })
+})
+
+describe('what stands around a product on its page', () => {
+  const names = (cards: ShelfCard[]) => cards.map(({ name }) => name)
+  /** The rest of a shop: where there is nothing but butter, the word butter says nothing. */
+  const rest = 'Kisiel Budyń Galaretka Płatki Kakao Herbata Kawa Ryż Kasza Makaron Woda Krakersy Żelki Wafle Miód Dżem Musztarda Ketchup Oliwa Fasola'.split(' ').map(name => product(name))
+  /** The one named first, and all of them. */
+  const shown = (products: ShopProduct[], offers: Offer[] = []): [ShelfCard, ShelfCard[]] => {
+    const cards = cardsOf([...products, ...rest], offers, [], TODAY)
+    return [cardAt(cards, (products[0] ?? offers[0]!).id)!, cards]
+  }
+  const alikeTo = (...args: Parameters<typeof shown>) => names(alikeCards(...shown(...args)))
+  const sameAs = (...args: Parameters<typeof shown>) => elsewhere(...shown(...args)).map(({ chain, name }) => [chain, name])
+
+  it('names what other chains sell under the same name, in the order of the chains', () => {
+    expect(sameAs([
+      product('Ogórki konserwowe 920 g', { chain: 'Biedronka', brand: 'Krakus' }),
+      product('Ogórki konserwowe Krakus 450g', { chain: 'Lidl' }),
+      product('Krakus ogórki konserwowe', { chain: 'Dino' }),
+      // Of another brand, and another size in the same chain: no word on where else to go.
+      product('Ogórki konserwowe Rolnik', { chain: 'Dino' }),
+      product('Ogórki konserwowe Krakus 300 g', { chain: 'Biedronka' })
+    ])).toEqual([['Dino', 'Krakus ogórki konserwowe'], ['Lidl', 'Ogórki konserwowe Krakus 450g']])
+    expect(sameAs([product('Śmietana 18%', { chain: 'Dino' }), product('Śmietana 12%', { chain: 'Lidl' })])).toEqual([])
+    // Once, although both the shop and its leaflet call it so.
+    expect(sameAs([product('Masło ekstra', { id: 'dino-1', chain: 'Dino' }), product('Masło ekstra')], [offer('Masło ekstra')])).toEqual([['Lidl', 'Masło ekstra']])
+  })
+
+  it('says how much less a kilogram or a litre costs elsewhere, and only when the two can be compared', () => {
+    const at = (chain: string, priceGr: number | null, extra: Partial<ShopProduct> = {}) => product('Marchew', { chain, id: chain, priceGr, amount: 1000, unit: 'g', ...extra })
+    const saved = (here: ShopProduct, there: ShopProduct, offers: Offer[] = []) => {
+      const cards = cardsOf([here, there], offers, [], TODAY)
+      return savedThere(cardAt(cards, here.id)!, cardAt(cards, there.id)!)
+    }
+    expect(saved(at('Lidl', 399), at('Dino', 299))).toEqual({ gr: 100, per: 'kg' })
+    // A larger pack for more money may still be the cheaper one.
+    expect(saved(at('Lidl', 399), at('Dino', 598, { amount: 2000 }))).toEqual({ gr: 100, per: 'kg' })
+    expect(saved(at('Lidl', 299), at('Dino', 399))).toBeNull()
+    expect(saved(at('Lidl', 299), at('Dino', 299))).toBeNull()
+    expect(saved(at('Lidl', 399), at('Dino', null))).toBeNull()
+    expect(saved(at('Lidl', 399), at('Dino', 299, { unit: 'ml' }))).toBeNull()
+    // A piece weighs what it weighs, and what is organic costs more for a reason.
+    expect(saved(at('Lidl', 399, { amount: 1, unit: 'piece' }), at('Dino', 299, { amount: 1, unit: 'piece' }))).toBeNull()
+    expect(saved(at('Lidl', 399, { name: 'BIO Marchew' }), at('Dino', 299))).toBeNull()
+    expect(saved(at('Lidl', 399, { name: 'Bio marchew' }), at('Dino', 299, { name: 'Marchew ekologiczna' }))).toEqual({ gr: 100, per: 'kg' })
+    // Tomorrow it will be cheaper there. Today it is not.
+    const tomorrow = offer('Marchew', { chain: 'Dino', priceGr: 199, amount: 1000, unit: 'g', validFrom: '2026-12-22' })
+    expect(saved(at('Lidl', 399), at('Dino', 399), [tomorrow])).toBeNull()
+    expect(saved(at('Lidl', 399), at('Dino', 399), [{ ...tomorrow, validFrom: TODAY }])).toEqual({ gr: 200, per: 'kg' })
+  })
+
+  it('shows things of the same kind, the most alike in name first, then the better rated', () => {
+    expect(alikeTo([
+      product('Serek wiejski wysokobiałkowy', { brand: 'Pilos' }),
+      product('Serek homogenizowany waniliowy', { chain: 'Dino' }),
+      product('Serek wiejski lekki', { chain: 'Biedronka', score: score(40) }),
+      product('Serek wiejski śmietankowy', { chain: 'Dino', score: score(60) }),
+      product('Serek wiejski wysokobiałkowy Mlekovita', { chain: 'Dino', score: score(20) }),
+      product('Ser gouda'),
+      product('Jogurt naturalny')
+      // Next to other cottage cheeses a sweet one is not alike. Without them it is what comes closest.
+    ])).toEqual(['Serek wiejski wysokobiałkowy Mlekovita', 'Serek wiejski śmietankowy', 'Serek wiejski lekki'])
+    expect(alikeTo([product('Serek wiejski wysokobiałkowy'), product('Serek homogenizowany waniliowy'), product('Ser gouda')])).toEqual(['Serek homogenizowany waniliowy'])
+  })
+
+  it('is about butter, not about what has butter in it', () => {
+    const others = [product('Herbatniki z masłem'), product('Rogalik na maśle'), product('Chleb, masło i czosnek')]
+    // The brand may come first: what most of the names begin with tells the kind. Milk of the same brand is no butter.
+    const milks = [product('Łaciate mleko'), product('Mleko kozie'), product('Mleko owcze'), product('Mleko zsiadłe')]
+    expect(alikeTo([product('Łaciate masło ekstra', { chain: 'Dino' }), product('Masło irlandzkie'), product('Masło klarowane'), product('Masło solone'), product('Zott masło'), ...milks, ...others]))
+      .toEqual(['Masło irlandzkie', 'Masło klarowane', 'Masło solone', 'Zott masło'])
+    expect(alikeTo([product('Herbatniki z masłem'), product('Herbatniki kakaowe'), product('Masło irlandzkie')])).toEqual(['Herbatniki kakaowe'])
+  })
+
+  it('takes a percentage for a word of the name', () => {
+    const creams = (first: string) => alikeTo([product(first), product('Śmietana 12% Piątnica', { score: score(60) }), product('Śmietana 18 % Piątnica', { score: score(30) })])
+    expect([creams('Śmietana 18% Krasula')[0], creams('Śmietana 12% Krasula')[0]]).toEqual(['Śmietana 18 % Piątnica', 'Śmietana 12% Piątnica'])
+  })
+
+  it('leaves out what is called alike and is something else', () => {
+    // Condensed milk has far more energy; of what nobody knows the values of, the name is all there is.
+    expect(alikeTo([product('Mleko świeże', { per100: values(60, 3) }), product('Mleko skondensowane', { per100: values(326, 8) }), product('Mleko wiejskie', { per100: values(64, 3) }), product('Mleko zsiadłe')])).toEqual(['Mleko wiejskie', 'Mleko zsiadłe'])
+    // On another aisle it is another thing, unless it is called much the same. Fresh is never like tinned.
+    expect(alikeTo([product('Bułka grahamka', { aisle: 'bakery' }), product('Bułka tarta wrocławska', { aisle: 'dry' }), product('Bułka orkiszowa', { aisle: 'bakery' })])).toEqual(['Bułka orkiszowa'])
+    expect(alikeTo([product('Pesto alla Genovese', { aisle: 'canned' }), product('Pesto alla Genovese z bazylią', { aisle: 'seasoning', chain: 'Biedronka' })])).toEqual(['Pesto alla Genovese z bazylią'])
+    expect(alikeTo([product('Pomidory krojone', { aisle: 'canned' }), product('Pomidory krojone świeże', { aisle: 'produce' }), product('Pomidory całe', { aisle: 'canned' })])).toEqual(['Pomidory całe'])
+    // The same thing elsewhere stands with the shops.
+    expect(alikeTo([product('Masło ekstra', { id: 'dino-1', chain: 'Dino' }), product('Masło ekstra'), product('Masło klarowane')])).toEqual(['Masło klarowane'])
+  })
+
+  it('shows nothing where it cannot tell', () => {
+    expect(alikeTo([product('Szampon', { category: null }), product('Szampon do włosów', { category: null })])).toEqual([])
+    expect(alikeTo([product('Ser gouda'), product('Ser edamski', { category: 'meals' }), product('Jogurt')])).toEqual([])
+    // Nothing but numbers and short words is left of its name.
+    expect(alikeTo([product('7up 330 ml'), product('Woda 330 ml')])).toEqual([])
+  })
+
+  it('goes by the plain words of an offer nobody has found the product of', () => {
+    expect(alikeTo([], [offer('Pyszna Dolina Poranek', { product: 'jogurt naturalny' }), offer('Jogobella', { product: 'jogurt owocowy' }), offer('Poranek na działce', { product: 'kawa mielona', category: 'beverages' })])).toEqual(['Jogobella'])
+  })
+
+  it('looks for recipes for what is cooked from', () => {
+    const cooked = (name: string, extra: Partial<ShopProduct> = {}) => isToCookFrom(shown([product(name, extra)])[0])
+    expect(cooked('Masło ekstra')).toBe(true)
+    // Salt and pepper go into everything.
+    expect([cooked('Sól morska gruboziarnista'), cooked('Pieprz czarny ziarnisty')]).toEqual([false, false])
+    // A salad that is ready, though its name begins with the egg in it, and a jar for a baby.
+    expect([cooked('Jajko sałatka warzywna', { category: 'meals' }), cooked('Jabłka z twarożkiem po 6. miesiącu', { category: null })]).toEqual([false, false])
+    // Nobody has said what the offer is about: that is no reason to say nothing.
+    expect(isToCookFrom(shown([], [offer('Masło', { category: null })])[0])).toBe(true)
+  })
+
+  it('shows a recipe of the person and one of the app in the same way, by the portion', () => {
+    const own = { id: 'own', name: 'Zupa', minutes: null, ingredients: [{ name: 'Marchew, surowa' }], food: { ...values(50, 2), servingG: 400 } } as unknown as Recipe
+    const ready: ReadyRecipe = { id: 'ready', name: 'Hummus', minutes: 10, servings: 4, meals: ['snack'], meatless: true, ingredients: ['Ciecierzyca z puszki, odsączona'], portionG: 100, kcal: 220, proteinG: 8, fatG: 12, carbsG: 18 }
+    expect(recipeRows([own], [ready])).toEqual([
+      { id: 'own', name: 'Zupa', minutes: null, own: true, ingredients: ['Marchew, surowa'], kcal: 200, proteinG: 8 },
+      { id: 'ready', name: 'Hummus', minutes: 10, own: false, ingredients: ['Ciecierzyca z puszki, odsączona'], kcal: 220, proteinG: 8 }
+    ])
+    expect(recipeRows(null, null)).toEqual([])
   })
 })

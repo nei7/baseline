@@ -1,6 +1,8 @@
-import { type Aisle, BAND_FROM, type Claim, type FoodCategory, type FoodScore, type LocalDate, type Offer, type OfferUnit, type Price, type ProductFacts, type ShopProduct, type ValuesFrom, aisleOf, claimsOf, listName, normaliseText, proteinPerZloty, shelf } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type Twin, type UnitPrice, type ValuesFrom, aisleOf, claimsOf, listName, nameKey, nameStems, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, unitPrice } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
+
+const byName = new Intl.Collator('pl')
 
 export interface CardPrice {
   priceGr: number
@@ -10,9 +12,12 @@ export interface CardPrice {
   source: 'offer' | 'before' | 'site' | 'paid'
   /** The day of a price outside an offer; for the price before an offer that is over, the day it began. */
   seenOn: LocalDate | null
-  /** The entry in the price book, for a price of the person. */
-  paidId: string | null
+  /** The last day of a price of the site, where the site names one. */
+  until: LocalDate | null
 }
+
+/** A price the person typed in, as much as is needed to put it right. */
+export type PaidEntry = Pick<Price, 'id' | 'priceGr' | 'amount' | 'unit' | 'loose' | 'seenOn'>
 
 /** One card of the products page: an offer, a product of a shop, or an offer with the product it is about. */
 export interface ShelfCard {
@@ -32,22 +37,36 @@ export interface ShelfCard {
   more: { offer: Offer, later: boolean, ended: boolean }[]
   product: ShopProduct | null
   price: CardPrice | null
+  /** The last price the person typed in, whichever price is shown: next to an offer it is still there, to be put right. */
+  paid: Price | null
   facts: Pick<ProductFacts, 'per100' | 'liquid'> | null
   /** Where the values are from; null when they are those of the product below, which says itself who named it. */
   factsFrom: ValuesFrom | null
   /** The product somebody said the offer is about, when the values are those of it. */
   matched: Offer['matched']
+  /** What it is made of, as printed. */
+  ingredients: string | null
+  /** Where that is from; null when it is of the product below. */
+  ingredientsFrom: IngredientsFrom | null
   /** null for what is not rated, and where too little is known. */
   score: FoodScore | null
   /** None out of an estimate: they are what a label may say. */
   claims: Claim[]
-  /** Its name on the shopping list and in the price book. */
+  /** Its name on the shopping list. */
   listed: string
+  /** Its name in the price book, in full: "Masło" on the list is any butter, and a price is of this one. */
+  priced: string
   /** What it can be found by. */
   text: string
 }
 
 const entryOf = (chain: string, name: string) => `${normaliseText(chain)}|${normaliseText(name)}`
+
+/** The same product under other numbers of its shop. A copy kept on the device by an earlier version knows none of them, or only the numbers. */
+const twinsOf = ({ sameAs }: ShopProduct): Twin[] => (sameAs ?? []).filter(twin => typeof twin === 'object')
+
+/** Under what a price of a thing may be in the price book. A new one goes under the first: the shop calls it the same all the time, and leaflets do not. */
+const bookNames = (product: ShopProduct | null, offers: readonly Offer[]): string[] => [...(product ? [product, ...twinsOf(product)].map(listName) : []), ...offers.map(({ name }) => listName({ name, brand: null }))]
 
 /** The last price the person paid for each thing, by its chain and its very name. */
 function lastPaid(prices: readonly Price[]): Map<string, Price> {
@@ -60,6 +79,9 @@ function lastPaid(prices: readonly Price[]): Map<string, Price> {
   }
   return last
 }
+
+/** What the site of the chain asks for it on a day. What it costs after the last day of a price nobody knows. A copy kept by an earlier version says of no last day. */
+const siteAsks = ({ priceGr, priceTo }: ShopProduct, day: LocalDate) => priceGr !== null && (priceTo ?? day) >= day
 
 const isOver = (offer: Offer, today: LocalDate) => offer.validTo < today
 const isLater = (offer: Offer, today: LocalDate) => offer.validFrom > today
@@ -80,59 +102,64 @@ const inFront = (today: LocalDate) => (a: Offer, b: Offer): number =>
 export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer[], prices: readonly Price[], today: LocalDate): ShelfCard[] {
   const paid = lastPaid(prices)
 
-  const paidFor = (price: Price): CardPrice => ({ priceGr: price.priceGr, amount: price.amount, unit: price.unit, source: 'paid', seenOn: price.seenOn, paidId: price.id })
+  const paidFor = (chain: string, names: readonly string[]): Price | null => names.flatMap(name => paid.get(entryOf(chain, name)) ?? []).sort((a, b) => b.seenOn.localeCompare(a.seenOn))[0] ?? null
 
-  function ofProduct(product: ShopProduct): CardPrice | null {
-    const own = paid.get(entryOf(product.chain, listName(product)))
+  function outsideOffers(own: Price | null, product: ShopProduct | null): CardPrice | null {
+    const site = product !== null && siteAsks(product, today) ? product : null
     // What the person saw at the till counts until the site has something newer.
-    if (own && (product.priceGr === null || own.seenOn >= product.readOn)) return paidFor(own)
-    return product.priceGr === null ? null : { priceGr: product.priceGr, amount: product.amount, unit: product.unit, source: 'site', seenOn: product.readOn, paidId: null }
+    if (own && (!site || own.seenOn >= site.readOn)) return { priceGr: own.priceGr, amount: own.amount, unit: own.unit, source: 'paid', seenOn: own.seenOn, until: null }
+    return site && { priceGr: site.priceGr!, amount: site.amount, unit: site.unit, source: 'site', seenOn: site.readOn, until: site.priceTo ?? null }
   }
 
   /**
-   * The price of the offer, else the one before it, else that of the product. Of an offer that is
-   * over the price is no more: that of the product, else one the person typed in under the name
-   * of the card, else the one before the offer, from the day it began.
+   * The price of the offer, else the one before it, else the last one known outside offers. Of an
+   * offer that is over the price is no more: the last one known, else the one before the offer,
+   * from the day it began.
    */
-  function priceOf(offer: Offer | null, product: ShopProduct | null, listed: string): CardPrice | null {
-    const known = () => product && ofProduct(product)
-    if (!offer) return known()
-    if (!isOver(offer, today)) {
-      if (offer.priceGr !== null) return { priceGr: offer.priceGr, amount: offer.amount, unit: offer.unit, source: 'offer', seenOn: null, paidId: null }
-      if (offer.regularPriceGr !== null) return { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before', seenOn: null, paidId: null }
-      return known()
-    }
-    const own = paid.get(entryOf(offer.chain, listed))
-    return known() ?? (own ? paidFor(own) : null) ?? (offer.regularPriceGr === null ? null : { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before', seenOn: offer.validFrom, paidId: null })
+  function priceOf(offer: Offer | null, outside: () => CardPrice | null): CardPrice | null {
+    if (!offer) return outside()
+    const over = isOver(offer, today)
+    if (!over && offer.priceGr !== null) return { priceGr: offer.priceGr, amount: offer.amount, unit: offer.unit, source: 'offer', seenOn: null, until: null }
+    const before = offer.regularPriceGr === null ? null : { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before' as const, seenOn: over ? offer.validFrom : null, until: null }
+    return over ? outside() ?? before : before ?? outside()
   }
 
   return shelf(products, offers, inFront(today)).map((on): ShelfCard => {
     const { offer, product } = on
-    const own = product?.per100 ? { per100: product.per100, liquid: product.liquid } : null
+    const its = product?.per100 ? { per100: product.per100, liquid: product.liquid } : null
     // A copy kept on the device by an earlier version does not say where the values are from.
-    const ownFrom = own && (product!.per100From ?? 'label')
+    const itsFrom = its && (product!.per100From ?? 'label')
     // What the name of the offer tells, where nothing more is known. A copy kept by an earlier version has nothing of it.
     const known = offer?.known ?? null
-    const byName = !own && known?.per100 ? { per100: known.per100, liquid: known.liquid } : null
+    const byName = !its && known?.per100 ? { per100: known.per100, liquid: known.liquid } : null
     // The word of the person first, then what is known of the product, then what the app matched by the name, then an estimate.
-    const matched = offer?.matched && (offer.matched.by === 'person' || !own || ownFrom === 'alike') ? offer.matched : null
-    const facts = matched ?? own ?? byName
-    const factsFrom = matched ? null : (ownFrom || (byName && known!.per100From)) ?? null
+    const matched = offer?.matched && (offer.matched.by === 'person' || !its || itsFrom === 'alike') ? offer.matched : null
+    const facts = matched ?? its ?? byName
+    const factsFrom = matched ? null : (itsFrom || (byName && known!.per100From)) ?? null
+    // When the person said the offer is about another product, the list of the shop is not of that.
+    const list: Pick<ShelfCard, 'ingredients' | 'ingredientsFrom'> = matched?.by !== 'person' && product?.ingredients
+      ? { ingredients: product.ingredients, ingredientsFrom: product.ingredientsFrom ?? 'label' }
+      : { ingredients: (matched ?? known)?.ingredients ?? null, ingredientsFrom: matched ? null : (known?.ingredientsFrom ?? null) }
     const named = on.offer
       ? { id: on.offer.id, chain: on.offer.chain, name: on.offer.name, brand: null, category: on.offer.category, listed: capitalised(on.offer.product) }
       : { id: on.product.id, chain: on.product.chain, name: on.product.name, brand: on.product.brand, category: on.product.category, listed: listName(on.product) }
+    const names = bookNames(product, [...(offer ? [offer] : []), ...on.more])
+    const own = paidFor(named.chain, names)
     return {
       ...named,
+      priced: names[0]!,
       aisle: product?.aisle ?? aisleOf({ name: offer?.product ?? '', category: named.category }),
       offer,
       later: offer !== null && isLater(offer, today),
       ended: offer !== null && isOver(offer, today),
       more: on.more.map(other => ({ offer: other, later: isLater(other, today), ended: isOver(other, today) })),
       product,
-      price: priceOf(offer, product, named.listed),
+      price: priceOf(offer, () => outsideOffers(own, product)),
+      paid: own,
       facts,
       factsFrom,
       matched,
+      ...list,
       score: matched?.score ?? product?.score ?? known?.score ?? null,
       claims: facts && factsFrom !== 'alike' ? claimsOf(facts.per100, facts.liquid) : [],
       text: normaliseText([named.name, offer?.product, ...on.more.map(({ name }) => name), product?.name, product?.brand, named.chain].filter(Boolean).join(' '))
@@ -140,11 +167,197 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
   })
 }
 
+/** What it is in plain words, for the shopping list to find its price by; null where the price book has nothing else for a name. */
+export const plainNameOf = ({ listed, priced }: Pick<ShelfCard, 'listed' | 'priced'>): string | null => (normaliseText(listed) === normaliseText(priced) ? null : listed)
+
 /** "Masło ekstra 200 g" says its size: the card need not say it again. */
 export function nameSaysSize(name: string, amount: number, unit: OfferUnit): boolean {
   const { count, unit: said } = shownAmount(amount, unit)
   const words = { kg: 'kg', g: 'g', l: 'l', ml: 'ml', piece: 'szt' }[said]
   return new RegExp(`(?<![\\d,.])${formatDecimal(count).replace(',', '[,.]')}\\s*${words}(?!\\p{L})`, 'iu').test(name)
+}
+
+// ---- a page of its own ---------------------------------------------------------------------------
+
+/** The page of a card. The product of the shop gives the address where there is one: offers come and go. */
+export const productPath = ({ id, product }: Pick<ShelfCard, 'id' | 'product'>): string => `/nutrition/products/${encodeURIComponent(product?.id ?? id)}`
+
+/**
+ * The card at an address: that of its product, under any number of its shop, or of any offer on it,
+ * for another one may be in front by now. An older offer that is not on it any more, but gave the
+ * thing its address while it was the last one, leads to the card through the last one there is.
+ */
+export function cardAt(cards: readonly ShelfCard[], id: string, earlier: readonly EarlierOffers[] = []): ShelfCard | null {
+  const found = cards.find(({ id: own, product }) => own === id || (product !== null && [product, ...twinsOf(product)].some(one => one.id === id))) ?? cards.find(card => card.more.some(({ offer }) => offer.id === id))
+  const last = found ? undefined : earlier.find(({ ids }) => ids.includes(id))?.last
+  return found ?? (last === undefined ? null : cardAt(cards, last))
+}
+
+/** What is left of a card when an offer went, which may have been the one that gave it its address: the card with its product, or with another of its offers. */
+export function leftOf({ product, offer, more }: ShelfCard, cards: readonly ShelfCard[]): ShelfCard | null {
+  const ids = [product?.id, offer?.id, ...more.map(other => other.offer.id)].filter(id => id !== undefined)
+  return ids.map(id => cardAt(cards, id)).find(card => card !== null) ?? null
+}
+
+/** One offer, however its condition is put in another leaflet: as much money for as much of it, on some of the same days. */
+export const isSameOffer = (a: Offer, b: Offer): boolean =>
+  a.validFrom <= b.validTo && b.validFrom <= a.validTo
+  && (a.priceGr === null ? b.priceGr === null && a.condition === b.condition : a.priceGr === b.priceGr && a.amount === b.amount && a.unit === b.unit)
+
+/**
+ * What is worked out of all the names, once for one list of cards: it is the same list from page to
+ * page until something in it changes, and reading two thousand names takes a phone a while.
+ */
+function oncePerList<Made extends object>(make: (cards: readonly ShelfCard[]) => Made): (cards: readonly ShelfCard[]) => Made {
+  const made = new WeakMap<readonly ShelfCard[], Made>()
+  return (cards) => {
+    const known = made.get(cards) ?? make(cards)
+    made.set(cards, known)
+    return known
+  }
+}
+
+/** With the brand, as the shop and as the leaflet have it. */
+const fullNames = ({ product, offer }: ShelfCard): string[] => [...(product ? [`${product.brand ?? ''} ${product.name}`] : []), ...(offer ? [offer.name] : [])]
+
+/**
+ * What the shop calls the product, where its offer has another name: "yoghurt, several kinds"
+ * stands on the page of one of them, and what is known is of that one. null when both say the same.
+ */
+export function otherNameOf({ offer, product }: Pick<ShelfCard, 'offer' | 'product'>): string | null {
+  if (!offer || !product) return null
+  const names = [product, ...twinsOf(product)].map(({ name, brand }) => nameKey(`${brand ?? ''} ${name}`))
+  return names.includes(nameKey(offer.name)) ? null : listName(product)
+}
+
+const namesakesIn = oncePerList(cards => namesakeFinder(cards.flatMap(card => fullNames(card).map(name => ({ card, name }))), ({ name }) => name))
+
+/** What other chains sell under just the same name, whatever its size. */
+export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCard[] {
+  const find = namesakesIn(cards)
+  const named = new Set(fullNames(card).flatMap(name => find(name).map(({ card: other }) => other)))
+  return [...named].filter(({ chain }) => chain !== card.chain).sort((a, b) => byName.compare(a.chain, b.chain))
+}
+
+/** What a kilogram or a litre of it costs today. An offer that has not begun asks for nothing yet, and a piece weighs what it weighs. */
+function perMeasure({ price, later }: ShelfCard): UnitPrice | null {
+  const unit = price && !(later && price.source === 'offer') ? unitPrice(price) : null
+  return unit?.per === 'piece' ? null : unit
+}
+
+/** The name rules pass over it, but it costs more for a reason. */
+const isOrganic = (card: ShelfCard) => fullNames(card).some(name => /(?<!\p{L})(?:bio|eko|ekologiczn\p{L}+)(?!\p{L})/iu.test(name))
+
+/** By how much a kilogram or a litre costs less there. null when it does not, or when the two cannot be compared. */
+export function savedThere(card: ShelfCard, other: ShelfCard): UnitPrice | null {
+  const [here, there] = [perMeasure(card), perMeasure(other)]
+  if (!here || !there || here.per !== there.per || there.gr >= here.gr || isOrganic(card) !== isOrganic(other)) return null
+  return { gr: here.gr - there.gr, per: here.per }
+}
+
+/** In plain words, where they are known: a brand says nothing about what a thing is like. */
+const plainName = ({ product, offer }: ShelfCard): string => product?.name ?? offer!.product
+
+/** What comes after it is what a thing has in it or is meant for, not what it is: a biscuit with butter is no butter. */
+const PHRASE = /[,:]|\s(?:z|ze|w|we|o|na|do)\s/u
+
+interface Called {
+  card: ShelfCard
+  /** All its words, and how much fat or cocoa it says it has. */
+  words: Set<string>
+  /** Those that say what it is. */
+  itself: Set<string>
+  /** Of those, the one that most names of its category begin with, for the first one may be a brand: "masło" of "Łaciate masło ekstra". */
+  kind: string | undefined
+}
+
+/** How all the cards are called, and how much a word in common says: the fewer things have it, the more. */
+const callingsIn = oncePerList((cards) => {
+  const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1)
+  const holders = new Map<string, number>()
+  const firsts = new Map<string, number>()
+  const called = cards.map((card): Called => {
+    const name = plainName(card)
+    const said = name.split(PHRASE)[0]!
+    const stems = nameStems(name)
+    const itself = said === name ? stems : nameStems(said)
+    const words = new Set([...stems, ...[...name.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map(([, share]) => `${Number(share!.replace(',', '.'))}%`)])
+    for (const word of words) count(holders, word)
+    const [kind] = itself
+    if (kind !== undefined) count(firsts, `${card.category} ${kind}`)
+    return { card, words, itself, kind }
+  })
+  for (const one of called) {
+    const timesFirst = (word: string) => firsts.get(`${one.card.category} ${word}`) ?? 0
+    for (const word of one.itself) if (timesFirst(word) > timesFirst(one.kind!)) one.kind = word
+  }
+  return { called, weightOf: (word: string) => Math.log(1 + cards.length / holders.get(word)!) }
+})
+
+/** Milk and condensed milk share a name, but one has less than half the energy of the other. */
+function isFarInEnergy(a: ShelfCard, b: ShelfCard): boolean {
+  if (!a.facts || !b.facts) return false
+  const [less, more] = [a.facts.per100.kcal, b.facts.per100.kcal].sort((x, y) => x - y) as [number, number]
+  return more - less > 75 && less < 0.45 * more
+}
+
+/** How much two things have to have in common, of all their words by weight. */
+const LEAST_COMMON = 0.12
+/** From two aisles they are mostly two things, a roll and breadcrumbs, unless called much the same: chains do not agree on where pesto stands. */
+const LEAST_ACROSS_AISLES = 0.25
+/** What is fresh is not like what comes in a tin, whatever it is called. */
+const leastCommon = (a: ShelfCard, b: ShelfCard) => (a.aisle === b.aisle ? LEAST_COMMON : a.aisle === 'produce' || b.aisle === 'produce' ? Infinity : LEAST_ACROSS_AISLES)
+/** And how much of what the most alike one has: next to another cottage cheese, a cream cheese is not alike. */
+const LEAST_OF_MOST = 0.35
+
+/**
+ * Things of the same kind in any chain, the most alike in name first, then the better rated. Two
+ * are of a kind when the kind of one stands in what the other is called. Tried on 2026-12-22 on the
+ * 2030 things of three chains that have a category: 86 in 100 have something alike. Read for 30 of
+ * them taken at random, 118 of the 129 shown first were what a person would call alike.
+ */
+export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCard[] {
+  const { called, weightOf } = callingsIn(cards)
+  const mine = called.find(one => one.card.id === card.id)
+  if (card.category === null || !mine?.kind) return []
+  const weigh = (words: Iterable<string>) => [...words].reduce((sum, word) => sum + weightOf(word), 0)
+  const same = new Set(elsewhere(card, cards))
+  const found: { other: ShelfCard, common: number }[] = []
+  for (const its of called) {
+    const other = its.card
+    if (its === mine || other.category !== card.category || !its.kind || !(its.itself.has(mine.kind) || mine.itself.has(its.kind))) continue
+    if (same.has(other) || isFarInEnergy(card, other)) continue
+    const both = weigh([...mine.words].filter(word => its.words.has(word)))
+    const common = both / (weigh(mine.words) + weigh(its.words) - both)
+    if (common >= leastCommon(card, other)) found.push({ other, common })
+  }
+  const most = Math.max(0, ...found.map(({ common }) => common))
+  const step = (common: number) => Math.round(common * 10)
+  return found
+    .filter(({ common }) => common >= LEAST_OF_MOST * most)
+    .sort((a, b) => step(b.common) - step(a.common) || (b.other.score?.value ?? 0) - (a.other.score?.value ?? 0) || byName.compare(a.other.name, b.other.name))
+    .map(({ other }) => other)
+}
+
+/** The price on the page of a product, which was read on one day. One with a last day is an offer until then. */
+function sitePricesOf({ id, priceGr, priceTo, amount, unit, loose, readOn }: ShopProduct): PastPrice[] {
+  if (priceGr === null) return []
+  const price = { id: `site:${id}`, priceGr, amount, unit, loose }
+  return [priceTo ? { ...price, source: 'offer', from: readOn, to: priceTo, condition: null } : priceOfDay({ ...price, source: 'site', seenOn: readOn })]
+}
+
+/**
+ * What the device knows by itself of what a thing has cost, for when the server does not answer.
+ * The server has more: offers long over, and the prices the site had before.
+ */
+export function knownPrices({ chain, product, offer, more }: ShelfCard, prices: readonly Price[], today: LocalDate): PastPrice[] {
+  const offers = [...(offer ? [offer] : []), ...more.map(other => other.offer)]
+  const entries = new Set(bookNames(product, offers).map(name => entryOf(chain, name)))
+  return [
+    ...offers.filter(other => !isLater(other, today)).flatMap(other => pricesOfOffer(other, product?.loose)),
+    ...(product ? sitePricesOf(product) : []),
+    ...prices.filter(price => price.source === 'paid' && entries.has(entryOf(price.chain, price.name))).map(priceOfDay)
+  ]
 }
 
 // ---- to cook from -------------------------------------------------------------------------------
@@ -161,23 +374,57 @@ export interface Picked {
 
 export const pickOf = ({ id, listed, chain, aisle, matched, product }: ShelfCard): Picked => ({ id, name: listed, chain, aisle, foodId: matched?.foodId ?? product?.foodId ?? null })
 
+/**
+ * Whether recipes say something about a thing. Not about salt, which goes into all of them, nor
+ * about a dish that is ready, nor about what a shop sells for small children or not as food at all.
+ */
+export const isToCookFrom = ({ listed, category, product }: ShelfCard): boolean =>
+  category !== 'meals' && (product === null || product.category !== null) && namesToGet([listed]).length > 0
+
+type Pictured = Pick<ShelfCard, 'offer' | 'product' | 'more'>
+
 const placeOf = (offer: Offer): string[] => (offer.hasPicture ? [`/api/v1/offers/${offer.id}/picture`] : [])
+/** The browser keeps a picture for a week, and whose it is may change in that time: each has an address of its own, or the note on whose it is would stand under another. A copy kept by an earlier version does not say. */
+const photoOf = ({ id, hasPicture, pictureFrom }: ShopProduct): string[] => (hasPicture ? [`/api/v1/shop-products/${id}/picture${pictureFrom ? `?of=${pictureFrom}` : ''}`] : [])
 const matchedOf = (offer: Offer): string[] => (offer.matched?.hasPicture && offer.matched.barcode ? [`/api/v1/products/${offer.matched.barcode}/picture`] : [])
 
 /**
- * Where the picture of a card may come from, the best first: the place on the page where its offer
- * stood, the photo from the shop, the place where another offer for the same thing stood, else one
- * of the product they are about.
+ * Where the picture of a card may come from, the best first: the photo from the shop, the place on
+ * the page where its offer stood, the place where another offer for the same thing stood, else one
+ * of the product they are about. The photo shows the whole product on white, and a place on a page
+ * often a part of it, with prices and the product next to it: of 28 cards with both, looked at on
+ * 2026-12-22, the photo was as good or better on all. An offer stands with a product only when it
+ * is certain to be about it, so the photo is of the right thing. Where the shop has none, the one
+ * people took of the product comes last: its pack may be an older or a foreign one.
  */
-export function picturesOf({ offer, product, more }: Pick<ShelfCard, 'offer' | 'product' | 'more'>): string[] {
+export function picturesOf({ offer, product, more }: Pictured): string[] {
   const others = more.map(other => other.offer)
+  const photo = product ? photoOf(product) : []
+  const fromShop = product?.pictureFrom === 'shop'
   return [
+    ...(fromShop ? photo : []),
     ...(offer ? placeOf(offer) : []),
-    ...(product?.hasPicture ? [`/api/v1/shop-products/${product.id}/picture`] : []),
     ...others.flatMap(placeOf),
-    ...[...(offer ? [offer] : []), ...others].flatMap(matchedOf)
+    ...[...(offer ? [offer] : []), ...others].flatMap(matchedOf),
+    ...(fromShop ? [] : photo)
   ]
 }
+
+/** Of the same product in Open Food Facts, which people took. A copy kept by an earlier version does not say, and has only those of the shops. */
+const isBorrowed = (product: ShopProduct | null) => product?.pictureFrom === 'barcode' || product?.pictureFrom === 'same'
+
+/** Whether the picture shown first is one of those: then the pack in the shop may look different. */
+export function isPictureBorrowed(card: Pictured): boolean {
+  const first = picturesOf(card)[0] ?? ''
+  return first.startsWith('/api/v1/products/') || (first.startsWith('/api/v1/shop-products/') && isBorrowed(card.product))
+}
+
+/** Something on the card is of Open Food Facts, or an estimate made of its products: their terms ask for a word about them. What was matched and has no barcode is of the app's own catalogue. */
+export const isOfOpenFoodFacts = ({ offer, more, product, factsFrom, ingredientsFrom, score }: ShelfCard): boolean =>
+  [offer, ...more.map(other => other.offer)].some(one => one?.matched?.barcode)
+  || factsFrom === 'barcode' || factsFrom === 'same' || factsFrom === 'alike'
+  || ingredientsFrom === 'barcode' || ingredientsFrom === 'same'
+  || score?.basis === 'alike' || isBorrowed(product)
 
 // ---- what to look for ---------------------------------------------------------------------------
 
@@ -201,8 +448,6 @@ export interface ShelfFilters {
 export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, rated: false, aisle: 'all', claims: [], order: 'offers' })
 
 export const proteinOfCard = ({ price, facts }: ShelfCard): number | null => (price && facts ? proteinPerZloty(price, facts.per100.proteinG) : null)
-
-const byName = new Intl.Collator('pl')
 
 /** The cards that fit, in the order asked for; equal ones by name. What the order says nothing about comes last. */
 export function chosenCards(cards: readonly ShelfCard[], filters: ShelfFilters): ShelfCard[] {

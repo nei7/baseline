@@ -40,7 +40,7 @@ const cost = computed(() => {
     <div class="ml-auto flex flex-wrap gap-2">
       <UButton
         v-if="meals.picked.length > 0 && !creating"
-        :to="{ query: { tab: 'meals' } }"
+        :to="{ path: '/nutrition/products', query: { tab: 'meals' } }"
         :label="t('products.bar.cook', { n: meals.picked.length })"
         icon="i-lucide-chef-hat"
         :color="toBuy.length > 0 ? 'neutral' : 'primary'"

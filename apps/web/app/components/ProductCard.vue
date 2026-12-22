@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { Aisle } from '@baseline/shared'
-import { type ShelfCard, picturesOf } from '~/utils/products'
+import { type ShelfCard, picturesOf, productPath } from '~/utils/products'
 
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
  * it costs, for an offer until when and what has to be done to get it, other offers for the same
  * thing, and how good it is for health. A thing whose offer is over is a product, with a word on
  * its last offer. A row with a small picture on a phone, a card with a large one where there is room.
+ * All of it leads to the page of the product; what can be done at once lies above that link.
  */
 const props = defineProps<{
   card: ShelfCard
@@ -16,112 +16,38 @@ const props = defineProps<{
   /** Says how much protein a złoty buys, when the cards are sorted by it. */
   showProtein: boolean
 }>()
-const emit = defineEmits<{ look: [], edit: [], remove: [], add: [], pick: [], price: [] }>()
+const emit = defineEmits<{ edit: [], remove: [], add: [], pick: [], price: [] }>()
 
 const { t } = useI18n()
-const { amountText, priceParts, offerText, datesText, dayText } = useOfferText()
+const { offerText, datesText } = useOfferText()
 const { shortText } = useProductText()
+const { isProduct, priceOf, sizeOf, originText, isPaidToday } = useCardText()
 
-const AISLE_ICONS: Record<Aisle, string> = {
-  produce: 'i-lucide-carrot',
-  bakery: 'i-lucide-croissant',
-  dairy: 'i-lucide-milk',
-  meat: 'i-lucide-beef',
-  fish: 'i-lucide-fish',
-  dry: 'i-lucide-wheat',
-  canned: 'i-lucide-soup',
-  seasoning: 'i-lucide-leaf',
-  sweets: 'i-lucide-candy',
-  drinks: 'i-lucide-cup-soda',
-  frozen: 'i-lucide-snowflake',
-  other: 'i-lucide-package'
-}
-
-/** The next one when a picture does not come. */
 const pictures = computed(() => picturesOf(props.card))
-const missing = ref<string[]>([])
-const picture = computed(() => pictures.value.find(url => !missing.value.includes(url)) ?? null)
-
-const price = computed(() => (props.card.price ? priceParts(props.card.price) : null))
-
-/** Without an offer that holds or begins later, the card stands for the product. */
-const asProduct = computed(() => props.card.offer === null || props.card.ended)
+const price = computed(() => priceOf(props.card))
+const asProduct = computed(() => isProduct(props.card))
 /** Offers that are over say nothing more than the last one does. */
 const others = computed(() => props.card.more.filter(({ ended }) => !ended))
-
-/** How much there is, unless the name or the price ("3,99 zł/kg") has said it. */
-const size = computed(() => {
-  const { price: known, product, name } = props.card
-  if (product?.loose && !known) return t('products.loose')
-  const isPriced = known !== null && known.amount !== null
-  if (isPriced && price.value?.perUnit === null) return null
-  const { amount, unit } = isPriced ? known : (product ?? { amount: null, unit: null })
-  return amount === null || unit === null || nameSaysSize(name, amount, unit) ? null : amountText({ amount, unit })
-})
-
-/** Where a price outside an offer comes from. */
-const origin = computed(() => {
-  const { price: known } = props.card
-  if (!known || known.source === 'offer') return null
-  if (known.source === 'before') return known.seenOn ? t('costs.line.leaflet', { date: dayText(known.seenOn) }) : t('products.outsideOffer')
-  return t(`costs.line.${known.source}`, { date: dayText(known.seenOn!) })
-})
-
+const size = computed(() => sizeOf(props.card))
+const origin = computed(() => originText(props.card.price))
 const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : null))
 </script>
 
 <template>
-  <li class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-default p-3 sm:flex sm:flex-col">
-    <!-- The same as "Podgląd" below, for a finger or a mouse: the keyboard and a screen reader have that one. -->
-    <button
-      type="button"
-      class="flex size-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-default sm:h-44 sm:w-full"
-      :class="picture ? 'bg-white' : 'bg-elevated/50 text-muted'"
-      tabindex="-1"
-      aria-hidden="true"
-      @click="emit('look')"
-    >
-      <img
-        v-if="picture"
-        :key="picture"
-        :src="picture"
-        alt=""
-        loading="lazy"
-        class="size-full object-contain"
-        @error="missing.push(picture)"
-      >
-      <UIcon
-        v-else
-        :name="AISLE_ICONS[card.aisle]"
-        class="size-8 sm:size-12"
-      />
-    </button>
+  <li class="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-default p-3 transition-colors has-[a[data-page]:hover]:border-accented sm:flex sm:flex-col">
+    <ProductPicture
+      :sources="pictures"
+      :icon="AISLE_ICONS[card.aisle]"
+      icon-class="size-8 sm:size-12"
+      class="size-20 sm:h-44 sm:w-full"
+    />
 
     <div class="min-w-0 sm:mt-3">
-      <div class="flex items-start justify-between gap-2">
-        <div class="flex min-w-0 flex-wrap gap-1.5 pt-1">
-          <UBadge
-            v-if="!asProduct"
-            :label="card.later ? t('products.soon') : t('products.onOffer')"
-            icon="i-lucide-tag"
-            :variant="card.later ? 'subtle' : 'solid'"
-          />
-          <UBadge
-            :label="card.chain"
-            icon="i-lucide-store"
-            color="neutral"
-            variant="subtle"
-          />
-          <UBadge
-            :label="t(`shopping.aisles.${card.aisle}`)"
-            :icon="AISLE_ICONS[card.aisle]"
-            color="neutral"
-            variant="outline"
-          />
-        </div>
+      <!-- The badges flow around the buttons and under them: on a small screen the name of an aisle needs the whole row, or two. -->
+      <div class="flow-root">
         <div
           v-if="card.offer"
-          class="flex shrink-0"
+          class="relative z-10 float-right ml-0.5 flex"
         >
           <UButton
             icon="i-lucide-pencil"
@@ -142,10 +68,38 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
             @click="emit('remove')"
           />
         </div>
+        <div class="-mr-1.5 -mb-1.5 pt-1">
+          <UBadge
+            v-if="!asProduct"
+            :label="card.later ? t('products.soon') : t('products.onOffer')"
+            icon="i-lucide-tag"
+            :variant="card.later ? 'subtle' : 'solid'"
+            class="mr-1.5 mb-1.5 align-top"
+          />
+          <UBadge
+            :label="card.chain"
+            icon="i-lucide-store"
+            color="neutral"
+            variant="subtle"
+            class="mr-1.5 mb-1.5 align-top"
+          />
+          <UBadge
+            :label="t(`shopping.aisles.${card.aisle}`)"
+            :icon="AISLE_ICONS[card.aisle]"
+            color="neutral"
+            variant="outline"
+            :ui="{ label: 'whitespace-normal' }"
+            class="mr-1.5 mb-1.5 max-w-[calc(100%-0.375rem)] align-top"
+          />
+        </div>
       </div>
 
       <p class="mt-1.5 text-highlighted">
-        {{ card.name }}
+        <NuxtLink
+          :to="productPath(card)"
+          data-page
+          class="after:absolute after:inset-0 after:rounded-lg hover:underline hover:decoration-1 hover:underline-offset-2 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
+        >{{ card.name }}</NuxtLink>
       </p>
       <p
         v-if="card.brand"
@@ -172,7 +126,7 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
           class="text-sm text-muted"
         > · <button
           type="button"
-          class="cursor-pointer underline decoration-1 underline-offset-2"
+          class="relative z-10 cursor-pointer underline decoration-1 underline-offset-2"
           :aria-label="t('products.typePriceNamed', { name: card.name })"
           @click="emit('price')"
         >{{ t('products.typePrice') }}</button></span>
@@ -181,14 +135,14 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         v-if="origin"
         class="text-sm text-muted tabular-nums"
       >
-        {{ origin }}<template v-if="card.price?.paidId">
+        {{ origin }}<template v-if="card.price?.source === 'paid'">
           · <button
             type="button"
-            class="cursor-pointer underline decoration-1 underline-offset-2"
-            :aria-label="t('products.fixPriceNamed', { name: card.name })"
+            class="relative z-10 cursor-pointer underline decoration-1 underline-offset-2"
+            :aria-label="isPaidToday(card) ? t('products.fixPriceNamed', { name: card.name }) : t('products.newPriceNamed', { name: card.name })"
             @click="emit('price')"
           >
-            {{ t('products.fixPrice') }}
+            {{ isPaidToday(card) ? t('products.fixPrice') : t('products.newPrice') }}
           </button>
         </template>
       </p>
@@ -260,20 +214,8 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
           :href="card.offer.leafletUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="underline decoration-1 underline-offset-2"
+          class="relative z-10 underline decoration-1 underline-offset-2"
         >{{ t('offers.seeLeaflet') }}</a>
-      </p>
-      <p
-        v-else-if="card.product"
-        class="mt-1 text-sm text-muted"
-      >
-        <a
-          :href="card.product.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="underline decoration-1 underline-offset-2"
-          :aria-label="t('products.onSiteNamed', { name: card.name })"
-        >{{ t('products.onSite') }}</a>
       </p>
     </div>
 
@@ -283,10 +225,11 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         :label="onList ? t('products.onList') : t('products.toList')"
         :aria-label="onList ? t('products.onListNamed', { name: card.listed }) : t('products.toListNamed', { name: card.listed })"
         :icon="onList ? 'i-lucide-check' : 'i-lucide-shopping-basket'"
-        :disabled="onList"
+        :aria-disabled="onList"
         color="neutral"
         variant="outline"
         size="sm"
+        class="relative z-10"
         @click="emit('add')"
       />
       <UButton
@@ -297,16 +240,8 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         :color="picked ? 'primary' : 'neutral'"
         :variant="picked ? 'subtle' : 'outline'"
         size="sm"
+        class="relative z-10"
         @click="emit('pick')"
-      />
-      <UButton
-        :label="t('offers.preview.open')"
-        :aria-label="t('offers.preview.openNamed', { name: card.name })"
-        icon="i-lucide-eye"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        @click="emit('look')"
       />
     </div>
   </li>
