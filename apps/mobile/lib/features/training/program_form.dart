@@ -4,7 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
 import '../../app/theme.dart';
-import '../../domain/content.dart';
 import '../../domain/ids.dart';
 import '../../domain/training.dart';
 import '../../domain/words.dart';
@@ -36,45 +35,11 @@ String prescriptionText({
 
 ProgramDay _emptyDay(int n) => ProgramDay(id: newId(), name: t('training.programForm.dayName', {'n': n}), weekdays: const [], exercises: const []);
 
-List<ProgramDay> _daysOf(ProgramTemplate template, Iterable<Exercise> exercises) {
-  final byKey = {
-    for (final exercise in exercises)
-      if (exercise.sourceKey case final key?) key: exercise,
-  };
-  return [
-    for (final day in template.days)
-      ProgramDay(
-        id: newId(),
-        name: day.name,
-        weekdays: day.weekdays,
-        exercises: [
-          for (final planned in day.exercises)
-            if (byKey[planned.exercise] case final exercise?)
-              ProgramExercise(
-                id: newId(),
-                exerciseId: exercise.id,
-                supersetGroup: null,
-                note: null,
-                sets: planned.sets,
-                repMin: planned.repMin,
-                repMax: planned.repMax,
-                targetRir: exercise.tracking == Tracking.duration ? null : templateTargetRir,
-                restSec: planned.restSec,
-                progression: Progression(type: planned.progression, incrementKg: planned.incrementKg),
-              ),
-        ],
-      ),
-  ];
-}
-
 /// A training plan, for creating and for editing: its days, and in each day the exercises with
 /// sets, a rep range, the rest and how the load grows.
 class ProgramForm extends ConsumerStatefulWidget {
-  const ProgramForm({super.key, this.program, this.template, required this.submitLabel, required this.onSubmit});
+  const ProgramForm({super.key, this.program, required this.submitLabel, required this.onSubmit});
   final Program? program;
-
-  /// Creating from a ready-made plan: what the form starts with.
-  final ProgramTemplate? template;
   final String submitLabel;
   final Future<void> Function(ProgramInput program) onSubmit;
 
@@ -83,13 +48,9 @@ class ProgramForm extends ConsumerStatefulWidget {
 }
 
 class _ProgramFormState extends ConsumerState<ProgramForm> {
-  late String _name = widget.program?.name ?? widget.template?.name ?? '';
+  late String _name = widget.program?.name ?? '';
   late bool _active = widget.program?.active ?? true;
-  late List<ProgramDay> _days = switch ((widget.program, widget.template)) {
-    (final program?, _) => program.days,
-    (_, final template?) => _daysOf(template, ref.read(trainingProvider).exercises),
-    _ => [_emptyDay(1)],
-  };
+  late List<ProgramDay> _days = widget.program?.days ?? [_emptyDay(1)];
   String? _problem;
   bool _saving = false;
 
@@ -119,7 +80,7 @@ class _ProgramFormState extends ConsumerState<ProgramForm> {
       sets: 3,
       repMin: timed ? 30 : 8,
       repMax: timed ? 60 : 12,
-      targetRir: timed ? null : templateTargetRir,
+      targetRir: timed ? null : defaultTargetRir,
       restSec: defaultRestSec,
       progression: const Progression(type: ProgressionType.double_, incrementKg: 2.5),
     );
@@ -166,7 +127,6 @@ class _ProgramFormState extends ConsumerState<ProgramForm> {
         name: _name.trim(),
         note: widget.program?.note,
         active: _active,
-        templateKey: widget.program?.templateKey ?? widget.template?.key,
         days: [
           for (final day in _days)
             day.copyWith(

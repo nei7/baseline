@@ -1,4 +1,4 @@
-/// The content the app ships with: crisis lines, the habit library, plans and prompts. It is
+/// The content the app ships with: crisis lines, the habit library, guides and prompts. It is
 /// exported from packages/shared/src/content, never edited here.
 library;
 
@@ -79,50 +79,6 @@ class HabitTemplate {
   final List<Source> sources;
 }
 
-class TemplateExercise {
-  TemplateExercise.fromJson(Json json)
-    : exercise = json['exercise'] as String,
-      sets = json['sets'] as int,
-      repMin = json['repMin'] as int,
-      repMax = json['repMax'] as int,
-      restSec = json['restSec'] as int,
-      progression = ProgressionType.of(json['progression']),
-      incrementKg = (json['incrementKg'] as num).toDouble();
-
-  /// The key of the exercise in the catalogue (`sourceKey`).
-  final String exercise;
-  final int sets;
-  final int repMin;
-  final int repMax;
-  final int restSec;
-  final ProgressionType progression;
-  final double incrementKg;
-}
-
-class TemplateDay {
-  TemplateDay.fromJson(Json json)
-    : name = _pl(json['name']),
-      weekdays = (json['weekdays'] as List).cast<int>(),
-      exercises = _list(json['exercises'], TemplateExercise.fromJson);
-  final String name;
-  final List<int> weekdays;
-  final List<TemplateExercise> exercises;
-}
-
-class ProgramTemplate {
-  ProgramTemplate.fromJson(Json json)
-    : key = json['key'] as String,
-      name = _pl(json['name']),
-      summary = _pl(json['summary']),
-      daysPerWeek = json['daysPerWeek'] as int,
-      days = _list(json['days'], TemplateDay.fromJson);
-  final String key;
-  final String name;
-  final String summary;
-  final int daysPerWeek;
-  final List<TemplateDay> days;
-}
-
 /// How an exercise is done: the drawings of where it starts and ends, and a few steps.
 class ExerciseGuide {
   ExerciseGuide.fromJson(Json json)
@@ -139,9 +95,6 @@ typedef Credit = ({String name, String url});
 
 /// Where to look for a film: a search, opened by the person in the browser.
 String exerciseFilmSearch(String name) => 'https://www.youtube.com/results?search_query=${Uri.encodeComponent('$name exercise technique')}';
-
-/// Reps left before failure the templates aim for.
-const templateTargetRir = 2;
 
 const passwordMinLength = 10;
 
@@ -178,7 +131,6 @@ class Content {
       habitsVerifiedOn = (json['habits'] as Json)['verifiedOn'] as String,
       formationSources = _list((json['habits'] as Json)['formationSources'], Source.fromJson),
       habitLibrary = _list((json['habits'] as Json)['library'], HabitTemplate.fromJson),
-      programs = _list(json['programs'], ProgramTemplate.fromJson),
       exerciseGuides = ((json['exercises'] as Json)['guides'] as Json).map((key, value) => MapEntry(key, ExerciseGuide.fromJson(value as Json))),
       muscleSides = (json['muscleSides'] as Json).map((key, value) => MapEntry(Muscle.of(key), (value as List).cast<String>())),
       exerciseDrawings = [
@@ -202,7 +154,6 @@ class Content {
   final LocalDate habitsVerifiedOn;
   final List<Source> formationSources;
   final List<HabitTemplate> habitLibrary;
-  final List<ProgramTemplate> programs;
 
   /// By the key of the exercise in the catalogue (`sourceKey`).
   final Map<String, ExerciseGuide> exerciseGuides;

@@ -71,6 +71,7 @@ final _dish = Recipe(
   minutes: 25,
   cookedG: 800,
   servings: 2,
+  pictureId: null,
   food: _rice.copyWith(id: 'dish', namePl: 'Ryż z jabłkiem', source: FoodSource.recipe, servingG: 400.0),
 );
 

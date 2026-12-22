@@ -86,7 +86,6 @@ Program program(List<int> weekdays) => Program(
   name: 'Plan',
   note: null,
   active: true,
-  templateKey: null,
   days: [ProgramDay(id: 'a', name: 'Dzień A', weekdays: weekdays, exercises: const [])],
   createdAt: _stamp,
   updatedAt: _stamp,

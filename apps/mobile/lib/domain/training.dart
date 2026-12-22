@@ -13,6 +13,12 @@ import 'words.dart';
 /// Rest after a set when the plan does not say.
 const defaultRestSec = 120;
 
+/// Reps left before failure that an exercise put in a plan starts with: hard, but not to failure.
+const defaultTargetRir = 2;
+
+/// How many steps a person's own exercise may be described in.
+const maxExerciseSteps = 20;
+
 const noBests = Bests(weight: null, e1rm: null, volume: null, reps: null);
 
 /// One set as it was done.

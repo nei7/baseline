@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/providers.dart';
+import 'package:baseline/app/router.dart';
 import 'package:baseline/app/theme.dart';
 import 'package:baseline/domain/training.dart';
 import 'package:baseline/features/training/exercise_pages.dart';
@@ -31,6 +32,9 @@ const _bench = Exercise(
   tracking: Tracking.weightReps,
   primaryMuscles: [Muscle.chest],
   secondaryMuscles: [Muscle.triceps],
+  steps: [],
+  filmUrl: null,
+  pictureId: null,
   custom: false,
   archived: false,
 );
@@ -49,7 +53,6 @@ const _program = Program(
   name: 'Plan',
   note: null,
   active: true,
-  templateKey: null,
   days: [
     ProgramDay(
       id: 'day-a',
@@ -251,6 +254,19 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async => phone.container.dispose());
+  });
+
+  testWidgets('without a plan there is one to make, or a workout without any', (tester) async {
+    final phone = await openAt(tester, '/training', {..._answers(), 'GET /api/v1/training/pack': _pack.copyWith(programs: [], history: []).toJson()});
+    expect(find.text(t('training.freeWorkout')), findsOneWidget);
+    await tap(tester, find.text(t('training.makePlan')));
+    expect(find.text(t('training.programs.newLead')), findsOneWidget);
+    expect(find.text(t('training.programForm.dayName', {'n': 1})), findsWidgets);
+
+    phone.container.read(routerProvider).go('/training/programs');
+    await settle(tester);
+    expect(find.text(t('training.programs.none')), findsOneWidget);
+    await close(tester, phone);
   });
 
   test('every drawing a guide names is in the app', () async {

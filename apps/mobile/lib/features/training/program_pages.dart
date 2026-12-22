@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
-import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/ids.dart';
@@ -15,7 +14,7 @@ import '../../widgets/overlays.dart';
 import 'program_form.dart';
 import 'training_store.dart';
 
-/// The person's plans, and ready-made ones to start from.
+/// The person's plans.
 class ProgramsPage extends ConsumerStatefulWidget {
   const ProgramsPage({super.key});
 
@@ -39,7 +38,7 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> with Reloading {
         Align(
           alignment: Alignment.centerLeft,
           child: Btn(
-            t('training.programs.empty'),
+            t('training.programs.newTitle'),
             icon: LucideIcons.plus,
             look: Look.outline,
             tone: Tone.neutral,
@@ -62,33 +61,16 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> with Reloading {
                   ),
               ], gap: 8),
             ]),
-          ),
-        Heading(t('training.programs.ready'), hint: t('training.programs.readyLead')),
-        for (final template in ref.watch(contentProvider).programs)
-          AppCard(
-            child: Gaps(8, [
-              Heading(template.name, hint: template.summary),
-              Text(template.days.map((day) => day.name).join(' · '), style: context.smallMuted),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Btn(
-                  t('training.programs.use'),
-                  semanticLabel: t('training.programs.useNamed', {'name': template.name}),
-                  icon: LucideIcons.plus,
-                  look: Look.soft,
-                  onPressed: () => context.push('/training/programs/new?template=${template.key}'),
-                ),
-              ),
-            ]),
-          ),
+          )
+        else if (store.pack != null)
+          AppCard(child: Text(t('training.programs.none'), style: context.smallMuted)),
       ],
     );
   }
 }
 
 class NewProgramPage extends ConsumerStatefulWidget {
-  const NewProgramPage({super.key, this.templateKey});
-  final String? templateKey;
+  const NewProgramPage({super.key});
 
   @override
   ConsumerState<NewProgramPage> createState() => _NewProgramPageState();
@@ -98,7 +80,7 @@ class _NewProgramPageState extends ConsumerState<NewProgramPage> with Reloading 
   // Chosen once for this form, so sending it twice (a double tap, a retry) still makes one plan.
   final _id = newId();
 
-  /// A ready-made plan is filled in from the exercise list, so the form waits for it.
+  /// A plan is made of exercises, so the form waits for their list.
   @override
   Future<void> load() async {
     final store = ref.read(trainingProvider);
@@ -119,15 +101,14 @@ class _NewProgramPageState extends ConsumerState<NewProgramPage> with Reloading 
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(trainingProvider);
-    final template = ref.watch(contentProvider).programs.where((template) => template.key == widget.templateKey).firstOrNull;
     return PageBody(
       title: t('training.programs.newTitle'),
-      description: t(template == null ? 'training.programs.newLead' : 'training.programs.newFromTemplate'),
+      description: t('training.programs.newLead'),
       children: [
         if (store.exercises.isEmpty)
           Waiting(errorKey: store.errorKey, onRetry: load)
         else
-          ProgramForm(template: template, submitLabel: t('training.programs.create'), onSubmit: _create),
+          ProgramForm(submitLabel: t('training.programs.create'), onSubmit: _create),
       ],
     );
   }

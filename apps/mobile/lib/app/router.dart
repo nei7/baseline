@@ -89,10 +89,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: '/training/workout/:id', builder: (_, state) => WorkoutPage(state.pathParameters['id']!)),
           GoRoute(path: '/training/programs', builder: (_, _) => const ProgramsPage()),
-          GoRoute(
-            path: '/training/programs/new',
-            builder: (_, state) => NewProgramPage(templateKey: state.uri.queryParameters['template']),
-          ),
+          GoRoute(path: '/training/programs/new', builder: (_, _) => const NewProgramPage()),
           GoRoute(path: '/training/programs/:id', builder: (_, state) => ProgramPage(state.pathParameters['id']!)),
           GoRoute(path: '/training/exercises', builder: (_, _) => const ExercisesPage()),
           GoRoute(path: '/training/exercises/:id', builder: (_, state) => ExercisePage(state.pathParameters['id']!)),

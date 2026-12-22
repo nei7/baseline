@@ -120,7 +120,7 @@ class _TrainingPageState extends ConsumerState<TrainingPage> with Reloading {
     );
   }
 
-  /// What to do now: the workout in progress, the next day of the plan, or choosing a plan.
+  /// What to do now: the workout in progress, the next day of the plan, or making a plan.
   Widget _next(TrainingStore store) {
     final (active, program, next) = (store.active, store.activeProgram, store.nextDay);
     if (active != null) {
@@ -144,7 +144,7 @@ class _TrainingPageState extends ConsumerState<TrainingPage> with Reloading {
           spacing: 8,
           runSpacing: 8,
           children: [
-            Btn(t('training.choosePlan'), icon: LucideIcons.clipboardList, onPressed: () => context.push('/training/programs')),
+            Btn(t('training.makePlan'), icon: LucideIcons.clipboardList, onPressed: () => context.push('/training/programs/new')),
             Btn(t('training.freeWorkout'), look: Look.outline, tone: Tone.neutral, onPressed: () => _start(null)),
           ],
         ),
