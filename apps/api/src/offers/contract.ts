@@ -1,5 +1,5 @@
 /** Routes of the offers. No logic here. */
-import { IdSchema, LeafletPageInputSchema, LeafletPageSchema, LocalDateSchema, OfferListSchema, OfferProductInputSchema, OfferSchema, OffersInputSchema, SimilarProductListSchema } from '@baseline/shared'
+import { EndedOffersSchema, IdSchema, LeafletPageInputSchema, LeafletPageSchema, LocalDateSchema, OfferListSchema, OfferProductInputSchema, OfferSchema, OffersInputSchema, SimilarProductListSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -43,7 +43,7 @@ export const listEndedOffersRoute = createRoute({
   operationId: 'listEndedOffers',
   summary: 'Things that were on offer in the last 90 days: the last offer of each that is not on offer now, and the newest with a picture when the last one has none',
   request: { query: z.object({ date: LocalDateSchema }) },
-  responses: { 200: json(OfferListSchema, 'The offers, by shop'), ...sessionProblems }
+  responses: { 200: json(EndedOffersSchema, 'The offers, by shop, and the ids of older ones of the same things'), ...sessionProblems }
 })
 
 export const offerPictureRoute = createRoute({

@@ -1,20 +1,23 @@
 /** Offers a person noted down. Which of them fit the shopping list is worked out by the app, also in a shop without a signal. */
-import { type LocalDate, type Offer, type OfferProduct, type OffersInput, addDays, kindOf } from '@baseline/shared'
-import { type SQL, and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { type EndedOffers, type LocalDate, type Offer, type OfferInput, type OfferProduct, type OffersInput, addDays, kindOf, normaliseText } from '@baseline/shared'
+import { type SQL, and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { foods, offerPictures, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { productOf } from '../nutrition/product-catalog'
+import { canHave } from '../nutrition/plain-food'
+import { ingredientsOf, productOf } from '../nutrition/product-catalog'
 import { type FoodRow, factsOfFood, factsOfRow, knownByName, workOutByName } from './products'
 
 type Row = typeof offers.$inferSelect
 
 /** The person's own product or one of the catalogue first, then the copy of Open Food Facts: a product that left the copy is no longer shown. */
-function productOfOffer({ productBarcode, productFoodId, productBy, unit }: Row, food: FoodRow | null): OfferProduct | null {
+function productOfOffer({ name, category, productBarcode, productFoodId, productBy, unit }: Row, food: FoodRow | null): OfferProduct | null {
   if (productBy === null) return null
-  if (productFoodId !== null && food) return { ...factsOfFood(food, unit), by: productBy }
   const row = productBarcode === null ? undefined : productOf(productBarcode)
-  return row ? { ...factsOfRow(row, null, unit), by: productBy } : null
+  const facts = productFoodId !== null && food ? factsOfFood(food, unit) : row && factsOfRow(row, null, unit)
+  // A form nobody has filled in tells nothing. One that a person has seen and chosen is their word.
+  if (facts && !food && productBy !== 'person' && !canHave(facts.per100, { name, category })) return null
+  return facts ? { ...facts, by: productBy, ingredients: facts.barcode && ingredientsOf(facts.barcode) } : null
 }
 
 const toOffer = (row: Row, hasPicture: boolean, food: FoodRow | null): Offer => {
@@ -30,7 +33,8 @@ async function select(where: SQL | undefined): Promise<Offer[]> {
     .select({ offer: getTableColumns(offers), hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}`, food: getTableColumns(foods) })
     .from(offers)
     .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
-    .leftJoin(foods, eq(foods.id, offers.productFoodId))
+    // One the catalogue has taken back, because of its values or because it is for babies, says nothing here either.
+    .leftJoin(foods, and(eq(foods.id, offers.productFoodId), or(isNotNull(foods.userId), isNull(foods.deletedAt))))
     .where(where)
     .orderBy(asc(offers.chain), asc(offers.validTo), asc(offers.createdAt), asc(offers.id))
   await workOutByName(rows.flatMap(({ offer }) => (offer.productBy === null ? [offer] : [])))
@@ -44,12 +48,21 @@ export const listOffers = (userId: string, date: LocalDate): Promise<Offer[]> =>
 export const SEEN_DAYS = 90
 
 /**
+ * Food, as far as anybody can tell. Leaflets were once read with everything on their pages, and
+ * what is not food got no category. Baby food from the site of Dino has none either, but it is
+ * known by the page of its product; and what a person typed in or has checked has no address.
+ */
+const isFood = or(isNotNull(offers.category), isNotNull(offers.productUrl), isNull(offers.leafletUrl))
+
+/**
  * Things that were on offer and are not now, as the products page tells them apart (`kindOf`):
  * the last offer of each, and the newest one with a picture when the last has none. A thing whose
  * last offer the person removed is left out: they removed the thing. One on offer now, or soon, is
  * in `listOffers`; of it comes only an earlier offer with a picture, when the current one has none.
+ * What is not food goes with its offer: the page is of things to eat. Older offers of what is left
+ * are only named: each stood at an address of its own while it was the last one.
  */
-export async function endedOffers(userId: string, date: LocalDate): Promise<Offer[]> {
+export async function endedOffers(userId: string, date: LocalDate): Promise<EndedOffers> {
   const rows = await db
     .select({
       id: offers.id,
@@ -63,7 +76,8 @@ export async function endedOffers(userId: string, date: LocalDate): Promise<Offe
     })
     .from(offers)
     .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
-    .where(and(eq(offers.userId, userId), gte(offers.validTo, addDays(date, -SEEN_DAYS))))
+    // A removed one counts whatever it is: it says that the person removed the thing.
+    .where(and(eq(offers.userId, userId), gte(offers.validTo, addDays(date, -SEEN_DAYS)), or(gte(offers.validTo, date), isNotNull(offers.deletedAt), isFood)))
     .orderBy(desc(offers.validTo), desc(offers.createdAt), desc(offers.id))
   const kinds = new Map<string, typeof rows>()
   for (const row of rows) {
@@ -73,13 +87,16 @@ export async function endedOffers(userId: string, date: LocalDate): Promise<Offe
     else kinds.set(kind, [row])
   }
   const chosen: string[] = []
+  const earlier: EndedOffers['earlier'] = []
   for (const [last, ...before] of kinds.values()) {
     if (last!.removed) continue
+    const ids = before.flatMap(({ id, removed, validTo }) => (removed || validTo >= date ? [] : [id]))
+    if (ids.length > 0) earlier.push({ last: last!.id, ids })
     if (last!.validTo < date) chosen.push(last!.id)
     const pictured = last!.hasPicture ? undefined : before.find(({ removed, hasPicture }) => !removed && hasPicture)
     if (pictured && pictured.validTo < date) chosen.push(pictured.id)
   }
-  return chosen.length === 0 ? [] : select(and(own(userId), inArray(offers.id, chosen)))
+  return { items: chosen.length === 0 ? [] : await select(and(own(userId), inArray(offers.id, chosen))), earlier }
 }
 
 export async function offerById(userId: string, id: string): Promise<Offer> {
@@ -101,14 +118,19 @@ export async function pictureOf(userId: string, id: string): Promise<Buffer> {
 
 const incoming = (column: string) => sql.raw(`excluded.${column}`)
 
+const isAlike = (a: string, b: string) => normaliseText(a) === normaliseText(b)
+
 /** Creates offers or replaces them, all or none; the same request sent twice leaves the same offers. */
 export async function saveOffers(userId: string, { items }: OffersInput): Promise<Offer[]> {
   await db.transaction(async (tx) => {
     const ids = items.map(({ id }) => id)
+    const before = await tx.select({ id: offers.id, name: offers.name, product: offers.product, productUrl: offers.productUrl }).from(offers).where(and(own(userId), inArray(offers.id, ids))).for('update')
+    /** One put right stays with the product whose page it is from. With another name, and in other plain words, it is another thing. */
+    const pageOf = (id: string, { name, product }: OfferInput) => before.find((known) => known.id === id && (isAlike(known.name, name) || isAlike(known.product, product)))?.productUrl ?? null
     const rows = await tx
       .insert(offers)
       // Saved by a person is checked by a person, also when the server read it first.
-      .values(items.map(({ id, offer }) => ({ id, userId, ...offer, leafletUrl: null })))
+      .values(items.map(({ id, offer }) => ({ id, userId, ...offer, leafletUrl: null, productUrl: pageOf(id, offer) })))
       .onConflictDoUpdate({
         target: offers.id,
         set: {
@@ -123,7 +145,8 @@ export async function saveOffers(userId: string, { items }: OffersInput): Promis
           condition: incoming('condition'),
           validFrom: incoming('valid_from'),
           validTo: incoming('valid_to'),
-          leafletUrl: incoming('leaflet_url')
+          leafletUrl: incoming('leaflet_url'),
+          productUrl: incoming('product_url')
         },
         setWhere: own(userId)
       })

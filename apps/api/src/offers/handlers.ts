@@ -1,4 +1,4 @@
-import { LeafletPageSchema, OfferListSchema, OfferSchema, SimilarProductListSchema } from '@baseline/shared'
+import { EndedOffersSchema, LeafletPageSchema, OfferListSchema, OfferSchema, SimilarProductListSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -13,7 +13,7 @@ export const readLeafletHandler: RouteHandler<typeof readLeafletRoute, AppEnv> =
 
 export const listOffersHandler: RouteHandler<typeof listOffersRoute, AppEnv> = async (c) => ok(c, OfferListSchema, { items: await listOffers(c.get('user').id, c.req.valid('query').date) })
 
-export const listEndedOffersHandler: RouteHandler<typeof listEndedOffersRoute, AppEnv> = async (c) => ok(c, OfferListSchema, { items: await endedOffers(c.get('user').id, c.req.valid('query').date) })
+export const listEndedOffersHandler: RouteHandler<typeof listEndedOffersRoute, AppEnv> = async (c) => ok(c, EndedOffersSchema, await endedOffers(c.get('user').id, c.req.valid('query').date))
 
 /** The picture of an offer never changes, so a browser may keep it. Nothing in it is about the person. */
 export const offerPictureHandler: RouteHandler<typeof offerPictureRoute, AppEnv> = async (c) =>

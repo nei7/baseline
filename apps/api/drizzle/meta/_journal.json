@@ -169,6 +169,13 @@
       "when": 1797799979091,
       "tag": "0023_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797948325976,
+      "tag": "0024_offer_product_pages",
+      "breakpoints": true
     }
   ]
 }
