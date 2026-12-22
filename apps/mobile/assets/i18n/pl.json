@@ -1472,6 +1472,7 @@
     "ingredientOrder": "Na początku jest to, czego w produkcie najwięcej.",
     "allIngredients": "Pokaż cały skład",
     "asPrinted": "Skład słowo w słowo",
+    "mayDiffer": "Skład mógł się zmienić. Przy alergii sprawdź opakowanie.",
     "kinds": {
       "additive": "dodatek",
       "vitamin": "witamina",

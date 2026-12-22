@@ -317,7 +317,7 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await expect(why.getByText('Food Compass 2.0', { exact: false }).first()).toBeVisible()
   await expect(why.getByText('Dowody: słabe')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Wartości odżywcze' })).toContainText(/Błonnik\s*9 g/)
-  await expect(page.getByRole('region', { name: 'Skład' })).toContainText(/mąka pełnoziarnista z pszenicy durum 100 %\s*Ze strony sieci\./)
+  await expect(page.getByRole('region', { name: 'Skład' })).toContainText(/mąka pełnoziarnista z pszenicy durum 100 %\s*Ze strony sieci\.\s*Skład mógł się zmienić\. Przy alergii sprawdź opakowanie\./)
   // Never on offer: there is nothing to say about offers, or to ask about what they are for.
   for (const name of ['Promocje', 'Co to za produkt']) await expect(page.getByRole('region', { name })).toHaveCount(0)
   await fitsTheScreen(page)

@@ -91,5 +91,8 @@ watch(() => props.text, () => (whole.value = false))
       :text="source"
       :page="page"
     />
+    <p class="mt-1 text-sm text-muted">
+      {{ t('productInside.mayDiffer') }}
+    </p>
   </section>
 </template>
