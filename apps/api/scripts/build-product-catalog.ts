@@ -25,11 +25,10 @@ import { createReadStream, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createGunzip } from 'node:zlib'
-import { barcodeOf } from '@baseline/shared'
+import { barcodeOf, readIngredients } from '@baseline/shared'
 import { knownAs } from '../src/nutrition/composition'
-import { readIngredients } from '../src/nutrition/ingredient-list'
 import { toProduct } from '../src/nutrition/open-food-facts'
-import { type IngredientListFile, type ProductFile, type ProductRow, pictureAddress } from '../src/nutrition/product-catalog'
+import { type IngredientListFile, type ProductFile, type ProductRow, pictureNamed } from '../src/nutrition/product-catalog'
 
 const [given] = process.argv.slice(2)
 if (!given) {
@@ -44,9 +43,13 @@ type Column = (typeof COLUMNS)[number]
 /** Longer than this it is a page of a shop, not a list. */
 const LONGEST_LIST = 1500
 
+/** With its own barcode in it, a text is everything that stands on the pack, as a machine has read it. */
+const isWholePack = (text: string, barcode: string): boolean => text.replace(/(?<=\d)[^\p{L}\d]+(?=\d)/gu, '').includes(barcode)
+
 /** Allergens stand between underscores there. null for a list that is not in Polish, or was not read well. */
-function listIn(text: string): string | null {
+function listIn(text: string, barcode: string): string | null {
   const list = text.replaceAll('_', '').replaceAll('&quot;', '"').replace(/\s+/g, ' ').trim().slice(0, LONGEST_LIST)
+  if (isWholePack(list, barcode)) return null
   const things = readIngredients(list).filter(({ additive }) => !additive)
   const known = things.filter(({ name, parts }) => knownAs(name) !== null || parts.some((part) => knownAs(part.name) !== null))
   return things.length > 0 && known.length * 2 >= things.length ? list : null
@@ -84,8 +87,7 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
     left.noName++
     continue
   }
-  const found = /\/(front_[a-z]{2}\.\d+)\.\d+\.jpg$/.exec(cell('image_url'))?.[1]
-  const picture = found && pictureAddress(barcode, found, 400) === cell('image_url') ? found : null
+  const picture = pictureNamed(cell('image_url'), barcode)
   if (!picture) left.noPicture++
   const { kcal, proteinG, fatG, carbsG } = product
   if (kcal === null || proteinG === null || fatG === null || carbsG === null || proteinG + fatG + carbsG > 101) {
@@ -93,7 +95,7 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
     continue
   }
   const quantity = cell('quantity').replace(/\s+/g, ' ').trim()
-  const list = listIn(cell('ingredients_text'))
+  const list = listIn(cell('ingredients_text'), barcode)
   if (list) lists.set(barcode, list)
   else lists.delete(barcode)
   rows.set(barcode, [barcode, product.name, product.brand, quantity === '' || quantity.length > 24 ? null : quantity, kcal, proteinG, fatG, carbsG, product.fiberG, product.sugarsG, product.satFatG, product.saltG, picture])

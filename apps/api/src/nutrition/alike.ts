@@ -4,18 +4,19 @@
  * the same shares, and called by the same words. What their labels say, the most alike counting
  * the most, is the estimate, and how far they are from each other tells how much it is worth.
  *
- * Tried on 2026-12-21 on 346 products of Biedronka whose page has both the values and the
+ * Tried on 2026-12-22 on 395 products of the shops whose page has both the values and the
  * ingredients, without the products that have just the same values: the energy was off by 6 % in
- * the middle, and by less than 20 % for 77 in 100. Counted from the ingredients alone it was off by
- * 21 %, and by less than 20 % for 49 in 100.
+ * the middle, and by less than 20 % for 79 in 100. By the name alone it was the same 6 %, and 78
+ * in 100 of 431 products. Counted from the ingredients alone it was off by 21 %, and by less than
+ * 20 % for 49 in 100.
  *
  * Their scores are the estimate of a score too, for a product whose ingredients nobody says
  * (food-score.ts). Tried on 679 products, half of them of Biedronka: from those with nearly the
  * same values it was off by 4 points in the middle and by 9 on average, and in the right band for
- * 80 in 100. Without the values, from those called alike, by 6 and by 11, and for 76 in 100.
+ * 80 in 100. Without the values, from those called alike, by 4 and by 9, and for 81 in 100 of the
+ * 307 products of the shops it was tried on.
  */
-import { nameStems } from '@baseline/shared'
-import { type Ingredient, readIngredients } from './ingredient-list'
+import { type ListedIngredient, nameStems, normaliseText, readIngredients } from '@baseline/shared'
 import { type LabelValues, type Share, roughSharesOf } from './ingredient-shares'
 import { isMade, isStaple } from './plain-food'
 import { type ProductRow, alikeInWords, listedProducts, productOf, similarProducts } from './product-catalog'
@@ -41,7 +42,7 @@ interface Recipes {
 /** Lists shorter than this are the same for many things: "mleko, sól". */
 const LEAST_THINGS = 3
 /** The same for two lists that say the same, however they are typed. null for one too short to tell. */
-function exactly(list: Ingredient[]): string | null {
+function exactly(list: ListedIngredient[]): string | null {
   const things = list.filter(({ additive }) => !additive)
   return things.length < LEAST_THINGS ? null : things.map(({ name, percent }) => `${name} ${percent ?? ''}`).join('|')
 }
@@ -201,14 +202,37 @@ const percentIn = (name: string): number | null => {
 const SAME_PERCENT = 0.75
 const asStrong = (mine: number | null, its: number | null) => mine === null || its === null || Math.min(mine, its) >= SAME_PERCENT * Math.max(mine, its)
 
+/** More energy than this in 100 ml is no drink yet: a syrup, cocoa, or the oil of the coconuts whose water one looks for. */
+const MOST_IN_A_DRINK = 120
+const NOT_A_DRINK_YET = /syrop|koncentrat|proszk|granul|rozpuszcz|instant|^kakao|do picia/
+
+/**
+ * What comes after such a word is only in it or goes with it: "Pomidory siekane z bazylią" are
+ * tomatoes, and pesto is nothing like them. Tried on 2026-12-22 on 431 products of the shops whose
+ * page has the values, by the name alone and without the same products: where one word at least has
+ * to be of what the thing is, the energy was within 20 % for 78 in 100 instead of 77, protein, fat
+ * and carbohydrate were off by 2.5 g instead of 2.7, and the scores by 4 points instead of 5. The
+ * first word alone, or asking the same of the other product, was no better.
+ */
+const WITH = /\s(?:z|ze|w|we|o|na|do|dla|bez|po)\s/iu
+/**
+ * A word that more makers than this have in the names of their products is not the name of a line
+ * of one of them. Of 417 offers on 2026-12-22 such names changed 15: "Baton Kit Kat Chunky" from
+ * 420 kcal to 507, which is what the pack says, and "Jogurt Fantasia" from 61 to 158.
+ */
+const MOST_MAKERS = 3
+/** "Makaron z czerwonej soczewicy 100%" is lentils as much as it is pasta. */
+const WHOLLY = /100 ?%/
+
 /** Those made of the same things or, without a list, called by the same words, the most alike first. */
 function madeAlike(product: Omit<Wanted, 'per100'>, onlyListed: boolean): Like[] {
   const { all, byThing, byWord } = allRecipes()
   const { name, what = name, brand } = product
   const words = allWordsOf(product)
   const mine = product.ingredients === null ? null : gramsOf(roughSharesOf(readIngredients(product.ingredients)))
+  const byList = mine !== null && mine.total >= 1
   const found: Like[] = []
-  if (mine && mine.total >= 1) {
+  if (byList) {
     const common = new Map<number, number>()
     for (const [thing, grams] of mine.grams) for (const at of byThing.get(thing) ?? []) common.set(at, (common.get(at) ?? 0) + Math.min(grams, all[at]!.grams.get(thing)!))
     for (const [at, grams] of common) {
@@ -230,8 +254,22 @@ function madeAlike(product: Omit<Wanted, 'per100'>, onlyListed: boolean): Like[]
     }
   }
   const percent = percentIn(name)
-  // A chocolate egg is no egg, and chicken with bulgur is not bulgur.
-  const isLike = ([, its]: ProductRow) => asStrong(percent, percentIn(its)) && !(isMade(product.category) && isStaple(its))
+  const isDrink = product.category === 'beverages' && !NOT_A_DRINK_YET.test(normaliseText(name))
+  const mainOf = (words: string) => nameStems(WHOLLY.test(name) ? words : words.split(WITH, 1)[0]!)
+  const itself = byList ? [] : [...mainOf(what)]
+  // What a leaflet calls "Jogurt Fantasia Danone" its own packs call "Fantasia".
+  const line = itself.length === 0 ? [] : [...mainOf(name)].filter((word) => !itself.includes(word) && new Set((byWord.get(word) ?? []).map((at) => normaliseText(all[at]!.row[2] ?? ''))).size <= MOST_MAKERS)
+  const isLike = (row: ProductRow) => {
+    const [, its, maker, , kcal] = row
+    if (!asStrong(percent, percentIn(its)) || (isDrink && kcal > MOST_IN_A_DRINK)) return false
+    // A chocolate egg is no egg, and chicken with bulgur is not bulgur.
+    if (isMade(product.category) && isStaple(its)) return false
+    const others = itself.length > 0 && wordsOf(row)
+    if (!others || itself.some((word) => others.has(word))) return true
+    // That they are of one maker says nothing: Barilla has pesto and pasta.
+    const [theirs, makers] = [nameStems(its), [...nameStems(maker ?? '')]]
+    return line.some((word) => theirs.has(word) && !makers.some((own) => word.startsWith(own) || own.startsWith(word)))
+  }
   return mostFirst(found.filter(({ row }) => isLike(row)))
 }
 
@@ -254,11 +292,26 @@ const FEWEST = 3
 /** Of products so far apart in energy no estimate is made: of those tried, not half were within 35 %. */
 const TOO_FAR_KCAL = 0.4
 
+/** The energy and what it comes from may be this far apart, in kilocalories or as a share of it. Further, they contradict each other. */
+const ADDS_UP_KCAL = 15
+const ADDS_UP = 0.15
+/** Then those with about the energy of the middle one are asked. */
+const NEAR = 0.25
+/** Energy beyond that of protein, fat, carbohydrate and fibre: next to none, but for sweeteners and alcohol. */
+const unexplained = (kcal: number, proteinG: number, fatG: number, carbsG: number, fiberG: number | null) => kcal - (4 * proteinG + 9 * fatG + 4 * carbsG + 2 * (fiberG ?? 0))
+
 /** By its plain words first. Only when those lead nowhere by the whole name, for some things are known by their brand alone: "Merci", "Mentos". */
 const byEither = <Product extends Pick<Wanted, 'what'>, Answer>(product: Product, ask: (product: Product) => Answer | null): Answer | null =>
   ask(product) ?? (product.what === undefined ? null : ask({ ...product, what: undefined }))
 
-/** What 100 g of a product has, going by those like it. null when there are too few, or they are nothing like each other. */
+/**
+ * What 100 g of a product has, going by those like it. null when there are too few, or they are
+ * nothing like each other. The middle of each number on its own is the best guess, but may come
+ * from different products, and then they contradict each other: 121 kcal with 31 g of
+ * carbohydrate. In place of those stands the mean of the products in the middle, for means of what
+ * adds up add up as well. Tried on the same 431 products: 19 of 372 estimates contradicted
+ * themselves, now 3, and they are as near the label as before.
+ */
 export const valuesLike = (product: Omit<Wanted, 'per100'>): LabelValues | null => byEither(product, middleValues)
 
 function middleValues(product: Omit<Wanted, 'per100'>): LabelValues | null {
@@ -271,9 +324,20 @@ function middleValues(product: Omit<Wanted, 'per100'>): LabelValues | null {
   const kcal = of(4)!
   const apart = middle(like.map(({ row, weight }): Weighed => [Math.abs(row[4] - kcal), weight]))
   if (apart > TOO_FAR_KCAL * Math.max(20, kcal)) return null
-  const [proteinG, fatG, carbsG] = [of(5)!, of(6)!, of(7)!]
   const within = (part: number | null, whole: number) => part && Math.min(part, whole)
-  return { kcal, proteinG, fatG, carbsG, fiberG: of(8), sugarsG: within(of(9), carbsG), satFatG: within(of(10), fatG), saltG: of(11) }
+  const together = (at: (field: number) => number | null): LabelValues => {
+    const [fatG, carbsG] = [at(6)!, at(7)!]
+    return { kcal: at(4)!, proteinG: at(5)!, fatG, carbsG, fiberG: at(8), sugarsG: within(at(9), carbsG), satFatG: within(at(10), fatG), saltG: at(11) }
+  }
+  const middles = together(of)
+  const theirs = middle(like.map(({ row, weight }): Weighed => [unexplained(row[4], row[5], row[6], row[7], row[8]), weight]))
+  const off = Math.abs(unexplained(kcal, middles.proteinG, middles.fatG, middles.carbsG, middles.fiberG) - theirs)
+  if (off <= Math.max(ADDS_UP_KCAL, ADDS_UP * kcal)) return middles
+  const near = like.filter(({ row }) => Math.abs(row[4] - kcal) <= NEAR * Math.max(20, kcal))
+  return together((at) => {
+    const said = near.filter(({ row }) => row[at] !== null)
+    return said.length === 0 ? of(at) : said.reduce((sum, { row, weight }) => sum + (row[at] as number) * weight, 0) / said.reduce((sum, { weight }) => sum + weight, 0)
+  })
 }
 
 /** What those like it say, when they are not further than this from each other. */
