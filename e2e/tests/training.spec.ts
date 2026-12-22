@@ -1,12 +1,15 @@
 /**
- * Training: a plan from a ready-made one, a workout logged set by set, the next one suggested
- * from the last and finished without a connection, a record, both workouts in the calendar of the
- * plan, and body weight. Runs after plan.spec.ts, as the account first-day.spec.ts set up.
+ * Training: a plan put together by hand, a workout logged set by set, the next one suggested from
+ * the last and finished without a connection, a record, both workouts in the calendar of the plan,
+ * an exercise of one's own with a photograph, and body weight. Runs after plan.spec.ts, as the
+ * account first-day.spec.ts set up.
  */
-import { type Page, confirmed, expect, test } from './fixtures'
+import { type Locator, type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 const SQUAT = 'Przysiad ze sztangą na plecach'
+const BENCH = 'Wyciskanie sztangi na ławce poziomej'
+const PLANK = 'Deska (plank)'
 
 async function logIn(page: Page) {
   await page.goto('/login')
@@ -24,39 +27,101 @@ async function doSquatSet(page: Page, n: number, kg: string, reps: string) {
   await expect(page.getByRole('button', { name: `Cofnij serię ${n}: ${SQUAT}` })).toBeVisible()
 }
 
+/** Adds an exercise to a day of the plan being written, found by a few words of its name. */
+async function addToPlan(page: Page, day: number, words: string, name: string) {
+  await page.getByRole('button', { name: 'Dodaj ćwiczenie' }).nth(day).click()
+  const picker = page.getByRole('dialog', { name: 'Wybierz ćwiczenie' })
+  await picker.getByLabel('Szukaj ćwiczenia').fill(words)
+  // From its beginning: a squat on the back can be a deep one too.
+  await picker.getByRole('button', { name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}`) }).click()
+  await expect(picker).toBeHidden()
+}
+
+/** Changes the numbers of an exercise of the plan being written. */
+async function setNumbers(page: Page, name: string, numbers: Record<string, string>, rest: string) {
+  await page.getByRole('button', { name: `Zmień ustawienia: ${name}` }).click()
+  const editor = page.getByRole('dialog', { name })
+  for (const [label, value] of Object.entries(numbers)) {
+    await editor.getByLabel(label).fill(value)
+    await editor.getByLabel(label).blur()
+  }
+  await editor.getByLabel('Przerwa').click()
+  await page.getByRole('option', { name: rest, exact: true }).click()
+  return editor
+}
+
+/** A photograph to choose, drawn in the page: a machine with a seat and two handles. */
+async function photograph(page: Page) {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1600
+    canvas.height = 1200
+    const pen = canvas.getContext('2d')!
+    const box = (color: string, x: number, y: number, width: number, height: number) => {
+      pen.fillStyle = color
+      pen.fillRect(x, y, width, height)
+    }
+    box('#d8d3c8', 0, 0, 1600, 900)
+    box('#8c8a86', 0, 900, 1600, 300)
+    box('#33383d', 420, 180, 70, 800)
+    box('#33383d', 420, 930, 760, 60)
+    box('#a3262a', 700, 640, 320, 80)
+    box('#33383d', 830, 720, 60, 220)
+    box('#33383d', 490, 380, 420, 40)
+    box('#1b1d1f', 880, 340, 40, 130)
+    return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]!
+  })
+  return { name: 'maszyna.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(base64, 'base64') }
+}
+
+/** Whether a picture is really there, not only its frame. */
+const drawn = (picture: Locator) => expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+
 test.describe.configure({ mode: 'serial' })
 
-test('a ready-made plan becomes the plan workouts are offered from', async ({ page }) => {
+test('a plan put together by hand becomes the one workouts are offered from', async ({ page }) => {
   await logIn(page)
   await page.getByRole('link', { name: 'Trening', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Nie masz jeszcze planu' })).toBeVisible()
-  await page.getByRole('link', { name: 'Wybierz plan' }).click()
 
+  // Nothing is ready-made: the plans are the person's own, and there are none.
+  await page.getByRole('link', { name: 'Plany' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Plany treningowe' })).toBeVisible()
+  await expect(page.getByText('Nie ma jeszcze żadnego planu.')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/training-plans.png', fullPage: true })
-  await page.getByRole('link', { name: 'Użyj planu: Całe ciało 3× w tygodniu' }).click()
+  await page.getByRole('link', { name: 'Nowy plan' }).click()
 
-  // The form starts from the ready-made plan, with exercises under their Polish names.
-  await expect(page.getByLabel('Nazwa planu')).toHaveValue('Całe ciało 3× w tygodniu')
-  await expect(page.getByText(SQUAT)).toBeVisible()
-  await expect(page.getByText('3 × 5–8 · przerwa 3:00 · +2,5 kg').first()).toBeVisible()
+  // An empty plan is not a plan, and the form says what is missing.
+  await page.getByRole('button', { name: 'Dodaj plan' }).click()
+  await expect(page.getByText('Podaj nazwę planu.')).toBeVisible()
+  await page.getByLabel('Nazwa planu').fill('Całe ciało 3× w tygodniu')
+  await page.getByRole('button', { name: 'Dodaj plan' }).click()
+  await expect(page.getByText('Każdy dzień potrzebuje przynajmniej jednego ćwiczenia.')).toBeVisible()
+
+  await page.getByLabel('Dzień 1').fill('Trening A')
+  await addToPlan(page, 0, 'przysiad plecach', SQUAT)
+  await expect(page.getByText('3 × 8–12 · przerwa 2:00 · +2,5 kg')).toBeVisible()
+  const editor = await setNumbers(page, SQUAT, { 'Powt. od': '5', 'Powt. do': '8' }, '3:00')
+  await page.screenshot({ path: 'test-results/screens/training-plan-exercise.png' })
+  await editor.getByRole('button', { name: 'Gotowe' }).click()
+  await expect(page.getByText('3 × 5–8 · przerwa 3:00 · +2,5 kg')).toBeVisible()
+  await addToPlan(page, 0, 'wyciskanie ławka poziomej', BENCH)
+  await (await setNumbers(page, BENCH, { 'Powt. od': '5', 'Powt. do': '8' }, '3:00')).getByRole('button', { name: 'Gotowe' }).click()
+  // An exercise tracked by time starts with seconds instead of reps, and has no load to add.
+  await addToPlan(page, 0, 'deska plank', PLANK)
+  await (await setNumbers(page, PLANK, { 'Sekundy od': '30', 'Sekundy do': '60' }, '1:30')).getByRole('button', { name: 'Gotowe' }).click()
   await expect(page.getByText('3 × 30–60 s · przerwa 1:30')).toBeVisible()
 
-  // The numbers of an exercise can be changed before the plan is added.
-  await page.getByRole('button', { name: `Zmień ustawienia: ${SQUAT}` }).click()
-  const editor = page.getByRole('dialog')
-  await editor.getByLabel('Serie').fill('4')
-  await editor.getByLabel('Serie').blur()
-  await page.screenshot({ path: 'test-results/screens/training-plan-exercise.png' })
-  await editor.getByLabel('Serie').fill('3')
-  await editor.getByRole('button', { name: 'Gotowe' }).click()
+  await page.getByRole('button', { name: 'Dodaj dzień' }).click()
+  await page.getByLabel('Dzień 2').fill('Trening B')
+  await addToPlan(page, 1, 'martwy rumuński', 'Martwy ciąg rumuński')
   await page.screenshot({ path: 'test-results/screens/training-plan-form.png', fullPage: true })
 
   await page.getByRole('button', { name: 'Dodaj plan' }).click()
   await expect(page).toHaveURL(/\/training$/)
   await expect(page.getByText('Następny trening · Całe ciało 3× w tygodniu')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Trening A' })).toBeVisible()
-  await expect(page.getByText(/Przysiad ze sztangą na plecach · Wyciskanie sztangi na ławce poziomej/)).toBeVisible()
+  await expect(page.getByText(`${SQUAT} · ${BENCH} · ${PLANK}`)).toBeVisible()
 })
 
 test('a workout is logged set by set and earns its points when it is finished', async ({ page }) => {
@@ -81,6 +146,20 @@ test('a workout is logged set by set and earns its points when it is finished', 
   const rest = page.getByRole('timer', { name: 'Przerwa' })
   await expect(rest).toContainText(/2:5\d/)
   await page.screenshot({ path: 'test-results/screens/workout.png', fullPage: true })
+
+  // How was it done? A look over the workout: the rest goes on in sight, and what is typed stays.
+  await page.getByLabel(`Ciężar, seria 2: ${SQUAT}`).fill('60,0')
+  await page.getByRole('button', { name: `Jak wykonać: ${SQUAT}` }).click()
+  const look = page.getByRole('dialog', { name: SQUAT })
+  await expect(look.getByText('Odepchnij podłogę i wróć do góry.')).toBeVisible()
+  await drawn(look.getByRole('img', { name: `${SQUAT}: Początek` }))
+  await expect(look.getByRole('region', { name: 'Jakie mięśnie pracują' })).toBeVisible()
+  await expect(look.getByRole('timer', { name: 'Przerwa' })).toContainText(/2:\d\d/)
+  await page.screenshot({ path: 'test-results/screens/workout-preview.png' })
+  await look.getByRole('button', { name: 'Zamknij' }).click()
+  await expect(look).toBeHidden()
+  await expect(page.getByLabel(`Ciężar, seria 2: ${SQUAT}`)).toHaveValue('60')
+  await expect(rest).toBeVisible()
   await rest.getByRole('button', { name: 'Pomiń' }).click()
   await expect(rest).toBeHidden()
 
@@ -221,7 +300,13 @@ test('an exercise shows its bests and sessions, and the catalogue is searched wi
   await form.getByRole('button', { name: 'Dodaj ćwiczenie' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Maszyna Hammer na plecy' })).toBeVisible()
   await expect(page.getByText('To ćwiczenie nie ma jeszcze żadnej zapisanej sesji.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Jak to zrobić' })).toHaveCount(0)
+  // Nobody has described it yet, and only its owner can.
+  await expect(page.getByText('Nie ma tu jeszcze opisu.')).toBeVisible()
+  await page.getByRole('button', { name: 'Dodaj opis' }).click()
+  // The form is long, and starts at what is asked for.
+  await expect(page.getByRole('dialog', { name: 'Zmień' }).getByLabel('Jak je wykonać')).toBeInViewport()
+  await expect(page.getByRole('dialog', { name: 'Zmień' }).getByLabel('Nazwa')).not.toBeInViewport()
+  await page.screenshot({ path: 'test-results/screens/exercise-describe.png' })
 
   // A hold has one drawing; an exercise nobody has described yet says so and still leads to a film.
   await page.goto('/training/exercises')
@@ -238,6 +323,83 @@ test('an exercise shows its bests and sessions, and the catalogue is searched wi
   await expect(page.getByText('Tego ćwiczenia jeszcze nie opisaliśmy.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Jakie mięśnie rozciągasz' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Szukaj filmu na YouTube' })).toBeVisible()
+})
+
+test('an exercise of one\'s own has a photograph, steps and a film, also in the middle of a workout', async ({ page, context }) => {
+  await logIn(page)
+  const own = 'Wiosłowanie na maszynie w siadzie'
+  await page.goto('/training/exercises')
+  await page.getByRole('button', { name: 'Własne ćwiczenie' }).click()
+  const form = page.getByRole('dialog', { name: 'Własne ćwiczenie' })
+  await form.getByLabel('Nazwa').fill(own)
+  // Saved while the photograph is on its way, the exercise would be left without it.
+  let arrive = () => {}
+  const held = new Promise<void>((resolve) => { arrive = resolve })
+  await page.route('**/api/v1/pictures/*', async (route) => {
+    await held
+    await route.continue()
+  }, { times: 1 })
+  await form.locator('input[type=file]').setInputFiles(await photograph(page))
+  await expect(form.getByText('Wysyłam zdjęcie…')).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Dodaj ćwiczenie' })).toBeDisabled()
+  arrive()
+  await expect(form.getByRole('button', { name: `Zmień zdjęcie: ${own}` })).toBeVisible()
+  // Pasted from somewhere, with numbers. A film is one film, not a search or a channel.
+  await form.getByLabel('Jak je wykonać').fill('1. Ustaw siedzisko tak, żeby uchwyty były na wysokości brzucha.\n2. Przyciągnij uchwyty i ściągnij łopatki.\n\n3. Wróć powoli, aż ręce będą proste.')
+  await form.getByLabel('Film na YouTube').fill('https://www.youtube.com/@kanal')
+  await form.getByRole('button', { name: 'Dodaj ćwiczenie' }).click()
+  await expect(form.getByText('To nie wygląda na link do filmu na YouTube.')).toBeVisible()
+  await expect(form.getByLabel('Film na YouTube')).toBeFocused()
+  await page.screenshot({ path: 'test-results/screens/exercise-own-form.png' })
+  await form.getByLabel('Film na YouTube').fill('https://youtu.be/dQw4w9WgXcQ?si=abcdef&t=43')
+  await form.getByRole('button', { name: 'Dodaj ćwiczenie' }).click()
+
+  /** The same on its page and over a workout. */
+  const described = async (place: Page | Locator) => {
+    await drawn(place.getByRole('img', { name: `Zdjęcie ćwiczenia: ${own}` }))
+    await expect(place.getByRole('listitem').filter({ hasText: /^Przyciągnij uchwyty i ściągnij łopatki\.$/ })).toBeVisible()
+    await expect(place.getByRole('link', { name: 'Obejrzyj film na YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=43s')
+    await expect(place.getByRole('link', { name: 'Szukaj filmu na YouTube' })).toHaveCount(0)
+  }
+  await expect(page.getByRole('heading', { level: 1, name: own })).toBeVisible()
+  await described(page)
+  await page.screenshot({ path: 'test-results/screens/exercise-own.png', fullPage: true })
+
+  // What was written is there to be changed.
+  await page.getByRole('button', { name: 'Zmień', exact: true }).click()
+  const editing = page.getByRole('dialog', { name: 'Zmień' })
+  await expect(editing.getByLabel('Jak je wykonać')).toHaveValue(/^Ustaw siedzisko .+\nPrzyciągnij .+\nWróć powoli/)
+  await expect(editing.getByLabel('Film na YouTube')).toHaveValue('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=43s')
+  await expect(editing.getByRole('button', { name: `Usuń zdjęcie: ${own}` })).toBeVisible()
+  await editing.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(editing).toBeHidden()
+  await described(page)
+
+  // In a workout, and in a gym without a signal.
+  await page.getByRole('link', { name: 'Trening', exact: true }).click()
+  await page.getByRole('button', { name: 'Trening bez planu' }).click()
+  await page.getByRole('button', { name: 'Dodaj ćwiczenie' }).click()
+  const picker = page.getByRole('dialog', { name: 'Wybierz ćwiczenie' })
+  await picker.getByLabel('Szukaj ćwiczenia').fill('wiosłowanie siadzie')
+  await picker.getByRole('button', { name: own }).click()
+  await page.getByLabel(`Ciężar, seria 1: ${own}`).fill('45')
+  await context.setOffline(true)
+  await page.getByRole('button', { name: `Jak wykonać: ${own}` }).click()
+  const look = page.getByRole('dialog', { name: own })
+  await described(look)
+  await page.screenshot({ path: 'test-results/screens/workout-preview-own.png' })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.screenshot({ path: 'test-results/screens/workout-preview-own-dark.png' })
+  await page.emulateMedia({ colorScheme: null })
+  await look.getByRole('button', { name: 'Zamknij' }).click()
+  await expect(page.getByLabel(`Ciężar, seria 1: ${own}`)).toHaveValue('45')
+  await context.setOffline(false)
+
+  // Not a workout to keep.
+  await page.getByRole('button', { name: 'Więcej opcji treningu' }).click()
+  await page.getByRole('menuitem', { name: 'Usuń trening' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Usuń trening' }).click()
+  await expect(page).toHaveURL(/\/training$/)
 })
 
 test('body weight is kept per day and shown with its trend', async ({ page }) => {
@@ -298,9 +460,8 @@ test('a habit kept by training needs no tick: today\'s workouts already keep it'
 
 test('an exercise that stands still says so kindly, and a lighter session is one tap away', async ({ page }) => {
   await logIn(page)
-  const bench = 'Wyciskanie sztangi na ławce poziomej'
   const { items } = (await (await page.request.get('/api/v1/exercises')).json()) as { items: { id: string, namePl: string | null }[] }
-  const exerciseId = items.find(exercise => exercise.namePl === bench)!.id
+  const exerciseId = items.find(exercise => exercise.namePl === BENCH)!.id
 
   // Five weeks of the same three sets, the last of them a week ago.
   for (const week of [5, 4, 3, 2, 1]) {
@@ -344,8 +505,8 @@ test('an exercise that stands still says so kindly, and a lighter session is one
   await expect(page.getByText(/^Bez kroku naprzód od .+\. Jeśli chcesz, zrób dziś lżej\.$/)).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/workout-stall.png', fullPage: true })
   await page.getByRole('button', { name: /^Lżej dziś: 72,5 kg × \d+$/ }).click()
-  await expect(page.getByLabel(`Ciężar, seria 1: ${bench}`)).toHaveValue('72,5')
-  await expect(page.getByLabel(`Ciężar, seria 3: ${bench}`)).toHaveValue('72,5')
+  await expect(page.getByLabel(`Ciężar, seria 1: ${BENCH}`)).toHaveValue('72,5')
+  await expect(page.getByLabel(`Ciężar, seria 3: ${BENCH}`)).toHaveValue('72,5')
   await expect(page.getByRole('button', { name: /^Lżej dziś/ })).toHaveCount(0)
 
   // Not a workout to keep.
