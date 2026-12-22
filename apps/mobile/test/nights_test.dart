@@ -791,7 +791,16 @@ void main() {
       expect(find.text(capitalised(weekdayDayMonth(today))), findsOneWidget);
       expect(find.text('23:00 – 07:00 · $_edge'), findsOneWidget);
       expect(find.text(t('nights.synced', {'when': momentText(NightServer.at, 'Europe/Warsaw')})), findsOneWidget);
-      for (final text in ['7 h 11 min', '64 ms', '52/min', '14,1/min', 'Zwykle 7\u00A0h', 'Zwykle 64\u00A0ms', '1 h 20 min', t('nights.usualNote')]) {
+      for (final text in [
+        '7 h 11 min',
+        '64 ms',
+        '52/min',
+        '14,1/min',
+        'Zwykle 7\u00A0h',
+        'Zwykle 64\u00A0ms',
+        '1 h 20 min',
+        '${t('nights.usualNote')} ${t('nights.shareNote')}',
+      ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
       expect(tester.widget<LineChart>(find.byType(LineChart)).series.single.points.last.value, 7.2);
@@ -806,6 +815,8 @@ void main() {
 
       await tap(tester, find.text(t('nights.short.hrv')));
       expect(tester.widget<LineChart>(find.byType(LineChart)).series.single.points, hasLength(12));
+      // With the charts of many nights above it, the last card is further down than the screen is tall.
+      await tester.ensureVisible(find.text(t('nights.evidence.title')));
       await tap(tester, find.text(t('nights.evidence.title')));
       expect(find.text(t('nights.evidence.hrv')), findsOneWidget);
       expect(find.text(content.source('miller2022').citation), findsOneWidget);
