@@ -12,7 +12,9 @@ import 'fake_server.dart';
 class NightServer {
   /// By tracker, the main one first, and then by day.
   final Map<String, Map<LocalDate, Json>> nights = {};
-  final Map<String, String> _names = {};
+
+  /// What the trackers are called. One nobody named goes by its id.
+  final Map<String, String> names = {};
 
   /// What a tracker is joined to.
   final Map<String, String> joined = {};
@@ -41,6 +43,13 @@ class NightServer {
   List<StepDay> counted = const [];
   final Map<LocalDate, HeartDay> pulse = {};
   List<Tracker> others = const [];
+
+  /// The pulse through nights, by day, and the days whose timeline and pulse were asked for, each time.
+  final Map<LocalDate, NightHeart> nightHearts = {};
+  final List<LocalDate> looked = [];
+
+  /// A server from before a night could be asked for by its day.
+  bool older = false;
 
   /// Which tracker was chosen for what.
   final List<(String, String)> chosen = [];
@@ -71,7 +80,7 @@ class NightServer {
     got.add(input);
     final NightsInput(:tracker, :complete) = input;
     if (tracker!.id == refuses || !input.nights.every(_takes)) return FakeServer.problem(422, 'validation_error');
-    _names[tracker.id] = tracker.name;
+    names[tracker.id] = tracker.name;
     final kept = nights.putIfAbsent(tracker.id, () => {});
     final days = {for (final night in input.nights) night.date};
     final gone = [
@@ -93,7 +102,7 @@ class NightServer {
       for (final (index, id) in _order.indexed)
         Tracker(
           id: id,
-          name: _names[id] ?? id,
+          name: names[id] ?? id,
           hasKey: !id.contains('.'),
           nights: nights[id]!.length,
           lastNight: nights[id]!.keys.lastOrNull,
@@ -121,6 +130,14 @@ class NightServer {
       };
     },
     'PUT /api/v1/nights': _take,
+    // The night that counts on a day, with the timeline its tracker sent and the pulse of that time.
+    'GET /api/v1/nights/*': (http.Request request) {
+      final date = request.url.pathSegments.last;
+      looked.add(date);
+      final night = _order.map((id) => nights[id]![date]).nonNulls.firstOrNull;
+      if (older || night == null) return FakeServer.problem(404, 'not_found');
+      return {'night': night, 'stages': night['stages'], 'heart': nightHearts[date]?.toJson()};
+    },
     'GET /api/v1/trackers': (http.Request _) => _trackers,
     'PUT /api/v1/trackers/main': (http.Request request) {
       final {'id': id as String, 'signal': signal as String} = jsonDecode(request.body) as Json;

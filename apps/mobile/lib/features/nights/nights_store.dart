@@ -45,6 +45,17 @@ class NightsStore extends PersonalStore {
   /// What measures them, the main one first.
   List<Tracker> trackers = const [];
 
+  /// The nights that were looked at closely, by their day: each with its timeline and its pulse. Like
+  /// the nights themselves they are only in memory, and gone when the app is closed.
+  final Map<LocalDate, NightDetail> _details = {};
+
+  /// The server knows no nights by the day: an older one, which is not asked again until the nights are.
+  bool _withoutDetails = false;
+
+  /// The nights in [nights] the server said. The others are what this phone measured, shown in their
+  /// place until the server answers.
+  Set<Night> _said = Set.identity();
+
   /// How far back [nights] go. Only the page about sleep asks for more than the last months, and only while it is open.
   NightPeriod period = NightPeriod.months;
   bool loaded = false;
@@ -74,6 +85,42 @@ class NightsStore extends PersonalStore {
 
   /// The night that ended on a day, when there is one.
   Night? nightOf(LocalDate date) => nights.where((night) => night.date == date).firstOrNull;
+
+  /// Whether the server said this night, and not this phone in its place.
+  bool saidByServer(Night night) => _said.contains(night);
+
+  /// What is known of a night beyond the list, as long as it is still the same night there. What this
+  /// phone measured is the same night when the same tracker says it began and ended at the same
+  /// moments: otherwise the timeline would go away each time the server is asked.
+  NightDetail? detailOf(LocalDate date) {
+    final (detail, night) = (_details[date], nightOf(date));
+    if (detail == null || night == null) return null;
+    final known = detail.night;
+    if (saidByServer(night)) return known.updatedAt == night.updatedAt ? detail : null;
+    bool sameMoment(String a, String b) => DateTime.parse(a).millisecondsSinceEpoch == DateTime.parse(b).millisecondsSinceEpoch;
+    return known.tracker == night.tracker && sameMoment(known.startedAt, night.startedAt) && sameMoment(known.endedAt, night.endedAt) ? detail : null;
+  }
+
+  /// Asks for the timeline and the pulse of a night. Answers whether they are there: a server from
+  /// before it could answer, or one that cannot be reached, leaves the night as the list has it.
+  Future<bool> loadDetail(LocalDate date) async {
+    if (_withoutDetails) return false;
+    try {
+      final detail = await api.getNight(date: date);
+      if (isGone) return false;
+      _details[date] = detail;
+      // Measured anew since the list was asked for: then the list has the night as it is now, too.
+      nights = [
+        for (final night in nights) night.date == date && saidByServer(night) && night.updatedAt.compareTo(detail.night.updatedAt) < 0 ? detail.night : night,
+      ];
+      _said.add(detail.night);
+      changed();
+      return true;
+    } on Object catch (error) {
+      if (error case ApiProblem(status: 404)) _withoutDetails = true;
+      return !isGone && detailOf(date) != null;
+    }
+  }
 
   /// What a tracker is called: by the server, or by this phone while the server cannot be asked.
   String nameOf(String tracker) =>
@@ -155,6 +202,8 @@ class NightsStore extends PersonalStore {
     nights = known;
     trackers = all;
     loaded = true;
+    _said = Set.identity()..addAll(known);
+    _withoutDetails = false;
     if (here || ofStrap != null) await _device.setTrackers([for (final tracker in all) tracker.id]);
   }
 
