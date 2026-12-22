@@ -227,5 +227,9 @@
     "checkLead": "Te wartości wpisują wolontariusze i bywają w nich błędy. Porównaj je z etykietą i popraw, jeśli trzeba.",
     "serving": "porcja",
     "kept": "Kod kreskowy: {barcode}. Następnym razem skaner od razu znajdzie ten produkt."
+  },
+  "recipes": {
+    "dish": "gotowe danie",
+    "stepTextRequired": "Krok {n} ma zdjęcie, ale nie ma opisu. Dopisz, co zrobić, albo usuń zdjęcie."
   }
 }

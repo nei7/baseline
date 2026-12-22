@@ -15,6 +15,7 @@ import '../../widgets/more.dart';
 import '../nutrition/food_add.dart';
 import '../nutrition/nutrition_store.dart';
 import '../nutrition/scan.dart';
+import '../pictures/pictures.dart';
 import 'kitchen_text.dart';
 
 class _Ingredient {
@@ -33,9 +34,13 @@ class _Ingredient {
 }
 
 class _Step {
-  _Step(this.text, [this.timerMin]);
+  _Step(this.text, [this.timerMin, this.pictureId]);
   String text;
   double? timerMin;
+  String? pictureId;
+
+  /// Whether its photograph is on its way.
+  bool sending = false;
 }
 
 /// What was put into [before] to make it [after].
@@ -73,7 +78,12 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
     for (final item in widget.recipe?.ingredients ?? const <RecipeIngredient>[])
       _Ingredient(item.foodId, item.name, grams: item.grams, count: item.measure?.count, unit: item.measure?.unit),
   ];
-  late final List<_Step> _steps = [for (final step in widget.recipe?.steps ?? const <RecipeStep>[]) _Step(step.text, step.timerMin)];
+  late final List<_Step> _steps = [for (final step in widget.recipe?.steps ?? const <RecipeStep>[]) _Step(step.text, step.timerMin, step.pictureId)];
+  late String? _pictureId = widget.recipe?.pictureId;
+  bool _sendingDish = false;
+
+  /// Saved now, the recipe would be saved without the photograph that is on its way.
+  bool get _sending => _sendingDish || _steps.any((step) => step.sending);
 
   /// The step just added gets the cursor.
   _Step? _fresh;
@@ -148,11 +158,14 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
   Future<void> _submit() async {
     await leaveField();
     if (!mounted) return;
+    final wordless = _steps.indexWhere((step) => step.pictureId != null && step.text.trim().isEmpty);
     setState(
       () => _problem = _name.trim().isEmpty
-          ? 'recipes.nameRequired'
+          ? t('recipes.nameRequired')
           : _rows.isEmpty || _rows.any((row) => (row.grams ?? 0) <= 0)
-          ? 'recipes.ingredientsRequired'
+          ? t('recipes.ingredientsRequired')
+          : wordless >= 0
+          ? t('recipes.stepTextRequired', {'n': wordless + 1})
           : null,
     );
     if (_problem != null) return;
@@ -165,11 +178,13 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
           ingredients: [for (final row in _rows) RecipeIngredientInput(foodId: row.foodId, grams: row.grams!, measure: row.measure)],
           steps: [
             for (final step in _steps)
-              if (step.text.trim().isNotEmpty) RecipeStep(text: step.text.trim(), timerMin: positive(step.timerMin)?.clamp(0.25, 1440)),
+              if (step.text.trim().isNotEmpty)
+                RecipeStep(text: step.text.trim(), timerMin: positive(step.timerMin)?.clamp(0.25, 1440), pictureId: step.pictureId),
           ],
           minutes: positive(_minutes)?.toInt(),
           cookedG: positive(_cookedG),
           servings: _servings?.toInt() ?? 1,
+          pictureId: _pictureId,
         ),
       ),
     );
@@ -187,6 +202,16 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
           touched();
         },
         maxLength: 120,
+      ),
+    ),
+    Field(
+      t('recipes.photo'),
+      hint: t('common.optional'),
+      child: PicturePicker(
+        id: _pictureId,
+        what: t('recipes.dish'),
+        onChanged: (id) => _edit(() => _pictureId = id),
+        onSending: (on) => _edit(() => _sendingDish = on),
       ),
     ),
     AppCard(
@@ -256,8 +281,8 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
       help: t('recipes.cookedHelp'),
     ),
     if (_portion case final portion?) Text('${t('recipes.portion')} ${portionText(portion, 1)}', style: context.body.copyWith(fontFeatures: tabular)),
-    if (_problem case final problem?) Notice(t(problem), icon: LucideIcons.circleAlert, tone: Tone.warning),
-    Btn(t('recipes.save'), onPressed: _submit, loading: _saving, block: true),
+    if (_problem case final problem?) Notice(problem, icon: LucideIcons.circleAlert, tone: Tone.warning),
+    Btn(t('recipes.save'), onPressed: _sending ? null : _submit, loading: _saving, block: true),
   ]);
 
   Widget _number(
@@ -378,6 +403,13 @@ class _RecipeFormState extends ConsumerState<RecipeForm> with FoodSearch, Unsave
             ),
           ),
         ],
+      ),
+      PicturePicker(
+        id: step.pictureId,
+        what: t('recipes.stepPhoto', n),
+        small: true,
+        onChanged: (id) => _edit(() => step.pictureId = id),
+        onSending: (on) => _edit(() => step.sending = on),
       ),
     ]);
   }

@@ -17,6 +17,7 @@ import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../pictures/pictures.dart';
 import 'kitchen_text.dart';
 import 'recipe_form.dart';
 import 'recipe_parts.dart';
@@ -215,6 +216,7 @@ class _RecipePageState extends ConsumerState<RecipePage> with OneRecipe, Reloadi
         '${t('recipes.portion')} ${portionText(portionOf(recipe.food, recipe.food.servingG ?? 100))}',
       ].join(' · '),
       children: [
+        if (recipe.pictureId case final id?) OwnPicture.across(id, key: ValueKey(id), label: t('recipes.photoOf', {'name': recipe.name})),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -289,6 +291,11 @@ class _RecipePageState extends ConsumerState<RecipePage> with OneRecipe, Reloadi
                   Text(timeText(minutes), style: context.smallMuted),
                 ],
               ),
+            if (step.pictureId case final id?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: OwnPicture(id, key: ValueKey(id), height: 220, label: t('recipes.stepPhotoOf', {'n': index + 1})),
+              ),
           ]),
         ),
       ),
@@ -352,8 +359,9 @@ class EditRecipePage extends ConsumerStatefulWidget {
   ConsumerState<EditRecipePage> createState() => _EditRecipePageState();
 }
 
-class _EditRecipePageState extends ConsumerState<EditRecipePage> with OneRecipe {
-  bool _asked = false;
+class _EditRecipePageState extends ConsumerState<EditRecipePage> {
+  Recipe? _recipe;
+  String? _errorKey;
 
   @override
   void initState() {
@@ -361,11 +369,14 @@ class _EditRecipePageState extends ConsumerState<EditRecipePage> with OneRecipe 
     Future.microtask(_open);
   }
 
-  /// The form starts from what the server has, once it answered: a copy could be an older one.
   Future<void> _open() async {
-    setState(() => _asked = false);
-    await openRecipe(widget.id);
-    if (mounted) setState(() => _asked = true);
+    setState(() => _errorKey = null);
+    try {
+      final recipe = await ref.read(recipesProvider).fresh(widget.id);
+      if (mounted) setState(() => _recipe = recipe);
+    } on Object catch (error) {
+      if (mounted) setState(() => _errorKey = problemMessageKey(error));
+    }
   }
 
   Future<bool> _save(RecipeInput input) async {
@@ -393,11 +404,11 @@ class _EditRecipePageState extends ConsumerState<EditRecipePage> with OneRecipe 
 
   @override
   Widget build(BuildContext context) {
-    final recipe = _asked ? this.recipe : null;
+    final recipe = _recipe;
     return PageBody(
       title: t('recipes.edit'),
       actions: [if (recipe != null) IconBtn(LucideIcons.trash2, label: t('recipes.remove'), onPressed: () => _remove(recipe))],
-      children: [if (recipe != null) RecipeForm(recipe: recipe, onSubmit: _save) else Waiting(errorKey: _asked ? errorKey : null, onRetry: _open)],
+      children: [if (recipe != null) RecipeForm(recipe: recipe, onSubmit: _save) else Waiting(errorKey: _errorKey, onRetry: _open)],
     );
   }
 }

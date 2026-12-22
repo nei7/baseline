@@ -10,6 +10,7 @@ import '../../app/stay_on.dart';
 import '../../app/theme.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
+import '../pictures/pictures.dart';
 import 'kitchen_text.dart';
 import 'kitchen_timers.dart';
 import 'recipe_pages.dart';
@@ -138,12 +139,13 @@ class _CookPageState extends ConsumerState<CookPage> with OneRecipe {
         ExcludeSemantics(child: Bar(at / total, height: 6)),
       ]),
       ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 150),
+        constraints: BoxConstraints(minHeight: step.pictureId == null ? 150 : 0),
         child: Semantics(
           liveRegion: true,
           child: Text(step.text, style: context.body.copyWith(fontSize: 23, height: 1.55, color: context.colors.highlighted)),
         ),
       ),
+      if (step.pictureId case final id?) OwnPicture(id, key: ValueKey(id), height: 320, label: t('recipes.stepPhotoOf', {'n': at})),
       if (step.timerMin case final minutes?)
         if (runs)
           Text(t('recipes.cook.timerRunning'), style: context.smallMuted)

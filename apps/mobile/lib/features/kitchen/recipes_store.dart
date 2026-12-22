@@ -61,9 +61,7 @@ class RecipesStore extends PersonalStore {
   /// One recipe with its steps. Throws when neither the server nor the phone has it.
   Future<Recipe> open(String id) async {
     try {
-      final recipe = await api.getRecipe(id: id);
-      await keep(_recipeKey(id), recipe.toJson());
-      return recipe;
+      return await fresh(id);
     } on ApiProblem catch (problem) {
       // Gone on the server is gone; only a missing connection is made up for by the copy.
       if (problem.code == 'not_found') rethrow;
@@ -73,6 +71,14 @@ class RecipesStore extends PersonalStore {
     }
   }
 
+  /// One recipe as the server has it now. For changing it: a copy on the phone may be older than the
+  /// photographs, and saving it would take them away.
+  Future<Recipe> fresh(String id) async {
+    final recipe = await api.getRecipe(id: id);
+    await keep(_recipeKey(id), recipe.toJson());
+    return recipe;
+  }
+
   /// What the phone has of a recipe, at once.
   Future<Recipe?> keptCopy(String id) async {
     Recipe? among(List<Recipe>? list) => list?.where((recipe) => recipe.id == id).firstOrNull;
@@ -80,7 +86,17 @@ class RecipesStore extends PersonalStore {
   }
 
   Future<void> save(String id, RecipeInput input) async {
-    final saved = await api.putRecipe(id: id, body: input);
+    // Whoever took a photograph away means it: what is only left out stays as it was.
+    final saved = Recipe.fromJson(
+      await api.send('PUT', ApiPath.putRecipe(id: id), {
+            'pictureId': null,
+            ...input.toJson(),
+            'steps': [
+              for (final step in input.steps) {'pictureId': null, ...step.toJson()},
+            ],
+          })
+          as Json,
+    );
     await keep(_recipeKey(id), saved.toJson());
     own = [...?own?.where((recipe) => recipe.id != id), saved];
     _showReady = false;
