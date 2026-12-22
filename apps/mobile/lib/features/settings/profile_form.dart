@@ -1,15 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../api/schema.g.dart';
 import '../../app/device.dart';
+import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../domain/basics.dart';
+import '../../domain/load.dart';
+import '../../domain/words.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
 
 /// The profile, for the first questions and for the settings.
@@ -35,7 +40,11 @@ class _ProfileFormState extends State<ProfileForm> {
   late Sex? _sex = widget.initial?.sex;
   late String? _birthDate = widget.initial?.birthDate;
   late double? _height = widget.initial?.heightCm;
+
+  /// As it was typed: the field says what is wrong with it and does not make another number of it.
+  late String _highest = formatDecimal(widget.initial?.maxHeartRate);
   bool _nameMissing = false;
+  bool _highestWrong = false;
 
   @override
   void initState() {
@@ -51,8 +60,14 @@ class _ProfileFormState extends State<ProfileForm> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    setState(() => _nameMissing = _name.trim().isEmpty);
-    if (_nameMissing) return;
+    // An empty field is none, and clears the one the server has.
+    final highest = parseDecimal(_highest);
+    final (least, most) = ownHighestRange;
+    setState(() {
+      _nameMissing = _name.trim().isEmpty;
+      _highestWrong = highest != null && (highest != highest.roundToDouble() || highest < least || highest > most);
+    });
+    if (_nameMissing || _highestWrong) return;
     await widget.onSubmit(
       Profile(
         displayName: _name.trim(),
@@ -62,6 +77,7 @@ class _ProfileFormState extends State<ProfileForm> {
         sex: _sex,
         birthDate: _birthDate,
         heightCm: _height,
+        maxHeartRate: highest?.toInt(),
       ),
     );
   }
@@ -135,6 +151,15 @@ class _ProfileFormState extends State<ProfileForm> {
         suffix: t('profile.heightUnit'),
       ),
     ),
+    Gaps(2, [
+      Field(
+        t('profile.maxHeartRate'),
+        help: t('profile.maxHeartRateHint'),
+        error: _highestWrong ? t('profile.maxHeartRateWrong', {'min': ownHighestRange.$1, 'max': ownHighestRange.$2}) : null,
+        child: TextBox(value: _highest, onChanged: (value) => _highest = value, keyboard: TextInputType.number, suffix: t('profile.maxHeartRateUnit')),
+      ),
+      Fold(t('profile.maxHeartRateSource'), child: Consumer(builder: (context, ref, _) => Sources([ref.watch(contentProvider).source('nes2013')]))),
+    ]),
     Align(
       alignment: Alignment.centerLeft,
       child: Btn(widget.submitLabel, onPressed: _submit, loading: widget.loading),

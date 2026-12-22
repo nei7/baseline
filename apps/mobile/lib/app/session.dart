@@ -121,7 +121,10 @@ class Session extends Store {
     await _keep();
   }
 
-  Future<void> saveProfile(Profile profile) async => _set(await api.putProfile(body: profile));
+  /// The highest pulse goes with it even when there is none: left out, the server keeps the one it
+  /// has, and only a null clears it. The body the contract makes leaves a null out.
+  Future<void> saveProfile(Profile profile) async =>
+      _set(Me.fromJson(await api.send('PUT', ApiPath.putProfile(), {...profile.toJson(), 'maxHeartRate': profile.maxHeartRate}) as Json));
 
   Future<void> signOut() async {
     await auth.signOut();
