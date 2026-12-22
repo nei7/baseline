@@ -1780,6 +1780,10 @@
       "journal": {
         "name": "Dziennik",
         "what": "Treść Twoich wpisów."
+      },
+      "body": {
+        "name": "Sen i kroki z urządzeń",
+        "what": "Noce i kroki zmierzone przez opaskę, zegarek albo telefon."
       }
     },
     "composer": {

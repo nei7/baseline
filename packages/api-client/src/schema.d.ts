@@ -279,6 +279,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reminders/habits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remind of habits at their own hours, with or without their names, or stop
+         * @description Apart from the hours of the other reminders, so that an app that knows nothing of this never switches it off. With `names` the name of a habit can be read on a locked screen.
+         */
+        put: operations["putHabitReminders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a reminder off for an hour, or say that it is not for today
+         * @description What the buttons under a notification send. Answering twice changes nothing. A habit ticked off in a notification is logged like anywhere else, with `PUT /api/v1/habits/{id}/logs/{date}`.
+         */
+        post: operations["answerReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reminders/mail/test": {
         parameters: {
             query?: never;
@@ -1584,6 +1624,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Have the review of the week written by itself on Monday, from an hour of the person's own clock, or stop
+         * @description Off until asked for: with it on, the week is sent to the provider of the model with nobody pressing a button. Apart from the consent, so that an app that knows nothing of it never switches it off; without the consent, or with the budget of the month spent, it stays quiet.
+         */
+        put: operations["putAssistantWeekly"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistant/conversations": {
         parameters: {
             query?: never;
@@ -1681,8 +1741,48 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Write the summary of a day, or of its week up to that day, in place of an earlier one */
+        /**
+         * Write the summary of a day, or of its week up to that day, in place of an earlier one
+         * @description For a week this writes the whole review, which `GET /api/v1/assistant/weeks/{date}` gives, and answers with its short form.
+         */
         put: operations["putAssistantSummary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/weeks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The weeks that have a review, newest first */
+        get: operations["listAssistantWeeks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/weeks/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The review of the week a day belongs to, with the numbers it was written from
+         * @description Written by `PUT /api/v1/assistant/summaries/week/{date}`, or by itself on Monday for a person who asked for that.
+         */
+        get: operations["getAssistantWeek"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1867,6 +1967,7 @@ export interface components {
         Reminders: {
             publicKey: string | null;
             settings: components["schemas"]["ReminderSettings"];
+            habits: components["schemas"]["HabitReminders"];
             devices: number;
             mail: components["schemas"]["ReminderMail"] | null;
         };
@@ -1874,6 +1975,10 @@ export interface components {
             plan: string | null;
             workout: string | null;
             checkin: string | null;
+        };
+        HabitReminders: {
+            on: boolean;
+            names: boolean;
         };
         ReminderMail: {
             address: string;
@@ -1892,6 +1997,18 @@ export interface components {
         };
         ReminderMailInput: {
             on: boolean;
+        };
+        ReminderAnswered: {
+            againAt: string | null;
+        };
+        ReminderAnswerInput: {
+            /** @enum {string} */
+            kind: "plan" | "workout" | "checkin" | "habit";
+            date: string;
+            /** @default null */
+            habitId: string | null;
+            /** @enum {string} */
+            answer: "later" | "quiet";
         };
         Today: {
             date: string;
@@ -3339,6 +3456,7 @@ export interface components {
             model: string | null;
             spentUsd: number;
             budgetUsd: number;
+            weekly: components["schemas"]["AssistantWeekly"];
         };
         AssistantAllow: {
             plan: boolean;
@@ -3348,10 +3466,25 @@ export interface components {
             shopping: boolean;
             mood: boolean;
             journal: boolean;
+            body: boolean;
+        };
+        AssistantWeekly: {
+            on: boolean;
+            time: string;
         };
         AssistantSettingsInput: {
             enabled: boolean;
-            allow: components["schemas"]["AssistantAllow"];
+            allow: components["schemas"]["AssistantAllowInput"];
+        };
+        AssistantAllowInput: {
+            plan: boolean;
+            habits: boolean;
+            training: boolean;
+            nutrition: boolean;
+            shopping: boolean;
+            mood: boolean;
+            journal: boolean;
+            body?: boolean;
         };
         ConversationList: {
             items: components["schemas"]["Conversation"][];
@@ -3572,6 +3705,131 @@ export interface components {
             journal: {
                 entries: number;
             } | null;
+            sleep: {
+                nights: number;
+                hours: number;
+                usual: {
+                    low: number;
+                    high: number;
+                } | null;
+            } | null;
+            steps: {
+                days: number;
+                perDay: number;
+            } | null;
+        };
+        WeekList: {
+            items: components["schemas"]["WeekListed"][];
+        };
+        WeekListed: {
+            monday: string;
+            headline: string;
+            createdAt: string;
+        };
+        WeekReview: {
+            monday: string;
+            headline: string;
+            overview: string;
+            sections: {
+                /** @enum {string} */
+                area: "habits" | "plan" | "training" | "nutrition" | "sleep" | "movement" | "mood";
+                text: string;
+            }[];
+            good: string[];
+            noticed: string[];
+            suggestions: string[];
+            facts: components["schemas"]["WeekFacts"];
+            crisis: boolean;
+            createdAt: string;
+        };
+        WeekFacts: {
+            from: string;
+            to: string;
+            over: boolean;
+            habits: {
+                kept: number;
+                expected: number;
+                each: components["schemas"]["WeekHabit"][];
+            } | null;
+            tasks: {
+                done: number;
+                open: number;
+            } | null;
+            training: {
+                workouts: number;
+                sets: number;
+                volumeKg: number;
+                muscles: {
+                    /** @enum {string} */
+                    muscle: "chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck";
+                    sets: number;
+                }[];
+                records: number;
+                sessions: {
+                    date: string;
+                    name: string;
+                    sets: number;
+                    volumeKg: number;
+                }[];
+            } | null;
+            weight: {
+                trendKg: number;
+                perWeekKg: number | null;
+            } | null;
+            nutrition: {
+                days: {
+                    date: string;
+                    kcal: number;
+                    proteinG: number;
+                }[];
+                kcal: number;
+                proteinG: number;
+                targetKcal: number | null;
+                targetProteinG: number | null;
+            } | null;
+            sleep: {
+                nights: {
+                    date: string;
+                    hours: number;
+                }[];
+                hours: number;
+                usual: {
+                    low: number;
+                    high: number;
+                } | null;
+            } | null;
+            steps: {
+                days: {
+                    date: string;
+                    steps: number;
+                }[];
+                perDay: number;
+            } | null;
+            mood: {
+                days: {
+                    date: string;
+                    mood: number;
+                    energy: number | null;
+                    stress: number | null;
+                }[];
+                mood: number;
+                energy: number | null;
+                stress: number | null;
+                sleepHours: number | null;
+            } | null;
+            journal: {
+                entries: number;
+            } | null;
+            before: components["schemas"]["PeriodFacts"] | null;
+        };
+        WeekHabit: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            area: "strength" | "nutrition" | "mind" | "organisation";
+            kept: number;
+            expected: number;
+            days: ("done" | "minimal" | "partial" | "missed" | "skipped" | "off" | "open")[];
         };
     };
     responses: never;
@@ -4551,6 +4809,117 @@ export interface operations {
             };
             /** @description Not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putHabitReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitReminders"];
+            };
+        };
+        responses: {
+            /** @description The reminders after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminders"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answerReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderAnswerInput"];
+            };
+        };
+        responses: {
+            /** @description When it comes back, if it does */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderAnswered"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No habit with this id */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9995,6 +10364,57 @@ export interface operations {
             };
         };
     };
+    putAssistantWeekly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantWeekly"];
+            };
+        };
+        responses: {
+            /** @description The assistant after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantState"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listConversations: {
         parameters: {
             query?: never;
@@ -10435,6 +10855,111 @@ export interface operations {
             };
             /** @description The server has no key to the model, or the model cannot be reached */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAssistantWeeks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Monday and the headline of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAssistantWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekReview"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No review of this week */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

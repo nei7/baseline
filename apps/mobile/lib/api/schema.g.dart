@@ -157,6 +157,28 @@ enum GoalKind implements Wire {
   static GoalKind of(Object? value) => _enumOf(values, value, 'GoalKind');
 }
 
+enum ReminderAnswerKind implements Wire {
+  plan('plan'),
+  workout('workout'),
+  checkin('checkin'),
+  habit('habit');
+
+  const ReminderAnswerKind(this.wire);
+  @override
+  final String wire;
+  static ReminderAnswerKind of(Object? value) => _enumOf(values, value, 'ReminderAnswerKind');
+}
+
+enum ReminderAnswer implements Wire {
+  later('later'),
+  quiet('quiet');
+
+  const ReminderAnswer(this.wire);
+  @override
+  final String wire;
+  static ReminderAnswer of(Object? value) => _enumOf(values, value, 'ReminderAnswer');
+}
+
 enum DayMode implements Wire {
   normal('normal'),
   hard('hard');
@@ -806,6 +828,36 @@ enum SummaryKind implements Wire {
   static SummaryKind of(Object? value) => _enumOf(values, value, 'SummaryKind');
 }
 
+enum WeekArea implements Wire {
+  habits('habits'),
+  plan('plan'),
+  training('training'),
+  nutrition('nutrition'),
+  sleep('sleep'),
+  movement('movement'),
+  mood('mood');
+
+  const WeekArea(this.wire);
+  @override
+  final String wire;
+  static WeekArea of(Object? value) => _enumOf(values, value, 'WeekArea');
+}
+
+enum WeekDayMark implements Wire {
+  done('done'),
+  minimal('minimal'),
+  partial('partial'),
+  missed('missed'),
+  skipped('skipped'),
+  off('off'),
+  open('open');
+
+  const WeekDayMark(this.wire);
+  @override
+  final String wire;
+  static WeekDayMark of(Object? value) => _enumOf(values, value, 'WeekDayMark');
+}
+
 // ---- what several types have in common ---------------------------------------------------------
 
 abstract interface class SetValues {
@@ -1176,14 +1228,15 @@ final class GoalInput {
 }
 
 final class Reminders {
-  const Reminders({required this.publicKey, required this.settings, required this.devices, required this.mail});
-  factory Reminders.fromJson(Json json) => Reminders(publicKey: json['publicKey'] == null ? null : json['publicKey'] as String, settings: ReminderSettings.fromJson(json['settings'] as Json), devices: (json['devices'] as num).toInt(), mail: json['mail'] == null ? null : ReminderMail.fromJson(json['mail'] as Json));
+  const Reminders({required this.publicKey, required this.settings, required this.habits, required this.devices, required this.mail});
+  factory Reminders.fromJson(Json json) => Reminders(publicKey: json['publicKey'] == null ? null : json['publicKey'] as String, settings: ReminderSettings.fromJson(json['settings'] as Json), habits: HabitReminders.fromJson(json['habits'] as Json), devices: (json['devices'] as num).toInt(), mail: json['mail'] == null ? null : ReminderMail.fromJson(json['mail'] as Json));
   final String? publicKey;
   final ReminderSettings settings;
+  final HabitReminders habits;
   final int devices;
   final ReminderMail? mail;
-  Json toJson() => {'publicKey': publicKey, 'settings': settings.toJson(), 'devices': devices, 'mail': mail == null ? null : mail!.toJson()};
-  Reminders copyWith({Object? publicKey = _keep, ReminderSettings? settings, int? devices, Object? mail = _keep}) => Reminders(publicKey: identical(publicKey, _keep) ? this.publicKey : publicKey as String?, settings: settings ?? this.settings, devices: devices ?? this.devices, mail: identical(mail, _keep) ? this.mail : mail as ReminderMail?);
+  Json toJson() => {'publicKey': publicKey, 'settings': settings.toJson(), 'habits': habits.toJson(), 'devices': devices, 'mail': mail == null ? null : mail!.toJson()};
+  Reminders copyWith({Object? publicKey = _keep, ReminderSettings? settings, HabitReminders? habits, int? devices, Object? mail = _keep}) => Reminders(publicKey: identical(publicKey, _keep) ? this.publicKey : publicKey as String?, settings: settings ?? this.settings, habits: habits ?? this.habits, devices: devices ?? this.devices, mail: identical(mail, _keep) ? this.mail : mail as ReminderMail?);
 }
 
 final class ReminderSettings {
@@ -1194,6 +1247,15 @@ final class ReminderSettings {
   final String? checkin;
   Json toJson() => {'plan': plan, 'workout': workout, 'checkin': checkin};
   ReminderSettings copyWith({Object? plan = _keep, Object? workout = _keep, Object? checkin = _keep}) => ReminderSettings(plan: identical(plan, _keep) ? this.plan : plan as String?, workout: identical(workout, _keep) ? this.workout : workout as String?, checkin: identical(checkin, _keep) ? this.checkin : checkin as String?);
+}
+
+final class HabitReminders {
+  const HabitReminders({required this.on, required this.names});
+  factory HabitReminders.fromJson(Json json) => HabitReminders(on: json['on'] as bool, names: json['names'] as bool);
+  final bool on;
+  final bool names;
+  Json toJson() => {'on': on, 'names': names};
+  HabitReminders copyWith({bool? on, bool? names}) => HabitReminders(on: on ?? this.on, names: names ?? this.names);
 }
 
 final class ReminderMail {
@@ -1237,6 +1299,25 @@ final class ReminderMailInput {
   final bool on;
   Json toJson() => {'on': on};
   ReminderMailInput copyWith({bool? on}) => ReminderMailInput(on: on ?? this.on);
+}
+
+final class ReminderAnswered {
+  const ReminderAnswered({required this.againAt});
+  factory ReminderAnswered.fromJson(Json json) => ReminderAnswered(againAt: json['againAt'] == null ? null : json['againAt'] as String);
+  final String? againAt;
+  Json toJson() => {'againAt': againAt};
+  ReminderAnswered copyWith({Object? againAt = _keep}) => ReminderAnswered(againAt: identical(againAt, _keep) ? this.againAt : againAt as String?);
+}
+
+final class ReminderAnswerInput {
+  const ReminderAnswerInput({required this.kind, required this.date, this.habitId, required this.answer});
+  factory ReminderAnswerInput.fromJson(Json json) => ReminderAnswerInput(kind: ReminderAnswerKind.of(json['kind']), date: json['date'] as String, habitId: json['habitId'] == null ? null : json['habitId'] as String, answer: ReminderAnswer.of(json['answer']));
+  final ReminderAnswerKind kind;
+  final String date;
+  final String? habitId;
+  final ReminderAnswer answer;
+  Json toJson() => {'kind': kind.wire, 'date': date, if (habitId != null) 'habitId': habitId, 'answer': answer.wire};
+  ReminderAnswerInput copyWith({ReminderAnswerKind? kind, String? date, Object? habitId = _keep, ReminderAnswer? answer}) => ReminderAnswerInput(kind: kind ?? this.kind, date: date ?? this.date, habitId: identical(habitId, _keep) ? this.habitId : habitId as String?, answer: answer ?? this.answer);
 }
 
 final class Today {
@@ -3396,21 +3477,22 @@ final class PlannedWorkout {
 }
 
 final class AssistantState {
-  const AssistantState({required this.available, required this.enabled, required this.allow, required this.model, required this.spentUsd, required this.budgetUsd});
-  factory AssistantState.fromJson(Json json) => AssistantState(available: json['available'] as bool, enabled: json['enabled'] as bool, allow: AssistantAllow.fromJson(json['allow'] as Json), model: json['model'] == null ? null : json['model'] as String, spentUsd: (json['spentUsd'] as num).toDouble(), budgetUsd: (json['budgetUsd'] as num).toDouble());
+  const AssistantState({required this.available, required this.enabled, required this.allow, required this.model, required this.spentUsd, required this.budgetUsd, required this.weekly});
+  factory AssistantState.fromJson(Json json) => AssistantState(available: json['available'] as bool, enabled: json['enabled'] as bool, allow: AssistantAllow.fromJson(json['allow'] as Json), model: json['model'] == null ? null : json['model'] as String, spentUsd: (json['spentUsd'] as num).toDouble(), budgetUsd: (json['budgetUsd'] as num).toDouble(), weekly: AssistantWeekly.fromJson(json['weekly'] as Json));
   final bool available;
   final bool enabled;
   final AssistantAllow allow;
   final String? model;
   final double spentUsd;
   final double budgetUsd;
-  Json toJson() => {'available': available, 'enabled': enabled, 'allow': allow.toJson(), 'model': model, 'spentUsd': _number(spentUsd), 'budgetUsd': _number(budgetUsd)};
-  AssistantState copyWith({bool? available, bool? enabled, AssistantAllow? allow, Object? model = _keep, double? spentUsd, double? budgetUsd}) => AssistantState(available: available ?? this.available, enabled: enabled ?? this.enabled, allow: allow ?? this.allow, model: identical(model, _keep) ? this.model : model as String?, spentUsd: spentUsd ?? this.spentUsd, budgetUsd: budgetUsd ?? this.budgetUsd);
+  final AssistantWeekly weekly;
+  Json toJson() => {'available': available, 'enabled': enabled, 'allow': allow.toJson(), 'model': model, 'spentUsd': _number(spentUsd), 'budgetUsd': _number(budgetUsd), 'weekly': weekly.toJson()};
+  AssistantState copyWith({bool? available, bool? enabled, AssistantAllow? allow, Object? model = _keep, double? spentUsd, double? budgetUsd, AssistantWeekly? weekly}) => AssistantState(available: available ?? this.available, enabled: enabled ?? this.enabled, allow: allow ?? this.allow, model: identical(model, _keep) ? this.model : model as String?, spentUsd: spentUsd ?? this.spentUsd, budgetUsd: budgetUsd ?? this.budgetUsd, weekly: weekly ?? this.weekly);
 }
 
 final class AssistantAllow {
-  const AssistantAllow({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal});
-  factory AssistantAllow.fromJson(Json json) => AssistantAllow(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool);
+  const AssistantAllow({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal, required this.body});
+  factory AssistantAllow.fromJson(Json json) => AssistantAllow(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool, body: json['body'] as bool);
   final bool plan;
   final bool habits;
   final bool training;
@@ -3418,17 +3500,42 @@ final class AssistantAllow {
   final bool shopping;
   final bool mood;
   final bool journal;
-  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal};
-  AssistantAllow copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal}) => AssistantAllow(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal);
+  final bool body;
+  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal, 'body': body};
+  AssistantAllow copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal, bool? body}) => AssistantAllow(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal, body: body ?? this.body);
+}
+
+final class AssistantWeekly {
+  const AssistantWeekly({required this.on, required this.time});
+  factory AssistantWeekly.fromJson(Json json) => AssistantWeekly(on: json['on'] as bool, time: json['time'] as String);
+  final bool on;
+  final String time;
+  Json toJson() => {'on': on, 'time': time};
+  AssistantWeekly copyWith({bool? on, String? time}) => AssistantWeekly(on: on ?? this.on, time: time ?? this.time);
 }
 
 final class AssistantSettingsInput {
   const AssistantSettingsInput({required this.enabled, required this.allow});
-  factory AssistantSettingsInput.fromJson(Json json) => AssistantSettingsInput(enabled: json['enabled'] as bool, allow: AssistantAllow.fromJson(json['allow'] as Json));
+  factory AssistantSettingsInput.fromJson(Json json) => AssistantSettingsInput(enabled: json['enabled'] as bool, allow: AssistantAllowInput.fromJson(json['allow'] as Json));
   final bool enabled;
-  final AssistantAllow allow;
+  final AssistantAllowInput allow;
   Json toJson() => {'enabled': enabled, 'allow': allow.toJson()};
-  AssistantSettingsInput copyWith({bool? enabled, AssistantAllow? allow}) => AssistantSettingsInput(enabled: enabled ?? this.enabled, allow: allow ?? this.allow);
+  AssistantSettingsInput copyWith({bool? enabled, AssistantAllowInput? allow}) => AssistantSettingsInput(enabled: enabled ?? this.enabled, allow: allow ?? this.allow);
+}
+
+final class AssistantAllowInput {
+  const AssistantAllowInput({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal, this.body});
+  factory AssistantAllowInput.fromJson(Json json) => AssistantAllowInput(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool, body: json['body'] == null ? null : json['body'] as bool);
+  final bool plan;
+  final bool habits;
+  final bool training;
+  final bool nutrition;
+  final bool shopping;
+  final bool mood;
+  final bool journal;
+  final bool? body;
+  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal, if (body != null) 'body': body};
+  AssistantAllowInput copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal, Object? body = _keep}) => AssistantAllowInput(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal, body: identical(body, _keep) ? this.body : body as bool?);
 }
 
 final class ConversationList {
@@ -3751,8 +3858,8 @@ final class AssistantSummary {
 }
 
 final class PeriodFacts {
-  const PeriodFacts({required this.from, required this.to, required this.habits, required this.tasks, required this.training, required this.weight, required this.nutrition, required this.mood, required this.journal});
-  factory PeriodFacts.fromJson(Json json) => PeriodFacts(from: json['from'] as String, to: json['to'] as String, habits: json['habits'] == null ? null : HabitFacts.fromJson(json['habits'] as Json), tasks: json['tasks'] == null ? null : TaskFacts.fromJson(json['tasks'] as Json), training: json['training'] == null ? null : TrainingFacts.fromJson(json['training'] as Json), weight: json['weight'] == null ? null : WeightFacts.fromJson(json['weight'] as Json), nutrition: json['nutrition'] == null ? null : NutritionFacts.fromJson(json['nutrition'] as Json), mood: json['mood'] == null ? null : MoodFacts.fromJson(json['mood'] as Json), journal: json['journal'] == null ? null : JournalFacts.fromJson(json['journal'] as Json));
+  const PeriodFacts({required this.from, required this.to, required this.habits, required this.tasks, required this.training, required this.weight, required this.nutrition, required this.mood, required this.journal, required this.sleep, required this.steps});
+  factory PeriodFacts.fromJson(Json json) => PeriodFacts(from: json['from'] as String, to: json['to'] as String, habits: json['habits'] == null ? null : HabitFacts.fromJson(json['habits'] as Json), tasks: json['tasks'] == null ? null : TaskFacts.fromJson(json['tasks'] as Json), training: json['training'] == null ? null : TrainingFacts.fromJson(json['training'] as Json), weight: json['weight'] == null ? null : WeightFacts.fromJson(json['weight'] as Json), nutrition: json['nutrition'] == null ? null : NutritionFacts.fromJson(json['nutrition'] as Json), mood: json['mood'] == null ? null : MoodFacts.fromJson(json['mood'] as Json), journal: json['journal'] == null ? null : JournalFacts.fromJson(json['journal'] as Json), sleep: json['sleep'] == null ? null : SleepFacts.fromJson(json['sleep'] as Json), steps: json['steps'] == null ? null : StepFacts.fromJson(json['steps'] as Json));
   final String from;
   final String to;
   final HabitFacts? habits;
@@ -3762,8 +3869,10 @@ final class PeriodFacts {
   final NutritionFacts? nutrition;
   final MoodFacts? mood;
   final JournalFacts? journal;
-  Json toJson() => {'from': from, 'to': to, 'habits': habits == null ? null : habits!.toJson(), 'tasks': tasks == null ? null : tasks!.toJson(), 'training': training == null ? null : training!.toJson(), 'weight': weight == null ? null : weight!.toJson(), 'nutrition': nutrition == null ? null : nutrition!.toJson(), 'mood': mood == null ? null : mood!.toJson(), 'journal': journal == null ? null : journal!.toJson()};
-  PeriodFacts copyWith({String? from, String? to, Object? habits = _keep, Object? tasks = _keep, Object? training = _keep, Object? weight = _keep, Object? nutrition = _keep, Object? mood = _keep, Object? journal = _keep}) => PeriodFacts(from: from ?? this.from, to: to ?? this.to, habits: identical(habits, _keep) ? this.habits : habits as HabitFacts?, tasks: identical(tasks, _keep) ? this.tasks : tasks as TaskFacts?, training: identical(training, _keep) ? this.training : training as TrainingFacts?, weight: identical(weight, _keep) ? this.weight : weight as WeightFacts?, nutrition: identical(nutrition, _keep) ? this.nutrition : nutrition as NutritionFacts?, mood: identical(mood, _keep) ? this.mood : mood as MoodFacts?, journal: identical(journal, _keep) ? this.journal : journal as JournalFacts?);
+  final SleepFacts? sleep;
+  final StepFacts? steps;
+  Json toJson() => {'from': from, 'to': to, 'habits': habits == null ? null : habits!.toJson(), 'tasks': tasks == null ? null : tasks!.toJson(), 'training': training == null ? null : training!.toJson(), 'weight': weight == null ? null : weight!.toJson(), 'nutrition': nutrition == null ? null : nutrition!.toJson(), 'mood': mood == null ? null : mood!.toJson(), 'journal': journal == null ? null : journal!.toJson(), 'sleep': sleep == null ? null : sleep!.toJson(), 'steps': steps == null ? null : steps!.toJson()};
+  PeriodFacts copyWith({String? from, String? to, Object? habits = _keep, Object? tasks = _keep, Object? training = _keep, Object? weight = _keep, Object? nutrition = _keep, Object? mood = _keep, Object? journal = _keep, Object? sleep = _keep, Object? steps = _keep}) => PeriodFacts(from: from ?? this.from, to: to ?? this.to, habits: identical(habits, _keep) ? this.habits : habits as HabitFacts?, tasks: identical(tasks, _keep) ? this.tasks : tasks as TaskFacts?, training: identical(training, _keep) ? this.training : training as TrainingFacts?, weight: identical(weight, _keep) ? this.weight : weight as WeightFacts?, nutrition: identical(nutrition, _keep) ? this.nutrition : nutrition as NutritionFacts?, mood: identical(mood, _keep) ? this.mood : mood as MoodFacts?, journal: identical(journal, _keep) ? this.journal : journal as JournalFacts?, sleep: identical(sleep, _keep) ? this.sleep : sleep as SleepFacts?, steps: identical(steps, _keep) ? this.steps : steps as StepFacts?);
 }
 
 final class HabitFacts {
@@ -3835,6 +3944,227 @@ final class JournalFacts {
   JournalFacts copyWith({int? entries}) => JournalFacts(entries: entries ?? this.entries);
 }
 
+final class SleepFacts {
+  const SleepFacts({required this.nights, required this.hours, required this.usual});
+  factory SleepFacts.fromJson(Json json) => SleepFacts(nights: (json['nights'] as num).toInt(), hours: (json['hours'] as num).toDouble(), usual: json['usual'] == null ? null : UsualHours.fromJson(json['usual'] as Json));
+  final int nights;
+  final double hours;
+  final UsualHours? usual;
+  Json toJson() => {'nights': nights, 'hours': _number(hours), 'usual': usual == null ? null : usual!.toJson()};
+  SleepFacts copyWith({int? nights, double? hours, Object? usual = _keep}) => SleepFacts(nights: nights ?? this.nights, hours: hours ?? this.hours, usual: identical(usual, _keep) ? this.usual : usual as UsualHours?);
+}
+
+final class UsualHours {
+  const UsualHours({required this.low, required this.high});
+  factory UsualHours.fromJson(Json json) => UsualHours(low: (json['low'] as num).toDouble(), high: (json['high'] as num).toDouble());
+  final double low;
+  final double high;
+  Json toJson() => {'low': _number(low), 'high': _number(high)};
+  UsualHours copyWith({double? low, double? high}) => UsualHours(low: low ?? this.low, high: high ?? this.high);
+}
+
+final class StepFacts {
+  const StepFacts({required this.days, required this.perDay});
+  factory StepFacts.fromJson(Json json) => StepFacts(days: (json['days'] as num).toInt(), perDay: (json['perDay'] as num).toInt());
+  final int days;
+  final int perDay;
+  Json toJson() => {'days': days, 'perDay': perDay};
+  StepFacts copyWith({int? days, int? perDay}) => StepFacts(days: days ?? this.days, perDay: perDay ?? this.perDay);
+}
+
+final class WeekList {
+  const WeekList({required this.items});
+  factory WeekList.fromJson(Json json) => WeekList(items: [for (final item in json['items'] as List) WeekListed.fromJson(item as Json)]);
+  final List<WeekListed> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  WeekList copyWith({List<WeekListed>? items}) => WeekList(items: items ?? this.items);
+}
+
+final class WeekListed {
+  const WeekListed({required this.monday, required this.headline, required this.createdAt});
+  factory WeekListed.fromJson(Json json) => WeekListed(monday: json['monday'] as String, headline: json['headline'] as String, createdAt: json['createdAt'] as String);
+  final String monday;
+  final String headline;
+  final String createdAt;
+  Json toJson() => {'monday': monday, 'headline': headline, 'createdAt': createdAt};
+  WeekListed copyWith({String? monday, String? headline, String? createdAt}) => WeekListed(monday: monday ?? this.monday, headline: headline ?? this.headline, createdAt: createdAt ?? this.createdAt);
+}
+
+final class WeekReview {
+  const WeekReview({required this.monday, required this.headline, required this.overview, required this.sections, required this.good, required this.noticed, required this.suggestions, required this.facts, required this.crisis, required this.createdAt});
+  factory WeekReview.fromJson(Json json) => WeekReview(monday: json['monday'] as String, headline: json['headline'] as String, overview: json['overview'] as String, sections: [for (final item in json['sections'] as List) WeekSection.fromJson(item as Json)], good: [for (final item in json['good'] as List) item as String], noticed: [for (final item in json['noticed'] as List) item as String], suggestions: [for (final item in json['suggestions'] as List) item as String], facts: WeekFacts.fromJson(json['facts'] as Json), crisis: json['crisis'] as bool, createdAt: json['createdAt'] as String);
+  final String monday;
+  final String headline;
+  final String overview;
+  final List<WeekSection> sections;
+  final List<String> good;
+  final List<String> noticed;
+  final List<String> suggestions;
+  final WeekFacts facts;
+  final bool crisis;
+  final String createdAt;
+  Json toJson() => {'monday': monday, 'headline': headline, 'overview': overview, 'sections': [for (final item in sections) item.toJson()], 'good': good, 'noticed': noticed, 'suggestions': suggestions, 'facts': facts.toJson(), 'crisis': crisis, 'createdAt': createdAt};
+  WeekReview copyWith({String? monday, String? headline, String? overview, List<WeekSection>? sections, List<String>? good, List<String>? noticed, List<String>? suggestions, WeekFacts? facts, bool? crisis, String? createdAt}) => WeekReview(monday: monday ?? this.monday, headline: headline ?? this.headline, overview: overview ?? this.overview, sections: sections ?? this.sections, good: good ?? this.good, noticed: noticed ?? this.noticed, suggestions: suggestions ?? this.suggestions, facts: facts ?? this.facts, crisis: crisis ?? this.crisis, createdAt: createdAt ?? this.createdAt);
+}
+
+final class WeekSection {
+  const WeekSection({required this.area, required this.text});
+  factory WeekSection.fromJson(Json json) => WeekSection(area: WeekArea.of(json['area']), text: json['text'] as String);
+  final WeekArea area;
+  final String text;
+  Json toJson() => {'area': area.wire, 'text': text};
+  WeekSection copyWith({WeekArea? area, String? text}) => WeekSection(area: area ?? this.area, text: text ?? this.text);
+}
+
+final class WeekFacts {
+  const WeekFacts({required this.from, required this.to, required this.over, required this.habits, required this.tasks, required this.training, required this.weight, required this.nutrition, required this.sleep, required this.steps, required this.mood, required this.journal, required this.before});
+  factory WeekFacts.fromJson(Json json) => WeekFacts(from: json['from'] as String, to: json['to'] as String, over: json['over'] as bool, habits: json['habits'] == null ? null : WeekHabits.fromJson(json['habits'] as Json), tasks: json['tasks'] == null ? null : TaskFacts.fromJson(json['tasks'] as Json), training: json['training'] == null ? null : WeekTraining.fromJson(json['training'] as Json), weight: json['weight'] == null ? null : WeightFacts.fromJson(json['weight'] as Json), nutrition: json['nutrition'] == null ? null : WeekNutrition.fromJson(json['nutrition'] as Json), sleep: json['sleep'] == null ? null : WeekSleep.fromJson(json['sleep'] as Json), steps: json['steps'] == null ? null : WeekSteps.fromJson(json['steps'] as Json), mood: json['mood'] == null ? null : WeekMood.fromJson(json['mood'] as Json), journal: json['journal'] == null ? null : JournalFacts.fromJson(json['journal'] as Json), before: json['before'] == null ? null : PeriodFacts.fromJson(json['before'] as Json));
+  final String from;
+  final String to;
+  final bool over;
+  final WeekHabits? habits;
+  final TaskFacts? tasks;
+  final WeekTraining? training;
+  final WeightFacts? weight;
+  final WeekNutrition? nutrition;
+  final WeekSleep? sleep;
+  final WeekSteps? steps;
+  final WeekMood? mood;
+  final JournalFacts? journal;
+  final PeriodFacts? before;
+  Json toJson() => {'from': from, 'to': to, 'over': over, 'habits': habits == null ? null : habits!.toJson(), 'tasks': tasks == null ? null : tasks!.toJson(), 'training': training == null ? null : training!.toJson(), 'weight': weight == null ? null : weight!.toJson(), 'nutrition': nutrition == null ? null : nutrition!.toJson(), 'sleep': sleep == null ? null : sleep!.toJson(), 'steps': steps == null ? null : steps!.toJson(), 'mood': mood == null ? null : mood!.toJson(), 'journal': journal == null ? null : journal!.toJson(), 'before': before == null ? null : before!.toJson()};
+  WeekFacts copyWith({String? from, String? to, bool? over, Object? habits = _keep, Object? tasks = _keep, Object? training = _keep, Object? weight = _keep, Object? nutrition = _keep, Object? sleep = _keep, Object? steps = _keep, Object? mood = _keep, Object? journal = _keep, Object? before = _keep}) => WeekFacts(from: from ?? this.from, to: to ?? this.to, over: over ?? this.over, habits: identical(habits, _keep) ? this.habits : habits as WeekHabits?, tasks: identical(tasks, _keep) ? this.tasks : tasks as TaskFacts?, training: identical(training, _keep) ? this.training : training as WeekTraining?, weight: identical(weight, _keep) ? this.weight : weight as WeightFacts?, nutrition: identical(nutrition, _keep) ? this.nutrition : nutrition as WeekNutrition?, sleep: identical(sleep, _keep) ? this.sleep : sleep as WeekSleep?, steps: identical(steps, _keep) ? this.steps : steps as WeekSteps?, mood: identical(mood, _keep) ? this.mood : mood as WeekMood?, journal: identical(journal, _keep) ? this.journal : journal as JournalFacts?, before: identical(before, _keep) ? this.before : before as PeriodFacts?);
+}
+
+final class WeekHabits {
+  const WeekHabits({required this.kept, required this.expected, required this.each});
+  factory WeekHabits.fromJson(Json json) => WeekHabits(kept: (json['kept'] as num).toInt(), expected: (json['expected'] as num).toInt(), each: [for (final item in json['each'] as List) WeekHabit.fromJson(item as Json)]);
+  final int kept;
+  final int expected;
+  final List<WeekHabit> each;
+  Json toJson() => {'kept': kept, 'expected': expected, 'each': [for (final item in each) item.toJson()]};
+  WeekHabits copyWith({int? kept, int? expected, List<WeekHabit>? each}) => WeekHabits(kept: kept ?? this.kept, expected: expected ?? this.expected, each: each ?? this.each);
+}
+
+final class WeekTraining {
+  const WeekTraining({required this.workouts, required this.sets, required this.volumeKg, required this.muscles, required this.records, required this.sessions});
+  factory WeekTraining.fromJson(Json json) => WeekTraining(workouts: (json['workouts'] as num).toInt(), sets: (json['sets'] as num).toInt(), volumeKg: (json['volumeKg'] as num).toDouble(), muscles: [for (final item in json['muscles'] as List) MuscleSets.fromJson(item as Json)], records: (json['records'] as num).toInt(), sessions: [for (final item in json['sessions'] as List) WeekSession.fromJson(item as Json)]);
+  final int workouts;
+  final int sets;
+  final double volumeKg;
+  final List<MuscleSets> muscles;
+  final int records;
+  final List<WeekSession> sessions;
+  Json toJson() => {'workouts': workouts, 'sets': sets, 'volumeKg': _number(volumeKg), 'muscles': [for (final item in muscles) item.toJson()], 'records': records, 'sessions': [for (final item in sessions) item.toJson()]};
+  WeekTraining copyWith({int? workouts, int? sets, double? volumeKg, List<MuscleSets>? muscles, int? records, List<WeekSession>? sessions}) => WeekTraining(workouts: workouts ?? this.workouts, sets: sets ?? this.sets, volumeKg: volumeKg ?? this.volumeKg, muscles: muscles ?? this.muscles, records: records ?? this.records, sessions: sessions ?? this.sessions);
+}
+
+final class WeekSession {
+  const WeekSession({required this.date, required this.name, required this.sets, required this.volumeKg});
+  factory WeekSession.fromJson(Json json) => WeekSession(date: json['date'] as String, name: json['name'] as String, sets: (json['sets'] as num).toInt(), volumeKg: (json['volumeKg'] as num).toDouble());
+  final String date;
+  final String name;
+  final int sets;
+  final double volumeKg;
+  Json toJson() => {'date': date, 'name': name, 'sets': sets, 'volumeKg': _number(volumeKg)};
+  WeekSession copyWith({String? date, String? name, int? sets, double? volumeKg}) => WeekSession(date: date ?? this.date, name: name ?? this.name, sets: sets ?? this.sets, volumeKg: volumeKg ?? this.volumeKg);
+}
+
+final class WeekNutrition {
+  const WeekNutrition({required this.days, required this.kcal, required this.proteinG, required this.targetKcal, required this.targetProteinG});
+  factory WeekNutrition.fromJson(Json json) => WeekNutrition(days: [for (final item in json['days'] as List) WeekFoodDay.fromJson(item as Json)], kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), targetKcal: json['targetKcal'] == null ? null : (json['targetKcal'] as num).toDouble(), targetProteinG: json['targetProteinG'] == null ? null : (json['targetProteinG'] as num).toDouble());
+  final List<WeekFoodDay> days;
+  final double kcal;
+  final double proteinG;
+  final double? targetKcal;
+  final double? targetProteinG;
+  Json toJson() => {'days': [for (final item in days) item.toJson()], 'kcal': _number(kcal), 'proteinG': _number(proteinG), 'targetKcal': targetKcal == null ? null : _number(targetKcal!), 'targetProteinG': targetProteinG == null ? null : _number(targetProteinG!)};
+  WeekNutrition copyWith({List<WeekFoodDay>? days, double? kcal, double? proteinG, Object? targetKcal = _keep, Object? targetProteinG = _keep}) => WeekNutrition(days: days ?? this.days, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, targetKcal: identical(targetKcal, _keep) ? this.targetKcal : (targetKcal as num?)?.toDouble(), targetProteinG: identical(targetProteinG, _keep) ? this.targetProteinG : (targetProteinG as num?)?.toDouble());
+}
+
+final class WeekFoodDay {
+  const WeekFoodDay({required this.date, required this.kcal, required this.proteinG});
+  factory WeekFoodDay.fromJson(Json json) => WeekFoodDay(date: json['date'] as String, kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble());
+  final String date;
+  final double kcal;
+  final double proteinG;
+  Json toJson() => {'date': date, 'kcal': _number(kcal), 'proteinG': _number(proteinG)};
+  WeekFoodDay copyWith({String? date, double? kcal, double? proteinG}) => WeekFoodDay(date: date ?? this.date, kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG);
+}
+
+final class WeekSleep {
+  const WeekSleep({required this.nights, required this.hours, required this.usual});
+  factory WeekSleep.fromJson(Json json) => WeekSleep(nights: [for (final item in json['nights'] as List) WeekNight.fromJson(item as Json)], hours: (json['hours'] as num).toDouble(), usual: json['usual'] == null ? null : UsualHours.fromJson(json['usual'] as Json));
+  final List<WeekNight> nights;
+  final double hours;
+  final UsualHours? usual;
+  Json toJson() => {'nights': [for (final item in nights) item.toJson()], 'hours': _number(hours), 'usual': usual == null ? null : usual!.toJson()};
+  WeekSleep copyWith({List<WeekNight>? nights, double? hours, Object? usual = _keep}) => WeekSleep(nights: nights ?? this.nights, hours: hours ?? this.hours, usual: identical(usual, _keep) ? this.usual : usual as UsualHours?);
+}
+
+final class WeekNight {
+  const WeekNight({required this.date, required this.hours});
+  factory WeekNight.fromJson(Json json) => WeekNight(date: json['date'] as String, hours: (json['hours'] as num).toDouble());
+  final String date;
+  final double hours;
+  Json toJson() => {'date': date, 'hours': _number(hours)};
+  WeekNight copyWith({String? date, double? hours}) => WeekNight(date: date ?? this.date, hours: hours ?? this.hours);
+}
+
+final class WeekSteps {
+  const WeekSteps({required this.days, required this.perDay});
+  factory WeekSteps.fromJson(Json json) => WeekSteps(days: [for (final item in json['days'] as List) WeekStepDay.fromJson(item as Json)], perDay: (json['perDay'] as num).toInt());
+  final List<WeekStepDay> days;
+  final int perDay;
+  Json toJson() => {'days': [for (final item in days) item.toJson()], 'perDay': perDay};
+  WeekSteps copyWith({List<WeekStepDay>? days, int? perDay}) => WeekSteps(days: days ?? this.days, perDay: perDay ?? this.perDay);
+}
+
+final class WeekStepDay {
+  const WeekStepDay({required this.date, required this.steps});
+  factory WeekStepDay.fromJson(Json json) => WeekStepDay(date: json['date'] as String, steps: (json['steps'] as num).toInt());
+  final String date;
+  final int steps;
+  Json toJson() => {'date': date, 'steps': steps};
+  WeekStepDay copyWith({String? date, int? steps}) => WeekStepDay(date: date ?? this.date, steps: steps ?? this.steps);
+}
+
+final class WeekMood {
+  const WeekMood({required this.days, required this.mood, required this.energy, required this.stress, required this.sleepHours});
+  factory WeekMood.fromJson(Json json) => WeekMood(days: [for (final item in json['days'] as List) WeekMoodDay.fromJson(item as Json)], mood: (json['mood'] as num).toDouble(), energy: json['energy'] == null ? null : (json['energy'] as num).toDouble(), stress: json['stress'] == null ? null : (json['stress'] as num).toDouble(), sleepHours: json['sleepHours'] == null ? null : (json['sleepHours'] as num).toDouble());
+  final List<WeekMoodDay> days;
+  final double mood;
+  final double? energy;
+  final double? stress;
+  final double? sleepHours;
+  Json toJson() => {'days': [for (final item in days) item.toJson()], 'mood': _number(mood), 'energy': energy == null ? null : _number(energy!), 'stress': stress == null ? null : _number(stress!), 'sleepHours': sleepHours == null ? null : _number(sleepHours!)};
+  WeekMood copyWith({List<WeekMoodDay>? days, double? mood, Object? energy = _keep, Object? stress = _keep, Object? sleepHours = _keep}) => WeekMood(days: days ?? this.days, mood: mood ?? this.mood, energy: identical(energy, _keep) ? this.energy : (energy as num?)?.toDouble(), stress: identical(stress, _keep) ? this.stress : (stress as num?)?.toDouble(), sleepHours: identical(sleepHours, _keep) ? this.sleepHours : (sleepHours as num?)?.toDouble());
+}
+
+final class WeekMoodDay {
+  const WeekMoodDay({required this.date, required this.mood, required this.energy, required this.stress});
+  factory WeekMoodDay.fromJson(Json json) => WeekMoodDay(date: json['date'] as String, mood: (json['mood'] as num).toDouble(), energy: json['energy'] == null ? null : (json['energy'] as num).toDouble(), stress: json['stress'] == null ? null : (json['stress'] as num).toDouble());
+  final String date;
+  final double mood;
+  final double? energy;
+  final double? stress;
+  Json toJson() => {'date': date, 'mood': _number(mood), 'energy': energy == null ? null : _number(energy!), 'stress': stress == null ? null : _number(stress!)};
+  WeekMoodDay copyWith({String? date, double? mood, Object? energy = _keep, Object? stress = _keep}) => WeekMoodDay(date: date ?? this.date, mood: mood ?? this.mood, energy: identical(energy, _keep) ? this.energy : (energy as num?)?.toDouble(), stress: identical(stress, _keep) ? this.stress : (stress as num?)?.toDouble());
+}
+
+final class WeekHabit {
+  const WeekHabit({required this.id, required this.name, required this.area, required this.kept, required this.expected, required this.days});
+  factory WeekHabit.fromJson(Json json) => WeekHabit(id: json['id'] as String, name: json['name'] as String, area: Area.of(json['area']), kept: (json['kept'] as num).toInt(), expected: (json['expected'] as num).toInt(), days: [for (final item in json['days'] as List) WeekDayMark.of(item)]);
+  final String id;
+  final String name;
+  final Area area;
+  final int kept;
+  final int expected;
+  final List<WeekDayMark> days;
+  Json toJson() => {'id': id, 'name': name, 'area': area.wire, 'kept': kept, 'expected': expected, 'days': [for (final item in days) item.wire]};
+  WeekHabit copyWith({String? id, String? name, Area? area, int? kept, int? expected, List<WeekDayMark>? days}) => WeekHabit(id: id ?? this.id, name: name ?? this.name, area: area ?? this.area, kept: kept ?? this.kept, expected: expected ?? this.expected, days: days ?? this.days);
+}
+
 // ---- the address of every call -----------------------------------------------------------------
 
 abstract final class ApiPath {
@@ -3857,6 +4187,8 @@ abstract final class ApiPath {
   static String deletePushDevice({required String endpoint}) => _withQuery('/api/v1/reminders/devices', {'endpoint': endpoint});
   static String testPush() => '/api/v1/reminders/test';
   static String putReminderMail() => '/api/v1/reminders/mail';
+  static String putHabitReminders() => '/api/v1/reminders/habits';
+  static String answerReminder() => '/api/v1/reminders/answer';
   static String testReminderMail() => '/api/v1/reminders/mail/test';
   static String getToday({required String date}) => _withQuery('/api/v1/today', {'date': date});
   static String putDayMode({required String date}) => '/api/v1/days/${_segment(date)}/mode';
@@ -3955,6 +4287,7 @@ abstract final class ApiPath {
   static String getPlannerLayers({required String from, required String to, required String date}) => _withQuery('/api/v1/planner/layers', {'from': from, 'to': to, 'date': date});
   static String getAssistant() => '/api/v1/assistant';
   static String putAssistantSettings() => '/api/v1/assistant/settings';
+  static String putAssistantWeekly() => '/api/v1/assistant/weekly';
   static String listConversations() => '/api/v1/assistant/conversations';
   static String getConversation({required String id}) => '/api/v1/assistant/conversations/${_segment(id)}';
   static String deleteConversation({required String id}) => '/api/v1/assistant/conversations/${_segment(id)}';
@@ -3962,6 +4295,8 @@ abstract final class ApiPath {
   static String decideAssistantAction({required String id}) => '/api/v1/assistant/actions/${_segment(id)}/decision';
   static String getAssistantSummaries({required String date}) => _withQuery('/api/v1/assistant/summaries', {'date': date});
   static String putAssistantSummary({required SummaryKind kind, required String date}) => '/api/v1/assistant/summaries/${kind.wire}/${_segment(date)}';
+  static String listAssistantWeeks() => '/api/v1/assistant/weeks';
+  static String getAssistantWeek({required String date}) => '/api/v1/assistant/weeks/${_segment(date)}';
 }
 
 // ---- every call --------------------------------------------------------------------------------
@@ -4011,6 +4346,10 @@ abstract class ApiCalls {
   Future<SentNotifications> testPush() async => SentNotifications.fromJson(await send('POST', ApiPath.testPush()) as Json);
   /// Send the reminders by e-mail as well, to the address of the account, or stop.
   Future<Reminders> putReminderMail({required ReminderMailInput body}) async => Reminders.fromJson(await send('PUT', ApiPath.putReminderMail(), body.toJson()) as Json);
+  /// Remind of habits at their own hours, with or without their names, or stop.
+  Future<Reminders> putHabitReminders({required HabitReminders body}) async => Reminders.fromJson(await send('PUT', ApiPath.putHabitReminders(), body.toJson()) as Json);
+  /// Put a reminder off for an hour, or say that it is not for today.
+  Future<ReminderAnswered> answerReminder({required ReminderAnswerInput body}) async => ReminderAnswered.fromJson(await send('POST', ApiPath.answerReminder(), body.toJson()) as Json);
   /// Send an e-mail right away, to see that it works.
   Future<SentNotifications> testReminderMail() async => SentNotifications.fromJson(await send('POST', ApiPath.testReminderMail()) as Json);
   /// Everything the first screen shows for a day: habits with logs, the check-in, the level.
@@ -4197,6 +4536,8 @@ abstract class ApiCalls {
   Future<AssistantState> getAssistant() async => AssistantState.fromJson(await send('GET', ApiPath.getAssistant()) as Json);
   /// Switch the assistant on or off and choose what it may read.
   Future<AssistantState> putAssistantSettings({required AssistantSettingsInput body}) async => AssistantState.fromJson(await send('PUT', ApiPath.putAssistantSettings(), body.toJson()) as Json);
+  /// Have the review of the week written by itself on Monday, from an hour of the person's own clock, or stop.
+  Future<AssistantState> putAssistantWeekly({required AssistantWeekly body}) async => AssistantState.fromJson(await send('PUT', ApiPath.putAssistantWeekly(), body.toJson()) as Json);
   /// The latest conversations, newest first.
   Future<ConversationList> listConversations() async => ConversationList.fromJson(await send('GET', ApiPath.listConversations()) as Json);
   /// A conversation with its messages and proposals.
@@ -4209,4 +4550,8 @@ abstract class ApiCalls {
   Future<AssistantSummaries> getAssistantSummaries({required String date}) async => AssistantSummaries.fromJson(await send('GET', ApiPath.getAssistantSummaries(date: date)) as Json);
   /// Write the summary of a day, or of its week up to that day, in place of an earlier one.
   Future<AssistantSummary> putAssistantSummary({required SummaryKind kind, required String date}) async => AssistantSummary.fromJson(await send('PUT', ApiPath.putAssistantSummary(kind: kind, date: date)) as Json);
+  /// The weeks that have a review, newest first.
+  Future<WeekList> listAssistantWeeks() async => WeekList.fromJson(await send('GET', ApiPath.listAssistantWeeks()) as Json);
+  /// The review of the week a day belongs to, with the numbers it was written from.
+  Future<WeekReview> getAssistantWeek({required String date}) async => WeekReview.fromJson(await send('GET', ApiPath.getAssistantWeek(date: date)) as Json);
 }

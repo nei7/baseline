@@ -2624,7 +2624,7 @@
       "body": {
         "pl": "Jedno dotknięcie wystarczy."
       },
-      "url": "/"
+      "url": "/?checkin=1"
     },
     "test": {
       "title": {
