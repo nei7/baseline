@@ -56,9 +56,9 @@ const perPortion = (recipe: Recipe) => {
   return t('recipes.line', { kcal: formatDecimal(recipe.food.kcal * share, 0), protein: formatDecimal(recipe.food.proteinG * share, 0), grams: formatDecimal(recipe.food.servingG, 0) })
 }
 
-function rowOf({ id, name }: { id: string, name: string }, ingredients: string[], line: string) {
+function rowOf({ id, name, pictureId = null }: { id: string, name: string, pictureId?: string | null }, ingredients: string[], line: string) {
   const count = onOffer(ingredients)
-  return { id, name, offers: count, line: [line, ...offerText(count)].join(' · ') }
+  return { id, name, pictureId, offers: count, line: [line, ...offerText(count)].join(' · ') }
 }
 
 /** Both lists as the same rows. */
@@ -167,12 +167,19 @@ const chips = computed(() => [
         >
           <NuxtLink
             :to="`/nutrition/recipes/${row.id}`"
-            class="flex items-center justify-between gap-3 py-3 focus-visible:outline-3 focus-visible:outline-primary/40"
+            class="flex items-center gap-3 py-3 focus-visible:outline-3 focus-visible:outline-primary/40"
           >
-            <span class="min-w-0">
+            <span class="min-w-0 flex-1">
               <span class="block truncate font-medium text-highlighted">{{ row.name }}</span>
               <span class="block text-sm text-muted tabular-nums">{{ row.line }}</span>
             </span>
+            <PhotoFrame
+              v-if="row.pictureId"
+              :id="row.pictureId"
+              alt=""
+              loading="lazy"
+              class="size-14 shrink-0 object-cover"
+            />
             <UIcon
               name="i-lucide-chevron-right"
               class="size-5 shrink-0 text-dimmed"

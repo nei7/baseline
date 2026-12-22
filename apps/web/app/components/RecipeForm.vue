@@ -1,44 +1,85 @@
 <script setup lang="ts">
-import { type Food, type FoodInput, MEASURE_UNITS, type Measure, type MeasureUnit, type Recipe, type RecipeInput, dishPer100, newId, portionOf } from '@baseline/shared'
-import type { StepRow } from './RecipeSteps.vue'
+import { type Food, type FoodInput, MEASURE_UNITS, type Measure, type Recipe, type RecipeInput, dishPer100, portionOf } from '@baseline/shared'
 
-/** A recipe: what goes in, what to do with it, how many portions it makes, and what the finished dish weighs if somebody weighed it. */
-const props = defineProps<{ recipe?: Recipe, loading?: boolean }>()
+/**
+ * A recipe: what goes in, what to do with it, how many portions it makes, what the finished dish
+ * weighs if somebody weighed it, and photographs. An offer next to an ingredient leads away to the
+ * page of the product, so what is written is kept until the recipe is saved, and is here on the
+ * way back.
+ */
+const props = defineProps<{
+  recipe?: Recipe
+  loading?: boolean
+  /** What the unsaved recipe is kept under. */
+  draft: string
+}>()
 const emit = defineEmits<{ submit: [recipe: RecipeInput] }>()
 
 const { t } = useI18n()
 const toast = useToast()
 const store = useNutritionStore()
 const offers = useOffersStore()
+const products = useProductsStore()
+const recipes = useRecipesStore()
+const { foodOf, saveFor, checkText } = useCardFood()
 
-// What is on offer stands next to the ingredients, those added and those found.
-onMounted(() => void offers.load())
+// What is on offer stands next to the ingredients, those added and those found, and products of the shops are found too.
+onMounted(() => {
+  void offers.ensure()
+  void products.load()
+})
 
-interface Row { foodId: string, name: string, grams: number | null, measure: { count: number | null, unit: MeasureUnit } | null, food: Food | null }
-
-const state = reactive({
+const written = (): RecipeDraft => ({
   name: props.recipe?.name ?? '',
   servings: (props.recipe?.servings ?? 2) as number | null,
   minutes: (props.recipe?.minutes ?? null) as number | null,
   cookedG: (props.recipe?.cookedG ?? null) as number | null,
-  rows: (props.recipe?.ingredients ?? []).map(({ foodId, name, grams, measure }): Row => ({ foodId, name, grams, measure: measure && { ...measure }, food: null })),
-  steps: (props.recipe?.steps ?? []).map(({ text, timerMin }, id): StepRow => ({ id, text, timerMin }))
+  rows: (props.recipe?.ingredients ?? []).map(({ foodId, name, grams, measure }) => ({ foodId, name, grams, measure: measure && { ...measure }, food: null })),
+  steps: (props.recipe?.steps ?? []).map(({ text, timerMin, pictureId }, id) => ({ id, text, timerMin, pictureId: pictureId ?? null })),
+  pictureId: props.recipe?.pictureId ?? null
 })
 const problem = ref<string | null>(null)
+
+// ---- what is not saved yet --------------------------------------------------------------------
+
+const kept = recipes.drafts.get(props.draft)
+const state = reactive<RecipeDraft>(copyOf(kept ?? written()))
+/** The person is back at something not saved: said once, with a way to begin again. */
+const isBack = ref(kept !== undefined)
+
+watch(state, () => {
+  // Written and taken back is nothing to keep.
+  if (JSON.stringify(state) === JSON.stringify(written())) recipes.drafts.delete(props.draft)
+  else recipes.drafts.set(props.draft, copyOf(state))
+}, { deep: true })
+
+function startOver() {
+  Object.assign(state, written())
+  isBack.value = false
+}
+
+const sendingDish = ref(false)
+const sendingStep = ref(false)
+const sending = computed(() => sendingDish.value || sendingStep.value)
 
 // ---- finding an ingredient --------------------------------------------------------------------
 
 const query = ref('')
 const results = ref<Food[]>([])
+/** What the results are for: what is typed runs ahead of them. */
+const answered = ref('')
+const found = computed(() => foundBy(answered.value, results.value, products.cards))
 /** The search has an answer. It matches loosely, so there may be results and still not the right one. */
 const searched = ref(false)
 let asked = 0
 const search = useDebounceFn(async () => {
   const mine = ++asked
-  const found = query.value.trim().length < 2 ? [] : (await store.search(query.value)).items
+  const asking = query.value
+  const items = asking.trim().length < 2 ? [] : (await store.search(asking)).items
   if (mine !== asked) return
-  results.value = found.slice(0, 8)
-  searched.value = query.value.trim().length >= 2
+  results.value = items
+  answered.value = asking
+  searched.value = asking.trim().length >= 2
 }, 250)
 watch(query, () => void search())
 
@@ -48,6 +89,7 @@ function add(food: Food) {
   state.rows.push({ foodId: food.id, name: nameOf(food), grams: food.lastGrams ?? food.servingG ?? 100, measure: null, food })
   query.value = ''
   results.value = []
+  answered.value = ''
   searched.value = false
   problem.value = null
 }
@@ -56,11 +98,33 @@ function add(food: Food) {
 
 const making = ref(false)
 const savingFood = ref(false)
+/** The thing from a shop being made a food, and the one being looked up. */
+const source = ref<ShelfCard | null>(null)
+const opening = ref<string | null>(null)
+
+function make(card: ShelfCard | null) {
+  source.value = card
+  making.value = true
+}
+
+/** Adds the food it is; one that is not there yet is made from its label. */
+async function openCard(card: ShelfCard) {
+  opening.value = card.id
+  try {
+    const food = await foodOf(card)
+    if (food) add(food)
+    else make(card)
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  } finally {
+    opening.value = null
+  }
+}
 
 async function createFood(input: FoodInput) {
   savingFood.value = true
   try {
-    add(await store.saveFood(newId(), input))
+    add(await saveFor(source.value, input))
     making.value = false
   } catch (error) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
@@ -74,13 +138,13 @@ async function createFood(input: FoodInput) {
 const NO_MEASURE = 'none'
 const unitItems = computed(() => [{ label: t('recipes.measure.none'), value: NO_MEASURE }, ...MEASURE_UNITS.map(unit => ({ label: t(`recipes.units.${unit}`, 1), value: unit as string }))])
 
-function setUnit(row: Row, value: string) {
+function setUnit(row: IngredientRow, value: string) {
   const unit = MEASURE_UNITS.find(known => known === value)
   row.measure = unit ? { count: row.measure?.count ?? 1, unit } : null
 }
 
 /** A measure without a number says nothing and is left out. */
-const measureOf = (row: Row): Measure | null => (row.measure?.count ? { count: row.measure.count, unit: row.measure.unit } : null)
+const measureOf = (row: IngredientRow): Measure | null => (row.measure?.count ? { count: row.measure.count, unit: row.measure.unit } : null)
 
 // ---- what it adds up to -----------------------------------------------------------------------
 
@@ -93,6 +157,8 @@ const portion = computed(() => {
 })
 
 function submit() {
+  // Saved now, it would be saved without the photograph that is on its way.
+  if (sending.value) return
   if (state.name.trim() === '') {
     problem.value = t('recipes.nameRequired')
     return
@@ -101,14 +167,20 @@ function submit() {
     problem.value = t('recipes.ingredientsRequired')
     return
   }
+  const wordless = state.steps.findIndex(step => step.pictureId !== null && step.text.trim() === '')
+  if (wordless >= 0) {
+    problem.value = t('recipes.stepTextRequired', { n: wordless + 1 })
+    return
+  }
   problem.value = null
   emit('submit', {
     name: state.name.trim(),
     ingredients: state.rows.map(row => ({ foodId: row.foodId, grams: row.grams!, measure: measureOf(row) })),
-    steps: state.steps.filter(step => step.text.trim() !== '').map(({ text, timerMin }) => ({ text: text.trim(), timerMin: timerMin ? Math.max(0.25, timerMin) : null })),
+    steps: state.steps.filter(step => step.text.trim() !== '').map(({ text, timerMin, pictureId }) => ({ text: text.trim(), timerMin: timerMin ? Math.max(0.25, timerMin) : null, pictureId })),
     minutes: state.minutes || null,
     cookedG: state.cookedG || null,
-    servings: state.servings ?? 1
+    servings: state.servings ?? 1,
+    pictureId: state.pictureId
   })
 }
 </script>
@@ -119,6 +191,17 @@ function submit() {
     novalidate
     @submit.prevent="submit"
   >
+    <UAlert
+      v-if="isBack"
+      color="neutral"
+      variant="subtle"
+      icon="i-lucide-pencil-line"
+      :title="t('recipes.draft.title')"
+      :description="t('recipes.draft.lead')"
+      :actions="[{ label: t('recipes.draft.startOver'), color: 'neutral', variant: 'outline', onClick: startOver }]"
+      close
+      @update:open="isBack = false"
+    />
     <UFormField
       :label="t('recipes.name')"
       required
@@ -129,6 +212,17 @@ function submit() {
         class="w-full"
       />
     </UFormField>
+
+    <div class="grid gap-1.5">
+      <p class="text-sm font-medium text-default">
+        {{ t('recipes.photo') }} <span class="font-normal text-muted">{{ t('common.optional') }}</span>
+      </p>
+      <PicturePicker
+        v-model="state.pictureId"
+        v-model:sending="sendingDish"
+        :what="t('recipes.dish')"
+      />
+    </div>
 
     <UCard
       as="section"
@@ -201,34 +295,21 @@ function submit() {
         class="mt-3 w-full"
         @keydown.enter.prevent
       />
-      <ul
-        v-if="results.length > 0"
-        class="mt-1 divide-y divide-default"
-      >
-        <li
-          v-for="food in results"
-          :key="food.id"
-        >
-          <button
-            type="button"
-            class="w-full py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
-            @click="add(food)"
-          >
-            <span class="block text-highlighted">{{ nameOf(food) }}</span>
-            <span class="block text-sm text-muted tabular-nums">{{ t('nutrition.add.per100', { kcal: formatDecimal(food.kcal, 0), protein: formatDecimal(food.proteinG, 1) }) }}</span>
-          </button>
-          <OfferMatches
-            :name="nameOf(food)"
-            class="pb-2.5"
-          />
-        </li>
-      </ul>
+      <FoodResults
+        v-if="searched"
+        :found="found"
+        :opening="opening"
+        with-offers
+        class="mt-1"
+        @pick="add"
+        @open="openCard"
+      />
       <div
         v-if="searched"
         class="mt-3 grid justify-items-start gap-2"
       >
         <p
-          v-if="results.length === 0"
+          v-if="found.foods.length === 0 && found.shops.length === 0"
           class="text-sm text-muted"
         >
           {{ t('recipes.noIngredient') }}
@@ -239,7 +320,7 @@ function submit() {
           color="neutral"
           variant="outline"
           size="sm"
-          @click="making = true"
+          @click="make(null)"
         />
       </div>
     </UCard>
@@ -251,7 +332,10 @@ function submit() {
       <h2 class="font-medium text-highlighted">
         {{ t('recipes.steps') }}
       </h2>
-      <RecipeSteps v-model="state.steps" />
+      <RecipeSteps
+        v-model="state.steps"
+        v-model:sending="sendingStep"
+      />
     </UCard>
 
     <div class="grid grid-cols-2 items-end gap-4 sm:grid-cols-3">
@@ -310,16 +394,19 @@ function submit() {
       type="submit"
       :label="t('recipes.save')"
       :loading="loading"
+      :disabled="sending"
       class="justify-self-start"
     />
 
     <UModal
       v-model:open="making"
       :title="t('nutrition.custom.title')"
-      :description="t('nutrition.custom.lead')"
+      :description="source ? checkText(source) : t('nutrition.custom.lead')"
     >
       <template #body>
         <FoodForm
+          :key="source?.id"
+          :initial="source ? startOf(source) : undefined"
           :suggested-name="query.trim()"
           :loading="savingFood"
           @submit="createFood"

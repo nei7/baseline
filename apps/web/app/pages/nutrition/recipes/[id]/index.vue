@@ -59,6 +59,12 @@ const logging = ref(false)
       class="grid gap-6"
     >
       <header>
+        <PhotoFrame
+          v-if="recipe.pictureId"
+          :id="recipe.pictureId"
+          :alt="t('recipes.photoOf', { name: recipe.name })"
+          class="mb-4 aspect-video w-full object-cover sm:max-w-xl"
+        />
         <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
           {{ recipe.name }}
         </h1>
@@ -154,6 +160,12 @@ const logging = ref(false)
                   class="size-4"
                 />{{ timeText(step.timerMin) }}
               </p>
+              <PhotoFrame
+                v-if="step.pictureId"
+                :id="step.pictureId"
+                :alt="t('recipes.stepPhotoOf', { n: index + 1 })"
+                class="mt-2 max-h-80 w-auto max-w-full"
+              />
             </div>
           </li>
         </ol>

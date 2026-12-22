@@ -205,6 +205,8 @@ export const useNutritionStore = defineStore('nutrition', () => {
     await send({ method: 'DELETE', path: `/api/v1/diary/${id}`, key: `diary:${id}` })
   }
 
+  const fetchFood = (id: string): Promise<Food> => unwrap(api.GET('/api/v1/foods/{id}', { params: { path: { id } } }))
+
   // The person's own products and the targets are set rarely and need a connection.
 
   async function saveFood(id: string, input: FoodInput): Promise<Food> {
@@ -226,5 +228,5 @@ export const useNutritionStore = defineStore('nutrition', () => {
     errorKey.value = null
   }
 
-  return { day, recent, loading, errorKey, failed, load, loadRecent, search, logFood, logQuick, copyFromDayBefore, changeGrams, removeEntry, saveFood, saveTargets, reset }
+  return { day, recent, loading, errorKey, failed, load, loadRecent, search, logFood, logQuick, copyFromDayBefore, changeGrams, removeEntry, fetchFood, saveFood, saveTargets, reset }
 })

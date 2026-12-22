@@ -67,7 +67,7 @@ export interface ShelfCard {
 const entryOf = (chain: string, name: string) => `${normaliseText(chain)}|${normaliseText(name)}`
 
 /** The same product under other numbers of its shop. A copy kept on the device by an earlier version knows none of them, or only the numbers. */
-const twinsOf = ({ sameAs }: ShopProduct): Twin[] => (sameAs ?? []).filter(twin => typeof twin === 'object')
+export const twinsOf = ({ sameAs }: ShopProduct): Twin[] => (sameAs ?? []).filter(twin => typeof twin === 'object')
 
 /** Under what a price of a thing may be in the price book. A new one goes under the first: the shop calls it the same all the time, and leaflets do not. */
 const bookNames = (product: ShopProduct | null, offers: readonly Offer[]): string[] => [...(product ? [product, ...twinsOf(product)].map(listName) : []), ...offers.map(({ name }) => listName({ name, brand: null }))]

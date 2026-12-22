@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { type Food, type FoodInput, type MealSlot, newId, portionOf } from '@baseline/shared'
+import { type Food, type FoodInput, type MealSlot, portionOf } from '@baseline/shared'
 
 /**
- * Adding something to a meal: find a food and say how much, type the numbers in directly, or
- * make a product of one's own from its label.
+ * Adding something to a meal: find a food, or a thing from the shops and the leaflets, and say how
+ * much, type the numbers in directly, or make a product of one's own from its label.
  */
 const open = defineModel<boolean>('open', { required: true })
 
@@ -12,12 +12,19 @@ const props = defineProps<{ meal: MealSlot }>()
 const { t } = useI18n()
 const toast = useToast()
 const store = useNutritionStore()
+const products = useProductsStore()
+const offers = useOffersStore()
+const { foodOf, saveFor, checkText } = useCardFood()
 const phone = useMediaQuery('(max-width: 639px)')
 
 type Step = 'search' | 'amount' | 'quick' | 'custom'
 const step = ref<Step>('search')
 const query = ref('')
 const results = ref<Food[]>([])
+/** What the results are for: what is typed runs ahead of them. */
+const answered = ref('')
+const found = computed(() => foundBy(answered.value, results.value, answered.value.trim().length < 2 ? [] : products.cards))
+const isEmpty = computed(() => found.value.foods.length === 0 && found.value.shops.length === 0)
 const offline = ref(false)
 const searching = ref(false)
 const picked = ref<Food | null>(null)
@@ -28,11 +35,13 @@ let asked = 0
 async function runSearch() {
   const mine = ++asked
   searching.value = true
-  const found = await store.search(query.value)
+  const asking = query.value
+  const answer = await store.search(asking)
   // An answer to an earlier keystroke must not replace a later one.
   if (mine !== asked) return
-  results.value = found.items
-  offline.value = found.offline
+  results.value = answer.items
+  answered.value = asking
+  offline.value = answer.offline
   searching.value = false
 }
 const searchSoon = useDebounceFn(runSearch, 250)
@@ -43,6 +52,7 @@ watch(open, (isOpen) => {
   step.value = 'search'
   query.value = ''
   picked.value = null
+  source.value = null
   quick.name = ''
   quick.kcal = null
   quick.proteinG = null
@@ -50,12 +60,38 @@ watch(open, (isOpen) => {
   quick.carbsG = null
   quickProblem.value = null
   void runSearch()
+  void products.load()
+  void offers.ensure()
 })
 
 function pick(food: Food) {
   picked.value = food
   grams.value = food.lastGrams ?? food.servingG ?? 100
   step.value = 'amount'
+}
+
+/** The thing from a shop being made a food, and the one being looked up. */
+const source = ref<ShelfCard | null>(null)
+const opening = ref<string | null>(null)
+
+/** The food it is; one that is not there yet is made from its label. */
+async function openCard(card: ShelfCard) {
+  opening.value = card.id
+  try {
+    const food = await foodOf(card)
+    if (food) return pick(food)
+    source.value = card
+    step.value = 'custom'
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  } finally {
+    opening.value = null
+  }
+}
+
+function createOwn() {
+  source.value = null
+  step.value = 'custom'
 }
 
 const portion = computed(() => (picked.value && grams.value ? portionOf(picked.value, grams.value) : null))
@@ -83,7 +119,7 @@ async function addQuick() {
 async function createFood(input: FoodInput) {
   saving.value = true
   try {
-    pick(await store.saveFood(newId(), input))
+    pick(await saveFor(source.value, input))
   } catch (error) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
   } finally {
@@ -95,7 +131,7 @@ async function createFood(input: FoodInput) {
 const heading = computed(() => {
   if (step.value === 'amount') return { title: t('nutrition.add.amountTitle'), lead: t('nutrition.add.amountLead') }
   if (step.value === 'quick') return { title: t('nutrition.quick.title'), lead: t('nutrition.quick.lead') }
-  if (step.value === 'custom') return { title: t('nutrition.custom.title'), lead: t('nutrition.custom.lead') }
+  if (step.value === 'custom') return { title: t('nutrition.custom.title'), lead: source.value ? checkText(source.value) : t('nutrition.custom.lead') }
   return { title: t(`nutrition.addTo.${props.meal}`), lead: t('nutrition.add.lead') }
 })
 </script>
@@ -128,51 +164,24 @@ const heading = computed(() => {
           {{ t('nutrition.add.offline') }}
         </p>
         <p
-          v-else-if="query.trim().length < 2 && results.length > 0"
+          v-else-if="answered.trim().length < 2 && results.length > 0"
           class="text-sm text-muted"
         >
           {{ t('nutrition.add.recent') }}
         </p>
 
-        <ul
-          v-if="results.length > 0"
-          class="divide-y divide-default"
-        >
-          <li
-            v-for="food in results"
-            :key="food.id"
-          >
-            <button
-              type="button"
-              class="flex w-full items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
-              @click="pick(food)"
-            >
-              <span class="min-w-0 flex-1">
-                <span class="block font-medium text-highlighted">{{ nameOf(food) }}</span>
-                <span class="block text-sm text-muted tabular-nums">
-                  <template v-if="food.brand">{{ food.brand }} · </template>{{ t('nutrition.add.per100', { kcal: formatDecimal(food.kcal, 0), protein: formatDecimal(food.proteinG, 1) }) }}<template v-if="food.lastGrams"> · {{ t('nutrition.add.lastTime', { grams: formatDecimal(food.lastGrams, 0) }) }}</template>
-                </span>
-              </span>
-              <UBadge
-                v-if="food.custom"
-                :label="t('nutrition.custom.badge')"
-                color="neutral"
-                variant="subtle"
-              />
-              <UBadge
-                v-else-if="food.source === 'recipe'"
-                :label="t('recipes.badge')"
-                color="neutral"
-                variant="subtle"
-              />
-            </button>
-          </li>
-        </ul>
+        <FoodResults
+          v-if="!isEmpty"
+          :found="found"
+          :opening="opening"
+          @pick="pick"
+          @open="openCard"
+        />
         <p
           v-else-if="!searching"
           class="py-3 text-sm text-muted"
         >
-          {{ query.trim().length < 2 ? t('nutrition.add.empty') : t('nutrition.add.none') }}
+          {{ answered.trim().length < 2 ? t('nutrition.add.empty') : t('nutrition.add.none') }}
         </p>
 
         <div class="flex flex-wrap gap-2">
@@ -188,7 +197,7 @@ const heading = computed(() => {
             icon="i-lucide-plus"
             color="neutral"
             variant="outline"
-            @click="step = 'custom'"
+            @click="createOwn"
           />
         </div>
       </div>
@@ -325,6 +334,8 @@ const heading = computed(() => {
       <!-- A product of one's own -->
       <FoodForm
         v-else-if="step === 'custom'"
+        :key="source?.id"
+        :initial="source ? startOf(source) : undefined"
         :suggested-name="query.trim()"
         :loading="saving"
         @submit="createFood"

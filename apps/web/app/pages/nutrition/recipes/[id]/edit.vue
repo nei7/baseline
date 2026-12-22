@@ -29,6 +29,7 @@ async function save(input: RecipeInput) {
   saving.value = true
   try {
     await store.save(id, input)
+    store.drafts.delete(id)
     toast.add({ title: t('recipes.saved'), icon: 'i-lucide-check' })
     await navigateTo(`/nutrition/recipes/${id}`, { replace: true })
   } catch (error) {
@@ -41,6 +42,7 @@ async function save(input: RecipeInput) {
 async function remove() {
   try {
     await store.remove(id)
+    store.drafts.delete(id)
     await navigateTo('/nutrition/recipes', { replace: true })
   } catch (error) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
@@ -78,6 +80,7 @@ async function remove() {
     <RecipeForm
       v-else-if="recipe"
       :recipe="recipe"
+      :draft="id"
       :loading="saving"
       @submit="save"
     />

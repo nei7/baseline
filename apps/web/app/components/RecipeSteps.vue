@@ -1,20 +1,30 @@
 <script setup lang="ts">
 import { MAX_STEPS, MAX_STEP_LENGTH, splitSteps } from '@baseline/shared'
 
-/** The steps of a recipe being written: added one after another, moved, and pasted in from elsewhere. */
-export interface StepRow { id: number, text: string, timerMin: number | null }
+/** The steps of a recipe being written: added one after another, moved, pasted in from elsewhere, each with a photograph if there is one. */
+export interface StepRow { id: number, text: string, timerMin: number | null, pictureId: string | null }
 
 const steps = defineModel<StepRow[]>({ required: true })
+/** Whether a photograph is on its way. */
+const sending = defineModel<boolean>('sending', { default: false })
 
 const { t } = useI18n()
 
 let nextId = Math.max(0, ...steps.value.map(step => step.id)) + 1
+/** The steps whose photograph is being sent. One that was removed meanwhile is waited for no more. */
+const busy = ref<number[]>([])
+watchEffect(() => (sending.value = steps.value.some(step => busy.value.includes(step.id))))
+
+function setBusy(id: number, on: boolean) {
+  busy.value = on ? [...busy.value, id] : busy.value.filter(other => other !== id)
+}
+
 /** The step just added gets the cursor. */
 const fresh = ref<number | null>(null)
 
 function add() {
   fresh.value = nextId
-  steps.value.push({ id: nextId++, text: '', timerMin: null })
+  steps.value.push({ id: nextId++, text: '', timerMin: null, pictureId: null })
 }
 
 function move(index: number, by: number) {
@@ -29,10 +39,12 @@ function onPaste(event: ClipboardEvent, index: number) {
   if (lines.length < 2 || !step) return
   event.preventDefault()
   const room = MAX_STEPS - steps.value.length + 1
-  const rows = lines.slice(0, room).map(text => ({ id: nextId++, text, timerMin: null as number | null }))
-  // What was already written in the step stays, and the pasted ones follow it.
-  if (step.text.trim() === '') steps.value.splice(index, 1, ...rows)
-  else steps.value.splice(index + 1, 0, ...rows.slice(0, room - 1))
+  const rows = lines.slice(0, room).map((text): StepRow => ({ id: nextId++, text, timerMin: null, pictureId: null }))
+  // What was already written in the step stays, and the pasted ones follow it. An empty one takes the first line, and keeps its photograph.
+  if (step.text.trim() === '') {
+    step.text = rows[0]!.text
+    steps.value.splice(index + 1, 0, ...rows.slice(1))
+  } else steps.value.splice(index + 1, 0, ...rows.slice(0, room - 1))
 }
 </script>
 
@@ -100,6 +112,13 @@ function onPaste(event: ClipboardEvent, index: number) {
             class="w-20"
           />
         </div>
+        <PicturePicker
+          v-model="step.pictureId"
+          :sending="busy.includes(step.id)"
+          :what="t('recipes.stepPhoto', { n: index + 1 })"
+          small
+          @update:sending="setBusy(step.id, $event)"
+        />
       </li>
     </ol>
     <UButton

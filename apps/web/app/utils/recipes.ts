@@ -1,4 +1,5 @@
-import { type ReadyRecipe, type Recipe, portionOf } from '@baseline/shared'
+import { type Food, type MeasureUnit, type ReadyRecipe, type Recipe, portionOf } from '@baseline/shared'
+import type { StepRow } from '~/components/RecipeSteps.vue'
 
 /** A recipe in a list of them, whoever wrote it down. */
 export interface RecipeRow {
@@ -23,3 +24,27 @@ export const recipeRows = (own: readonly Recipe[] | null, ready: readonly ReadyR
   }),
   ...(ready ?? []).map(({ id, name, minutes, ingredients, kcal, proteinG }) => ({ id, name, minutes, own: false, ingredients, kcal, proteinG }))
 ]
+
+/** An ingredient of a recipe being written. */
+export interface IngredientRow {
+  foodId: string
+  name: string
+  grams: number | null
+  measure: { count: number | null, unit: MeasureUnit } | null
+  /** null for one that came with the recipe: only its name is known. */
+  food: Food | null
+}
+
+/** A recipe being written, before it is saved. */
+export interface RecipeDraft {
+  name: string
+  servings: number | null
+  minutes: number | null
+  cookedG: number | null
+  rows: IngredientRow[]
+  steps: StepRow[]
+  pictureId: string | null
+}
+
+/** Its own copy: the form and what is kept must not change each other. */
+export const copyOf = (draft: RecipeDraft): RecipeDraft => JSON.parse(JSON.stringify(draft)) as RecipeDraft

@@ -236,7 +236,7 @@ test('without a connection a meal is added from what was eaten lately and sent l
 
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Dodaj do kolacji' }).click()
-  await expect(dialog.getByText('Brak połączenia. Pokazuję tylko to, co ostatnio zapisujesz.')).toBeVisible()
+  await expect(dialog.getByText('Brak połączenia. Pokazuję to, co jest na tym urządzeniu.')).toBeVisible()
   // What was eaten lately is on the device; the words narrow it down.
   await expect(dialog.getByRole('button', { name: /^Jajko na twardo/ })).toBeVisible()
   await dialog.getByLabel('Szukaj produktu').fill('skyr')

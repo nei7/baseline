@@ -20,6 +20,9 @@ export const useRecipesStore = defineStore('recipes', () => {
   /** How the ready-made ones were narrowed down, kept for coming back from one of them. */
   const filters = reactive({ query: '', meal: null as MealSlot | null, quick: false, meatless: false, onOffer: false })
 
+  /** Recipes being written and not saved yet, by the page they are written on. Only while the app is open: they are not health data to keep, nor worth finding a month later. */
+  const drafts = new Map<string, RecipeDraft>()
+
   const db = () => {
     const userId = session.me?.user.id
     return userId ? localDb(userId) : null
@@ -87,8 +90,9 @@ export const useRecipesStore = defineStore('recipes', () => {
     own.value = null
     ready.value = null
     errorKey.value = null
+    drafts.clear()
     Object.assign(filters, { query: '', meal: null, quick: false, meatless: false, onOffer: false })
   }
 
-  return { own, ready, errorKey, filters, load, open, save, remove, reset }
+  return { own, ready, errorKey, filters, drafts, load, open, save, remove, reset }
 })

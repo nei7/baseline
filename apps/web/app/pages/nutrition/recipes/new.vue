@@ -15,6 +15,7 @@ const errorKey = ref<string | null>(null)
 const saving = ref(false)
 /** One id for this page, so a request that is repeated makes no second recipe. */
 const id = newId()
+const draft = from ? `new:${from}` : 'new'
 
 onMounted(async () => {
   if (!from) return
@@ -29,6 +30,7 @@ async function save(input: RecipeInput) {
   saving.value = true
   try {
     await store.save(id, input)
+    store.drafts.delete(draft)
     toast.add({ title: t('recipes.saved'), icon: 'i-lucide-check' })
     await navigateTo(`/nutrition/recipes/${id}`, { replace: true })
   } catch (error) {
@@ -63,6 +65,7 @@ async function save(input: RecipeInput) {
     <RecipeForm
       v-else-if="!from || source"
       :recipe="source ?? undefined"
+      :draft="draft"
       :loading="saving"
       @submit="save"
     />

@@ -142,11 +142,19 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <p
-        class="min-h-40 text-2xl leading-relaxed whitespace-pre-line text-highlighted"
+        class="text-2xl leading-relaxed whitespace-pre-line text-highlighted"
+        :class="{ 'min-h-40': !step.pictureId }"
         aria-live="polite"
       >
         {{ step.text }}
       </p>
+      <PhotoFrame
+        v-if="step.pictureId"
+        :id="step.pictureId"
+        :key="step.pictureId"
+        :alt="t('recipes.stepPhotoOf', { n: at })"
+        class="max-h-96 w-auto max-w-full"
+      />
       <div v-if="step.timerMin">
         <p
           v-if="timerRuns"
