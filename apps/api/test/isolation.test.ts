@@ -4,12 +4,13 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { addDays, newId } from '@baseline/shared'
+import { inArray } from 'drizzle-orm'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
-import { leafletSettings, leaflets, offerPictures } from '../src/db/schema'
+import { leafletSettings, leaflets, offerPictures, remindersSent } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
@@ -568,7 +569,7 @@ describe('tasks, events and what the calendar shows', () => {
 
 describe('the assistant', () => {
   const DAY = '2026-06-10'
-  const allow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true }
+  const allow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true }
 
   it('finds and proposes only what its person may use', async () => {
     const a = await createPerson('A')
@@ -627,6 +628,16 @@ describe('the assistant', () => {
       expect(await (await as(b).get(`/api/v1/assistant/summaries?date=${DAY}`)).json()).toEqual({ day: null, week: null })
       expect(await (await as(b).get('/api/v1/assistant')).json()).toMatchObject({ spentUsd: 0 })
 
+      // The review of A's week, and the switch that has it written by itself, are A's alone.
+      script.unshift({ content: [text(JSON.stringify({ headline: 'Tydzień A.', overview: 'tylko dla mnie', sections: [], good: [], noticed: [], suggestions: [] }))] })
+      expect((await as(a).put(`/api/v1/assistant/summaries/week/${DAY}`)).status).toBe(200)
+      expect((await as(a).get(`/api/v1/assistant/weeks/${DAY}`)).status).toBe(200)
+      expect((await as(a).put('/api/v1/assistant/weekly', { on: true, time: '07:30' })).status).toBe(200)
+      expect((await as(b).get(`/api/v1/assistant/weeks/${DAY}`)).status).toBe(404)
+      expect(await (await as(b).get('/api/v1/assistant/weeks')).json()).toEqual({ items: [] })
+      expect(await (await as(b).get('/api/v1/assistant')).json()).toMatchObject({ weekly: { on: false, time: '08:00' } })
+      await as(a).put('/api/v1/assistant/weekly', { on: false, time: '07:30' })
+
       // Nor does the model, working for B, read anything of A.
       await (await as(b).post(`/api/v1/assistant/conversations/${newId()}/messages`, { id: newId(), text: 'Co mam dziś?', date: DAY })).text()
       expect(sent.slice(-2).join()).not.toMatch(/sekret|tylko dla mnie/)
@@ -648,6 +659,15 @@ describe('goals, challenges and reminders', () => {
     const goal = { kind: 'weight', exerciseId: null, targetKg: 78, date: DAY }
     expect((await as(a).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(200)
     await as(a).put('/api/v1/reminders/settings', { plan: '08:00', workout: null, checkin: null })
+    await as(a).put('/api/v1/reminders/habits', { on: true, names: true })
+    const habitId = newId()
+    const habit = { name: 'Tajny nawyk', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, effectiveFrom: DAY, time: '08:00' }
+    expect((await as(a).put(`/api/v1/habits/${habitId}`, habit)).status).toBe(200)
+    // B answers for nothing of A: not for a habit, and what B answers of a reminder is B's own row.
+    expect((await as(b).post('/api/v1/reminders/answer', { kind: 'habit', date: DAY, habitId, answer: 'quiet' })).status).toBe(404)
+    expect((await as(b).post('/api/v1/reminders/answer', { kind: 'plan', date: DAY, answer: 'quiet' })).status).toBe(200)
+    expect(await db.select({ userId: remindersSent.userId }).from(remindersSent).where(inArray(remindersSent.userId, [a.id, b.id]))).toEqual([{ userId: b.id }])
+    expect(await (await as(b).get('/api/v1/reminders')).json()).toMatchObject({ habits: { on: false, names: false } })
     replaceMailer(async () => undefined)
     await as(a).put('/api/v1/reminders/mail', { on: true })
 

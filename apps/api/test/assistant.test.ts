@@ -14,7 +14,7 @@ import { type Person, as, createPerson } from './helpers'
 import { type Block, type Reply, type SentRequest, call, respond, strangeWords, text, thinking } from './setup/claude'
 
 const DAY = '2026-06-10'
-const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true }
+const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true }
 
 /** What the model was sent, and what it will say next. */
 let requests: SentRequest[] = []
@@ -569,24 +569,26 @@ describe('the budget', () => {
 })
 
 describe('summaries', () => {
-  const words = { headline: 'Spokojny tydzień z jednym treningiem.', good: ['Zadanie zrobione.', 'b', 'c', 'd'], noticed: [], suggestions: ['Jutro krótki spacer.'] }
+  const words = { headline: 'Spokojny dzień z jednym zadaniem.', good: ['Zadanie zrobione.', 'b', 'c', 'd'], noticed: [], suggestions: ['Jutro krótki spacer.'] }
 
+  // The week has a file of its own: weekly.test.ts.
   it('put words next to numbers the app counted itself', async () => {
     const person = await personWith({ journal: false })
-    expect((await as(person).put(`/api/v1/assistant/summaries/week/${DAY}`)).status).toBe(409)
+    expect((await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)).status).toBe(409)
 
     await as(person).put(`/api/v1/planner/items/${newId()}`, { ...taskInput('Umyć okna'), notes: '', doneDate: DAY, activity: null })
     await as(person).put(`/api/v1/checkins/${DAY}`, { mood: 4, energy: null, stress: null, sleepHours: null, sleepQuality: null, tags: [], note: null })
     script = [{ content: [text(JSON.stringify(words))] }, { content: [text(JSON.stringify({ ...words, headline: 'Nowa wersja.' }))] }]
-    const response = await as(person).put(`/api/v1/assistant/summaries/week/${DAY}`)
+    const response = await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)
     expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ kind: 'week', headline: words.headline, good: ['Zadanie zrobione.', 'b', 'c'], facts: { from: '2026-06-08', to: DAY, tasks: { done: 1, open: 0 }, mood: { checkins: 1, mood: 4 }, journal: null, training: null } })
+    expect(await response.json()).toMatchObject({ kind: 'day', headline: words.headline, good: ['Zadanie zrobione.', 'b', 'c'], facts: { from: DAY, to: DAY, tasks: { done: 1, open: 0 }, mood: { checkins: 1, mood: 4 }, journal: null, training: null, sleep: null, steps: null } })
     expect(String(requests[0]!.messages[0]!.content)).toContain('Umyć okna')
     expect(requests[0]).toMatchObject({ output_config: { effort: 'low', format: { type: 'json_schema' } } })
 
     // Asked for again, it takes the place of the earlier one.
-    await as(person).put(`/api/v1/assistant/summaries/week/${DAY}`)
-    expect(await (await as(person).get(`/api/v1/assistant/summaries?date=2026-06-12`)).json()).toMatchObject({ day: null, week: { headline: 'Nowa wersja.' } })
+    await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)
+    expect(await (await as(person).get(`/api/v1/assistant/summaries?date=${DAY}`)).json()).toMatchObject({ day: { headline: 'Nowa wersja.' }, week: null })
+    expect(await (await as(person).get('/api/v1/assistant/summaries?date=2026-06-12')).json()).toEqual({ day: null, week: null })
   })
 
   it('never count more days kept than expected, also for a habit of a few times a week', async () => {

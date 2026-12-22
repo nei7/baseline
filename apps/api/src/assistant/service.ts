@@ -12,6 +12,7 @@ import {
   type AssistantSettingsInput,
   type AssistantState,
   type AssistantSummary,
+  type AssistantWeekly,
   type Conversation,
   type ConversationView,
   DEFAULT_ALLOW,
@@ -21,7 +22,10 @@ import {
   type SummaryKind,
   type SummaryText,
   SummaryTextSchema,
+  WEEKLY_TIME,
   type WantedFood,
+  type WeekList,
+  type WeekReview,
   addDays,
   addToShopping,
   isoWeekday,
@@ -44,10 +48,12 @@ import { savePlannerItem } from '../planner/service'
 import { listShopping, saveShoppingItem } from '../shopping/service'
 import { listPrograms, saveExercise, saveProgram } from '../training/service'
 import { FALLBACK, claude, hasClaude } from './claude'
+import { assertReady, getSettings } from './consent'
 import { hasFacts, readPeriod } from './facts'
 import { CHAT_INSTRUCTIONS, SUMMARY_INSTRUCTIONS } from './prompt'
 import { TOOL_DEFINITIONS, type ToolAnswer, runTool } from './tools'
-import { assertBudget, failureOf, modelProblem, recordUsage, spentThisMonth } from './usage'
+import { failureOf, modelProblem, recordUsage, spentThisMonth } from './usage'
+import { writeWeek } from './week'
 
 type ConversationRow = typeof assistantConversations.$inferSelect
 type MessageRow = typeof assistantMessages.$inferSelect
@@ -56,33 +62,40 @@ type Stopped = (typeof STOPPED_REASONS)[number]
 
 // ---- consent and budget -----------------------------------------------------------------------
 
-const NOTHING: AssistantAllow = { plan: false, habits: false, training: false, nutrition: false, shopping: false, mood: false, journal: false }
-
-async function getSettings(userId: string): Promise<{ enabled: boolean, allow: AssistantAllow }> {
-  const [row] = await db.select().from(assistantSettings).where(eq(assistantSettings.userId, userId))
-  // A part added to the app later is not covered by an older consent.
-  return row ? { enabled: row.enabled, allow: { ...NOTHING, ...row.allow } } : { enabled: false, allow: DEFAULT_ALLOW }
-}
-
 export async function getState(userId: string, now: Date = new Date()): Promise<AssistantState> {
-  const [settings, spent] = await Promise.all([getSettings(userId), spentThisMonth(userId, now)])
+  const [{ enabled, allow, row }, spent] = await Promise.all([getSettings(userId), spentThisMonth(userId, now)])
   const available = hasClaude()
-  return { available, ...settings, model: available ? config.assistant.chatModel : null, spentUsd: Math.round(spent / 10_000) / 100, budgetUsd: config.assistant.monthlyBudgetUsd }
+  return {
+    available,
+    enabled,
+    allow,
+    model: available ? config.assistant.chatModel : null,
+    spentUsd: Math.round(spent / 10_000) / 100,
+    budgetUsd: config.assistant.monthlyBudgetUsd,
+    weekly: { on: row?.weeklyOn ?? false, time: row?.weeklyTime ?? WEEKLY_TIME }
+  }
 }
 
 export async function saveSettings(userId: string, input: AssistantSettingsInput): Promise<AssistantState> {
-  const values = { enabled: input.enabled, allow: input.allow }
+  // An app from before a switch existed does not send it: the switch stays where it was.
+  const before = (await getSettings(userId)).row?.allow
+  const values = { enabled: input.enabled, allow: { ...input.allow, body: input.allow.body ?? before?.body ?? false } }
   await db.insert(assistantSettings).values({ userId, ...values }).onConflictDoUpdate({ target: assistantSettings.userId, set: values })
   return getState(userId)
 }
 
-/** What has to hold before anything is sent to the model. Answers with what it may read. */
-async function assertReady(userId: string, now: Date): Promise<AssistantAllow> {
-  claude()
-  const { enabled, allow } = await getSettings(userId)
-  if (!enabled) throw new ApiError(403, 'forbidden', 'The person has not switched the assistant on.')
-  await assertBudget(userId, now)
-  return allow
+/**
+ * Whether the review of the week is written by itself, and from which hour of Monday. Apart from
+ * the consent: an app that knows nothing of it never switches it off. Without the consent it
+ * stays quiet all the same.
+ */
+export async function saveWeekly(userId: string, { on, time }: AssistantWeekly): Promise<AssistantState> {
+  // Somebody who was never asked has no row yet; this one says what the screen showed them: nothing agreed to.
+  await db
+    .insert(assistantSettings)
+    .values({ userId, enabled: false, allow: DEFAULT_ALLOW, weeklyOn: on, weeklyTime: time })
+    .onConflictDoUpdate({ target: assistantSettings.userId, set: { weeklyOn: on, weeklyTime: time, weeklyTries: 0, weeklyProblem: null } })
+  return getState(userId)
 }
 
 // ---- conversations ----------------------------------------------------------------------------
@@ -502,7 +515,36 @@ export async function decideAction(userId: string, id: string, accept: boolean, 
 
 const periodStart = (kind: SummaryKind, date: LocalDate): LocalDate => (kind === 'day' ? date : startOfIsoWeek(date))
 
-const toSummary = (row: typeof assistantSummaries.$inferSelect): AssistantSummary => ({ kind: row.kind as SummaryKind, ...row.text, facts: row.facts, createdAt: row.updatedAt.toISOString() })
+type SummaryRow = typeof assistantSummaries.$inferSelect
+
+// A summary from before nights and steps were counted has neither.
+const toSummary = (row: SummaryRow): AssistantSummary => ({ kind: row.kind as SummaryKind, ...row.text, facts: { ...row.facts, sleep: row.facts.sleep ?? null, steps: row.facts.steps ?? null }, createdAt: row.updatedAt.toISOString() })
+
+const toWeek = (row: SummaryRow & { detail: NonNullable<SummaryRow['detail']> }): WeekReview => ({
+  monday: row.periodStart,
+  ...row.detail.text,
+  facts: row.detail.facts,
+  crisis: row.detail.crisis,
+  createdAt: row.updatedAt.toISOString()
+})
+
+const weeksOf = (userId: string) => and(eq(assistantSummaries.userId, userId), eq(assistantSummaries.kind, 'week'), isNotNull(assistantSummaries.detail))
+
+/** The weeks that have a review, newest first. */
+export async function listWeeks(userId: string): Promise<WeekList> {
+  const rows = await db.select().from(assistantSummaries).where(weeksOf(userId)).orderBy(desc(assistantSummaries.periodStart)).limit(104)
+  return { items: rows.map((row) => ({ monday: row.periodStart, headline: row.detail!.text.headline, createdAt: row.updatedAt.toISOString() })) }
+}
+
+/** The review of the week a day belongs to. */
+export async function getWeek(userId: string, date: LocalDate): Promise<WeekReview> {
+  const [row] = await db
+    .select()
+    .from(assistantSummaries)
+    .where(and(weeksOf(userId), eq(assistantSummaries.periodStart, startOfIsoWeek(date))))
+  if (!row?.detail) throw new ApiError(404, 'not_found', 'No review of this week.')
+  return toWeek({ ...row, detail: row.detail })
+}
 
 /** The words of a summary in an answer that ended by itself; null when they are not what was asked for. */
 function summaryIn(message: BetaMessage): SummaryText | null {
@@ -529,18 +571,16 @@ export async function getSummaries(userId: string, date: LocalDate): Promise<{ d
  * numbers are counted here and kept next to the words; the model only puts them into sentences.
  */
 export async function writeSummary(userId: string, kind: SummaryKind, date: LocalDate, now: Date = new Date()): Promise<AssistantSummary> {
+  // The summary of a week is the short form of its review: both are written at once, from one answer.
+  if (kind === 'week') return toSummary(await writeWeek(userId, date, now))
   const allow = await assertReady(userId, now)
-  const start = periodStart(kind, date)
-  const period = await readPeriod(userId, start, date, allow)
+  const period = await readPeriod(userId, date, date, allow)
   if (!hasFacts(period.facts)) throw new ApiError(409, 'conflict', 'There is nothing to write about yet.')
 
-  // The week before gives the numbers something to stand next to.
-  const before = kind === 'week' ? (await readPeriod(userId, addDays(start, -7), addDays(start, -1), allow)).facts : null
   const data = {
     period: kind,
     today: date,
     facts: period.facts,
-    weekBefore: before && hasFacts(before) ? before : undefined,
     habits: period.habits.map(({ habit, kept, expected }) => ({ name: habit.name, kept, expected })),
     tasksDone: period.plan.filter((item) => item.doneDate !== null).map((item) => item.title).slice(0, 30),
     workouts: period.workouts.filter((workout) => workout.finishedAt !== null).map(({ date: on, name, sets }) => ({ date: on, name, sets })),
@@ -577,7 +617,7 @@ export async function writeSummary(userId: string, kind: SummaryKind, date: Loca
   const values = { text, facts: period.facts }
   const [row] = await db
     .insert(assistantSummaries)
-    .values({ userId, kind, periodStart: start, ...values })
+    .values({ userId, kind, periodStart: date, ...values })
     .onConflictDoUpdate({ target: [assistantSummaries.userId, assistantSummaries.kind, assistantSummaries.periodStart], set: values })
     .returning()
   if (!row) throw new ApiError(500, 'internal_error', 'The summary was not saved.')

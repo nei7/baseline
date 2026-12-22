@@ -58,6 +58,9 @@ export const reminderSettings = pgTable('reminder_settings', {
   checkin: text(),
   /** Also by e-mail, to the address of the account. */
   mail: boolean().notNull().default(false),
+  /** Habits at their own hours, and whether the notification names the habit. */
+  habits: boolean().notNull().default(false),
+  names: boolean().notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })
@@ -76,13 +79,18 @@ export const pushDevices = pgTable(
   (table) => [index().on(table.userId)]
 )
 
-/** One row per reminder and day: written before it is sent, so it goes out once at the most. */
+/**
+ * One row per reminder and day: written before it is sent, so it goes out once at the most. A habit
+ * has a row of its own, under `habit:<id>`.
+ */
 export const remindersSent = pgTable(
   'reminders_sent',
   {
     userId: owner(),
     kind: text().notNull(),
     localDate: date({ mode: 'string' }).notNull(),
+    /** Put off by the person until then; emptied when it goes out again. */
+    againAt: timestamp({ withTimezone: true }),
     createdAt: createdAt()
   },
   (table) => [primaryKey({ columns: [table.userId, table.kind, table.localDate] })]

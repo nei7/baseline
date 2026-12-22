@@ -13,8 +13,11 @@ import {
   getAssistantRoute,
   getConversationRoute,
   getSummariesRoute,
+  getWeekRoute,
   listConversationsRoute,
+  listWeeksRoute,
   putAssistantSettingsRoute,
+  putAssistantWeeklyRoute,
   putSummaryRoute
 } from './assistant/contract'
 import {
@@ -24,8 +27,11 @@ import {
   getAssistantHandler,
   getConversationHandler,
   getSummariesHandler,
+  getWeekHandler,
   listConversationsHandler,
+  listWeeksHandler,
   putAssistantSettingsHandler,
+  putAssistantWeeklyHandler,
   putSummaryHandler
 } from './assistant/handlers'
 import { deleteMeasurementRoute, listMeasurementsRoute, putMeasurementRoute } from './body/contract'
@@ -89,8 +95,28 @@ import { deletePlannerItemRoute, getPlannerLayersRoute, listPlannerRoute, putPla
 import { deletePlannerItemHandler, getPlannerLayersHandler, listPlannerHandler, putPlannerItemHandler } from './planner/handlers'
 import { deleteGoalRoute, getProgressOverviewRoute, getProgressRoute, putGoalRoute } from './progress/contract'
 import { deleteGoalHandler, getProgressHandler, getProgressOverviewHandler, putGoalHandler } from './progress/handlers'
-import { deletePushDeviceRoute, getRemindersRoute, putPushDeviceRoute, putReminderMailRoute, putRemindersRoute, testPushRoute, testReminderMailRoute } from './reminders/contract'
-import { deletePushDeviceHandler, getRemindersHandler, putPushDeviceHandler, putReminderMailHandler, putRemindersHandler, testPushHandler, testReminderMailHandler } from './reminders/handlers'
+import {
+  answerReminderRoute,
+  deletePushDeviceRoute,
+  getRemindersRoute,
+  putHabitRemindersRoute,
+  putPushDeviceRoute,
+  putReminderMailRoute,
+  putRemindersRoute,
+  testPushRoute,
+  testReminderMailRoute
+} from './reminders/contract'
+import {
+  answerReminderHandler,
+  deletePushDeviceHandler,
+  getRemindersHandler,
+  putHabitRemindersHandler,
+  putPushDeviceHandler,
+  putReminderMailHandler,
+  putRemindersHandler,
+  testPushHandler,
+  testReminderMailHandler
+} from './reminders/handlers'
 import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from './shopping/contract'
 import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
 import { listShopProductsRoute, shopProductPictureRoute } from './products/contract'
@@ -171,6 +197,8 @@ export const endpoints: Endpoint[] = [
   endpoint(deletePushDeviceRoute, deletePushDeviceHandler),
   endpoint(testPushRoute, testPushHandler),
   endpoint(putReminderMailRoute, putReminderMailHandler),
+  endpoint(putHabitRemindersRoute, putHabitRemindersHandler),
+  endpoint(answerReminderRoute, answerReminderHandler),
   endpoint(testReminderMailRoute, testReminderMailHandler),
 
   endpoint(getTodayRoute, getTodayHandler),
@@ -284,11 +312,14 @@ export const endpoints: Endpoint[] = [
 
   endpoint(getAssistantRoute, getAssistantHandler),
   endpoint(putAssistantSettingsRoute, putAssistantSettingsHandler),
+  endpoint(putAssistantWeeklyRoute, putAssistantWeeklyHandler),
   endpoint(listConversationsRoute, listConversationsHandler),
   endpoint(getConversationRoute, getConversationHandler),
   endpoint(deleteConversationRoute, deleteConversationHandler),
   endpoint(askAssistantRoute, askAssistantHandler),
   endpoint(decideActionRoute, decideActionHandler),
   endpoint(getSummariesRoute, getSummariesHandler),
-  endpoint(putSummaryRoute, putSummaryHandler)
+  endpoint(putSummaryRoute, putSummaryHandler),
+  endpoint(listWeeksRoute, listWeeksHandler),
+  endpoint(getWeekRoute, getWeekHandler)
 ]

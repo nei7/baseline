@@ -147,14 +147,15 @@ const getDayTool = tool({
             targets: food.targets ? { kcal: food.targets.kcal, proteinG: food.targets.proteinG, fatG: food.targets.fatG, carbsG: food.targets.carbsG } : null
           }
         : undefined,
-      notShared: (Object.keys(allow) as AssistantData[]).filter((part) => !allow[part] && part !== 'journal')
+      // What a day never shows is not something the person kept from it.
+      notShared: (Object.keys(allow) as AssistantData[]).filter((part) => !allow[part] && part !== 'journal' && part !== 'body')
     })
   }
 })
 
 const getPeriodTool = tool({
   name: 'get_period',
-  description: `What the app counted between two days, at most ${MAX_DAYS} of them: habits kept, tasks done, workouts, the weight trend, average food against the targets, average mood, energy, stress and sleep, with the day-by-day values. Use it for questions about a week or a month, about how things are going, and for patterns. Days without a food entry are days nothing was written down, not days without eating.`,
+  description: `What the app counted between two days, at most ${MAX_DAYS} of them: habits kept, tasks done, workouts, the weight trend, average food against the targets, average mood, energy, stress and sleep, and the nights and steps the person's devices measured, with the day-by-day values. Use it for questions about a week or a month, about how things are going, and for patterns. Days without a food entry are days nothing was written down, not days without eating. Hours of sleep in a check-in are what the person typed; a night is what a device measured, and "usual" says between which hours most of their nights lay in the four weeks before: never grade a night.`,
   schema: z.object({ from: day, to: day }),
   strict: true,
   needs: null,
@@ -168,6 +169,8 @@ const getPeriodTool = tool({
       workouts: period.workouts.map(({ date, name, sets, volumeKg, finishedAt }) => ({ date, name, sets, volumeKg, finished: finishedAt !== null })),
       food: period.diary,
       checkins: period.checkins.map(({ date, mood, energy, stress, sleepHours, sleepQuality, tags, note }) => ({ date, mood, energy, stress, sleepHours, sleepQuality, tags, note })),
+      nights: period.sleep?.nights,
+      steps: allow.body ? period.steps.map(({ date, total }) => ({ date, steps: total })) : undefined,
       notShared: (Object.keys(allow) as AssistantData[]).filter((part) => !allow[part])
     })
   }
@@ -738,7 +741,8 @@ const NOT_SHARED: Record<AssistantData, string> = {
   nutrition: 'what they eat',
   shopping: 'the offers of their shops and their shopping list',
   mood: 'their mood',
-  journal: 'their journal'
+  journal: 'their journal',
+  body: 'what their devices measured'
 }
 
 /** Runs a tool the model asked for. Whatever goes wrong comes back as words, so the model can go on. */

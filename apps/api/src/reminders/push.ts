@@ -1,5 +1,5 @@
 /** Sending notifications through the push services of the browsers, or not at all without keys. */
-import { REMINDER_TEXTS, type ReminderText, TEST_TEXT, type ReminderKind } from '@baseline/shared'
+import { type LocalDate, NOTICE_BUTTONS, type NoticeAction, type NoticeKind, type ReminderText } from '@baseline/shared'
 import { WebPushError, sendNotification } from 'web-push'
 import { config } from '../config'
 
@@ -44,12 +44,25 @@ export const canSend = (): boolean => sender !== null
 /** The key browsers subscribe with; null when this server sends nothing. */
 export const pushKey = (): string | null => (sender ? (publicKey ?? 'c3RhbmQtaW4') : null)
 
-/** What the service worker of the app shows. Encrypted on the way; only the browser can read it. */
-const payloadOf = ({ title, body, url }: ReminderText, tag: string): string => JSON.stringify({ title: title.pl, body: body.pl, url, tag })
+/** One notification: its words and the screen it opens, its buttons, and what an answer to it is about. */
+export interface Notice {
+  text: ReminderText
+  /** A later one with the same tag takes the place of an earlier one on the screen. */
+  tag: string
+  actions?: NoticeAction[]
+  about?: { kind: NoticeKind, date: LocalDate, habitId?: string }
+}
 
-export async function push(device: Device, kind: ReminderKind | 'test'): Promise<Outcome> {
+/**
+ * What the service worker of the app shows. Encrypted on the way; only the browser can read it.
+ * The buttons carry names of actions, never addresses: the worker knows what each of them does.
+ */
+const payloadOf = ({ text: { title, body, url }, tag, actions = [], about }: Notice): string =>
+  JSON.stringify({ title: title.pl, body: body.pl, url, tag, actions: actions.map((action) => ({ action, title: NOTICE_BUTTONS[action].pl })), data: about ?? null })
+
+export async function push(device: Device, notice: Notice): Promise<Outcome> {
   if (!sender) return 'failed'
-  return sender(device, payloadOf(kind === 'test' ? TEST_TEXT : REMINDER_TEXTS[kind], kind))
+  return sender(device, payloadOf(notice))
 }
 
 /**

@@ -8,11 +8,14 @@ import {
   AssistantStateSchema,
   AssistantSummariesSchema,
   AssistantSummarySchema,
+  AssistantWeeklySchema,
   ConversationListSchema,
   ConversationViewSchema,
   IdSchema,
   LocalDateSchema,
-  SUMMARY_KINDS
+  SUMMARY_KINDS,
+  WeekListSchema,
+  WeekReviewSchema
 } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
@@ -105,6 +108,38 @@ export const decideActionRoute = createRoute({
   responses: { 200: json(AssistantActionSchema, 'The proposal with the decision; the first decision stays'), 404: problem('No proposal with this id'), ...sessionProblems }
 })
 
+export const putAssistantWeeklyRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/assistant/weekly',
+  operationId: 'putAssistantWeekly',
+  summary: 'Have the review of the week written by itself on Monday, from an hour of the person\'s own clock, or stop',
+  description:
+    'Off until asked for: with it on, the week is sent to the provider of the model with nobody pressing a button. Apart from the consent, so that an app that knows nothing of it never switches it off; without the consent, or with the budget of the month spent, it stays quiet.',
+  request: { body: jsonBody(AssistantWeeklySchema) },
+  responses: { 200: json(AssistantStateSchema, 'The assistant after the change'), ...sessionProblems }
+})
+
+export const listWeeksRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/assistant/weeks',
+  operationId: 'listAssistantWeeks',
+  summary: 'The weeks that have a review, newest first',
+  responses: { 200: json(WeekListSchema, 'The Monday and the headline of each'), ...sessionProblems }
+})
+
+export const getWeekRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/assistant/weeks/{date}',
+  operationId: 'getAssistantWeek',
+  summary: 'The review of the week a day belongs to, with the numbers it was written from',
+  description: 'Written by `PUT /api/v1/assistant/summaries/week/{date}`, or by itself on Monday for a person who asked for that.',
+  request: { params: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(WeekReviewSchema, 'The review'), 404: problem('No review of this week'), ...sessionProblems }
+})
+
 export const getSummariesRoute = createRoute({
   ...guarded,
   method: 'get',
@@ -121,6 +156,7 @@ export const putSummaryRoute = createRoute({
   path: '/api/v1/assistant/summaries/{kind}/{date}',
   operationId: 'putAssistantSummary',
   summary: 'Write the summary of a day, or of its week up to that day, in place of an earlier one',
+  description: 'For a week this writes the whole review, which `GET /api/v1/assistant/weeks/{date}` gives, and answers with its short form.',
   request: { params: z.object({ kind: z.enum(SUMMARY_KINDS), date: LocalDateSchema }) },
   responses: { 200: json(AssistantSummarySchema, 'The summary, with the numbers it was written from'), 409: problem('There is nothing to write about yet'), ...askProblems, ...sessionProblems }
 })

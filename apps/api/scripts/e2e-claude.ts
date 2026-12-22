@@ -93,12 +93,40 @@ function composed(request: SentRequest): Reply {
   return { content: [text(JSON.stringify({ recipes }))] }
 }
 
+/** The review of a week: a paragraph for every part, of which the server keeps those that have numbers. */
+function reviewed(): Reply {
+  const sections = [
+    { area: 'habits', text: 'Nawyki pojawiały się w tym tygodniu regularnie.' },
+    { area: 'plan', text: 'Zadania z planu znikały jedno po drugim.' },
+    { area: 'training', text: 'Trening odbył się zgodnie z planem.' },
+    { area: 'nutrition', text: 'Jedzenie było zapisywane w większość dni.' },
+    { area: 'sleep', text: 'Sen mieścił się w tym, co u Ciebie zwykłe.' },
+    { area: 'movement', text: 'Kroków było podobnie jak zwykle.' },
+    { area: 'mood', text: 'Nastrój trzymał się równo przez cały tydzień.' }
+  ]
+  return {
+    content: [
+      text(
+        JSON.stringify({
+          headline: 'Tydzień z kilkoma zrobionymi rzeczami.',
+          overview: 'To był spokojny tydzień. Najwięcej działo się w jego środku.',
+          sections,
+          good: ['Udało się odhaczyć zadania.', 'Check-in pojawił się w tym tygodniu.'],
+          noticed: ['Najwięcej działo się po południu.'],
+          suggestions: ['W poniedziałek zacznij od jednej małej rzeczy.']
+        })
+      )
+    ]
+  }
+}
+
 function reply(request: SentRequest): Reply {
   const image = request.messages.flatMap((message) => blocksOf(message.content)).find((block) => block.type === 'image')
   if (image) return (image.source as { media_type: string }).media_type === 'image/png' ? loadedPage() : leafletPage(image)
   const told = JSON.stringify(request.system ?? '')
   if (told.includes('You match offers')) return matched(request)
   if (told.includes('You compose recipes')) return composed(request)
+  if (told.includes('You write the review of a week')) return reviewed()
   if (!request.stream) {
     return {
       content: [text(JSON.stringify({ headline: 'Dzień z kilkoma zrobionymi rzeczami.', good: ['Udało się odhaczyć zadania.'], noticed: ['Najwięcej działo się po południu.'], suggestions: ['Jutro zacznij od jednej małej rzeczy.'] }))]

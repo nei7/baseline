@@ -1,5 +1,5 @@
 /** Routes of the reminders. No logic here. */
-import { PushSubscriptionSchema, ReminderMailInputSchema, ReminderSettingsSchema, RemindersSchema } from '@baseline/shared'
+import { HabitRemindersSchema, InstantSchema, PushSubscriptionSchema, ReminderAnswerInputSchema, ReminderMailInputSchema, ReminderSettingsSchema, RemindersSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -7,6 +7,9 @@ import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../ht
 const guarded = { tags: ['reminders'], security: sessionSecurity, middleware: [requireUser] }
 
 export const SentSchema = z.object({ sent: z.number().int() }).meta({ id: 'SentNotifications' })
+
+/** When a reminder that was put off comes back; null when it does not. */
+export const ReminderAnsweredSchema = z.object({ againAt: InstantSchema.nullable() }).meta({ id: 'ReminderAnswered' })
 
 export const getRemindersRoute = createRoute({
   ...guarded,
@@ -55,6 +58,28 @@ export const putReminderMailRoute = createRoute({
   summary: 'Send the reminders by e-mail as well, to the address of the account, or stop',
   request: { body: jsonBody(ReminderMailInputSchema) },
   responses: { 200: json(RemindersSchema, 'The reminders after the change'), ...sessionProblems }
+})
+
+export const putHabitRemindersRoute = createRoute({
+  ...guarded,
+  method: 'put',
+  path: '/api/v1/reminders/habits',
+  operationId: 'putHabitReminders',
+  summary: 'Remind of habits at their own hours, with or without their names, or stop',
+  description: 'Apart from the hours of the other reminders, so that an app that knows nothing of this never switches it off. With `names` the name of a habit can be read on a locked screen.',
+  request: { body: jsonBody(HabitRemindersSchema) },
+  responses: { 200: json(RemindersSchema, 'The reminders after the change'), ...sessionProblems }
+})
+
+export const answerReminderRoute = createRoute({
+  ...guarded,
+  method: 'post',
+  path: '/api/v1/reminders/answer',
+  operationId: 'answerReminder',
+  summary: 'Put a reminder off for an hour, or say that it is not for today',
+  description: 'What the buttons under a notification send. Answering twice changes nothing. A habit ticked off in a notification is logged like anywhere else, with `PUT /api/v1/habits/{id}/logs/{date}`.',
+  request: { body: jsonBody(ReminderAnswerInputSchema) },
+  responses: { 200: json(ReminderAnsweredSchema, 'When it comes back, if it does'), 404: problem('No habit with this id'), ...sessionProblems }
 })
 
 export const testReminderMailRoute = createRoute({

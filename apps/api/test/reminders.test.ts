@@ -2,17 +2,26 @@ import { newId } from '@baseline/shared'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Outcome, isPushService, replaceSender } from '../src/reminders/push'
 import { type Letter, replaceMailer } from '../src/reminders/mail'
-import { sendDueReminders } from '../src/reminders/service'
+import { answerReminder, sendDueReminders } from '../src/reminders/service'
 import { type Person, as, createPerson, validProfile } from './helpers'
 
-let taken: { endpoint: string, title: string, body: string, url: string, tag: string }[] = []
+interface Taken {
+  endpoint: string
+  title: string
+  body: string
+  url: string
+  tag: string
+  actions: { action: string, title: string }[]
+  data: { kind: string, date: string, habitId?: string } | null
+}
+let taken: Taken[] = []
 let outcome: Outcome = 'sent'
 
 beforeEach(() => {
   taken = []
   outcome = 'sent'
   replaceSender(async ({ endpoint }, payload) => {
-    if (outcome === 'sent') taken.push({ endpoint, ...(JSON.parse(payload) as { title: string, body: string, url: string, tag: string }) })
+    if (outcome === 'sent') taken.push({ endpoint, ...(JSON.parse(payload) as Omit<Taken, 'endpoint'>) })
     return outcome
   })
 })
@@ -23,6 +32,9 @@ const DAY = '2026-06-10'
 const MORNING = new Date('2026-06-10T06:05:00Z')
 const EVENING = new Date('2026-06-10T19:10:00Z')
 const NONE = { plan: null, workout: null, checkin: null }
+const MINUTE = 60_000
+const after = (minutes: number, from = MORNING) => new Date(from.getTime() + minutes * MINUTE)
+const LATER = [{ action: 'later', title: 'Za godzinę' }, { action: 'quiet', title: 'Nie dziś' }]
 
 const subscription = (name: string = newId()) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys: { p256dh: 'key', auth: 'auth' } })
 async function personWith(settings: Record<string, string | null>, timeZone = 'Europe/Warsaw') {
@@ -36,10 +48,18 @@ async function personWith(settings: Record<string, string | null>, timeZone = 'E
 const planTask = (person: Person, extra: Record<string, unknown> = {}) =>
   as(person).put(`/api/v1/planner/items/${newId()}`, { kind: 'task', title: 'Coś prywatnego', notes: '', date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null, ...extra })
 
+const checkinOn = (person: Person, date = DAY) => as(person).put(`/api/v1/checkins/${date}`, { mood: 3, energy: null, stress: null, sleepHours: null, sleepQuality: null, tags: [], note: null })
+const habitWith = async (person: Person, extra: Record<string, unknown> = {}) => {
+  const id = newId()
+  const habit = { name: 'Tajny nawyk', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, effectiveFrom: '2026-06-08', time: '08:00', ...extra }
+  expect((await as(person).put(`/api/v1/habits/${id}`, habit)).status).toBe(200)
+  return id
+}
+
 describe('reminders', () => {
   it('are off until asked for, and offered only where the server can send them', async () => {
     const person = await createPerson()
-    expect(await (await as(person).get('/api/v1/reminders')).json()).toEqual({ publicKey: 'c3RhbmQtaW4', settings: NONE, devices: 0, mail: null })
+    expect(await (await as(person).get('/api/v1/reminders')).json()).toEqual({ publicKey: 'c3RhbmQtaW4', settings: NONE, habits: { on: false, names: false }, devices: 0, mail: null })
     replaceSender(null)
     expect(await (await as(person).get('/api/v1/reminders')).json()).toMatchObject({ publicKey: null })
     expect((await as(person).post('/api/v1/reminders/test')).status).toBe(503)
@@ -80,6 +100,78 @@ describe('reminders', () => {
     expect([...empty.mine(), ...done.mine(), ...late.mine()]).toEqual([])
   })
 
+  it('still come for a plan that got something in it a few minutes after the hour', async () => {
+    const { person, mine } = await personWith({ plan: '08:00' })
+    await sendDueReminders(MORNING)
+    expect(mine()).toEqual([])
+    await planTask(person)
+    await sendDueReminders(after(5))
+    await sendDueReminders(after(6))
+    expect(mine()).toHaveLength(1)
+  })
+
+  it('carry buttons, and say what an answer to them is about', async () => {
+    const { person, mine } = await personWith({ plan: '08:00', checkin: '08:00' })
+    await planTask(person)
+    await sendDueReminders(MORNING)
+    expect(mine().sort((a, b) => a.tag.localeCompare(b.tag))).toEqual([
+      expect.objectContaining({ tag: 'checkin', url: '/?checkin=1', actions: LATER, data: { kind: 'checkin', date: DAY } }),
+      expect.objectContaining({ tag: 'plan', url: '/plan', actions: LATER, data: { kind: 'plan', date: DAY } })
+    ])
+    // The one sent by hand has none.
+    await as(person).post('/api/v1/reminders/test')
+    expect(mine().at(-1)).toMatchObject({ tag: 'test', actions: [], data: null })
+  })
+
+  it('come back an hour after being put off, once, and only while there is something to be reminded of', async () => {
+    const put = async () => {
+      const one = await personWith({ checkin: '08:00' })
+      await sendDueReminders(MORNING)
+      expect(one.mine()).toHaveLength(1)
+      return one
+    }
+    const answer = (person: Person, kind: string, how: 'later' | 'quiet', now: Date) => answerReminder(person.id, { kind: kind as 'checkin', date: DAY, habitId: null, answer: how }, now)
+    const [back, done, quiet] = [await put(), await put(), await put()]
+    for (const { person } of [back, done, quiet]) expect(await answer(person, 'checkin', 'later', after(1))).toEqual(after(61))
+    // Asked for twice, the first hour stays.
+    expect(await answer(back.person, 'checkin', 'later', after(10))).toEqual(after(61))
+    await checkinOn(done.person)
+    expect(await answer(quiet.person, 'checkin', 'quiet', after(20))).toBeNull()
+
+    await sendDueReminders(after(40))
+    expect(back.mine()).toHaveLength(1)
+    await sendDueReminders(after(62))
+    await sendDueReminders(after(63))
+    expect(back.mine()).toMatchObject([{ tag: 'checkin' }, { tag: 'checkin', actions: LATER, data: { kind: 'checkin', date: DAY } }])
+    expect([...done.mine(), ...quiet.mine()]).toHaveLength(2)
+
+    // A server that was down for long does not bring it back late.
+    await answer(back.person, 'checkin', 'later', after(70))
+    await sendDueReminders(after(70 + 60 + 45))
+    expect(back.mine()).toHaveLength(2)
+  })
+
+  it('do not come at all after "not today", and do not come back past the end of the day', async () => {
+    const early = await personWith({ checkin: '21:00' })
+    expect(await answerReminder(early.person.id, { kind: 'checkin', date: DAY, habitId: null, answer: 'quiet' }, MORNING)).toBeNull()
+    await sendDueReminders(EVENING)
+    expect(early.mine()).toEqual([])
+
+    // 2:30 at night is the last half hour of a day that starts at three.
+    const night = new Date('2026-06-11T00:30:00Z')
+    const late = await personWith({ checkin: '02:15' })
+    await sendDueReminders(night)
+    expect(late.mine()).toMatchObject([{ data: { kind: 'checkin', date: DAY } }])
+    expect(await answerReminder(late.person.id, { kind: 'checkin', date: DAY, habitId: null, answer: 'later' }, night)).toBeNull()
+    // Nor does a reminder of a day that is over: the route goes by the clock of today.
+    const answered = await as(late.person).post('/api/v1/reminders/answer', { kind: 'checkin', date: DAY, answer: 'later' })
+    expect(answered.status).toBe(200)
+    expect(await answered.json()).toEqual({ againAt: null })
+    expect((await as(late.person).post('/api/v1/reminders/answer', { kind: 'habit', date: DAY, answer: 'later' })).status).toBe(422)
+    expect((await as(late.person).post('/api/v1/reminders/answer', { kind: 'plan', date: DAY, habitId: newId(), answer: 'later' })).status).toBe(422)
+    expect((await as(late.person).post('/api/v1/reminders/answer', { kind: 'plan', date: '2999-01-01', answer: 'quiet' })).status).toBe(422)
+  })
+
   it('forget a browser that no longer takes them', async () => {
     const { person } = await personWith({ checkin: '08:00' })
     outcome = 'failed'
@@ -109,6 +201,77 @@ describe('reminders', () => {
       expect((await as(person).put('/api/v1/reminders/devices', { ...subscription(), endpoint })).status, endpoint).toBe(422)
     }
     for (const endpoint of ['https://fcm.googleapis.com/fcm/send/a', 'https://updates.push.services.mozilla.com/wpush/v2/a', 'https://web.push.apple.com/a', 'https://wns2-par02p.notify.windows.com/w/?token=a']) expect(isPushService(endpoint), endpoint).toBe(true)
+  })
+})
+
+describe('reminders of habits', () => {
+  const habitsOn = (person: Person, names = false) => as(person).put('/api/v1/reminders/habits', { on: true, names })
+
+  it('are off until asked for, come at the hour of the habit, and do not name it', async () => {
+    const off = await personWith({})
+    const on = await personWith({})
+    await habitWith(off.person)
+    expect(await (await habitsOn(on.person)).json()).toMatchObject({ habits: { on: true, names: false }, settings: NONE })
+    const waiting = await habitWith(on.person)
+    const kept = await habitWith(on.person)
+    await as(on.person).put(`/api/v1/habits/${kept}/logs/${DAY}`, { status: 'done' })
+    // Not at this hour, without an hour, not on a Wednesday, and put away.
+    await habitWith(on.person, { time: '12:00' })
+    await habitWith(on.person, { time: null })
+    await habitWith(on.person, { schedule: { type: 'weekdays', days: [1] } })
+    await habitWith(on.person, { archived: true })
+
+    await sendDueReminders(MORNING)
+    await sendDueReminders(after(1))
+    expect(off.mine()).toEqual([])
+    expect(on.mine()).toEqual([
+      {
+        endpoint: on.endpoint,
+        title: 'Pora na nawyk',
+        body: 'Odhacz go tutaj albo zajrzyj do aplikacji.',
+        url: `/?habit=${waiting}`,
+        tag: `habit:${waiting}`,
+        actions: [{ action: 'done', title: 'Zrobione' }, { action: 'later', title: 'Za godzinę' }, { action: 'skip', title: 'Pomiń dziś' }],
+        data: { kind: 'habit', date: DAY, habitId: waiting }
+      }
+    ])
+    expect(JSON.stringify(on.mine())).not.toContain('Tajny')
+    // An app that knows nothing of them sends the hours alone, and does not switch them off.
+    expect(await (await as(on.person).put('/api/v1/reminders/settings', { ...NONE, plan: '07:00' })).json()).toMatchObject({ habits: { on: true, names: false } })
+  })
+
+  it('name the habit for a person who asked for names, and offer its smaller version when it has one', async () => {
+    const { person, mine } = await personWith({})
+    await habitsOn(person, true)
+    const id = await habitWith(person, { name: 'Woda', kind: 'quantity', unit: 'l', target: 2, minimalTarget: 1 })
+    await sendDueReminders(MORNING)
+    expect(mine()).toMatchObject([{ title: 'Woda', body: 'Pora na ten nawyk.', url: `/?habit=${id}`, actions: [{ action: 'done' }, { action: 'minimal', title: 'Wersja mini' }, { action: 'later' }] }])
+  })
+
+  it('come back when put off, unless the habit is kept by then, and never by e-mail', async () => {
+    const letters: Letter[] = []
+    replaceMailer(async (letter) => void letters.push(letter))
+    try {
+      const [open, kept] = [await personWith({}), await personWith({})]
+      const ids: string[] = []
+      for (const { person } of [open, kept]) {
+        await habitsOn(person)
+        await as(person).put('/api/v1/reminders/mail', { on: true })
+        ids.push(await habitWith(person))
+      }
+      await sendDueReminders(MORNING)
+      for (const [index, { person }] of [open, kept].entries()) expect(await answerReminder(person.id, { kind: 'habit', date: DAY, habitId: ids[index]!, answer: 'later' }, after(2))).toEqual(after(62))
+      await as(kept.person).put(`/api/v1/habits/${ids[1]}/logs/${DAY}`, { status: 'skipped' })
+      await sendDueReminders(after(63))
+      expect(open.mine()).toMatchObject([{ tag: `habit:${ids[0]}` }, { tag: `habit:${ids[0]}`, data: { habitId: ids[0] } }])
+      expect(kept.mine()).toHaveLength(1)
+      expect(letters).toEqual([])
+
+      // Nobody answers for a habit of somebody else.
+      expect((await as(kept.person).post('/api/v1/reminders/answer', { kind: 'habit', date: DAY, habitId: ids[0], answer: 'quiet' })).status).toBe(404)
+    } finally {
+      replaceMailer(null)
+    }
   })
 })
 

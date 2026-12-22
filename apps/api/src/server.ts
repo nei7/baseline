@@ -3,6 +3,7 @@ import { createApp } from './app'
 import { config } from './config'
 import { closeDb } from './db/client'
 import { runMigrations } from './db/migrate'
+import { startWeekly } from './assistant/weekly'
 import { endpoints } from './endpoints'
 import { startLeaflets } from './leaflets/service'
 import { startShopProducts } from './products/refresh'
@@ -39,6 +40,7 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 
 const stopReminders = startReminders()
 const stopLeaflets = startLeaflets()
+const stopWeekly = startWeekly()
 const stopShopProducts = startShopProducts()
 
 // Let requests in flight finish and give the connections back before the container stops.
@@ -46,6 +48,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     stopReminders()
     stopLeaflets()
+    stopWeekly()
     stopShopProducts()
     server.close(() => {
       void closeDb().finally(() => process.exit(0))

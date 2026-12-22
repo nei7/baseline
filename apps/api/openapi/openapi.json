@@ -911,6 +911,9 @@
           "settings": {
             "$ref": "#/components/schemas/ReminderSettings"
           },
+          "habits": {
+            "$ref": "#/components/schemas/HabitReminders"
+          },
           "devices": {
             "type": "integer"
           },
@@ -928,6 +931,7 @@
         "required": [
           "publicKey",
           "settings",
+          "habits",
           "devices",
           "mail"
         ]
@@ -961,6 +965,21 @@
           "plan",
           "workout",
           "checkin"
+        ]
+      },
+      "HabitReminders": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "names": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on",
+          "names"
         ]
       },
       "ReminderMail": {
@@ -1031,6 +1050,59 @@
         },
         "required": [
           "on"
+        ]
+      },
+      "ReminderAnswered": {
+        "type": "object",
+        "properties": {
+          "againAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          }
+        },
+        "required": [
+          "againAt"
+        ]
+      },
+      "ReminderAnswerInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "workout",
+              "checkin",
+              "habit"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "habitId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "default": null
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "later",
+              "quiet"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "date",
+          "answer"
         ]
       },
       "Today": {
@@ -8826,6 +8898,9 @@
           },
           "budgetUsd": {
             "type": "number"
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/AssistantWeekly"
           }
         },
         "required": [
@@ -8834,7 +8909,8 @@
           "allow",
           "model",
           "spentUsd",
-          "budgetUsd"
+          "budgetUsd",
+          "weekly"
         ]
       },
       "AssistantAllow": {
@@ -8860,6 +8936,79 @@
           },
           "journal": {
             "type": "boolean"
+          },
+          "body": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "habits",
+          "training",
+          "nutrition",
+          "shopping",
+          "mood",
+          "journal",
+          "body"
+        ]
+      },
+      "AssistantWeekly": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "required": [
+          "on",
+          "time"
+        ]
+      },
+      "AssistantSettingsInput": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "allow": {
+            "$ref": "#/components/schemas/AssistantAllowInput"
+          }
+        },
+        "required": [
+          "enabled",
+          "allow"
+        ]
+      },
+      "AssistantAllowInput": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "boolean"
+          },
+          "habits": {
+            "type": "boolean"
+          },
+          "training": {
+            "type": "boolean"
+          },
+          "nutrition": {
+            "type": "boolean"
+          },
+          "shopping": {
+            "type": "boolean"
+          },
+          "mood": {
+            "type": "boolean"
+          },
+          "journal": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -8870,21 +9019,6 @@
           "shopping",
           "mood",
           "journal"
-        ]
-      },
-      "AssistantSettingsInput": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "allow": {
-            "$ref": "#/components/schemas/AssistantAllow"
-          }
-        },
-        "required": [
-          "enabled",
-          "allow"
         ]
       },
       "ConversationList": {
@@ -10078,6 +10212,73 @@
                 "type": "null"
               }
             ]
+          },
+          "sleep": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "nights": {
+                    "type": "integer"
+                  },
+                  "hours": {
+                    "type": "number"
+                  },
+                  "usual": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "low": {
+                            "type": "number"
+                          },
+                          "high": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "low",
+                          "high"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "nights",
+                  "hours",
+                  "usual"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "integer"
+                  },
+                  "perDay": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "days",
+                  "perDay"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10089,7 +10290,639 @@
           "weight",
           "nutrition",
           "mood",
-          "journal"
+          "journal",
+          "sleep",
+          "steps"
+        ]
+      },
+      "WeekList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekListed"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "WeekListed": {
+        "type": "object",
+        "properties": {
+          "monday": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          }
+        },
+        "required": [
+          "monday",
+          "headline",
+          "createdAt"
+        ]
+      },
+      "WeekReview": {
+        "type": "object",
+        "properties": {
+          "monday": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "overview": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "area": {
+                  "type": "string",
+                  "enum": [
+                    "habits",
+                    "plan",
+                    "training",
+                    "nutrition",
+                    "sleep",
+                    "movement",
+                    "mood"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "area",
+                "text"
+              ]
+            }
+          },
+          "good": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "noticed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "facts": {
+            "$ref": "#/components/schemas/WeekFacts"
+          },
+          "crisis": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          }
+        },
+        "required": [
+          "monday",
+          "headline",
+          "overview",
+          "sections",
+          "good",
+          "noticed",
+          "suggestions",
+          "facts",
+          "crisis",
+          "createdAt"
+        ]
+      },
+      "WeekFacts": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "over": {
+            "type": "boolean"
+          },
+          "habits": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kept": {
+                    "type": "integer"
+                  },
+                  "expected": {
+                    "type": "integer"
+                  },
+                  "each": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WeekHabit"
+                    }
+                  }
+                },
+                "required": [
+                  "kept",
+                  "expected",
+                  "each"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tasks": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "done": {
+                    "type": "integer"
+                  },
+                  "open": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "done",
+                  "open"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "training": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "workouts": {
+                    "type": "integer"
+                  },
+                  "sets": {
+                    "type": "integer"
+                  },
+                  "volumeKg": {
+                    "type": "number"
+                  },
+                  "muscles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "muscle": {
+                          "type": "string",
+                          "enum": [
+                            "chest",
+                            "shoulders",
+                            "triceps",
+                            "lats",
+                            "middle_back",
+                            "traps",
+                            "biceps",
+                            "forearms",
+                            "lower_back",
+                            "abdominals",
+                            "glutes",
+                            "quadriceps",
+                            "hamstrings",
+                            "adductors",
+                            "abductors",
+                            "calves",
+                            "neck"
+                          ]
+                        },
+                        "sets": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "muscle",
+                        "sets"
+                      ]
+                    }
+                  },
+                  "records": {
+                    "type": "integer"
+                  },
+                  "sessions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "sets": {
+                          "type": "integer"
+                        },
+                        "volumeKg": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "name",
+                        "sets",
+                        "volumeKg"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "workouts",
+                  "sets",
+                  "volumeKg",
+                  "muscles",
+                  "records",
+                  "sessions"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "trendKg": {
+                    "type": "number"
+                  },
+                  "perWeekKg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "trendKg",
+                  "perWeekKg"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nutrition": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "kcal": {
+                          "type": "number"
+                        },
+                        "proteinG": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "kcal",
+                        "proteinG"
+                      ]
+                    }
+                  },
+                  "kcal": {
+                    "type": "number"
+                  },
+                  "proteinG": {
+                    "type": "number"
+                  },
+                  "targetKcal": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "targetProteinG": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "days",
+                  "kcal",
+                  "proteinG",
+                  "targetKcal",
+                  "targetProteinG"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sleep": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "nights": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hours": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "hours"
+                      ]
+                    }
+                  },
+                  "hours": {
+                    "type": "number"
+                  },
+                  "usual": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "low": {
+                            "type": "number"
+                          },
+                          "high": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "low",
+                          "high"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "nights",
+                  "hours",
+                  "usual"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "steps": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "steps"
+                      ]
+                    }
+                  },
+                  "perDay": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "days",
+                  "perDay"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "mood": {
+                          "type": "number"
+                        },
+                        "energy": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "stress": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "mood",
+                        "energy",
+                        "stress"
+                      ]
+                    }
+                  },
+                  "mood": {
+                    "type": "number"
+                  },
+                  "energy": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "stress": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sleepHours": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "days",
+                  "mood",
+                  "energy",
+                  "stress",
+                  "sleepHours"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "journal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "entries": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "entries"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "over",
+          "habits",
+          "tasks",
+          "training",
+          "weight",
+          "nutrition",
+          "sleep",
+          "steps",
+          "mood",
+          "journal",
+          "before"
+        ]
+      },
+      "WeekHabit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "strength",
+              "nutrition",
+              "mind",
+              "organisation"
+            ]
+          },
+          "kept": {
+            "type": "integer"
+          },
+          "expected": {
+            "type": "integer"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "done",
+                "minimal",
+                "partial",
+                "missed",
+                "skipped",
+                "off",
+                "open"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "area",
+          "kept",
+          "expected",
+          "days"
         ]
       }
     },
@@ -11371,6 +12204,156 @@
           },
           "401": {
             "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reminders/habits": {
+      "put": {
+        "tags": [
+          "reminders"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putHabitReminders",
+        "summary": "Remind of habits at their own hours, with or without their names, or stop",
+        "description": "Apart from the hours of the other reminders, so that an app that knows nothing of this never switches it off. With `names` the name of a habit can be read on a locked screen.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HabitReminders"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reminders after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reminders"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reminders/answer": {
+      "post": {
+        "tags": [
+          "reminders"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "answerReminder",
+        "summary": "Put a reminder off for an hour, or say that it is not for today",
+        "description": "What the buttons under a notification send. Answering twice changes nothing. A habit ticked off in a notification is logged like anywhere else, with `PUT /api/v1/habits/{id}/logs/{date}`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderAnswerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "When it comes back, if it does",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderAnswered"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No habit with this id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19080,6 +20063,76 @@
         }
       }
     },
+    "/api/v1/assistant/weekly": {
+      "put": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putAssistantWeekly",
+        "summary": "Have the review of the week written by itself on Monday, from an hour of the person's own clock, or stop",
+        "description": "Off until asked for: with it on, the week is sent to the provider of the model with nobody pressing a button. Apart from the consent, so that an app that knows nothing of it never switches it off; without the consent, or with the budget of the month spent, it stays quiet.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantWeekly"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The assistant after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assistant/conversations": {
       "get": {
         "tags": [
@@ -19593,6 +20646,7 @@
         ],
         "operationId": "putAssistantSummary",
         "summary": "Write the summary of a day, or of its week up to that day, in place of an earlier one",
+        "description": "For a week this writes the whole review, which `GET /api/v1/assistant/weeks/{date}` gives, and answers with its short form.",
         "parameters": [
           {
             "schema": {
@@ -19689,6 +20743,146 @@
           },
           "503": {
             "description": "The server has no key to the model, or the model cannot be reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/weeks": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listAssistantWeeks",
+        "summary": "The weeks that have a review, newest first",
+        "responses": {
+          "200": {
+            "description": "The Monday and the headline of each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/weeks/{date}": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getAssistantWeek",
+        "summary": "The review of the week a day belongs to, with the numbers it was written from",
+        "description": "Written by `PUT /api/v1/assistant/summaries/week/{date}`, or by itself on Monday for a person who asked for that.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No review of this week",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
             "content": {
               "application/problem+json": {
                 "schema": {

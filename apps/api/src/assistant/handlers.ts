@@ -6,7 +6,9 @@ import {
   AssistantSummariesSchema,
   AssistantSummarySchema,
   ConversationListSchema,
-  ConversationViewSchema
+  ConversationViewSchema,
+  WeekListSchema,
+  WeekReviewSchema
 } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import { streamSSE } from 'hono/streaming'
@@ -20,11 +22,14 @@ import type {
   getAssistantRoute,
   getConversationRoute,
   getSummariesRoute,
+  getWeekRoute,
   listConversationsRoute,
+  listWeeksRoute,
   putAssistantSettingsRoute,
+  putAssistantWeeklyRoute,
   putSummaryRoute
 } from './contract'
-import { answer, ask, decideAction, getConversation, getState, getSummaries, listConversations, removeConversation, saveSettings, writeSummary } from './service'
+import { answer, ask, decideAction, getConversation, getState, getSummaries, getWeek, listConversations, listWeeks, removeConversation, saveSettings, saveWeekly, writeSummary } from './service'
 
 /** A proxy closes a connection that says nothing; the model may think for longer than that. */
 const HEARTBEAT_MS = 15_000
@@ -33,6 +38,12 @@ export const getAssistantHandler: RouteHandler<typeof getAssistantRoute, AppEnv>
 
 export const putAssistantSettingsHandler: RouteHandler<typeof putAssistantSettingsRoute, AppEnv> = async (c) =>
   ok(c, AssistantStateSchema, await saveSettings(c.get('user').id, c.req.valid('json')))
+
+export const putAssistantWeeklyHandler: RouteHandler<typeof putAssistantWeeklyRoute, AppEnv> = async (c) => ok(c, AssistantStateSchema, await saveWeekly(c.get('user').id, c.req.valid('json')))
+
+export const listWeeksHandler: RouteHandler<typeof listWeeksRoute, AppEnv> = async (c) => ok(c, WeekListSchema, await listWeeks(c.get('user').id))
+
+export const getWeekHandler: RouteHandler<typeof getWeekRoute, AppEnv> = async (c) => ok(c, WeekReviewSchema, await getWeek(c.get('user').id, c.req.valid('param').date))
 
 export const listConversationsHandler: RouteHandler<typeof listConversationsRoute, AppEnv> = async (c) =>
   ok(c, ConversationListSchema, { items: await listConversations(c.get('user').id) })

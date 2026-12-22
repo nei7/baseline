@@ -1,6 +1,6 @@
 /** The assistant: consent, conversations as they went to the model, proposals, cost and summaries. */
 import { bigint, boolean, date, index, integer, json, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import type { AssistantAllow, AssistantProposal, PeriodFacts, SummaryText } from '@baseline/shared'
+import type { AssistantAllow, AssistantProposal, PeriodFacts, SummaryText, WeekFacts, WeekText } from '@baseline/shared'
 import { users } from './auth'
 
 const owner = () =>
@@ -18,6 +18,17 @@ export const assistantSettings = pgTable('assistant_settings', {
     .references(() => users.id, { onDelete: 'cascade' }),
   enabled: boolean().notNull(),
   allow: jsonb().$type<AssistantAllow>().notNull(),
+  /** The review of the week written by itself, on Monday from this hour of the person's clock on. */
+  weeklyOn: boolean().notNull().default(false),
+  weeklyTime: text().notNull().default('08:00'),
+  /** Somebody is writing it, or it is not to be tried again before this moment. */
+  weeklyLeaseUntil: timestamp({ withTimezone: true }),
+  /** The Monday of the last week that is settled: written, or with nothing to write. */
+  weeklyDoneFor: date({ mode: 'string' }),
+  /** How many times in a row the model failed for the week that is due. */
+  weeklyTries: integer().notNull().default(0),
+  /** Why the last week was not written: `model`; null when it was. */
+  weeklyProblem: text(),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })
@@ -127,6 +138,8 @@ export const assistantSummaries = pgTable(
     periodStart: date({ mode: 'string' }).notNull(),
     text: jsonb().$type<SummaryText>().notNull(),
     facts: jsonb().$type<PeriodFacts>().notNull(),
+    /** The review of a week in full, next to its short form above; null for a day, and for a week from before reviews. */
+    detail: jsonb().$type<{ text: WeekText, facts: WeekFacts, crisis: boolean }>(),
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },

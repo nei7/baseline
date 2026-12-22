@@ -13,6 +13,7 @@ import {
   NO_FACTS,
   type ScheduleVersion,
   type TodayHabit,
+  type WeekDayMark,
   addDays,
   dateRange,
   habitStats,
@@ -359,30 +360,42 @@ export interface HabitPeriod {
   habit: Habit
   /** Days kept between the two days, the minimal version included. */
   kept: number
-  /** Days it was expected on; planned days off are left out, and the last day counts only once it is kept. */
+  /** Days it was expected on; planned days off are left out, and the last day counts only once it is kept or over. */
   expected: number
+  /** Every day between the two: what was logged, or else whether the habit waited on it (`open`) or not (`off`). */
+  days: WeekDayMark[]
 }
 
-/** How each active habit went between two days, `to` being the latest day the person has lived. */
-export async function getHabitsBetween(userId: string, from: LocalDate, to: LocalDate): Promise<HabitPeriod[]> {
+/**
+ * How each active habit went between two days. `to` is the latest day the person has lived, so
+ * it is expected of a habit only once the habit is kept on it, unless that day is `over` too.
+ */
+export async function getHabitsBetween(userId: string, from: LocalDate, to: LocalDate, over = false): Promise<HabitPeriod[]> {
   const loaded = await loadHabits(db, userId, and(isNull(habits.archivedAt), lte(habits.startDate, to)))
   const logs = await loadLogs(db, userId, loaded, to)
   return loaded.map((habit) => {
-    const days = logs.get(habit.row.id) ?? new Map<LocalDate, LogRow>()
-    const first = habit.row.startDate > from ? habit.row.startDate : from
+    const logged = logs.get(habit.row.id) ?? new Map<LocalDate, LogRow>()
+    const days: WeekDayMark[] = []
     let kept = 0
     let expected = 0
-    for (const date of dateRange(first, to)) {
-      const status = days.get(date)?.status as HabitLogStatus | undefined
+    for (const date of dateRange(from, to)) {
+      // Before its first day the habit was not there to be kept.
+      if (date < habit.row.startDate) {
+        days.push('off')
+        continue
+      }
+      const status = logged.get(date)?.status as HabitLogStatus | undefined
       const { schedule } = versionOn(habit.versions, date)
+      // "Three times a week" names no day of its own: a day without a log is not one it waited on.
+      days.push(status ?? (schedule.type !== 'timesPerWeek' && isDueOn(schedule, date) ? 'open' : 'off'))
       if (isKept(status)) kept++
-      if (status === 'skipped' || (date === to && !isKept(status))) continue
-      // "Three times a week" expects a share of each day; it adds up over the week.
+      if (status === 'skipped' || (date === to && !over && !isKept(status))) continue
+      // It expects a share of each day; that adds up over the week.
       if (schedule.type === 'timesPerWeek') expected += schedule.times / 7
       else if (isDueOn(schedule, date)) expected++
     }
     // A share of a week rounds down to nothing on a single day; what was kept was never less than expected.
-    return { habit: toHabit(habit), kept, expected: Math.max(kept, Math.round(expected)) }
+    return { habit: toHabit(habit), kept, expected: Math.max(kept, Math.round(expected)), days }
   })
 }
 

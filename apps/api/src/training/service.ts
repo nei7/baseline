@@ -413,6 +413,17 @@ async function recordsOf(tx: Tx, userId: string, workout: Workout): Promise<Work
   })
 }
 
+/** How many records were set in the workouts finished between two days. */
+export async function countRecords(userId: string, from: LocalDate, to: LocalDate): Promise<number> {
+  const rows = await db
+    .select()
+    .from(workouts)
+    .where(and(ownWorkout(userId), isNotNull(workouts.finishedAt), gte(workouts.localDate, from), lte(workouts.localDate, to)))
+  let records = 0
+  for (const row of rows) records += (await recordsOf(db, userId, await assemble(db, userId, row))).length
+  return records
+}
+
 export interface SavedWorkout {
   workout: Workout
   xpGained: number
