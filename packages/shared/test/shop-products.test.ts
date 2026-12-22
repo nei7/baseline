@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type OfferAbout, type ProductLike, kindOf, listName, sameSize, shelf } from '../src'
+import { type ListedProduct, type OfferAbout, type ProductLike, kindOf, listName, sameSize, shelf, withoutDoubles } from '../src'
 
 const product = (name: string, extra: Partial<ProductLike> = {}): ProductLike => ({ chain: 'Biedronka', name, brand: null, url: `https://shop.test/${name}`, foodId: null, amount: null, unit: null, loose: false, ...extra })
 const offer = (name: string, extra: Partial<OfferAbout> = {}): OfferAbout => ({ chain: 'Biedronka', name, leafletUrl: null, matched: null, amount: null, unit: null, ...extra })
@@ -22,6 +22,10 @@ describe('shelf', () => {
     const milk = product('Mleko UHT 3,2%', { foodId: 'milk', amount: 1000, unit: 'ml' })
     const cocoa = product('Kakao', { url: 'https://shop.test/cocoa' })
     expect(named([milk, cocoa], [offer('Cokolwiek innego', { leafletUrl: 'https://shop.test/cocoa' })])).toEqual([['Cokolwiek innego', 'Kakao'], [null, 'Mleko UHT 3,2%']])
+    // Saved by the person it has no address of its own any more, but it is still about that product.
+    expect(named([milk, cocoa], [offer('Cokolwiek innego', { productUrl: 'https://shop.test/cocoa' })])).toEqual([['Cokolwiek innego', 'Kakao'], [null, 'Mleko UHT 3,2%']])
+    // Unless they have made it an offer of another shop.
+    expect(named([milk, cocoa], [offer('Cokolwiek innego', { productUrl: 'https://shop.test/cocoa', chain: 'Lidl' })])).toEqual([['Cokolwiek innego', null], [null, 'Mleko UHT 3,2%'], [null, 'Kakao']])
     expect(named([milk, cocoa], [offer('Napój mleczny', { matched: { foodId: 'milk' } })])).toEqual([['Napój mleczny', 'Mleko UHT 3,2%'], [null, 'Kakao']])
     // The food is right, the pack is not: it is not this product that is cheaper.
     expect(named([milk], [offer('Napój mleczny', { matched: { foodId: 'milk' }, amount: 500, unit: 'ml' })])).toEqual([['Napój mleczny', null], [null, 'Mleko UHT 3,2%']])
@@ -92,6 +96,79 @@ describe('sameSize', () => {
     expect(sameSize({ amount: 250, unit: 'g' }, pack)).toBe(false)
     expect(sameSize({ amount: null, unit: null }, pack)).toBe(true)
     expect(sameSize({ amount: 1000, unit: 'g' }, { ...pack, loose: true })).toBe(true)
+  })
+})
+
+describe('withoutDoubles', () => {
+  const values = (kcal: number, fiberG: number | null = null) => ({ kcal, proteinG: 3, fatG: 2, carbsG: 4, fiberG, sugarsG: null, satFatG: null, saltG: null })
+  const listed = (id: string, name: string, extra: Partial<ListedProduct> = {}): ListedProduct => ({
+    ...product(name, { url: `https://shop.test/${id}`, amount: 200, unit: 'g' }), id, barcode: null, priceGr: null, hasPicture: true, per100: null, per100From: null, ingredients: null, ingredientsFrom: null, ...extra
+  })
+  const label = (ingredients: string) => ({ ingredients, ingredientsFrom: 'label' as const })
+  /** What is left, with what it stands for. */
+  const once = (products: ListedProduct[], samePhoto = false) => withoutDoubles(products, () => samePhoto).map(({ id, sameAs }) => [id, ...sameAs.map((twin) => twin.id)])
+
+  it('leaves of a product listed twice the one that says more, whatever comes first', () => {
+    const found = listed('1', 'Kefir Robico 200g', { brand: 'Robico', per100: values(47), per100From: 'same', ...label('mleko, kultury bakterii (2,7 %)') })
+    const said = listed('2', 'Kefir 200 g', { brand: 'Robico', per100: values(43), per100From: 'label', ...label('Mleko, kultury bakterii (2.7%).') })
+    const bread = listed('3', 'Chleb')
+    expect(once([found, bread, said])).toEqual([['3'], ['2', '1']])
+    expect(once([said, bread, found])).toEqual([['2', '1'], ['3']])
+    // Of two that say as much, it is the same one every time.
+    const [one, other] = [listed('4', 'Rzodkiewka', { per100: values(16), per100From: 'table' }), listed('5', 'Rzodkiewka', { per100: values(16), per100From: 'table' })]
+    expect([once([one, other]), once([other, one])]).toEqual([[['4', '5']], [['4', '5']]])
+    expect(once([{ ...one, hasPicture: false }, other])).toEqual([['5', '4']])
+  })
+
+  it('needs a proof: the ingredients, the barcode, the photograph, or that it is the same whoever sells it', () => {
+    // Two flavours of one dessert: the shop names them the same, and only their photographs differ.
+    const estimate = { per100: values(113), per100From: 'alike' as const }
+    const [one, other] = [listed('1', 'Deser z ryżem i sosem', estimate), listed('2', 'Deser z ryżem i sosem', estimate)]
+    expect(once([one, other])).toEqual([['1'], ['2']])
+    expect(once([one, other], true)).toEqual([['1', '2']])
+    const both = (extra: Partial<ListedProduct>) => once([{ ...one, ...extra }, { ...other, ...extra }])
+    expect(both(label('mleko, ryż'))).toEqual([['1', '2']])
+    expect(both({ barcode: '5900000000015' })).toEqual([['1', '2']])
+    expect(both({ per100From: 'table' })).toEqual([['1', '2']])
+    // Found by the name, which they have in common anyway.
+    expect(both({ per100From: 'same', ingredients: 'mleko, ryż', ingredientsFrom: 'same' })).toEqual([['1'], ['2']])
+  })
+
+  it('keeps both where they contradict each other, even with one photograph', () => {
+    const [one, other] = [listed('1', 'Mus jabłko banan', label('jabłka, banany')), listed('2', 'Mus banan jabłko', label('jabłka, banany'))]
+    const apart = (a: Partial<ListedProduct>, b: Partial<ListedProduct>) => once([{ ...one, ...a }, { ...other, ...b }], true).length === 2
+    expect(apart({}, {})).toBe(false)
+    expect(apart({}, label('banany, jabłka'))).toBe(true)
+    expect(apart({ per100: values(53), per100From: 'label' }, { per100: values(82), per100From: 'label' })).toBe(true)
+    expect(apart({ barcode: '5900000000015' }, { barcode: '5900000000022' })).toBe(true)
+    // Either left out would take a price away.
+    expect(apart({ priceGr: 299 }, { priceGr: 349 })).toBe(true)
+    expect(apart({ priceGr: 299 }, {})).toBe(true)
+    // What only one of them says contradicts nothing.
+    expect(apart({ per100: values(53, 1), per100From: 'label' }, { per100: values(53), per100From: 'label', barcode: '5900000000022' })).toBe(false)
+    expect(apart({ per100: values(53), per100From: 'label' }, { per100: values(82), per100From: 'same' })).toBe(false)
+  })
+
+  it('tells apart by every word and number, by the size and by the chain', () => {
+    const apart = (a: string, b: string, extra: Partial<ListedProduct> = {}) => once([listed('1', a, label('mleko')), listed('2', b, { ...label('mleko'), ...extra })], true).length === 2
+    expect(apart('Śmietanka 30 % 200 ml', '200ml Śmietanka 30%')).toBe(false)
+    expect(apart('Jaja wolny wybieg M', 'Jaja wolny wybieg L')).toBe(true)
+    expect(apart('Śmietanka 30%', 'Śmietanka UHT 30%')).toBe(true)
+    expect(apart('Pomidory krojone', 'BIO Pomidory krojone')).toBe(true)
+    expect(apart('Mleko dla dzieci 4', 'Mleko dla dzieci 5')).toBe(true)
+    expect(apart('Camembert', 'Camembert', { amount: 170 })).toBe(true)
+    expect(apart('Camembert', 'Camembert', { unit: 'ml' })).toBe(true)
+    expect(apart('Camembert', 'Camembert', { chain: 'Lidl' })).toBe(true)
+    // Bread rolls of a shop that does not say how much they weigh.
+    expect(once([listed('1', 'Bułka', { ...label('mąka'), amount: null }), listed('2', 'Bułka', { ...label('mąka'), amount: null })], true)).toEqual([['1'], ['2']])
+  })
+
+  it('leaves an offer about the one left out with the one that stays, whatever the offer calls it', () => {
+    const [kept, other] = [listed('1', 'Kefir 200 g', { brand: 'Robico', ...label('mleko') }), listed('2', 'Kefir Robico 200 g', { brand: 'Robico', foodId: 'kefir', ...label('mleko') })]
+    const products = withoutDoubles([other, kept], () => false)
+    expect(products).toMatchObject([{ id: '1', sameAs: [{ id: '2', name: 'Kefir Robico 200 g', brand: 'Robico', url: other.url, foodId: 'kefir' }] }])
+    const about = [offer('Napój mleczny', { productUrl: other.url }), offer('Coś z mleka', { matched: { foodId: 'kefir' }, amount: 200, unit: 'g' }), offer('Kefir Robico', { amount: 200, unit: 'g' })]
+    expect(shelf(products, about).map((on) => [on.product?.id, 1 + on.more.length])).toEqual([['1', 3]])
   })
 })
 

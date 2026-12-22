@@ -2,16 +2,21 @@
 import { z } from 'zod'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
-import { INGREDIENTS_FROM, VALUES_FROM } from '../domain/shop-products'
+import { INGREDIENTS_FROM, PICTURES_FROM, type Twin, VALUES_FROM } from '../domain/shop-products'
 import { AISLES } from '../domain/shopping'
 import { IdSchema, LocalDateSchema, orNull } from './common'
 import { FoodScoreSchema } from './food-score'
 import { MacrosSchema } from './nutrition'
 
+/** What a product that is listed twice is known by where it is left out. */
+export const ShopProductTwinSchema = z.object({ id: z.string(), name: z.string(), brand: z.string().nullable(), url: z.string(), foodId: IdSchema.nullable() }).meta({ id: 'ShopProductTwin' }) satisfies z.ZodType<Twin>
+
 export const ShopProductSchema = z
   .object({
     /** "biedronka-0000017529": GET /shop-products/{id}/picture. */
     id: z.string(),
+    /** The very same product under other numbers of the shop. They are not in the list, but an address, an offer or a price typed in may have one. */
+    sameAs: z.array(ShopProductTwinSchema),
     chain: z.string(),
     /** Without the brand. */
     name: z.string(),
@@ -29,9 +34,13 @@ export const ShopProductSchema = z
     barcode: z.string().nullable(),
     /** In grosze, outside an offer. null where the site does not say, as that of Biedronka never does. */
     priceGr: z.number().int().nullable(),
+    /** The last day of the price, where the site names one, as that of Lidl does: what it costs after that nobody knows yet. */
+    priceTo: LocalDateSchema.nullable(),
     /** The day its page was read, which is the day of the price. */
     readOn: LocalDateSchema,
     hasPicture: z.boolean(),
+    /** Whose picture that is; null without one. That of Open Food Facts is shown with a word about them (CC BY-SA). */
+    pictureFrom: z.enum(PICTURES_FROM).nullable(),
     /** The food in the app that is this product. */
     foodId: IdSchema.nullable(),
     /** A drink: its values are for 100 ml, and so are the conditions of the claims (domain/claims.ts). */
