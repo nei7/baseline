@@ -1,8 +1,9 @@
-import { type LeafletPage, type LeafletSettings, type Leaflets, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OfferProductInput, type OffersInput, type SimilarProductList, isValidOn, kindOf, offerFinder } from '@baseline/shared'
+import { type EarlierOffers, type EndedOffers, type LeafletPage, type LeafletSettings, type Leaflets, type LocalDate, MAX_OFFERS_AT_ONCE, type Offer, type OfferInput, type OfferProductInput, type OffersInput, type SimilarProductList, isValidOn, kindOf, offerFinder } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'offers:items'
 const ENDED_KEY = 'offers:ended'
+const EARLIER_KEY = 'offers:earlier'
 
 /**
  * Offers of shops. They are looked at in a shop, without a signal, so a copy stays on the device
@@ -17,16 +18,23 @@ export const useOffersStore = defineStore('offers', () => {
 
   const items = ref<Offer[]>([])
   const loaded = ref(false)
-  /** Only the products page asks for them. */
+  /** Only the products and the page of one of them ask for them. */
   const ended = ref<Offer[]>([])
+  /** The ids of the older offers of each thing: whoever has the address of one finds the thing at its last offer. */
+  const earlier = ref<EarlierOffers[]>([])
+  /** The server has said which: a copy on the device alone does not count. */
   const endedLoaded = ref(false)
+  /** The day it was asked about: other pages load only the offers that hold. */
+  let endedOn: LocalDate | null = null
   /** What the products page shows: those that hold or begin later, and those over. */
   const all = computed(() => {
     const ids = new Set(items.value.map(offer => offer.id))
     return [...items.value, ...ended.value.filter(offer => !ids.has(offer.id))]
   })
-  const errorKey = ref<string | null>(null)
-  /** The day `current` is worked out for; it moves when the list is loaded. */
+  /** Why the last answer did not come, as the key of a text, for the offers and for those over; null when it came. What is here then is the copy on the device, or nothing. */
+  const problem = ref<string | null>(null)
+  const endedProblem = ref<string | null>(null)
+  /** The day everything on the screens is worked out for; it moves when the list is loaded. */
   const day = ref(today.currentDate())
 
   const current = computed(() => items.value.filter(offer => isValidOn(offer, day.value)))
@@ -43,6 +51,13 @@ export const useOffersStore = defineStore('offers', () => {
     }
   })
 
+  const [fresh, freshEnded] = [answersOf<Offer[]>(), answersOf<EndedOffers>()]
+  /** An answer that is on its way does not know of it yet. */
+  function outdate() {
+    fresh.changed()
+    freshEnded.changed()
+  }
+
   const db = () => {
     const userId = session.me?.user.id
     return userId ? localDb(userId) : null
@@ -56,28 +71,34 @@ export const useOffersStore = defineStore('offers', () => {
   }
 
   /** The copy on the device is only of the whole list: a change made before it came is kept in memory. */
-  async function takeEnded(offers: Offer[], whole = endedLoaded.value) {
+  async function takeEnded(offers: Offer[], older = earlier.value, whole = endedLoaded.value) {
     ended.value = offers
+    earlier.value = older
     if (!whole) return
     endedLoaded.value = true
     const local = db()
-    if (local) await writeCached(local, ENDED_KEY, offers)
+    if (local) await Promise.all([writeCached(local, ENDED_KEY, offers), writeCached(local, EARLIER_KEY, older)])
   }
 
   /** Things whose offers are over: what the device has at once, then what the server says. */
   async function loadEnded() {
     const local = db()
     if (!endedLoaded.value && local) {
-      const stored = await readCached<Offer[]>(local, ENDED_KEY)
+      const [stored, older] = await Promise.all([readCached<Offer[]>(local, ENDED_KEY), readCached<EarlierOffers[]>(local, EARLIER_KEY)])
       if (stored && !endedLoaded.value) {
         const ids = new Set(ended.value.map(offer => offer.id))
         ended.value = [...stored.filter(offer => !ids.has(offer.id)), ...ended.value]
+        earlier.value = older ?? []
       }
     }
+    const date = today.currentDate()
     try {
-      await takeEnded((await unwrap(api.GET('/api/v1/offers/ended', { params: { query: { date: today.currentDate() } } }))).items, true)
-    } catch {
-      // Without a signal the copy stays: the products page has the offers that hold anyway.
+      const { items: over, earlier: older } = await freshEnded.ask(() => unwrap(api.GET('/api/v1/offers/ended', { params: { query: { date } } })))
+      endedProblem.value = null
+      endedOn = date
+      await takeEnded(over, older, true)
+    } catch (error) {
+      endedProblem.value = problemMessageKey(error)
     }
   }
 
@@ -86,12 +107,12 @@ export const useOffersStore = defineStore('offers', () => {
     const ids = new Set(changed.map(offer => offer.id))
     const now = today.currentDate()
     const isOver = (offer: Offer) => offer.validTo < now
+    outdate()
     await take([...items.value.filter(offer => !ids.has(offer.id)), ...changed.filter(offer => !isOver(offer))])
     await takeEnded([...ended.value.filter(offer => !ids.has(offer.id)), ...changed.filter(isOver)])
   }
 
   async function load() {
-    errorKey.value = null
     day.value = today.currentDate()
     const local = db()
     if (!loaded.value && local) {
@@ -102,10 +123,25 @@ export const useOffersStore = defineStore('offers', () => {
       }
     }
     try {
-      await take((await unwrap(api.GET('/api/v1/offers', { params: { query: { date: day.value } } }))).items)
+      const offers = await fresh.ask(async () => (await unwrap(api.GET('/api/v1/offers', { params: { query: { date: day.value } } }))).items)
+      problem.value = null
+      await take(offers)
     } catch (error) {
-      if (!loaded.value) errorKey.value = problemMessageKey(error)
+      problem.value = problemMessageKey(error)
     }
+  }
+
+  /** Both lists anew. Those over come first, or one that ended meanwhile would be in neither for a moment. */
+  async function refresh() {
+    await loadEnded()
+    await load()
+  }
+
+  /** Both lists, for a page that was not the first to need them: what nobody has asked for yet, what did not come, and everything once it is another day. */
+  async function ensure() {
+    const now = today.currentDate()
+    if (day.value !== now) return refresh()
+    await Promise.all([(loaded.value && problem.value === null) || load(), (endedOn === now && endedProblem.value === null) || loadEnded()])
   }
 
   /** Saves offers, new or changed. Repeating it with the same ids is safe. */
@@ -123,8 +159,9 @@ export const useOffersStore = defineStore('offers', () => {
     const now = today.currentDate()
     const kind = removed && kindOf(removed)
     const goes = (offer: Offer) => offer.id === id || (removed !== undefined && offer.validTo < now && offer.validTo <= removed.validTo && kindOf(offer) === kind)
+    outdate()
     await take(items.value.filter(offer => !goes(offer)))
-    await takeEnded(ended.value.filter(offer => !goes(offer)))
+    await takeEnded(ended.value.filter(offer => !goes(offer)), earlier.value.flatMap(({ last, ids }) => (last === id ? [] : [{ last, ids: ids.filter(older => older !== id) }])))
   }
 
   /** Has the model read one page of a leaflet. Nothing is saved by it, on the server or here. */
@@ -136,6 +173,7 @@ export const useOffersStore = defineStore('offers', () => {
   /** Says which product an offer is about, or that it is none of those found (both null). */
   async function chooseProduct(id: string, body: OfferProductInput): Promise<Offer> {
     const offer = await unwrap(api.PUT('/api/v1/offers/{id}/product', { params: { path: { id } }, body }))
+    outdate()
     await take(items.value.map(known => (known.id === id ? offer : known)))
     await takeEnded(ended.value.map(known => (known.id === id ? offer : known)))
     return offer
@@ -156,13 +194,16 @@ export const useOffersStore = defineStore('offers', () => {
   function reset() {
     items.value = []
     ended.value = []
+    earlier.value = []
     leaflets.value = null
     loaded.value = false
     endedLoaded.value = false
-    errorKey.value = null
+    problem.value = null
+    endedProblem.value = null
+    endedOn = null
   }
 
-  return { items, ended, all, current, upcoming, offersFor, loaded, errorKey, load, loadEnded, save, remove, read, similarTo, chooseProduct, leaflets, loadLeaflets, saveLeaflets, reset }
+  return { items, ended, earlier, all, day, current, upcoming, offersFor, loaded, problem, endedProblem, load, loadEnded, refresh, ensure, save, remove, read, similarTo, chooseProduct, leaflets, loadLeaflets, saveLeaflets, reset }
 })
 
 export type OfferEntry = { id: string, offer: OfferInput }

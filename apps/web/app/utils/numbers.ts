@@ -14,10 +14,10 @@ export function parseDecimal(input: string | number | null | undefined): number 
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : Number.NaN
 }
 
-/** A number as text for an input field: a comma as the separator, no trailing zeros. */
-export function formatDecimal(value: number | null | undefined, maxFractionDigits = 2): string {
+/** A number as text for an input field: a comma as the separator, no trailing zeros unless asked for. */
+export function formatDecimal(value: number | null | undefined, maxFractionDigits = 2, minFractionDigits = 0): string {
   if (value === null || value === undefined || Number.isNaN(value)) return ''
-  return value.toLocaleString('pl-PL', { maximumFractionDigits: maxFractionDigits, useGrouping: false })
+  return value.toLocaleString('pl-PL', { minimumFractionDigits: minFractionDigits, maximumFractionDigits: maxFractionDigits, useGrouping: false })
 }
 
 const PRICE = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' })

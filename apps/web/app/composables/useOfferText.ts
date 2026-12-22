@@ -4,9 +4,17 @@ type Amounts = Pick<OfferDraft, 'priceGr' | 'amount' | 'unit'>
 
 /** Offers in words: `4,99 zł (9,98 zł/kg)`, `do 23.12`. */
 export function useOfferText() {
-  const { t, d } = useI18n()
+  const { t, d, locale } = useI18n()
+  const today = useTodayStore()
 
-  const dayText = (date: LocalDate) => d(new Date(`${date}T12:00:00Z`), { day: 'numeric', month: 'numeric', timeZone: 'UTC' })
+  const noon = (date: LocalDate) => new Date(`${date}T12:00:00Z`)
+  const dayText = (date: LocalDate) => d(noon(date), { day: 'numeric', month: 'numeric', timeZone: 'UTC' })
+
+  /** Days long past: `16–22 grudnia`, with the year once it is another one. */
+  function daysText(from: LocalDate, to: LocalDate): string {
+    const isThisYear = to.slice(0, 4) === today.currentDate().slice(0, 4)
+    return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric', timeZone: 'UTC' }).formatRange(noon(from), noon(to))
+  }
 
   function amountText({ amount, unit }: Pick<Amounts, 'amount' | 'unit'>): string | null {
     if (amount === null || unit === null) return null
@@ -40,5 +48,5 @@ export function useOfferText() {
   const datesText = ({ validFrom, validTo }: Pick<Offer, 'validFrom' | 'validTo'>, whole = false) =>
     whole ? t('offers.fromTo', { from: dayText(validFrom), to: dayText(validTo) }) : t('offers.until', { to: dayText(validTo) })
 
-  return { amountText, priceParts, priceText, offerText, datesText, dayText }
+  return { amountText, priceParts, priceText, offerText, datesText, dayText, daysText }
 }

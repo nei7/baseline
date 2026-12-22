@@ -10,7 +10,9 @@
     "copied": "Skopiowano",
     "retry": "Spróbuj ponownie",
     "loading": "Wczytuję…",
-    "optional": "opcjonalnie"
+    "optional": "opcjonalnie",
+    "showAll": "Pokaż wszystkie ({n})",
+    "showLess": "Pokaż mniej"
   },
   "nav": {
     "today": "Dziś",
@@ -1014,6 +1016,7 @@
       "offer": "promocja do {date}",
       "paid": "Twoja cena z {date}",
       "site": "cena ze strony sieci, {date}",
+      "siteUntil": "cena ze strony sieci, do {date}",
       "leaflet": "cena sprzed promocji, {date}",
       "open_prices": "Open Prices, {date}",
       "otherShop": "inny sklep tej sieci"
@@ -1036,10 +1039,40 @@
       "piece": "sztukę"
     },
     "packSize": "Wielkość opakowania",
+    "day": "Z którego dnia",
     "save": "Zapisz cenę",
     "saved": "Zapisano cenę",
+    "remove": "Usuń cenę",
+    "removed": "Usunięto cenę",
     "priceRequired": "Wpisz cenę.",
-    "chainRequired": "Wybierz sklep."
+    "chainRequired": "Wybierz sklep.",
+    "dayRequired": "Wybierz dzień, dzisiejszy albo wcześniejszy.",
+    "dayTooOld": "Sprawdź rok. Ta data jest zbyt dawna."
+  },
+  "priceHistory": {
+    "title": "Historia cen",
+    "none": "Nie znamy jeszcze żadnej ceny. Wpisz tę, którą widzisz na półce, a historia zacznie się od niej.",
+    "noneYet": "Promocja jeszcze się nie zaczęła, a wcześniejszych cen nie znamy. Wpisz tę, którą widzisz na półce, a historia zacznie się od niej.",
+    "lowest": "Najniższa cena, jaką znamy: {price}, {when}.",
+    "per": {
+      "pack": "Cena w zł",
+      "size": "Cena w zł za {size}",
+      "kg": "Cena w zł za kilogram",
+      "l": "Cena w zł za litr",
+      "piece": "Cena w zł za sztukę"
+    },
+    "regular": "Poza promocją",
+    "offers": "W promocji",
+    "unit": "zł",
+    "from": {
+      "offer": "promocja",
+      "paid": "Twoja cena",
+      "site": "strona sieci",
+      "leaflet": "cena sprzed promocji",
+      "open_prices": "Open Prices"
+    },
+    "fix": "Popraw cenę: {price}, {day}",
+    "note": "Zapisujemy ceny z gazetek i ze stron sieci oraz te, które wpiszesz. O wcześniejszych cenach nic nie wiemy."
   },
   "products": {
     "title": "Produkty",
@@ -1062,12 +1095,13 @@
       "protein": "Najwięcej białka za 1 zł"
     },
     "onlyKnown": "Widać tylko produkty, o których wiadomo, co mają w 100 g.",
+    "old": "Nie udało się wczytać najnowszych danych",
+    "oldWhy": "To, co widać, może być nieaktualne.",
     "none": "Nic nie pasuje. Zmień słowo albo filtry.",
     "found": "{n} produkt | {n} produkty | {n} produktów",
     "more": "Pokaż więcej",
     "noPrice": "Bez ceny",
     "loose": "na wagę",
-    "photo": "Zdjęcie ze strony sieci",
     "outsideOffer": "cena poza promocją",
     "todo": "Co trzeba zrobić:",
     "otherOffer": "Inna promocja: {offer}",
@@ -1075,10 +1109,11 @@
     "forgetNamed": "Usuń z produktów: {name}",
     "typePrice": "Wpisz cenę",
     "typePriceNamed": "Wpisz cenę: {name}",
+    "newPrice": "Wpisz nową cenę",
+    "newPriceNamed": "Wpisz nową cenę: {name}",
     "fixPrice": "Popraw cenę",
     "fixPriceNamed": "Popraw cenę: {name}",
     "onSite": "Zobacz na stronie sieci",
-    "onSiteNamed": "Zobacz na stronie sieci: {name}",
     "proteinPerZloty": "{n} g białka za 1 zł",
     "proteinPerZlotyAbout": "ok. {n} g białka za 1 zł",
     "toList": "Dodaj do listy",
@@ -1096,6 +1131,54 @@
       "costOfSome": "ok. {price} za {n} z {all}, reszta bez ceny",
       "open": "Lista zakupów",
       "cook": "Ułóż posiłek ({n})"
+    }
+  },
+  "productPage": {
+    "notFound": "Nie ma tu takiego produktu",
+    "notFoundWhy": "Mógł zniknąć ze strony sieci albo jego promocja skończyła się dawno temu.",
+    "photo": "Zdjęcie: {name}",
+    "photoBorrowed": "Zdjęcie z Open Food Facts. Opakowanie może wyglądać inaczej.",
+    "forget": "Usuń z produktów",
+    "shops": {
+      "title": "Gdzie kupić",
+      "known": {
+        "site": "{chain} pokazuje to na swojej stronie.",
+        "offer": "{chain} ma to w promocji.",
+        "later": "{chain} będzie to mieć w promocji.",
+        "ended": "Było w promocji w sieci {chain}."
+      },
+      "shelf": "Nie wiemy, czy dziś leży na półce.",
+      "map": "{name} na mapie",
+      "none": "Nie masz wybranego sklepu tej sieci.",
+      "elsewhere": "Pod tą samą nazwą w innych sieciach",
+      "cheaper": "Taniej o {price}"
+    },
+    "offers": {
+      "title": "Promocje",
+      "now": "Trwa {days}",
+      "later": "Będzie {days}",
+      "over": "Była {days}",
+      "showSimilar": "Pokaż podobne",
+      "hideSimilar": "Zwiń podobne",
+      "similar": "Produkty o podobnej nazwie",
+      "similarLead": "Wskaż ten, którego dotyczy promocja."
+    },
+    "alike": {
+      "title": "Podobne produkty",
+      "lead": "Dobrane po nazwie, więc skład może się różnić."
+    },
+    "meals": {
+      "title": "Co z tego ugotujesz",
+      "cook": "Ułóż z tym posiłek"
+    },
+    "details": {
+      "title": "Szczegóły",
+      "size": "Wielkość",
+      "barcode": "Kod kreskowy",
+      "protein": "Białko za 1 zł",
+      "grams": "{n} g",
+      "gramsAbout": "ok. {n} g",
+      "readOn": "Dane ze strony sieci z"
     }
   },
   "mealCreator": {
@@ -1142,12 +1225,6 @@
     "uncheckedShort": "niesprawdzona",
     "seeLeaflet": "Zobacz w źródle",
     "preview": {
-      "open": "Podgląd",
-      "openNamed": "Podgląd: {name}",
-      "inLeaflet": "Zdjęcie z gazetki albo ze strony sieci",
-      "more": "Inne promocje na to samo",
-      "similar": "Podobne produkty",
-      "similarLead": "Znalezione po nazwie. Wskaż ten, który jest w promocji.",
       "none": "Nie znaleziono produktu o podobnej nazwie.",
       "add": "Dodaj do moich produktów",
       "addNamed": "Dodaj do moich produktów: {name}",
@@ -1159,6 +1236,7 @@
       "sourceLink": "Zobacz Open Food Facts",
       "product": "Co to za produkt",
       "unknown": "Nie wiadomo jeszcze, jaki to produkt. Możesz go wskazać wśród podobnych.",
+      "noLabel": "Nie znamy wartości z etykiety. Jeśli widzisz ten produkt wśród podobnych, wskaż go.",
       "by": {
         "chain": "Tak podał sklep.",
         "model": "Dopasowała AI. Sprawdź, czy to ten.",
@@ -1355,8 +1433,10 @@
     "howWhole": "Ocena mówi o jednym produkcie, a nie o całym jedzeniu ani o Tobie."
   },
   "productInside": {
-    "values": "Wartości w {per}",
+    "values": "Wartości odżywcze",
+    "pack": "opakowanie {size}",
     "unknown": "brak danych",
+    "noValues": "Nie znamy ich. Sprawdź na opakowaniu.",
     "kcal": "{n} kcal",
     "grams": "{n} g",
     "rows": {
@@ -1378,6 +1458,23 @@
       "alike": "To szacunek z podobnych produktów. Dokładne wartości są na opakowaniu."
     },
     "ingredients": "Skład",
+    "noIngredients": "Nie znamy go. Sprawdź na opakowaniu albo zapytaj w sklepie.",
+    "ingredientOrder": "Na początku jest to, czego w produkcie najwięcej.",
+    "allIngredients": "Pokaż cały skład",
+    "asPrinted": "Skład słowo w słowo",
+    "kinds": {
+      "additive": "dodatek",
+      "vitamin": "witamina",
+      "mineral": "składnik mineralny",
+      "amino": "aminokwas",
+      "culture": "kultury bakterii",
+      "aroma": "aromat"
+    },
+    "groups": {
+      "vitamin": "Witaminy",
+      "mineral": "Składniki mineralne",
+      "amino": "Aminokwasy"
+    },
     "ingredientsFrom": {
       "label": "Ze strony sieci.",
       "barcode": "Z Open Food Facts, po kodzie kreskowym.",

@@ -1,4 +1,4 @@
-import { type ListItem, type Price, type PriceInput, cheapestSplit, listCosts, priceFinder } from '@baseline/shared'
+import { type ListItem, type PastPrice, type Price, type PriceInput, type PriceList, cheapestSplit, listCosts, priceFinder } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'prices:items'
@@ -30,10 +30,12 @@ export const usePricesStore = defineStore('prices', () => {
   const chains = computed(() => shops.chains.filter(chain => !off.value.includes(chain)))
 
   /** The price of a thing in a chain: an offer that holds, or the newest price known there. */
-  const find = computed(() => priceFinder(offers.items, items.value, today.currentDate(), new Set(shops.items.map(shop => shop.sourceId))))
+  const find = computed(() => priceFinder(offers.items, items.value, offers.day, new Set(shops.items.map(shop => shop.sourceId))))
 
   const costs = (list: readonly ListItem[]) => listCosts(list, chains.value, find.value)
   const split = (list: readonly ListItem[]) => cheapestSplit(list, chains.value, find.value)
+
+  const fresh = answersOf<PriceList>()
 
   const db = () => {
     const userId = session.me?.user.id
@@ -60,7 +62,7 @@ export const usePricesStore = defineStore('prices', () => {
       }
     }
     try {
-      const list = await unwrap(api.GET('/api/v1/prices', { params: { query: { date: today.currentDate() } } }))
+      const list = await fresh.ask(() => unwrap(api.GET('/api/v1/prices', { params: { query: { date: today.currentDate() } } })))
       await take(list.items, list.openPricesAsOf)
     } catch {
       // Without a signal the copy stays; the cost says how old its prices are.
@@ -76,9 +78,20 @@ export const usePricesStore = defineStore('prices', () => {
   /** Notes down a price paid. Repeating it with the same id is safe. */
   async function save(id: string, body: PriceInput) {
     const price = await unwrap(api.PUT('/api/v1/prices/{id}', { params: { path: { id } }, body }))
+    fresh.changed()
     await take([...items.value.filter(known => known.id !== id), price])
     return price
   }
+
+  /** Takes back a price paid. Repeating it is safe. */
+  async function remove(id: string) {
+    await unwrap(api.DELETE('/api/v1/prices/{id}', { params: { path: { id } } }))
+    fresh.changed()
+    await take(items.value.filter(known => known.id !== id))
+  }
+
+  /** Everything the server knows of what a thing has cost: a product of a shop, or what an offer is about. */
+  const historyOf = async (id: string): Promise<PastPrice[]> => (await unwrap(api.GET('/api/v1/prices/history/{id}', { params: { path: { id }, query: { date: today.currentDate() } } }))).items
 
   function reset() {
     items.value = []
@@ -87,5 +100,5 @@ export const usePricesStore = defineStore('prices', () => {
     loaded.value = false
   }
 
-  return { items, openPricesAsOf, loaded, off, chains, find, costs, split, load, toggle, save, reset }
+  return { items, openPricesAsOf, loaded, off, chains, find, costs, split, load, toggle, save, remove, historyOf, reset }
 })

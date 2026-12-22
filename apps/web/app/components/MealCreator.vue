@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MAX_IDEA_SERVINGS, type RecipeIdea, mealsFrom, namesToGet, portionOf } from '@baseline/shared'
+import { MAX_IDEA_SERVINGS, type RecipeIdea, mealsFrom, namesToGet } from '@baseline/shared'
 import type { MealIdea } from '~/stores/meals'
 
 /**
@@ -14,7 +14,6 @@ const meals = useMealsStore()
 const recipes = useRecipesStore()
 const offers = useOffersStore()
 const assistant = useAssistantStore()
-const { timeText } = useKitchenText()
 
 onMounted(() => {
   void recipes.load()
@@ -26,22 +25,16 @@ const isEmpty = computed(() => meals.picked.length === 0)
 
 // ---- recipes that are there -------------------------------------------------------------------
 
-/** Their own and the ready ones as the same rows. One composed below and saved since is shown there. */
+/** Their own and the ready ones. One composed below and saved since is shown there. */
 const known = computed(() => {
   const composed = new Set(meals.ideas.map(idea => idea.id))
-  return [
-    ...(recipes.own ?? []).filter(recipe => !composed.has(recipe.id)).map(({ id, name, minutes, ingredients, food }) => ({ id, name, minutes, own: true, ingredients: ingredients.map(ingredient => ingredient.name), ...portionOf(food, food.servingG ?? 100) })),
-    ...(recipes.ready ?? []).map(({ id, name, minutes, ingredients, kcal, proteinG }) => ({ id, name, minutes, own: false, ingredients, kcal, proteinG }))
-  ]
+  return recipeRows(recipes.own, recipes.ready).filter(({ id }) => !composed.has(id))
 })
 const fitting = computed(() => mealsFrom(known.value, recipe => recipe.ingredients, meals.picked))
 
 const STEP = 6
 const count = ref(STEP)
 watch(() => meals.picked, () => (count.value = STEP))
-
-const lineOf = ({ minutes, kcal, proteinG }: (typeof known.value)[number]) =>
-  [minutes ? timeText(minutes) : null, t('mealCreator.perPortion', { kcal: formatDecimal(kcal, 0), protein: formatDecimal(proteinG, 0) })].filter(Boolean).join(' · ')
 
 // ---- new ones ---------------------------------------------------------------------------------
 
@@ -176,30 +169,13 @@ function buy(recipe: RecipeIdea) {
         </p>
         <template v-else>
           <ul class="mt-1 divide-y divide-default">
-            <li
+            <MealRow
               v-for="{ recipe, uses, needs } in fitting.slice(0, count)"
               :key="recipe.id"
-              class="py-3"
-            >
-              <NuxtLink
-                :to="`/nutrition/recipes/${recipe.id}`"
-                class="flex items-center justify-between gap-3 focus-visible:outline-3 focus-visible:outline-primary/40"
-              >
-                <span class="min-w-0">
-                  <span class="block font-medium text-highlighted">{{ recipe.name }}</span>
-                  <span class="block text-sm text-muted tabular-nums">{{ recipe.own ? `${t('mealCreator.own')} · ` : '' }}{{ lineOf(recipe) }}</span>
-                </span>
-                <UIcon
-                  name="i-lucide-chevron-right"
-                  class="size-5 shrink-0 text-dimmed"
-                />
-              </NuxtLink>
-              <MealUses
-                :uses="uses"
-                :needs="needs"
-                class="mt-1"
-              />
-            </li>
+              :recipe="recipe"
+              :uses="uses"
+              :needs="needs"
+            />
           </ul>
           <UButton
             v-if="fitting.length > count"

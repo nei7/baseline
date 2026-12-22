@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { AISLES, BAND_FROM, CLAIMS, MAX_PICKED, type Offer, type OfferInput, newId, normaliseText } from '@baseline/shared'
-import type { OfferFields } from '~/components/OfferForm.vue'
+import { AISLES, BAND_FROM, CLAIMS, type Offer } from '@baseline/shared'
+import { SHELF_STEP } from '~/stores/products'
 import type { ShelfCard } from '~/utils/products'
 
 /** Everything the shops sell and have on offer, as cards to search, narrow down, put on the shopping list and cook from. */
 const { t, d } = useI18n()
-const toast = useToast()
 const store = useProductsStore()
 const offers = useOffersStore()
-const shops = useShopsStore()
-const shopping = useShoppingStore()
 const meals = useMealsStore()
 const { filters } = store
+const { problem, refresh } = useProductLists()
+const { isOnList, addToList, pick, remove, forget, pricedAs, entryOf } = useProductActions()
 
 // ---- what to look for ------------------------------------------------------------------------
 
@@ -38,26 +37,11 @@ const orderItems = computed(() => SHELF_ORDERS.map(value => ({ label: t(`product
 
 const chosen = computed(() => chosenCards(store.cards, { ...filters, chains: inChains.value }))
 
-/** There are well over a thousand: so many are shown at first, and with every "more". */
-const STEP = 48
-const count = ref(STEP)
-watch(filters, () => (count.value = STEP))
-const shown = computed(() => chosen.value.slice(0, count.value))
+const shown = computed(() => chosen.value.slice(0, store.count))
 
 const isEmpty = computed(() => store.cards.length === 0)
-const isLoading = computed(() => isEmpty.value && !(offers.loaded && store.loaded) && !offers.errorKey)
-/** An estimate is made of its products too. */
-const hasOpenFoodFacts = computed(() => store.cards.some(({ matched, factsFrom, product, score }) => matched?.barcode || ['barcode', 'same', 'alike'].includes(factsFrom ?? '') || ['barcode', 'same'].includes(product?.ingredientsFrom ?? '') || score?.basis === 'alike'))
-
-// ---- to the shopping list ---------------------------------------------------------------------
-
-const toBuy = computed(() => new Set(shopping.items.filter(item => !item.done).map(item => normaliseText(item.name))))
-const isOnList = (card: ShelfCard) => toBuy.value.has(normaliseText(card.listed))
-const addToList = (card: ShelfCard) => shopping.add(card.listed, card.category)
-
-function pick(card: ShelfCard) {
-  if (!meals.toggle(card)) toast.add({ title: t('mealCreator.full', { n: MAX_PICKED }), color: 'neutral', icon: 'i-lucide-chef-hat' })
-}
+const isLoading = computed(() => isEmpty.value && !(offers.loaded && store.loaded) && !problem.value)
+const hasOpenFoodFacts = computed(() => store.cards.some(isOfOpenFoodFacts))
 
 // ---- a price of one's own ---------------------------------------------------------------------
 
@@ -69,85 +53,32 @@ const pricingOpen = computed({
   }
 })
 
-// ---- an offer: typing one in, changing, looking closer and removing ---------------------------
-
-const open = ref(false)
-/** null: a new one. */
-const editing = ref<Offer | null>(null)
-const id = ref('')
-const saving = ref(false)
-
-function edit(offer: Offer | null) {
-  editing.value = offer
-  id.value = offer?.id ?? newId()
-  open.value = true
-}
+const form = useTemplateRef('form')
+useKeptFocus(useTemplateRef('shelf'))
+const edit = (offer: Offer | null) => form.value?.edit(offer)
 defineExpose({ edit })
-
-async function save(offer: OfferFields) {
-  saving.value = true
-  try {
-    // The form gives no offer without its days unless it is one of a leaflet.
-    await offers.save([{ id: id.value, offer: offer as OfferInput }])
-    open.value = false
-  } catch (error) {
-    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
-
-const looking = ref(false)
-const lookedId = ref<string | null>(null)
-/** As it is now: saying which product an offer is about changes the card. */
-const looked = computed(() => store.cards.find(card => card.id === lookedId.value) ?? null)
-function look(card: ShelfCard) {
-  lookedId.value = card.id
-  looking.value = true
-}
-/** One of the other offers of a card: its form takes the place of the closer look. */
-function editLooked(offer: Offer) {
-  looking.value = false
-  edit(offer)
-}
-
-async function remove(offer: Offer) {
-  try {
-    await offers.remove(offer.id)
-  } catch (error) {
-    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
-  }
-}
-
-/** A thing whose offers are over leaves the products with all of them: the server keeps it while its last one is there. */
-async function forget({ offer, more }: ShelfCard) {
-  try {
-    for (const { id } of [offer!, ...more.map(other => other.offer)]) await offers.remove(id)
-  } catch (error) {
-    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
-  }
-}
-
-/** How it is sold: as the shop says, else as its last offer did. */
-const packOf = ({ product, offer }: ShelfCard) => product ?? (offer ? { amount: offer.amount, unit: offer.unit, loose: false } : undefined)
 </script>
 
 <template>
-  <div class="grid gap-5">
+  <div
+    ref="shelf"
+    class="grid grid-cols-1 gap-5"
+  >
+    <OldProducts v-if="!isEmpty" />
+    <USkeleton
+      v-else-if="isLoading"
+      class="h-40 rounded-lg"
+    />
     <UAlert
-      v-if="offers.errorKey"
+      v-else-if="problem"
       color="error"
       variant="subtle"
       icon="i-lucide-wifi-off"
-      :title="t(offers.errorKey)"
-      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void offers.load() }]"
-    />
-    <USkeleton
-      v-if="isLoading"
-      class="h-40 rounded-lg"
+      :title="t(problem)"
+      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void refresh() }]"
     />
     <p
-      v-else-if="isEmpty && !offers.errorKey"
+      v-else
       class="text-sm text-muted"
     >
       {{ t('products.empty') }}
@@ -249,7 +180,6 @@ const packOf = ({ product, offer }: ShelfCard) => product ?? (offer ? { amount: 
             :on-list="isOnList(card)"
             :picked="meals.pickedIds.has(card.id)"
             :show-protein="filters.order === 'protein'"
-            @look="look(card)"
             @edit="edit(card.offer)"
             @remove="card.ended ? forget(card) : remove(card.offer!)"
             @add="addToList(card)"
@@ -264,7 +194,7 @@ const packOf = ({ product, offer }: ShelfCard) => product ?? (offer ? { amount: 
           color="neutral"
           variant="outline"
           class="mt-4"
-          @click="count += STEP"
+          @click="store.count += SHELF_STEP"
         />
       </section>
 
@@ -284,46 +214,13 @@ const packOf = ({ product, offer }: ShelfCard) => product ?? (offer ? { amount: 
       </div>
     </template>
 
-    <OfferPreview
-      v-if="looked?.offer"
-      :key="looked.id"
-      v-model:open="looking"
-      :card="looked"
-      :offer="looked.offer"
-      @edit="editLooked"
-      @remove="remove"
-    />
-    <ProductPreview
-      v-else-if="looked"
-      :key="looked.id"
-      v-model:open="looking"
-      :card="looked"
-    />
-
     <PriceModal
       v-if="pricing"
       v-model:open="pricingOpen"
-      :item="{ name: pricing.listed, foodId: null, measure: null }"
-      :chain="pricing.chain"
-      :pack="packOf(pricing)"
-      :entry-id="pricing.price?.paidId"
+      v-bind="pricedAs(pricing)"
+      :entry="entryOf(pricing)"
     />
 
-    <UModal
-      v-model:open="open"
-      :title="editing ? t('offers.form.change') : t('offers.form.new')"
-      :description="t('offers.form.lead')"
-    >
-      <template #body>
-        <OfferForm
-          :key="id"
-          :initial="editing ?? undefined"
-          :chains="shops.chains"
-          :loading="saving"
-          @submit="save"
-          @cancel="open = false"
-        />
-      </template>
-    </UModal>
+    <OfferModal ref="form" />
   </div>
 </template>
