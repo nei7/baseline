@@ -3,8 +3,9 @@
  * words is the documentation of the API for whoever writes a program that sends nights.
  */
 import { z } from 'zod'
+import { MAX_STAGES, STAGES, STAGE_SEC } from '../domain/night-detail'
 import { MAX_NIGHT_MINUTES, NIGHT_RANGES } from '../domain/nights'
-import { SIGNALS } from '../domain/signals'
+import { PIECE_MIN, SIGNALS } from '../domain/signals'
 import { InstantSchema, LocalDateSchema, orNull } from './common'
 
 // ---- what measures them -----------------------------------------------------------------------
@@ -85,6 +86,18 @@ const details = {
   breathsPerMin: within(NIGHT_RANGES.breathsPerMin).nullable().describe('Breaths a minute')
 }
 
+/**
+ * When in the night each stage was. Only a tracker that knows it sends one, and the list of nights
+ * leaves it out: a year of them at once would be a lot to carry for the chart of one night.
+ */
+const timeline = z
+  .string()
+  .min(1)
+  .max(MAX_STAGES)
+  .regex(new RegExp(`^[${Object.values(STAGES).join('').replace('-', '\\-')}]*$`), 'Expected the letters of stages and nothing else')
+  .nullable()
+const TIMELINE = `The night in stretches of ${STAGE_SEC} seconds counted from \`startedAt\`, one letter for each:\`${STAGES.awake}\` awake, \`${STAGES.light}\` light sleep, \`${STAGES.deep}\` deep sleep, \`${STAGES.rem}\` REM, \`${STAGES.asleep}\` asleep with the stage not told apart, \`${STAGES.missing}\` nothing recorded`
+
 const DAY_MS = 86_400_000
 
 export const NightInputSchema = z
@@ -96,7 +109,8 @@ export const NightInputSchema = z
     lightMin: details.lightMin.default(null),
     restingHr: details.restingHr.default(null),
     hrvMs: details.hrvMs.default(null),
-    breathsPerMin: details.breathsPerMin.default(null)
+    breathsPerMin: details.breathsPerMin.default(null),
+    stages: timeline.default(null).describe(`${TIMELINE}. Never longer than the night. Left out, the night has none, also when one was sent before`)
   })
   .superRefine((night, context) => {
     const fail = (path: keyof typeof night, message: string) => context.addIssue({ code: 'custom', path: [path], message })
@@ -107,6 +121,8 @@ export const NightInputSchema = z
     else if (night.asleepMin > Math.ceil(length)) fail('asleepMin', 'More sleep than the night is long')
     // Clocks around the world are up to a day apart from UTC, and the day of a person may begin at three in the morning.
     else if (Math.abs(Date.parse(new Date(end).toISOString().slice(0, 10)) - Date.parse(night.date)) > DAY_MS) fail('date', 'Not the day the night ended on')
+    // The last letter may reach past the end of the night, as long as it begins before it.
+    else if (night.stages !== null && (night.stages.length - 1) * STAGE_SEC >= length * 60) fail('stages', 'Longer than the night')
   })
   .meta({ id: 'NightInput' })
 export type NightInput = z.output<typeof NightInputSchema>
@@ -146,3 +162,25 @@ export const NightSchema = z
 export type Night = z.infer<typeof NightSchema>
 
 export const NightListSchema = z.object({ items: z.array(NightSchema) }).meta({ id: 'NightList' })
+
+// ---- one night --------------------------------------------------------------------------------
+
+/** The pulse through a night. Each piece is from one tracker, and so is what is known of its variability. */
+export const NightHeartSchema = z
+  .object({
+    startedAt: InstantSchema.describe('The moment the first value begins at: that of the piece of the day the person fell asleep in'),
+    everyMin: z.number().int().describe(`How long a piece is, in minutes: ${PIECE_MIN}`),
+    beats: z.array(z.number().int().nullable()).describe('The mean pulse of each piece up to waking up, beats a minute. null: not measured'),
+    hrv: z.array(z.number().int().nullable()).describe('RMSSD in milliseconds where the body was still, from the tracker whose pulse counts in that piece. As many as `beats`')
+  })
+  .meta({ id: 'NightHeart' })
+export type NightHeart = z.infer<typeof NightHeartSchema>
+
+export const NightDetailSchema = z
+  .object({
+    night: NightSchema,
+    stages: timeline.describe(`${TIMELINE}. null: the tracker sent none`),
+    heart: orNull(NightHeartSchema).describe('null: nothing measured the pulse in that time')
+  })
+  .meta({ id: 'NightDetail' })
+export type NightDetail = z.infer<typeof NightDetailSchema>

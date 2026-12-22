@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_STAGES,
+  NightDetailSchema,
   type NightInput,
   NightInputSchema,
+  NightSchema,
   type NightsInput,
   NightsInputSchema,
   TrackerInputSchema,
@@ -92,7 +95,8 @@ const night: NightInput = {
   lightMin: 245,
   restingHr: 52,
   hrvMs: 64.2,
-  breathsPerMin: 14.1
+  breathsPerMin: 14.1,
+  stages: null
 }
 
 describe('weeklyMeans', () => {
@@ -190,6 +194,26 @@ describe('NightInput', () => {
     // Noon on Kiritimati, where it is already the 19th, and half past one in the morning of a day that begins at three.
     expect(problems({ startedAt: '2026-12-19T04:00:00+14:00', endedAt: '2026-12-19T12:00:00+14:00', date: '2026-12-19' })).toEqual([])
     expect(problems({ startedAt: '2026-12-17T19:00:00-11:00', endedAt: '2026-12-18T01:30:00-11:00', asleepMin: 300, date: '2026-12-17' })).toEqual([])
+  })
+
+  it('may say what every half a minute was, for no longer than it lasted', () => {
+    // Seven and a half hours are 900 half minutes.
+    expect(problems({ stages: `${'a'.repeat(20)}${'l'.repeat(400)}${'d'.repeat(200)}${'r'.repeat(200)}${'s'.repeat(60)}${'-'.repeat(20)}` })).toEqual([])
+    expect(problems({ stages: 'l' })).toEqual([])
+    expect(problems({ stages: 'l'.repeat(901) })).toEqual(['stages'])
+    // The last half minute may have begun and not ended.
+    expect(problems({ endedAt: '2026-12-18T05:40:01.000Z', stages: 'l'.repeat(901) })).toEqual([])
+    expect(problems({ endedAt: '2026-12-18T05:40:01.000Z', stages: 'l'.repeat(902) })).toEqual(['stages'])
+    for (const stages of ['', 'L', 'lx', 'l l', 'w']) expect(problems({ stages }), stages).toEqual(['stages'])
+    // A whole day of them is the most there can be.
+    const whole = { endedAt: '2026-12-18T22:10:00.000Z' }
+    expect(problems({ ...whole, stages: '-'.repeat(MAX_STAGES) })).toEqual([])
+    expect(problems({ ...whole, stages: '-'.repeat(MAX_STAGES + 1) })).toContain('stages')
+  })
+
+  it('is listed without its timeline, which only the answer about one night has', () => {
+    expect(Object.keys(NightSchema.shape)).not.toContain('stages')
+    expect(Object.keys(NightDetailSchema.shape)).toEqual(['night', 'stages', 'heart'])
   })
 })
 

@@ -66,7 +66,9 @@ describe('nightsOfWhoop', () => {
           lightMin: 240,
           restingHr: 52,
           hrvMs: 68,
-          breathsPerMin: 15.1
+          breathsPerMin: 15.1,
+          // The file says how long each stage was, and not when.
+          stages: null
         }
       ],
       naps: 0,
