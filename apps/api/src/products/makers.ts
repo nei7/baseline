@@ -73,8 +73,8 @@ const MAKERS: readonly Maker[] = [
   { name: 'Graal', host: 'www.graal.pl', brands: ['graal'], lists: ['https://www.graal.pl/s/products/sitemap.xml'], page: /^\/nasze-produkty\/[^/]+$/ },
   { name: 'Dan Cake', host: 'dancake.pl', brands: ['dan cake'], lists: ['https://dancake.pl/produkty-sitemap.xml'], page: /^\/produkty\/[^/]+\/$/ },
   { name: 'Oskroba', host: 'www.oskroba.pl', brands: ['oskroba'], lists: ['https://www.oskroba.pl/produkty/ciasta-ciasteczka'], page: /^\/produkty\/ciasta-ciasteczka$/, hint: { each: /id="productHolder_\d+"(?:(?!id="productHolder)[\s\S])*?<div class="product_name">([^<]*)/g, ingredients: /id="popover_\d+" class="hide">([\s\S]*?)<\/div>/, size: /<div class="product_description">([^<]*)/ } },
-  // Kucharek and Smak are its brands as well.
-  { name: 'Prymat', host: 'sklep.prymat.pl', brands: ['prymat', 'kucharek', 'smak'], lists: ['https://sklep.prymat.pl/sitemap.xml'], page: /^\/[^/]+-\d+(?:-\d+)?-?(?:g|kg)(?:-[^/]+)?\.html$/ },
+  // Smak is its brand as well, but in the shops that word mostly says what a dessert tastes of.
+  { name: 'Prymat', host: 'sklep.prymat.pl', brands: ['prymat', 'kucharek'], lists: ['https://sklep.prymat.pl/sitemap.xml'], page: /^\/[^/]+-\d+(?:-\d+)?-?(?:g|kg)(?:-[^/]+)?\.html$/ },
   { name: 'JBB Bałdyga', host: 'jbb.pl', brands: ['jbb', 'baldyga'], lists: ['https://jbb.pl/product-sitemap.xml'], page: /^\/produkty\/[^/]+\/$/ },
   { name: 'Roleski', host: 'roleski.pl', brands: ['roleski'], lists: ['https://roleski.pl/catalog-sitemap.xml'], page: /^\/product\/[^/]+\/$/ },
   { name: 'Frosta', host: 'www.frosta.pl', brands: ['frosta'], lists: ['https://www.frosta.pl/frosta_product-sitemap.xml'], page: /^\/produkty\/[^/]+\/[^/]+\/$/, hint: { ingredients: /Wszystkie składniki<\/h2>\s*(<ul[\s\S]*?<\/ul>)/ } },
