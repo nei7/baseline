@@ -6,7 +6,7 @@
  * Runs after nutrition.spec.ts, as the account first-day.spec.ts set up. What the shops sell is in
  * apps/api/test/setup/shop-products.ts.
  */
-import { type Locator, type Page, confirmed, expect, test } from './fixtures'
+import { type Locator, type Page, confirmed, expect, personDay, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -18,10 +18,6 @@ async function logIn(page: Page) {
   await expect(page).toHaveURL(/\/$/)
 }
 
-/** The hour the person's day begins, as the first day leaves it: before it, it is still yesterday. */
-const DAY_STARTS = 3
-/** A day of the person, some days from now. */
-const day = (from: number) => new Date(Date.now() - DAY_STARTS * 3_600_000 + from * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
 const said = (date: string) => `${Number(date.slice(8))}.${date.slice(5, 7)}`
 
 /** The cards of the products page: all that are shown, or those that say something. */
@@ -151,8 +147,8 @@ test('a leaflet is read page by page, checked, and only then saved', async ({ pa
 
   await save.click()
   await expect(page.getByText('Podaj, od kiedy i do kiedy trwa gazetka.')).toBeVisible()
-  await check.getByLabel('Od', { exact: true }).fill(day(0))
-  await check.getByLabel('Do', { exact: true }).fill(day(3))
+  await check.getByLabel('Od', { exact: true }).fill(personDay(0))
+  await check.getByLabel('Do', { exact: true }).fill(personDay(3))
   await expect(page.getByText('Podaj, od kiedy i do kiedy trwa gazetka.')).toHaveCount(0)
   await page.screenshot({ path: 'test-results/screens/leaflet-check.png', fullPage: true })
 
@@ -189,15 +185,15 @@ test('an offer is typed in by hand, changed and removed', async ({ page }) => {
   await form.getByLabel('Nazwa z gazetki').fill('Kawa Poranna 500 g')
   await form.getByLabel('Co to jest').fill('kawa')
   await form.getByLabel('Cena (zł)').fill('19,9')
-  await form.getByLabel('Od', { exact: true }).fill(day(1))
-  await form.getByLabel('Do', { exact: true }).fill(day(5))
+  await form.getByLabel('Od', { exact: true }).fill(personDay(1))
+  await form.getByLabel('Do', { exact: true }).fill(personDay(5))
   await form.getByRole('button', { name: 'Zapisz' }).click()
   const coffee = cards(page, 'Kawa Poranna 500 g')
   await expect(coffee.getByText('Wkrótce w promocji')).toBeVisible()
-  await expect(coffee.getByText(`od ${said(day(1))} do ${said(day(5))}`)).toBeVisible()
+  await expect(coffee.getByText(`od ${said(personDay(1))} do ${said(personDay(5))}`)).toBeVisible()
 
   await coffee.getByRole('button', { name: 'Popraw: Kawa Poranna 500 g' }).click()
-  await form.getByLabel('Od', { exact: true }).fill(day(0))
+  await form.getByLabel('Od', { exact: true }).fill(personDay(0))
   await form.getByRole('button', { name: 'Zapisz' }).click()
   await expect(coffee.getByText('W promocji', { exact: true })).toBeVisible()
   await expect(coffee.getByText('19,90 zł')).toBeVisible()
@@ -208,12 +204,12 @@ test('an offer is typed in by hand, changed and removed', async ({ page }) => {
   await form.getByLabel('Nazwa z gazetki').fill('Kawa Poranna 500 g')
   await form.getByLabel('Co to jest').fill('kawa')
   await form.getByLabel('Cena (zł)').fill('17,99')
-  await form.getByLabel('Od', { exact: true }).fill(day(2))
-  await form.getByLabel('Do', { exact: true }).fill(day(5))
+  await form.getByLabel('Od', { exact: true }).fill(personDay(2))
+  await form.getByLabel('Do', { exact: true }).fill(personDay(5))
   await form.getByRole('button', { name: 'Zapisz' }).click()
   await expect(coffee).toHaveCount(1)
   await expect(coffee.getByText('19,90 zł')).toBeVisible()
-  await expect(coffee.getByText(`Inna promocja: 17,99 zł · od ${said(day(2))} do ${said(day(5))}`)).toBeVisible()
+  await expect(coffee.getByText(`Inna promocja: 17,99 zł · od ${said(personDay(2))} do ${said(personDay(5))}`)).toBeVisible()
   await coffee.getByRole('button', { name: 'Podgląd: Kawa Poranna 500 g' }).click()
   const more = page.getByRole('dialog', { name: 'Kawa Poranna 500 g' }).getByRole('region', { name: 'Inne promocje na to samo' })
   await expect(more).toContainText('17,99 zł')
@@ -236,14 +232,14 @@ test('an offer is typed in by hand, changed and removed', async ({ page }) => {
   await form.getByLabel('Co to jest').fill('herbata')
   await form.getByLabel('Cena (zł)').fill('6,49')
   await form.getByLabel('Wcześniej (zł)').fill('8,99')
-  await form.getByLabel('Od', { exact: true }).fill(day(-8))
-  await form.getByLabel('Do', { exact: true }).fill(day(-2))
+  await form.getByLabel('Od', { exact: true }).fill(personDay(-8))
+  await form.getByLabel('Do', { exact: true }).fill(personDay(-2))
   await form.getByRole('button', { name: 'Zapisz' }).click()
   const tea = cards(page, 'Herbata Poranna 100 g')
   const isOver = async () => {
-    await expect(tea).toContainText(`Ostatnio w promocji: 6,49 zł · od ${said(day(-8))} do ${said(day(-2))}`)
+    await expect(tea).toContainText(`Ostatnio w promocji: 6,49 zł · od ${said(personDay(-8))} do ${said(personDay(-2))}`)
     await expect(tea).toContainText(`8,99 zł`)
-    await expect(tea).toContainText(`cena sprzed promocji, ${said(day(-8))}`)
+    await expect(tea).toContainText(`cena sprzed promocji, ${said(personDay(-8))}`)
     await expect(tea.getByText('W promocji', { exact: true })).toHaveCount(0)
   }
   await isOver()
@@ -324,7 +320,7 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await expect(dialog.getByLabel('Wielkość opakowania')).toHaveValue('500')
   await dialog.getByLabel('Cena (zł)').fill('44,9')
   await dialog.getByRole('button', { name: 'Zapisz cenę' }).click()
-  await expect(pasta).toContainText(`Twoja cena z ${said(day(0))}`)
+  await expect(pasta).toContainText(`Twoja cena z ${said(personDay(0))}`)
   // A slip is put right, not written down next to the first price.
   await pasta.getByRole('button', { name: 'Popraw cenę: Makaron pełnoziarnisty świderki 500 g' }).click()
   await dialog.getByLabel('Cena (zł)').fill('4,49')
@@ -367,12 +363,12 @@ test('offers stand at the shopping list, also without a signal', async ({ page, 
   await page.goto('/nutrition/shopping')
   // The category of the offer puts it on the right shelf.
   const vegetables = page.getByRole('region', { name: 'Warzywa i owoce' })
-  await expect(vegetables.getByText(`Lidl: 8,99 zł/kg, do ${said(day(3))}`)).toBeVisible()
+  await expect(vegetables.getByText(`Lidl: 8,99 zł/kg, do ${said(personDay(3))}`)).toBeVisible()
 
   await context.setOffline(true)
   await page.getByLabel('Co kupić?').fill('Masło')
   await page.getByLabel('Co kupić?').press('Enter')
-  await expect(page.getByText(`Lidl: 5,99 zł (29,95 zł/kg), do ${said(day(3))}`)).toBeVisible()
+  await expect(page.getByText(`Lidl: 5,99 zł (29,95 zł/kg), do ${said(personDay(3))}`)).toBeVisible()
   await expect(page.getByText('Masło ekstra 82% Łąka · z aplikacją')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/shopping-offers.png', fullPage: true })
   await page.getByRole('button', { name: 'W koszyku: Masło' }).click()
@@ -399,7 +395,7 @@ test('recipes say what is on offer, and can be narrowed down to those', async ({
 
   await page.getByRole('link', { name: /^Krem z dyni/ }).click()
   const ingredients = page.getByRole('region', { name: 'Składniki' })
-  await expect(ingredients.getByText(`Lidl: 2,49 zł/kg, do ${said(day(3))}`)).toBeVisible()
+  await expect(ingredients.getByText(`Lidl: 2,49 zł/kg, do ${said(personDay(3))}`)).toBeVisible()
   await expect(ingredients.getByText('Marchew polska luz')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/recipe-offers.png', fullPage: true })
   await page.getByRole('button', { name: 'Do listy zakupów' }).click()
@@ -668,7 +664,7 @@ test('the list costs what the shops ask, and a price paid counts next time', asy
   await saved
   await expect(dialog).toHaveCount(0)
   await page.getByRole('button', { name: 'Jeszcze do kupienia: Mleko', exact: true }).click()
-  await expect(page.getByText(`Lidl · 3,49 zł · Twoja cena z ${said(day(0))}`)).toBeVisible()
+  await expect(page.getByText(`Lidl · 3,49 zł · Twoja cena z ${said(personDay(0))}`)).toBeVisible()
 
   // A recipe says what its ingredients cost, and the form what is on offer.
   await page.goto('/nutrition/recipes?tab=ready')
@@ -679,5 +675,5 @@ test('the list costs what the shops ask, and a price paid counts next time', asy
   await page.screenshot({ path: 'test-results/screens/recipe-cost.png', fullPage: true })
   await page.goto('/nutrition/recipes/new')
   await page.getByLabel('Dodaj składnik').fill('marchew')
-  await expect(page.getByText(`Lidl: 2,49 zł/kg, do ${said(day(3))}`).first()).toBeVisible()
+  await expect(page.getByText(`Lidl: 2,49 zł/kg, do ${said(personDay(3))}`).first()).toBeVisible()
 })
