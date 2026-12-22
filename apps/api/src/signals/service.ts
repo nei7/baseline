@@ -36,6 +36,7 @@ import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { countedNights, itsLeader, leaders, mainFirst } from '../nights/counted'
 import { heardOf, oneAtATime } from '../nights/trackers'
+import { clockOf } from './clock'
 
 const measured = (values: Measured): boolean => values.some((value) => value !== null)
 const same = (a: Measured, b: Measured): boolean => a.length === b.length && a.every((value, index) => value === b[index])
@@ -126,15 +127,6 @@ function whole(known: HeartPieces, sent: HeartPieces): HeartPieces {
   const again = (piece: number) => sent.beats[piece] !== null
   const merged = (key: keyof HeartPieces) => known[key].map((value, piece) => (again(piece) ? (sent[key][piece] ?? null) : value))
   return { beats: merged('beats'), stillBeats: merged('stillBeats'), hrv: merged('hrv') }
-}
-
-/** Says in which piece of which day a moment lies, on the clock of the person. */
-function clockOf(timeZone: string): (moment: number) => { date: LocalDate, piece: number } {
-  const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  return (moment) => {
-    const parts = Object.fromEntries(format.formatToParts(moment).map(({ type, value }) => [type, value]))
-    return { date: `${parts.year}-${parts.month}-${parts.day}`, piece: Math.floor((Number(parts.hour) * 60 + Number(parts.minute)) / PIECE_MIN) }
-  }
 }
 
 /** The pieces of each day in which being still says nothing about nerves: asleep, and in a workout with the time after it. */
