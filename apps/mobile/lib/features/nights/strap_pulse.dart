@@ -70,7 +70,7 @@ class StrapPulse extends ValueNotifier<int?> {
       final talk = await (_held = open());
       if (talk != null) {
         moments = 1;
-        await _hear(talk, turn);
+        await _hear(talk, turn, own: true);
         await visit();
         await talk.close();
       }
@@ -82,13 +82,15 @@ class StrapPulse extends ValueNotifier<int?> {
     }
   }
 
-  /// A visit has opened a connection of its own.
+  /// A visit has opened a connection of its own. It introduces the app there itself, and a second
+  /// time could stop the history on its way.
   void joined(StrapTalk talk) {
-    if (_on) unawaited(_hear(talk, _turn));
+    if (_on) unawaited(_hear(talk, _turn, own: false));
   }
 
-  /// Done when the connection has ended, or nobody wants to know any more.
-  Future<void> _hear(StrapTalk talk, int turn) async {
+  /// Done when the connection has ended, or nobody wants to know any more. On a connection opened
+  /// here ([own]) the app is introduced first: wherever the pulse is known to come, it was.
+  Future<void> _hear(StrapTalk talk, int turn, {required bool own}) async {
     final over = _rest = Completer<void>();
     var (told, asked) = (false, false);
     final pulses = talk.pulses.listen((now) {
@@ -99,7 +101,8 @@ class StrapPulse extends ValueNotifier<int?> {
       _fades = Timer(_lasts, () => value = null);
     }, onDone: () => over.isCompleted ? null : over.complete());
     try {
-      if (_turn == turn) await talk.listenToHeart();
+      if (_turn == turn) await _listenToHeart(talk);
+      if (_turn == turn && own) await talk.hello();
       while (_turn == turn && !over.isCompleted) {
         // The first time, and again whenever the strap has fallen silent by itself.
         if (!told) {
@@ -114,6 +117,16 @@ class StrapPulse extends ValueNotifier<int?> {
     } finally {
       await pulses.cancel();
       if (asked) await _quiet(talk);
+    }
+  }
+
+  /// The way every strap for the heart tells the pulse is only the second place it may come from: a
+  /// 5.0 tells it among everything else it says. One that cannot be listened to there is as good.
+  Future<void> _listenToHeart(StrapTalk talk) async {
+    try {
+      await talk.listenToHeart();
+    } on StrapProblem catch (problem) {
+      debugPrint('The pulse cannot be heard the standard way: $problem');
     }
   }
 

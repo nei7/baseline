@@ -386,6 +386,7 @@ void main() {
       final before = phone.strap.connections;
       unawaited(strap().follow());
       await until(hears);
+      expect(phone.strap.orders, [145, 3], reason: 'on a connection of its own the app is introduced first');
       phone.strap.link!.beat(131);
       await until(() => strap().pulse.value == 131);
       // Off the wrist there is none.
@@ -402,6 +403,16 @@ void main() {
       expect((strap().pulse.value, phone.strap.link!.isOpen), (null, false));
       expect(phone.strap.log.where((line) => line.startsWith('pulse')), ['pulse on', 'pulse off'], reason: 'it costs the strap its battery');
       expect(phone.strap.orders.toSet().difference({for (final order in StrapOrder.values) order.number}), isEmpty);
+    });
+
+    test('a strap that cannot be listened to the way every strap for the heart is tells its pulse all the same', () async {
+      await start();
+      phone.strap.heartless = true;
+      unawaited(strap().follow());
+      await until(hears);
+      phone.strap.link!.beat(77);
+      await until(() => strap().pulse.value == 77);
+      await strap().unfollow();
     });
 
     test('a strap that stops telling the pulse by itself is asked for it again', () async {
@@ -453,6 +464,28 @@ void main() {
       await until(hears);
       await strap().unfollow();
       expect(phone.strap.memory, isEmpty);
+    });
+
+    test('on a connection a visit opened the pulse is heard too, and the app is introduced once', () async {
+      await start();
+      phone.strap.near = false;
+      final before = phone.strap.connections;
+      unawaited(strap().follow());
+      // Out of reach, it is looked for after a longer and longer while: the visit comes in one of them.
+      await until(() => phone.strap.connections >= before + 4);
+      phone.strap
+        ..near = true
+        ..memory = still(second(yesterday, '18:00'), second(yesterday, '19:30'), counter: 1800)
+        ..burst = 10
+        ..log.clear();
+      final visit = strap().afterWorkout();
+      await until(hears);
+      phone.strap.link!.beat(101);
+      await until(() => strap().pulse.value == 101);
+      await visit;
+      expect(phone.strap.memory, isEmpty);
+      expect(phone.strap.log.takeWhile((line) => line != 'close').where((line) => line == 'order 145'), hasLength(1));
+      await strap().unfollow();
     });
 
     test('without a strap nothing is looked for', () async {

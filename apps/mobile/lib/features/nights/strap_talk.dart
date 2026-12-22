@@ -113,15 +113,19 @@ class StrapTalk {
   Future<void> close() => _link.close();
 
   /// The pulse as it is now, about every second, until the connection ends. null while none is found.
-  /// It has to be asked for ([tellPulse]), and may be while the strap gives its history. A 5.0 tells
-  /// it among everything else it says. One that tells it the way every strap for the heart does has
-  /// to be listened to as well ([listenToHeart]). A strap may stop telling it by itself, and has to
-  /// be asked again then.
+  /// It has to be asked for ([tellPulse]) by an app the strap knows ([hello], [greet]), and may be
+  /// while the strap gives its history. A 5.0 tells it among everything else it says. One that
+  /// tells it the way every strap for the heart does has to be listened to as well ([listenToHeart]).
+  /// A strap may stop telling it by itself, and has to be asked again then.
   Stream<int?> get pulses => _pulses.stream;
   Future<void> listenToHeart() => _listen(StrapVoice.heart);
 
   /// Whatever the strap answers is not waited for: that would take the history out of the hands of a visit.
   Future<void> tellPulse({required bool on}) => _order(StrapOrder.pulse, [if (on) 1 else 0]);
+
+  /// Introduces the app and leaves the clock alone, for a connection that is there for the pulse
+  /// only. The answer is not waited for either.
+  Future<void> hello() => _order(StrapOrder.hello, const [1]);
 
   /// The phone does one thing at a time with a connection and refuses a second one, but a visit and
   /// the pulse may share it. So each waits for the one before.
