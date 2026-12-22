@@ -2195,7 +2195,7 @@ export interface components {
         };
         NightDetail: {
             night: components["schemas"]["Night"];
-            /** @description The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. null: the tracker sent none */
+            /** @description The night in stretches of 30 seconds counted from `startedAt`, one letter for each: `a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. null: the tracker sent none */
             stages: string | null;
             /** @description null: nothing measured the pulse in that time */
             heart: components["schemas"]["NightHeart"] | null;
@@ -2278,7 +2278,7 @@ export interface components {
              */
             breathsPerMin: number | null;
             /**
-             * @description The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. Never longer than the night. Left out, the night has none, also when one was sent before
+             * @description The night in stretches of 30 seconds counted from `startedAt`, one letter for each: `a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. Never longer than the night. Left out, the night has none, also when one was sent before
              * @default null
              */
             stages: string | null;

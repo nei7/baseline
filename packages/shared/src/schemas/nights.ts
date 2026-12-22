@@ -96,7 +96,7 @@ const timeline = z
   .max(MAX_STAGES)
   .regex(new RegExp(`^[${Object.values(STAGES).join('').replace('-', '\\-')}]*$`), 'Expected the letters of stages and nothing else')
   .nullable()
-const TIMELINE = `The night in stretches of ${STAGE_SEC} seconds counted from \`startedAt\`, one letter for each:\`${STAGES.awake}\` awake, \`${STAGES.light}\` light sleep, \`${STAGES.deep}\` deep sleep, \`${STAGES.rem}\` REM, \`${STAGES.asleep}\` asleep with the stage not told apart, \`${STAGES.missing}\` nothing recorded`
+const TIMELINE = `The night in stretches of ${STAGE_SEC} seconds counted from \`startedAt\`, one letter for each: \`${STAGES.awake}\` awake, \`${STAGES.light}\` light sleep, \`${STAGES.deep}\` deep sleep, \`${STAGES.rem}\` REM, \`${STAGES.asleep}\` asleep with the stage not told apart, \`${STAGES.missing}\` nothing recorded`
 
 const DAY_MS = 86_400_000
 

@@ -3389,7 +3389,7 @@
             "minLength": 1,
             "maxLength": 2880,
             "pattern": "^[aldrs\\-]*$",
-            "description": "The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. null: the tracker sent none"
+            "description": "The night in stretches of 30 seconds counted from `startedAt`, one letter for each: `a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. null: the tracker sent none"
           },
           "heart": {
             "anyOf": [
@@ -3628,7 +3628,7 @@
             "maxLength": 2880,
             "pattern": "^[aldrs\\-]*$",
             "default": null,
-            "description": "The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. Never longer than the night. Left out, the night has none, also when one was sent before"
+            "description": "The night in stretches of 30 seconds counted from `startedAt`, one letter for each: `a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. Never longer than the night. Left out, the night has none, also when one was sent before"
           }
         },
         "required": [
