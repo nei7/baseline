@@ -44,5 +44,11 @@ export const confirmed = (page: Page, method: 'PUT' | 'DELETE', path: string, bo
     && response.url().includes(path)
     && (response.request().postData() ?? '').includes(body))
 
+/** The hour the person's day begins, as the first day leaves it: before it, it is still yesterday. */
+const DAY_STARTS = 3
+
+/** A day of the person in Warsaw, some days from now. */
+export const personDay = (from = 0) => new Date(Date.now() - DAY_STARTS * 3_600_000 + from * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
+
 export { expect }
 export type { Locator, Page } from '@playwright/test'

@@ -5,12 +5,12 @@
  * connection, and a hard day that leaves only the light tasks. Runs after nutrition.spec.ts, as
  * the account first-day.spec.ts set up.
  */
-import { type Page, confirmed, expect, test } from './fixtures'
+import { type Page, confirmed, expect, personDay, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
 // The days of this story are counted from today, as the person sees it in Warsaw.
-const TODAY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())
+const TODAY = personDay()
 const at = (date: string) => new Date(`${date}T12:00:00Z`)
 const plusDays = (days: number) => new Date(at(TODAY).getTime() + days * 86_400_000).toISOString().slice(0, 10)
 const TOMORROW = plusDays(1)
