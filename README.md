@@ -228,7 +228,7 @@ Dalej nic nie trzeba robić. Baseline odwiedza opaskę po otwarciu aplikacji, ni
 Co z tego wynika:
 
 - **Dane dostaje albo Baseline, albo aplikacja WHOOP.** Opaska oddaje każdy zapis raz i potem go zapomina. Tego, co pobierze Baseline, nie będzie w aplikacji WHOOP, a nocy, które ona pobrała wcześniej, nie będzie tutaj. Nieodebrane dane opaska trzyma około 14 dni ([według NOOP](https://github.com/ryanbr/noop#what-to-expect-when-you-start)).
-- **Noc to sen z fazami, tętno spoczynkowe i HRV.** Oddechów nie ma, tak samo regeneracji, obciążenia i drzemek.
+- **Noc to sen z fazami i ich przebiegiem co pół minuty, tętno spoczynkowe i HRV.** Oddechów nie ma, tak samo regeneracji i drzemek. Obciążenie dnia serwer liczy z tętna: niżej, w „Tętno i kroki”.
 - **Sen i fazy są oszacowaniem.** Początek i koniec nocy Baseline poznaje po tym, że nadgarstek długo się nie obraca: tak szukają jej van Hees i inni ([2018](https://doi.org/10.1038/s41598-018-31266-z)). Co działo się w środku, szacuje z tętna i ruchu mała sieć neuronowa, wytrenowana dla tej aplikacji na nocach z otwartych badań. Działa na samym telefonie. U 69 zdrowych osób, których nie znała, zgadzała się z pomiarem snu przez 76–83% czasu, zależnie od badania. Ludzie, którzy zawodowo opisują takie pomiary, zgadzają się ze sobą w około 88%. Najmniej pewny jest sen głęboki. Jak powstała i na ile się myli: [research/sleep-stages](research/sleep-stages/README.md). Na tej opasce nikt tego nie sprawdził.
 - **Baseline nie zgaduje, kiedy sen się zaczął lub skończył.** Zdarza się, że opaska przez kilka godzin nic nie zapisuje, na przykład zdjęta albo ładowana. Jeśli taka przerwa wypada w śnie albo tuż obok, tej nocy nie ma. Na telefonie widać wtedy, których godzin brakuje, a gdy opaska to zanotowała, także dlaczego. Godziny snu można wpisać w check-inie. Przerwa krótsza niż godzina w środku snu nie przeszkadza.
 - **Bez tętna nie ma faz.** Gdy było znane przez mniej niż 60% nocy, zostaje sama długość snu: czas, w którym nadgarstek długo się nie obraca ([van Hees i inni 2015](https://doi.org/10.1371/journal.pone.0142533)). Leżenie bez ruchu liczy się wtedy jak sen.
@@ -237,7 +237,7 @@ Co z tego wynika:
 
 **Oprogramowanie 50.43.** Nowe wersje mogą nie oddawać historii innym aplikacjom, a bez niej nie ma nocy. Tak opisują to użytkownicy wersji 50.43.1.0 i 50.43.2.0 (stan z 18 grudnia 2026). Na 50.43.1.0 dane wróciły, gdy oficjalna aplikacja wgrała do opaski żeton podpisany przez WHOOP, ważny około 45 dni. Co dzieje się potem i bez abonamentu, nie jest potwierdzone. Takiego żetonu nie zrobi nikt poza WHOOP, więc NOOP i Edge mają to samo ograniczenie. Oficjalna aplikacja sama aktualizuje opaskę, dlatego na starszej wersji lepiej jej nie uruchamiać. Gdy opaska nie oddaje danych, Baseline mówi to wprost i podaje jej wersję. Szczegóły: [opis w Edge](https://github.com/OpenStrap/edge#whoop-firmware-compatibility), [zgłoszenie w NOOP](https://github.com/ryanbr/noop/issues/2890).
 
-WHOOP nie opisuje, jak rozmawiać z opaską. Ustaliły to osoby, które czytają własne: projekty [NOOP](https://github.com/ryanbr/noop), [goose](https://github.com/b-nnett/goose), [my-whoop](https://github.com/johnmiddleton12/my-whoop) i [OpenStrap](https://github.com/OpenStrap/protocol). Baseline korzysta z ich ustaleń i ma własny kod. Nie jest związany z firmą WHOOP.
+WHOOP nie opisuje, jak rozmawiać z opaską. Ustaliły to osoby, które czytają własne: projekty [NOOP](https://github.com/ryanbr/noop), [goose](https://github.com/b-nnett/goose), [my-whoop](https://github.com/johnmiddleton12/my-whoop), [OpenStrap](https://github.com/OpenStrap/protocol), [mx-whoop](https://github.com/lagodinm/mx-whoop) i [whoop5-protocol](https://github.com/Rudra5417/whoop5-protocol). Baseline korzysta z ich ustaleń i ma własny kod. Nie jest związany z firmą WHOOP.
 
 Połączenie sprawdzono na emulatorze z Androidem 16 i z wirtualną opaską, która mówi protokołem spisanym z tych projektów: parowanie, pobranie 20 godzin zapisu, pobieranie przy zamkniętej aplikacji, wyjście z niej w trakcie, gubione dane, opaska poza zasięgiem i opaska, która nie oddaje historii. Prawdziwa WHOOP 5.0 z oprogramowaniem 50.40.1.0 łączy się i oddaje zapis razem z licznikiem kroków. Dokładności nocy i kroków na niej nie sprawdzono, tak samo notatek o zdjęciu i ładowaniu.
 
@@ -315,8 +315,15 @@ Gdy mierzy kilka urządzeń:
 Co warto wiedzieć:
 
 - **Kroki z WHOOP są szacunkiem.** Czytamy licznik z pamięci opaski, a co znaczy to pole, ustalili autorzy projektów wymienionych wyżej. Badania jego dokładności nie znaleźliśmy i na prawdziwej opasce nikt go jeszcze nie porównał z policzonymi krokami.
-- **Tętno na żywo** widać na ekranie trwającego treningu, gdy jest otwarty. Tego, czy prawdziwa opaska podaje je w ruchu, jeszcze nie sprawdzono. Wykres po treningu powstaje z pamięci opaski, więc wyjście z aplikacji niczego nie gubi. Gdy opaski nie ma w pobliżu, wykres pojawi się po następnym połączeniu.
+- **Tętno na żywo** widać na ekranie trwającego treningu, gdy jest otwarty. Opaska 5.0 nie podaje go zwykłą usługą Bluetooth dla pulsometrów, tylko po osobnym poleceniu, we własnym zapisie. Aplikacja czyta ten zapis od wersji następnej po 0.2.0. Na prawdziwej opasce jeszcze tego nie sprawdzono: `nix develop .#mobile -c pnpm mobile:strap-check` buduje aplikację, która pokazuje, co opaska odpowiada. Wykres po treningu powstaje z pamięci opaski, więc wyjście z aplikacji niczego nie gubi. Gdy opaski nie ma w pobliżu, wykres pojawi się po następnym połączeniu.
 - **Pobudzenie ciała** to chwile bez ruchu, w których tętno było wyższe, a HRV niższe niż zwykle u tej samej osoby. Nie jest to wynik stresu: to samo robi radość, kawa, upał i infekcja. Obok jest stres wpisany w check-inie. Pokazuje się po 10 dniach danych z 4 tygodni i tylko z opaski WHOOP, bo Health Connect nie mówi, kiedy ciało było w bezruchu.
+- **Obciążenie** to jedna liczba dnia albo treningu, liczona z samego tętna. Rośnie z czasem i z tym, jak blisko najwyższego było tętno. Obok są minuty w czterech strefach wysiłku. Nie ma jednostki, górnej granicy ani celu i nie jest oceną: stoi tylko obok tego, co zwykłe u tej samej osoby.
+  - Wysiłek to część drogi od tętna spoczynkowego do najwyższego. Spoczynkowe to mediana z nocy z ostatnich 4 tygodni (potrzebne są 3 noce z tętnem). Najwyższe wpisuje się w profilu, a bez niego wychodzi z wieku: 211 − 0,64 × wiek ([Nes i inni 2013](https://doi.org/10.1111/j.1600-0838.2012.01445.x), błąd standardowy około 11 uderzeń).
+  - Strefy są takie jak w stanowisku ACSM ([Garber i inni 2011](https://doi.org/10.1249/MSS.0b013e318213fefb)): lekka od 30% tej drogi, umiarkowana od 40%, intensywna od 60%, bliska maksimum od 90%.
+  - Minuta waży tyle, ile u Banistera, Mortona i Fitz-Clarke'a ([1992](https://doi.org/10.2114/ahs1983.11.345)): wysiłek × e^(1,92 × wysiłek) u mężczyzn i e^(1,67 × wysiłek) u kobiet. Bez płci w profilu liczymy jak dla mężczyzn. Ten wzór powstał dla jednego treningu. Liczenie nim całego dnia i dopiero od 40% to nasz wybór, którego nikt nie badał.
+  - W treningu liczy się jego tętno co 5 sekund, poza nim średnia z 5 minut, w której krótki zryw ginie.
+  - Dzień jest pełny, gdy poza nocą zmierzono co najmniej 10 godzin, jak zaleca sieć INTERLIVE ([Schumann i inni 2025](https://doi.org/10.1007/s40279-024-02159-1)). Krótszy dostaje swoją liczbę bez przeliczania w górę i nie wchodzi do zwykłego zakresu, który pojawia się po 10 pełnych dniach z 4 tygodni.
+  - Liczy tylko serwer, przy odczycie. Niczego z tego nie zapisuje.
 - Kroki z Health Connect telefon czyta z 30 dni, a tętno za pierwszym razem z 30, potem z ostatnich 3.
 - Opaska zaczyna dawać kroki i tętno dnia od wersji aplikacji, która je czyta. Wcześniejszych nie da się odzyskać.
 - Najpierw zaktualizuj serwer, potem aplikację. Starszy serwer nie zna tych danych.
@@ -358,10 +365,11 @@ Odpowiedź mówi, ile nocy się zmieniło: `{"saved":1,"removed":0}`.
 | `restingHr` | nie | tętno spoczynkowe, od 20 do 200 uderzeń na minutę |
 | `hrvMs` | nie | zmienność tętna w czasie snu jako RMSSD (nie SDNN), od 1 do 400 ms |
 | `breathsPerMin` | nie | oddechy na minutę, od 4 do 60 |
+| `stages` | nie | przebieg nocy: napis z jedną literą na każde 30 sekund od `startedAt`. `a` czuwanie, `l` sen lekki, `d` głęboki, `r` REM, `s` sen bez rozróżnienia faz, `-` brak zapisu. Najwyżej 2880 liter i nie dłużej niż noc |
 
 - Urządzenie ma najwyżej jedną noc na dzień. Nowa wersja zastępuje poprzednią, a ta sama wysłana ponownie niczego nie zmienia. Najprościej więc wysyłać za każdym razem ostatnie tygodnie, do 366 nocy naraz.
 - Drzemek nie wysyłaj: drzemka z tą samą datą zastąpiłaby noc.
-- Pominięte tętno, HRV i oddechy nie kasują wysłanych wcześniej. Godziny, sen i fazy zawsze pochodzą z ostatniej wersji.
+- Pominięte tętno, HRV i oddechy nie kasują wysłanych wcześniej. Godziny, sen, fazy i przebieg zawsze pochodzą z ostatniej wersji: noc wysłana bez `stages` nie ma przebiegu, także gdy wcześniej go miała. Przykład: `"stages": "aalllldddd"` opisuje pierwsze 5 minut nocy.
 - Noc, której urządzenie już nie ma, znika po wysłaniu pełnej listy: `"complete": {"from": "2026-12-01", "to": "2026-12-18"}` obok `nights` znaczy, że w tych dniach są tylko noce z listy.
 - Noc trwa najwyżej dobę i nie może być z przyszłości.
 - `401` znaczy, że klucz nie działa. `422` znaczy, że dane są niepoprawne, a `issues` wskazuje pole. W obu wypadkach nic się nie zapisuje.
