@@ -166,7 +166,7 @@ class NightServer {
     },
     'PUT /api/v1/workouts/*': (http.Request request) {
       workoutHearts.add((request.url.pathSegments[3], WorkoutHeartInput.fromJson(jsonDecode(request.body) as Json)));
-      return const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: []).toJson();
+      return const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null).toJson();
     },
     'GET /api/v1/journal': {'items': <Object>[]},
     'GET /api/v1/checkins': {'items': <Object>[]},

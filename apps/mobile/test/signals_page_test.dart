@@ -191,7 +191,8 @@ void main() {
       ).toJson(),
       'GET /api/v1/exercises': const ExerciseList(items: []).toJson(),
       'GET /api/v1/workouts/one': workout(over: over).toJson(),
-      'GET /api/v1/workouts/one/heart': (heart ?? const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: [])).toJson(),
+      'GET /api/v1/workouts/one/heart':
+          (heart ?? const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null)).toJson(),
     };
 
     testWidgets('shows the pulse now, and a dash when it is not heard', (tester) async {
@@ -243,6 +244,8 @@ void main() {
             average: 124,
             highest: 139,
             trackers: const [_strap],
+            load: null,
+            zoneMin: null,
           ),
         ),
       );
