@@ -21,7 +21,7 @@ import 'invites_card.dart';
 import 'profile_form.dart';
 
 /// The version in pubspec.yaml.
-const appVersion = '0.1.0';
+const appVersion = '0.2.0';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});

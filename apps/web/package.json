@@ -1,6 +1,6 @@
 {
   "name": "@baseline/web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Baseline web app: Nuxt as a client-rendered, installable app that talks to the API on its own origin",

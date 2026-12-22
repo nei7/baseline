@@ -9,7 +9,7 @@ describe('health', () => {
   it('answers without a session and reports the database', async () => {
     const response = await app.request('/api/health')
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ status: 'ok', version: '0.1.0', database: 'ok' })
+    expect(await response.json()).toEqual({ status: 'ok', version: '0.2.0', database: 'ok' })
   })
 })
 
