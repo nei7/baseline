@@ -2,11 +2,10 @@
  * What is known of a product from its label and its list of ingredients, put together: what 100 g
  * of it has, also where the label says nothing, and how good it is for health (food-score.ts).
  */
-import { normaliseText } from '@baseline/shared'
+import { type ListedIngredient, normaliseText, readIngredients } from '@baseline/shared'
 import { type Composition, COMPOSITION_KEYS, type Known, knownAs } from './composition'
 import { additivesIn, hasNitrites, processingOf } from './food-processing'
-import { type CountedScore, MIN_KCAL, foodScore } from './food-score'
-import { type Ingredient, readIngredients } from './ingredient-list'
+import { type CountedScore, MIN_KCAL, type Processing, foodScore } from './food-score'
 import { type LabelValues, type Share, sharesOf } from './ingredient-shares'
 import type { FoodGroups } from './ingredient-table'
 
@@ -18,8 +17,8 @@ export interface Described {
 }
 
 export interface Examined {
-  /** Ingredients of factories and additives for looks and taste, as the list has them. */
-  industrial: string[]
+  /** How far it has been processed. */
+  processing: Processing
   /** In 100 g, or in as much as the powder of an instant dish weighs 100 g in. */
   composition: Composition
   /** null for what is not rated: water, drinks without energy, spices. */
@@ -97,7 +96,7 @@ function isSeasoning(shares: Share[], label: LabelValues | null): boolean {
 export function examine({ name, ingredients, per100 }: Described): Examined | null {
   const plain = normaliseText(name)
   const itself = knownAs(plain)
-  let list: Ingredient[] = ingredients === null ? [] : readIngredients(ingredients)
+  let list: ListedIngredient[] = ingredients === null ? [] : readIngredients(ingredients)
   let guess = sharesOf(list)
   const alone = (): Share[] => [{ name: plain, grams: 100, known: itself }]
   if (!guess?.some(({ known }) => known !== null)) {
@@ -112,7 +111,7 @@ export function examine({ name, ingredients, per100 }: Described): Examined | nu
 
   const composition = compositionOf(shares, label)
   const processing = processingOf(list)
-  if (isSeasoning(shares, label) || (per100 && label && per100.kcal < MIN_KCAL)) return { composition, industrial: processing.because, score: null }
+  if (isSeasoning(shares, label) || (per100 && label && per100.kcal < MIN_KCAL)) return { composition, processing, score: null }
 
   const groups: FoodGroups = Object.fromEntries(GROUP_KEYS.map((key) => [key, sumOf(shares, ({ groups: its }) => its[key] ?? 0)]))
   if (label?.sugarsG != null) groups.addedSugar = Math.min(groups.addedSugar ?? 0, label.sugarsG)
@@ -129,12 +128,12 @@ export function examine({ name, ingredients, per100 }: Described): Examined | nu
   const score = foodScore({
     per100: composition,
     groups,
-    processing: processing.group,
+    processing,
     additives: additivesIn(list),
     dairy: milk >= 0.5,
     fried: FRIED.test(plain),
     fermented: FERMENTED.test(plain) ? 1 : isYoghurt ? milk : shareOf(({ groups: { cheese, yoghurt } }) => (cheese ?? 0) + (yoghurt ?? 0) > 0),
     nitrites: shareOf(nitrites ? isMeat : ({ groups: { curedMeat } }) => (curedMeat ?? 0) > 0)
   })
-  return { composition, industrial: processing.because, score }
+  return { composition, processing, score }
 }

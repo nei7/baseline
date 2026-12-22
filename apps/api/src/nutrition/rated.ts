@@ -7,28 +7,17 @@
  * Tried on 2026-12-21 on products of Biedronka that have both: with estimated values in place of
  * the label the score moved by 2 points in the middle, and stayed in its band for 90 in 100.
  */
-import { type FoodScore, type ScoreBasis, type ScoreReason, normaliseText } from '@baseline/shared'
+import { type FoodScore, type OfferUnit, type ScoreBasis, type ScoreReason } from '@baseline/shared'
 import { type Wanted, scoreLike } from './alike'
+import { ofFactories } from './food-processing'
 import { type CountedScore, MIN_KCAL } from './food-score'
-import { isNotRated, plainFood } from './plain-food'
+import { isBySpoon, isNotRated, plainFood } from './plain-food'
 import { listedProducts } from './product-catalog'
 import { examine } from './product-rating'
-
-/** Coffee, tea and stock cubes: 100 g of them as they are sold is nothing anybody eats, and the names alike are of the drink as often as of the leaves. */
-export const BY_THE_SPOON = /(^| )(kaw[ay]|herbat[ay]|herbatk[ai]|yerba|napar|bulion|kostk[ai] rosol\S*)( |$)/
 
 /** Fewer points than this are not worth a word. */
 const WORTH_NAMING = 2
 const MOST_NAMED = 3
-
-/** The words of the list as they are printed: they are looked for without Polish signs. */
-function asPrinted(names: string[], list: string): string[] {
-  const plain = normaliseText(list)
-  return names.map((name) => {
-    const at = plain.length === list.length ? plain.indexOf(name) : -1
-    return (at < 0 ? name : list.slice(at, at + name.length)).toLowerCase()
-  })
-}
 
 function shown({ value, points }: CountedScore, industrial: string[], basis: ScoreBasis): FoodScore {
   const named = (sign: 1 | -1): ScoreReason[] =>
@@ -56,14 +45,17 @@ function scoreOfListed({ barcode, ...product }: Omit<Wanted, 'category'> & { bar
 export interface ToRate extends Wanted {
   /** Nobody has written the values down: they come from products like it. */
   estimated: boolean
+  /** How much of it there is, where that is known: ham in a small pack is not meat to be cooked. */
+  amount?: number | null
+  unit?: OfferUnit | null
 }
 
 /** null for what is not rated: water, coffee, tea, spices, food for babies. And where too little is known. */
 export function scoreOf({ estimated, ...product }: ToRate): FoodScore | null {
-  if (isNotRated(product)) return null
+  if (isNotRated(product) || isBySpoon(product)) return null
   if (product.ingredients !== null) {
     const examined = examine(product)
-    if (examined) return examined.score && shown(examined.score, asPrinted(examined.industrial, product.ingredients), estimated || product.per100 === null ? 'estimated' : 'counted')
+    if (examined) return examined.score && shown(examined.score, examined.processing === 4 ? ofFactories(product.ingredients) : [], estimated || product.per100 === null ? 'estimated' : 'counted')
   } else {
     const plain = plainFood(product)
     if (plain) {
@@ -71,7 +63,7 @@ export function scoreOf({ estimated, ...product }: ToRate): FoodScore | null {
       return score ? shown(score, [], 'counted') : null
     }
   }
-  if ((product.per100 && product.per100.kcal < MIN_KCAL) || BY_THE_SPOON.test(normaliseText(product.name)) || (product.category === 'spices' && product.ingredients === null)) return null
+  if ((product.per100 && product.per100.kcal < MIN_KCAL) || (product.category === 'spices' && product.ingredients === null)) return null
   const value = scoreLike(product, estimated, scoreOfListed)
   return value === null ? null : { value, raises: [], lowers: [], industrial: [], basis: 'alike' }
 }

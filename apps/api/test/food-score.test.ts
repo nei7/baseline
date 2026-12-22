@@ -1,17 +1,16 @@
 /** What a product is made of, what 100 g of it has, and how good it is for health: from the words on its page. */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BAND_FROM, SCORE_BANDS, SCORE_REASONS, scoreBand } from '@baseline/shared'
+import { BAND_FROM, type ListedIngredient, SCORE_BANDS, SCORE_REASONS, readIngredients, scoreBand } from '@baseline/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { COMPOSITION_KEYS, type IngredientCatalog, knownAs } from '../src/nutrition/composition'
-import { additivesIn, hasNitrites, processingOf } from '../src/nutrition/food-processing'
+import { additivesIn, hasNitrites, ofFactories, processingOf } from '../src/nutrition/food-processing'
 import { type ScoredFood, foodScore } from '../src/nutrition/food-score'
-import { type Ingredient, readIngredients } from '../src/nutrition/ingredient-list'
 import { type LabelValues, asOnLabel, sharesOf } from '../src/nutrition/ingredient-shares'
 import { INGREDIENTS } from '../src/nutrition/ingredient-table'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { examine } from '../src/nutrition/product-rating'
-import { plainFood } from '../src/nutrition/plain-food'
+import { canHave, plainFood } from '../src/nutrition/plain-food'
 import { scoreOf } from '../src/nutrition/rated'
 import { ingredientsIn, textOf, valuesIn } from '../src/products/labels'
 import { PRODUCTS } from './setup/products'
@@ -51,7 +50,7 @@ describe('the words on a page', () => {
 })
 
 describe('a list of ingredients', () => {
-  const names = (list: Ingredient[]): string[] => list.map(({ name, percent, parts }) => `${name}${percent === null ? '' : ` ${percent}`}${parts.length > 0 ? ` (${names(parts).join(', ')})` : ''}`)
+  const names = (list: ListedIngredient[]): string[] => list.map(({ name, percent, parts }) => `${name}${percent === null ? '' : ` ${percent}`}${parts.length > 0 ? ` (${names(parts).join(', ')})` : ''}`)
   const read = (text: string) => names(readIngredients(text))
 
   it('is read with its percentages, its compounds, and what an additive is', () => {
@@ -121,7 +120,7 @@ describe('the table of ingredients', () => {
 })
 
 describe('how far a food has been processed', () => {
-  const group = (text: string) => processingOf(readIngredients(text)).group
+  const group = (text: string) => processingOf(readIngredients(text))
 
   it('is one of the four groups of NOVA', () => {
     expect(group('jabłka')).toBe(1)
@@ -131,9 +130,15 @@ describe('how far a food has been processed', () => {
     expect(group('mąka pszenna, woda, syrop glukozowo-fruktozowy, aromat')).toBe(4)
   })
 
-  it('names what puts it in the last one, and pectin does not', () => {
-    expect(processingOf(readIngredients('truskawki, cukier, substancja żelująca: pektyny')).group).toBe(3)
-    expect(processingOf(readIngredients('mleko, białka mleka, emulgator: E471, barwnik: karmel, sól')).because).toEqual(['bialka mleka', 'emulgator', 'e471', 'barwnik'])
+  it('names every substance that puts it in the last one, and pectin does not', () => {
+    expect(group('truskawki, cukier, substancja żelująca: pektyny')).toBe(3)
+    expect(ofFactories('mleko, białka mleka, emulgator: E471, barwniki: karmel, kurkumina, substancja zagęszczająca: pektyny, sól')).toEqual(['białka mleka', 'e471', 'karmel', 'kurkumina'])
+    expect(ofFactories('mąka pszenna, emulgatory, aromat (mleko), sole emulgujące: cytryniany sodu, kwas cytrynowy')).toEqual(['emulgatory', 'aromat', 'cytryniany sodu'])
+  })
+
+  it('does not take a vitamin or a mineral for the colour with its number', () => {
+    expect(ofFactories('mąka pszenna, węglan wapnia, witaminy (ryboflawina, niacyna), aromat')).toEqual(['aromat'])
+    expect(ofFactories('woda, cukier, barwnik: ryboflawina')).toEqual(['ryboflawina'])
   })
 
   it('counts the additives the score takes points for, each kind once, and sees nitrites', () => {
@@ -207,11 +212,28 @@ describe('a food that needs no list', () => {
 
   it('is not one that has more in it than its name says', () => {
     for (const [name, category] of [['Kurczak w panierce', 'poultry'], ['Szynka wieprzowa pieczona', 'pork'], ['Pomidory 400/240 g', 'vegetables'], ['Makaron carbonara', 'meals'], ['Jajko Kinder', 'sweets'], ['Mleko czekoladowe', 'dairy_eggs'], ['Woda o smaku cytrynowym', 'beverages'], ['Papryka słodka mielona', 'spices']] as const) expect(plain(name, category), name).toBeNull()
+    // Of salmon, and with salmon.
+    expect(plain('Filet z łososia', 'fish')).not.toBeNull()
+    for (const [name, category] of [['Pierogi z łososiem', 'fish'], ['Pierogi, łosoś i szpinak', 'fish'], ['Ryż z kurczakiem', 'poultry'], ['Pierś z kurczaka z szynką', 'poultry']] as const) expect(plain(name, category), name).toBeNull()
   })
 
   it('is not ham or fish that comes cured, smoked or fried without the name saying so', () => {
     for (const [name, category] of [['Szynka wykwintna', 'pork'], ['Polędwica sopocka', 'pork'], ['Polędwica surowa wędzona', 'pork'], ['Boczek wędzony', 'pork'], ['Filety śledziowe', 'fish'], ['Frytki karbowane', 'vegetables'], ['Karkówka prosto do piekarnika', 'pork']] as const) expect(plain(name, category), name).toBeNull()
     for (const [name, category] of [['Szynka wieprzowa bez kości', 'pork'], ['Polędwica wołowa', 'beef']] as const) expect(plain(name, category), name).not.toBeNull()
+    // So little of it is slices for bread.
+    const ham = (amount: number) => plainFood({ name: 'Szynka wieprzowa', category: 'pork', ingredients: null, amount, unit: 'g' })
+    expect([ham(150), ham(1000)?.fresh]).toEqual([null, true])
+  })
+
+  it('cannot have nothing in it, nor when dry what it has once cooked', () => {
+    const has = (kcal: number, carbsG: number) => ({ kcal, proteinG: 0, fatG: 0, carbsG })
+    const can = (name: string, category: string, kcal: number, carbsG = kcal / 4) => canHave(has(kcal, carbsG), { name, category })
+    expect([can('Pinsa z szynką', 'baked', 0), can('Cola zero', 'beverages', 0), can('Sól morska', 'spices', 0), can('Kawa mielona', 'beverages', 0), can('Erytrytol', 'sweets', 0, 99)]).toEqual([false, true, true, false, true])
+    // Only the energy is missing.
+    expect([can('Cola', 'beverages', 0, 10.6), can('Śmietanka do kawy', 'dairy_eggs', 0, 4.5)]).toEqual([false, false])
+    expect([can('Makaron penne', 'grains', 156), can('Makaron penne', 'grains', 350), can('Kasza gryczana prażona', 'grains', 104), can('Płatki owsiane', 'grains', 60)]).toEqual([false, true, false, false])
+    expect([can('Makaron konjac', 'grains', 6), can('Ryż basmati gotowy w 2 minuty', 'grains', 150), can('Kaszanka', 'sausages', 175), can('Makaron z sosem', 'meals', 120)]).toEqual([true, true, true, true])
+    expect(plain('Kasza gryczana prażona', 'grains')![0]).toBeGreaterThan(330)
   })
 
   it('may have a list that says no more than the name', () => {
@@ -230,6 +252,11 @@ describe('the score a screen shows', () => {
     expect(score.lowers).toContain('sugar')
     expect(score.lowers.length).toBeLessThanOrEqual(3)
     expect(score.industrial).toEqual(['syrop glukozowo-fruktozowy', 'aromaty'])
+  })
+
+  it('names a substance and not what it is there for, with the marks it is printed with', () => {
+    const score = scoreOf({ ...wanted, name: 'Chipsy', ingredients: "ziemniaki, olej słonecznikowy, sól, wzmacniacze smaku: glutaminian monosodowy, 5'-rybonukleotydy disodowe; barwnik: ekstrakt z papryki, emulgator (E471)", per100: label(530, 6, 32, 53, { sugarsG: 2, satFatG: 3, saltG: 1.5 }) })!
+    expect(score.industrial).toEqual(['glutaminian monosodowy', "5'-rybonukleotydy disodowe", 'ekstrakt z papryki', 'e471'])
   })
 
   it('says when the values were an estimate, or there were none', () => {

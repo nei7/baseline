@@ -4,9 +4,9 @@
  * fourth (Monteiro and others 2019, doi:10.1017/S1368980018003762; the additives and substances
  * are named in the report of FAO, ca5644en).
  */
+import { type ListedIngredient, type Substance, everyIngredient, normaliseText, substancesOf } from '@baseline/shared'
 import { knownAs } from './composition'
 import type { Processing } from './food-score'
-import { type Ingredient, everyIngredient } from './ingredient-list'
 
 /** By what the law calls them. Pectin is left out: every shop sells it for jam at home. */
 const COSMETIC = /(^| )(aromat|barwnik|emulgator|wzmacniacz\S* smak|substanc\S* (slodz|zageszcz|zelu|glazur|pianotw|przeciwpian|wypeln|wiaz)|srod\S* (slodz|zageszcz|zelu)|zageszcz(acz|aj)|zagestn|slodzik|sol\S* emulg)/
@@ -25,22 +25,43 @@ const numbersIn = (name: string) => [...name.matchAll(NUMBER)].map(([, number]) 
 /** Milk, water and cultures need no salt or sugar to be more than they were: cheese, bread and ham are made foods. */
 const isMade = (name: string) => knownAs(name)?.whole === true
 
-export interface HowProcessed {
-  group: Processing
-  /** What puts it in the fourth group, as the list has it. */
-  because: string[]
+const isOfFactories = (name: string) => BY_NAME.test(name) || numbersIn(name).some(isCosmetic) || knownAs(name)?.industrial === true
+
+export function processingOf(list: ListedIngredient[]): Processing {
+  const all = everyIngredient(list)
+  const pectinOnly = ({ name, parts }: ListedIngredient) => /pektyn/.test(name) || (parts.length > 0 && parts.every((part) => /pektyn/.test(part.name)))
+  if (all.some((item) => (item.additive && COSMETIC.test(item.name) && !pectinOnly(item)) || isOfFactories(item.name))) return 4
+  const things = all.filter(({ additive, name }) => !additive && !/^(wod[ay]|zalewa)\b/.test(name)).map(({ name }) => ({ name, known: knownAs(name) }))
+  if (things.length > 0 && things.every(({ known }) => known?.culinary)) return 2
+  if (things.some(({ name, known }) => known?.culinary || isMade(name))) return 3
+  return 1
 }
 
-export function processingOf(list: Ingredient[]): HowProcessed {
-  const all = everyIngredient(list)
-  const pectinOnly = ({ name, parts }: Ingredient) => /pektyn/.test(name) || (parts.length > 0 && parts.every((part) => /pektyn/.test(part.name)))
-  const ultra = all.filter((item) =>
-    (item.additive && COSMETIC.test(item.name) && !pectinOnly(item)) || BY_NAME.test(item.name) || numbersIn(item.name).some(isCosmetic) || knownAs(item.name)?.industrial === true)
-  if (ultra.length > 0) return { group: 4, because: [...new Set(ultra.map(({ name }) => name))] }
-  const things = all.filter(({ additive, name }) => !additive && !/^(wod[ay]|zalewa)\b/.test(name)).map(({ name }) => ({ name, known: knownAs(name) }))
-  if (things.length > 0 && things.every(({ known }) => known?.culinary)) return { group: 2, because: [] }
-  if (things.some(({ name, known }) => known?.culinary || isMade(name))) return { group: 3, because: [] }
-  return { group: 1, because: [] }
+/** Citric acid and pectin, which every shop sells for cooking. */
+const FOR_KITCHENS = /^E (330|440)\b/
+
+const isFood = (name: string) => {
+  const known = knownAs(name)
+  return known?.culinary === true || known?.whole === true
+}
+
+/** Added vitamins and minerals share their numbers with colours: riboflavin, chalk. */
+const isCosmeticNumber = ({ additive, kind }: Substance) => additive !== null && kind !== 'vitamin' && kind !== 'mineral' && isCosmetic(Number(/\d+/.exec(additive.number)?.[0]))
+
+/**
+ * What puts a food in the fourth group, in the words of the label. It is read as a person reads it,
+ * for one word is often said of several: "barwniki: karoteny, kurkumina" are two colours.
+ */
+export function ofFactories(list: string): string[] {
+  const every = (items: Substance[]): Substance[] => items.flatMap((item) => [item, ...every(item.parts)])
+  const named = every(substancesOf(list).items).filter((item) => {
+    const name = normaliseText(item.name)
+    if (item.additive && FOR_KITCHENS.test(item.additive.number)) return false
+    // Salt or chocolate that a list without order puts behind a role is still food.
+    if (item.role !== null && COSMETIC.test(normaliseText(item.role))) return item.additive !== null || !isFood(name)
+    return isOfFactories(name) || COSMETIC.exec(name)?.index === 0 || (item.kind === 'aroma' && COSMETIC.test(name)) || (isCosmeticNumber(item) && !isFood(name))
+  })
+  return [...new Set(named.map(({ name }) => name.toLocaleLowerCase('pl-PL')))]
 }
 
 /** The five kinds of additives Food Compass takes a point for, each once. */
@@ -51,9 +72,9 @@ const COUNTED = [
   /syrop (glukozowo[- ]*fruktoz|fruktozowo|fruktozow)|izogluk/,
   /glutaminian|\be ?62\d/
 ]
-export const additivesIn = (list: Ingredient[]): number => {
+export const additivesIn = (list: ListedIngredient[]): number => {
   const names = everyIngredient(list).map(({ name }) => name)
   return COUNTED.filter((kind) => names.some((name) => kind.test(name))).length
 }
 
-export const hasNitrites = (list: Ingredient[]): boolean => everyIngredient(list).some(({ name }) => /azot(yn|an)/.test(name) || numbersIn(name).some((number) => number >= 249 && number <= 252))
+export const hasNitrites = (list: ListedIngredient[]): boolean => everyIngredient(list).some(({ name }) => /azot(yn|an)/.test(name) || numbersIn(name).some((number) => number >= 249 && number <= 252))
