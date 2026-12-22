@@ -14,6 +14,8 @@ export const userProfiles = pgTable('user_profiles', {
   sex: text(),
   birthDate: date({ mode: 'string' }),
   heightCm: real(),
+  /** The highest pulse the person knows of themselves, in beats a minute. null: worked out from their age. */
+  maxHeartRate: smallint(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 })

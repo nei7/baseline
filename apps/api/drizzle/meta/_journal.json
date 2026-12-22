@@ -169,6 +169,13 @@
       "when": 1797799979091,
       "tag": "0023_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797950310059,
+      "tag": "0024_night_stages_and_max_heart_rate",
+      "breakpoints": true
     }
   ]
 }

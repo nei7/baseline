@@ -51,6 +51,8 @@ export const nights = pgTable(
     /** RMSSD in milliseconds. */
     hrvMs: doublePrecision(),
     breathsPerMin: doublePrecision(),
+    /** What every half a minute of the night was, one letter for each from `startedAt`. null: nobody told. */
+    stages: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
   },
