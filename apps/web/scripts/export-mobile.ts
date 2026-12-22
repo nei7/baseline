@@ -94,11 +94,11 @@ const instant = (date: string): string => `${date}T${clock()}:00.000Z`
 // ---- questions --------------------------------------------------------------------------------
 
 /** The exercises of every question about training. They are written down once, under their own name. */
-const exercise = (name: string, namePl: string | null, over: Partial<Exercise> = {}): Exercise => ({ id: id(), sourceKey: null, name, namePl, category: 'strength', equipment: 'barbell', mechanic: 'compound', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: ['triceps'], custom: false, archived: false, ...over } as Exercise)
+const exercise = (name: string, namePl: string | null, over: Partial<Exercise> = {}): Exercise => ({ id: id(), sourceKey: null, name, namePl, category: 'strength', equipment: 'barbell', mechanic: 'compound', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: ['triceps'], steps: [], filmUrl: null, pictureId: null, custom: false, archived: false, ...over } as Exercise)
 const exercises = [
   exercise('Barbell Bench Press - Medium Grip', 'Wyciskanie sztangi na ławce płaskiej'), exercise('Dumbbell Bench Press', 'Wyciskanie hantli na ławce płaskiej', { equipment: 'dumbbell' }), exercise('Wide-Grip Lat Pulldown', 'Ściąganie drążka wyciągu szeroko', { equipment: 'cable', primaryMuscles: ['lats'] }),
   exercise('Pullups', 'Podciąganie na drążku', { equipment: 'bodyweight', tracking: 'bodyweight_reps', primaryMuscles: ['lats'] }), exercise('Plank', 'Deska', { equipment: 'bodyweight', tracking: 'duration', primaryMuscles: ['abdominals'] }), exercise('Ab Roller', null, { primaryMuscles: ['abdominals'] }),
-  exercise('Ab Crunch Machine', null, { equipment: 'machine', primaryMuscles: ['abdominals'] }), exercise('Moja ławka', null, { custom: true }), exercise('Stare ćwiczenie', null, { custom: true, archived: true }), exercise('Barbell Squat', 'Przysiad ze sztangą', { primaryMuscles: ['quadriceps'] }), exercise('3/4 Sit-Up', null, { primaryMuscles: ['abdominals'] }), exercise('Łydki (stojąc), maszyna', null, { primaryMuscles: ['calves'] })
+  exercise('Ab Crunch Machine', null, { equipment: 'machine', primaryMuscles: ['abdominals'] }), exercise('Moja ławka', null, { custom: true, steps: ['Ustaw siedzisko.', 'Złap uchwyty.'], filmUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=95s', pictureId: 'photo' }), exercise('Stare ćwiczenie', null, { custom: true, archived: true }), exercise('Barbell Squat', 'Przysiad ze sztangą', { primaryMuscles: ['quadriceps'] }), exercise('3/4 Sit-Up', null, { primaryMuscles: ['abdominals'] }), exercise('Łydki (stojąc), maszyna', null, { primaryMuscles: ['calves'] })
 ]
 
 const cases: Record<string, { args: unknown[], result: unknown }[]> = {}
@@ -145,6 +145,13 @@ for (const minutes of [0, 5, 45, 60, 75, 90, 120, 1440]) ask('formatMinutes', fo
 for (const seconds of [0, 5, 59.6, 60, 65, 600, 3599, 3600, 3725, -4]) ask('formatClock', training.formatClock, seconds)
 for (const [primaryMuscles, secondaryMuscles] of [[['chest'], ['shoulders', 'triceps']], [['abdominals'], []], [['quadriceps', 'glutes'], ['glutes', 'calves']], [[], ['neck']]] as [shared.Muscle[], shared.Muscle[]][]) ask('musclesAtWork', shared.musclesAtWork, exercise('x', null, { primaryMuscles, secondaryMuscles }))
 for (const name of ['Plank', 'Clean & Jerk', '3/4 Sit-Up', 'Child\'s Pose (łydki)!']) ask('exerciseFilmSearch', shared.exerciseFilmSearch, name)
+for (const text of [
+  'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'http://youtube.com/watch?v=dQw4w9WgXcQ', '  youtu.be/dQw4w9WgXcQ?si=abc123 ', 'HTTPS://YouTu.be/dQw4w9WgXcQ', 'https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ&list=PL1', 'https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share', 'https://www.youtube.com/embed/dQw4w9WgXcQ?start=95',
+  'https://youtube.com/live/dQw4w9WgXcQ/', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', 'https://music.youtube.com/watch?v=dQw4w9WgXcQ&v=another', 'https://www.youtube.com/watch?v=a-b_c%2Dd_e-f', 'https://youtu.be/dQw4w9WgXcQ?t=95', 'https://youtu.be/dQw4w9WgXcQ?t=0', 'https://youtu.be/dQw4w9WgXcQ?t=&start=95', 'https://youtu.be/dQw4w9WgXcQ?t#t=95',
+  'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m35s', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1h2m3s', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=soon', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=95s', 'https://youtu.be/dQw4w9WgXcQ?q=100%&w=%ff&t=5', 'https://youtube.com:443/watch?v=dQw4w9WgXcQ',
+  '', ' ', 'https://', 'przysiad', 'przysiad ze sztangą', 'https://vimeo.com/76979871', 'https://www.youtube.com/', 'https://www.youtube.com/@kanal', 'https://www.youtube.com/results?search_query=przysiad', 'https://youtube.com.example.org/watch?v=dQw4w9WgXcQ', 'https://example.org/?u=https://youtu.be/dQw4w9WgXcQ', 'javascript:alert(1)', 'https://www.youtube.com/watch', 'https://www.youtube.com/watch?v=short',
+  'https://www.youtube.com/watch?v=dQw4w9WgXcQ1', 'https://www.youtube.com/watch?V=dQw4w9WgXcQ', 'https://youtu.be/', 'https://youtu.be/dQw4w9WgXcQ i dalej', 'Zobacz https://youtu.be/dQw4w9WgXcQ', 'ftp://youtu.be/dQw4w9WgXcQ'
+]) ask('youtubeLink', shared.youtubeLink, text)
 times(12, () => ask('timeRange', timeRange, { time: orNull(0.2, clock), durationMin: orNull(0.3, () => int(5, 900)) }))
 times(12, () => ask('endTime', shared.endTime, clock(), int(5, 1440)))
 
@@ -505,7 +512,7 @@ cases.constants = [{
   args: [],
   result: {
     PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
-    DEFAULT_TARGET_RIR: shared.DEFAULT_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
+    DEFAULT_TARGET_RIR: shared.DEFAULT_TARGET_RIR, MAX_EXERCISE_STEPS: shared.MAX_EXERCISE_STEPS, MAX_PICTURE_LENGTH: shared.MAX_PICTURE_LENGTH, PICTURE_EDGE: shared.PICTURE_EDGE, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
     SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
     LOAD_DAYS, WHOLE_DAY_MIN: shared.WHOLE_DAY_MIN, RESTING_MIN_NIGHTS: shared.RESTING_MIN_NIGHTS, RECENT_MIN_DAYS: shared.RECENT_MIN_DAYS, BEFORE_MIN_DAYS: shared.BEFORE_MIN_DAYS, OWN_HIGHEST_RANGE: shared.OWN_HIGHEST_RANGE, EFFORT_ZONES: shared.EFFORT_ZONES,

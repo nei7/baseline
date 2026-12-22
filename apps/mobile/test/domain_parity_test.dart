@@ -20,11 +20,13 @@ import 'package:baseline/domain/night_charts.dart';
 import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/nutrition.dart';
+import 'package:baseline/domain/pictures.dart';
 import 'package:baseline/domain/planner.dart';
 import 'package:baseline/domain/progress.dart';
 import 'package:baseline/domain/signals.dart';
 import 'package:baseline/domain/training.dart';
 import 'package:baseline/domain/words.dart';
+import 'package:baseline/domain/youtube.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
@@ -97,6 +99,7 @@ void main() {
       for (final (:muscle, :share) in musclesAtWork(Exercise.fromJson(a[0] as Json))) {'muscle': muscle.wire, 'share': share},
     ],
     'exerciseFilmSearch': (a) => exerciseFilmSearch(a[0] as String),
+    'youtubeLink': (a) => youtubeLink(a[0] as String),
     'timeRange': (a) => timeRange((a[0] as Json)['time'] as String?, (a[0] as Json)['durationMin'] as int?),
     'endTime': (a) => endTime(a[0] as String, a[1] as int),
     'niceAxis': (a) => axisOf(niceAxis(number(a[0])!, number(a[1])!, a[2] as int)),
@@ -349,7 +352,10 @@ void main() {
       'PROTEIN_PER_KG': {'min': proteinPerKg.min, 'max': proteinPerKg.max, 'default': proteinPerKg.start},
       'MAX_STEPS': maxSteps,
       'MAX_STEP_LENGTH': maxStepLength,
-      'TEMPLATE_TARGET_RIR': templateTargetRir,
+      'DEFAULT_TARGET_RIR': defaultTargetRir,
+      'MAX_EXERCISE_STEPS': maxExerciseSteps,
+      'MAX_PICTURE_LENGTH': maxPictureLength,
+      'PICTURE_EDGE': pictureEdge,
       'STALL_DAYS': stallDays,
       'STALL_SESSIONS': stallSessions,
       'SESSIONS_AT_HAND': sessionsAtHand,
