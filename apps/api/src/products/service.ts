@@ -1,14 +1,25 @@
 /** The products of the shops, as the app shows them. The same for everybody: nothing here is about a person. */
-import { type LocalDate, type Price, type ShopProduct as ShownProduct, type ShopProductList, listName, normaliseText } from '@baseline/shared'
+import { type LocalDate, type PictureFrom, type Price, type ShopProduct as ShownProduct, type ShopProductList, listName, namedTheSame, normaliseText, withoutDoubles } from '@baseline/shared'
 import { ApiError } from '../http/errors'
 import { inParts, readRecipes } from '../nutrition/alike'
+import { picturedAt } from '../nutrition/product-catalog'
 import { isShopFood, shopFoodId } from '../nutrition/shop-foods'
 import { isLiquid } from '../offers/products'
-import { type ShopProduct, keyOf, readPicture, shopProducts } from './file'
+import { type SeenPrice, type ShopProduct, keyOf, readPicture, shopProducts, sitePrices } from './file'
 import { knownOf, sizeIn } from './known'
 
-function toShown(product: ShopProduct): ShownProduct {
-  const { chain, id, name, brand, url, category, aisle, loose, barcode, priceGr, readOn, picture } = product
+/** As the shop lists it: some of them twice. */
+type Listed = Omit<ShownProduct, 'sameAs'>
+
+/** The address of a photograph says whose it is. */
+function pictureFrom({ picture, barcode }: ShopProduct): PictureFrom | null {
+  if (picture === null) return null
+  const code = picturedAt(picture)
+  return code === null ? 'shop' : code === barcode?.padStart(13, '0') ? 'barcode' : 'same'
+}
+
+function toShown(product: ShopProduct): Listed {
+  const { chain, id, name, brand, url, category, aisle, loose, barcode, priceGr, priceTo, readOn } = product
   const key = keyOf(product)
   const known = knownOf(key, product)
   const { per100, per100From, ingredients, ingredientsFrom, score, row } = known
@@ -27,8 +38,10 @@ function toShown(product: ShopProduct): ShownProduct {
     loose,
     barcode,
     priceGr,
+    priceTo: priceTo ?? null,
     readOn,
-    hasPicture: picture !== null,
+    hasPicture: product.picture !== null,
+    pictureFrom: pictureFrom(product),
     foodId: isShopFood(product) ? shopFoodId(id) : null,
     liquid: isLiquid(unit, row?.[3] ?? null, category),
     per100,
@@ -39,7 +52,7 @@ function toShown(product: ShopProduct): ShownProduct {
   }
 }
 
-function* allShown(): Generator<ShownProduct> {
+function* allShown(): Generator<Listed> {
   for (const product of shopProducts().products) yield toShown(product)
 }
 
@@ -56,9 +69,21 @@ const workOut = (): Promise<void> =>
     working = null
   }))
 
+/**
+ * Every product once. To see which are listed twice, the photographs of those with one name and
+ * size are read: a couple of dozen small files. Only those of the shop, for one of Open Food Facts
+ * may have been found by that very name.
+ */
 export async function listShopProducts(): Promise<ShopProductList> {
   await workOut()
-  return { items: [...allShown()], asOf: shopProducts().asOf }
+  const { byKey, asOf } = shopProducts()
+  const items = [...allShown()]
+  const photos = new Map(await Promise.all(namedTheSame(items).flat().filter(({ pictureFrom: from }) => from === 'shop').map(async ({ id }) => [id, await readPicture(byKey.get(id)!)] as const)))
+  const samePhoto = (a: Listed, b: Listed): boolean => {
+    const [photo, other] = [photos.get(a.id), photos.get(b.id)]
+    return Boolean(photo && other && photo.equals(other))
+  }
+  return { items: withoutDoubles(items, samePhoto), asOf }
 }
 
 export async function pictureOfShopProduct(key: string): Promise<Buffer> {
@@ -68,12 +93,18 @@ export async function pictureOfShopProduct(key: string): Promise<Buffer> {
   return webp
 }
 
-/** Prices the sites of these chains had, read on the day or later, under the name a product has on the shopping list. */
-export function sitePricesOf(chains: readonly string[], since: LocalDate): Price[] {
+/** The prices the site had for one product, week by week. */
+export function sitePricesOfOne(key: string): SeenPrice[] {
+  const product = shopProducts().byKey.get(key)
+  return product ? sitePrices(product) : []
+}
+
+/** Prices the sites of these chains have, read on the day or later, under the name a product has on the shopping list. One whose last day is over is none any more. */
+export function sitePricesOf(chains: readonly string[], since: LocalDate, today: LocalDate): Price[] {
   const wanted = new Set(chains.map(normaliseText))
   return shopProducts().products.flatMap((product): Price[] => {
-    const { chain, priceGr, amount, unit, loose, readOn } = product
-    if (priceGr === null || readOn < since || !wanted.has(normaliseText(chain))) return []
-    return [{ id: `site:${keyOf(product)}`, chain, name: listName(product), foodId: null, priceGr, amount, unit, loose, source: 'site', seenOn: readOn, shopId: null }]
+    const { chain, priceGr, priceTo, amount, unit, loose, readOn } = product
+    if (priceGr === null || readOn < since || (priceTo !== undefined && priceTo < today) || !wanted.has(normaliseText(chain))) return []
+    return [{ id: `site:${keyOf(product)}`, chain, name: listName(product), product: null, foodId: null, priceGr, amount, unit, loose, source: 'site', seenOn: readOn, shopId: null }]
   })
 }
