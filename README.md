@@ -166,7 +166,7 @@ APK powstaje na tym komputerze, więc klucz podpisu go nie opuszcza. Polecenie n
 
 ### Klucz podpisu
 
-Bez własnego klucza APK jest podpisany kluczem deweloperskim tego komputera, `.data/android/debug.keystore`. Tak podpisane są dotychczasowe wydania, więc zrób kopię tego pliku. Telefon przyjmuje aktualizację tylko z tym samym kluczem, a zmiana klucza oznacza odinstalowanie aplikacji razem z niewysłanymi zmianami. Dlatego zrób własny klucz, zanim zaczniesz jej używać na co dzień:
+Bez własnego klucza APK jest podpisany kluczem deweloperskim tego komputera, `.data/android/debug.keystore`. Tak podpisane są wydania od 0.2.0, więc zrób kopię tego pliku. Wersja 0.1.0 ma inny klucz: przed instalacją nowszej trzeba ją odinstalować. Telefon przyjmuje aktualizację tylko z tym samym kluczem, a zmiana klucza oznacza odinstalowanie aplikacji razem z niewysłanymi zmianami. Dlatego zrób własny klucz, zanim zaczniesz jej używać na co dzień:
 
 ```sh
 keytool -genkey -v -keystore ~/baseline-release.jks -keyalg RSA -keysize 4096 -validity 10000 -alias baseline

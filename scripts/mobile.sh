@@ -20,7 +20,8 @@ avd=baseline
 api_port=8799
 # The certificate every published APK is signed with. A phone accepts an update only from the same one,
 # and a debug key differs from computer to computer, so a release signed with another is not published.
-release_cert=f899c9e428127c42dda8c270f53a099889567b5b90e3dc58cc9ccb47c864d8e4
+# 0.1.0 was signed with another key (f899c9e4…), which this computer does not have.
+release_cert=8511314e74d1bb37c76385d652e52bb5bf7811d3d48aa06ae971de5f55eb98fb
 
 command -v flutter >/dev/null || {
   echo "Flutter is missing here. Use: nix develop .#mobile -c pnpm mobile:${1:-check}" >&2
