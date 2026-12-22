@@ -9,6 +9,7 @@ import '../domain/words.dart';
 import '../i18n/day_names.dart';
 import '../i18n/texts.dart';
 import 'basics.dart';
+import 'chart_parts.dart';
 
 enum Mark { line, dots }
 
@@ -134,7 +135,7 @@ class _LineChartState extends State<LineChart> {
                         number: _tickNumber,
                         day: span > _yearsFromDays ? monthYearShort : dayMonthShort,
                         colors: c,
-                        text: context.tiny.copyWith(height: 1),
+                        text: chartTextOf(context),
                         scaler: MediaQuery.textScalerOf(context),
                       ),
                     ),
@@ -188,49 +189,35 @@ class _LineChartState extends State<LineChart> {
               ],
             ),
             const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: widget.series.length < 2
-                      ? const SizedBox.shrink()
-                      : Wrap(
-                          spacing: 16,
-                          runSpacing: 4,
-                          children: [
-                            for (final series in widget.series)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 6,
-                                children: [
-                                  if (series.mark == Mark.line)
-                                    Row(
-                                      spacing: 2,
-                                      children: [
-                                        for (var piece = 0; piece < (series.dashed ? 3 : 1); piece++)
-                                          Container(
-                                            width: series.dashed ? 4 : 16,
-                                            height: 2,
-                                            decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(1)),
-                                          ),
-                                      ],
-                                    )
-                                  else
-                                    Dot(series.color, size: 8),
-                                  // A tracker is called what the person called it, and that may be long.
-                                  Flexible(child: Text(series.label, style: context.tiny)),
-                                ],
-                              ),
-                          ],
-                        ),
-                ),
-                Btn(
-                  t(_table ? 'chart.hideTable' : 'chart.showTable'),
-                  look: Look.link,
-                  tone: Tone.neutral,
-                  small: true,
-                  onPressed: () => setState(() => _table = !_table),
-                ),
+            ChartFoot(
+              keys: [
+                if (widget.series.length > 1)
+                  for (final series in widget.series)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        if (series.mark == Mark.line)
+                          Row(
+                            spacing: 2,
+                            children: [
+                              for (var piece = 0; piece < (series.dashed ? 3 : 1); piece++)
+                                Container(
+                                  width: series.dashed ? 4 : 16,
+                                  height: 2,
+                                  decoration: BoxDecoration(color: series.color, borderRadius: BorderRadius.circular(1)),
+                                ),
+                            ],
+                          )
+                        else
+                          Dot(series.color, size: 8),
+                        // A tracker is called what the person called it, and that may be long.
+                        Flexible(child: Text(series.label, style: context.tiny)),
+                      ],
+                    ),
               ],
+              table: _table,
+              onTable: () => setState(() => _table = !_table),
             ),
             if (_table) _asTable(context, dates),
           ],

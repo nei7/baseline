@@ -13,6 +13,9 @@ String dayMonth(LocalDate date) => DateFormat.MMMMd('pl').format(toUtc(date));
 /// `17 gru`
 String dayMonthShort(LocalDate date) => DateFormat.MMMd('pl').format(toUtc(date));
 
+/// `17 gru 2026`
+String dayMonthYearShort(LocalDate date) => DateFormat.yMMMd('pl').format(toUtc(date));
+
 /// `17 grudnia 2026`
 String dayMonthYear(LocalDate date) => DateFormat.yMMMMd('pl').format(toUtc(date));
 
