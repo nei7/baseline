@@ -283,7 +283,10 @@ function submit() {
               @click="setUnit(row, 'piece')"
             />
           </div>
-          <OfferMatches :name="row.name" />
+          <OfferMatches
+            :name="row.name"
+            :food-id="row.foodId"
+          />
         </li>
       </ul>
       <UInput
@@ -300,7 +303,7 @@ function submit() {
         :found="found"
         :opening="opening"
         with-offers
-        class="mt-1"
+        class="mt-3"
         @pick="add"
         @open="openCard"
       />

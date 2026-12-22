@@ -378,7 +378,10 @@ export interface Picked {
   foodId: string | null
 }
 
-export const pickOf = ({ id, listed, chain, aisle, matched, product }: ShelfCard): Picked => ({ id, name: listed, chain, aisle, foodId: matched?.foodId ?? product?.foodId ?? null })
+/** A plain vegetable whose values are the typical ones is better taken from the catalogue, which knows its vitamins too. */
+const labelledFood = (product: ShopProduct | null) => (product?.per100From === 'table' ? null : (product?.foodId ?? null))
+
+export const pickOf = ({ id, listed, chain, aisle, matched, product }: ShelfCard): Picked => ({ id, name: listed, chain, aisle, foodId: matched?.foodId ?? labelledFood(product) })
 
 /**
  * Whether recipes say something about a thing. Not about salt, which goes into all of them, nor

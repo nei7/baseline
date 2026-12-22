@@ -6,6 +6,7 @@ const { t } = useI18n()
 const route = useRoute()
 const store = useRecipesStore()
 const offers = useOffersStore()
+const products = useProductsStore()
 const { timeText } = useKitchenText()
 
 const id = String(route.params.id)
@@ -17,6 +18,7 @@ useHead({ title: () => `${recipe.value?.name ?? t('recipes.title')} · ${t('app.
 
 onMounted(async () => {
   void offers.load()
+  void products.load()
   try {
     const found = await store.open(id)
     portions.value = found.servings

@@ -86,7 +86,7 @@ function remove() {
         :src="src"
         :alt="what"
         class="rounded-lg border border-default bg-elevated object-cover"
-        :class="[small ? 'h-24 w-32' : 'aspect-4/3 w-full max-w-sm', sending ? 'opacity-60' : '']"
+        :class="[small ? 'h-24 w-32' : 'aspect-4/3 w-full max-w-64', sending ? 'opacity-60' : '']"
       >
       <span
         v-if="sending"

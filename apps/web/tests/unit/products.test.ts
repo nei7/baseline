@@ -248,6 +248,8 @@ describe('a card picked to cook from', () => {
 
   it('is the food its values are of, when the app has it', () => {
     const cheese = product('Twaróg', { per100: values(100, 20), foodId: ownFood })
+    // The catalogue has the same typical values, and the vitamins.
+    expect(pickOf(cardsOf([{ ...cheese, per100From: 'table' }], [], [], TODAY)[0]!).foodId).toBeNull()
     const foodOf = (by: 'model' | 'person') => pickOf(cardsOf([cheese], [offer('Twaróg', { matched: { ...matched(by, 130, 18), foodId: matchedFood } })], [], TODAY)[0]!).foodId
     expect(foodOf('model')).toBe(ownFood)
     expect(foodOf('person')).toBe(matchedFood)

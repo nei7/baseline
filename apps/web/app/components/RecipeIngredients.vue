@@ -7,7 +7,7 @@ const checked = defineModel<number[]>('checked', { default: () => [] })
 
 const { amountText } = useKitchenText()
 
-const rows = computed(() => props.ingredients.map(ingredient => ({ name: kitchenName(ingredient.name), food: ingredient.name, amount: amountText(scaleAmount(ingredient, props.factor)) })))
+const rows = computed(() => props.ingredients.map(ingredient => ({ name: kitchenName(ingredient.name), food: ingredient.name, foodId: ingredient.foodId, amount: amountText(scaleAmount(ingredient, props.factor)) })))
 
 function toggle(index: number, on: boolean) {
   checked.value = on ? [...checked.value, index] : checked.value.filter(other => other !== index)
@@ -36,6 +36,7 @@ function toggle(index: number, on: boolean) {
         </div>
         <OfferMatches
           :name="row.food"
+          :food-id="row.foodId"
           class="mt-1"
         />
       </template>

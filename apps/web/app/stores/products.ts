@@ -1,4 +1,4 @@
-import type { ShopProduct, ShopProductList } from '@baseline/shared'
+import type { Offer, ShopProduct, ShopProductList } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ITEMS_KEY = 'products:items'
@@ -36,6 +36,14 @@ export const useProductsStore = defineStore('products', () => {
 
   /** With the things whose offers are over: they stay as products, with the last offer. */
   const cards = computed(() => cardsOf(items.value, offers.all, prices.items, offers.day))
+
+  /** What a food of the app is in the shops: their own product, or what the person said an offer is about. By the id of the food, without making the cards, which takes a phone a while. */
+  const soldAs = computed(() => {
+    const sold = new Map<string, Sold>()
+    for (const offer of offers.all) if (offer.matched?.by === 'person' && offer.matched.foodId) sold.set(offer.matched.foodId, { product: null, offer })
+    for (const product of items.value) for (const { foodId } of [product, ...twinsOf(product)]) if (foodId) sold.set(foodId, { product, offer: null })
+    return sold
+  })
 
   const db = () => {
     const userId = session.me?.user.id
@@ -78,5 +86,8 @@ export const useProductsStore = defineStore('products', () => {
     Object.assign(filters, noFilters())
   }
 
-  return { items, asOf, loaded, problem, filters, count, place, cards, load, reset }
+  return { items, asOf, loaded, problem, filters, count, place, cards, soldAs, load, reset }
 })
+
+/** One of the two. */
+export interface Sold { product: ShopProduct | null, offer: Offer | null }
