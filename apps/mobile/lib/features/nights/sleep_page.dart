@@ -39,7 +39,7 @@ class SleepPage extends ConsumerStatefulWidget {
 class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
   /// The day of the night on the screen; the latest one until another is chosen.
   LocalDate? _chosen;
-  NightMetric _metric = NightMetric.asleep;
+  NightNumber _metric = NightNumber.asleep;
   bool _saving = false;
 
   /// Whether it is settled how far back the nights go: by what there is, or by the person.
@@ -153,7 +153,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     final night = nights[index];
     final session = ref.watch(sessionProvider);
     final figures = [
-      for (final metric in NightMetric.values)
+      for (final metric in NightNumber.values)
         if (nightValue(night, metric) case final value?) (metric: metric, value: value, usual: usualOf(nights, night, metric, store.trackers)),
     ];
     final stages = [
@@ -216,7 +216,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
         (
           date: night.date,
           tracker: shownUnder(store.trackers, night.tracker),
-          value: _metric == NightMetric.asleep ? sleepHoursOf(night.asleepMin) : nightValue(night, _metric),
+          value: _metric == NightNumber.asleep ? sleepHoursOf(night.asleepMin) : nightValue(night, _metric),
         ),
     ]);
     // The main tracker first, with a whole line; those of the others are broken.
@@ -233,12 +233,12 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     return AppCard(
       child: Gaps(12, [
         Heading(t('nights.many')),
-        Segments<NightMetric>(
+        Segments<NightNumber>(
           label: t('nights.many'),
           value: _metric,
           // Without what nothing here measures.
           options: {
-            for (final metric in NightMetric.values)
+            for (final metric in NightNumber.values)
               if (nights.any((night) => nightValue(night, metric) != null)) metric: t('nights.short.${metric.name}'),
           },
           onChanged: (metric) => setState(() => _metric = metric),
@@ -251,7 +251,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
             ],
             label: label,
             unit: nightUnit(_metric),
-            digits: _metric == NightMetric.asleep ? 1 : nightDigits(_metric),
+            digits: _metric == NightNumber.asleep ? 1 : nightDigits(_metric),
             weekly: weekly,
           )
         else
@@ -352,18 +352,18 @@ class NightTodayCard extends ConsumerWidget {
       final holes = _missingOn(ref, date);
       return holes == null ? const SizedBox.shrink() : _MissingNight(holes);
     }
-    final usual = usualOf(store.nights, night, NightMetric.asleep, store.trackers);
+    final usual = usualOf(store.nights, night, NightNumber.asleep, store.trackers);
     final rest = [
-      if (night.restingHr case final value?) '${t('nights.metrics.restingHr')} ${nightText(NightMetric.restingHr, value)}',
-      if (night.hrvMs case final value?) '${t('nights.short.hrv')} ${nightText(NightMetric.hrv, value)}',
+      if (night.restingHr case final value?) '${t('nights.metrics.restingHr')} ${nightText(NightNumber.restingHr, value)}',
+      if (night.hrvMs case final value?) '${t('nights.short.hrv')} ${nightText(NightNumber.hrv, value)}',
     ];
     final lines = [
-      if (usual != null) t('nights.usual', {'range': usualText(NightMetric.asleep, usual)}),
+      if (usual != null) t('nights.usual', {'range': usualText(NightNumber.asleep, usual)}),
       if (rest.isNotEmpty) rest.join(' · '),
     ];
     return AppCard(
       child: Heading(
-        '${t('nights.last')}: ${nightText(NightMetric.asleep, night.asleepMin.toDouble())}',
+        '${t('nights.last')}: ${nightText(NightNumber.asleep, night.asleepMin.toDouble())}',
         hint: lines.isEmpty ? null : lines.join('\n'),
         trailing: Btn(
           t('nights.open'),

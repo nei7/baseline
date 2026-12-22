@@ -110,49 +110,94 @@ NightLines nightLines(Iterable<NightValue> nights) {
   return count < 2 ? (weekly: false, lines: lines) : (weekly: true, lines: weeks);
 }
 
-/// What is shown of a night, in this order.
-enum NightMetric { asleep, hrv, restingHr, breaths }
+/// Everything the list of nights can say of one of them in a number.
+enum NightNumber { asleep, hrv, restingHr, breaths, fellAsleep, wokeUp, awake, share, deep, rem, light }
 
-/// Minutes asleep, RMSSD in milliseconds, beats a minute, breaths a minute.
-double? nightValue(Night night, NightMetric metric) => switch (metric) {
-  NightMetric.asleep => night.asleepMin.toDouble(),
-  NightMetric.hrv => night.hrvMs,
-  NightMetric.restingHr => night.restingHr,
-  NightMetric.breaths => night.breathsPerMin,
-};
+/// What is shown of a night wherever there is one, in this order.
+const nightMetrics = [NightNumber.asleep, NightNumber.hrv, NightNumber.restingHr, NightNumber.breaths];
+
+/// What the chart of many nights can show, in this order.
+const chartMetrics = [...nightMetrics, NightNumber.awake, NightNumber.deep, NightNumber.rem];
+
+/// Minutes asleep, awake or in a stage, RMSSD in milliseconds, beats and breaths a minute, sleep as a
+/// share of the time from falling asleep to waking up (0 to 1), and for the two hours the minutes the
+/// person's clock had counted since noon ([clockMinutes]). Without a time zone the clock is that of the device.
+double? nightValue(Night night, NightNumber number, [String? timeZone]) {
+  double clock(String moment) {
+    final at = DateTime.parse(moment);
+    if (timeZone != null) return clockMinutes(at, timeZone).toDouble();
+    final here = at.toLocal();
+    return ((here.hour * 60 + here.minute + 12 * 60) % (24 * 60)).toDouble();
+  }
+
+  return switch (number) {
+    NightNumber.asleep => night.asleepMin.toDouble(),
+    NightNumber.hrv => night.hrvMs,
+    NightNumber.restingHr => night.restingHr,
+    NightNumber.breaths => night.breathsPerMin,
+    NightNumber.fellAsleep => clock(night.startedAt),
+    NightNumber.wokeUp => clock(night.endedAt),
+    NightNumber.awake => awakeMinOf(night).toDouble(),
+    NightNumber.share => asleepShareOf(night),
+    NightNumber.deep => night.deepMin?.toDouble(),
+    NightNumber.rem => night.remMin?.toDouble(),
+    NightNumber.light => night.lightMin?.toDouble(),
+  };
+}
 
 /// The tracker the nights of another are shown under: the one it is joined to, or itself.
 String shownUnder(Iterable<Tracker> trackers, String id) => trackers.where((tracker) => tracker.id == id).firstOrNull?.joinedTo ?? id;
 
+/// One number of every night, each under the tracker it is shown under: what the rules for many nights take.
+List<NightValue> valuesOf(Iterable<Night> nights, NightNumber number, Iterable<Tracker> trackers, [String? timeZone]) => [
+  for (final item in nights) (date: item.date, tracker: shownUnder(trackers, item.tracker), value: nightValue(item, number, timeZone)),
+];
+
 /// What was usual for the person before a night, by one of its numbers and the same tracker, with
 /// those joined to it.
-UsualRange? usualOf(Iterable<Night> nights, Night night, NightMetric metric, Iterable<Tracker> trackers) => usualRange(
-  [for (final item in nights) (date: item.date, tracker: shownUnder(trackers, item.tracker), value: nightValue(item, metric))],
-  date: night.date,
-  tracker: shownUnder(trackers, night.tracker),
-);
+UsualRange? usualOf(Iterable<Night> nights, Night night, NightNumber number, Iterable<Tracker> trackers, [String? timeZone]) =>
+    usualRange(valuesOf(nights, number, trackers, timeZone), date: night.date, tracker: shownUnder(trackers, night.tracker));
 
-int nightDigits(NightMetric metric) => metric == NightMetric.breaths ? 1 : 0;
-String nightUnit(NightMetric metric) => switch (metric) {
-  NightMetric.asleep => 'h',
-  NightMetric.hrv => 'ms',
-  _ => '/min',
+const _lengths = {NightNumber.asleep, NightNumber.awake, NightNumber.deep, NightNumber.rem, NightNumber.light};
+const _clocks = {NightNumber.fellAsleep, NightNumber.wokeUp};
+
+int nightDigits(NightNumber number) => number == NightNumber.breaths ? 1 : 0;
+
+/// On a chart sleep is counted in hours, and what is shorter in minutes.
+String nightUnit(NightNumber number) => switch (number) {
+  NightNumber.asleep => 'h',
+  NightNumber.hrv => 'ms',
+  _ => _lengths.contains(number) ? 'min' : '/min',
 };
 
-/// `7 h 11 min`, `64 ms`, `52/min`.
-String nightText(NightMetric metric, double value) => metric == NightMetric.asleep
-    ? formatMinutes(jsRound(value).toInt())
-    : '${formatDecimal(value, nightDigits(metric))}${metric == NightMetric.hrv ? ' ' : ''}${nightUnit(metric)}';
-
-/// `6 h 40 min – 8 h`, `58–71 ms`; a single value when both ends read the same. A line may break at
-/// the dash and nowhere else.
-String usualText(NightMetric metric, UsualRange range) {
-  final (low, high) = (_unbroken(nightText(metric, range.low)), _unbroken(nightText(metric, range.high)));
-  if (low == high) return low;
-  return metric == NightMetric.asleep ? '$low – $high' : '${formatDecimal(range.low, nightDigits(metric))}–$high';
+/// `23:40` for 700 minutes since noon.
+String clockText(num sinceNoon) {
+  final minute = (jsRound(sinceNoon.toDouble()).toInt() + 12 * 60) % (24 * 60);
+  return '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
 }
 
-String _unbroken(String text) => text.replaceAll(' ', '\u00A0');
+int _percent(double share) => jsRound(share * 100).toInt();
+
+/// `7 h 11 min`, `64 ms`, `52/min`, `23:40`, `93%`.
+String nightText(NightNumber number, double value) {
+  if (_lengths.contains(number)) return formatMinutes(jsRound(value).toInt());
+  if (_clocks.contains(number)) return clockText(value);
+  if (number == NightNumber.share) return '${_percent(value)}%';
+  return '${formatDecimal(value, nightDigits(number))}${number == NightNumber.hrv ? ' ' : ''}${nightUnit(number)}';
+}
+
+/// `6 h 40 min – 8 h`, `58–71 ms`, `23:10–23:50`; a single value when both ends read the same. A line
+/// may break at the dash and nowhere else.
+String usualText(NightNumber number, UsualRange range) {
+  final (low, high) = (nightText(number, range.low), nightText(number, range.high));
+  if (low == high) return unbroken(low);
+  if (_lengths.contains(number)) return '${unbroken(low)} – ${unbroken(high)}';
+  if (_clocks.contains(number)) return '$low–$high';
+  return '${number == NightNumber.share ? _percent(range.low) : formatDecimal(range.low, nightDigits(number))}–${unbroken(high)}';
+}
+
+/// The same words with spaces that keep a line from breaking between them.
+String unbroken(String text) => text.replaceAll(' ', '\u00A0');
 
 // ---- what straps and watches left on the phone ---------------------------------------------------
 

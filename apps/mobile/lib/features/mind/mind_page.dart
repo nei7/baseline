@@ -118,7 +118,7 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
             t('nights.title'),
             hint: lastNight == null
                 ? t('nights.about')
-                : '${capitalised(weekdayDayMonthShort(lastNight.date, today: today))}: ${nightText(NightMetric.asleep, lastNight.asleepMin.toDouble())}',
+                : '${capitalised(weekdayDayMonthShort(lastNight.date, today: today))}: ${nightText(NightNumber.asleep, lastNight.asleepMin.toDouble())}',
             trailing: Btn(
               t('nights.open'),
               semanticLabel: t('nights.openLabel'),

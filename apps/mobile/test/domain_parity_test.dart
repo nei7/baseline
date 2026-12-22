@@ -16,6 +16,7 @@ import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
 import 'package:baseline/domain/load.dart';
+import 'package:baseline/domain/night_charts.dart';
 import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/nutrition.dart';
@@ -47,6 +48,11 @@ List<Json> dayValues(List<DayValue> points) => [
 ];
 NightValue nightNumber(Json json) => (date: json['date'] as String, tracker: json['tracker'] as String, value: number(json['value']));
 UsualRange usual(Object? value) => (low: number((value! as Json)['low'])!, high: number((value as Json)['high'])!);
+Json axisOf(Axis axis) => {
+  'domain': [axis.low, axis.high],
+  'ticks': axis.ticks,
+};
+Json meanOf(NightsMean mean) => {'mean': mean.mean, 'nights': mean.nights};
 Json least((double, double) range) => {'min': range.$1, 'max': range.$2};
 Json suggestion(Suggestion value) => {'weightKg': value.weightKg, 'reps': value.reps, 'reason': value.reason.wire};
 List<String> itemIds(List<PlannerItem> items) => [for (final item in items) item.id];
@@ -93,13 +99,7 @@ void main() {
     'exerciseFilmSearch': (a) => exerciseFilmSearch(a[0] as String),
     'timeRange': (a) => timeRange((a[0] as Json)['time'] as String?, (a[0] as Json)['durationMin'] as int?),
     'endTime': (a) => endTime(a[0] as String, a[1] as int),
-    'niceAxis': (a) {
-      final axis = niceAxis(number(a[0])!, number(a[1])!, a[2] as int);
-      return {
-        'domain': [axis.low, axis.high],
-        'ticks': axis.ticks,
-      };
-    },
+    'niceAxis': (a) => axisOf(niceAxis(number(a[0])!, number(a[1])!, a[2] as int)),
     'linearScale': (a) {
       final (domain, range) = (numbers(a[0]), numbers(a[1]));
       return linearScale((domain[0], domain[1]), (range[0], range[1]))(number(a[2])!);
@@ -286,8 +286,8 @@ void main() {
         ],
       };
     },
-    'nightText': (a) => nightText(NightMetric.values.byName(a[0] as String), number(a[1])!),
-    'usualText': (a) => usualText(NightMetric.values.byName(a[0] as String), usual(a[1])),
+    'nightText': (a) => nightText(NightNumber.values.byName(a[0] as String), number(a[1])!),
+    'usualText': (a) => usualText(NightNumber.values.byName(a[0] as String), usual(a[1])),
     'minuteText': (a) => minuteText(a[0] as num),
     'amountText': (a) => amountText(a[0] as num),
     'zoneParts': (a) => [
@@ -310,6 +310,37 @@ void main() {
     'awakeMinOf': (a) => awakeMinOf(Night.fromJson(a[0] as Json)),
     'asleepShareOf': (a) => asleepShareOf(Night.fromJson(a[0] as Json)),
     'clockMinutes': (a) => clockMinutes(DateTime.parse(a[0] as String), a[1] as String),
+    'missingMinOf': (a) => missingMinOf(a[0] as String),
+    'latelyAndBefore': (a) {
+      final night = a[1] as Json;
+      final found = latelyAndBefore(list(a[0], nightNumber), date: night['date'] as String, tracker: night['tracker'] as String);
+      return found == null ? null : {'lately': meanOf(found.lately), 'before': meanOf(found.before)};
+    },
+    'clockText': (a) => clockText(a[0] as num),
+    'nightValue': (a) => nightValue(Night.fromJson(a[0] as Json), NightNumber.values.byName(a[1] as String), a[2] as String),
+    'stageMinutes': (a) => stageMinutes(Night.fromJson(a[0] as Json))?.map((stage, minutes) => MapEntry(stage.name, minutes)),
+    // The web names the colours of the rows; here a row says which step of the hue it has, or that it is grey.
+    'stageRows': (a) => [
+      for (final (:stage, :hue) in stageRows(a[0] as String))
+        [stage.letter, stage.name, hue == null ? 'var(--ui-border-accented)' : 'var(--stage-${hue.name})'],
+    ],
+    'meanPulse': (a) => meanPulse((a[0] as List).cast<int?>()),
+    'hourMarks': (a) =>
+        hourMarks(DateTime.parse(a[0] as String).millisecondsSinceEpoch, DateTime.parse(a[1] as String).millisecondsSinceEpoch, a[2] as String, a[3] as int),
+    'stageColumns': (a) {
+      final (:weekly, :columns) = stageColumns(list(a[0], Night.fromJson), a[1] as String);
+      return {
+        'weekly': weekly,
+        'columns': [
+          for (final (:date, :minutes) in columns) {'date': date, 'minutes': minutes.map((stage, value) => MapEntry(stage.name, value))},
+        ],
+      };
+    },
+    'hoursBars': (a) => [
+      for (final (:date, :from, :to) in hoursBars(list(a[0], Night.fromJson), a[1] as String, a[2] as String)) {'date': date, 'from': from, 'to': to},
+    ],
+    'clockAxis': (a) => axisOf(clockAxis(number(a[0])!, number(a[1])!)),
+    'hoursAxis': (a) => axisOf(hoursAxis(number(a[0])!)),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,
@@ -353,6 +384,9 @@ void main() {
       'STAGES': {for (final stage in Stage.values) stage.name: stage.letter},
       'MAX_STAGES': maxStages,
       'AWAKENING_MIN': awakeningMin,
+      'LATELY_DAYS': latelyDays,
+      'LATELY_MIN_NIGHTS': latelyMinNights,
+      'BARS_DAYS': barsDays,
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

@@ -66,6 +66,13 @@ int awakenings(String stages) {
   ].length;
 }
 
+/// The minutes of a night its timeline says nothing about. Nobody knows whether they were sleep, so
+/// the time awake and the share of sleep of such a night are less sure, and the screen says so.
+int missingMinOf(String stages) {
+  final missing = stageRuns(stages).fold(0, (sum, run) => sum + (run.stage == Stage.missing ? run.to - run.from : 0));
+  return jsRound(missing * stageSec / 60).toInt();
+}
+
 int _spanMin(Night night) {
   final length = DateTime.parse(night.endedAt).millisecondsSinceEpoch - DateTime.parse(night.startedAt).millisecondsSinceEpoch;
   return jsRound(length / Duration.millisecondsPerMinute).toInt();
@@ -88,4 +95,38 @@ const _dayMin = 24 * 60;
 int clockMinutes(DateTime moment, String timeZone) {
   final there = tz.TZDateTime.from(moment, zoneNamed(timeZone));
   return (there.hour * 60 + there.minute + _dayMin ~/ 2) % _dayMin;
+}
+
+// ---- the last nights next to those before them ------------------------------------------------
+
+/// The last nights are those of this many days, the night that is looked at among them, and at least this many of them.
+const latelyDays = 7;
+const latelyMinNights = 5;
+
+/// A mean, and how many nights it is of.
+typedef NightsMean = ({double mean, int nights});
+
+/// [lately]: the week that ends on the night. [before]: the four weeks before that week.
+typedef LatelyAndBefore = ({NightsMean lately, NightsMean before});
+
+/// The mean of one number of the nights in the week that ends on a night, next to its mean in the four
+/// weeks before that week. Two numbers to read side by side, and no verdict about the difference. As
+/// in [usualRange], only the nights of the same tracker count. null when either has too few nights.
+///
+/// How many are too few is our own choice and no finding: five of the seven, since a week is rarely
+/// whole, and of the four weeks as many as a usual range needs. The source is with the same rule in
+/// packages/shared/src/domain/night-detail.ts.
+LatelyAndBefore? latelyAndBefore(Iterable<NightValue> nights, {required LocalDate date, required String tracker}) {
+  final week = addDays(date, -latelyDays);
+  final from = addDays(week, -usualWindowDays);
+  NightsMean meanOf(LocalDate after, LocalDate until) {
+    final values = [
+      for (final night in nights)
+        if (night.tracker == tracker && night.date > after && night.date <= until) ?night.value,
+    ];
+    return (mean: values.isEmpty ? double.nan : values.reduce((sum, value) => sum + value) / values.length, nights: values.length);
+  }
+
+  final (lately, before) = (meanOf(week, date), meanOf(from, week));
+  return lately.nights < latelyMinNights || before.nights < usualMinNights ? null : (lately: lately, before: before);
 }

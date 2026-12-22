@@ -19,7 +19,8 @@ import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
 import { LOAD_DAYS, amountText, loadBars, loadFrom, zoneParts } from '../app/utils/load'
-import { NIGHT_METRICS, nightText, usualText } from '../app/utils/nights'
+import { BARS_DAYS, clockAxis, hourMarks, hoursAxis, hoursBars, meanPulse, stageColumns, stageMinutes, stageRows } from '../app/utils/night-charts'
+import { NIGHT_METRICS, clockText, nightText, nightValue, usualText } from '../app/utils/nights'
 import { formatDecimal, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
 import { polishPlural } from '../app/utils/plural'
@@ -53,6 +54,9 @@ const content = {
     miller2022: shared.MILLER_2022,
     chinoy2021: shared.CHINOY_2021,
     nunan2010: shared.NUNAN_2010,
+    ohayon2017: shared.OHAYON_2017,
+    sletten2023: shared.SLETTEN_2023,
+    leota2026: shared.LEOTA_2026,
     siepe2025: shared.SIEPE_2025,
     zhang2020: shared.ZHANG_2020,
     nes2013: shared.NES_2013,
@@ -426,6 +430,77 @@ for (const moment of [
   for (const zone of ['Europe/Warsaw', 'America/New_York', 'Asia/Kolkata', 'Asia/Kathmandu', 'UTC']) ask('clockMinutes', (at: string, timeZone: string) => shared.clockMinutes(new Date(at), timeZone), moment, zone)
 }
 
+// Nights next to one another, and what their charts are drawn from. Asked after everything else and
+// without chance, so that the questions above stay as they are whatever comes after them.
+for (const stages of ['', missing, missing.repeat(3), minutesOf(missing, 30), 'aalllld-r', minutesOf(light, 200) + minutesOf(missing, 47.5) + minutesOf(deep, 60) + missing + minutesOf(rem, 20)]) ask('missingMinOf', shared.missingMinOf, stages)
+
+/** A number for each of the days counted back from today, newest first, where `of` gives one or says that the night had none (null). */
+const valuesBack = (days: number, of: (ago: number) => number | null | undefined, tracker: (ago: number) => string = () => 'edge'): shared.NightValue[] =>
+  Array.from({ length: days }, (_, ago) => ({ date: shared.addDays(TODAY, -ago), tracker: tracker(ago), value: of(ago) })).flatMap(({ value, ...night }) => (value === undefined ? [] : [{ ...night, value }]))
+const steady = (ago: number): number => 400 + ((ago * 37) % 90)
+for (const [nights, date] of [
+  // Every night, and the same looked at from an older one: what came after it is left out.
+  [valuesBack(45, steady), TODAY], [valuesBack(45, steady), shared.addDays(TODAY, -3)],
+  // Four nights of the last week and five of them, then nine of the four weeks before and enough of them.
+  [valuesBack(45, ago => (ago < 7 && ago % 3 === 0 ? undefined : steady(ago))), TODAY], [valuesBack(45, ago => (ago === 1 || ago === 4 ? undefined : steady(ago))), TODAY],
+  [valuesBack(45, ago => (ago >= 7 && ago % 3 !== 0 ? undefined : steady(ago))), TODAY], [valuesBack(45, ago => (ago >= 7 && ago % 3 === 1 ? undefined : steady(ago))), TODAY],
+  // Nights without the number, nights of another tracker, and hardly any nights at all.
+  [valuesBack(45, ago => (ago % 4 === 0 ? null : steady(ago))), TODAY], [valuesBack(45, steady, ago => (ago % 5 === 0 ? 'another' : 'edge')), TODAY], [valuesBack(6, steady), TODAY], [[], TODAY]
+] as const) ask('latelyAndBefore', shared.latelyAndBefore, nights, { date, tracker: 'edge' })
+
+for (const [numbers, ranges] of [
+  [['fellAsleep', 'wokeUp'], [[690.4, 745], [1139.6, 1140.2], [0, 719.6], [720, 1439]]],
+  [['share'], [[0.884, 0.931], [0.931, 0.934], [0, 1], [0.005, 0.995]]],
+  [['awake', 'deep', 'rem', 'light'], [[18.2, 61], [70, 70.3], [0, 59.5], [400.4, 485]]]
+] as const) {
+  for (const number of numbers) {
+    for (const [low, high] of ranges) {
+      ask('nightText', nightText, number, low)
+      ask('usualText', usualText, number, { low, high })
+    }
+  }
+}
+for (const sinceNoon of [0, 690, 719.6, 720, 750, 1140, 1439, 1439.5, 1530]) ask('clockText', clockText, sinceNoon)
+
+/** A night with everything a strap tells of one; `parts` are its minutes of deep, REM and light sleep. */
+const measured = (startedAt: string, endedAt: string, asleepMin: number, parts: readonly [number, number, number] | null): shared.Night => ({ ...nightOf(startedAt, endedAt, asleepMin), deepMin: parts?.[0] ?? null, remMin: parts?.[1] ?? null, lightMin: parts?.[2] ?? null, restingHr: 52.4, hrvMs: 64.2, breathsPerMin: 14.06 })
+// Asleep at 22:40 and up at 6:10 in Warsaw, then somebody who sleeps through the next noon, and a tracker that left a stage out.
+const closeNights = [measured('2026-12-16T21:40:00.000Z', '2026-12-17T05:10:00.000Z', 431, [82, 97, 252]), measured('2026-12-17T03:00:00.000Z', '2026-12-17T12:30:00.000Z', 500, null), { ...measured('2026-12-16T21:40:00.000Z', '2026-12-17T05:10:00.000Z', 431, [82, 97, 252]), remMin: null }]
+for (const night of closeNights) {
+  for (const zone of ['Europe/Warsaw', 'America/New_York']) for (const number of [...NIGHT_METRICS, 'fellAsleep', 'wokeUp', 'awake', 'share', 'deep', 'rem', 'light'] as const) ask('nightValue', nightValue, night, number, zone)
+  ask('stageMinutes', stageMinutes, night)
+}
+for (const stages of ['', 'ss', 'sas', 'lda', 'l-l', 'sld', 'a', '-']) ask('stageRows', (timeline: string) => stageRows(timeline).map(({ letter, name, color }) => [letter, name, color]), stages)
+for (const beats of [[52, null, 55, 56, null], [51, 52], [], [null, null], [60]]) ask('meanPulse', meanPulse, beats)
+for (const [start, end, zone] of [
+  // A night in Warsaw, a clock three quarters off the hour, the nights the clocks are put forward and back, and a whole day.
+  ['2026-12-17T21:40:00Z', '2026-12-18T05:10:00Z', 'Europe/Warsaw'], ['2026-12-17T17:00:00Z', '2026-12-17T19:00:00Z', 'Asia/Kathmandu'], ['2026-03-28T22:30:00Z', '2026-03-29T04:30:00Z', 'Europe/Warsaw'],
+  ['2026-10-24T21:30:00Z', '2026-10-25T06:00:00Z', 'Europe/Warsaw'], ['2026-12-17T10:00:00Z', '2026-12-18T10:00:00Z', 'UTC']
+] as const) {
+  for (const most of [0, 1, 2, 3, 5, 10, 30]) ask('hourMarks', (from: string, to: string, timeZone: string, count: number) => hourMarks(Date.parse(from), Date.parse(to), timeZone, count), start, end, zone, most)
+}
+
+/** A night that ended on each of the days counted back from today, oldest first, with the minutes of deep sleep `deep` gives, or without stages. */
+const nightsBack = (agos: readonly number[], deep: (ago: number) => number | null = () => 82): shared.Night[] =>
+  agos.map((ago) => {
+    const date = shared.addDays(TODAY, -ago)
+    const minutes = deep(ago)
+    return measured(`${shared.addDays(date, -1)}T${21 + (ago % 3)}:${10 + (ago % 5) * 10}:00.000Z`, `${date}T0${5 + (ago % 2)}:${10 + (ago % 4) * 10}:00.000Z`, 400 + (ago % 7) * 5, minutes === null ? null : [minutes, 97, 252 - (ago % 9)])
+  }).reverse()
+const daysBack = (from: number, count: number, step = 1): number[] => Array.from({ length: count }, (_, index) => from + index * step)
+for (const [nights, until] of [
+  // Around the thirty days, looked at from an older night, nights without stages, and none.
+  [nightsBack([0, 1, BARS_DAYS - 1, BARS_DAYS, 50]), TODAY], [nightsBack([0, 1, BARS_DAYS, 50]), shared.addDays(TODAY, -1)], [nightsBack([0, 1, 2], ago => (ago === 0 ? 82 : null)), TODAY], [[], TODAY],
+  // Twenty weeks of nights are weeks, a night a month is none, and so is a night at each end of the longest span of single nights.
+  [nightsBack(daysBack(0, 140), ago => (ago < 7 ? 82 : 60)), TODAY], [nightsBack(daysBack(0, 6, 30)), TODAY], [nightsBack([0, shared.WEEKS_FROM_DAYS]), TODAY]
+] as const) {
+  ask('stageColumns', stageColumns, nights, until)
+  if (nights.length < 10) ask('hoursBars', hoursBars, nights, until, 'Europe/Warsaw')
+}
+ask('hoursBars', hoursBars, [measured('2026-12-17T03:00:00.000Z', '2026-12-17T12:30:00.000Z', 500, null)], TODAY, 'Europe/Warsaw')
+for (const [min, max] of [[640, 1160], [690, 870], [700, 700], [600, 1530], [0, 1440], [650, 1100]] as const) ask('clockAxis', clockAxis, min, max)
+for (const most of [7.6, 4.2, 11, 0, 5, 10, 10.5]) ask('hoursAxis', hoursAxis, most)
+
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
@@ -436,7 +511,8 @@ cases.constants = [{
     SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
     LOAD_DAYS, WHOLE_DAY_MIN: shared.WHOLE_DAY_MIN, RESTING_MIN_NIGHTS: shared.RESTING_MIN_NIGHTS, RECENT_MIN_DAYS: shared.RECENT_MIN_DAYS, BEFORE_MIN_DAYS: shared.BEFORE_MIN_DAYS, OWN_HIGHEST_RANGE: shared.OWN_HIGHEST_RANGE, EFFORT_ZONES: shared.EFFORT_ZONES,
     HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS,
-    STAGE_SEC: shared.STAGE_SEC, STAGES: shared.STAGES, MAX_STAGES: shared.MAX_STAGES, AWAKENING_MIN: shared.AWAKENING_MIN
+    STAGE_SEC: shared.STAGE_SEC, STAGES: shared.STAGES, MAX_STAGES: shared.MAX_STAGES, AWAKENING_MIN: shared.AWAKENING_MIN,
+    LATELY_DAYS: shared.LATELY_DAYS, LATELY_MIN_NIGHTS: shared.LATELY_MIN_NIGHTS, BARS_DAYS
   }
 }]
 
