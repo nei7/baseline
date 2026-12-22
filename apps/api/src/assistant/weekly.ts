@@ -6,7 +6,7 @@
 import { type LocalDate, addDays, intoDay, isoWeekday, localDateAt, startOfIsoWeek } from '@baseline/shared'
 import { and, eq, isNull, lt, lte, or } from 'drizzle-orm'
 import { db } from '../db/client'
-import { assistantSettings, userProfiles } from '../db/schema'
+import { assistantSettings, assistantSummaries, userProfiles } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { notify, weekNotice } from '../reminders/service'
 import { hasClaude } from './claude'
@@ -38,6 +38,15 @@ export function weekDue(now: Date, { timeZone, dayStartHour, time }: { timeZone:
 /** Why a week was not written, when that is nobody's fault: nothing in it, no consent any more, or the month's budget is spent. */
 const isQuiet = (error: unknown): boolean => error instanceof ApiError && (error.status === 409 || error.status === 403 || error.code === 'budget_exceeded')
 
+/** The person asked for the review of this week themselves, after it ended: it is whole, and paid for. */
+async function isWritten(userId: string, monday: LocalDate): Promise<boolean> {
+  const [row] = await db
+    .select({ detail: assistantSummaries.detail })
+    .from(assistantSummaries)
+    .where(and(eq(assistantSummaries.userId, userId), eq(assistantSummaries.kind, 'week'), eq(assistantSummaries.periodStart, monday)))
+  return row?.detail?.facts.over === true
+}
+
 /** Writes the review for everybody whose hour has come. Called once a minute; answers with how many were written. */
 export async function writeDueWeeks(clock: () => Date = () => new Date()): Promise<number> {
   if (!hasClaude()) return 0
@@ -53,8 +62,13 @@ export async function writeDueWeeks(clock: () => Date = () => new Date()): Promi
   for (const { settings, timeZone, dayStartHour } of people) {
     const { userId } = settings
     const monday = weekDue(now, { timeZone, dayStartHour, time: settings.weeklyTime })
-    if (monday === null || (settings.weeklyDoneFor !== null && settings.weeklyDoneFor >= monday)) continue
     const mine = eq(assistantSettings.userId, userId)
+    if (monday === null) {
+      // A week that kept failing until its days ran out is left alone, and the next one has all its tries.
+      if (settings.weeklyTries > 0) await db.update(assistantSettings).set({ weeklyTries: 0 }).where(mine)
+      continue
+    }
+    if (settings.weeklyDoneFor !== null && settings.weeklyDoneFor >= monday) continue
     // Claimed first, so that two servers never write, and pay for, the same week.
     const [claimed] = await db
       .update(assistantSettings)
@@ -65,8 +79,12 @@ export async function writeDueWeeks(clock: () => Date = () => new Date()): Promi
 
     let outcome: 'written' | 'quiet' | 'failed' = 'failed'
     try {
-      await writeWeek(userId, addDays(monday, 6), clock(), true)
-      outcome = 'written'
+      if (await isWritten(userId, monday)) {
+        outcome = 'quiet'
+      } else {
+        await writeWeek(userId, addDays(monday, 6), clock(), true)
+        outcome = 'written'
+      }
     } catch (error) {
       outcome = isQuiet(error) ? 'quiet' : 'failed'
       // One person's trouble must not keep the others from theirs. Not a word of the week in the log.

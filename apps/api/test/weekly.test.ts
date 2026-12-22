@@ -307,6 +307,38 @@ describe('the review written by itself', () => {
     expect(await settingsOf(refused)).toMatchObject({ weeklyDoneFor: null, weeklyOn: true })
   })
 
+  it('does not pay again for a week the person asked for after it ended', async () => {
+    const [whole, half] = [await personWith(), await personWith()]
+    for (const one of [whole, half]) {
+      await checkin(one, WEDNESDAY, 4)
+      await weekly(one, true)
+    }
+    script = [answer(), answer({ ...review, headline: 'Pół tygodnia.' })]
+    expect((await as(whole).put(`/api/v1/assistant/summaries/week/${SUNDAY}`)).status).toBe(200)
+    expect((await as(half).put(`/api/v1/assistant/summaries/week/${WEDNESDAY}`)).status).toBe(200)
+    // The one written in the middle of the week has no days after Wednesday: that one is written again, whole.
+    script = [answer()]
+    expect(await at(NEXT_MONDAY)).toBe(1)
+    expect(requests).toHaveLength(3)
+    expect(await weekOf(whole)).toMatchObject({ headline: review.headline, facts: { over: true } })
+    expect(await weekOf(half)).toMatchObject({ headline: review.headline, facts: { to: SUNDAY, over: true } })
+    expect(await settingsOf(whole)).toMatchObject({ weeklyDoneFor: MONDAY, weeklyProblem: null, weeklyLeaseUntil: null })
+  })
+
+  it('gives the next week all its tries when one kept failing until its days ran out', async () => {
+    const person = await personWith()
+    await checkin(person, WEDNESDAY, 4)
+    await weekly(person, true)
+    script = [{ content: [], status: 529 }]
+    // Tuesday evening: the hour after it is Wednesday already.
+    expect(await at(new Date('2026-06-16T20:30:00Z'))).toBe(0)
+    expect(await settingsOf(person)).toMatchObject({ weeklyDoneFor: null, weeklyTries: 1 })
+    expect(await at(new Date('2026-06-17T10:00:00Z'))).toBe(0)
+    expect(await settingsOf(person)).toMatchObject({ weeklyDoneFor: null, weeklyTries: 0 })
+    expect(requests).toHaveLength(1)
+    await weekly(person, false)
+  })
+
   it('tries again an hour after the model failed, three times at the most', async () => {
     const person = await personWith()
     await checkin(person, WEDNESDAY, 4)
