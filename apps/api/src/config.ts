@@ -12,7 +12,7 @@ const DEV_AUTH_SECRET = 'dev-only-secret-never-use-this-on-a-server-0000'
 export const config = {
   port,
   /** Contract version; keep in step with package.json. */
-  version: '0.2.0',
+  version: '0.3.0',
   production,
   /** The development cluster started by `pnpm db:up` listens here. */
   databaseUrl: env.DATABASE_URL || 'postgres://baseline@127.0.0.1:5433/baseline',
