@@ -2,9 +2,9 @@
 import { HOURS, MOGHADDAM_2026, NUNAN_2010, PIECE_MIN, SIEPE_2025, USUAL_MIN_NIGHTS, VAN_DE_VEN_2025, addDays, countedHere } from '@baseline/shared'
 
 /**
- * The pulse and the steps of one day, each piece of it from one device, and the steps of the last
- * weeks. When the body was stirred up is shown next to the stress the person gave themselves, and never
- * as a score: no device can tell nerves from joy or coffee.
+ * The pulse and the steps of one day, each piece of it from one device, the load worked out from that
+ * pulse, and the steps of the last weeks. When the body was stirred up is shown next to the stress the
+ * person gave themselves, and never as a score: no device can tell nerves from joy or coffee.
  */
 const { t, d } = useI18n()
 const today = useTodayStore()
@@ -26,15 +26,20 @@ const last = computed(() => today.currentDate())
 const day = computed(() => chosen.value ?? store.steps.at(-1)?.date ?? last.value)
 const heart = computed(() => store.hearts[day.value] ?? null)
 const heartFailed = ref(false)
+const report = computed(() => store.loads[day.value] ?? null)
+const reportFailed = ref(false)
 
 async function load() {
   await Promise.all([store.load(), nights.load()])
-  await loadHeart()
+  await loadDay()
 }
-async function loadHeart() {
+/** The pulse of the chosen day and its load, each of which may fail by itself. */
+async function loadDay() {
   const date = day.value
-  const there = await store.loadHeart(date)
-  if (date === day.value) heartFailed.value = !there
+  const [heartThere, loadThere] = await Promise.all([store.loadHeart(date), store.loadLoad(date)])
+  if (date !== day.value) return
+  heartFailed.value = !heartThere
+  reportFailed.value = !loadThere
 }
 onMounted(() => void load())
 useEventListener(document, 'visibilitychange', () => {
@@ -42,7 +47,8 @@ useEventListener(document, 'visibilitychange', () => {
 })
 watch(day, () => {
   heartFailed.value = false
-  if (store.loaded) void loadHeart()
+  reportFailed.value = false
+  if (store.loaded) void loadDay()
 })
 
 /** A year that is still being typed is a day too, only a very distant one. */
@@ -248,6 +254,12 @@ const sources = [SIEPE_2025, VAN_DE_VEN_2025, MOGHADDAM_2026, NUNAN_2010]
           </div>
         </template>
       </UCard>
+
+      <LoadCard
+        :date="day"
+        :report="report"
+        :failed="reportFailed"
+      />
 
       <UCard
         as="section"

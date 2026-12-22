@@ -1,4 +1,4 @@
-import { type Checkin, type HeartDay, type StepDay, type WorkoutHeart, addDays } from '@baseline/shared'
+import { type Checkin, type HeartDay, type LoadReport, type StepDay, type WorkoutHeart, addDays } from '@baseline/shared'
 
 /** How many days of steps are shown, as many as of nights. */
 const STEP_DAYS = 60
@@ -15,6 +15,8 @@ export const useSignalsStore = defineStore('signals', () => {
   const steps = ref<StepDay[]>([])
   const checkins = ref<Checkin[]>([])
   const hearts = ref<Record<string, HeartDay>>({})
+  /** By the last of the days each is about. */
+  const loads = ref<Record<string, LoadReport>>({})
   const loaded = ref(false)
   const errorKey = ref<string | null>(null)
   let latest = 0
@@ -46,6 +48,17 @@ export const useSignalsStore = defineStore('signals', () => {
     }
   }
 
+  /** The load of the days that end on one, and what is usual on it. The server works it out, so it is asked for like the pulse. */
+  async function loadLoad(date: string): Promise<boolean> {
+    try {
+      const report = await unwrap(api.GET('/api/v1/load', { params: { query: { from: loadFrom(date), to: date } } }))
+      loads.value = { ...loads.value, [date]: report }
+      return true
+    } catch {
+      return loads.value[date] !== undefined
+    }
+  }
+
   const stepsOf = (date: string): StepDay | null => steps.value.find(day => day.date === date) ?? null
   const stressOf = (date: string): number | null => checkins.value.find(checkin => checkin.date === date)?.stress ?? null
 
@@ -60,9 +73,10 @@ export const useSignalsStore = defineStore('signals', () => {
     steps.value = []
     checkins.value = []
     hearts.value = {}
+    loads.value = {}
     loaded.value = false
     errorKey.value = null
   }
 
-  return { steps, checkins, hearts, loaded, errorKey, load, loadHeart, stepsOf, stressOf, workoutHeart, reset }
+  return { steps, checkins, hearts, loads, loaded, errorKey, load, loadHeart, loadLoad, stepsOf, stressOf, workoutHeart, reset }
 })
