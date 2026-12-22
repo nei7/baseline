@@ -55,7 +55,7 @@ describe('a night in words', () => {
 describe('the nights of a file', () => {
   const on = (date: string): NightInput => {
     const { tracker: _, updatedAt: __, ...measured } = night
-    return { ...measured, date, startedAt: `${addDays(date, -1)}T21:40:00.000Z`, endedAt: `${date}T05:10:00.000Z` }
+    return { ...measured, date, startedAt: `${addDays(date, -1)}T21:40:00.000Z`, endedAt: `${date}T05:10:00.000Z`, stages: null }
   }
 
   it('go in pieces the server takes, and each night in one of them', () => {
