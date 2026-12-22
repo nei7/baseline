@@ -4,9 +4,12 @@
 /// day the night belongs to, and what the server is told of them.
 library;
 
+import 'dart:math';
+
 import '../api/schema.g.dart';
 import 'basics.dart';
 import 'dates.dart';
+import 'night_detail.dart';
 import 'words.dart';
 
 /// What a wrist can plausibly measure. Anything outside is a slip of the sensor and is left out.
@@ -270,7 +273,59 @@ NightInput _nightOf(List<SleepSession> sleep, LocalDate date, HealthRecords reco
     ),
     hrvMs: _mean(during(records.hrv), hrvRange),
     breathsPerMin: _mean(during(records.breaths), breathsRange),
+    stages: timelineOf(_stagesOf(sleep), start, end),
   );
+}
+
+/// The timeline of a night as the server takes it: a letter for each half a minute counted from
+/// [start], in order. None for a half minute that would begin at [end] or later, and no more than the
+/// longest night has. null when they say nothing: a night without a timeline is sent without one.
+String? timelineOf(Iterable<Stage> stages, DateTime start, DateTime end) {
+  final length = end.millisecondsSinceEpoch - start.millisecondsSinceEpoch;
+  final most = clampNum((length / (stageSec * Duration.millisecondsPerSecond)).ceil(), 0, maxStages);
+  final letters = stages.take(most).map((stage) => stage.letter).join();
+  return letters.replaceAll(Stage.missing.letter, '').isEmpty ? null : letters;
+}
+
+/// What a stage of an app is in the timeline. Those the minutes count as sleep without telling it
+/// apart are sleep there too, and all the others are being awake.
+Stage _stageOf(SleepStage stage) => switch (stage) {
+  SleepStage.light => Stage.light,
+  SleepStage.deep => Stage.deep,
+  SleepStage.rem => Stage.rem,
+  _ => _asleep.contains(stage) ? Stage.asleep : Stage.awake,
+};
+
+/// What each half a minute of a night was, from its beginning: the stage most of it passed in, and
+/// nothing where most of it has none. Of two that took as long, the one named first in [Stage] counts:
+/// being awake before any sleep, and anything before nothing. Empty when no app told a stage: all that
+/// is known then is when the night began and ended.
+List<Stage> _stagesOf(List<SleepSession> sleep) {
+  if (sleep.every((session) => session.stages.isEmpty)) return const [];
+  const width = stageSec * Duration.millisecondsPerSecond;
+  final start = sleep.first.start.millisecondsSinceEpoch;
+  final length = sleep.last.end.millisecondsSinceEpoch - start;
+  final spent = [for (var at = 0; at < length; at += width) List.filled(Stage.values.length, 0)];
+  for (final session in sleep) {
+    // One without stages counts as sleep from beginning to end, as it does in the minutes.
+    final spans = session.stages.isEmpty ? [(stage: SleepStage.sleeping, start: session.start, end: session.end)] : session.stages;
+    for (final (:stage, start: from, end: to) in spans) {
+      final until = min(length, to.millisecondsSinceEpoch - start);
+      for (var at = max(0, from.millisecondsSinceEpoch - start); at < until;) {
+        final next = min(until, (at ~/ width + 1) * width);
+        spent[at ~/ width][_stageOf(stage).index] += next - at;
+        at = next;
+      }
+    }
+  }
+  final stages = <Stage>[];
+  for (final (index, times) in spent.indexed) {
+    // The last one may be cut short by the end of the night.
+    final whole = min(width, length - index * width);
+    times[Stage.missing.index] = max(0, whole - times.reduce((sum, time) => sum + time));
+    stages.add(Stage.values.reduce((most, stage) => times[stage.index] > times[most.index] ? stage : most));
+  }
+  return stages;
 }
 
 int _minutes(Duration length) => jsRound(length.inMilliseconds / Duration.millisecondsPerMinute).toInt();

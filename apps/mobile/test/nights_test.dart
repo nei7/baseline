@@ -10,6 +10,7 @@ import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
 import 'package:baseline/features/nights/night_sync.dart';
 import 'package:baseline/features/nights/nights_card.dart';
@@ -97,7 +98,125 @@ void main() {
           'restingHr': 52,
           'hrvMs': 64.2,
           'breathsPerMin': 14.1,
+          // A letter for each half a minute, from 22:10 on.
+          'stages': '${'a' * 20}${'l' * 400}${'d' * 160}${'r' * 190}${'a' * 10}${'l' * 90}${'-' * 30}',
         },
+      });
+    });
+
+    group('the timeline of a night', () {
+      /// A sleep with its stages one after another from its beginning, each with its seconds. One that
+      /// is null is a hole: nothing was told of that time.
+      SleepSession session(String from, String to, List<(SleepStage?, int)> stages, {int more = 0}) {
+        final spans = <StageSpan>[];
+        var at = _at(from);
+        for (final (stage, seconds) in stages) {
+          final end = at.add(Duration(seconds: seconds));
+          if (stage != null) spans.add((stage: stage, start: at, end: end));
+          at = end;
+        }
+        return SleepSession(
+          source: _edge,
+          start: _at(from),
+          end: _at(to).add(Duration(seconds: more)),
+          offset: _warsaw,
+          modified: _at(to),
+          stages: spans,
+        );
+      }
+
+      /// `l120 -20 d60`: light sleep for an hour, ten minutes of which nothing is known, and half an hour of deep sleep.
+      String? told(List<SleepSession> sleep) {
+        final night = _nights(sleep).values.single;
+        final stages = night.stages;
+        if (stages == null) return null;
+        // A letter for every half a minute that began before the night ended.
+        final seconds = DateTime.parse(night.endedAt).difference(DateTime.parse(night.startedAt)).inSeconds;
+        expect(stages, hasLength((seconds / stageSec).ceil()));
+        return [for (final (:stage, :from, :to) in stageRuns(stages)) '${stage.letter}${to - from}'].join(' ');
+      }
+
+      /// The same of one sleep from 22:00 to 5:00, and some seconds [more].
+      String? toldOf(List<(SleepStage?, int)> stages, {int more = 0}) => told([session('17 22:00', '18 05:00', stages, more: more)]);
+
+      test('calls every kind of stage by its letter, and says nothing of a hole', () {
+        expect(
+          toldOf(const [
+            (SleepStage.awakeInBed, 600),
+            (SleepStage.light, 3600),
+            (null, 600),
+            (SleepStage.deep, 1800),
+            (SleepStage.outOfBed, 300),
+            (SleepStage.rem, 900),
+            (SleepStage.awake, 300),
+            (SleepStage.sleeping, 1200),
+            (SleepStage.unknown, 600),
+            (SleepStage.light, 15300),
+          ]),
+          'a20 l120 -20 d60 a10 r30 a10 s60 l510',
+        );
+      });
+
+      test('half a minute is what most of it was', () {
+        expect(
+          toldOf(const [
+            // Ten seconds of the first half a minute are light sleep, and all of the next but ten.
+            (SleepStage.awake, 20),
+            (SleepStage.light, 30),
+            (SleepStage.deep, 60),
+            // A hole takes the smaller part of one, and most of the next.
+            (null, 30),
+            (SleepStage.rem, 40),
+            (SleepStage.light, 25020),
+          ]),
+          'a1 l1 d2 -1 r1 l834',
+        );
+        // Of two that took as long, being awake counts before sleep, and anything before nothing.
+        expect(toldOf(const [(SleepStage.light, 15), (SleepStage.awake, 30), (SleepStage.deep, 30), (null, 30), (SleepStage.light, 25095)]), 'a2 d1 l837');
+      });
+
+      test('is there when sleep and waking were all that was told apart', () {
+        expect(toldOf(const [(SleepStage.sleeping, 12000), (SleepStage.awake, 1200), (SleepStage.sleeping, 12000)]), 's400 a40 s400');
+      });
+
+      test('says nothing of the time somebody was up between two sleeps', () {
+        const light = [(SleepStage.light, 4 * 3600)];
+        expect(told([session('17 21:00', '18 01:00', light), session('18 02:30', '18 06:30', light)]), 'l480 -180 l480');
+        // A sleep of which only the beginning and the end are known counts as sleep in the minutes, and here.
+        expect(told([session('17 21:00', '18 01:00', light), session('18 02:30', '18 06:30', const [])]), 'l480 -180 s480');
+      });
+
+      test('there is none when no stage was told', () {
+        expect(toldOf(const []), isNull);
+        expect(told([session('17 21:00', '18 01:00', const []), session('18 02:30', '18 05:30', const [])]), isNull);
+        expect(_nights([session('17 22:00', '18 05:00', const [])]).values.single.toJson(), isNot(contains('stages')));
+        // A minute of sleep in seven hours of which nothing else is known is still told.
+        expect(toldOf(const [(null, 3600), (SleepStage.light, 62)]), '-120 l2 -718');
+        // Less than half of any half a minute is not: a timeline of nothing says nothing.
+        const fourteen = (SleepStage.light, 14);
+        expect(toldOf(const [(null, 3600), fourteen, (null, 20), fourteen, (null, 20), fourteen]), isNull);
+      });
+
+      test('ends with the half a minute the night ends in', () {
+        expect(toldOf(const [(SleepStage.light, 25200)]), 'l840');
+        // Ten seconds after 5:00 are the last half a minute, and it is what most of them were.
+        expect(toldOf(const [(SleepStage.light, 25200), (SleepStage.deep, 4), (SleepStage.awake, 6)], more: 10), 'l840 a1');
+        expect(toldOf(const [(SleepStage.light, 25206)], more: 10), 'l841');
+        expect(toldOf(const [(SleepStage.light, 25200)], more: 29), 'l840 -1');
+      });
+
+      test('never has more letters than the server takes, whatever it is made of', () {
+        final (start, end) = (_at('17 22:00'), _at('18 05:00'));
+        Iterable<Stage> light(int count) => Iterable.generate(count, (_) => Stage.light);
+        expect(timelineOf(light(5000), start, end), 'l' * 840);
+        // The last letter may reach past the end of the night, as long as it begins before it.
+        expect(timelineOf(light(5000), start, end.add(const Duration(milliseconds: 1))), 'l' * 841);
+        expect(timelineOf(light(3), start, end), 'lll');
+        expect(timelineOf(light(5000), start, start.add(const Duration(days: 3))), hasLength(maxStages));
+        expect(timelineOf(const [], start, end), isNull);
+        expect(timelineOf(const [Stage.missing, Stage.missing], start, end), isNull);
+        expect(timelineOf(light(5), start, start), isNull);
+        expect(timelineOf(light(5), end, start), isNull);
       });
     });
 
@@ -182,6 +301,7 @@ void main() {
     test('whatever the records are, the server can take the nights', () {
       final random = Random(18);
       DateTime moment(int minutes) => _at('01 00:00').add(Duration(seconds: minutes * 60 + random.nextInt(60)));
+      var timelines = 0;
       for (var round = 0; round < 300; round++) {
         final sleep = <SleepSession>[];
         for (var n = random.nextInt(12); n >= 0; n--) {
@@ -223,8 +343,15 @@ void main() {
           for (final (value, (least, most)) in [(night.restingHr, restingHrRange), (night.hrvMs, hrvRange), (night.breathsPerMin, breathsRange)]) {
             if (value != null) expect(value, inInclusiveRange(least, most));
           }
+          // The letters of a timeline, a day of them at most, and none for a half minute that begins when the night is over.
+          if (night.stages case final stages?) {
+            expect(stages, matches(RegExp(r'^[aldrs-]{1,2880}$')));
+            expect((stages.length - 1) * 30, lessThan(seconds));
+            timelines++;
+          }
         }
       }
+      expect(timelines, greaterThan(100));
     });
   });
 
@@ -364,6 +491,8 @@ void main() {
       expect(server.got.single.complete!.toJson(), {'from': addDays(today, -2), 'to': today});
       expect(store().nights.map((night) => night.date), [addDays(today, -2), addDays(today, -1), today]);
       expect(store().nightOf(today)!.asleepMin, 420);
+      // What each half a minute was goes with them. The last hour in bed had no stage, and is longer or shorter when the clocks change.
+      expect(server.nights[_edge]!.values.map((night) => night['stages']), everyElement(matches(RegExp(r'^l{500}d{160}r{180}-*$'))));
       expect((store().here, store().whileClosed, phone.health.hourly), (true, true, true));
       expect(store().nameOf(store().nights.last.tracker), 'Edge');
       final (from, to) = phone.health.reads.single;

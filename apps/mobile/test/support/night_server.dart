@@ -48,11 +48,20 @@ class NightServer {
 
   static const at = '2026-12-18T08:00:00.000Z';
 
+  /// What the real one takes for the timeline of a night: its letters, a day of them at most, and
+  /// none for a half minute that begins when the night is over.
+  static bool _takes(NightInput night) {
+    final stages = night.stages;
+    if (stages == null) return true;
+    final length = DateTime.parse(night.endedAt).millisecondsSinceEpoch - DateTime.parse(night.startedAt).millisecondsSinceEpoch;
+    return RegExp(r'^[aldrs-]{1,2880}$').hasMatch(stages) && (stages.length - 1) * 30000 < length;
+  }
+
   Object _take(http.Request request) {
     final input = NightsInput.fromJson(jsonDecode(request.body) as Json);
     got.add(input);
     final NightsInput(:tracker, :complete) = input;
-    if (tracker!.id == refuses) return FakeServer.problem(422, 'validation_error');
+    if (tracker!.id == refuses || !input.nights.every(_takes)) return FakeServer.problem(422, 'validation_error');
     _names[tracker.id] = tracker.name;
     final kept = nights.putIfAbsent(tracker.id, () => {});
     final days = {for (final night in input.nights) night.date};
