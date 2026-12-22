@@ -7,8 +7,8 @@
  * before it. Written as the steps between neighbours, that says no step is below zero, and going
  * round the steps one at a time comes to the best answer there is.
  */
+import type { ListedIngredient } from '@baseline/shared'
 import { type Composition, type Known, knownAs } from './composition'
-import type { Ingredient } from './ingredient-list'
 
 /** What the label says 100 g has; null where it does not say. */
 export interface LabelValues {
@@ -44,7 +44,7 @@ const ADDITIVE_MOST = 0.5
 const isLittle = ({ most }: Item) => most < 5
 
 /** What an ingredient is, looked for by its own name and then by that of the compound it stands in: "palmowy" of "tluszcze roslinne". */
-const kindOf = ({ name }: Ingredient, within: string): Known | null => knownAs(name) ?? (within === '' ? null : knownAs(`${within} ${name}`))
+const kindOf = ({ name }: ListedIngredient, within: string): Known | null => knownAs(name) ?? (within === '' ? null : knownAs(`${within} ${name}`))
 
 /** Broken-stick lengths: what the shares are on average when only their order is known. */
 const byOrder = (count: number): number[] => {
@@ -58,7 +58,7 @@ const byOrder = (count: number): number[] => {
 }
 
 /** A percentage inside a compound: of the product, unless it does not fit there. */
-function sharesWithin(parts: Ingredient[], whole: number | null): (number | null)[] {
+function sharesWithin(parts: ListedIngredient[], whole: number | null): (number | null)[] {
   if (whole === null) return parts.map(() => null)
   const printed = parts.map(({ percent }) => percent)
   // Of the compound when one is more than its place in the order allows as a part of the product.
@@ -67,7 +67,7 @@ function sharesWithin(parts: Ingredient[], whole: number | null): (number | null
 }
 
 /** The list with its compounds taken apart, each part where the compound stood. */
-function flat(list: Ingredient[], within = '', whole: number | null = 100): Item[] {
+function flat(list: ListedIngredient[], within = '', whole: number | null = 100): Item[] {
   const shares = within === '' ? list.map(({ percent }) => percent) : sharesWithin(list, whole)
   const items = list.map((item, at): Item[] => {
     const percent = shares[at]!
@@ -153,7 +153,7 @@ interface Guess {
 }
 
 /** Shares by what is printed and by the order alone; null for an empty list. */
-function guessed(list: Ingredient[]): Guess | null {
+function guessed(list: ListedIngredient[]): Guess | null {
   const items = flat(list)
   // "mleko 2 %", with nothing or hardly anything after it: how fat it is, not how much.
   if (items[0]?.percent != null && items[0].percent * items.length < LEAST_FIRST) items[0].percent = null
@@ -178,13 +178,13 @@ function guessed(list: Ingredient[]): Guess | null {
 }
 
 /** Good enough to compare many lists with one another, and much quicker. */
-export const roughSharesOf = (list: Ingredient[]): Share[] => {
+export const roughSharesOf = (list: ListedIngredient[]): Share[] => {
   const { items = [], grams } = guessed(list) ?? {}
   return items.map(({ name, known }, at) => ({ name, known, grams: grams![at]! }))
 }
 
 /** The shares of a list; null when it is empty. */
-export function sharesOf(list: Ingredient[], label: LabelValues | null = null): Share[] | null {
+export function sharesOf(list: ListedIngredient[], label: LabelValues | null = null): Share[] | null {
   const first = guessed(list)
   if (!first) return null
   const { items, most, little, grams: guess } = first
