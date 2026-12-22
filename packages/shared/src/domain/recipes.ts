@@ -46,10 +46,10 @@ export const MAX_STEP_LENGTH = 1000
 export const MAX_STEPS = 40
 
 /**
- * Steps out of a pasted text: one per line, without the numbers and bullets they had. A line
- * that only says which step it is ("Krok 2:") is left out.
+ * Steps out of a text: one per line, without the numbers and bullets they had. A line that only
+ * says which step it is ("Krok 2:") is left out. They may be longer than a step can be kept.
  */
-export function splitSteps(text: string): string[] {
+export function stepLines(text: string): string[] {
   return text
     .split(/\r?\n/)
     .map((line) =>
@@ -58,7 +58,9 @@ export function splitSteps(text: string): string[] {
         .replace(/^krok\s*\d{1,2}\s*[.:)–-]?\s*/iu, '')
         .replace(/^(?:\d{1,2}\s*[.):](?!\d)|[-–—•*·])\s*/u, '')
         .trim()
-        .slice(0, MAX_STEP_LENGTH)
     )
     .filter((line) => line !== '')
 }
+
+/** The steps of a pasted text, each cut to the length a step may have. */
+export const splitSteps = (text: string): string[] => stepLines(text).map((line) => line.slice(0, MAX_STEP_LENGTH))

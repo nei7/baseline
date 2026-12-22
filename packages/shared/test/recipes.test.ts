@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOOD_CATEGORIES, type ShoppingEntry, type WantedFood, AISLES, addToShopping, aisleOf, kitchenName, scaleAmount, splitSteps } from '../src'
+import { FOOD_CATEGORIES, type ShoppingEntry, type WantedFood, AISLES, addToShopping, aisleOf, kitchenName, scaleAmount, splitSteps, stepLines } from '../src'
 
 describe('scaleAmount', () => {
   it('leaves the recipe itself exactly as it was written', () => {
@@ -44,6 +44,12 @@ describe('splitSteps', () => {
 
   it('finds nothing in nothing', () => {
     expect(splitSteps('  \n\n')).toEqual([])
+  })
+
+  it('cuts a step that is too long, which its lines alone do not', () => {
+    const long = `1. ${'a'.repeat(1010)}`
+    expect(splitSteps(long)[0]).toHaveLength(1000)
+    expect(stepLines(long)[0]).toHaveLength(1010)
   })
 })
 

@@ -9,6 +9,7 @@ const toast = useToast()
 const store = useTrainingStore()
 const today = useTodayStore()
 const api = useApi()
+const phone = useMediaQuery('(max-width: 639px)')
 
 const id = computed(() => String(route.params.id))
 const progress = ref<ExerciseProgress | null>(null)
@@ -68,13 +69,22 @@ const stall = computed(() => findStall(pastSessions({ sessions: newestFirst.valu
 // ---- the person's own exercise can be changed and removed ---------------------------------------
 
 const editing = ref(false)
+/** Whether the form was opened to say how the exercise is done, and not to change anything about it. */
+const describing = ref(false)
 const confirmingDelete = ref(false)
 const saving = ref(false)
+
+function edit(howItIsDone = false) {
+  describing.value = howItIsDone
+  editing.value = true
+}
 
 async function save(input: ExerciseInput) {
   saving.value = true
   try {
-    await store.saveExercise(id.value, input)
+    const saved = await store.saveExercise(id.value, input)
+    // Shown at once: the photograph before this one is gone from the server.
+    if (progress.value) progress.value = { ...progress.value, exercise: saved }
     editing.value = false
     await load()
   } catch (error) {
@@ -126,7 +136,7 @@ async function remove() {
             icon="i-lucide-pencil"
             color="neutral"
             variant="outline"
-            @click="editing = true"
+            @click="edit()"
           />
           <UButton
             icon="i-lucide-trash-2"
@@ -140,8 +150,9 @@ async function remove() {
 
       <div class="grid gap-6">
         <ExerciseGuide
-          v-if="!exercise.custom"
           :exercise="exercise"
+          :editable="exercise.custom && !exercise.archived"
+          @describe="edit(true)"
         />
         <ExerciseMuscles :exercise="exercise" />
         <UAlert
@@ -229,10 +240,12 @@ async function remove() {
         v-model:open="editing"
         :title="t('training.exercise.edit')"
         :description="t('training.picker.ownLead')"
+        :fullscreen="phone"
       >
         <template #body>
           <ExerciseForm
             :exercise="exercise"
+            :describing="describing"
             :submit-label="t('common.save')"
             :loading="saving"
             @submit="save"

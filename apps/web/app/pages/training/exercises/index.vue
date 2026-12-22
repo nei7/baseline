@@ -5,6 +5,7 @@ import { EQUIPMENT, type Equipment, type ExerciseInput, MUSCLES, type Muscle, ne
 const { t } = useI18n()
 const toast = useToast()
 const store = useTrainingStore()
+const phone = useMediaQuery('(max-width: 639px)')
 
 useHead({ title: () => `${t('training.exercises.title')} · ${t('app.name')}` })
 
@@ -129,6 +130,7 @@ async function create(input: ExerciseInput) {
       v-model:open="creating"
       :title="t('training.picker.ownTitle')"
       :description="t('training.picker.ownLead')"
+      :fullscreen="phone"
     >
       <template #body>
         <ExerciseForm

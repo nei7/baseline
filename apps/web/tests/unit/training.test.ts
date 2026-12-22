@@ -9,6 +9,7 @@ import {
   newWorkout,
   recordsOfWorkout,
   searchExercises,
+  stepsProblem,
   withFinishedWorkout,
   workoutInput,
   workoutTotals
@@ -25,6 +26,9 @@ const exercise = (extra: Partial<Exercise>): Exercise => ({
   tracking: 'weight_reps',
   primaryMuscles: ['chest'],
   secondaryMuscles: [],
+  steps: [],
+  filmUrl: null,
+  pictureId: null,
   custom: false,
   archived: false,
   ...extra
@@ -113,6 +117,18 @@ describe('exercise names and search', () => {
     expect(searchExercises(all, { query: '', muscle: 'lats', equipment: null })).toEqual([pullups, pulldown])
     expect(searchExercises(all, { query: '', muscle: 'lats', equipment: 'cable' })).toEqual([pulldown])
     expect(searchExercises(all, { query: '', muscle: null, equipment: null }, 2)).toHaveLength(2)
+  })
+})
+
+describe('stepsProblem', () => {
+  it('finds nothing wrong with none, and with as many and as long as can be kept', () => {
+    expect(stepsProblem([])).toBeNull()
+    expect(stepsProblem(Array.from({ length: 20 }, () => 'a'.repeat(1000)))).toBeNull()
+  })
+
+  it('says how many there may be, and which one is too long', () => {
+    expect(stepsProblem(Array.from({ length: 21 }, () => 'Usiądź.'))).toEqual({ key: 'training.exerciseForm.stepsTooMany', n: 20 })
+    expect(stepsProblem(['Usiądź.', 'a'.repeat(1001)])).toEqual({ key: 'training.exerciseForm.stepTooLong', n: 2 })
   })
 })
 

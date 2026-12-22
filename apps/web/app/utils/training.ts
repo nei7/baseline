@@ -4,6 +4,8 @@ import {
   type Exercise,
   type ExerciseHistory,
   type LocalDate,
+  MAX_EXERCISE_STEPS,
+  MAX_STEP_LENGTH,
   type Muscle,
   NO_BESTS,
   type PastSession,
@@ -40,6 +42,13 @@ export const DEFAULT_REST_SEC = 120
 
 /** The name to show: Polish where the catalogue has one. */
 export const exerciseName = (exercise: Pick<Exercise, 'name' | 'namePl'> | undefined): string => exercise?.namePl ?? exercise?.name ?? ''
+
+/** Why steps typed for an exercise cannot be kept, as the key of a message and the number in it; null when they can. */
+export function stepsProblem(steps: readonly string[]): { key: string, n: number } | null {
+  if (steps.length > MAX_EXERCISE_STEPS) return { key: 'training.exerciseForm.stepsTooMany', n: MAX_EXERCISE_STEPS }
+  const long = steps.findIndex(step => step.length > MAX_STEP_LENGTH)
+  return long === -1 ? null : { key: 'training.exerciseForm.stepTooLong', n: long + 1 }
+}
 
 export interface ExerciseFilter {
   query: string

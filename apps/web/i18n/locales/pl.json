@@ -525,9 +525,11 @@
       "end": "Koniec ruchu",
       "hold": "Pozycja",
       "none": "Tego ćwiczenia jeszcze nie opisaliśmy. Możesz poszukać filmu.",
-      "ownNone": "Nie ma tu jeszcze opisu. Możesz dodać zdjęcie, kroki i link do filmu.",
+      "ownNone": "Nie ma tu jeszcze opisu.",
+      "ownCan": "Możesz dodać zdjęcie, kroki i link do filmu.",
       "addOwn": "Dodaj opis",
       "photoOf": "Zdjęcie ćwiczenia: {name}",
+      "photoMissing": "Nie udało się teraz wczytać zdjęcia.",
       "film": "Szukaj filmu na YouTube",
       "ownFilm": "Obejrzyj film na YouTube",
       "drawings": "Rysunki (zmienione):"

@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { EQUIPMENT, type Exercise, type ExerciseInput, MUSCLES, type Muscle, TRACKING } from '@baseline/shared'
-import type { FormError } from '@nuxt/ui'
+import { EQUIPMENT, type Exercise, type ExerciseInput, MUSCLES, type Muscle, TRACKING, stepLines, youtubeLink } from '@baseline/shared'
+import type { FormError, FormErrorEvent } from '@nuxt/ui'
 
-/** One of the person's own exercises: for the machine at their gym that no catalogue knows. */
+/**
+ * One of the person's own exercises: for the machine at their gym that no catalogue knows. How it
+ * is done can be shown and written down too, and none of that has to be.
+ */
 const props = defineProps<{
   exercise?: Exercise | null
   /** What the name starts with, for example what was typed into the search. */
   suggestedName?: string
+  /** Opened to say how it is done: the form starts there. What the exercise is was said before. */
+  describing?: boolean
   submitLabel: string
   loading?: boolean
 }>()
@@ -20,7 +25,18 @@ const state = reactive({
   equipment: props.exercise?.equipment ?? 'machine',
   tracking: props.exercise?.tracking ?? 'weight_reps',
   primary: (props.exercise?.primaryMuscles[0] ?? 'chest') as Muscle,
-  secondary: [...(props.exercise?.secondaryMuscles ?? [])] as Muscle[]
+  secondary: [...(props.exercise?.secondaryMuscles ?? [])] as Muscle[],
+  // An exercise the device kept before there were these three has none of them.
+  pictureId: props.exercise?.pictureId ?? null,
+  steps: (props.exercise?.steps ?? []).join('\n'),
+  film: props.exercise?.filmUrl ?? ''
+})
+/** The photograph is on its way: saved now, the exercise would be left without it. */
+const sending = ref(false)
+
+const description = useTemplateRef('description')
+onMounted(() => {
+  if (props.describing) description.value?.scrollIntoView()
 })
 
 const equipmentItems = computed(() => EQUIPMENT.map(value => ({ label: t(`equipment.${value}`), value })))
@@ -33,27 +49,43 @@ function toggleSecondary(muscle: Muscle) {
 }
 
 function validate(): FormError[] {
-  return state.name.trim() === '' ? [{ name: 'name', message: t('training.exerciseForm.nameRequired') }] : []
+  const errors: FormError[] = []
+  if (state.name.trim() === '') errors.push({ name: 'name', message: t('training.exerciseForm.nameRequired') })
+  const problem = stepsProblem(stepLines(state.steps))
+  if (problem) errors.push({ name: 'steps', message: t(problem.key, { n: problem.n }) })
+  if (state.film.trim() !== '' && !youtubeLink(state.film)) errors.push({ name: 'film', message: t('training.exerciseForm.filmWrong') })
+  return errors
+}
+
+/** The form is longer than a phone: a field that needs a change may be out of sight. */
+function showProblem({ errors }: FormErrorEvent) {
+  document.getElementById(errors[0]?.id ?? '')?.focus()
 }
 
 function onSubmit() {
-  if (validate().length > 0) return
+  if (sending.value || validate().length > 0) return
   emit('submit', {
     name: state.name.trim(),
     equipment: state.equipment,
     tracking: state.tracking,
     primaryMuscles: [state.primary],
-    secondaryMuscles: state.secondary.filter(muscle => muscle !== state.primary)
+    secondaryMuscles: state.secondary.filter(muscle => muscle !== state.primary),
+    pictureId: state.pictureId,
+    steps: stepLines(state.steps),
+    filmUrl: youtubeLink(state.film)
   })
 }
 </script>
 
 <template>
+  <!-- Not locked while it is checked, which takes no time: a locked field could not get the cursor. -->
   <UForm
     :state="state"
     :validate="validate"
+    :loading-auto="false"
     class="grid gap-5"
     @submit="onSubmit"
+    @error="showProblem"
   >
     <UFormField
       name="name"
@@ -123,6 +155,52 @@ function onSubmit() {
       </div>
     </UFormField>
 
+    <div
+      ref="description"
+      class="grid gap-5"
+    >
+      <UFormField
+        name="photo"
+        :label="t('training.exerciseForm.photo')"
+        :hint="t('common.optional')"
+      >
+        <PicturePicker
+          v-model="state.pictureId"
+          v-model:sending="sending"
+          :what="state.name.trim() || t('training.picker.ownTitle')"
+        />
+      </UFormField>
+
+      <UFormField
+        name="steps"
+        :label="t('training.exerciseForm.steps')"
+        :hint="t('common.optional')"
+        :help="t('training.exerciseForm.stepsHelp')"
+      >
+        <UTextarea
+          v-model="state.steps"
+          :rows="3"
+          autoresize
+          :placeholder="t('training.exerciseForm.stepsPlaceholder')"
+          class="w-full"
+        />
+      </UFormField>
+
+      <UFormField
+        name="film"
+        :label="t('training.exerciseForm.film')"
+        :hint="t('common.optional')"
+        :help="t('training.exerciseForm.filmHelp')"
+      >
+        <UInput
+          v-model="state.film"
+          inputmode="url"
+          autocomplete="off"
+          class="w-full"
+        />
+      </UFormField>
+    </div>
+
     <div class="flex justify-end gap-2">
       <UButton
         :label="t('common.cancel')"
@@ -134,6 +212,7 @@ function onSubmit() {
         type="submit"
         :label="submitLabel"
         :loading="loading"
+        :disabled="sending"
       />
     </div>
   </UForm>
