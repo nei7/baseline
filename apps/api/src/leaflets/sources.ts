@@ -18,7 +18,6 @@ import { request } from 'node:https'
 import { Readable } from 'node:stream'
 import { gunzipSync } from 'node:zlib'
 import { type Aisle, type FoodCategory, type LeafletChain, type LocalDate, type OfferDraft, type OfferUnit, addDays, aisleOf, barcodeOf, isLocalDate, localDateAt } from '@baseline/shared'
-import { config } from '../config'
 import type { PageImage } from '../offers/leaflet'
 import { fitted, small } from './picture'
 
@@ -89,6 +88,9 @@ export function replaceLeafletSites(stand: Connection | null): void {
   connection = stand ?? real
 }
 
+/** What the shops, the makers of food and Lisek are told of who asks. The name of this app is nobody else's business. */
+const WHO_ASKS = 'grocery-list/1.0'
+
 const PATIENCE_MS = 20_000
 const MOST_REDIRECTS = 3
 const LARGEST_PAGE = 8_000_000
@@ -114,7 +116,7 @@ async function ask(address: string, hosts: string[], largest: number, pace = 1):
   for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects++) {
     if (url.protocol !== 'https:' || !hosts.includes(url.hostname)) throw new Error(`${url.hostname} is not a host of this chain`)
     if (connection.pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, connection.pauseMs * pace))
-    const response = await connection.fetch(url.href, { headers: { 'User-Agent': `Baseline/${config.version}` }, signal: AbortSignal.timeout(PATIENCE_MS) })
+    const response = await connection.fetch(url.href, { headers: { 'User-Agent': WHO_ASKS }, signal: AbortSignal.timeout(PATIENCE_MS) })
     const next = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
     if (next) {
       await response.body?.cancel()

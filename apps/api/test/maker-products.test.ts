@@ -104,6 +104,16 @@ describe('a look at the makers', () => {
     expect((await look(addDays(TODAY, 96))).read).toBe(3)
   })
 
+  it('does not say which app asks, neither to a maker nor to Lisek', async () => {
+    sell(shopProduct({ id: '1', name: 'Chleb', barcode: CODE, chain: 'Dino' }))
+    const stand = leafletSites(sites({ [pageAt('deser')]: makerPage({ name: 'Deser' }) }))
+    const told = new Map<string, unknown>()
+    replaceLeafletSites({ ...stand, fetch: (url, init) => (told.set(new URL(url).host, init.headers), stand.fetch(url)) })
+    await refreshMakerProducts(TODAY)
+    expect([...told.keys()].toSorted()).toEqual(['bobas.test', 'lisek.app', 'mleczarnia.test'])
+    for (const headers of told.values()) expect(headers).toEqual({ 'User-Agent': 'grocery-list/1.0' })
+  })
+
   it('asks nobody where nobody ran the script', () => {
     expect(isMakersDue(TODAY)).toBe(false)
   })
