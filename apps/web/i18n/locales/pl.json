@@ -1722,6 +1722,13 @@
         "nights": "Zobacz swoje noce",
         "highest": "Nie znamy Twojego najwyższego tętna. Podaj w profilu datę urodzenia albo własne najwyższe tętno."
       },
+      "workout": {
+        "title": "Obciążenie treningu",
+        "note": "Liczone z samego tętna, bez serii i ciężarów. W treningu siłowym czujniki na nadgarstku pokazywały tętno średnio o około 7 uderzeń na minutę za niskie, więc taki trening dostaje tutaj niższą liczbę.",
+        "source": "Przegląd 44 badań",
+        "missing": "Pokażemy je, gdy będzie znane Twoje tętno spoczynkowe i najwyższe.",
+        "more": "Zobacz, czego brakuje"
+      },
       "evidence": {
         "what": "Ta liczba powstaje z samego tętna. Liczy wszystko, co je podniosło, i nie wie, co to było. Nie jest oceną i nie ma celu.",
         "strength": "W treningu siłowym czujniki na nadgarstku pokazywały tętno średnio o około 7 uderzeń na minutę za niskie (przegląd 44 badań). Taki trening dostaje więc tutaj niższą liczbę. Serie i ciężary są w samym treningu.",

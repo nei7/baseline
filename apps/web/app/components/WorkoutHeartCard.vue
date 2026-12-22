@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { MOGHADDAM_2026, type Workout, type WorkoutHeart } from '@baseline/shared'
+import { MOGHADDAM_2026, type Workout, type WorkoutHeart, ZHANG_2020 } from '@baseline/shared'
 
 /**
- * The pulse of a finished workout, with the moments its sets were ticked off. It comes from the memory
- * of the device and may arrive hours later, so a workout without it says nothing about it.
+ * The pulse of a finished workout, with the moments its sets were ticked off, and the load worked out
+ * from that pulse. It comes from the memory of the device and may arrive hours later, so a workout
+ * without it says nothing about it. The load knows nothing of sets and weights, and the card says so.
  */
 const props = defineProps<{ workout: Workout }>()
 
@@ -92,5 +93,39 @@ const timeText = (minute: number) => (Number.isInteger(minute) ? `${minute} min`
         class="underline decoration-1 underline-offset-2"
       >{{ t('signals.workout.source') }}</a>
     </p>
+
+    <div class="mt-4 border-t border-default pt-4">
+      <h3 class="text-sm text-muted">
+        {{ t('signals.load.workout.title') }}
+      </h3>
+      <template v-if="heart.load !== null && heart.zoneMin">
+        <p class="text-2xl font-semibold text-highlighted tabular-nums">
+          {{ amountText(heart.load) }}
+        </p>
+        <ZoneBar
+          :zone-min="heart.zoneMin"
+          class="mt-3"
+        />
+        <p class="mt-3 text-sm text-muted">
+          {{ t('signals.load.workout.note') }}
+          <a
+            :href="ZHANG_2020.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline decoration-1 underline-offset-2"
+          >{{ t('signals.load.workout.source') }}</a>
+        </p>
+      </template>
+      <p
+        v-else
+        class="mt-1 text-sm text-muted"
+      >
+        {{ t('signals.load.workout.missing') }}
+        <NuxtLink
+          to="/mind/signals"
+          class="underline decoration-1 underline-offset-2"
+        >{{ t('signals.load.workout.more') }}</NuxtLink>
+      </p>
+    </div>
   </UCard>
 </template>
