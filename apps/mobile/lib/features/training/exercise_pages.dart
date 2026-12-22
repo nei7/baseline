@@ -20,6 +20,7 @@ import '../../widgets/inputs.dart';
 import '../../widgets/line_chart.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../pictures/pictures.dart';
 import 'exercise_picker.dart';
 import 'training_store.dart';
 
@@ -110,8 +111,18 @@ class _ExercisePageState extends ConsumerState<ExercisePage> with Reloading {
   @override
   Future<void> load() => ref.read(trainingProvider).restore();
 
-  Future<void> _edit(Exercise exercise) async {
-    if (await openExerciseForm(context, exercise: exercise) != null) ref.invalidate(_progressProvider(widget.id));
+  /// The form starts from what the server has. A copy on the phone may be older than the photograph,
+  /// the steps or the film, and saving it would take them away.
+  Future<void> _edit() async {
+    final provider = _progressProvider(widget.id);
+    if (ref.read(provider).hasError) ref.invalidate(provider);
+    final Exercise exercise;
+    try {
+      exercise = (await ref.read(provider.future)).exercise;
+    } on Object catch (error) {
+      return toastProblem(error);
+    }
+    if (mounted && await openExerciseForm(context, exercise: exercise) != null) ref.invalidate(provider);
   }
 
   Future<void> _remove(Exercise exercise) async {
@@ -147,12 +158,12 @@ class _ExercisePageState extends ConsumerState<ExercisePage> with Reloading {
       actions: [
         if (exercise.custom && !exercise.archived)
           MoreMenu([
-            (label: t('training.exercise.edit'), icon: LucideIcons.pencil, onTap: () => _edit(exercise)),
+            (label: t('training.exercise.edit'), icon: LucideIcons.pencil, onTap: _edit),
             (label: t('training.exercise.remove'), icon: LucideIcons.trash2, onTap: () => _remove(exercise)),
           ], label: t('common.more')),
       ],
       children: [
-        if (!exercise.custom) GuideCard(exercise),
+        GuideCard(exercise, onDescribe: exercise.archived ? null : _edit),
         MuscleCard(exercise),
         Answer(answer, onRetry: retry, builder: (progress) => Gaps(16, _told(context, progress, exercise))),
       ],
@@ -258,16 +269,24 @@ class _ExercisePageState extends ConsumerState<ExercisePage> with Reloading {
   }
 }
 
-/// How an exercise of the catalogue is done: drawings, steps, and a way to a film. All but the film works offline.
+/// How an exercise is done. One of the catalogue has drawings, steps and a way to look for a film;
+/// one of the person's own has what they gave it: a photograph, steps, a film. All but the films
+/// works offline, a photograph once it was seen on this phone.
 class GuideCard extends ConsumerWidget {
-  const GuideCard(this.exercise, {super.key});
+  const GuideCard(this.exercise, {super.key, this.onDescribe});
   final Exercise exercise;
+
+  /// Leads to describing an exercise of one's own that has nothing yet.
+  final VoidCallback? onDescribe;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final content = ref.watch(contentProvider);
     final guide = content.exerciseGuides[exercise.sourceKey];
     final pictures = guide?.pictures ?? const [];
+    final steps = guide?.steps ?? exercise.steps;
+    final (photograph, film) = (exercise.pictureId, exercise.filmUrl);
+    final nothing = steps.isEmpty && (!exercise.custom || (photograph == null && film == null));
     return AppCard(
       child: Gaps(12, [
         Heading(t('training.guide.title')),
@@ -280,30 +299,25 @@ class GuideCard extends ConsumerWidget {
                 Flexible(child: _Drawing(picture, exerciseName(exercise), pictures.length == 1 ? 'hold' : (at == 0 ? 'start' : 'end'))),
             ],
           ),
-        if (guide == null)
-          Text(t('training.guide.none'), style: context.smallMuted)
-        else
-          for (final (at, step) in guide.steps.indexed)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 24,
-                  child: Text('${at + 1}.', style: context.body.copyWith(fontFeatures: tabular)),
-                ),
-                Expanded(child: Text(step, style: context.body)),
-              ],
-            ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Btn(
-            t('training.guide.film'),
-            icon: LucideIcons.externalLink,
-            look: Look.outline,
-            tone: Tone.neutral,
-            onPressed: () => openLink(exerciseFilmSearch(exercise.name)),
+        if (photograph != null) OwnPicture(photograph, key: ValueKey(photograph), label: t('training.guide.photoOf', {'name': exerciseName(exercise)})),
+        if (nothing) Text(t(exercise.custom ? 'training.guide.ownNone' : 'training.guide.none'), style: context.smallMuted),
+        for (final (at, step) in steps.indexed)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text('${at + 1}.', style: context.body.copyWith(fontFeatures: tabular)),
+              ),
+              Expanded(child: Text(step, style: context.body)),
+            ],
           ),
-        ),
+        if (film != null)
+          _button('ownFilm', LucideIcons.externalLink, () => openLink(film))
+        else if (!exercise.custom)
+          _button('film', LucideIcons.externalLink, () => openLink(exerciseFilmSearch(exercise.name)))
+        else if (nothing && onDescribe != null)
+          _button('addOwn', LucideIcons.pencil, onDescribe!),
         if (pictures.isNotEmpty)
           Wrap(
             spacing: 8,
@@ -322,7 +336,21 @@ class GuideCard extends ConsumerWidget {
       ]),
     );
   }
+
+  Widget _button(String key, IconData icon, VoidCallback onPressed) => Align(
+    alignment: Alignment.centerLeft,
+    child: Btn(t('training.guide.$key'), icon: icon, look: Look.outline, tone: Tone.neutral, onPressed: onPressed),
+  );
 }
+
+/// How an exercise is done and which muscles it uses, over the screen that is open: a workout goes
+/// on underneath, and so does the rest.
+Future<void> previewExercise(BuildContext context, Exercise exercise) => showSheet<void>(
+  context,
+  title: exerciseName(exercise),
+  description: describeExercise(exercise),
+  builder: (_) => Gaps(16, [GuideCard(exercise), MuscleCard(exercise)]),
+);
 
 /// One drawing. The file is black lines on nothing, which take the colour of text here.
 class _Drawing extends StatelessWidget {

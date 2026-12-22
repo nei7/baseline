@@ -13,6 +13,7 @@ import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
+import 'exercise_pages.dart';
 
 /// What a set would be if it went as suggested, or as last time when the plan says nothing.
 ({double? weightKg, int? reps, int? durationSec}) expectedSet(int index, Suggestion? suggestion, ExerciseHistory? history) {
@@ -273,6 +274,21 @@ class WorkoutExerciseCard extends StatelessWidget {
                       ),
                     ],
                     if (entry.note != null) Text(entry.note!, style: context.smallMuted.copyWith(fontStyle: FontStyle.italic)),
+                    if (exercise case final exercise?) ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Btn(
+                          t('training.workout.preview'),
+                          semanticLabel: t('training.workout.previewOf', {'name': name}),
+                          icon: LucideIcons.eye,
+                          look: Look.outline,
+                          tone: Tone.neutral,
+                          small: true,
+                          onPressed: () => previewExercise(context, exercise),
+                        ),
+                      ),
+                    ],
                   ]),
                 ),
               ),

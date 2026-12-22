@@ -59,9 +59,15 @@ class TrainingStore extends PersonalStore {
   Future<void> _restore() async {
     active ??= await kept(_activeKey, Workout.fromJson);
     pack ??= await kept(_packKey, TrainingPack.fromJson);
-    if (exercises.isEmpty) exercises = (await kept(_exercisesKey, ExerciseList.fromJson))?.items ?? const [];
+    if (exercises.isEmpty) exercises = await kept(_exercisesKey, _keptExercises) ?? const [];
     changed();
   }
+
+  /// A copy from before exercises had steps is still read: without it a gym with no connection
+  /// would have a workout without names.
+  static List<Exercise> _keptExercises(Json json) => [
+    for (final item in json['items'] as List) Exercise.fromJson({'steps': const <String>[], ...item as Json}),
+  ];
 
   Future<void> _keepActive() async {
     final workout = active;
@@ -187,7 +193,8 @@ class TrainingStore extends PersonalStore {
   }
 
   Future<Exercise> saveExercise(String id, ExerciseInput input) async {
-    final saved = await api.putExercise(id: id, body: input);
+    // Whoever took the photograph or the film away means it: what is only left out stays as it was.
+    final saved = Exercise.fromJson(await api.send('PUT', ApiPath.putExercise(id: id), {'filmUrl': null, 'pictureId': null, ...input.toJson()}) as Json);
     await _keepExercise(saved);
     return saved;
   }

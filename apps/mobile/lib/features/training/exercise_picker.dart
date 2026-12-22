@@ -5,12 +5,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../api/schema.g.dart';
 import '../../app/theme.dart';
 import '../../domain/ids.dart';
+import '../../domain/kitchen.dart';
 import '../../domain/training.dart';
+import '../../domain/youtube.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../pictures/pictures.dart';
 import 'training_store.dart';
 
 String muscleName(Muscle muscle) => t('muscles.${muscle.wire}');
@@ -126,12 +129,33 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   late Tracking _tracking = widget.exercise?.tracking ?? Tracking.weightReps;
   late Muscle _primary = widget.exercise?.primaryMuscles.firstOrNull ?? Muscle.chest;
   late Set<Muscle> _secondary = {...?widget.exercise?.secondaryMuscles};
+  late String? _pictureId = widget.exercise?.pictureId;
+  late String _steps = widget.exercise?.steps.join('\n') ?? '';
+  late String _film = widget.exercise?.filmUrl ?? '';
+  final _nameField = GlobalKey();
   bool _nameMissing = false;
+  String? _stepsProblem;
+  bool _filmWrong = false;
+  bool _sending = false;
   bool _saving = false;
 
+  String? _wrongWith(String steps) {
+    final lines = [...steps.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty)];
+    if (lines.length > maxExerciseSteps) return t('training.exerciseForm.stepsTooMany', {'n': maxExerciseSteps});
+    final long = lines.indexWhere((line) => line.length > maxStepLength);
+    return long < 0 ? null : t('training.exerciseForm.stepTooLong', {'n': long + 1});
+  }
+
   Future<void> _save() async {
-    setState(() => _nameMissing = _name.trim().isEmpty);
-    if (_nameMissing) return;
+    final film = youtubeLink(_film);
+    setState(() {
+      _nameMissing = _name.trim().isEmpty;
+      _stepsProblem = _wrongWith(_steps);
+      _filmWrong = film == null && _film.trim().isNotEmpty;
+    });
+    // The name is far above the button.
+    if (_nameMissing) return Scrollable.ensureVisible(_nameField.currentContext!, duration: const Duration(milliseconds: 200));
+    if (_stepsProblem != null || _filmWrong) return;
     setState(() => _saving = true);
     try {
       final saved = await ref
@@ -144,6 +168,9 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
               tracking: _tracking,
               primaryMuscles: [_primary],
               secondaryMuscles: [..._secondary.where((muscle) => muscle != _primary)],
+              steps: splitSteps(_steps),
+              filmUrl: film,
+              pictureId: _pictureId,
             ),
           );
       if (mounted) Navigator.pop(context, saved);
@@ -158,6 +185,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   Widget build(BuildContext context) => Gaps(20, [
     Field(
       t('training.exerciseForm.name'),
+      key: _nameField,
       error: _nameMissing ? t('training.exerciseForm.nameRequired') : null,
       child: TextBox(value: _name, onChanged: (value) => _name = value, maxLength: 80),
     ),
@@ -204,9 +232,34 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
         ],
       ),
     ),
+    Field(
+      t('training.exerciseForm.photo'),
+      hint: t('common.optional'),
+      child: PicturePicker(
+        id: _pictureId,
+        what: _name.trim().isEmpty ? t('training.workout.unknownExercise') : _name.trim(),
+        onChanged: (id) => setState(() => _pictureId = id),
+        onSending: (on) => setState(() => _sending = on),
+      ),
+    ),
+    Field(
+      t('training.exerciseForm.steps'),
+      hint: t('common.optional'),
+      help: t('training.exerciseForm.stepsHelp'),
+      error: _stepsProblem,
+      child: TextBox(value: _steps, onChanged: (value) => _steps = value, lines: 4, maxLines: 14, placeholder: t('training.exerciseForm.stepsPlaceholder')),
+    ),
+    Field(
+      t('training.exerciseForm.film'),
+      hint: t('common.optional'),
+      help: t('training.exerciseForm.filmHelp'),
+      error: _filmWrong ? t('training.exerciseForm.filmWrong') : null,
+      child: TextBox(value: _film, onChanged: (value) => _film = value, keyboard: TextInputType.url),
+    ),
     Align(
       alignment: Alignment.centerRight,
-      child: Btn(t(widget.exercise == null ? 'training.picker.ownSave' : 'common.save'), onPressed: _save, loading: _saving),
+      // Saved now, it would be saved without the photograph that is on its way.
+      child: Btn(t(widget.exercise == null ? 'training.picker.ownSave' : 'common.save'), onPressed: _sending ? null : _save, loading: _saving),
     ),
   ]);
 }
