@@ -204,3 +204,33 @@ export function usualLoad(past: readonly PastLoad[], { date, line }: Pick<PastLo
   if (loads.length < USUAL_MIN_NIGHTS) return { usual: null, days: loads.length }
   return { usual: { low: tenth(quantile(loads, 0.1)), high: tenth(quantile(loads, 0.9)) }, days: loads.length }
 }
+
+/**
+ * The last days and the weeks before them, and of how many whole days each must have at least. Both
+ * the lengths and the least numbers of days are choices of this app and not from a paper.
+ */
+export const RECENT_DAYS = 7
+export const RECENT_MIN_DAYS = 5
+export const BEFORE_DAYS = 21
+export const BEFORE_MIN_DAYS = 10
+
+/** The mean load of some whole days, to one decimal place, and how many days it is of. */
+export interface MeanLoad {
+  load: number
+  days: number
+}
+
+/**
+ * The mean load of the whole days among the seven that end on a day, and of those in the three weeks
+ * before these seven, by one line. A mean of the whole days and not a sum: a week with a day missing
+ * would otherwise pass for a quieter one, and nothing is scaled up. They stand next to each other as
+ * they are: no ratio is made of them. null where there are too few whole days.
+ */
+export function recentLoad(past: readonly PastLoad[], { date, line }: Pick<PastLoad, 'date' | 'line'>): { recent: MeanLoad | null, before: MeanLoad | null } {
+  const from = addDays(date, 1 - RECENT_DAYS)
+  const mean = (first: LocalDate, last: LocalDate, least: number): MeanLoad | null => {
+    const loads = past.flatMap((day) => (day.whole && day.load !== null && day.line !== null && day.line === line && day.date >= first && day.date <= last ? [day.load] : []))
+    return loads.length < least ? null : { load: tenth(loads.reduce((sum, load) => sum + load, 0) / loads.length), days: loads.length }
+  }
+  return { recent: mean(from, date, RECENT_MIN_DAYS), before: mean(addDays(from, -BEFORE_DAYS), addDays(from, -1), BEFORE_MIN_DAYS) }
+}

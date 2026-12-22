@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BEFORE_DAYS,
+  BEFORE_MIN_DAYS,
   type LoadBasis,
   type PastLoad,
   PIECES,
+  RECENT_DAYS,
+  RECENT_MIN_DAYS,
   RESTING_MIN_NIGHTS,
   RESTING_WINDOW_DAYS,
   USUAL_MIN_NIGHTS,
@@ -13,6 +17,7 @@ import {
   highestPulse,
   loadBasis,
   loadOf,
+  recentLoad,
   reserveShare,
   restingPulse,
   usualLoad,
@@ -32,6 +37,7 @@ const pieces = (values: Record<number, number | null>, rest: number | null = nul
 const span = (from: number, count: number, beats: number) => Object.fromEntries(Array.from({ length: count }, (_, index) => [from + index, beats]))
 const day = (beats: (number | null)[], extra: { workouts?: Map<number, (number | null)[]>, night?: Set<number> } = {}) => ({ beats, workouts: extra.workouts ?? new Map<number, (number | null)[]>(), night: extra.night ?? new Set<number>() })
 const NO_ZONE = { light: 0, moderate: 0, vigorous: 0, nearMax: 0 }
+const tenth = (value: number) => Math.round(value * 10) / 10
 
 describe('the share of the reserve', () => {
   it('is how far the pulse is from the resting one to the highest', () => {
@@ -192,5 +198,40 @@ describe('the usual load', () => {
   it('is of the four weeks before the day, without the day itself', () => {
     const all = [...past(Array.from({ length: 60 }, () => 40)), { ...ABOUT, load: 900, whole: true }, { date: addDays(TODAY, -USUAL_WINDOW_DAYS - 1), line: 'strap', load: 900, whole: true }]
     expect(usualLoad(all, ABOUT)).toEqual({ usual: { low: 40, high: 40 }, days: USUAL_WINDOW_DAYS })
+  })
+})
+
+describe('the last days next to the weeks before them', () => {
+  const ABOUT = { date: TODAY, line: 'strap' }
+  /** One whole day for each load, the last of them as many days before the day itself. */
+  const upTo = (loads: (number | null)[], ago = 0, extra: Partial<PastLoad> = {}): PastLoad[] => loads.map((load, index) => ({ date: addDays(TODAY, index + 1 - loads.length - ago), line: 'strap', load, whole: true, ...extra }))
+  const same = (count: number, load: number) => Array.from({ length: count }, () => load)
+
+  it('are means of their whole days, and no sums', () => {
+    expect(recentLoad(upTo([10, 20, 30, 40, 50, 60, 70]), ABOUT).recent).toEqual({ load: 40, days: 7 })
+    // A day that was not measured makes the week no quieter.
+    expect(recentLoad([...upTo([10, 20, 30]), ...upTo([50, 60, 70], 4)], ABOUT).recent).toEqual({ load: 40, days: 6 })
+    expect(recentLoad(upTo([10, 10, 10, 10, 11]), ABOUT).recent).toEqual({ load: 10.2, days: 5 })
+  })
+
+  it('need five whole days of the seven, and ten of the twenty-one', () => {
+    expect(recentLoad(upTo(same(RECENT_MIN_DAYS - 1, 40)), ABOUT)).toEqual({ recent: null, before: null })
+    expect(recentLoad(upTo(same(RECENT_MIN_DAYS, 40)), ABOUT)).toEqual({ recent: { load: 40, days: RECENT_MIN_DAYS }, before: null })
+    expect(recentLoad(upTo(same(BEFORE_MIN_DAYS - 1, 60), RECENT_DAYS), ABOUT)).toEqual({ recent: null, before: null })
+    expect(recentLoad(upTo(same(BEFORE_MIN_DAYS, 60), RECENT_DAYS), ABOUT)).toEqual({ recent: null, before: { load: 60, days: BEFORE_MIN_DAYS } })
+  })
+
+  it('leave out a day measured for less, one without a number and one of another line', () => {
+    const others = [...upTo([900], 0, { whole: false }), ...upTo([null], 1), ...upTo([900], 2, { line: 'watch' })]
+    expect(recentLoad([...others, ...upTo(same(4, 40), 3)], ABOUT).recent).toBeNull()
+    expect(recentLoad([...others, ...upTo(same(4, 40), 3), ...upTo([900, 900], 8, { whole: false }), ...upTo(same(BEFORE_MIN_DAYS, 60), 10)], ABOUT)).toEqual({ recent: null, before: { load: 60, days: BEFORE_MIN_DAYS } })
+    expect(recentLoad(upTo(same(7, 40), 0, { line: null }), { date: TODAY, line: null }).recent).toBeNull()
+  })
+
+  it('are the seven days that end on the day, and the three weeks before those', () => {
+    const all = upTo([900, ...same(BEFORE_DAYS, 60), ...same(RECENT_DAYS, 40), 900], -1)
+    expect(recentLoad(all, ABOUT)).toEqual({ recent: { load: 40, days: RECENT_DAYS }, before: { load: 60, days: BEFORE_DAYS } })
+    // A day later, each lets one day go and takes the next.
+    expect(recentLoad(all, { ...ABOUT, date: addDays(TODAY, 1) })).toEqual({ recent: { load: tenth(40 + 860 / 7), days: RECENT_DAYS }, before: { load: tenth(60 - 20 / 21), days: BEFORE_DAYS } })
   })
 })

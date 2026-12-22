@@ -1,6 +1,6 @@
 /** Steps and the pulse as devices send them, and as they are read back: one number for each piece of a day. */
 import { z } from 'zod'
-import { HIGHEST_FROM, LOAD_MISSING, WHOLE_DAY_MIN } from '../domain/load'
+import { BEFORE_DAYS, BEFORE_MIN_DAYS, HIGHEST_FROM, LOAD_MISSING, RECENT_DAYS, RECENT_MIN_DAYS, WHOLE_DAY_MIN } from '../domain/load'
 import { CALM_HRV_RANGE, HOURS, MOST_STEPS_AN_HOUR, PIECES, PIECE_MIN, PULSE_RANGE, WORKOUT_PIECE_SEC } from '../domain/signals'
 import { SexSchema } from './account'
 import { InstantSchema, LocalDateSchema, orNull } from './common'
@@ -115,13 +115,22 @@ export const LoadBasisSchema = z
 
 export const LoadRangeSchema = z.object({ low: z.number(), high: z.number() }).meta({ id: 'LoadRange' })
 
+export const LoadMeanSchema = z
+  .object({
+    load: z.number().describe('The mean load of whole days. A mean and not a sum: a day that was not measured makes it no lower'),
+    days: z.number().int().describe('Of how many whole days')
+  })
+  .meta({ id: 'LoadMean' })
+
 export const LoadReportSchema = z
   .object({
     items: z.array(LoadDaySchema).describe('The days with a pulse, in order of day'),
     basis: orNull(LoadBasisSchema).describe('From which resting and highest pulse the last of the days asked for is worked out. An earlier day is worked out from its own. null: something is missing'),
     missing: z.array(z.enum(LOAD_MISSING)).describe('What that is. resting: three nights with a pulse in the last four weeks. highest: a date of birth or the highest pulse of the person, in their profile'),
     usual: orNull(LoadRangeSchema).describe('Between which values the load of this person mostly was on the whole days of the four weeks before the last day, by the trackers that measured most of that day. null: not known yet'),
-    usualDays: z.number().int().describe('From how many days that is known')
+    usualDays: z.number().int().describe('From how many days that is known'),
+    recent: orNull(LoadMeanSchema).describe(`The whole days among the ${RECENT_DAYS} that end on the last day, by the same trackers. null: fewer than ${RECENT_MIN_DAYS} of them`),
+    before: orNull(LoadMeanSchema).describe(`The whole days among the ${BEFORE_DAYS} before those, to stand next to it and not to be divided by. null: fewer than ${BEFORE_MIN_DAYS} of them`)
   })
   .meta({ id: 'LoadReport' })
 export type LoadReport = z.infer<typeof LoadReportSchema>
