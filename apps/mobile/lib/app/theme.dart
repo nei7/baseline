@@ -27,6 +27,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.nutrition,
     required this.mind,
     required this.organisation,
+    required this.stages,
+    required this.zones,
   });
 
   final Color background;
@@ -57,6 +59,12 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color mind;
   final Color organisation;
 
+  // The stages of sleep (awake, REM, light, deep) and the zones of effort (light, moderate, vigorous,
+  // near the maximum) have an order, so each is one hue in four steps of lightness, checked as an
+  // ordered ramp on each of the two backgrounds. The same steps as in the web app.
+  final List<Color> stages;
+  final List<Color> zones;
+
   Color area(Area area) => switch (area) {
     Area.strength => strength,
     Area.nutrition => nutrition,
@@ -83,6 +91,8 @@ class AppColors extends ThemeExtension<AppColors> {
     nutrition: Color(0xFF00B894),
     mind: Color(0xFF257DE0),
     organisation: Color(0xFFF2A600),
+    stages: [Color(0xFF84B9F3), Color(0xFF338CED), Color(0xFF1B64BE), Color(0xFF0E3D7E)],
+    zones: [Color(0xFFFE9A6D), Color(0xFFEE6C29), Color(0xFFBD4C02), Color(0xFF893500)],
   );
 
   static const dark = AppColors(
@@ -104,6 +114,8 @@ class AppColors extends ThemeExtension<AppColors> {
     nutrition: Color(0xFF00A888),
     mind: Color(0xFF338CED),
     organisation: Color(0xFFD28E05),
+    stages: [Color(0xFF1757AC), Color(0xFF257DE0), Color(0xFF6AABF1), Color(0xFFB6D5F8)],
+    zones: [Color(0xFF8E3500), Color(0xFFC34D01), Color(0xFFF16F30), Color(0xFFFFAE8B)],
   );
 
   @override

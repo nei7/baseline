@@ -15,6 +15,18 @@
     --area-nutrition: #00b894;
     --area-mind: #257de0;
     --area-organisation: #f2a600;
+
+    /* The stages of sleep and the zones of effort have an order, so each is one hue in four steps
+       of lightness (from awake to deep, from light to near the maximum), checked as an ordered
+       ramp on this background. Where they are drawn decides too: a stage has a row of its own. */
+    --stage-awake: #84b9f3;
+    --stage-rem: #338ced;
+    --stage-light: #1b64be;
+    --stage-deep: #0e3d7e;
+    --zone-light: #fe9a6d;
+    --zone-moderate: #ee6c29;
+    --zone-vigorous: #bd4c02;
+    --zone-near-max: #893500;
   }
 
   .dark {
@@ -25,6 +37,16 @@
     --area-nutrition: #00a888;
     --area-mind: #338ced;
     --area-organisation: #d28e05;
+
+    /* The same two ramps the other way round: on a dark background the far end is the light one. */
+    --stage-awake: #1757ac;
+    --stage-rem: #257de0;
+    --stage-light: #6aabf1;
+    --stage-deep: #b6d5f8;
+    --zone-light: #8e3500;
+    --zone-moderate: #c34d01;
+    --zone-vigorous: #f16f30;
+    --zone-near-max: #ffae8b;
   }
 }
 
