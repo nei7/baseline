@@ -11,7 +11,7 @@
  */
 import type { Source } from './habit-library'
 
-export const NIGHT_SOURCES_VERIFIED_ON = '2026-12-18'
+export const NIGHT_SOURCES_VERIFIED_ON = '2026-12-22'
 
 /** 53 healthy adults, one night, six devices against polysomnography. */
 export const MILLER_2022: Source = {
@@ -67,6 +67,43 @@ export const DJANIAN_2026: Source = {
 export const NUNAN_2010: Source = {
   citation: 'Nunan D., Sandercock G.R.H., Brodie D.A. (2010). A quantitative systematic review of normal values for short-term heart rate variability in healthy adults. Pacing and Clinical Electrophysiology 33(11):1407–1417.',
   url: 'https://doi.org/10.1111/j.1540-8159.2010.02841.x'
+}
+
+/**
+ * What of a night says something about how good the sleep was. A panel of experts reviewed 277
+ * studies and voted three times: for otherwise healthy people they agreed on the time it takes to
+ * fall asleep, the number of awakenings longer than 5 minutes, the time awake after falling asleep
+ * and sleep efficiency. About the stages of sleep and about naps there was "less or no consensus",
+ * which is why a stage has no goal here. Their sleep efficiency is sleep as a share of the time in
+ * bed. Ours is a share of the time from falling asleep to waking up, because nothing tells us when
+ * the person went to bed, so the screen does not call it that.
+ */
+export const OHAYON_2017: Source = {
+  citation: "Ohayon M., Wickwire E.M., Hirshkowitz M., Albert S.M., Avidan A., Daly F.J., Dauvilliers Y., Ferri R., Fung C., Gozal D., Hazen N., Krystal A., Lichstein K., Mallampalli M., Plazzi G., Rawding R., Scheer F.A., Somers V., Vitiello M.V. (2017). National Sleep Foundation's sleep quality recommendations: first report. Sleep Health 3(1):6–19.",
+  url: 'https://doi.org/10.1016/j.sleh.2016.11.006'
+}
+
+/**
+ * How many nights it takes to know a person. 10,412 normal sleepers wore a WHOOP for a year. Their
+ * mean was reliable (r > .80) from 2 to 7 nights: 7 for the time asleep, 3 for falling asleep, 4 for
+ * waking, 5 for the time awake in the night. How much their nights differ from one another took 41
+ * to 65 nights, and from 7 to 14 it was poor (r .50 to .67). So a mean of a week is sound, and a
+ * usual range from four weeks is rough. Three of the authors are paid by WHOOP (full text).
+ */
+export const LEOTA_2026: Source = {
+  citation: 'Leota J., Messman B.A., Le F., Jasinski S., Capodilupo E.R., Facer-Childs E.R., Wiley J.F. (2026). How many nights are needed? The short-term stability of intraindividual variability in sleep parameters derived from accelerometry data in a cohort of normal sleepers. Sleep 49(6):zsag040.',
+  url: 'https://doi.org/10.1093/sleep/zsag040'
+}
+
+/**
+ * Why the hours of sleep are shown night by night. A panel of experts reviewed 63 publications and
+ * agreed by vote that regular times of falling asleep and waking are important for health, safety
+ * and performance. A consensus of experts and no experiment, and it gives no number to aim at: so
+ * there is no score of regularity here either.
+ */
+export const SLETTEN_2023: Source = {
+  citation: 'Sletten T.L., Weaver M.D., Foster R.G., Gozal D., Klerman E.B., Rajaratnam S.M.W., Roenneberg T., Takahashi J.S., Turek F.W., Vitiello M.V., Young M.W., Czeisler C.A. (2023). The importance of sleep regularity: a consensus statement of the National Sleep Foundation sleep timing and variability panel. Sleep Health 9(6):801–820.',
+  url: 'https://doi.org/10.1016/j.sleh.2023.07.016'
 }
 
 /** What stands behind the nights the Android app works out by itself, in the order they are shown. */
