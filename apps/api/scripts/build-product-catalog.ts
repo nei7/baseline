@@ -25,9 +25,9 @@ import { createReadStream, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createGunzip } from 'node:zlib'
-import { barcodeOf, readIngredients } from '@baseline/shared'
-import { knownAs } from '../src/nutrition/composition'
+import { barcodeOf } from '@baseline/shared'
 import { toProduct } from '../src/nutrition/open-food-facts'
+import { listIn } from '../src/nutrition/printed-list'
 import { type IngredientListFile, type ProductFile, type ProductRow, pictureNamed } from '../src/nutrition/product-catalog'
 
 const [given] = process.argv.slice(2)
@@ -39,21 +39,6 @@ const path = resolve(process.env.INIT_CWD ?? '.', given)
 
 const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'countries_tags', 'image_url', 'last_modified_datetime', 'ingredients_text', 'energy-kcal_100g', 'energy-kj_100g', 'proteins_100g', 'fat_100g', 'carbohydrates_100g', 'fiber_100g', 'sugars_100g', 'saturated-fat_100g', 'salt_100g'] as const
 type Column = (typeof COLUMNS)[number]
-
-/** Longer than this it is a page of a shop, not a list. */
-const LONGEST_LIST = 1500
-
-/** With its own barcode in it, a text is everything that stands on the pack, as a machine has read it. */
-const isWholePack = (text: string, barcode: string): boolean => text.replace(/(?<=\d)[^\p{L}\d]+(?=\d)/gu, '').includes(barcode)
-
-/** Allergens stand between underscores there. null for a list that is not in Polish, or was not read well. */
-function listIn(text: string, barcode: string): string | null {
-  const list = text.replaceAll('_', '').replaceAll('&quot;', '"').replace(/\s+/g, ' ').trim().slice(0, LONGEST_LIST)
-  if (isWholePack(list, barcode)) return null
-  const things = readIngredients(list).filter(({ additive }) => !additive)
-  const known = things.filter(({ name, parts }) => knownAs(name) !== null || parts.some((part) => knownAs(part.name) !== null))
-  return things.length > 0 && known.length * 2 >= things.length ? list : null
-}
 
 const rows = new Map<string, ProductRow>()
 const lists = new Map<string, string>()

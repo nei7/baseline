@@ -18,6 +18,7 @@ import { productOf } from '../nutrition/product-catalog'
 import { showsOnly, showsRather } from './captions'
 import type { ProductFacts, ShopSite, ShopValues } from './file'
 import { type ReadValues, ingredientsIn, possible, textOf, valuesIn } from './labels'
+import { type LinkedData, brandNamed, first, linkedData } from './linked-data'
 
 /** What a list says of a product. The brand is still in the name. */
 type ListedFacts = Pick<ProductFacts, 'name' | 'photo' | 'category' | 'aisle' | 'amount' | 'unit' | 'loose' | 'forChildren'>
@@ -61,32 +62,6 @@ export function apart(name: string, brand: string | null): { name: string, brand
 /** Lidl shouts its brands: "RYNECZEK LIDLA" is Ryneczek Lidla. Three letters may be a name made of letters. */
 export const spoken = (brand: string | null): string | null =>
   brand === null || brand !== brand.toUpperCase() ? brand : brand.split(' ').map((word, at) => (word.length > 3 ? word.charAt(0) + word.slice(1).toLowerCase() : word.length < 3 && at > 0 ? word.toLowerCase() : word)).join(' ')
-
-interface LinkedData {
-  '@type'?: string
-  name?: string
-  brand?: { name?: string }
-  image?: string | string[]
-  gtin13?: string | string[]
-  /** Its number in the shop. */
-  sku?: string
-}
-
-/** What a page says of its product to search engines. */
-function linkedData(html: string): LinkedData | null {
-  for (const [, text] of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)) {
-    try {
-      const data = JSON.parse(text!) as LinkedData | LinkedData[]
-      const product = [data].flat().find((entry) => entry?.['@type'] === 'Product')
-      if (product) return product
-    } catch {
-      // Another part of the page, written badly.
-    }
-  }
-  return null
-}
-
-const first = <T>(value: T | T[] | undefined): T | undefined => (Array.isArray(value) ? value[0] : value)
 
 /** The one the copy of Open Food Facts knows, as a pack may have two. */
 const barcodeAmong = (codes: string[]): string | null => codes.find((code) => productOf(code)) ?? codes[0] ?? null
@@ -227,7 +202,7 @@ const biedronka: Site = {
     const linked = linkedData(html)
     const listed = facts ?? onItsPage(html, id, linked)
     if (!listed) return null
-    const made = linked?.brand?.name?.trim()
+    const made = linked ? brandNamed(linked) : undefined
     // Its own things without a brand carry the name of the shop.
     const list = /Składniki:\s*<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/.exec(html)?.[1]
     return { ...listed, id, url, ...apart(listed.name, made && made !== 'Biedronka' ? made : null), barcode: null, priceGr: null, per100: valuesOf(html), ingredients: list ? ingredientsIn(`Składniki: ${textOf(list)}`) : null }
@@ -311,8 +286,9 @@ function lidlProductOn(html: string): LidlPage | null {
   const product = whole(flat!, at) as LidlPage
   const store = placeWith(flat!, 'selected', 'byId')
   const selected = store < 0 ? null : whole(flat!, (flat![store] as { selected: unknown }).selected)
-  const { brand, image, gtin13 } = linkedData(html) ?? {}
-  return { ...product, fullTitle: product.fullTitle ?? '', brand, image: first(image), eans: [...(product.eans ?? []), ...[gtin13 ?? []].flat()], selected: typeof selected === 'string' ? selected : undefined }
+  const { image, gtin13, ...linked } = linkedData(html) ?? {}
+  const name = brandNamed(linked)
+  return { ...product, fullTitle: product.fullTitle ?? '', brand: name === undefined ? undefined : { name }, image: first(image), eans: [...(product.eans ?? []), ...[gtin13 ?? []].flat()], selected: typeof selected === 'string' ? selected : undefined }
 }
 
 /**

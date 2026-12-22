@@ -1,0 +1,45 @@
+/**
+ * Whether a text is the list of ingredients of a pack. People type it into Open Food Facts and makers
+ * put it on their pages next to much else, so it is judged by what is in it: at least half of the
+ * things have to be in the table of ingredients of this app.
+ */
+import { readIngredients } from '@baseline/shared'
+import { knownAs } from './composition'
+
+/** Longer than this it is a page of a shop, not a list. */
+const LONGEST_LIST = 1500
+
+export function isList(text: string): boolean {
+  const things = readIngredients(text).filter(({ additive }) => !additive)
+  const known = things.filter(({ name, parts }) => knownAs(name) !== null || parts.some((part) => knownAs(part.name) !== null))
+  return things.length > 0 && known.length * 2 >= things.length
+}
+
+/** With its own barcode in it, a text is everything that stands on the pack, as a machine has read it. */
+const isWholePack = (text: string, barcode: string): boolean => text.replace(/(?<=\d)[^\p{L}\d]+(?=\d)/gu, '').includes(barcode)
+
+/** The list of a product in Open Food Facts. Allergens stand between underscores there. null for one that is not in Polish, or was not read well. */
+export function listIn(text: string, barcode: string): string | null {
+  const list = text.replaceAll('_', '').replaceAll('&quot;', '"').replace(/\s+/g, ' ').trim().slice(0, LONGEST_LIST)
+  return !isWholePack(list, barcode) && isList(list) ? list : null
+}
+
+/** It breaks off: in the middle of a sentence, or inside of a bracket. */
+const BREAKS_OFF = /(?:…|\.\.|[:(\[/&-]|(?<!\p{L})(?:i|oraz|w tym|z|ze|w|lub|m\.in\.?))\s*$/iu
+function isCut(list: string): boolean {
+  let depth = 0
+  for (const sign of list) {
+    if ('([{'.includes(sign)) depth++
+    else if (')]}'.includes(sign)) depth--
+  }
+  return depth > 0 || BREAKS_OFF.test(list)
+}
+
+/** "2 jajka", "200 g mąki", "szklanka mleka": that is a recipe. */
+const MEASURED = /(?:^|[,;.]\s*)(?:ok\. )?(?:(?:\d+(?:[.,/]\d+)?|pół|½)(?: ?[–-] ?\d+)?\s*(?:g|dag|kg|ml|l|łyż\p{L}*|szklan\p{L}*|szt\p{L}*|ząb\p{L}*|puszk\p{L}*|słoik\p{L}*|opakowa\p{L}*|kost\p{L}*|plast\p{L}*|jaj\p{L}*)|kilka|garść|szczypta)(?!\p{L})/giu
+const PRAISES = /(?<!\p{L})(?:nasz\p{L}*|wasz\p{L}*|twoj\p{L}*|twój|pyszn\p{L}*|idealn\p{L}*|doskonał\p{L}*|wyjątkow\p{L}*|poznaj\p{L}*|spróbuj\p{L}*|odkryj\p{L}*|smakuj\p{L}*|powsta\p{L}*|zachwyc\p{L}*|kliknij|zobacz|przejrzyj|list[aęy] składników|kart[aęy]|w skład|cookie\p{L}*)(?!\p{L})/iu
+
+/** The whole list, of one product, and nothing but it: what a page of a maker has to say to be believed. */
+export function isWholeList(text: string): boolean {
+  return text.length > 2 && text.length <= LONGEST_LIST && isList(text) && !isCut(text) && (text.match(MEASURED) ?? []).length < 2 && !PRAISES.test(text)
+}

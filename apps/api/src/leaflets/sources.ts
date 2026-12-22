@@ -166,9 +166,9 @@ export async function fetchPhoto(chain: LeafletChain, url: string): Promise<Buff
 /** Leaflets without groceries, by what the chains call them. Reading them would only cost. */
 const NOT_GROCERIES = /alkohol|wina|mocne|fajerwerk|wystrza[łl]|zabawk|non-?food|dekorac|prezent/i
 
-const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', oacute: 'ó', Oacute: 'Ó', ndash: '–', mdash: '—', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', hellip: '…', deg: '°' }
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', oacute: 'ó', Oacute: 'Ó', ndash: '–', mdash: '—', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', hellip: '…', deg: '°', shy: '', eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', aacute: 'á', acirc: 'â', auml: 'ä', ouml: 'ö', uuml: 'ü', ntilde: 'ñ', ccedil: 'ç', reg: '®', trade: '™', times: '×', bull: '•', middot: '·', frac12: '½', plusmn: '±' }
 /** Text out of an attribute or an element. */
-export const plain = (html: string) => html.replace(/&(?:#(\d{1,6})|([a-zA-Z]+));/g, (all, code?: string, name?: string) => (code ? String.fromCodePoint(Number(code)) : (ENTITIES[name!] ?? all)))
+export const plain = (html: string) => html.replace(/&(?:#(\d{1,6}|x[\da-fA-F]{1,5});|([a-zA-Z]+\d*);)/g, (all, code?: string, name?: string) => (code ? String.fromCodePoint(Number(code.replace(/^x/, '0x'))) : (ENTITIES[name!] ?? all)))
 const unescaped = (html: string) => html.replaceAll('\\u002F', '/').replaceAll('&amp;', '&')
 const unique = <T>(items: Iterable<T>): T[] => [...new Set(items)]
 
