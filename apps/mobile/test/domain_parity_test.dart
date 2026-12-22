@@ -15,6 +15,7 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
+import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/nutrition.dart';
 import 'package:baseline/domain/planner.dart';
@@ -292,6 +293,13 @@ void main() {
       for (final (:tracker, :points) in stepLines(list(a[0], StepDay.fromJson), list(a[1], Tracker.fromJson)))
         {'tracker': tracker, 'points': dayValues(points)},
     ],
+    'stageRuns': (a) => [
+      for (final (:stage, :from, :to) in stageRuns(a[0] as String)) {'stage': stage.letter, 'from': from, 'to': to},
+    ],
+    'awakenings': (a) => awakenings(a[0] as String),
+    'awakeMinOf': (a) => awakeMinOf(Night.fromJson(a[0] as Json)),
+    'asleepShareOf': (a) => asleepShareOf(Night.fromJson(a[0] as Json)),
+    'clockMinutes': (a) => clockMinutes(DateTime.parse(a[0] as String), a[1] as String),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,
@@ -324,6 +332,10 @@ void main() {
       'CALM_HRV_RANGE': {'min': calmHrvRange.$1, 'max': calmHrvRange.$2},
       'MOST_STEPS_AN_HOUR': mostStepsAnHour,
       'PHONE_STEPS': phoneStepsPrefix,
+      'STAGE_SEC': stageSec,
+      'STAGES': {for (final stage in Stage.values) stage.name: stage.letter},
+      'MAX_STAGES': maxStages,
+      'AWAKENING_MIN': awakeningMin,
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

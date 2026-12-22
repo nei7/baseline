@@ -372,6 +372,44 @@ for (let round = 0; round < 20; round++) {
   ask('stepLines', stepPoints, days, trackers)
 }
 
+// One night looked at closely. Asked after everything else, so that the questions above stay as they are.
+const minutesOf = (stage: shared.Stage, minutes: number): string => stage.repeat((minutes * 60) / shared.STAGE_SEC)
+const { awake, light, deep, rem, asleep, missing } = shared.STAGES
+for (const stages of [
+  '', light, minutesOf(asleep, 480), minutesOf(awake, 30), minutesOf(missing, 30), 'aalllld-r',
+  // Awake at both ends, awake for exactly as long as counts and for half a minute less, and with holes in the record.
+  minutesOf(awake, 10) + minutesOf(light, 100) + minutesOf(awake, 10),
+  minutesOf(light, 30) + minutesOf(awake, shared.AWAKENING_MIN) + minutesOf(deep, 30),
+  minutesOf(light, 30) + minutesOf(awake, shared.AWAKENING_MIN - 0.5) + minutesOf(deep, 30),
+  minutesOf(missing, 5) + minutesOf(awake, 10) + minutesOf(asleep, 50) + minutesOf(awake, 6) + minutesOf(missing, 2) + minutesOf(awake, 6) + minutesOf(rem, 25) + minutesOf(awake, 15) + minutesOf(missing, 5),
+  ...times(12, () => times(int(1, 30), () => pick([light, light, light, deep, rem, asleep, awake, awake, missing]).repeat(int(1, 40))).join(''))
+]) {
+  ask('stageRuns', shared.stageRuns, stages)
+  ask('awakenings', shared.awakenings, stages)
+}
+const nightOf = (startedAt: string, endedAt: string, asleepMin: number): shared.Night => ({ date: endedAt.slice(0, 10), tracker: 'edge', startedAt, endedAt, asleepMin, deepMin: null, remMin: null, lightMin: null, restingHr: null, hrvMs: null, breathsPerMin: null, updatedAt: endedAt })
+for (const night of [
+  // All of it asleep, none of it, a tracker that rounds its sleep up, a half minute at the end, and no time at all.
+  nightOf('2026-12-16T22:10:00.000Z', '2026-12-17T05:40:00.000Z', 420), nightOf('2026-12-16T22:10:00.000Z', '2026-12-17T05:40:00.000Z', 450), nightOf('2026-12-16T22:10:00.000Z', '2026-12-17T05:40:00.000Z', 0),
+  nightOf('2026-12-16T22:10:00.000Z', '2026-12-17T05:39:20.000Z', 450), nightOf('2026-12-17T00:10:00+02:00', '2026-12-17T05:40:30Z', 400), nightOf('2026-12-16T22:10:00.000Z', '2026-12-16T22:10:10.000Z', 0),
+  ...times(12, () => {
+    const start = Date.parse(instant(day(-30, 0)))
+    const length = int(180, 720) * 60_000 + int(0, 59) * 1000
+    return nightOf(new Date(start).toISOString(), new Date(start + length).toISOString(), int(0, Math.ceil(length / 60_000)))
+  })
+]) {
+  ask('awakeMinOf', shared.awakeMinOf, night)
+  ask('asleepShareOf', shared.asleepShareOf, night)
+}
+for (const moment of [
+  // Noon, an evening on each side of midnight and a morning in Warsaw, then the nights its clocks are changed in: asleep, around the change, awake.
+  '2026-12-17T11:00:00Z', '2026-12-17T22:30:00Z', '2026-12-17T23:30:00Z', '2026-12-18T06:00:00Z', '2026-12-18T10:59:59Z',
+  '2027-03-27T22:30:00Z', '2027-03-28T00:59:00Z', '2027-03-28T01:00:00Z', '2027-03-28T05:00:00Z', '2026-10-24T21:30:00Z', '2026-10-25T00:30:00Z', '2026-10-25T01:30:00Z', '2026-10-25T06:00:00Z',
+  ...times(8, () => instant(day(-400, 400)))
+]) {
+  for (const zone of ['Europe/Warsaw', 'America/New_York', 'Asia/Kolkata', 'Asia/Kathmandu', 'UTC']) ask('clockMinutes', (at: string, timeZone: string) => shared.clockMinutes(new Date(at), timeZone), moment, zone)
+}
+
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
@@ -380,7 +418,8 @@ cases.constants = [{
     TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
     SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
-    HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS
+    HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS,
+    STAGE_SEC: shared.STAGE_SEC, STAGES: shared.STAGES, MAX_STAGES: shared.MAX_STAGES, AWAKENING_MIN: shared.AWAKENING_MIN
   }
 }]
 
