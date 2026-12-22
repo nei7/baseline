@@ -54,8 +54,10 @@ export const offers = pgTable(
     condition: text(),
     validFrom: date({ mode: 'string' }).notNull(),
     validTo: date({ mode: 'string' }).notNull(),
-    /** The leaflet the server read it from on its own. Empty once the person saved it: they have checked it. */
+    /** The leaflet the server read it from on its own, or the page of the product. Empty once the person saved it: they have checked it. */
     leafletUrl: text(),
+    /** The page of the product on the site of the chain: the offer stands with that product, also once it was saved. */
+    productUrl: text(),
     /** The product of the copy of Open Food Facts it is about. Another size of the same product counts: what 100 g of it has is the same. */
     productBarcode: text(),
     /** Or a food of the catalogue, or the person's own: fruit, vegetables and meat have no barcode. */
@@ -136,8 +138,10 @@ export const prices = pgTable(
     id: uuid().primaryKey(),
     userId: owner(),
     chain: text().notNull(),
-    /** As on the shopping list. */
+    /** As on the shopping list, or that of one product. */
     name: text().notNull(),
+    /** Then in plain words, as the thing is put on the list from its card. */
+    product: text(),
     foodId: uuid().references(() => foods.id, { onDelete: 'set null' }),
     /** Grosze, for `amount` of `unit`; without them for one pack or piece. */
     priceGr: integer().notNull(),

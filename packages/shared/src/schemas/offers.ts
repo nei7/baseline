@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { barcodeOf } from '../domain/barcode'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { OFFER_UNITS } from '../domain/offers'
-import { VALUES_FROM } from '../domain/shop-products'
+import { INGREDIENTS_FROM, VALUES_FROM } from '../domain/shop-products'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { FoodScoreSchema } from './food-score'
 import { MacrosSchema } from './nutrition'
@@ -72,7 +72,11 @@ export const OFFER_PRODUCT_SOURCES = ['chain', 'model', 'person'] as const
 export type OfferProductSource = (typeof OFFER_PRODUCT_SOURCES)[number]
 
 /** Another size of the same product counts as the same: what 100 g of it has does not change. */
-export const OfferProductSchema = ProductFactsSchema.extend({ by: z.enum(OFFER_PRODUCT_SOURCES) }).meta({ id: 'OfferProduct' })
+export const OfferProductSchema = ProductFactsSchema.extend({
+  by: z.enum(OFFER_PRODUCT_SOURCES),
+  /** As printed on the pack, where the copy of Open Food Facts has them under its barcode. */
+  ingredients: z.string().nullable()
+}).meta({ id: 'OfferProduct' })
 export type OfferProduct = z.infer<typeof OfferProductSchema>
 
 /** What the name of an offer alone tells: worked out as for a product of a shop whose page says nothing of it. */
@@ -83,6 +87,9 @@ export const OfferKnownSchema = z
     /** null where there is nothing to make an estimate from. */
     per100: orNull(MacrosSchema),
     per100From: z.enum(VALUES_FROM).nullable(),
+    /** Of the same product in the copy of Open Food Facts. */
+    ingredients: z.string().nullable(),
+    ingredientsFrom: z.enum(INGREDIENTS_FROM).nullable(),
     /** null for what is not rated, and where too little is known. */
     score: orNull(FoodScoreSchema)
   })
@@ -107,6 +114,8 @@ export const OfferSchema = z
     validTo: LocalDateSchema,
     /** The leaflet, or the page of the product, the server read it from on its own, which nobody has checked. null once the person saved it. */
     leafletUrl: z.string().nullable(),
+    /** The page of the product it is about on the site of its chain, where that is known. It stays when the person saves the offer. */
+    productUrl: z.string().nullable(),
     /** The place on the page of the leaflet where it stood, or a photograph from the site of the chain: GET /offers/{id}/picture. */
     hasPicture: z.boolean(),
     /** The product it is about with what 100 g of it has, when that is known. */
@@ -119,6 +128,19 @@ export const OfferSchema = z
 export type Offer = z.infer<typeof OfferSchema>
 
 export const OfferListSchema = z.object({ items: z.array(OfferSchema) }).meta({ id: 'OfferList' })
+
+/** The ids of the older offers of one thing, and that of its last one. */
+export const EarlierOffersSchema = z.object({ last: IdSchema, ids: z.array(IdSchema) }).meta({ id: 'EarlierOffers' })
+export type EarlierOffers = z.infer<typeof EarlierOffersSchema>
+
+export const EndedOffersSchema = z
+  .object({
+    items: z.array(OfferSchema),
+    /** Of what is on offer and of what is here: whoever has the address of an older offer finds the thing at its last one. */
+    earlier: z.array(EarlierOffersSchema)
+  })
+  .meta({ id: 'EndedOffers' })
+export type EndedOffers = z.infer<typeof EndedOffersSchema>
 
 export const SimilarProductListSchema = z
   .object({

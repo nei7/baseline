@@ -63,9 +63,6 @@ export function factsOfFood(food: FoodRow, unit: OfferUnit | null): ProductFacts
 
 type Named = Pick<typeof offers.$inferSelect, 'name' | 'product' | 'category' | 'amount' | 'unit'>
 
-/** "Coca-Cola, Coca-Cola Zero, Fanta": of several, some with sugar and some without, nothing can be said at once. */
-const WITH_AND_WITHOUT = /(,| lub | i ).*\b(zero|light|bez cukru)\b|\b(zero|light|bez cukru)\b.*(,| lub | i )/
-
 let named: { by: Map<string, string>, answers: Map<string, OfferKnown> } | null = null
 /** Offers come and go: now and then the answers start anew. Those over in the last 90 days are asked for too, so there is room for some thousands a person, a few hundred bytes each. */
 const MOST_NAMED = 20_000
@@ -85,10 +82,8 @@ export function knownByName(offer: Named): OfferKnown | null {
   if (before) return before
   const { name, product, amount } = offer
   const [category, unit] = [offer.category as FoodCategory, offer.unit as OfferUnit | null]
-  const known = WITH_AND_WITHOUT.test(name.toLowerCase())
-    ? null
-    : workedOut({ name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
-  const answer = { liquid: isLiquid(unit, null, category), per100: known?.per100 ?? null, per100From: known?.per100From ?? null, score: known?.score ?? null }
+  const { per100, per100From, ingredients, ingredientsFrom, score } = workedOut({ name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
+  const answer = { liquid: isLiquid(unit, null, category), per100, per100From, ingredients, ingredientsFrom, score }
   named.answers.set(asked, answer)
   return answer
 }

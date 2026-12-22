@@ -14,7 +14,7 @@ import { derivedId } from '../db/catalog-id'
 import { db } from '../db/client'
 import { foods, leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { productOf } from '../nutrition/product-catalog'
+import { picturedAt, productOf } from '../nutrition/product-catalog'
 import { SHOP_SOURCE } from '../nutrition/shop-foods'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
 import { type ToMatch, matchOffers, waitingOffers } from '../offers/link'
@@ -156,7 +156,7 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
     // An offer without its picture is still an offer.
     const webp = box === null || known?.removed || known?.hasPicture ? null : await cut(image, box).catch(() => null)
     if (webp) pictures.set(known?.id ?? id, webp)
-    if (!known) before.push({ id, ...found, leafletUrl: leaflet.url, removed: false, hasPicture: webp !== null })
+    if (!known) before.push({ id, ...found, leafletUrl: leaflet.url, productUrl: null, removed: false, hasPicture: webp !== null })
     else if (webp) known.hasPicture = true
   }
   const savedIds = await db.transaction(async (tx) => {
@@ -175,9 +175,11 @@ async function keep(userId: string, leaflet: Begun, page: string, image: Require
 
 // ---- what the site of a chain has -------------------------------------------------------------
 
+type Size = Pick<SavedOffer, 'amount' | 'unit'>
+
 const offersOf = (userId: string, chain: LeafletChain, today: LocalDate): Promise<SavedOffer[]> =>
   db
-    .select({ id: offers.id, name: offers.name, priceGr: offers.priceGr, amount: offers.amount, unit: offers.unit, validFrom: offers.validFrom, validTo: offers.validTo, leafletUrl: offers.leafletUrl, removed: sql<boolean>`${isNotNull(offers.deletedAt)}`, hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
+    .select({ id: offers.id, name: offers.name, priceGr: offers.priceGr, amount: offers.amount, unit: offers.unit, validFrom: offers.validFrom, validTo: offers.validTo, leafletUrl: offers.leafletUrl, productUrl: offers.productUrl, removed: sql<boolean>`${isNotNull(offers.deletedAt)}`, hasPicture: sql<boolean>`${isNotNull(offerPictures.offerId)}` })
     .from(offers)
     .leftJoin(offerPictures, eq(offerPictures.offerId, offers.id))
     .where(and(eq(offers.userId, userId), eq(offers.chain, chain), gte(offers.validTo, today)))
@@ -203,19 +205,18 @@ function photographer(chain: LeafletChain) {
 /**
  * Saves what the site of the chain has on offer, one by one: a stop in between loses nothing. One
  * that was already read from a leaflet is not saved again: it only gets the photograph when it has
- * no picture, and the address of the page of its product when the site has no other product it
- * could be, so that it stands with that product. What the person changed or removed stays as they
- * left it. Every offer found goes to `onSite`. false when loading was switched off meanwhile.
+ * no picture, and the page and the size of its product when the site has no other product it could
+ * be, so that it stands with that product. What the person changed or removed stays as they left
+ * it. Every offer found goes to `onSite`. false when loading was switched off meanwhile.
  */
 async function keepSite(userId: string, chain: LeafletChain, today: LocalDate, onSite: Compared[], clock: () => Date): Promise<boolean> {
   const before = await offersOf(userId, chain, today)
-  const printed = new Set((await db.select({ url: leaflets.url }).from(leaflets).where(and(eq(leaflets.userId, userId), eq(leaflets.chain, chain)))).map(({ url }) => url))
-  /** Of every offer read from a leaflet, the pages of the products on the site it may be about. */
-  const pagesOf = new Map<string, Set<string>>()
-  const compare = (url: string, found: Compared) => {
+  /** Of every offer read from a leaflet that nobody has checked, the products on the site it may be about: their pages, and how much the price there is for. */
+  const pagesOf = new Map<string, Map<string, Size>>()
+  const compare = (url: string, found: Compared & Size) => {
     for (const offer of before) {
-      if (offer.removed || offer.leafletUrl === null || !printed.has(offer.leafletUrl) || !sameOffer(offer, found)) continue
-      pagesOf.set(offer.id, (pagesOf.get(offer.id) ?? new Set()).add(url))
+      if (offer.removed || offer.leafletUrl === null || offer.productUrl !== null || !sameOffer(offer, found)) continue
+      pagesOf.set(offer.id, (pagesOf.get(offer.id) ?? new Map<string, Size>()).set(url, { amount: found.amount, unit: found.unit }))
     }
   }
   const photo = photographer(chain)
@@ -240,7 +241,7 @@ async function keepSite(userId: string, chain: LeafletChain, today: LocalDate, o
     // A barcode that is known leaves the model nothing to choose.
     const product = barcode !== null && productOf(barcode) ? { productBarcode: barcode, productBy: 'chain' as const, productTriedAt: clock() } : {}
     await db.transaction(async (tx) => {
-      if (!known) await tx.insert(offers).values({ id, userId, chain, ...draft, ...product, leafletUrl: url }).onConflictDoNothing()
+      if (!known) await tx.insert(offers).values({ id, userId, chain, ...draft, ...product, leafletUrl: url, productUrl: url }).onConflictDoNothing()
       if (webp) await tx.insert(offerPictures).values({ offerId: known?.id ?? id, userId, webp }).onConflictDoNothing()
     })
     if (known) known.hasPicture = webp !== null
@@ -248,17 +249,23 @@ async function keepSite(userId: string, chain: LeafletChain, today: LocalDate, o
   // One the person has checked or removed meanwhile stays as they left it.
   for (const [id, pages] of pagesOf) {
     if (pages.size !== 1) continue
+    const [[url, size]] = [...pages] as [[string, Size]]
     await db
       .update(offers)
-      .set({ leafletUrl: [...pages][0]! })
-      .where(and(eq(offers.id, id), eq(offers.userId, userId), isNull(offers.deletedAt), inArray(offers.leafletUrl, [...printed])))
+      // At one price it is for as much as the site says. From the picture that may be read as all the pieces that have to be bought.
+      .set({ leafletUrl: url, productUrl: url, ...(size.amount === null ? {} : size) })
+      .where(and(eq(offers.id, id), eq(offers.userId, userId), isNull(offers.deletedAt), isNotNull(offers.leafletUrl), isNull(offers.productUrl)))
   }
   return true
 }
 
-/** Lends photographs of the products of the chain's shop, where this server keeps them, to offers without a picture. Only under the same name and of the same size: a wrong picture is worse than none. */
+/**
+ * Lends photographs of the products of the chain's shop, where this server keeps them, to offers
+ * without a picture. Only under the same name and of the same size: a wrong picture is worse than
+ * none. One of Open Food Facts stays with the product, where the word about them stands next to it.
+ */
 async function lendPhotos(userId: string, chain: LeafletChain, today: LocalDate): Promise<void> {
-  const pictured = shopProducts().products.filter((product) => product.chain === chain && product.picture !== null)
+  const pictured = shopProducts().products.filter(({ chain: its, picture }) => its === chain && picture !== null && picturedAt(picture) === null)
   if (pictured.length === 0) return
   const namesakes = namesakeFinder(pictured, ({ brand, name }) => `${brand ?? ''} ${name}`)
   for (const offer of await offersOf(userId, chain, today)) {
@@ -271,7 +278,7 @@ async function lendPhotos(userId: string, chain: LeafletChain, today: LocalDate)
 
 /** Offers of Biedronka that carry the name of a product of its shop are about that product. What the person chose stays. */
 async function linkShopFoods(userId: string, today: LocalDate, now: Date): Promise<void> {
-  const products = await db.select({ id: foods.id, name: sql<string>`concat_ws(' ', ${foods.brand}, ${foods.name})` }).from(foods).where(eq(foods.source, SHOP_SOURCE)).orderBy(asc(foods.id))
+  const products = await db.select({ id: foods.id, name: sql<string>`concat_ws(' ', ${foods.brand}, ${foods.name})` }).from(foods).where(and(eq(foods.source, SHOP_SOURCE), isNull(foods.deletedAt))).orderBy(asc(foods.id))
   if (products.length === 0) return
   const namesakes = namesakeFinder(products, ({ name }) => name)
   const waiting = await db

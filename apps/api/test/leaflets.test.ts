@@ -6,7 +6,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { type LeafletChain, type Leaflets, type Offer, addDays, newId } from '@baseline/shared'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import sharp from 'sharp'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { config } from '../src/config'
 import { db } from '../src/db/client'
@@ -15,7 +15,7 @@ import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
 import { sameInPrint, sameOffer } from '../src/leaflets/site'
 import { type SiteOffer, dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
-import { replaceProductCatalog } from '../src/nutrition/product-catalog'
+import { pictureAddress, replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceGenericFoods } from '../src/offers/products'
 import { SEEN_DAYS } from '../src/offers/service'
 import { useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
@@ -554,10 +554,10 @@ describe('a round', () => {
       expect(await saved()).toMatchObject([{ name: 'Masło ekstra Pilos', hasPicture: true }])
     })
 
-    it('and the page of its product, when the site has no other product it could be', async () => {
-      const read = (name: string, priceGr: number) => ({ ...printed, name, priceGr, box: null })
+    it('and the page and the size of its product, when the site has no other product it could be', async () => {
+      const read = (name: string, priceGr: number, size = {}) => ({ ...printed, name, priceGr, box: null, ...size })
       serve([{ ...WEEK, pages: ['p1'] }])
-      replies = () => answer(read('Agro Rydzyna Kiełbasa Krakowska', 3299), read('Aromat Emix różne rodzaje', 129), read('Ser gouda', 1999), read('Szynka Wykwintna', 3699))
+      replies = () => answer(read('Agro Rydzyna Kiełbasa Krakowska', 3299), read('Aromat Emix różne rodzaje', 129), read('Ser gouda', 1999), read('Szynka Wykwintna', 3699), read('Sok jabłkowy Tymbark', 275, { amount: 3000, unit: 'ml' }))
       await switchOn(['Dino'], 1)
       await run()
       // The person has checked one of them.
@@ -565,20 +565,22 @@ describe('a round', () => {
       const { id, leafletUrl: _, createdAt: __, hasPicture: ___, matched: ____, ...checked } = ham
       expect((await as(person).put('/api/v1/offers', { items: [{ id, offer: checked }] })).status).toBe(200)
 
-      const products: [number, string, string][] = [[2, 'Kiełbasa Krakowska', '32.99'], [3, 'Aromat cytrynowy Emix 15ml', '1.29'], [4, 'Aromat waniliowy Emix 15ml', '1.29'], [5, 'Szynka Wykwintna', '36.99']]
+      const products: [number, string, string][] = [[2, 'Kiełbasa Krakowska', '32.99'], [3, 'Aromat cytrynowy Emix 15ml', '1.29'], [4, 'Aromat waniliowy Emix 15ml', '1.29'], [5, 'Szynka Wykwintna', '36.99'], [6, 'Sok jabłkowy 1l karton Tymbark', '2.75']]
       serve([{ ...WEEK, pages: ['p1'], spots: { named: products.map(([id, name]) => ({ id, name })) } }], {
         ...Object.fromEntries(products.map(([id, name, price]) => [dinoPageOf(id), dinoProductPage(id, name, { price })])),
         ...Object.fromEntries(await Promise.all(products.map(async ([id]) => [dinoPhoto(id), await drawn()])))
       })
       await run(later(1))
       expect(requests).toHaveLength(1)
-      expect((await saved()).map(({ name, leafletUrl, hasPicture }) => [name, leafletUrl, hasPicture]).sort()).toEqual([
+      expect((await saved()).map(({ name, leafletUrl, hasPicture, amount }) => [name, leafletUrl, hasPicture, amount]).sort()).toEqual([
         // The site has it under one name only: it stands with that product, and looks like it.
-        ['Agro Rydzyna Kiełbasa Krakowska', dinoPageOf(2), true],
+        ['Agro Rydzyna Kiełbasa Krakowska', dinoPageOf(2), true, printed.amount],
         // Under two: it may be any of them, and is the only offer for both.
-        ['Aromat Emix różne rodzaje', DINO, true],
-        ['Ser gouda', DINO, false],
-        ['Szynka Wykwintna', null, true]
+        ['Aromat Emix różne rodzaje', DINO, true, printed.amount],
+        ['Ser gouda', DINO, false, printed.amount],
+        // Three have to be bought, and the price is that of one.
+        ['Sok jabłkowy Tymbark', dinoPageOf(6), true, 1000],
+        ['Szynka Wykwintna', null, true, printed.amount]
       ])
     })
 
@@ -587,18 +589,18 @@ describe('a round', () => {
       useShopProductsIn(folder)
       try {
         const milk = { chain: 'Biedronka', brand: 'Mleczna Dolina', amount: 1000, unit: 'ml' } as const
-        const products = [shopProduct({ ...milk, id: '1', name: 'Mleko bez laktozy 1 l' }), shopProduct({ ...milk, id: '2', name: 'Mleko 1 l' }), shopProduct({ ...milk, id: '3', name: 'Kefir 1 l', picture: null })]
+        const products = [shopProduct({ ...milk, id: '1', name: 'Mleko bez laktozy 1 l' }), shopProduct({ ...milk, id: '2', name: 'Mleko 1 l' }), shopProduct({ ...milk, id: '3', name: 'Kefir 1 l', picture: null }), shopProduct({ ...milk, id: '4', name: 'Maślanka 1 l', photo: null, picture: pictureAddress('5900000000060', 'front_pl.3', 400) })]
         writeShopProducts({ asOf: '2026-12-20', busyUntil: null, products })
-        for (const product of products.slice(0, 2)) writePicture(product, await drawn())
+        for (const product of products.filter(({ picture }) => picture !== null)) writePicture(product, await drawn())
         const site = leafletSites({})
         replaceLeafletSites(site)
         const offer = { ...printed, chain: 'Biedronka', amount: 1000, unit: 'ml', validFrom: '2026-12-20', validTo: '2026-12-23' }
-        const sizes = { 'Mleko Mleczna Dolina, 1 l': 1000, 'Mleko łaciate': 1000, 'Kefir Mleczna Dolina': 1000, 'Mleko bez laktozy Mleczna Dolina': 500 }
+        const sizes = { 'Mleko Mleczna Dolina, 1 l': 1000, 'Mleko łaciate': 1000, 'Kefir Mleczna Dolina': 1000, 'Mleko bez laktozy Mleczna Dolina': 500, 'Maślanka Mleczna Dolina': 1000 }
         await as(person).put('/api/v1/offers', { items: Object.entries(sizes).map(([name, amount]) => ({ id: newId(), offer: { ...offer, name, amount } })) })
         await switchOn(['Biedronka'])
         await run()
-        expect(Object.fromEntries((await saved()).map(({ name, hasPicture }) => [name, hasPicture]))).toEqual({ 'Mleko Mleczna Dolina, 1 l': true, 'Mleko łaciate': false, 'Kefir Mleczna Dolina': false, 'Mleko bez laktozy Mleczna Dolina': false })
-        // The shop itself is not asked for them.
+        expect(Object.fromEntries((await saved()).map(({ name, hasPicture }) => [name, hasPicture]))).toEqual({ 'Mleko Mleczna Dolina, 1 l': true, 'Mleko łaciate': false, 'Kefir Mleczna Dolina': false, 'Mleko bez laktozy Mleczna Dolina': false, 'Maślanka Mleczna Dolina': false })
+        // Not the last one, for its photograph is of Open Food Facts, and an offer does not say so. The shop itself is not asked for them.
         expect(site.asked.filter((url) => url.includes('zakupy.biedronka.pl'))).toEqual([])
       } finally {
         useShopProductsIn(null)
@@ -737,6 +739,10 @@ describe('a round', () => {
       replaceProductCatalog(PRODUCTS)
       await db.insert(foods).values({ id: CARROT.id, source: 'usda_sr', sourceId: CARROT.id, name: 'Carrots, raw', namePl: CARROT.name, category: 'vegetables', kcal: 41, proteinG: 0.93, fatG: 0.24, carbsG: 9.6, fiberG: 2.8, sugarsG: 4.7, satFatG: 0.04, saltG: 0.17, nutrients: {} }).onConflictDoNothing()
       replaceGenericFoods([{ id: CARROT.id, name: CARROT.name, category: 'vegetables' }])
+    })
+    // The other tests of the run share the catalogue, and count what is in it.
+    afterAll(async () => {
+      await db.delete(foods).where(eq(foods.id, CARROT.id))
     })
     const productOf = async (name: string) => (await saved()).find((offer) => offer.name === name)?.matched ?? null
     const curd = { ...printed, name: 'Twaróg półtłusty Mleczarnia Testowa', product: 'twaróg', brand: 'Mleczarnia Testowa', pack: '250 g' }

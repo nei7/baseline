@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { db } from '../src/db/client'
-import { assistantUsage, offerPictures, offers } from '../src/db/schema'
+import { assistantUsage, leaflets, offerPictures, offers } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { SEEN_DAYS } from '../src/offers/service'
 import { type Person, as, createPerson } from './helpers'
@@ -60,10 +60,38 @@ describe('offers', () => {
     expect(carrot.per100!.kcal).toBeLessThan(50)
     // Not food; and of several, with sugar and without, nothing can be said at once.
     expect((await of(liquid)).known).toBeNull()
-    expect((await of(drinks)).known).toEqual({ liquid: true, per100: null, per100From: null, score: null })
+    expect((await of(drinks)).known).toEqual({ liquid: true, per100: null, per100From: null, ingredients: null, ingredientsFrom: null, score: null })
     expect((await of(butterId)).known).toMatchObject({ per100From: 'table' })
     expect((await as(person).put(`/api/v1/offers/${butterId}/product`, { barcode: '5900000000015', foodId: null })).status).toBe(200)
-    expect(await of(butterId)).toMatchObject({ matched: { barcode: '5900000000015', by: 'person' }, known: null })
+    expect(await of(butterId)).toMatchObject({ matched: { barcode: '5900000000015', by: 'person', ingredients: null }, known: null })
+  })
+
+  it('are not of a product whose entry cannot be right, unless the person says they are', async () => {
+    const BAR = '5900000000145'
+    replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, [BAR, 'Baton zbożowy', 'Zbożowe', '40 g', 0, 0, 0, 0, null, null, null, null, null]] })
+    onTestFinished(() => replaceProductCatalog(null))
+    const person = await createPerson()
+    const id = newId()
+    await save(person, { id, offer: { ...butter, name: 'Baton zbożowy', product: 'baton', category: 'sweets', amount: 40 } })
+    for (const productBy of ['chain', 'model'] as const) {
+      await db.update(offers).set({ productBarcode: BAR, productBy }).where(eq(offers.id, id))
+      expect((await list(person))[0]!.matched).toBeNull()
+    }
+    await as(person).put(`/api/v1/offers/${id}/product`, { barcode: BAR, foodId: null })
+    expect((await list(person))[0]!.matched).toMatchObject({ barcode: BAR, by: 'person' })
+  })
+
+  it('say what is in them, as the pack of the same product has it', async () => {
+    replaceProductCatalog(PRODUCTS)
+    onTestFinished(() => replaceProductCatalog(null))
+    const person = await createPerson()
+    const [curd, spread] = [newId(), newId()]
+    await save(person, { id: curd, offer: { ...butter, name: 'Mleczarnia Testowa Twaróg półtłusty 250 g', product: 'twaróg', amount: 250 } }, { id: spread, offer: { ...butter, name: 'Krem do chleba', product: 'krem', amount: 350 } })
+    const of = async (id: string) => (await list(person)).find((offer) => offer.id === id)!
+    expect((await of(curd)).known).toMatchObject({ per100From: 'same', ingredients: 'mleko pasteryzowane, kultury bakterii mlekowych', ingredientsFrom: 'same' })
+    expect((await of(spread)).known).toMatchObject({ ingredients: null, ingredientsFrom: null })
+    await as(person).put(`/api/v1/offers/${spread}/product`, { barcode: '5900000000039', foodId: null })
+    expect(await of(spread)).toMatchObject({ matched: { by: 'person', ingredients: 'orzeszki ziemne 90 %, cukier, olej palmowy, sól' }, known: null })
   })
 
   it('are saved all or none', async () => {
@@ -144,6 +172,35 @@ describe('ended offers', () => {
     await picture(person, now)
     await picture(person, soon)
     expect(await ended(person)).toEqual([])
+  })
+
+  it('leave out what is not food, from leaflets that were read with everything on their pages', async () => {
+    const [person, other] = [await createPerson(), await createPerson()]
+    const [leaflet, page] = ['https://marketdino.pl/gazetki/lista/standard', 'https://marketdino.pl/produkt/mus-jabkowy']
+    const leafletAt = (who: Person, url: string) => db.insert(leaflets).values({ id: newId(), userId: who.id, chain: 'Dino', title: 'Gazetka', url, pages: 1 })
+    await leafletAt(person, leaflet)
+    // What was read for somebody else says nothing about it.
+    await leafletAt(other, page)
+    const read = async (name: string, leafletUrl: string | null, extra: Partial<OfferInput> = {}, productUrl: string | null = null) => {
+      const id = newId()
+      await db.insert(offers).values({ id, userId: person.id, ...week('2026-12-14', '2026-12-19', { chain: 'Dino', name, category: null, ...extra }), leafletUrl, productUrl })
+      return id
+    }
+    await read('Proszek do prania', leaflet)
+    const bread = await read('Chleb żytni', leaflet, { category: 'baked' })
+    const babyFood = await read('Mus jabłkowy', page, {}, page)
+    const typedIn = await read('Znicz szklany', null)
+    // Of a thing the person once typed in, that offer is the last one that counts.
+    const candles = await read('Świece zapachowe', null, { validTo: '2026-12-16' })
+    await read('Świece zapachowe', leaflet)
+    // One removed is still removed, and does not bring back the one before it.
+    await read('Karma dla kota', null, { validTo: '2026-12-16' })
+    await as(person).delete(`/api/v1/offers/${await read('Karma dla kota', leaflet)}`)
+    // What holds is left as it is, and stands for the thing.
+    await read('Mydło w kostce', null, { validTo: '2026-12-16' })
+    const soap = await read('Mydło w kostce', leaflet, { validTo: DAY })
+    expect(ids(await ended(person)).sort()).toEqual([bread, babyFood, typedIn, candles].sort())
+    expect(ids(await list(person))).toEqual([soap])
   })
 
   it(`reach back ${SEEN_DAYS} days`, async () => {
