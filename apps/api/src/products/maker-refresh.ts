@@ -41,7 +41,8 @@ export interface MakersRefreshed {
 
 // ---- which pages --------------------------------------------------------------------------------
 
-const LINKS = /<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+)|<a\b[^>]*?\shref\s*=\s*["']([^"'#]+)/gi
+/** Some sites make a link of any element, and have ">" in the values of its attributes. */
+const LINKS = /<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+)|<[a-z](?:[^>"']|"[^"]*"|'[^']*')*?\s(?:data-)?href\s*=\s*["']([^"'#]+)/gi
 
 const bare = (host: string) => host.replace(/^www\./, '')
 
@@ -132,7 +133,7 @@ export async function refreshMakerProducts(today: LocalDate, tell: (text: string
   save()
 
   const look = async ({ name, host, pace, page, hint, ...maker }: Maker) => {
-    const get = asked([host], pace)
+    const get = asked([bare(host), `www.${bare(host)}`], pace)
     const attempt = patience(name)
     const listed = new Set(await pagesOf({ name, host, page, ...maker }, get))
     const known = [...pages.values()].filter((page) => page.host === host)

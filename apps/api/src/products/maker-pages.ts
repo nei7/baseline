@@ -166,10 +166,14 @@ type Said<T> = T | null | 'several'
 /** So many things after each other are a list, whether or not it can be read. */
 const LIKE_A_LIST = /^(?:[^,;]{2,60}[,;]){3}/
 
+/** What is dissolved in a water is called its "skład" as well. */
+const OF_WATER = /(?<!\p{L})mg ?\/ ?(?:l|dm)(?!\p{L})/iu
+
 function theOne(texts: string[]): Said<string> {
   const lists = new Map<string, string>()
   let unread = false
   for (const text of texts.map(tidied)) {
+    if (OF_WATER.test(text)) continue
     if (isWholeList(text)) lists.set(same(text), lists.get(same(text)) ?? text)
     else unread ||= LIKE_A_LIST.test(text)
   }

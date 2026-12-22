@@ -46,6 +46,7 @@ describe('the page of a product of a maker', () => {
     expect(listOf('<h4>Składniki</h4><ul><li>200 g sera</li><li>2 jajka</li><li>1 łyżka masła</li><li>sól, pieprz</li></ul>')).toBeNull()
     expect(listOf('<h4>Główne składniki</h4><p>mleko, sól</p>')).toBeNull()
     expect(listOf('<p>Ser bez zbędnych dodatków.</p>')).toBeNull()
+    expect(listOf('<h4>Skład</h4><p>mg/l, Suma składników mineralnych, 213,4, Magnez, 5,3, Wapń, 36,3, Sód, 7,8</p>')).toBeNull()
     expect(listOf('<h4>Skład</h4><p>Tłuszcz, g, w tym kwasy tłuszczowe, g, Węglowodany, g, w tym cukry, g, Białko, g, Sól, g</p>')).toBeNull()
   })
 

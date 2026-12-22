@@ -3,6 +3,12 @@
  * the name has to: the brand of the maker is in it, and all the other words that tell products
  * apart are the same on both sides. A list of ingredients is what people with allergies go by, so
  * whatever could be two things is none.
+ *
+ * Measured on 2026-12-22 with 5180 products of 47 makers. The names of products whose barcode a page has were looked
+ * up without it: of 20 in the shops 8 led to the right page, none to another and 12 nowhere; of 528 in Open Food
+ * Facts 95, 4 and 429, the four being names there that leave out "Zero Cukru", "bez laktozy", a percentage or the size. Of 37
+ * things of the shops that have a list of their own and a page by their name alone, 32 had much the same list, and
+ * the others another recipe or other words. 63 pairs by name alone were read by eye: none was of another thing.
  */
 import { type OfferUnit, nameKey, nameStems, normaliseText } from '@baseline/shared'
 import { packed } from '../leaflets/sources'
@@ -36,7 +42,8 @@ function brandsOf(maker: Maker): RegExp[] {
   return known
 }
 
-const SIZE = /(?:\d+ ?[x×*] ?)?\d+(?:[.,]\d+)? ?(?:kg|dag|g|ml|cl|l|szt)(?!\p{L})\.?(?: ?[x×*] ?\d+)?/gu
+/** "150 g", "4 x 100 g", "860/600g": with and without what it lies in. */
+const SIZE = /(?:\d+ ?(?:g|ml)? ?[x×*/] ?)?\d+(?:[.,]\d+)? ?(?:kg|dag|g|ml|cl|l|szt)(?!\p{L})\.?(?: ?[x×*] ?\d+)?/gu
 
 /** What nameKey passes over, as it says little about what to cook with, and yet makes another product of it: "bez cukru" and "z cukrem", organic, salted, dark. */
 const TELLING = /(?<!\p{L})(?:bez|(bio|eko(?:log\p{L}*)?|organic)|(nie ?solon\p{L}*)|(e[kx]stra)|premium|(deser)ow\p{L}*|(polsk)\p{L}*|(krajow)\p{L}*|(duz)\p{L}*|(mal)[aeyi]\p{L}*|(sur)ow\p{L}*|(such)\p{L}*|(swiez)\p{L}*|(cal)[aeyi]|(uniwers)\p{L}*|(skor|kosc)\p{L}*|(jodowan|kuchen)\p{L}*)(?!\p{L})/gu

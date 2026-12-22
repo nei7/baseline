@@ -66,7 +66,7 @@ describe('a look at the makers', () => {
     'https://mleczarnia.test/mapa-1.xml': mapOf(pageAt('deser').replace('//', '//www.'), pageAt('kefir'), 'https://mleczarnia.test/przepisy/tort'),
     [pageAt('deser')]: makerPage({ name: 'Deser śmietankowy 150 g', list: LIST, barcode: CODE, values: [150, 8, 15, 4] }),
     [pageAt('kefir')]: makerPage({ name: 'Kefir 400 g' }),
-    'https://bobas.test/produkty': '<a href="/produkty/jablko">Jabłko</a><a href="/o-nas">O nas</a>',
+    'https://bobas.test/produkty': '<article class="[&>svg]:maly" data-href="/produkty/jablko" role="link">Jabłko</article><a href="/o-nas">O nas</a>',
     'https://bobas.test/produkty/jablko': makerPage({ name: 'Bobas Jabłko 125 g', list: 'jabłka 99,9 %, witamina C' }),
     ...more
   })
@@ -224,6 +224,7 @@ describe('what a maker, Lisek or Open Food Facts says of a product', () => {
     tell([{ name: 'Deser śmietankowy 150 g', amount: 150, list: LIST }])
     expect(known('Mleczarnia Testowa Śmietankowy deser 4x100g')).toEqual(ITS)
     expect(known('Deser śmietankowy', { brand: 'Mleczarnia Testowa', amount: 500, unit: 'g' })).toEqual(ITS)
+    expect(known('Deser śmietankowy Mleczarnia Testowa 860/600g')).toEqual(ITS)
     expect(known('Deser śmietankowy')).toBeNull()
     expect(known('Deser śmietankowy', { brand: 'Inna' })).toBeNull()
     // By the litre it is another thing.
