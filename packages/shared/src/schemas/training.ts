@@ -1,6 +1,8 @@
 /** Strength training and body measurements: exercises, plans, workouts and what is read from them. */
 import { z } from 'zod'
-import { EQUIPMENT, EXERCISE_CATEGORIES, MUSCLES, PROGRESSION_TYPES, RECORD_KINDS, SET_TYPES, TRACKING } from '../domain/training'
+import { MAX_STEP_LENGTH } from '../domain/recipes'
+import { EQUIPMENT, EXERCISE_CATEGORIES, MAX_EXERCISE_STEPS, MUSCLES, PROGRESSION_TYPES, RECORD_KINDS, SET_TYPES, TRACKING } from '../domain/training'
+import { youtubeLink } from '../domain/youtube'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { ProgressSchema } from './progress'
 
@@ -26,6 +28,12 @@ export const ExerciseSchema = z
     tracking: TrackingSchema,
     primaryMuscles: z.array(MuscleSchema),
     secondaryMuscles: z.array(MuscleSchema),
+    /** How the person does it, one step after another. Empty for the catalogue, whose guides come with the app. */
+    steps: z.array(z.string()),
+    /** A film on YouTube the person chose. */
+    filmUrl: z.string().nullable(),
+    /** Their photograph of it: GET /pictures/{id}. */
+    pictureId: IdSchema.nullable(),
     /** Made by the person; only these can be changed or removed. */
     custom: z.boolean(),
     /** Removed by the person: old workouts can still name it, pickers no longer offer it. */
@@ -43,7 +51,13 @@ export const ExerciseInputSchema = z
     /** Never changes once the exercise has sets: they would lose their meaning. */
     tracking: TrackingSchema,
     primaryMuscles: z.array(MuscleSchema).min(1).max(3).refine(unique, 'A muscle can be listed once'),
-    secondaryMuscles: z.array(MuscleSchema).max(8).refine(unique, 'A muscle can be listed once')
+    secondaryMuscles: z.array(MuscleSchema).max(8).refine(unique, 'A muscle can be listed once'),
+    // Left out, these three stay as they are: an app from before them must not erase them.
+    steps: z.array(z.string().trim().min(1).max(MAX_STEP_LENGTH)).max(MAX_EXERCISE_STEPS).optional(),
+    /** In the form of `youtubeLink`. */
+    filmUrl: z.string().max(200).refine((url) => youtubeLink(url) === url, 'Not a link to a film on YouTube').nullable().optional(),
+    /** Sent before, with PUT /pictures/{id}. One that is not there is left out. */
+    pictureId: IdSchema.nullable().optional()
   })
   .meta({ id: 'ExerciseInput' })
 export type ExerciseInput = z.infer<typeof ExerciseInputSchema>
@@ -104,8 +118,6 @@ const programFields = {
   note: z.string().trim().max(500).nullable(),
   /** The plan workouts are offered from. One plan at a time; activating one deactivates the rest. */
   active: z.boolean(),
-  /** The ready-made plan this one started as, if any. */
-  templateKey: z.string().max(60).nullable(),
   days: z.array(ProgramDaySchema).min(1).max(10)
 }
 

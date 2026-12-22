@@ -1187,6 +1187,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pictures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the person's own photographs */
+        get: operations["getPicture"];
+        /** Send a photograph, to be named afterwards by an exercise or a recipe; one that nothing names is deleted after a week. Sent again, it changes nothing */
+        put: operations["putPicture"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shops/places": {
         parameters: {
             query?: never;
@@ -2064,6 +2082,9 @@ export interface components {
             tracking: "weight_reps" | "bodyweight_reps" | "duration";
             primaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
             secondaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            steps: string[];
+            filmUrl: string | null;
+            pictureId: string | null;
             custom: boolean;
             archived: boolean;
         };
@@ -2075,6 +2096,9 @@ export interface components {
             tracking: "weight_reps" | "bodyweight_reps" | "duration";
             primaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
             secondaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            steps?: string[];
+            filmUrl?: string | null;
+            pictureId?: string | null;
         };
         ExerciseProgress: {
             exercise: components["schemas"]["Exercise"];
@@ -2109,7 +2133,6 @@ export interface components {
             name: string;
             note: string | null;
             active: boolean;
-            templateKey: string | null;
             days: components["schemas"]["ProgramDay"][];
             createdAt: string;
             updatedAt: string;
@@ -2141,7 +2164,6 @@ export interface components {
             name: string;
             note: string | null;
             active: boolean;
-            templateKey: string | null;
             days: components["schemas"]["ProgramDay"][];
         };
         WorkoutList: {
@@ -2776,6 +2798,7 @@ export interface components {
             minutes: number | null;
             cookedG: number | null;
             servings: number;
+            pictureId: string | null;
             food: components["schemas"]["Food"];
         };
         RecipeIngredient: {
@@ -2794,6 +2817,7 @@ export interface components {
         RecipeStep: {
             text: string;
             timerMin: number | null;
+            pictureId?: string | null;
         };
         ReadyRecipeList: {
             items: components["schemas"]["ReadyRecipe"][];
@@ -2858,6 +2882,7 @@ export interface components {
             minutes: number | null;
             cookedG: number | null;
             servings: number;
+            pictureId?: string | null;
         };
         Expenditure: {
             kcal: number | null;
@@ -2927,6 +2952,12 @@ export interface components {
             grams: number | null;
             measure: components["schemas"]["KitchenMeasure"] | null;
             done: boolean;
+        };
+        Picture: {
+            id: string;
+        };
+        PictureInput: {
+            image: string;
         };
         PlaceList: {
             places: components["schemas"]["Place"][];
@@ -8324,6 +8355,126 @@ export interface operations {
             };
             /** @description Not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 1280 pixels on a side */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such photograph */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureInput"];
+            };
+        };
+        responses: {
+            /** @description The photograph is there */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Picture"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to a photograph of somebody else */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

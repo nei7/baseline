@@ -11,6 +11,7 @@ import { CLIENT_IP_HEADER, SESSION_TOKEN_HEADER, auth } from './auth/auth'
 import { slowDownGuessing } from './auth/guessing'
 import { config } from './config'
 import { LEAFLET_PATH } from './offers/contract'
+import { PICTURES_PATH } from './pictures/contract'
 import type { AppEnv } from './context'
 import { endpoints } from './endpoints'
 import { clientIp } from './http/client-ip'
@@ -20,7 +21,7 @@ import { webHeaders } from './http/web-headers'
 
 /** JSON bodies are small; file uploads get their own, larger limit on their own route. */
 const MAX_BODY_BYTES = 1024 * 1024
-/** For a page of a leaflet, the one thing that comes as a picture. */
+/** For what comes as a picture: a page of a leaflet, a photograph of an exercise or a dish. */
 const MAX_PAGE_BYTES = 4 * MAX_BODY_BYTES
 
 const quiet = process.env.VITEST !== undefined || process.env.NODE_ENV === 'test'
@@ -64,7 +65,7 @@ export function createApp() {
 
   const atMost = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => problemResponse(c, 422, 'validation_error', `The request body is larger than ${maxSize / MAX_BODY_BYTES} MB.`) })
   const [usualLimit, pageLimit] = [atMost(MAX_BODY_BYTES), atMost(MAX_PAGE_BYTES)]
-  app.use('/api/*', (c, next) => (c.req.path === LEAFLET_PATH ? pageLimit : usualLimit)(c, next))
+  app.use('/api/*', (c, next) => (c.req.path === LEAFLET_PATH || c.req.path.startsWith(PICTURES_PATH) ? pageLimit : usualLimit)(c, next))
 
   app.use('/api/auth/sign-in/*', slowDownGuessing)
 
@@ -189,6 +190,7 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'signals', description: 'Steps and the pulse through the day and in a workout, put together from all the trackers that measured them' },
       { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
+      { name: 'pictures', description: "Photographs of the person's own exercises, dishes and steps of recipes" },
       { name: 'shopping', description: 'The shopping list' },
       { name: 'shops', description: 'Shops nearby, from OpenStreetMap, and the ones the person goes to' },
       { name: 'offers', description: 'Offers of shops: typed in, or read from the pages of a leaflet' },

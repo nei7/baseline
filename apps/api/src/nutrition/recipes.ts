@@ -5,6 +5,7 @@ import { listMeasurements } from '../body/service'
 import { type Tx, db } from '../db/client'
 import { foods, recipes } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { forgetPictures, knownPictures } from '../pictures/service'
 import { dishFields } from './dish'
 import { listDiaryDays, toFood } from './service'
 
@@ -20,10 +21,11 @@ async function toRecipes(rows: { recipe: RecipeRow, food: FoodRow }[], tx: Tx = 
     name: food.name,
     ready: recipe.userId === null,
     ingredients: recipe.ingredients.map(({ foodId, name, grams, measure }) => ({ foodId, name, grams, measure: measure ?? null, category: shelves.get(foodId) ?? null })),
-    steps: recipe.steps,
+    steps: recipe.steps.map(({ text, timerMin, pictureId }) => ({ text, timerMin, pictureId: pictureId ?? null })),
     minutes: recipe.minutes,
     cookedG: recipe.cookedG,
     servings: recipe.servings,
+    pictureId: recipe.pictureId,
     food: toFood(food)
   }))
 }
@@ -71,20 +73,30 @@ export async function saveRecipe(userId: string, id: string, input: RecipeInput)
       return { food, grams, measure }
     })
 
+    const [before] = await tx.select({ steps: recipes.steps, pictureId: recipes.pictureId }).from(recipes).where(eq(recipes.id, id))
+    // An app from before photographs does not say which step has one: the words of a step tell.
+    const picturedStep = (text: string) => before?.steps.find((step) => step.text === text)?.pictureId
+    const steps = input.steps.map((step) => ({ ...step, pictureId: step.pictureId === undefined ? picturedStep(step.text) : step.pictureId }))
+    const dishPicture = input.pictureId === undefined ? before?.pictureId : input.pictureId
+    const kept = await knownPictures(tx, userId, [dishPicture, ...steps.map(({ pictureId }) => pictureId)])
+
     const fields = { name: input.name, ...dishFields(ingredients, input.cookedG, input.servings), deletedAt: null }
     const [food] = existing
       ? await tx.update(foods).set(fields).where(eq(foods.id, id)).returning()
       : await tx.insert(foods).values({ id, userId, source: 'recipe', ...fields }).returning()
     const values = {
       ingredients: ingredients.map(({ food: { id: foodId, namePl, name }, grams, measure }) => ({ foodId, name: namePl ?? name, grams, measure })),
-      steps: input.steps,
+      steps: steps.map(({ text, timerMin, pictureId }) => ({ text, timerMin, pictureId: kept(pictureId) })),
       minutes: input.minutes,
       cookedG: input.cookedG,
-      servings: input.servings
+      servings: input.servings,
+      pictureId: kept(dishPicture)
     }
     const [row] = await tx.insert(recipes).values({ id, userId, ...values }).onConflictDoUpdate({ target: recipes.id, set: values }).returning()
     const [recipe] = food && row ? await toRecipes([{ recipe: row, food }], tx) : []
     if (!recipe) throw new ApiError(500, 'internal_error', 'The recipe was not saved.')
+    // Those taken out of it.
+    if (before) await forgetPictures(tx, userId, [before.pictureId, ...before.steps.map(({ pictureId }) => pictureId)])
     return recipe
   })
 }

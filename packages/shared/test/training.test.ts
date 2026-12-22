@@ -4,7 +4,6 @@ import {
   type PerformedSet,
   type Prescription,
   NO_BESTS,
-  PROGRAM_TEMPLATES,
   ProgramInputSchema,
   WorkoutInputSchema,
   addDays,
@@ -404,7 +403,7 @@ describe('schemas', () => {
   })
 
   it('refuse a rep range that is upside down', () => {
-    const program = { name: 'Plan', note: null, active: true, templateKey: null, days: [{ id: newId(), name: 'A', weekdays: [], exercises: [{ ...programExercise(), repMin: 10, repMax: 8 }] }] }
+    const program = { name: 'Plan', note: null, active: true, days: [{ id: newId(), name: 'A', weekdays: [], exercises: [{ ...programExercise(), repMin: 10, repMax: 8 }] }] }
     expect(ProgramInputSchema.safeParse(program).success).toBe(false)
     program.days[0]!.exercises[0]!.repMax = 12
     expect(ProgramInputSchema.safeParse(program).success).toBe(true)
@@ -412,7 +411,7 @@ describe('schemas', () => {
 
   it('refuse a plan in which two rows share an id', () => {
     const exercise = programExercise()
-    const program = { name: 'Plan', note: null, active: true, templateKey: null, days: [{ id: newId(), name: 'A', weekdays: [], exercises: [exercise, { ...exercise }] }] }
+    const program = { name: 'Plan', note: null, active: true, days: [{ id: newId(), name: 'A', weekdays: [], exercises: [exercise, { ...exercise }] }] }
     expect(ProgramInputSchema.safeParse(program).success).toBe(false)
   })
 
@@ -431,25 +430,5 @@ describe('schemas', () => {
     }
     expect(WorkoutInputSchema.safeParse(workout).success).toBe(false)
     expect(WorkoutInputSchema.safeParse({ ...workout, finishedAt: '2026-12-16T18:05:00+01:00' }).success).toBe(true)
-  })
-})
-
-describe('plan templates', () => {
-  it('have unique keys, days with exercises, and sensible numbers', () => {
-    expect(new Set(PROGRAM_TEMPLATES.map((template) => template.key)).size).toBe(PROGRAM_TEMPLATES.length)
-    for (const template of PROGRAM_TEMPLATES) {
-      expect(template.name.pl, template.key).not.toBe('')
-      expect(template.summary.pl, template.key).not.toBe('')
-      expect(template.days.length, template.key).toBeGreaterThan(0)
-      for (const day of template.days) {
-        expect(day.exercises.length, `${template.key} ${day.name.pl}`).toBeGreaterThanOrEqual(4)
-        expect(new Set(day.exercises.map((exercise) => exercise.exercise)).size, `${template.key} ${day.name.pl}`).toBe(day.exercises.length)
-        for (const exercise of day.exercises) {
-          expect(exercise.repMin, exercise.exercise).toBeLessThanOrEqual(exercise.repMax)
-          expect(exercise.sets, exercise.exercise).toBeGreaterThanOrEqual(2)
-          expect(exercise.sets, exercise.exercise).toBeLessThanOrEqual(5)
-        }
-      }
-    }
   })
 })

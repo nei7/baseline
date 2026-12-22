@@ -4,6 +4,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { addDays, newId } from '@baseline/shared'
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
@@ -137,7 +138,6 @@ describe('exercises, plans, workouts and measurements', () => {
       name: 'Plan A',
       note: null,
       active: true,
-      templateKey: null,
       days: [{ id: newId(), name: 'Dzień', weekdays: [], exercises: [{ id: newId(), exerciseId, supersetGroup: null, note: null, ...prescription }] }]
     }
     const workout = {
@@ -662,5 +662,25 @@ describe('goals, challenges and reminders', () => {
     expect((await as(b).put(`/api/v1/goals/${goalId}`, goal)).status).toBe(404)
     expect((await as(b).delete(`/api/v1/goals/${goalId}`)).status).toBe(200)
     expect(await (await as(a).get(`/api/v1/progress/overview?date=${DAY}`)).json()).toMatchObject({ goals: [{ id: goalId, startKg: 80 }] })
+  })
+})
+
+describe('photographs', () => {
+  it('are shown to nobody else, are not taken over by their id, and cannot be named in the exercises and recipes of others', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const id = newId()
+    const image = (await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).jpeg().toBuffer()).toString('base64')
+    expect((await as(a).put(`/api/v1/pictures/${id}`, { image })).status).toBe(200)
+
+    expect((await as(b).get(`/api/v1/pictures/${id}`)).status).toBe(404)
+    expect((await as(b).put(`/api/v1/pictures/${id}`, { image })).status).toBe(404)
+    const exercise = { name: 'Moje', equipment: 'machine', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: [], pictureId: id }
+    expect(await (await as(b).put(`/api/v1/exercises/${newId()}`, exercise)).json()).toMatchObject({ pictureId: null })
+    const foodId = newId()
+    await as(b).put(`/api/v1/foods/${foodId}`, { name: 'Ryż', brand: null, kcal: 350, proteinG: 7, fatG: 1, carbsG: 78, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })
+    const recipe = { name: 'Danie', ingredients: [{ foodId, grams: 100, measure: null }], steps: [{ text: 'Gotuj.', timerMin: null, pictureId: id }], minutes: null, cookedG: null, servings: 1, pictureId: id }
+    expect(await (await as(b).put(`/api/v1/recipes/${newId()}`, recipe)).json()).toMatchObject({ pictureId: null, steps: [{ pictureId: null }] })
+    expect((await as(a).get(`/api/v1/pictures/${id}`)).status).toBe(200)
   })
 })

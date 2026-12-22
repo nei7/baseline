@@ -3,6 +3,7 @@ import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primary
 import { sql } from 'drizzle-orm'
 import type { Prescription, ProgramDay } from '@baseline/shared'
 import { users } from './auth'
+import { pictures } from './pictures'
 
 const owner = () =>
   uuid()
@@ -38,6 +39,10 @@ export const exercises = pgTable(
     tracking: text().notNull(),
     primaryMuscles: text().array().notNull(),
     secondaryMuscles: text().array().notNull().default([]),
+    // Of a person's own: how they do it, a film on YouTube, and their photograph. The catalogue has its guides in the code.
+    steps: text().array().notNull().default([]),
+    filmUrl: text(),
+    pictureId: uuid().references(() => pictures.id, { onDelete: 'set null' }),
     deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt()
@@ -58,7 +63,6 @@ export const programs = pgTable(
     name: text().notNull(),
     note: text(),
     active: boolean().notNull().default(false),
-    templateKey: text(),
     days: jsonb().$type<ProgramDay[]>().notNull(),
     deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

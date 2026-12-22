@@ -1,4 +1,4 @@
-import { EXERCISE_GUIDES, PROGRAM_TEMPLATES, SESSIONS_AT_HAND, addDays, newId } from '@baseline/shared'
+import { EXERCISE_GUIDES, SESSIONS_AT_HAND, addDays, newId } from '@baseline/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
@@ -88,7 +88,6 @@ const programOf = (extra: Record<string, unknown> = {}) => ({
   name: 'Plan',
   note: null,
   active: true,
-  templateKey: null,
   days: [{ id: newId(), name: 'A', weekdays: [], exercises: [programExercise(BENCH.id), programExercise(SQUAT.id)] }],
   ...extra
 })
@@ -110,12 +109,6 @@ describe('the exercise catalogue', () => {
     const before = await state()
     await db.transaction((tx) => seedExerciseCatalog(tx))
     expect(await state()).toEqual(before)
-  })
-
-  it('has every exercise the ready-made plans name', () => {
-    const keys = new Set(catalog.exercises.map((exercise) => exercise.key))
-    const missing = PROGRAM_TEMPLATES.flatMap((template) => template.days.flatMap((day) => day.exercises.map((exercise) => exercise.exercise))).filter((key) => !keys.has(key))
-    expect(missing).toEqual([])
   })
 
   it('has a guide for every exercise with a Polish name, and none for an exercise it does not know', () => {

@@ -3,6 +3,7 @@ import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primary
 import { sql } from 'drizzle-orm'
 import type { FoodCategory, MealSlot, Measure, RecipeStep, TargetMethod } from '@baseline/shared'
 import { users } from './auth'
+import { pictures } from './pictures'
 
 const owner = () =>
   uuid()
@@ -25,7 +26,7 @@ export const foods = pgTable(
     /** Catalogue: derived from the source and its key. Own: chosen by the client. */
     id: uuid().primaryKey(),
     userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
-    /** usda_foundation, usda_sr, biedronka, custom or recipe. */
+    /** usda_foundation, usda_sr, a shop (biedronka, lidl or dino), custom or recipe. */
     source: text().notNull(),
     sourceId: text(),
     /** English for catalogue rows, the person's own words for theirs. */
@@ -75,7 +76,10 @@ export const recipes = pgTable(
     userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
     /** With the names as they were: an ingredient may be gone later. Rows from before measures have none. */
     ingredients: jsonb().$type<{ foodId: string, name: string, grams: number, measure?: Measure | null }[]>().notNull(),
+    /** Each may name a photograph of the person, by its id. */
     steps: jsonb().$type<RecipeStep[]>().notNull().default([]),
+    /** The person's photograph of the finished dish. */
+    pictureId: uuid().references(() => pictures.id, { onDelete: 'set null' }),
     minutes: integer(),
     /** What a ready-made recipe is chosen by; unused for a person's own. */
     meals: jsonb().$type<MealSlot[]>().notNull().default([]),

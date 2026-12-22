@@ -13,7 +13,7 @@ export interface Box {
 }
 
 /** Loaded with the first page, as most servers never need it. One picture at a time is fast enough, and spares the memory of a small server. */
-async function open(picture: Buffer) {
+export async function open(picture: Buffer) {
   const { default: sharp } = await import('sharp')
   sharp.cache(false)
   sharp.concurrency(1)

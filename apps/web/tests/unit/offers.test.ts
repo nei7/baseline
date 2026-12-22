@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitted } from '../../app/utils/leaflet-pages'
+import { fitted } from '../../app/utils/pictures'
 import { formatPrice } from '../../app/utils/numbers'
 import { capitalised, datesOf, leafletDates, saysEnough, shownAmount, storedAmount } from '../../app/utils/offers'
 

@@ -258,8 +258,14 @@ export type NutrientReport = z.infer<typeof NutrientReportSchema>
 /** The same amount the way people say it: two cloves, a spoon. */
 export const KitchenMeasureSchema = z.object({ count: z.number().min(0.01).max(1000), unit: z.enum(MEASURE_UNITS) }).meta({ id: 'KitchenMeasure' })
 
-/** One thing to do. `timerMin`: how long to wait, for the ones with something to wait for. */
-export const RecipeStepSchema = z.object({ text: z.string().trim().min(1).max(MAX_STEP_LENGTH), timerMin: z.number().min(0.25).max(1440).nullable() }).meta({ id: 'RecipeStep' })
+/**
+ * One thing to do. `timerMin`: how long to wait, for the ones with something to wait for.
+ * `pictureId`: what it looks like, a photograph sent before with PUT /pictures/{id}. When it is left
+ * out, a step of the same words keeps the one it had: an app from before photographs must not erase it.
+ */
+export const RecipeStepSchema = z
+  .object({ text: z.string().trim().min(1).max(MAX_STEP_LENGTH), timerMin: z.number().min(0.25).max(1440).nullable(), pictureId: IdSchema.nullable().optional() })
+  .meta({ id: 'RecipeStep' })
 export type RecipeStep = z.infer<typeof RecipeStepSchema>
 
 export const RecipeInputSchema = z
@@ -275,7 +281,9 @@ export const RecipeInputSchema = z
     minutes: z.number().int().min(1).max(2880).nullable(),
     /** What the finished dish weighs; null when nobody weighed it: then what went in. */
     cookedG: z.number().min(1).max(50_000).nullable(),
-    servings: z.number().int().min(1).max(50)
+    servings: z.number().int().min(1).max(50),
+    /** The finished dish. Left out, it stays as it is; one that is not there is left out. */
+    pictureId: IdSchema.nullable().optional()
   })
   .meta({ id: 'RecipeInput' })
 export type RecipeInput = z.infer<typeof RecipeInputSchema>
@@ -296,6 +304,8 @@ export const RecipeSchema = z
     minutes: z.number().int().nullable(),
     cookedG: z.number().nullable(),
     servings: z.number().int(),
+    /** The person's photograph of the finished dish: GET /pictures/{id}. */
+    pictureId: IdSchema.nullable(),
     /** The dish as a food of its own, found in the search like any other; its serving is one portion. */
     food: FoodSchema
   })

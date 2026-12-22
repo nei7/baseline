@@ -65,6 +65,10 @@
       "description": "Foods, recipes, the meal diary and daily targets"
     },
     {
+      "name": "pictures",
+      "description": "Photographs of the person's own exercises, dishes and steps of recipes"
+    },
+    {
       "name": "shopping",
       "description": "The shopping list"
     },
@@ -2075,6 +2079,25 @@
               ]
             }
           },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filmUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pictureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
           "custom": {
             "type": "boolean"
           },
@@ -2093,6 +2116,9 @@
           "tracking",
           "primaryMuscles",
           "secondaryMuscles",
+          "steps",
+          "filmUrl",
+          "pictureId",
           "custom",
           "archived"
         ]
@@ -2182,6 +2208,29 @@
               ]
             },
             "maxItems": 8
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "maxItems": 20
+          },
+          "filmUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "pictureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
           }
         },
         "required": [
@@ -2358,13 +2407,6 @@
           "active": {
             "type": "boolean"
           },
-          "templateKey": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 60
-          },
           "days": {
             "type": "array",
             "items": {
@@ -2387,7 +2429,6 @@
           "name",
           "note",
           "active",
-          "templateKey",
           "days",
           "createdAt",
           "updatedAt"
@@ -2543,13 +2584,6 @@
           "active": {
             "type": "boolean"
           },
-          "templateKey": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 60
-          },
           "days": {
             "type": "array",
             "items": {
@@ -2563,7 +2597,6 @@
           "name",
           "note",
           "active",
-          "templateKey",
           "days"
         ]
       },
@@ -5538,6 +5571,13 @@
           "servings": {
             "type": "integer"
           },
+          "pictureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
           "food": {
             "$ref": "#/components/schemas/Food"
           }
@@ -5551,6 +5591,7 @@
           "minutes",
           "cookedG",
           "servings",
+          "pictureId",
           "food"
         ]
       },
@@ -5661,6 +5702,13 @@
             ],
             "minimum": 0.25,
             "maximum": 1440
+          },
+          "pictureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
           }
         },
         "required": [
@@ -6026,6 +6074,13 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "pictureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
           }
         },
         "required": [
@@ -6454,6 +6509,31 @@
           "grams",
           "measure",
           "done"
+        ]
+      },
+      "Picture": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "PictureInput": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "minLength": 40,
+            "maxLength": 3500000
+          }
+        },
+        "required": [
+          "image"
         ]
       },
       "PlaceList": {
@@ -16720,6 +16800,175 @@
           },
           "401": {
             "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pictures/{id}": {
+      "put": {
+        "tags": [
+          "pictures"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putPicture",
+        "summary": "Send a photograph, to be named afterwards by an exercise or a recipe; one that nothing names is deleted after a week. Sent again, it changes nothing",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The photograph is there",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Picture"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The id belongs to a photograph of somebody else",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "pictures"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getPicture",
+        "summary": "One of the person's own photographs",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 1280 pixels on a side",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such photograph",
             "content": {
               "application/problem+json": {
                 "schema": {

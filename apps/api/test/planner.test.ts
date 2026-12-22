@@ -294,7 +294,6 @@ describe('what else is on the days', () => {
       name: 'Plan',
       note: null,
       active: true,
-      templateKey: null,
       days: [
         { id: newId(), name: 'Góra', weekdays: [1, 4], exercises: [programExercise()] },
         { id: newId(), name: 'Dół', weekdays: [2, 5], exercises: [programExercise()] }
@@ -324,7 +323,7 @@ describe('what else is on the days', () => {
 
   it('has no planned workouts when the days of the plan simply take turns', async () => {
     const person = await createPerson()
-    const program = { name: 'Plan', note: null, active: true, templateKey: null, days: [{ id: newId(), name: 'A', weekdays: [], exercises: [programExercise()] }] }
+    const program = { name: 'Plan', note: null, active: true, days: [{ id: newId(), name: 'A', weekdays: [], exercises: [programExercise()] }] }
     expect((await as(person).put(`/api/v1/programs/${newId()}`, program)).status).toBe(200)
     expect(await layers(person, MONDAY, FRIDAY, MONDAY)).toEqual({ workouts: [] })
   })

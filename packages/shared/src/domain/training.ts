@@ -233,6 +233,10 @@ const LIGHTER_AT_MOST = 0.925
 const LIGHTER_BY = 0.1
 /** The step of the load when the plan does not say. */
 const DEFAULT_STEP_KG = 2.5
+/** Reps left before failure that an exercise put in a plan starts with: hard, but not to failure. */
+export const DEFAULT_TARGET_RIR = 2
+/** How many steps a person's own exercise may be described in. */
+export const MAX_EXERCISE_STEPS = 20
 
 const topLoad = (session: PastSession): number => Math.max(...progressionSets(session).map((set) => set.weightKg ?? 0))
 

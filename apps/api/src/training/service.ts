@@ -38,6 +38,7 @@ import { type Tx, db } from '../db/client'
 import { exercises, measurements, programs, workoutExercises, workoutHearts, workoutSets, workouts } from '../db/schema'
 import { assertNotInFuture, settleAutoHabits } from '../habits/service'
 import { ApiError } from '../http/errors'
+import { forgetPictures, knownPictures } from '../pictures/service'
 import { recordActivity, revokeActivity } from '../progress/service'
 
 type ExerciseRow = typeof exercises.$inferSelect
@@ -68,6 +69,9 @@ function toExercise(row: ExerciseRow): Exercise {
     tracking: row.tracking as Tracking,
     primaryMuscles: row.primaryMuscles as Muscle[],
     secondaryMuscles: row.secondaryMuscles as Muscle[],
+    steps: row.steps,
+    filmUrl: row.filmUrl,
+    pictureId: row.pictureId,
     custom: row.userId !== null,
     archived: row.deletedAt !== null
   }
@@ -111,6 +115,10 @@ export async function saveExercise(userId: string, id: string, input: ExerciseIn
       tracking: input.tracking,
       primaryMuscles: input.primaryMuscles,
       secondaryMuscles: input.secondaryMuscles.filter((muscle) => !input.primaryMuscles.includes(muscle)),
+      // Left out: an update leaves the column alone, and a new row has none.
+      steps: input.steps,
+      filmUrl: input.filmUrl,
+      pictureId: input.pictureId === undefined ? undefined : (await knownPictures(tx, userId, [input.pictureId]))(input.pictureId),
       deletedAt: null
     }
     const [row] = existing
@@ -120,6 +128,7 @@ export async function saveExercise(userId: string, id: string, input: ExerciseIn
           .values({ id, userId, source: 'custom', sourceKey: null, namePl: null, category: 'strength', mechanic: null, ...fields })
           .returning()
     if (!row) throw new ApiError(500, 'internal_error', 'The exercise was not saved.')
+    if (existing && existing.pictureId !== row.pictureId) await forgetPictures(tx, userId, [existing.pictureId])
     return toExercise(row)
   })
 }
@@ -140,7 +149,6 @@ function toProgram(row: ProgramRow): Program {
     name: row.name,
     note: row.note,
     active: row.active,
-    templateKey: row.templateKey,
     days: row.days,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
@@ -174,7 +182,7 @@ export async function saveProgram(userId: string, id: string, input: ProgramInpu
         .set({ active: false })
         .where(and(eq(programs.userId, userId), eq(programs.active, true), ne(programs.id, id)))
     }
-    const fields = { name: input.name, note: input.note, active: input.active, templateKey: input.templateKey, days: input.days }
+    const fields = { name: input.name, note: input.note, active: input.active, days: input.days }
     const [row] = existing
       ? await tx.update(programs).set(fields).where(eq(programs.id, id)).returning()
       : await tx

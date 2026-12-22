@@ -430,7 +430,6 @@ async function carryOut(userId: string, proposal: AssistantAction['proposal'], p
         name,
         note,
         active,
-        templateKey: null,
         days: days.map((day, dayIndex) => ({
           id: part(`day:${dayIndex}`),
           name: day.name,
