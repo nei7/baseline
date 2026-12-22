@@ -759,6 +759,15 @@ describe('what is known of a product', () => {
     expect(known({ name: 'Cola zero', category: 'beverages', barcode: '5900000000152' })).toEqual({ kcal: 0, from: 'barcode', ingredients: null, basis: null })
   })
 
+  it('has no list whose brackets do not fit, for a piece of it is missing or in another place', () => {
+    const cake: ProductRow = ['5900000000428', 'Masa makowa', 'Zbożowe', '850 g', 300, 5, 10, 45, null, null, null, null, null]
+    const withList = (list: string) => replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, cake], lists: [...PRODUCTS.lists, [cake[0], list]] })
+    withList('mak, cukier, bakalie bawełniany), skórki (pomarańcze [rodzynki, cukier)]')
+    expect(known({ name: 'Masa makowa', barcode: cake[0] })).toMatchObject({ kcal: 300, from: 'barcode', ingredients: null })
+    withList('mak, cukier, rodzynki (rodzynki, olej bawełniany)')
+    expect(known({ name: 'Masa makowa', barcode: cake[0] }).ingredients).toBe('mak, cukier, rodzynki (rodzynki, olej bawełniany)')
+  })
+
   it('of food for small children is what its label or its barcode says, but neither a guess nor scored', () => {
     expect(known({ name: 'Twaróg półtłusty', barcode: BARCODE, per100, forChildren: true })).toEqual({ kcal: 120, from: 'label', ingredients: LIST, basis: null })
     expect(known({ name: 'Twaróg półtłusty', barcode: BARCODE, forChildren: true })).toEqual({ kcal: 115, from: 'barcode', ingredients: LIST, basis: null })

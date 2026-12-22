@@ -9,6 +9,7 @@ import { type FoodScore, type IngredientsFrom, type Macros, type SourcePage, typ
 import { sameRecipe, valuesLike } from '../nutrition/alike'
 import { asOnLabel } from '../nutrition/ingredient-shares'
 import { canHave, isBySpoon, isNotRated, plainFood } from '../nutrition/plain-food'
+import { isBalanced } from '../nutrition/printed-list'
 import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, sameProducts } from '../nutrition/product-catalog'
 import { scoreOf } from '../nutrition/rated'
 import type { ShopProduct } from './file'
@@ -31,9 +32,15 @@ export interface KnownProduct {
 
 const macrosOf = ([, , , , kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG]: ProductRow): Macros => ({ kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG })
 
+/** A list with a gap, or in pieces, may still say what things are alike, but it is not shown as that of a product. */
+function wholeListOf(barcode: string): string | null {
+  const list = ingredientsOf(barcode)
+  return list !== null && isBalanced(list) ? list : null
+}
+
 /** Of several entries of one product the one in the middle: some have a slip of the pen. Those with a list first, for it says more. */
 function typical(rows: ProductRow[]): ProductRow | null {
-  const listed = rows.filter(([barcode]) => ingredientsOf(barcode) !== null)
+  const listed = rows.filter(([barcode]) => wholeListOf(barcode) !== null)
   const some = (listed.length > 0 ? listed : rows).toSorted((a, b) => a[4] - b[4] || a[0].localeCompare(b[0]))
   return some[Math.floor((some.length - 1) / 2)] ?? null
 }
@@ -90,7 +97,7 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
     { from: 'label', list: listed, values: right(label) },
     { from: 'maker', list: maker?.facts.ingredients ?? null, values: right(maker?.facts.per100), page: maker ? { name: maker.maker.name, url: maker.url } : undefined },
     said('elsewhere', lisek, barcode === null ? undefined : { name: LISEK, url: lisekPage(barcode) }),
-    { from: 'barcode', list: byBarcode && !several ? ingredientsOf(byBarcode[0]) : null, values: byBarcode && macrosOf(byBarcode) },
+    { from: 'barcode', list: byBarcode && !several ? wholeListOf(byBarcode[0]) : null, values: byBarcode && macrosOf(byBarcode) },
     said('barcode', openFoodFacts)
   ]
   const [list, values] = [own.find(({ list }) => list !== null), own.find(({ values }) => values !== null)]
@@ -103,7 +110,7 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
   const isSeveral = ownList === null && SEVERAL.test(normaliseText(name))
   const same = () => typical(sameProducts({ name, brand, amount, unit }).filter(isRight)) ?? (ownList === null ? null : typical(sameRecipe(ownList, name).filter(isRight)))
   const row = byBarcode ?? (plain?.fresh || isSeveral ? null : same())
-  const ingredients = ownList ?? (row && !several ? ingredientsOf(row[0]) : null)
+  const ingredients = ownList ?? (row && !several ? wholeListOf(row[0]) : null)
   const ingredientsFrom = list?.from ?? (ingredients === null ? null : 'same')
   const whole = (per100: Macros | null, from: ValuesFrom): KnownProduct => ({
     per100,

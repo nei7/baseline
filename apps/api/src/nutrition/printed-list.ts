@@ -33,8 +33,8 @@ export function listIn(text: string, barcode: string): string | null {
 const BREAKS_OFF = /(?:…|\.{3}|[:(\[/&-]|(?<!\p{L})(?:i|oraz|w tym|z|ze|w|lub|m\.in\.?))\s*$/iu
 const isCut = (list: string): boolean => !isBalanced(list) || BREAKS_OFF.test(list)
 
-/** Every bracket that opens closes, and the other way round. Where one does not, something is missing. */
-function isBalanced(list: string): boolean {
+/** Every bracket that opens closes, and the other way round. Where one does not, something is missing, or stands in another place. */
+export function isBalanced(list: string): boolean {
   const open: string[] = []
   for (const sign of list) {
     if ('([{'.includes(sign)) open.push(sign)
