@@ -85,6 +85,8 @@ async function pagesOf({ lists, more, page }: Maker, get: Get): Promise<string[]
 
 /** Numbers a shop gives itself: at another shop they are of something else. */
 const IS_OWN_NUMBER = /^2(?:\d{7}|\d{12})$/
+/** Those of Lidl are the same in all its countries, so Open Food Facts knows them. Under one of Dino it has something else (29006106: carrots here, coconut sugar there). */
+const IS_OF_LIDL = /^20\d{6}$/
 
 type Part = 'ingredients' | 'per100'
 
@@ -194,7 +196,8 @@ export async function refreshMakerProducts(today: LocalDate, tell: (text: string
 
   const isTold = (barcode: string, part: Part) => Boolean(answers.lisek[barcode]?.[part]) || (part === 'ingredients' ? ingredientsOf(barcode) !== null : productOf(barcode) !== undefined)
   if (isOpenFoodFactsAsked()) {
-    await askFor('Open Food Facts', barcodesOpen(isTold), answers.openFoodFacts, async (barcode) => {
+    const barcodes = barcodesOpen(isTold).filter((barcode) => !IS_OWN_NUMBER.test(barcode) || IS_OF_LIDL.test(barcode))
+    await askFor('Open Food Facts', barcodes, answers.openFoodFacts, async (barcode) => {
       const answer = await askForLabel(barcode)
       if (answer.outcome === 'unknown') return null
       if (answer.outcome !== 'found') throw new Error('no answer')

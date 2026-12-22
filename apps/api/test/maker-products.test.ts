@@ -154,8 +154,9 @@ describe('a look at the makers', () => {
       shopProduct({ id: '2', name: 'Mleko smakowe', barcode: own, chain: 'Dino' }),
       shopProduct({ id: '3', name: 'Jogurt truskawkowy', barcode: both, chain: 'Dino' }),
       shopProduct({ id: '4', name: 'Chleb', barcode: unknown, chain: 'Dino' }),
-      // Its own number, which means something else at another shop.
+      // Its own number, which means something else at another shop. That of Lidl is the same in every country.
       shopProduct({ id: '5', name: 'Ser biały', barcode: shops }),
+      shopProduct({ id: '9', name: 'Marchew', barcode: '29000005', chain: 'Dino' }),
       // The copy of Open Food Facts has both.
       shopProduct({ id: '6', name: 'Twaróg półtłusty', barcode: copied, chain: 'Dino' }),
       shopProduct({ id: '7', name: 'Jogurt różne rodzaje', barcode: '5900000000268', chain: 'Dino' }),
