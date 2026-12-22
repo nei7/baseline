@@ -16,6 +16,9 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     // Starts a throwaway PostgreSQL cluster for the run and applies the migrations to it.
     globalSetup: ['test/setup/postgres.ts'],
+    // The first test that asks what is known of a product reads all the ingredient lists of the copy:
+    // over 3 seconds on a computer that does nothing else, and more on a busy one.
+    testTimeout: 20_000,
     env: {
       DATABASE_URL: databaseUrl,
       DATA_DIR: NO_DATA,
