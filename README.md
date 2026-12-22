@@ -204,6 +204,12 @@ keyPassword=…
 
 Klucz i hasło przechowuj poza repozytorium i zrób ich kopię. Bez nich nie wydasz już aktualizacji tej samej aplikacji. Po zmianie klucza wpisz odcisk nowego certyfikatu w `release_cert` w `scripts/mobile.sh`.
 
+### Zdjęcia
+
+Zdjęcia ćwiczeń, dań i kroków przepisów wybiera się z telefonu i wysyła na własny serwer. Bez zasięgu widać te, które choć raz otworzyły się na tym telefonie (200 ostatnich). Dodanie zdjęcia i zmiana ćwiczenia albo przepisu wymagają połączenia.
+
+Najpierw wdróż serwer, potem zaktualizuj aplikację: ta wersja nie odczyta listy ćwiczeń ze starszego serwera.
+
 ### Przypomnienia i minutniki
 
 Godziny przypomnień są wspólne z przeglądarką, ale włącza się je osobno na każdym urządzeniu. Telefon sam planuje tydzień przypomnień i przelicza go po każdej zmianie i otwarciu aplikacji. Wynikają z tego trzy ograniczenia:
