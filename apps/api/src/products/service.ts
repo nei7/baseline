@@ -8,7 +8,7 @@ import { type ShopProduct, keyOf, readPicture, shopProducts } from './file'
 import { knownOf, sizeIn } from './known'
 
 function toShown(product: ShopProduct): ShownProduct {
-  const { chain, id, name, brand, url, category, aisle, loose, priceGr, readOn, picture } = product
+  const { chain, id, name, brand, url, category, aisle, loose, barcode, priceGr, readOn, picture } = product
   const key = keyOf(product)
   const known = knownOf(key, product)
   const { per100, per100From, ingredients, ingredientsFrom, score, row } = known
@@ -25,6 +25,7 @@ function toShown(product: ShopProduct): ShownProduct {
     amount: product.amount ?? size?.amount ?? null,
     unit,
     loose,
+    barcode,
     priceGr,
     readOn,
     hasPicture: picture !== null,

@@ -3008,6 +3008,7 @@ export interface components {
             /** @enum {string|null} */
             unit: "g" | "ml" | "piece" | null;
             loose: boolean;
+            barcode: string | null;
             priceGr: number | null;
             readOn: string;
             hasPicture: boolean;

@@ -493,9 +493,9 @@ describe('the products', () => {
     const { items, asOf } = (await answer.json()) as ShopProductList
     expect(asOf).toBe(TODAY)
     expect(items).toEqual([
-      { id: 'biedronka-0000000001', chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, priceGr: null, readOn: '2026-12-20', hasPicture: true, foodId: shopFoodId(milk.id), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
+      { id: 'biedronka-0000000001', chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, readOn: '2026-12-20', hasPicture: true, foodId: shopFoodId(milk.id), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
       // Its values and its size come from the copy of Open Food Facts, by the barcode.
-      { id: 'lidl-11000001', chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, priceGr: 499, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
+      { id: 'lidl-11000001', chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
     ])
     expect(items.map(({ score }) => score!.value > 30)).toEqual([true, false])
     const same = { 'If-None-Match': answer.headers.get('ETag')! }
