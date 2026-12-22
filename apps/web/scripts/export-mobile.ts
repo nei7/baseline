@@ -18,6 +18,7 @@ import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSe
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
+import { LOAD_DAYS, amountText, loadBars, loadFrom, zoneParts } from '../app/utils/load'
 import { NIGHT_METRICS, nightText, usualText } from '../app/utils/nights'
 import { formatDecimal, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
@@ -37,6 +38,7 @@ const content = {
   muscleSides: shared.MUSCLE_SIDES,
   journal: shared.JOURNAL_TEMPLATES,
   reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
+  loadSources: shared.LOAD_SOURCES,
   sources: {
     bell2023: shared.BELL_2023,
     coleman2024: shared.COLEMAN_2024,
@@ -52,6 +54,8 @@ const content = {
     chinoy2021: shared.CHINOY_2021,
     nunan2010: shared.NUNAN_2010,
     siepe2025: shared.SIEPE_2025,
+    zhang2020: shared.ZHANG_2020,
+    nes2013: shared.NES_2013,
     vanDeVen2025: shared.VAN_DE_VEN_2025,
     moghaddam2026: shared.MOGHADDAM_2026
   },
@@ -355,6 +359,18 @@ for (const [days, step] of [[0, 1], [1, 1], [40, 1], [shared.WEEKS_FROM_DAYS, 1]
 
 for (const minute of [0, 5, 425, 60, 719.5, 1440]) ask('minuteText', minuteText, minute)
 
+// How a load is shown. The load itself is worked out only by the server and has no version in Dart.
+// Nothing here is left to chance, so the questions around these stay as they are.
+for (const amount of [0, 0.04, 0.05, 0.4, 7.5, 9.94, 9.95, 9.96, 10, 10.4, 10.5, 53.7, 99.5, 144.6, 1234.56]) ask('amountText', amountText, amount)
+for (const zoneMin of [{ nearMax: 5, light: 15, vigorous: 0, moderate: 30 }, { light: 0, moderate: 0, vigorous: 0, nearMax: 0 }, { light: 0, moderate: 0, vigorous: 12.5, nearMax: 0 }, { light: 61.3, moderate: 24.9, vigorous: 9.6, nearMax: 0.4 }]) ask('zoneParts', zoneParts, zoneMin)
+for (const date of ['2026-12-22', '2026-01-15', '2028-03-01', '2027-03-28']) ask('loadFrom', loadFrom, date)
+const loadDay = (date: string, load: number | null, more: Partial<shared.LoadDay> = {}): shared.LoadDay => ({ date, load, zoneMin: null, measuredMin: 720, whole: true, ...more })
+// A day before the first, the first, one without a number, one that is not whole and came to nothing, the last, and one after it.
+const loadDaysAsked = [loadDay('2026-11-22', 50), loadDay('2026-11-23', 40), loadDay('2026-11-30', null), loadDay('2026-12-01', 0, { whole: false, measuredMin: 90 }), loadDay('2026-12-22', 80.5), loadDay('2026-12-23', 10)]
+ask('loadBars', loadBars, loadDaysAsked, '2026-11-23', '2026-12-22')
+ask('loadBars', loadBars, loadDaysAsked, '2026-12-23', '2027-01-21')
+ask('loadBars', loadBars, [], '2026-11-23', '2026-12-22')
+
 const choiceIds = (trackers: Tracker[], signal: Signal) => choicesFor(trackers, signal).map(({ id }) => id)
 const stepPoints = (days: StepDay[], trackers: Tracker[]) => stepLines(days, trackers).map(({ key, points }) => ({ tracker: key, points }))
 for (let round = 0; round < 20; round++) {
@@ -418,6 +434,7 @@ cases.constants = [{
     TEMPLATE_TARGET_RIR: shared.TEMPLATE_TARGET_RIR, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
     SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
+    LOAD_DAYS, WHOLE_DAY_MIN: shared.WHOLE_DAY_MIN, RESTING_MIN_NIGHTS: shared.RESTING_MIN_NIGHTS, RECENT_MIN_DAYS: shared.RECENT_MIN_DAYS, BEFORE_MIN_DAYS: shared.BEFORE_MIN_DAYS, OWN_HIGHEST_RANGE: shared.OWN_HIGHEST_RANGE, EFFORT_ZONES: shared.EFFORT_ZONES,
     HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS,
     STAGE_SEC: shared.STAGE_SEC, STAGES: shared.STAGES, MAX_STAGES: shared.MAX_STAGES, AWAKENING_MIN: shared.AWAKENING_MIN
   }
