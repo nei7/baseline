@@ -2,7 +2,7 @@
  * The load of days. Nothing of it is kept: it is worked out when it is read, by the rules in
  * domain/load.ts of the shared package, from the pulse of each day and of the workouts in it.
  */
-import { type LoadReport, type LocalDate, MAX_SIGNAL_DAYS, PIECE_MIN, USUAL_WINDOW_DAYS, WORKOUT_PIECE_SEC, addDays, countedHeart, dateRange, dayLoad, diffDays, usualLoad } from '@baseline/shared'
+import { type LoadReport, type LocalDate, MAX_SIGNAL_DAYS, PIECE_MIN, USUAL_WINDOW_DAYS, WORKOUT_PIECE_SEC, addDays, countedHeart, dateRange, dayLoad, diffDays, recentLoad, usualLoad } from '@baseline/shared'
 import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm'
 import { db } from '../db/client'
 import { heartDays, trackers, workoutHearts, workouts } from '../db/schema'
@@ -76,7 +76,7 @@ async function inWorkouts(userId: string, from: LocalDate, to: LocalDate, at: Cl
 export async function listLoad(userId: string, from: LocalDate, to: LocalDate): Promise<LoadReport> {
   if (from > to) throw new ApiError(422, 'validation_error', '`from` is after `to`.', [{ path: 'from', message: 'Later than `to`' }])
   if (diffDays(from, to) >= MAX_SIGNAL_DAYS) throw new ApiError(422, 'validation_error', `At most ${MAX_SIGNAL_DAYS} days at a time.`, [{ path: 'to', message: 'Too far from `from`' }])
-  // What is usual on the last day is told by the four weeks before it.
+  // What is usual on the last day is told by the four weeks before it, and so is what stands next to its last seven days.
   const before = addDays(to, -USUAL_WINDOW_DAYS)
   const first = from < before ? from : before
   const known = await knownFor(db, userId, first, to)
@@ -103,12 +103,15 @@ export async function listLoad(userId: string, from: LocalDate, to: LocalDate): 
   })
   const last = days.find((day) => day.date === to)
   const usual = last ? usualLoad(days, last) : { usual: null, days: 0 }
+  const lately = last ? recentLoad(days, last) : { recent: null, before: null }
   const { basis, missing } = known.on(to)
   return {
     items: days.filter((day) => day.date >= from).map(({ date, load, zoneMin, measuredMin, whole }) => ({ date, load, zoneMin, measuredMin, whole })),
     basis: basis && { ...basis, resting: Math.round(basis.resting * 10) / 10 },
     missing,
     usual: usual.usual,
-    usualDays: usual.days
+    usualDays: usual.days,
+    recent: lately.recent,
+    before: lately.before
   }
 }

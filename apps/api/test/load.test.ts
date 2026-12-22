@@ -42,7 +42,9 @@ describe('the load of a day', () => {
       basis: { resting: 50, highest: 150, highestFrom: 'own', sex: 'male' },
       missing: [],
       usual: null,
-      usualDays: 0
+      usualDays: 0,
+      recent: null,
+      before: null
     })
   })
 
@@ -61,7 +63,7 @@ describe('the load of a day', () => {
     const person = await createPerson()
     await sendHeart(person, STRAP, heartDay(day(-2), AWAKE), heartDay(DAY, { ...AWAKE, ...span(100, 6, 120) }))
     const unknown = { date: DAY, load: null, zoneMin: null, measuredMin: 720, whole: true }
-    expect(await loadOf(person)).toEqual({ items: [unknown], basis: null, missing: ['resting', 'highest'], usual: null, usualDays: 0 })
+    expect(await loadOf(person)).toEqual({ items: [unknown], basis: null, missing: ['resting', 'highest'], usual: null, usualDays: 0, recent: null, before: null })
 
     await profiled(person)
     await slept(person, -1)
@@ -93,7 +95,7 @@ describe('the load of a day', () => {
     expect((await as(person).get(`/api/v1/load?from=${DAY}&to=${day(-1)}`)).status).toBe(422)
     expect((await as(person).get(`/api/v1/load?from=${day(-MAX_SIGNAL_DAYS)}&to=${DAY}`)).status).toBe(422)
     expect((await as(person).get(`/api/v1/load?from=${DAY}`)).status).toBe(422)
-    expect(await loadOf(person, day(1 - MAX_SIGNAL_DAYS), DAY)).toEqual({ items: [], basis: null, missing: ['resting', 'highest'], usual: null, usualDays: 0 })
+    expect(await loadOf(person, day(1 - MAX_SIGNAL_DAYS), DAY)).toEqual({ items: [], basis: null, missing: ['resting', 'highest'], usual: null, usualDays: 0, recent: null, before: null })
   })
 })
 
@@ -118,6 +120,41 @@ describe('the usual load', () => {
 
     await sendHeart(person, EDGE, heartDay(day(-1), span(204, 36, 60)))
     expect(await loadOf(person)).toMatchObject({ items: [today], usual: { low: 25.5, high: 122.1 }, usualDays: 10 })
+  })
+})
+
+describe('the last seven days next to the three weeks before them', () => {
+  /** A whole day with as many pieces at 0.70 of the reserve. */
+  const active = (date: string, pieces: number) => heartDay(date, { ...AWAKE, ...span(100, pieces, 120) })
+
+  it('are means of their whole days, each with the number of them', async () => {
+    const person = await createPerson()
+    await profiled(person)
+    await slept(person, -30)
+    // Of the last seven days one had no pulse, and on a hard one the strap was taken off after nine hours.
+    const hard = heartDay(day(-1), { ...span(96, 108, 60), ...span(100, 12, 120) })
+    await sendHeart(person, STRAP, active(DAY, 6), hard, active(day(-2), 2), active(day(-3), 4), active(day(-5), 6), active(day(-6), 2))
+    expect((await loadOf(person, day(-1))).items).toMatchObject([{ load: 161, whole: false }])
+    // 80.5, 26.8, 53.7, 80.5 and 26.8: their sum would be 268.3.
+    expect(await loadOf(person)).toMatchObject({ recent: { load: 53.7, days: 5 }, before: null })
+
+    // Nine whole days of the three weeks before are too few, and a day before those weeks is no part of them.
+    await sendHeart(person, STRAP, ...Array.from({ length: 9 }, (_, index) => active(day(-7 - index), 2)), active(day(-28), 12))
+    expect(await loadOf(person)).toMatchObject({ recent: { load: 53.7, days: 5 }, before: null })
+    await sendHeart(person, STRAP, active(day(-27), 4))
+    const report = await loadOf(person)
+    expect(report).toMatchObject({ recent: { load: 53.7, days: 5 }, before: { load: 29.5, days: 10 } })
+    // However many days are asked for, they are those of the last of them.
+    expect(await loadOf(person, day(-29), DAY)).toMatchObject({ recent: report.recent, before: report.before })
+
+    // A day without a pulse has no trackers to go by.
+    expect(await loadOf(person, day(-4))).toMatchObject({ items: [], recent: null, before: null })
+    // What another tracker measured is no part of them, until the person joins the two.
+    await sendHeart(person, EDGE, active(DAY, 6))
+    await read(as(person).put('/api/v1/trackers/main', { id: EDGE.id, signal: 'heart' }))
+    expect(await loadOf(person)).toMatchObject({ recent: null, before: null })
+    await as(person).put(`/api/v1/trackers/${STRAP.id}/joined`, { to: EDGE.id })
+    expect(await loadOf(person)).toMatchObject({ recent: report.recent, before: report.before })
   })
 })
 
