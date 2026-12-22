@@ -1742,7 +1742,7 @@
         "burst": "Poza treningiem znamy tylko średnie tętno z każdych 5 minut, więc krótki zryw w nim znika.",
         "weight": "To, ile waży minuta, pochodzi z pracy Banistera, Mortona i Fitz-Clarke’a z 1992 roku: im bliżej najwyższego tętna, tym więcej, na wzór tego, jak z wysiłkiem rośnie mleczan. Autorzy opisali tak jeden trening. Liczenie tak całego dnia i liczenie dopiero od 40% drogi od tętna spoczynkowego do najwyższego to nasze wybory, których nikt nie zbadał. Dowody dla liczby z całego dnia są słabe.",
         "zones": "Strefy są z zaleceń American College of Sports Medicine z 2011 roku. To części drogi od tętna spoczynkowego do najwyższego: lekki wysiłek od 30%, umiarkowany od 40%, intensywny od 60%, blisko maksimum od 90%.",
-        "whole": "Dzień jest pełny od 10 godzin pomiaru poza nocą: tyle chcą zalecenia sieci INTERLIVE z 2025 roku. Radzą one też brać tętno z nocy jako spoczynkowe. Niepełny dzień ma liczbę taką, jaka wyszła, i nie przeliczamy go na pełny.",
+        "whole": "Dzień jest pełny od 10 godzin pomiaru poza nocą: tyle zaleca sieć INTERLIVE (2025). Zaleca też brać tętno z nocy jako spoczynkowe. Niepełny dzień ma liczbę taką, jaka wyszła, i nie przeliczamy go na pełny.",
         "usual": "„Zwykle u Ciebie” to zakres, w którym mieściło się około 8 na 10 Twoich pełnych dni z poprzednich 4 tygodni, mierzonych tym samym urządzeniem. Średnie z 7 dni i z 3 tygodni przed nimi też liczymy tylko z pełnych dni. To średnie, a nie sumy, więc dzień bez pomiaru ich nie obniża.",
         "age": "Najwyższe tętno z wieku liczymy równaniem 211 − 0,64 × wiek. U 3320 zdrowych dorosłych jego błąd standardowy wynosił około 11 uderzeń na minutę, więc zmierzona wartość jest lepsza."
       }
