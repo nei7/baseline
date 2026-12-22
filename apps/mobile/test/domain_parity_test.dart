@@ -15,6 +15,7 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
+import 'package:baseline/domain/load.dart';
 import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/nutrition.dart';
@@ -288,6 +289,15 @@ void main() {
     'nightText': (a) => nightText(NightMetric.values.byName(a[0] as String), number(a[1])!),
     'usualText': (a) => usualText(NightMetric.values.byName(a[0] as String), usual(a[1])),
     'minuteText': (a) => minuteText(a[0] as num),
+    'amountText': (a) => amountText(a[0] as num),
+    'zoneParts': (a) => [
+      for (final (:zone, :minutes, :share) in zoneParts(ZoneMinutes.fromJson(a[0] as Json))) {'zone': zone.name, 'minutes': minutes, 'share': share},
+    ],
+    'loadFrom': (a) => loadFrom(a[0] as String),
+    'loadBars': (a) => [
+      for (final (:date, :index, :load, :measuredMin, :whole) in loadBars(list(a[0], LoadDay.fromJson), a[1] as String, a[2] as String))
+        {'date': date, 'index': index, 'load': load, 'measuredMin': measuredMin, 'whole': whole},
+    ],
     'choicesFor': (a) => [for (final tracker in choicesFor(list(a[0], Tracker.fromJson), Signal.of(a[1]))) tracker.id],
     'stepLines': (a) => [
       for (final (:tracker, :points) in stepLines(list(a[0], StepDay.fromJson), list(a[1], Tracker.fromJson)))
@@ -325,6 +335,13 @@ void main() {
       'WEEKS_FROM_DAYS': weeksFromDays,
       'WEEK_MIN_NIGHTS': weekMinNights,
       'WHOOP_EXPORT': whoopExport,
+      'LOAD_DAYS': loadDays,
+      'WHOLE_DAY_MIN': wholeDayMin,
+      'RESTING_MIN_NIGHTS': restingMinNights,
+      'RECENT_MIN_DAYS': recentMinDays,
+      'BEFORE_MIN_DAYS': beforeMinDays,
+      'OWN_HIGHEST_RANGE': {'min': ownHighestRange.$1, 'max': ownHighestRange.$2},
+      'EFFORT_ZONES': [for (final zone in EffortZone.values) zone.name],
       'HOURS': hoursInDay,
       'PIECE_MIN': pieceMin,
       'WORKOUT_PIECE_SEC': workoutPieceSec,

@@ -191,6 +191,7 @@ class Content {
       journal = {for (final item in _list(json['journal'], JournalTemplate.fromJson)) item.kind: item},
       reminders = (json['reminders'] as Json).map((key, value) => MapEntry(key, ReminderText.fromJson(value as Json))),
       sources = (json['sources'] as Json).map((key, value) => MapEntry(key, Source.fromJson(value as Json))),
+      loadSources = _list(json['loadSources'], Source.fromJson),
       ownNightSources = _list(json['ownNightSources'], Source.fromJson),
       nutrientUnits = (json['nutrientUnits'] as Json).cast<String, String>();
 
@@ -214,6 +215,9 @@ class Content {
   final Map<JournalKind, JournalTemplate> journal;
   final Map<String, ReminderText> reminders;
   final Map<String, Source> sources;
+
+  /// What stands behind the load, in the order the screen speaks of them.
+  final List<Source> loadSources;
 
   /// What stands behind the nights this app works out by itself.
   final List<Source> ownNightSources;
