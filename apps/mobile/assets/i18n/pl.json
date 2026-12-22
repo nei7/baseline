@@ -650,6 +650,7 @@
     "hideTable": "Ukryj tabelę",
     "date": "Dzień",
     "week": "Tydzień od {date}",
+    "weekFrom": "Tydzień od",
     "time": "Godzina"
   },
   "nutrition": {
@@ -1597,28 +1598,65 @@
     "usual": "Zwykle {range}",
     "usualNote": "„Zwykle” to zakres, w którym mieści się około 8 na 10 Twoich nocy z poprzednich 4 tygodni.",
     "usualLater": "Gdy zbierze się {n} nocy z 4 tygodni, pokażemy też, co jest u Ciebie zwykłe.",
+    "shareNote": "Udział snu w nocy to część czasu od zaśnięcia do pobudki, którą zajął sen.",
     "previous": "Poprzednia noc",
     "next": "Następna noc",
     "metrics": {
       "asleep": "Sen",
       "hrv": "Zmienność tętna (HRV)",
       "restingHr": "Tętno spoczynkowe",
-      "breaths": "Oddechy"
+      "breaths": "Oddechy",
+      "fellAsleep": "Zaśnięcie",
+      "wokeUp": "Pobudka",
+      "awake": "Czuwanie w nocy",
+      "share": "Udział snu w nocy",
+      "awakenings": "Wybudzenia od 5 min",
+      "meanHr": "Średnie tętno w nocy",
+      "deep": "Sen głęboki",
+      "rem": "Sen REM"
     },
     "short": {
       "asleep": "Sen",
       "hrv": "HRV",
       "restingHr": "Tętno",
-      "breaths": "Oddechy"
+      "breaths": "Oddechy",
+      "awake": "Czuwanie",
+      "deep": "Głęboki",
+      "rem": "REM"
+    },
+    "chart": {
+      "title": "Przebieg nocy",
+      "pulse": "Tętno (/min)",
+      "hrv": "HRV (ms)",
+      "stage": "Faza",
+      "length": "Długość",
+      "noStages": "To urządzenie nie przysłało przebiegu tej nocy, więc nie ma tu wykresu faz.",
+      "gap": "Przez {time} tej nocy nic nie zapisano. Nie wiemy, czy był to sen, więc czuwanie w nocy i udział snu są tu mniej pewne.",
+      "own": "Wykres pokazuje fazę, która w danych 30 sekundach była najbardziej prawdopodobna. Minuty faz to suma tego, na ile prawdopodobna była każda z nich. Dlatego wykres i minuty mogą się różnić o kilka minut."
     },
     "stagesTitle": "Fazy snu (szacunek)",
     "stages": {
+      "awake": "Czuwanie",
+      "asleep": "Sen",
       "deep": "Głęboki",
       "rem": "REM",
-      "light": "Lekki"
+      "light": "Lekki",
+      "missing": "Brak zapisu"
     },
+    "stageShares": "Procenty to część czasu od zaśnięcia do pobudki.",
     "goTo": "Przejdź do dnia",
     "many": "Noce na wykresie",
+    "lately": "Tydzień do tej nocy: średnio {lately} snu, z\u00a0{n}\u00a0nocy. Cztery tygodnie wcześniej: średnio {before}, z\u00a0{m}\u00a0nocy.",
+    "stageBars": "Fazy noc po nocy",
+    "stageWeeks": "Fazy tydzień po tygodniu",
+    "hours": {
+      "title": "Godziny snu",
+      "what": "Każdy słupek to jedna noc, od zaśnięcia do pobudki.",
+      "usual": "Zwykłe godziny zaśnięcia i pobudki"
+    },
+    "window": "Widać 30 dni do nocy pokazanej wyżej.",
+    "weeklyBars": "Każdy słupek to średnia z jednego tygodnia.",
+    "oneLine": "Słupki pokazują tylko noce z urządzenia {name}. Każde mierzy trochę inaczej, więc ich nie mieszamy.",
     "periods": {
       "months": "2 miesiące",
       "year": "Rok",
@@ -1635,9 +1673,13 @@
     "evidence": {
       "title": "Na ile ufać tym liczbom",
       "sleep": "W badaniach zdrowych dorosłych takie urządzenia dobrze wykrywały sen, a gorzej to, że ktoś leży i nie śpi.",
+      "awake": "Dlatego czuwanie w nocy może wyjść krótsze, niż było naprawdę, a udział snu wyższy.",
       "stages": "Fazy snu są najmniej pewne. W jednym badaniu sześć urządzeń zgadzało się z pomiarem w laboratorium przez 50–65% czasu. Zespół, który je zrobił, dostaje wsparcie od firmy WHOOP; firma nie brała w nim udziału.",
       "own": "Noce z opaski, z którą telefon łączy się sam przez Bluetooth, liczy Baseline. Początek i koniec nocy poznaje po tym, że nadgarstek długo się nie obraca. Długość snu i fazy szacuje z tętna i ruchu mała sieć neuronowa. Uczyła się na nocach ponad 1400 osób, którym w tym czasie mierzono sen elektrodami na głowie. U 69 zdrowych osób, których nie znała, zgadzała się z tym pomiarem przez 76–83% czasu, zależnie od badania. Ludzie, którzy zawodowo opisują takie pomiary, zgadzają się ze sobą w około 88%. Gdy początek i koniec nocy były znane, myliła się średnio o 12 min w długości snu, o 17 min w REM i o 26 min w śnie głębokim. Minutom snu głębokiego ufaj najmniej. Na opasce WHOOP nikt tego nie sprawdził.",
       "hrv": "HRV mocno różni się między zdrowymi ludźmi. Dlatego porównuj je ze swoimi nocami, a nie z cudzymi.",
+      "quality": "Zespół ekspertów przejrzał 277 badań i uznał, że o jakości snu zdrowych osób mówią: czas zasypiania, liczba wybudzeń dłuższych niż 5 minut, czas czuwania w nocy i to, jaką część czasu w łóżku zajmuje sen. Co do faz snu zgoda była mniejsza albo nie było jej wcale, dlatego fazy nie mają tu żadnego celu. Nie wiemy, kiedy kładziesz się do łóżka, więc pokazujemy sen jako część czasu od zaśnięcia do pobudki. To nie jest ta sama liczba.",
+      "regular": "Inny zespół ekspertów przejrzał 63 publikacje i uznał, że regularne pory zasypiania i wstawania są ważne dla zdrowia. To uzgodnione stanowisko ekspertów, a nie wynik eksperymentu, i nie podaje liczby, do której warto dążyć. Dlatego godziny snu pokazujemy noc po nocy, bez żadnej oceny.",
+      "means": "W badaniu 10\u00a0412 osób, które przez rok nosiły opaskę WHOOP, do wiarygodnej średniej długości snu wystarczało 7 nocy. Żeby wiarygodnie ocenić, jak bardzo noce różnią się od siebie, trzeba było ponad 40 nocy. Dlatego średniej z tygodnia można ufać bardziej niż zakresowi „zwykle” z 4 tygodni: traktuj go jako przybliżenie. Trzech autorów tego badania jest opłacanych przez WHOOP.",
       "limits": "Te badania sprawdzały konkretne, starsze urządzenia. Twoja opaska i jej aplikacja mogą mierzyć inaczej. Traktuj liczby jako przybliżenie, a nie wynik badania lekarskiego."
     }
   },
