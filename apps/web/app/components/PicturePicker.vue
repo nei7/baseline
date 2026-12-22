@@ -25,6 +25,8 @@ const problem = ref<string | null>(null)
 const local = ref<{ id: string, url: string } | null>(null)
 
 const src = computed(() => (sending.value || (local.value && local.value.id === id.value) ? local.value?.url : id.value && photoPath(id.value)) || null)
+/** Without a signal it may not come. Then an empty frame stands for it, and the buttons work. */
+const { src: shown, onError } = usePicture(() => (src.value ? [src.value] : []))
 
 function forgetLocal() {
   if (local.value) URL.revokeObjectURL(local.value.url)
@@ -82,12 +84,25 @@ function remove() {
       v-if="src"
       class="flex flex-wrap items-end gap-3"
     >
-      <img
-        :src="src"
-        :alt="what"
-        class="rounded-lg border border-default bg-elevated object-cover"
+      <span
+        class="flex items-center justify-center overflow-hidden rounded-lg border border-default bg-elevated text-muted"
         :class="[small ? 'h-24 w-32' : 'aspect-4/3 w-full max-w-64', sending ? 'opacity-60' : '']"
       >
+        <img
+          v-if="shown"
+          :key="shown"
+          :src="shown"
+          :alt="what"
+          class="size-full object-cover"
+          @error="onError"
+        >
+        <UIcon
+          v-else
+          name="i-lucide-image-off"
+          class="size-6"
+          aria-hidden="true"
+        />
+      </span>
       <span
         v-if="sending"
         role="status"
