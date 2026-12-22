@@ -18,6 +18,7 @@ import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
+import 'package:baseline/widgets/night_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -333,6 +334,14 @@ void main() {
     final line = utf8.decode(await ala.api.download(ApiPath.exportNights())).split('\r\n')[1];
     expect(line, startsWith('$today;Edge;${addDays(today, -1)} 22:40;'));
     expect(line, endsWith(';420;80;90;250;52;64,2;14,1'));
+    // The timeline went with the night, a letter for each half minute, and the server gives it back when asked about the day.
+    final timeline = '${'l' * 380}${'d' * 160}${'a' * 24}${'l' * 120}${'r' * 180}';
+    expect((await ala.api.getNight(date: today)).stages, timeline);
+    // Nothing measured a pulse through the day and there is one night: the server says what a load would take, and the phone can read that.
+    final load = await ala.api.listLoad(from: addDays(today, -29), to: today);
+    expect(load.items, isEmpty);
+    expect(load.basis, isNull);
+    expect(load.missing, [LoadMissing.resting, LoadMissing.highest]);
 
     // Sent again after the app is opened anew, it is the same night and nothing changes.
     await _kill(tester);
@@ -340,6 +349,10 @@ void main() {
     await _until(tester, find.text('${t('nights.last')}: 7 h'));
     await tester.pump(const Duration(seconds: 2));
     expect((await saved()).single.updatedAt, night.updatedAt);
+    // The page about sleep draws the timeline of the night, which only the server keeps.
+    await _tap(tester, find.widgetWithText(Btn, t('nights.open')));
+    await _until(tester, find.byType(NightChart));
+    expect(tester.widget<NightChart>(find.byType(NightChart)).stages, timeline);
     await _kill(tester);
   });
 
