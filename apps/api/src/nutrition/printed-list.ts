@@ -25,21 +25,33 @@ export function listIn(text: string, barcode: string): string | null {
 }
 
 /** It breaks off: in the middle of a sentence, or inside of a bracket. */
-const BREAKS_OFF = /(?:…|\.\.|[:(\[/&-]|(?<!\p{L})(?:i|oraz|w tym|z|ze|w|lub|m\.in\.?))\s*$/iu
-function isCut(list: string): boolean {
-  let depth = 0
+const BREAKS_OFF = /(?:…|\.{3}|[:(\[/&-]|(?<!\p{L})(?:i|oraz|w tym|z|ze|w|lub|m\.in\.?))\s*$/iu
+const isCut = (list: string): boolean => !isBalanced(list) || BREAKS_OFF.test(list)
+
+/** Every bracket that opens closes, and the other way round. Where one does not, something is missing. */
+function isBalanced(list: string): boolean {
+  const open: string[] = []
   for (const sign of list) {
-    if ('([{'.includes(sign)) depth++
-    else if (')]}'.includes(sign)) depth--
+    if ('([{'.includes(sign)) open.push(sign)
+    else if (')]}'.includes(sign) && open.pop() !== '([{'[')]}'.indexOf(sign)]) return false
   }
-  return depth > 0 || BREAKS_OFF.test(list)
+  return open.length === 0
+}
+
+/** As listIn, for a text nobody has looked at since a machine read it: what stands before the list goes, and one with a gap is none. */
+export function wholeListIn(text: string, barcode: string): string | null {
+  const list = listIn(text.replace(/^[\s\S]*?(?<!\p{L})składniki\s*:\s*/iu, ''), barcode)
+  return list !== null && isBalanced(list) ? list : null
 }
 
 /** "2 jajka", "200 g mąki", "szklanka mleka": that is a recipe. */
 const MEASURED = /(?:^|[,;.]\s*)(?:ok\. )?(?:(?:\d+(?:[.,/]\d+)?|pół|½)(?: ?[–-] ?\d+)?\s*(?:g|dag|kg|ml|l|łyż\p{L}*|szklan\p{L}*|szt\p{L}*|ząb\p{L}*|puszk\p{L}*|słoik\p{L}*|opakowa\p{L}*|kost\p{L}*|plast\p{L}*|jaj\p{L}*)|kilka|garść|szczypta)(?!\p{L})/giu
 const PRAISES = /(?<!\p{L})(?:nasz\p{L}*|wasz\p{L}*|twoj\p{L}*|twój|pyszn\p{L}*|idealn\p{L}*|doskonał\p{L}*|wyjątkow\p{L}*|poznaj\p{L}*|spróbuj\p{L}*|odkryj\p{L}*|smakuj\p{L}*|powsta\p{L}*|zachwyc\p{L}*|kliknij|zobacz|przejrzyj|list[aęy] składników|kart[aęy]|w skład|cookie\p{L}*)(?!\p{L})/iu
 
+/** The rows of a table of values, which are said to be ingredients on some pages. */
+const ROWS = /(?<!\p{L})(?:węglowodany|kwasy tłuszczowe nasycone|w tym (?:cukry|kwasy))(?!\p{L})/iu
+
 /** The whole list, of one product, and nothing but it: what a page of a maker has to say to be believed. */
 export function isWholeList(text: string): boolean {
-  return text.length > 2 && text.length <= LONGEST_LIST && isList(text) && !isCut(text) && (text.match(MEASURED) ?? []).length < 2 && !PRAISES.test(text)
+  return text.length > 2 && text.length <= LONGEST_LIST && isList(text) && !isCut(text) && (text.match(MEASURED) ?? []).length < 2 && !PRAISES.test(text) && !ROWS.test(text)
 }

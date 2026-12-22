@@ -34,6 +34,7 @@ describe('the page of a product of a maker', () => {
     // Each thing in a paragraph of its own, and one of them unknown.
     expect(listOf('<h4>Skład</h4><p>mleko</p><p>sól</p><p>kultury bakterii termofilnych</p><p>podpuszczka</p><h4>Wartości</h4>')).toBe('mleko, sól, kultury bakterii termofilnych, podpuszczka')
     expect(listOf(`<h4>Skład</h4><p>${LIST}</p><p>Może zawierać orzechy.</p><p>Nasz ser powstaje z pasją</p>`)).toBe(`${LIST}. Może zawierać orzechy.`)
+    expect(listOf(`<h4>Skład</h4><p>Składnik: ${LIST}. Przechowywać w suchym, chłodnym miejscu.</p>`)).toBe(`${LIST}.`)
     // Cut by the site.
     expect(listOf('<h4>Skład</h4><p>mleko, sól, mieszanka przypraw (papryka, czosnek, …</p>')).toBeNull()
     expect(listOf('<h4>Skład</h4><p>mleko, sól, mieszanka przypraw (papryka, czosnek</p>')).toBeNull()
@@ -45,6 +46,7 @@ describe('the page of a product of a maker', () => {
     expect(listOf('<h4>Składniki</h4><ul><li>200 g sera</li><li>2 jajka</li><li>1 łyżka masła</li><li>sól, pieprz</li></ul>')).toBeNull()
     expect(listOf('<h4>Główne składniki</h4><p>mleko, sól</p>')).toBeNull()
     expect(listOf('<p>Ser bez zbędnych dodatków.</p>')).toBeNull()
+    expect(listOf('<h4>Skład</h4><p>Tłuszcz, g, w tym kwasy tłuszczowe, g, Węglowodany, g, w tym cukry, g, Białko, g, Sól, g</p>')).toBeNull()
   })
 
   it('has the values of 100 g, not those of a portion or of what is cooked from it', () => {

@@ -6,6 +6,7 @@
 import type { BarcodeProduct } from '@baseline/shared'
 import { config } from '../config'
 import { throttle } from '../http/throttle'
+import { wholeListIn } from './printed-list'
 import { pictureNamed } from './product-catalog'
 
 const PRODUCTS = 'https://world.openfoodfacts.org/api/v3.4/product/'
@@ -118,16 +119,38 @@ export async function askOpenFoodFacts(barcode: string): Promise<OpenFoodFactsAn
   return product ? { outcome: 'found', product } : { outcome: 'unknown' }
 }
 
+/** Before a lookup the server makes by itself: it takes its time, so that most lookups of a minute are left to people who have the product in their hands. */
+async function unhurried(): Promise<void> {
+  const { contact, pauseMs = 0 } = connection
+  if (contact) await new Promise((resolve) => setTimeout(resolve, pauseMs))
+}
+
 /**
  * The address of the picture of the front of a product; null when they have none, or do not answer.
- * The server asks this by itself and takes its time, so that most lookups of a minute are left to
- * people who have the product in their hands.
  * @param barcode as for a lookup.
  */
 export async function askForPicture(barcode: string): Promise<string | null> {
-  const { contact, pauseMs = 0 } = connection
-  if (contact) await new Promise((resolve) => setTimeout(resolve, pauseMs))
+  await unhurried()
   const found = await lookUp(barcode, 'image_front_url')
   const address = found.outcome === 'found' ? asRecord(asRecord(found.answer).product).image_front_url : null
   return typeof address === 'string' && pictureNamed(address, barcode) !== null ? address : null
+}
+
+/** Without an address to write to, nobody is looked up. */
+export const isOpenFoodFactsAsked = (): boolean => connection.contact !== null
+
+export type LabelAnswer = { outcome: 'found', product: BarcodeProduct | null, ingredients: string | null } | { outcome: 'unknown' | 'unavailable' | 'disabled' }
+
+/**
+ * What the label of a product says there now, for the server itself: the copy it has is some weeks
+ * old, and knows only products with values. The list of ingredients only in Polish.
+ * @param barcode as for a lookup.
+ */
+export async function askForLabel(barcode: string): Promise<LabelAnswer> {
+  await unhurried()
+  const found = await lookUp(barcode, `${FIELDS},ingredients_text_pl`)
+  if (found.outcome !== 'found') return found
+  // Not the main one, ingredients_text: it may be in any language.
+  const text = asRecord(asRecord(found.answer).product).ingredients_text_pl
+  return { outcome: 'found', product: toProduct(found.answer), ingredients: typeof text === 'string' ? wholeListIn(text, barcode) : null }
 }

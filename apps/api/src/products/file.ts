@@ -124,8 +124,10 @@ export interface ShopProductFile {
 }
 
 let folder: string = config.dataDir
-const listPath = () => resolve(folder, 'shop-products.json')
-const picturesPath = () => resolve(folder, 'shop-pictures')
+/** A file of the data folder. */
+export const inDataFolder = (name: string): string => resolve(folder, name)
+const listPath = () => inDataFolder('shop-products.json')
+const picturesPath = () => inDataFolder('shop-pictures')
 
 /** Biedronka 0000017529 is "biedronka-0000017529". */
 export const keyOf = ({ chain, id }: Pick<ShopProduct, 'chain' | 'id'>): string => `${chain.toLowerCase()}-${id}`
@@ -157,12 +159,14 @@ export function shopProducts(): Loaded {
 }
 
 /** Put in place whole, so that nobody reads half of it. */
-export function writeShopProducts(file: ShopProductFile): void {
+export function writeWhole(path: string, content: unknown): void {
   mkdirSync(folder, { recursive: true })
-  const next = `${listPath()}.new`
-  writeFileSync(next, `${JSON.stringify(file)}\n`)
-  renameSync(next, listPath())
+  const next = `${path}.new`
+  writeFileSync(next, `${JSON.stringify(content)}\n`)
+  renameSync(next, path)
 }
+
+export const writeShopProducts = (file: ShopProductFile): void => writeWhole(listPath(), file)
 
 const pictureFile = (key: string) => resolve(picturesPath(), `${key}.webp`)
 

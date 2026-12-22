@@ -46,7 +46,7 @@ export interface SiteOffer {
   barcode: string | null
 }
 
-type Get = (url: string) => Promise<string>
+export type Get = (url: string) => Promise<string>
 
 interface Source {
   /** Its leaflets may have nothing left to read: the rest of them is among its offers. */
@@ -109,11 +109,11 @@ export function unlessGone(error: unknown): string {
   throw error
 }
 
-async function ask(address: string, hosts: string[], largest: number): Promise<Buffer> {
+async function ask(address: string, hosts: string[], largest: number, pace = 1): Promise<Buffer> {
   let url = new URL(address)
   for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects++) {
     if (url.protocol !== 'https:' || !hosts.includes(url.hostname)) throw new Error(`${url.hostname} is not a host of this chain`)
-    if (connection.pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, connection.pauseMs))
+    if (connection.pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, connection.pauseMs * pace))
     const response = await connection.fetch(url.href, { headers: { 'User-Agent': `Baseline/${config.version}` }, signal: AbortSignal.timeout(PATIENCE_MS) })
     const next = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
     if (next) {
@@ -699,8 +699,12 @@ export async function leafletsOf(chain: LeafletChain, today: LocalDate): Promise
   return all.map((leaflet) => ({ ...leaflet, title: leaflet.title.slice(0, 120), validFrom: day(leaflet.validFrom), validTo: day(leaflet.validTo) })).filter((leaflet) => !NOT_GROCERIES.test(leaflet.title) && isCurrent(leaflet, today))
 }
 
-const asked = (hosts: string[]): Get => async (url) => {
-  const answer = await ask(url, hosts, LARGEST_PAGE)
+/**
+ * Pages of these hosts as text, one after another.
+ * @param pace how many times longer than usual to wait before each, where a site asks for that.
+ */
+export const asked = (hosts: string[], pace?: number): Get => async (url) => {
+  const answer = await ask(url, hosts, LARGEST_PAGE, pace)
   // The maps of a site come packed, as files.
   const packedFile = answer[0] === 0x1f && answer[1] === 0x8b
   return (packedFile ? gunzipSync(answer, { maxOutputLength: LARGEST_MAP }) : answer).toString('utf8')

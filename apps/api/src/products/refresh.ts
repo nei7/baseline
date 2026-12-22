@@ -6,7 +6,8 @@
  * photographs that are missing. Where a shop has none, that of the same product in Open Food Facts
  * is kept (pictures.ts). A page found to have no food on it is known as well, where pages have no
  * prices. Where nobody ran the script the server asks nobody. Dino names only what is on offer, so
- * its products gather week by week, and one not seen for long is forgotten.
+ * its products gather week by week, and one not seen for long is forgotten. After the shops the
+ * makers are looked at (maker-refresh.ts), where that was begun by hand as well.
  */
 import { type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
 import { db } from '../db/client'
@@ -14,6 +15,8 @@ import { fetchPhoto } from '../leaflets/sources'
 import { picturedAt } from '../nutrition/product-catalog'
 import { seedShopFoods } from '../nutrition/shop-foods'
 import { type PageWithout, type ProductFacts, SHOP_SITES, type ShopProduct, type ShopProductFile, type ShopSite, forgetPictures, haveShopProducts, keptPrices, keyOf, pricesWith, shopProducts, sitePrices, writePicture, writeShopProducts } from './file'
+import { isMakersDue, refreshMakerProducts } from './maker-refresh'
+import { patience, reason } from './patience'
 import { pictureElsewhere } from './pictures'
 import { listShopProducts } from './service'
 import { type Listed, apart, isPassing, isPriced, listedAt, productAt } from './sites'
@@ -21,8 +24,6 @@ import { type Listed, apart, isPassing, isPriced, listedAt, productAt } from './
 const EVERY_DAYS = 7
 /** What 100 g of a product has seldom changes: its page is read again after this long. One that is not named any more, by a shop that names only offers, is kept as long. */
 const REREAD_DAYS = 90
-/** Pages or photographs that did not come, one after another, before a shop is left alone. */
-const MOST_MISSED = 5
 /** The file is written this often, so that a stop in between loses little. */
 const SAVED_EVERY = 25
 /** Longer than it takes from one writing to the next. */
@@ -35,24 +36,6 @@ export interface Refreshed {
   pictures: number
   /** Shops that could not be looked through to the end. */
   missed: ShopSite[]
-}
-
-const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
-/** Counts what does not come: one alone is skipped, too many in a row end the work with this shop. */
-function patience(chain: ShopSite) {
-  let missed = 0
-  return async <T>(what: string, ask: () => Promise<T>): Promise<T | undefined> => {
-    try {
-      const answer = await ask()
-      missed = 0
-      return answer
-    } catch (error) {
-      console.warn(`[products] ${chain}: ${what} is skipped: ${reason(error)}`)
-      if (++missed >= MOST_MISSED) throw new Error('it stopped answering')
-      return undefined
-    }
-  }
 }
 
 export async function refreshShopProducts(today: LocalDate, tell: (text: string) => void = () => undefined): Promise<Refreshed> {
@@ -211,15 +194,22 @@ export function startShopProducts(): () => void {
     const { asOf, busyUntil } = shopProducts()
     // The script is at it, or another server.
     if (busyUntil !== null && busyUntil > new Date().toISOString()) return
-    if (asOf !== null && asOf > addDays(today, -EVERY_DAYS)) return
+    const areShopsDue = asOf === null || asOf <= addDays(today, -EVERY_DAYS)
+    if (!areShopsDue && !isMakersDue(today)) return
     busy = true
     // A shop that does not answer is asked again tomorrow.
     triedOn = today
     try {
-      const { products, read, pictures } = await refreshShopProducts(today)
-      await db.transaction((tx) => seedShopFoods(tx))
+      if (areShopsDue) {
+        const { products, read, pictures } = await refreshShopProducts(today)
+        await db.transaction((tx) => seedShopFoods(tx))
+        console.log(`[products] ${products} products, ${read} pages read, ${pictures} new photographs`)
+      }
+      if (isMakersDue(today)) {
+        const { products, read, asked } = await refreshMakerProducts(today)
+        console.log(`[products] ${products} products by their makers and barcodes, ${read} pages read, ${asked} barcodes asked for`)
+      }
       warmUp()
-      console.log(`[products] ${products} products, ${read} pages read, ${pictures} new photographs`)
     } catch (error) {
       console.error('[products] looking at the shops failed', error)
     } finally {

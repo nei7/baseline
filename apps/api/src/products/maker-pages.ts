@@ -31,6 +31,12 @@ export interface Hint {
   name?: RegExp
   ingredients?: RegExp
   values?: RegExp
+  /** Where it says how much is in a pack. */
+  size?: RegExp
+  /** The only place its barcode stands: others on the page are of other products. */
+  barcode?: RegExp
+  /** What a person reads there is only in what the scripts of the page carry, in pieces (Next.js). */
+  carried?: true
   /** Its tables are of 100 g, and do not say so. */
   per100?: true
   /** Where a product begins, of the several on a page. The first group is its name. */
@@ -40,7 +46,7 @@ export interface Hint {
 // ---- the list ---------------------------------------------------------------------------------
 
 /** "Główne składniki" are not all of them. */
-const LIST = /^(?:lista |wszystkie |pełny )?(?:sk[lł]adniki|składników|sk[lł]ad)(?: produktu| wyrobu)?(?: i alergeny)? ?[:.]?$/iu
+const LIST = /^(?:lista |wszystkie |pełny )?(?:sk[lł]adniki|składników|sk[lł]ad)(?: produktu| wyrobu)?(?: i (?:alergeny|opis produktu|wartoś.{0,40}))? ?[^\p{L}\p{N}]*$/iu
 /** The same with the list after it. */
 const LIST_AFTER = /(?:^|(?<=[.!?;)] ?))(?:lista )?(?:składniki|skład)(?: produktu| wyrobu)? ?: ?(?=\S)/giu
 /** The headings that stand next to it, and what comes after a list. */
@@ -51,8 +57,8 @@ const MAY_HAVE = /^\*|^(?:produkt |wyrób )?(?:może|mogą|zawiera|alergeny)/iu
 const isNext = (line: string) => NEXT.test(line) || VALUES_WORDS.test(line) || LIST.test(bare(line))
 /** "+ SKŁAD" */
 const bare = (line: string) => line.replace(/^[^\p{L}\p{N}]+/u, '')
-/** "- sól", "• sól" */
-const unmarked = (line: string) => line.replace(/^[-–•·] ?/, '')
+/** "- sól", "• sól"; and where each thing has a line, "sól i" has a sign for more about it. */
+const unmarked = (line: string, _: number, { length }: string[]) => line.replace(/^[-–•·] ?/, '').replace(length > 1 ? / i$/ : /(?!)/, '')
 
 const joined = (lines: string[]) => lines.map(unmarked).reduce((list, line) => (list === '' ? line : `${list}${/[,;:.(]$/.test(list) ? '' : MAY_HAVE.test(line) ? '.' : ','} ${line}`), '')
 
@@ -149,7 +155,9 @@ function* inText(page: Element): Generator<Under> {
   }
 }
 
-const tidied = (text: string) => text.replace(/^(?:składniki|skład) ?: ?/iu, '').replace(/\s+/g, ' ').replace(/^[\s:–-]+|[\s,;]+$/g, '').trim()
+/** What it is in words may stand before the list itself. */
+const KEPT = /(?<=[.;,!)] ?)(?:przechowywać|po otwarciu|chronić przed|najlepiej spożyć)(?!\p{L}).*$/iu
+const tidied = (text: string) => text.replace(/^.*?(?<!\p{L})s?kładniki ?: ?/iu, '').replace(/^skład(?:nik)? ?: ?/iu, '').replace(KEPT, '').replace(/\s+/g, ' ').replace(/^[\s:–-]+|[\s,;]+$/g, '').trim()
 const same = (list: string) => normaliseText(list).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 /** Of a page, or of a part of one: nothing, one thing, or several that say different things, which is as good as nothing and worse. */
@@ -174,7 +182,7 @@ const ingredientsOn = (page: Element, byId: Map<string, Element>): Said<string> 
 
 // ---- the values -------------------------------------------------------------------------------
 
-const PER_100 = /100 ?(?:g|ml)(?!\p{L})/iu
+const PER_100 = /100 ?(?:g|gram\p{L}*|ml)(?!\p{L})/iu
 const PORTION = /porcj|sztuk|baton|kostk|saszet|szklank|opakowan|(?<!\p{L})(?:rws|dzs|gda)(?!\p{L})/iu
 /** Of what comes out of the packet, not of what is in it. */
 const PREPARED = /po (?:przyrz[aą]dz|przygotow|ugotow|rozpuszcz|zaparz)|przyrz[aą]dzon|przygotowan(?:ego|ej) (?:produkt|nap|zup|dani|galaret|budyn)|gotowego (?:do spoż|nap|dani|produkt)/iu
@@ -281,10 +289,15 @@ function nameOn(page: Element, html: string): string | null {
   return name !== '' && name.length <= LONGEST_NAME ? textIn(treeOf(name)) : null
 }
 
+/** A piece may be a text in the data of a script, with its signs written as there. */
+const unquoted = (piece: string) => piece.replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16))).replace(/\\[nrt]/g, ' ').replace(/\\(.)/g, '$1')
 const pieceOf = (html: string, place: RegExp | undefined): Element | null => {
   const piece = place?.exec(html)?.[1]
-  return piece === undefined ? null : treeOf(piece)
+  return piece === undefined ? null : treeOf(unquoted(piece))
 }
+
+/** The text its scripts carry, put together: each piece is a string of JSON. */
+export const carriedIn = (html: string): string => [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map(([, piece]) => JSON.parse(piece!) as string).join('')
 
 function productOn(html: string, name: string, brand: string | null, hint: Hint): MakerFacts {
   const page = treeOf(html)
@@ -295,23 +308,28 @@ function productOn(html: string, name: string, brand: string | null, hint: Hint)
   const [listed, table] = [pieceOf(html, hint.ingredients), pieceOf(html, hint.values)]
   const ingredients = listed ? theOne([listAt(inOnePlace(listed.children))]) : ingredientsOn(page, byId)
   const per100 = valuesOn(table ?? page, hint.per100 === true)
-  const size = packed(name)
+  const said = hint.size?.exec(html)?.[1]
+  const size = said === undefined ? packed(name) : packed(said)
   const text = textIn(page)
+  const barcodes = hint.barcode ? barcodesOf([hint.barcode.exec(html)?.[1] ?? '']) : barcodesOn(text, html)
   // The one list may be of the flavour that is not in the one table.
   const isOfSeveral = ingredients === 'several' || per100 === 'several'
-  return { name, brand, ...(size.amount === null ? packed(SIZE_SAID.exec(text)?.[1]) : size), barcodes: barcodesOn(text, html), ingredients: isOfSeveral ? null : ingredients, per100: isOfSeveral ? null : per100 }
+  return { name, brand, ...(size.amount === null ? packed(SIZE_SAID.exec(text)?.[1]) : size), barcodes, ingredients: isOfSeveral ? null : ingredients, per100: isOfSeveral ? null : per100 }
 }
 
 /** The products a page tells of, mostly one. None where it does not say which. */
 export function readMakerPage(html: string, hint: Hint = {}): MakerFacts[] {
   const linked = linkedData(html)
   const brand = (linked && brandNamed(linked)) ?? null
-  const body = html.slice(Math.max(0, html.search(/<body\b/i)))
+  const body = hint.carried ? carriedIn(html) : html.slice(Math.max(0, html.search(/<body\b/i)))
   if (hint.each) {
     const starts = [...body.matchAll(hint.each)]
     return starts.map(({ index, 1: name = '' }, at) => productOn(body.slice(index, starts[at + 1]?.index), textIn(treeOf(name)), brand, hint)).filter(({ name }) => name !== '')
   }
   const named = pieceOf(html, hint.name)
   const name = named ? textIn(named) : nameOn(treeOf(body), html)
-  return name ? [productOn(body, name, brand, hint)].map((facts) => ({ ...facts, barcodes: [...new Set([...facts.barcodes, ...barcodesOn('', html)])] })) : []
+  if (!name) return []
+  const facts = productOn(body, name, brand, hint)
+  // What is meant for search engines may stand before the page itself.
+  return [hint.barcode ? facts : { ...facts, barcodes: [...new Set([...facts.barcodes, ...barcodesOn('', html)])] }]
 }
