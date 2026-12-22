@@ -56,12 +56,17 @@ class Api extends ApiCalls {
   }
 
   /// Sends a request as it is and hands the answer over, whatever it says.
-  Future<http.Response> exchange(String method, String path, {Object? body, Map<String, String> headers = const {}}) =>
-      _reaching(() async => http.Response.fromStream(await _http.send(_request(method, path, body, headers))).timeout(timeout));
+  Future<http.Response> exchange(String method, String path, {Object? body, Map<String, String> headers = const {}, Duration? within}) =>
+      _reaching(() async => http.Response.fromStream(await _http.send(_request(method, path, body, headers))).timeout(within ?? timeout));
 
   @override
-  Future<dynamic> send(String method, String path, [Json? body]) async {
-    final response = await exchange(method, path, body: body);
+  Future<dynamic> send(String method, String path, [Json? body]) => _told(exchange(method, path, body: body));
+
+  /// [send] for something as large as a photograph, which takes its time over a weak connection.
+  Future<dynamic> upload(String method, String path, Json body) => _told(exchange(method, path, body: body, within: const Duration(minutes: 2)));
+
+  Future<dynamic> _told(Future<http.Response> answer) async {
+    final response = await answer;
     final decoded = decode(response);
     if (response.statusCode >= 200 && response.statusCode < 300) return decoded;
     throw _refused(response.statusCode, decoded);

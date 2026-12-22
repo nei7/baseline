@@ -114,10 +114,35 @@ class FakeCamera implements BarcodeCamera {
   }
 }
 
-/// Where the person puts a file: the test says whether they do, and sees what was in it.
+/// Where the person puts a file, and where they choose one: the test says whether they do, and sees
+/// what was in it.
 class FakeFiles extends FilePickerPlatform {
   bool agrees = true;
   final Map<String, Uint8List> saved = {};
+
+  /// What they choose. null: they change their mind.
+  Uint8List? chosen;
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => switch (chosen) {
+    final bytes? => _ChosenFile(bytes),
+    null => null,
+  };
+
+  @override
+  Future<void> clearTemporaryFiles() async {}
 
   @override
   Future<Uri?> saveFile({
@@ -137,6 +162,15 @@ class FakeFiles extends FilePickerPlatform {
     saved[fileName] = bytes;
     return Uri.parse('content://files/$fileName');
   }
+}
+
+final class _ChosenFile extends PlatformFile {
+  _ChosenFile(this._bytes);
+  final Uint8List _bytes;
+  @override
+  Future<Uint8List> readAsBytes() async => _bytes;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Health Connect with the nights the test puts in it.

@@ -7,9 +7,9 @@ import '../api/schema.g.dart';
 import 'outbox_core.dart';
 
 /// What the app keeps on this phone: the outbox, answers kept on purpose so that a screen can open
-/// without a connection, and the last days of a strap, second by second. One database per person,
-/// named after their id, so that logging out and in as somebody else never shows the first person's
-/// data.
+/// without a connection, photographs that were seen, and the last days of a strap, second by second.
+/// One database per person, named after their id, so that logging out and in as somebody else never
+/// shows the first person's data.
 class LocalDb implements OutboxStore {
   LocalDb(this.name);
 
@@ -23,7 +23,7 @@ class LocalDb implements OutboxStore {
   Future<Database>? _opening;
   Future<Database> get _db => _opening ??= openDatabase(
     name,
-    version: 3,
+    version: 4,
     singleInstance: false,
     onCreate: (db, _) async {
       await db.execute(
@@ -32,13 +32,20 @@ class LocalDb implements OutboxStore {
       );
       await db.execute('create table cache (key text primary key, value text not null, saved_at integer not null)');
       await _addStrap(db);
+      await _addPictures(db);
     },
     onUpgrade: (db, before, _) async {
-      if (before < 2) return _addStrap(db);
-      // Those that are there were kept before the steps were: they took 20 bytes each.
-      if (before < 3) await db.execute('alter table strap_seconds add column size integer not null default 20');
+      if (before < 2) {
+        await _addStrap(db);
+      } else if (before < 3) {
+        // Those that are there were kept before the steps were: they took 20 bytes each.
+        await db.execute('alter table strap_seconds add column size integer not null default 20');
+      }
+      if (before < 4) await _addPictures(db);
     },
   );
+
+  static Future<void> _addPictures(Database db) => db.execute('create table pictures (id text primary key, webp blob not null, saved_at integer not null)');
 
   static Future<void> _addStrap(Database db) async {
     await db.execute('create table strap_seconds (first integer not null, last integer not null, packed blob not null, size integer not null)');
@@ -134,6 +141,25 @@ class LocalDb implements OutboxStore {
 
   Future<void> forget(String key) async {
     await (await _db).delete('cache', where: 'key = ?', whereArgs: [key]);
+  }
+
+  // ---- photographs ----
+
+  /// How many are kept: those that came last. With about 200 kB each they stay below 40 MB.
+  static const mostPictures = 200;
+
+  /// Android cannot read a row above 2 MB back. What the server sends is far smaller.
+  static const _largestPicture = 1500000;
+
+  Future<Uint8List?> picture(String id) async =>
+      (await (await _db).query('pictures', columns: ['webp'], where: 'id = ?', whereArgs: [id])).firstOrNull?['webp'] as Uint8List?;
+
+  /// A photograph never changes under its id, so there is nothing to refresh later.
+  Future<void> keepPicture(String id, Uint8List webp) async {
+    if (webp.length > _largestPicture) return;
+    final db = await _db;
+    await db.insert('pictures', {'id': id, 'webp': webp, 'saved_at': DateTime.now().millisecondsSinceEpoch}, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.execute('delete from pictures where id not in (select id from pictures order by saved_at desc, id desc limit $mostPictures)');
   }
 
   // ---- the last days of a strap ----
