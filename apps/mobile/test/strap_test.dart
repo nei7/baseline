@@ -15,6 +15,7 @@ import 'package:baseline/features/nights/strap_diary.dart';
 import 'package:baseline/features/nights/strap_talk.dart';
 import 'package:baseline/features/nights/strap_visit.dart';
 import 'package:baseline/offline/local_db.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
@@ -138,6 +139,27 @@ void main() {
         read([0x00, 240]),
         read([0x01, 0x48, 0x01]),
       ], everyElement(isNull));
+    });
+
+    test('the pulse a 5.0 tells in a frame of its own is read from where it is written down', () {
+      // What a real one said, on a wrist.
+      final told = _bytes('28 02 9E A0 26 6A AE 47 62 02 5B 02 4B 02 00 00 00 00 01 00');
+      LivePulse? read({int kind = 40, int revision = 2, int? pulse, int worn = 1, int length = 20}) => LivePulse.read(
+        Uint8List(length)
+          ..setAll(0, told)
+          ..[0] = kind
+          ..[1] = revision
+          ..[8] = pulse ?? told[8]
+          ..[18] = worn,
+      );
+      expect(LivePulse.read(told)!.pulse, 98);
+      // It found none, it is on nobody, or nobody's heart beats like that.
+      expect([read(pulse: 0), read(worn: 0), read(pulse: 24), read(pulse: 231)], everyElement(isA<LivePulse>().having((live) => live.pulse, 'pulse', isNull)));
+      expect((read(pulse: 25)!.pulse, read(pulse: 230)!.pulse), (25, 230));
+      // The longer one that comes with the history is written down differently, and so may another revision be.
+      expect([read(length: 116), read(length: 24), read(revision: 3), read(kind: 47), LivePulse.read(told.sublist(0, 16))], everyElement(isNull));
+      // Neither is a part of the history.
+      expect([StrapMessage.read(told), StrapMessage.read(Uint8List(116)..setAll(0, told))], everyElement(isNull));
     });
 
     test('other records are no loss, and unknown ones are told apart', () {
@@ -337,10 +359,6 @@ void main() {
       final ended = talk.pulses.listen(pulses.add).asFuture<void>();
       strap.link!.beat(70);
       await pumpEventQueue();
-      expect(pulses, isEmpty, reason: 'nobody has asked to hear it yet');
-      await talk.listenToHeart();
-      strap.link!.beat(70);
-      await pumpEventQueue();
       expect(pulses, isEmpty, reason: 'a real strap is silent until it is asked to tell it');
       await talk.tellPulse(on: true);
       await pumpEventQueue();
@@ -351,13 +369,51 @@ void main() {
         kept.addAll(seconds);
       }, until: _never);
       expect(await fetched, isTrue);
-      strap.link!.beat(72, flags: 0x04);
+      strap.link!.beat(72, worn: false);
       await pumpEventQueue();
-      expect((pulses.first, pulses.where((pulse) => pulse == 90).length, pulses.last), (71, 15, null));
+      // Once for each burst, and nothing else passed for a pulse: the strap says more of that kind with its history.
+      expect(pulses, [71, ...List.filled(15, 90), null]);
+      // The pulse in the middle of a burst is no part of it: every burst was whole the first time.
+      expect(strap.log, isNot(contains('again')));
       expect(moments(kept), all);
       expect(strap.orders.toSet(), {3, 34, 22, 23});
       await talk.close();
       await ended;
+    });
+
+    test('a strap that tells the pulse the way every strap for the heart does is heard there too', () async {
+      strap.standard = true;
+      final talk = await open();
+      final pulses = <int?>[];
+      talk.pulses.listen(pulses.add);
+      await talk.tellPulse(on: true);
+      await pumpEventQueue();
+      strap.link!.beat(80);
+      await pumpEventQueue();
+      expect(pulses, [80], reason: 'nobody listens there yet');
+      await talk.listenToHeart();
+      strap.link!
+        ..beat(81)
+        ..beat(82, worn: false);
+      await pumpEventQueue();
+      expect(pulses, [80, 81, 81, null, null]);
+      await talk.close();
+    });
+
+    test('a strap that will not tell its pulse says so, and gives its history all the same', () async {
+      final (print, said) = (debugPrint, <String?>[]);
+      debugPrint = (message, {wrapWidth}) => said.add(message);
+      addTearDown(() => debugPrint = print);
+      for (final (answer, why) in [(0, 'it failed'), (3, 'it knows no such order')]) {
+        strap.pulseAnswer = answer;
+        final talk = await open();
+        await talk.tellPulse(on: true);
+        expect(await fetch(talk), isTrue);
+        expect(said.single, endsWith(why));
+        said.clear();
+        await talk.close();
+      }
+      expect((kept.length, strap.memory.length), (720, 0));
     });
 
     test('what is asked for at the same moment goes to the strap one after another', () async {

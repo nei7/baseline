@@ -131,6 +131,16 @@ class FakeStrap implements StrapRadio {
   /// Goes out of reach after so many bursts.
   int? leavesAfter;
 
+  /// What it answers when asked for the pulse: that it will tell it (1), that it could not (0), or
+  /// that it knows no such order (3).
+  int pulseAnswer = 1;
+
+  /// Tells the pulse the way every strap for the heart does as well. A real 5.0 is silent there.
+  bool standard = false;
+
+  /// Cannot be listened to that way at all.
+  bool heartless = false;
+
   /// Everything it was asked to do, by number, and what happened to the phone's side of the talk.
   final List<String> log = [];
   Iterable<int> get orders => log.where((line) => line.startsWith('order ')).map((line) => int.parse(line.split(' ')[1]));
@@ -212,6 +222,7 @@ class FakeStrapLink implements StrapLink {
   Future<void> listen(StrapVoice voice) async {
     await _alone();
     _strap.log.add('listen ${voice.name}');
+    if (voice == StrapVoice.heart && _strap.heartless) throw const StrapProblem(StrapTrouble.foreign);
     if (_strap.shy > 0) {
       _strap.shy--;
       throw const StrapProblem(StrapTrouble.refused);
@@ -240,9 +251,15 @@ class FakeStrapLink implements StrapLink {
 
   bool get isOpen => !_air.isClosed;
 
-  /// Tells the pulse, when it is listened to and was asked for it: one byte for the flags and one for the beats.
-  void beat(int pulse, {int flags = 0x16}) {
-    if (!_air.isClosed && tellsPulse && _speaks.contains(StrapVoice.heart)) _air.add((StrapVoice.heart, Uint8List.fromList([flags, pulse, 0xe8, 0x03])));
+  /// Tells the pulse, when it was asked for it: in a frame of its own, where the history comes too.
+  /// [worn]: whether it is on somebody.
+  void beat(int pulse, {bool worn = true}) {
+    if (!tellsPulse) return;
+    _say(StrapVoice.data, liveOf(pulse, worn: worn));
+    // The standard way: one byte for the flags and one for the beats, then a time between beats.
+    if (_strap.standard && !_air.isClosed && _speaks.contains(StrapVoice.heart)) {
+      _air.add((StrapVoice.heart, Uint8List.fromList([worn ? 0x16 : 0x04, pulse, 0xe8, 0x03])));
+    }
   }
 
   void _say(StrapVoice voice, List<int> content, {int? losing}) {
@@ -271,9 +288,9 @@ class FakeStrapLink implements StrapLink {
   void _obey(int order, List<int> details) {
     switch (order) {
       case 3:
-        tellsPulse = details[0] == 1;
+        tellsPulse = details[0] == 1 && _strap.pulseAnswer == 1;
         _strap.log.add('pulse ${tellsPulse ? 'on' : 'off'}');
-        _answer(order);
+        _answer(order, result: _strap.pulseAnswer);
       case 145:
         _answer(order);
       case 11:
@@ -332,6 +349,9 @@ class FakeStrapLink implements StrapLink {
     final token = _wide([seconds.last.at, 7]);
     final notes = _strap._notesBefore(_strap._forgotten + _past + seconds.length);
     _say(StrapVoice.data, [49, 0, 1, ...List.filled(17, 0)]);
+    // With its history a real one sends something longer of the kind the pulse comes in, written
+    // down differently. It is no part of the burst.
+    _say(StrapVoice.data, liveOf(200, length: 116));
     for (final note in notes) {
       _say(StrapVoice.data, noteOf(note));
     }
@@ -362,6 +382,17 @@ List<int> _wide(List<int> numbers) {
   }
   return bytes.buffer.asUint8List();
 }
+
+/// The content of a frame with the pulse of the moment, by the places a real 5.0 was seen to use.
+Uint8List liveOf(int pulse, {bool worn = true, int length = 20}) =>
+    (ByteData(length)
+          ..setUint8(0, 40)
+          ..setUint8(1, 2)
+          ..setUint32(2, DateTime.now().millisecondsSinceEpoch ~/ 1000, Endian.little)
+          ..setUint8(8, pulse)
+          ..setUint8(18, worn ? 1 : 0))
+        .buffer
+        .asUint8List();
 
 /// The content of a frame with something that happened to the strap: its number, when it was, and more that does not matter here.
 Uint8List noteOf(StrapNote note) =>

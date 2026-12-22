@@ -389,7 +389,7 @@ void main() {
       phone.strap.link!.beat(131);
       await until(() => strap().pulse.value == 131);
       // Off the wrist there is none.
-      phone.strap.link!.beat(90, flags: 0x04);
+      phone.strap.link!.beat(90, worn: false);
       await until(() => strap().pulse.value == null);
 
       phone.strap.memory = still(second(yesterday, '18:00'), second(yesterday, '18:10'), counter: 1800);

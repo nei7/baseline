@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../app/strap.dart';
 import '../../domain/strap_frames.dart';
@@ -66,7 +67,7 @@ class StrapTalk {
         // What happens on the strap right now (a tap, the charger) is no part of the history.
         if (voice == StrapVoice.events) return;
         if (voice == StrapVoice.heart) return _pulses.add(pulseIn(piece));
-        _readers[voice]!.take(piece).map(StrapMessage.read).nonNulls.forEach(_said.add);
+        _readers[voice]!.take(piece).forEach(_take);
         if (_said.isNotEmpty) _news();
       },
       onDone: () {
@@ -112,8 +113,10 @@ class StrapTalk {
   Future<void> close() => _link.close();
 
   /// The pulse as it is now, about every second, until the connection ends. null while none is found.
-  /// It has to be listened to ([listenToHeart]) and asked for ([tellPulse]), and may be while the
-  /// strap gives its history. A strap may stop telling it by itself, and has to be asked again then.
+  /// It has to be asked for ([tellPulse]), and may be while the strap gives its history. A 5.0 tells
+  /// it among everything else it says. One that tells it the way every strap for the heart does has
+  /// to be listened to as well ([listenToHeart]). A strap may stop telling it by itself, and has to
+  /// be asked again then.
   Stream<int?> get pulses => _pulses.stream;
   Future<void> listenToHeart() => _listen(StrapVoice.heart);
 
@@ -137,6 +140,19 @@ class StrapTalk {
       await Future<void>.delayed(_pace.again);
       await _listen(voice, tries: tries - 1);
     }
+  }
+
+  /// The pulse of the moment comes in the middle of the answers and the history and is no part of
+  /// them: it must not pass for a part of a burst.
+  void _take(Uint8List content) {
+    if (LivePulse.read(content) case LivePulse(:final pulse)) return _pulses.add(pulse);
+    final said = StrapMessage.read(content);
+    if (said == null) return;
+    // Nobody waits for this answer, so here is the only place to learn that the pulse will not come.
+    if (said case StrapReply(done: false, pending: false, :final order, :final unsupported) when order == StrapOrder.pulse.number) {
+      debugPrint('The strap will not tell its pulse: ${unsupported ? 'it knows no such order' : 'it failed'}');
+    }
+    _said.add(said);
   }
 
   void _news() {

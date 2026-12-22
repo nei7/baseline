@@ -1,8 +1,8 @@
 /// The language of a WHOOP 5.0 strap: what is asked of it over Bluetooth, and what it answers. The
 /// maker does not describe it. What is known was found out by people who read their own straps, and
-/// is written down in the open projects ryanbr/noop, b-nnett/goose, johnmiddleton12/my-whoop and
-/// OpenStrap/protocol. This is written anew from those facts, and speaks only as much as it takes to
-/// get the history out.
+/// is written down in the open projects ryanbr/noop, b-nnett/goose, johnmiddleton12/my-whoop,
+/// OpenStrap/protocol, lagodinm/mx-whoop and Rudra5417/whoop5-protocol. This is written anew from
+/// those facts, and speaks only as much as it takes to get the history out and to hear the pulse.
 ///
 /// A frame is AA 01, the length of what follows the first eight bytes, two bytes of a header, a sum
 /// of those six, the content in whole fours, and a sum of the content. Numbers are little-endian.
@@ -26,8 +26,9 @@ enum StrapOrder {
   /// What came of a burst: kept for good, so the strap may forget it, or not whole, so once more.
   burst(23),
 
-  /// Tell the pulse as it is now (1), or stop (0). It changes nothing the strap keeps. Asked only
-  /// while somebody trains with the screen on: a real 5.0 says nothing on [StrapVoice.heart] without it.
+  /// Tell the pulse as it is now (1), or stop (0): a [LivePulse] about every second, until the
+  /// connection ends. It changes nothing the strap keeps. Asked only while somebody trains with the
+  /// screen on.
   pulse(3);
 
   const StrapOrder(this.number);
@@ -39,6 +40,11 @@ const _replies = {36, 38};
 const _boundaries = {49, 56};
 const _record = 47;
 const _event = 48;
+
+/// The pulse of the moment. Only a record of this revision and this length is known to be one.
+const _live = 40;
+const _liveRevision = 2;
+const _liveLength = 20;
 
 /// Everything that counts towards the number of parts a burst should have.
 const _parts = {_record, _event, 50, 53, 54, 55};
@@ -169,6 +175,24 @@ int? pulseIn(Uint8List piece) {
 /// What a wrist can have, in beats a minute.
 const _pulse = (25, 230);
 
+/// The pulse of this moment the way a 5.0 tells it once it is asked to ([StrapOrder.pulse]): in a
+/// frame of its own among the answers and the history. On [StrapVoice.heart] it says nothing.
+class LivePulse {
+  const LivePulse(this.pulse);
+
+  /// Beats a minute. null when it found none, or is on nobody.
+  final int? pulse;
+
+  /// null for anything else, also for the longer record of the same kind that the strap sends while
+  /// it gives its history: that one is written down differently. The times between beats that
+  /// follow the pulse are left alone, because the projects do not agree on their unit.
+  static LivePulse? read(Uint8List content) {
+    if (content.length != _liveLength || content[0] != _live || content[1] != _liveRevision) return null;
+    final (pulse, worn) = (content[8], content[18] != 0);
+    return LivePulse(!worn || pulse < _pulse.$1 || pulse > _pulse.$2 ? null : pulse);
+  }
+}
+
 /// What the strap takes a movement for. It says [unknown] also before it has made up its mind.
 enum Gait { unknown, walk, run }
 
@@ -194,7 +218,8 @@ sealed class StrapMessage {
     if (content.length < 4) return null;
     final kind = content[0];
     if (_replies.contains(kind)) {
-      return content.length < 5 ? null : StrapReply(content[2], done: content[4] == 1, pending: content[4] == 2, details: Uint8List.sublistView(content, 5));
+      if (content.length < 5) return null;
+      return StrapReply(content[2], done: content[4] == 1, pending: content[4] == 2, unsupported: content[4] == 3, details: Uint8List.sublistView(content, 5));
     }
     if (_boundaries.contains(kind)) {
       return switch (content[2]) {
@@ -218,12 +243,15 @@ sealed class StrapMessage {
 
 /// What came of a question or a wish. [pending] means that the real answer is yet to come.
 class StrapReply extends StrapMessage {
-  const StrapReply(this.order, {required this.done, this.pending = false, required this.details});
+  const StrapReply(this.order, {required this.done, this.pending = false, this.unsupported = false, required this.details});
 
   /// The number of the [StrapOrder] it answers.
   final int order;
   final bool done;
   final bool pending;
+
+  /// The strap knows no such order.
+  final bool unsupported;
   final Uint8List details;
 
   /// The time on the strap, in an answer to [StrapOrder.readClock].
