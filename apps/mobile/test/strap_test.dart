@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/strap.dart';
 import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/sleep_stages.dart';
 import 'package:baseline/domain/strap_frames.dart';
 import 'package:baseline/domain/strap_sleep.dart';
@@ -495,6 +496,12 @@ void main() {
     void near(String? moment, DateTime expected, {int minutes = 4}) =>
         expect(DateTime.parse(moment!).difference(expected).inSeconds.abs(), lessThanOrEqualTo(minutes * 60), reason: '$moment is not about $expected');
 
+    /// How long a night was, in seconds.
+    int lengthOf(NightInput night) => DateTime.parse(night.endedAt).difference(DateTime.parse(night.startedAt)).inSeconds;
+
+    /// The moment a half minute of the timeline of a night begins at: they are counted from when the night began.
+    String halfMinute(NightInput night, int index) => DateTime.parse(night.startedAt).add(Duration(seconds: index * 30)).toIso8601String();
+
     test('keeps all that is needed of a second', () {
       const second = StrapSecond(at: 1765000000, heart: 57, beats: [1020, 998], down: (-0.5, 0.25, 1));
       final fields = ByteData.sublistView(packSeconds([second, second]));
@@ -533,31 +540,86 @@ void main() {
       expect(night.restingHr, closeTo(52, 0.3));
     });
 
+    test('says of each half a minute whether the arm lay still, counted from when it began', () {
+      // Asleep until three, up for forty minutes, and asleep again until eight.
+      final night = seen(wrist(at('19:00', evening), at('11:00'), asleep: [(asleep, at('03:00')), (at('03:40'), at('08:00'))])).night!;
+      final [first, up, second] = stageRuns(night.stages!);
+      expect((first.stage, up.stage, second.stage), (Stage.asleep, Stage.awake, Stage.asleep));
+      near(halfMinute(night, up.from), at('03:00'), minutes: 1);
+      near(halfMinute(night, up.to), at('03:40'), minutes: 1);
+      // Two letters for each minute of sleep.
+      expect((first.to - first.from + second.to - second.from) / 2, closeTo(night.asleepMin, 2));
+    });
+
+    test('has a letter for the half a minute it ends in, and none after it', () {
+      final over = <int>{};
+      for (final later in [0, 5, 10]) {
+        final night = seen(wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake.add(Duration(seconds: later)))])).night!;
+        over.add(lengthOf(night) % 30);
+        expect(night.stages, hasLength((lengthOf(night) / 30).ceil()));
+        // What the server asks for: the last letter begins before the night ends.
+        expect((night.stages!.length - 1) * 30, lessThan(lengthOf(night)));
+      }
+      // One of them ended with a whole half a minute, and the others in the middle of one.
+      expect((over.length, over.contains(0)), (3, true));
+    });
+
+    test('of one in which the arm never lay still for long, nothing is told by the half minute', () {
+      // All night it is tilted by ten degrees more every other four minutes: by the rule, no five minutes of that are sleep.
+      StrapSecond tilted(StrapSecond second) {
+        final (x, y, z) = second.down;
+        final (flat, tilt) = (sqrt(x * x + y * y), atan2(z, sqrt(x * x + y * y)) + 10 * pi / 180);
+        return StrapSecond(at: second.at, heart: second.heart, beats: second.beats, down: (x / flat * cos(tilt), y / flat * cos(tilt), sin(tilt)));
+      }
+
+      final (from, to) = (asleep.millisecondsSinceEpoch ~/ 1000, awake.millisecondsSinceEpoch ~/ 1000);
+      final night = seen([
+        for (final second in wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)]))
+          second.at >= from && second.at < to && (second.at ~/ 240).isOdd ? tilted(second) : second,
+      ]).night!;
+      // Its minutes are those of a sleep of which only the beginning and the end are known: half minutes that all say "awake" would contradict them.
+      expect(night.stages, isNull);
+    });
+
     group('with the network', () {
       final model = StageModel.read(ByteData.sublistView(File('assets/sleep/stages.bin').readAsBytesSync()));
-      NightInput night(StrapSecond Function(StrapSecond second) change) => strapNight(
-        pack([
-          for (final second in wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)])) change(second),
-        ]),
-        day: day,
-        zone: warsaw,
-        model: model,
-      ).night!;
+      final seconds = wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)]);
+      NightInput told(List<StrapSecond> seconds) => strapNight(pack(seconds), day: day, zone: warsaw, model: model).night!;
+      late final staged = told(seconds);
 
       test('has stages that add up to its sleep, and is otherwise the same', () {
-        final (staged, still) = (night((second) => second), seen(wrist(at('19:00', evening), at('09:00'), asleep: [(asleep, awake)])).night!);
+        final still = seen(seconds).night!;
         final NightInput(:asleepMin, :deepMin, :remMin, :lightMin) = staged;
         expect(deepMin! + remMin! + lightMin!, asleepMin);
         expect([deepMin, remMin, lightMin].every((minutes) => minutes >= 0), isTrue);
         // Between lying down and getting up there are 456 minutes.
         expect(asleepMin, inInclusiveRange(0, 460));
-        expect(staged.copyWith(asleepMin: still.asleepMin, deepMin: null, remMin: null, lightMin: null).toJson(), still.toJson());
+        expect(staged.copyWith(asleepMin: still.asleepMin, deepMin: null, remMin: null, lightMin: null, stages: still.stages).toJson(), still.toJson());
+      });
+
+      test('says what each half a minute most likely was, up to the last whole one', () {
+        // The network tells a stage for the same stretches the timeline is made of.
+        expect(epochSeconds, stageSec);
+        expect(staged.stages, matches(RegExp(r'^[aldr]+$')));
+        // This night ends in the middle of a half minute, and of a part of one the network says nothing.
+        expect(lengthOf(staged) % 30, isNot(0));
+        expect(staged.stages, hasLength(lengthOf(staged) ~/ 30));
+      });
+
+      test('says nothing of what the strap did not write down', () {
+        final holed = told(without(seconds, at('02:00'), at('02:20')));
+        expect(holed.stages, matches(RegExp(r'^[aldr]+-+[aldr]+$')));
+        final hole = stageRuns(holed.stages!).singleWhere((run) => run.stage == Stage.missing);
+        near(halfMinute(holed, hole.from), at('02:00'), minutes: 2);
+        near(halfMinute(holed, hole.to), at('02:20'), minutes: 1);
       });
 
       test('has none when the pulse was lost for too long, and its sleep is told by lying still', () {
-        final lost = night((second) => second.at % 300 < 120 ? second : StrapSecond(at: second.at, heart: 0, down: second.down));
+        final lost = told([for (final second in seconds) second.at % 300 < 120 ? second : StrapSecond(at: second.at, heart: 0, down: second.down)]);
         expect((lost.deepMin, lost.remMin, lost.lightMin), (null, null, null));
         expect(lost.asleepMin, inInclusiveRange(444, 462));
+        expect(lost.stages, seen(seconds).night!.stages);
+        expect(lost.stages, matches(RegExp(r'^[sa]+$')));
       });
     });
 
@@ -599,6 +661,11 @@ void main() {
       near(holed.startedAt, asleep);
       near(holed.endedAt, awake);
       expect(holed.asleepMin, inInclusiveRange(420, 442));
+      // Of those minutes the timeline says nothing: a hole in the record is not somebody lying awake.
+      final [before, hole, after] = stageRuns(holed.stages!);
+      expect((before.stage, hole.stage, after.stage), (Stage.asleep, Stage.missing, Stage.asleep));
+      near(halfMinute(holed, hole.from), at('02:00'), minutes: 2);
+      near(halfMinute(holed, hole.to), at('02:20'), minutes: 1);
     });
 
     group('where the record breaks off', () {
@@ -787,6 +854,27 @@ void main() {
       }
       expect((await diary.nightsOf(strap))!.toJson(), before!.toJson());
       await expectTold([3, 2, 1], from: 3, to: 1);
+      // What each half a minute was is kept with the night, and the server is told it again every time.
+      expect(before.nights.map((night) => night.stages), everyElement(matches(RegExp(r'^[aldr]+$'))));
+    });
+
+    test('a night kept by an earlier version has no timeline until it is worked out anew', () async {
+      await keep(days(4, 1));
+      await diary.workOut();
+      // That version kept nights without one.
+      final kept = (await db.read('strap-nights', (json) => json! as Json))!;
+      await db.write('strap-nights', {
+        ...kept,
+        'nights': [
+          for (final night in kept['nights'] as List) {...night as Json}..remove('stages'),
+        ],
+      });
+      final told = (await diary.nightsOf(strap))!;
+      expect(told.nights.map((night) => night.stages), [null, null, null]);
+      expect(told.toJson()['nights'], everyElement(isNot(contains('stages'))));
+      // The seconds of the oldest are gone, so that one stays as it is.
+      await diary.workOut();
+      expect([for (final night in (await diary.nightsOf(strap))!.nights) night.stages != null], [false, true, true]);
     });
 
     test('nothing is claimed about a day that was not seen from the start', () async {

@@ -16,6 +16,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../api/schema.g.dart';
 import 'basics.dart';
 import 'dates.dart';
+import 'night_detail.dart';
 import 'nights.dart';
 import 'sleep_stages.dart';
 import 'strap_frames.dart';
@@ -107,6 +108,9 @@ const _piece = 300;
 /// In how much of the night the pulse has to be known for its stages to be told.
 const _seenShare = 0.6;
 
+/// The timeline of a night says what each half a minute was: this many steps.
+const _perStage = stageSec ~/ _step;
+
 /// What the strap saw of the night that ended on a day. There is no [night] when nobody slept, and when
 /// the record breaks off in the sleep or next to it, so that nobody can say when it began or ended. Then
 /// [holes] are the times, from and to, in which nothing was written down.
@@ -156,19 +160,67 @@ SeenNight strapNight(Iterable<Uint8List> packed, {required LocalDate day, requir
     restingHr: [if (hearts.isNotEmpty) sample(from + start * _step, hearts.reduce(min))],
     hrv: variations,
   );
-  final result = nightsFrom(records, _strap)[day];
-  if (result == null || model == null) return (night: result, holes: const []);
+  final night = nightsFrom(records, _strap)[day];
+  if (night == null) return (night: null, holes: const []);
+  final arm = _armStages(record, start, end, asleep);
+  // A night in which the arm never lay still for long enough was counted above as a sleep of which only
+  // the beginning and the end are known. Half minutes that all say "awake" would contradict its minutes.
+  final result = night.copyWith(stages: asleep.contains(true) ? timelineOf(arm, moment(start), moment(end)) : null);
+  if (model == null) return (night: result, holes: const []);
   final inputs = stageInputs(record.between(start * _step, (end - start) * _step ~/ epochSeconds * epochSeconds));
-  return (night: pulseKnown(inputs) < _seenShare ? result : _withStages(result, model.tell(inputs)), holes: const []);
+  return (night: pulseKnown(inputs) < _seenShare ? result : _withStages(result, model.tell(inputs), arm), holes: const []);
+}
+
+/// What the arm alone says of each half a minute of a night, from step to step: asleep where it lay
+/// still for most of it. The rest is being awake, but nothing where the strap wrote down less than
+/// half of it: a hole in the record is not somebody lying awake.
+List<Stage> _armStages(StrapRecord record, int start, int end, List<bool> asleep) {
+  final stages = <Stage>[];
+  for (var from = start; from < end; from += _perStage) {
+    final to = min(end, from + _perStage);
+    var (still, written) = (0, 0);
+    for (var step = from; step < to; step++) {
+      if (asleep[step]) still++;
+      written += record.at(step).$1;
+    }
+    stages.add(
+      still * 2 > to - from
+          ? Stage.asleep
+          : written * 2 < (to - from) * _step
+          ? Stage.missing
+          : Stage.awake,
+    );
+  }
+  return stages;
 }
 
 /// What the network expects of each stage, in minutes. Adding up how likely a stage was in each half
-/// a minute is closer to the truth than counting only the likeliest one.
-NightInput _withStages(NightInput night, List<StageShares> shares) {
+/// a minute is closer to the truth than counting only the likeliest one. The timeline has room for one
+/// stage in each, and that is the likeliest: counted from it, the minutes would come out differently.
+/// Where the [arm] has nothing because the strap wrote nothing down, the timeline says nothing either.
+NightInput _withStages(NightInput night, List<StageShares> shares, List<Stage> arm) {
   int minutes(double Function(StageShares share) of) => jsRound(shares.fold(0.0, (sum, share) => sum + of(share)) * epochSeconds / 60).toInt();
   final (asleep, deep, rem) = (minutes((share) => 1 - share.awake), minutes((share) => share.deep), minutes((share) => share.rem));
-  return night.copyWith(asleepMin: asleep, deepMin: deep, remMin: rem, lightMin: asleep - deep - rem);
+  return night.copyWith(
+    asleepMin: asleep,
+    deepMin: deep,
+    remMin: rem,
+    lightMin: asleep - deep - rem,
+    stages: timelineOf(
+      [for (final (at, share) in shares.indexed) arm[at] == Stage.missing ? Stage.missing : _likeliest(share)],
+      DateTime.parse(night.startedAt),
+      DateTime.parse(night.endedAt),
+    ),
+  );
 }
+
+/// What half a minute most likely was.
+Stage _likeliest(StageShares share) => [
+  (Stage.awake, share.awake),
+  (Stage.light, share.light),
+  (Stage.deep, share.deep),
+  (Stage.rem, share.rem),
+].reduce((most, other) => other.$2 > most.$2 ? other : most).$1;
 
 /// Between which seconds a night that ended on [day] is looked for: from noon the day before, when
 /// hardly anybody sleeps, to the end of the day.

@@ -103,6 +103,8 @@ void main() {
       ];
       expect(stages.sum, night['asleepMin']);
       expect(night['asleepMin'], lessThanOrEqualTo(8 * 60 + 5));
+      // So is what each half a minute most likely was.
+      expect(night['stages'], matches(RegExp(r'^[aldr]+$')));
       expect(night['breathsPerMin'], isNull);
       expect(server.got.last.tracker!.name, 'WHOOP 5.0');
       expect(nights().nightOf(today)!.restingHr, inInclusiveRange(50, 56));
@@ -279,6 +281,8 @@ void main() {
       phone.strap.near = false;
       await phone.whileClosed();
       expect(server.nights[_tracker], hasLength(1));
+      // With what each half a minute was: that is kept with the night, and told again every time.
+      expect(server.nights[_tracker]!.values.single['stages'], matches(RegExp(r'^[aldr]+$')));
       expect(phone.health.hourly, isTrue);
     });
 
