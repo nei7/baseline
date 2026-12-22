@@ -20,15 +20,16 @@ import '../../widgets/day_chart.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/line_chart.dart';
 import '../../widgets/more.dart';
+import 'load_card.dart';
 import 'nights_card.dart';
 import 'nights_store.dart';
 import 'signals_store.dart';
 import 'strap_card.dart';
 import 'strap_store.dart';
 
-/// The pulse and the steps of one day, each piece of it from one device, and the steps of the last
-/// weeks. When the body was stirred up is shown next to the stress the person gave themselves, and never
-/// as a score: no device can tell nerves from joy or coffee.
+/// The pulse and the steps of one day, each piece of it from one device, the load worked out from that
+/// pulse, and the steps of the last weeks. When the body was stirred up is shown next to the stress the
+/// person gave themselves, and never as a score: no device can tell nerves from joy or coffee.
 class SignalsPage extends ConsumerStatefulWidget {
   const SignalsPage({super.key});
 
@@ -40,8 +41,9 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
   /// null until the person chooses one: then it is today, or the last day something was counted on.
   LocalDate? _chosen;
 
-  /// The day whose pulse could not be read.
+  /// The day whose pulse could not be read, and the one whose load could not.
   LocalDate? _failed;
+  LocalDate? _loadFailed;
 
   LocalDate get _today => ref.read(sessionProvider).today();
   LocalDate _dayOf(SignalsStore store) => _chosen ?? store.steps.lastOrNull?.date ?? _today;
@@ -49,19 +51,25 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
   @override
   Future<void> load() async {
     await (ref.read(signalsProvider).load(), ref.read(nightsProvider).load()).wait;
-    if (mounted) await _loadHeart();
+    if (mounted) await _loadDay();
   }
 
-  Future<void> _loadHeart() async {
+  /// The pulse of the chosen day and its load, each of which may fail by itself.
+  Future<void> _loadDay() async {
     final store = ref.read(signalsProvider);
     final day = _dayOf(store);
-    final there = await store.loadHeart(day);
-    if (mounted) setState(() => _failed = there ? null : day);
+    final (heartThere, loadThere) = await (store.loadHeart(day), store.loadLoad(day)).wait;
+    // Another day was chosen meanwhile, and it has asked for its own.
+    if (!mounted || day != _dayOf(store)) return;
+    setState(() {
+      _failed = heartThere ? null : day;
+      _loadFailed = loadThere ? null : day;
+    });
   }
 
   void _goTo(LocalDate day) {
     setState(() => _chosen = day);
-    unawaited(_loadHeart());
+    unawaited(_loadDay());
   }
 
   /// Pulled down by the person, who wants what is new in the strap too.
@@ -105,6 +113,8 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
             ],
           ),
           _heart(store, trackers, day),
+          // Before the server has said anything about the load, only that it could not be asked.
+          if (store.knowsLoad ?? _loadFailed == day) LoadCard(date: day, report: store.loads[day], failed: _loadFailed == day),
           _steps(store, trackers, day),
           _weeks(store, nights),
           _evidence(),

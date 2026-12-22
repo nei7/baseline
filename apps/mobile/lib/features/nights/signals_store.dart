@@ -8,6 +8,7 @@ import '../../app/health.dart';
 import '../../app/personal_store.dart';
 import '../../app/providers.dart';
 import '../../domain/dates.dart';
+import '../../domain/load.dart';
 import 'nights_store.dart';
 import 'signal_sync.dart';
 import 'strap_diary.dart';
@@ -18,8 +19,8 @@ final signalsProvider = personalStore(SignalsStore.new);
 const stepDaysShown = 60;
 
 /// Steps and the pulse through the day. What this phone has of them, from its strap and from Health
-/// Connect, is passed on to the server; what the server made of everything it got is shown. No copy
-/// of it is kept on the phone.
+/// Connect, is passed on to the server; what the server made of everything it got is shown, and so is
+/// the load it worked out from the pulse. No copy of it is kept on the phone.
 class SignalsStore extends PersonalStore {
   SignalsStore(super.ref) : _ref = ref, _health = ref.read(healthProvider), _device = ref.read(deviceProvider);
 
@@ -35,6 +36,13 @@ class SignalsStore extends PersonalStore {
 
   /// The days whose pulse was asked for, by day.
   final Map<LocalDate, HeartDay> hearts = {};
+
+  /// The load of the days that end on one that was asked for, and what is usual on it, by that day.
+  final Map<LocalDate, LoadReport> loads = {};
+
+  /// Whether the server works out a load. An older one has no such route, and then nothing is said
+  /// of it. null until it has answered once.
+  bool? knowsLoad;
   bool loaded = false;
   String? errorKey;
 
@@ -117,6 +125,27 @@ class SignalsStore extends PersonalStore {
       debugPrint('The pulse of $date could not be read: $error');
     }
     return hearts.containsKey(date);
+  }
+
+  /// The load of the [loadDays] days that end on one, asked for anew like the pulse: the server works it
+  /// out when it is read. False when it is not there.
+  Future<bool> loadLoad(LocalDate date) async {
+    try {
+      final report = await api.listLoad(from: loadFrom(date), to: date);
+      if (isGone) return false;
+      loads[date] = report;
+      knowsLoad = true;
+      changed();
+    } on Object catch (error) {
+      if (isGone) return false;
+      if (error case ApiProblem(status: 404)) {
+        knowsLoad = false;
+        changed();
+      } else {
+        debugPrint('The load of $date could not be read: $error');
+      }
+    }
+    return loads.containsKey(date);
   }
 
   /// False when Android does not let the app read it, now or since before.
