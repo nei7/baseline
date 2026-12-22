@@ -25,6 +25,8 @@ export const ShopProductSchema = z
     unit: z.enum(OFFER_UNITS).nullable(),
     /** Sold by weight: a pack has about that much, or the price is for that much. */
     loose: z.boolean(),
+    /** As the site of the chain says it; that of Biedronka never does. */
+    barcode: z.string().nullable(),
     /** In grosze, outside an offer. null where the site does not say, as that of Biedronka never does. */
     priceGr: z.number().int().nullable(),
     /** The day its page was read, which is the day of the price. */

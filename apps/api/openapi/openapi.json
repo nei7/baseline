@@ -6625,6 +6625,12 @@
           "loose": {
             "type": "boolean"
           },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "priceGr": {
             "type": [
               "integer",
@@ -6712,6 +6718,7 @@
           "amount",
           "unit",
           "loose",
+          "barcode",
           "priceGr",
           "readOn",
           "hasPicture",
