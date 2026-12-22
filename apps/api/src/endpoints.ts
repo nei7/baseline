@@ -95,8 +95,8 @@ import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from
 import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
 import { listShopProductsRoute, shopProductPictureRoute } from './products/contract'
 import { listShopProductsHandler, shopProductPictureHandler } from './products/handlers'
-import { deletePriceRoute, listPricesRoute, putPriceRoute } from './prices/contract'
-import { deletePriceHandler, listPricesHandler, putPriceHandler } from './prices/handlers'
+import { deletePriceRoute, listPricesRoute, priceHistoryRoute, putPriceRoute } from './prices/contract'
+import { deletePriceHandler, listPricesHandler, priceHistoryHandler, putPriceHandler } from './prices/handlers'
 import { deleteShopRoute, findPlacesRoute, findShopsRoute, listShopsRoute, putShopRoute } from './shops/contract'
 import { deleteShopHandler, findPlacesHandler, findShopsHandler, listShopsHandler, putShopHandler } from './shops/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
@@ -252,6 +252,7 @@ export const endpoints: Endpoint[] = [
   endpoint(putShopRoute, putShopHandler),
   endpoint(deleteShopRoute, deleteShopHandler),
   endpoint(listPricesRoute, listPricesHandler),
+  endpoint(priceHistoryRoute, priceHistoryHandler),
   endpoint(putPriceRoute, putPriceHandler),
   endpoint(deletePriceRoute, deletePriceHandler),
   endpoint(listShopProductsRoute, listShopProductsHandler),

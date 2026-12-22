@@ -21,12 +21,17 @@ export interface OpenPriceFile {
 interface Copy {
   asOf: LocalDate | null
   byChain: Map<string, Price[]>
+  /** By the chain and the barcode. */
+  byProduct: Map<string, Price[]>
 }
+
+const productKey = (chain: string, barcode: string) => `${normaliseText(chain)}|${barcode}`
 
 const toPrice = ([id, chain, shopId, name, , priceGr, amount, unit, loose, date]: OpenPriceRow): Price => ({
   id: `open-prices:${id}`,
   chain,
   name,
+  product: null,
   foodId: null,
   priceGr,
   amount: amount === 0 ? null : amount,
@@ -38,12 +43,14 @@ const toPrice = ([id, chain, shopId, name, , priceGr, amount, unit, loose, date]
 })
 
 function read(file: OpenPriceFile | null): Copy {
-  const byChain = new Map<string, Price[]>()
+  const [byChain, byProduct] = [new Map<string, Price[]>(), new Map<string, Price[]>()]
+  const put = (map: Map<string, Price[]>, key: string, price: Price) => map.set(key, [...(map.get(key) ?? []), price])
   for (const row of file?.prices ?? []) {
-    const key = normaliseText(row[1])
-    byChain.set(key, [...(byChain.get(key) ?? []), toPrice(row)])
+    const price = toPrice(row)
+    put(byChain, normaliseText(row[1]), price)
+    if (row[4] !== 0) put(byProduct, productKey(row[1], row[4]), price)
   }
-  return { asOf: file?.meta.asOf ?? null, byChain }
+  return { asOf: file?.meta.asOf ?? null, byChain, byProduct }
 }
 
 const PATH = resolve(import.meta.dirname, '../../data/prices-pl.json')
@@ -56,6 +63,9 @@ const copy = (): Copy => (loaded ??= read(existsSync(PATH) ? (JSON.parse(readFil
 export function replaceOpenPrices(file: OpenPriceFile | null): void {
   loaded = file && read(file)
 }
+
+/** What people have seen one product cost in the shops of a chain. */
+export const openPricesOfProduct = (chain: string, barcode: string): Price[] => copy().byProduct.get(productKey(chain, barcode)) ?? []
 
 /** The prices of these chains, and the day of the copy. */
 export function openPricesOf(chains: readonly string[]): { items: Price[], asOf: LocalDate | null } {

@@ -23,6 +23,8 @@ export interface PriceEntry extends Priced {
   chain: string
   /** What it is: as the person wrote it, the plain name of an offer, or the name of a product. */
   name: string
+  /** The same in plain words, where the person typed the price in for one product. */
+  product?: string | null
   source: PriceSource
   seenOn: LocalDate
   /** The shop of OpenStreetMap it was seen in, for Open Prices. */
@@ -102,9 +104,10 @@ const RANK: Record<PriceSource, number> = { paid: 0, site: 1, leaflet: 2, open_p
 
 /**
  * Looks up the price of a thing in a chain. An offer that holds on the day comes first, the
- * cheapest of them. Otherwise a price known in the chain: one under just this name before those of
- * things like it, then the newest; on the same day one the person paid, then the site of the
- * chain, then the price before an offer, then Open Prices, of the person's own shop first.
+ * cheapest of them. Otherwise a price known in the chain: one under just this name, its own or the
+ * plain one, before those of things like it, then the newest; on the same day one the person paid,
+ * then the site of the chain, then the price before an offer, then Open Prices, of the person's
+ * own shop first.
  */
 export function priceFinder(offers: readonly OfferForPrice[], prices: readonly PriceEntry[], date: LocalDate, myShops: ReadonlySet<string> = new Set()): (name: string, chain: string) => FoundPrice | null {
   const chainKey = (chain: string) => normaliseText(chain)
@@ -116,7 +119,11 @@ export function priceFinder(offers: readonly OfferForPrice[], prices: readonly P
     return groups
   }
   for (const [chain, list] of group(offers.filter((offer) => isValidOn(offer, date) && offer.priceGr !== null))) offersIn.set(chain, offerFinder(list))
-  for (const [chain, list] of group(prices.filter((price) => price.priceGr !== null))) pricesIn.set(chain, nameFinder(list, (price) => price.name))
+  const namesOf = ({ name, product }: PriceEntry) => (product ? [name, product] : [name])
+  for (const [chain, list] of group(prices.filter((price) => price.priceGr !== null))) {
+    const find = nameFinder(list.flatMap((price) => namesOf(price).map((name) => ({ name, price }))), ({ name }) => name)
+    pricesIn.set(chain, (name) => [...new Set(find(name).map(({ price }) => price))])
+  }
 
   const mine = (price: PriceEntry) => (price.shopId !== null && myShops.has(price.shopId) ? 0 : 1)
   const newest = (a: PriceEntry, b: PriceEntry) => b.seenOn.localeCompare(a.seenOn) || RANK[a.source] - RANK[b.source] || mine(a) - mine(b)
@@ -127,7 +134,7 @@ export function priceFinder(offers: readonly OfferForPrice[], prices: readonly P
     const key = chainKey(chain)
     const offer = offersIn.get(key)?.(wanted)[0]
     if (offer) return { kind: 'offer', chain, offer }
-    const other = (entry: PriceEntry) => (normaliseText(entry.name) === normaliseText(name) ? 0 : 1)
+    const other = (entry: PriceEntry) => (namesOf(entry).some((its) => normaliseText(its) === normaliseText(name)) ? 0 : 1)
     const price = pricesIn.get(key)?.(wanted).sort((a, b) => other(a) - other(b) || newest(a, b))[0]
     return price ? { kind: 'regular', chain, price, inMyShop: mine(price) === 0 } : null
   }

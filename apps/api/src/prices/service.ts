@@ -3,20 +3,20 @@
  * offer in their leaflets, worked out from the offers each time, so a corrected offer corrects
  * them too; and, of the chains of their shops, those on the site of the chain and Open Prices.
  */
-import { type LocalDate, type Price, type PriceInput, type PriceList, addDays, soldLoose } from '@baseline/shared'
+import { type LocalDate, type PastPrice, type Price, type PriceHistory, type PriceInput, type PriceList, addDays, listName, normaliseText, priceOfDay, pricesOfOffer, shelf, soldLoose } from '@baseline/shared'
 import { and, asc, eq, gte, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { followedShops, foods, offers, prices } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { sitePricesOf } from '../products/service'
-import { openPricesOf } from './open-prices'
+import { listShopProducts, sitePricesOf, sitePricesOfOne } from '../products/service'
+import { openPricesOf, openPricesOfProduct } from './open-prices'
 
 type Row = typeof prices.$inferSelect
 
 /** Older prices say little about today's. */
 const KEPT_DAYS = 180
 
-const toPrice = ({ id, chain, name, foodId, priceGr, amount, unit, loose, paidOn }: Row): Price => ({ id, chain, name, foodId, priceGr, amount, unit, loose, source: 'paid', seenOn: paidOn, shopId: null })
+const toPrice = ({ id, chain, name, product, foodId, priceGr, amount, unit, loose, paidOn }: Row): Price => ({ id, chain, name, product, foodId, priceGr, amount, unit, loose, source: 'paid', seenOn: paidOn, shopId: null })
 
 const own = (userId: string) => and(eq(prices.userId, userId), isNull(prices.deletedAt))
 
@@ -46,6 +46,7 @@ export async function listPrices(userId: string, today: LocalDate): Promise<Pric
           id: offer.id,
           chain: offer.chain,
           name: offer.product,
+          product: null,
           foodId: offer.productFoodId,
           priceGr: offer.regularPriceGr!,
           amount: offer.amount,
@@ -56,11 +57,54 @@ export async function listPrices(userId: string, today: LocalDate): Promise<Pric
           shopId: null
         })
       ),
-      ...sitePricesOf(theirs, since),
+      ...sitePricesOf(theirs, since, today),
       ...open.items
     ],
     openPricesAsOf: open.asOf
   }
+}
+
+/**
+ * What one thing of the products page has cost: in all its offers, also those long over, before
+ * them, on the site of its chain, in Open Prices by its barcode, and as the person typed it in.
+ * It is named by the product of a shop or by any offer about it, and put together by the rule the
+ * page has, so that what stands on one card has one history; a product the shop lists twice too.
+ */
+export async function pricesOfThing(userId: string, id: string, today: LocalDate): Promise<PriceHistory> {
+  const { items: products } = await listShopProducts()
+  const isOffer = !/^[a-z]+-\d+$/.test(id)
+  const isIt = (product: (typeof products)[number] | null) => product !== null && [product, ...product.sameAs].some((one) => one.id === id)
+  const theirs = and(eq(offers.userId, userId), isNull(offers.deletedAt))
+  const [named] = isOffer ? await db.select({ chain: offers.chain }).from(offers).where(and(theirs, eq(offers.id, id))) : products.filter(isIt)
+  const unknown = () => new ApiError(404, 'not_found', 'There is no such product and no such offer.')
+  if (!named) throw unknown()
+  const { chain } = named
+  const ofChain = await db.select().from(offers).where(and(theirs, eq(offers.chain, chain)))
+  const thing = shelf(
+    products.filter((product) => product.chain === chain),
+    ofChain.map((offer) => ({ ...offer, matched: { foodId: offer.productFoodId } }))
+  ).find(({ offer, more, product }) => (isOffer ? [offer, ...more].some((each) => each?.id === id) : isIt(product)))
+  // The offer was removed a moment ago.
+  if (!thing) throw unknown()
+  const { product } = thing
+  const about = [thing.offer, ...thing.more].filter((offer) => offer !== null)
+  const listed = product ? [product, ...product.sameAs] : []
+  const names = new Set([...listed.map((one) => listName(one)), ...about.map(({ name }) => listName({ name, brand: null }))].map(normaliseText))
+  const paid = (await db.select().from(prices).where(own(userId))).filter((entry) => normaliseText(entry.chain) === normaliseText(chain) && names.has(normaliseText(entry.name)))
+  // The word of the chain or of the person counts: the model may have taken a product like it.
+  const barcode = product?.barcode ?? about.find(({ productBarcode, productBy }) => productBarcode !== null && productBy !== 'model')?.productBarcode ?? null
+  // One barcode is one pack, however much of it somebody has typed in there.
+  const pack = product && product.barcode !== null && product.amount !== null && !product.loose ? { amount: product.amount, unit: product.unit } : {}
+  const items = [
+    ...about.flatMap((offer) => pricesOfOffer(offer, product?.loose)),
+    ...listed.flatMap(({ id: key }) =>
+      sitePricesOfOne(key).map(({ onOffer, ...seen }): PastPrice => ({ id: `site:${key}:${seen.from}`, source: onOffer ? 'offer' : 'site', loose: product!.loose, condition: null, ...seen }))
+    ),
+    ...paid.map((entry) => priceOfDay(toPrice(entry))),
+    ...(barcode === null ? [] : openPricesOfProduct(chain, barcode)).map((price) => priceOfDay({ ...price, ...pack }))
+  ]
+  // As it was known on the day: an offer that had begun has its last day, and nothing else was seen later.
+  return { items: items.flatMap((price) => (price.from > today ? [] : [price.source === 'offer' || price.to <= today ? price : { ...price, to: today }])) }
 }
 
 /** Notes down a price paid, or changes one; the same request sent twice leaves one. */
