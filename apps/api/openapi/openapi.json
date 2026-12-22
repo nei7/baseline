@@ -284,6 +284,14 @@
             ],
             "minimum": 100,
             "maximum": 250
+          },
+          "maxHeartRate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 100,
+            "maximum": 230
           }
         },
         "required": [
@@ -4131,6 +4139,184 @@
           "toMin"
         ]
       },
+      "LoadReport": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoadDay"
+            },
+            "description": "The days with a pulse, in order of day"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadBasis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From which resting and highest pulse the last of the days asked for is worked out. An earlier day is worked out from its own. null: something is missing"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "resting",
+                "highest"
+              ]
+            },
+            "description": "What that is. resting: three nights with a pulse in the last four weeks. highest: a date of birth or the highest pulse of the person, in their profile"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Between which values the load of this person mostly was on the whole days of the four weeks before the last day, by the trackers that measured most of that day. null: not known yet"
+          },
+          "usualDays": {
+            "type": "integer",
+            "description": "From how many days that is known"
+          }
+        },
+        "required": [
+          "items",
+          "basis",
+          "missing",
+          "usual",
+          "usualDays"
+        ]
+      },
+      "LoadDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "load": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "It grows with time and with how near the pulse was to the highest one, has no unit and no upper end. null: what it is worked out from was not known on that day"
+          },
+          "zoneMin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZoneMinutes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the load is"
+          },
+          "measuredMin": {
+            "type": "number",
+            "description": "Minutes with a pulse outside the night"
+          },
+          "whole": {
+            "type": "boolean",
+            "description": "Whether that is at least 10 hours. A day measured for less has its number as it is, never scaled up, and is no part of what is usual"
+          }
+        },
+        "required": [
+          "date",
+          "load",
+          "zoneMin",
+          "measuredMin",
+          "whole"
+        ]
+      },
+      "ZoneMinutes": {
+        "type": "object",
+        "properties": {
+          "light": {
+            "type": "number",
+            "description": "Minutes at 30 to 39 per cent of the way from the resting pulse to the highest one"
+          },
+          "moderate": {
+            "type": "number",
+            "description": "At 40 to 59 per cent"
+          },
+          "vigorous": {
+            "type": "number",
+            "description": "At 60 to 89 per cent"
+          },
+          "nearMax": {
+            "type": "number",
+            "description": "From 90 per cent"
+          }
+        },
+        "required": [
+          "light",
+          "moderate",
+          "vigorous",
+          "nearMax"
+        ]
+      },
+      "LoadBasis": {
+        "type": "object",
+        "properties": {
+          "resting": {
+            "type": "number",
+            "description": "The resting pulse: the median of the nights of the last four weeks"
+          },
+          "highest": {
+            "type": "integer"
+          },
+          "highestFrom": {
+            "type": "string",
+            "enum": [
+              "own",
+              "age"
+            ],
+            "description": "own: the person gave it in their profile. age: worked out from their age"
+          },
+          "sex": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "female",
+              "male",
+              null
+            ],
+            "description": "null: not known, and a minute weighs what it does for men"
+          }
+        },
+        "required": [
+          "resting",
+          "highest",
+          "highestFrom",
+          "sex"
+        ]
+      },
+      "LoadRange": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
       "WorkoutHeart": {
         "type": "object",
         "properties": {
@@ -4166,6 +4352,24 @@
               "description": "Given by the client: `baseline.strap.` and the serial number for a strap the phone reads over Bluetooth, the package of an app whose nights it reads (`wtf.openstrap.openstrap_edge`), `baseline.phone.` and a random part for the steps a phone counts by itself, `whoop.export` for a copy of their data a person got from WHOOP, a UUID for anything else"
             },
             "description": "Whose values these are, the main one first"
+          },
+          "load": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The load of the workout, from these values. null: there are none, or what it is worked out from is not known"
+          },
+          "zoneMin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZoneMinutes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the load is"
           }
         },
         "required": [
@@ -4173,7 +4377,9 @@
           "everySec",
           "average",
           "highest",
-          "trackers"
+          "trackers",
+          "load",
+          "zoneMin"
         ]
       },
       "WorkoutHeartInput": {
@@ -13432,6 +13638,86 @@
         }
       }
     },
+    "/api/v1/load": {
+      "get": {
+        "tags": [
+          "signals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listLoad",
+        "summary": "The load of every day between two that has a pulse, and what is usual for the person",
+        "description": "Worked out from the pulse alone, when it is asked for. It is no score and has no target. At most 31 days at a time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days with a pulse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workouts/{id}/heart": {
       "get": {
         "tags": [
@@ -13446,7 +13732,7 @@
           }
         ],
         "operationId": "getWorkoutHeart",
-        "summary": "The pulse through a workout, from its beginning to its end",
+        "summary": "The pulse through a workout, from its beginning to its end, and its load",
         "parameters": [
           {
             "schema": {

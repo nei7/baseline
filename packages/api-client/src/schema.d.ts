@@ -849,6 +849,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The load of every day between two that has a pulse, and what is usual for the person
+         * @description Worked out from the pulse alone, when it is asked for. It is no score and has no target. At most 31 days at a time.
+         */
+        get: operations["listLoad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workouts/{id}/heart": {
         parameters: {
             query?: never;
@@ -856,7 +876,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The pulse through a workout, from its beginning to its end */
+        /** The pulse through a workout, from its beginning to its end, and its load */
         get: operations["getWorkoutHeart"];
         /**
          * Send the pulse one tracker measured through a workout
@@ -1608,6 +1628,7 @@ export interface components {
             sex: "female" | "male" | null;
             birthDate: string | null;
             heightCm: number | null;
+            maxHeartRate?: number | null;
         };
         AccountExport: {
             app: string;
@@ -2400,6 +2421,58 @@ export interface components {
             fromMin: number;
             toMin: number;
         };
+        LoadReport: {
+            /** @description The days with a pulse, in order of day */
+            items: components["schemas"]["LoadDay"][];
+            /** @description From which resting and highest pulse the last of the days asked for is worked out. An earlier day is worked out from its own. null: something is missing */
+            basis: components["schemas"]["LoadBasis"] | null;
+            /** @description What that is. resting: three nights with a pulse in the last four weeks. highest: a date of birth or the highest pulse of the person, in their profile */
+            missing: ("resting" | "highest")[];
+            /** @description Between which values the load of this person mostly was on the whole days of the four weeks before the last day, by the trackers that measured most of that day. null: not known yet */
+            usual: components["schemas"]["LoadRange"] | null;
+            /** @description From how many days that is known */
+            usualDays: number;
+        };
+        LoadDay: {
+            date: string;
+            /** @description It grows with time and with how near the pulse was to the highest one, has no unit and no upper end. null: what it is worked out from was not known on that day */
+            load: number | null;
+            /** @description null when the load is */
+            zoneMin: components["schemas"]["ZoneMinutes"] | null;
+            /** @description Minutes with a pulse outside the night */
+            measuredMin: number;
+            /** @description Whether that is at least 10 hours. A day measured for less has its number as it is, never scaled up, and is no part of what is usual */
+            whole: boolean;
+        };
+        ZoneMinutes: {
+            /** @description Minutes at 30 to 39 per cent of the way from the resting pulse to the highest one */
+            light: number;
+            /** @description At 40 to 59 per cent */
+            moderate: number;
+            /** @description At 60 to 89 per cent */
+            vigorous: number;
+            /** @description From 90 per cent */
+            nearMax: number;
+        };
+        LoadBasis: {
+            /** @description The resting pulse: the median of the nights of the last four weeks */
+            resting: number;
+            highest: number;
+            /**
+             * @description own: the person gave it in their profile. age: worked out from their age
+             * @enum {string}
+             */
+            highestFrom: "own" | "age";
+            /**
+             * @description null: not known, and a minute weighs what it does for men
+             * @enum {string|null}
+             */
+            sex: "female" | "male" | null;
+        };
+        LoadRange: {
+            low: number;
+            high: number;
+        };
         WorkoutHeart: {
             beats: (number | null)[];
             everySec: number;
@@ -2407,6 +2480,10 @@ export interface components {
             highest: number | null;
             /** @description Whose values these are, the main one first */
             trackers: string[];
+            /** @description The load of the workout, from these values. null: there are none, or what it is worked out from is not known */
+            load: number | null;
+            /** @description null when the load is */
+            zoneMin: components["schemas"]["ZoneMinutes"] | null;
         };
         WorkoutHeartInput: {
             tracker: components["schemas"]["TrackerInput"];
@@ -6460,6 +6537,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HeartDay"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLoad: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days with a pulse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadReport"];
                 };
             };
             /** @description Not logged in */

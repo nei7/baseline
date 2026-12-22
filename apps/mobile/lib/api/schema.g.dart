@@ -369,6 +369,26 @@ enum Signal implements Wire {
   static Signal of(Object? value) => _enumOf(values, value, 'Signal');
 }
 
+enum LoadMissing implements Wire {
+  resting('resting'),
+  highest('highest');
+
+  const LoadMissing(this.wire);
+  @override
+  final String wire;
+  static LoadMissing of(Object? value) => _enumOf(values, value, 'LoadMissing');
+}
+
+enum HighestPulseFrom implements Wire {
+  own('own'),
+  age('age');
+
+  const HighestPulseFrom(this.wire);
+  @override
+  final String wire;
+  static HighestPulseFrom of(Object? value) => _enumOf(values, value, 'HighestPulseFrom');
+}
+
 enum FoodSource implements Wire {
   usdaFoundation('usda_foundation'),
   usdaSr('usda_sr'),
@@ -806,8 +826,8 @@ final class MeUser {
 }
 
 final class Profile {
-  const Profile({required this.displayName, required this.locale, required this.timeZone, required this.dayStartHour, required this.sex, required this.birthDate, required this.heightCm});
-  factory Profile.fromJson(Json json) => Profile(displayName: json['displayName'] as String, locale: AppLocale.of(json['locale']), timeZone: json['timeZone'] as String, dayStartHour: (json['dayStartHour'] as num).toInt(), sex: json['sex'] == null ? null : Sex.of(json['sex']), birthDate: json['birthDate'] == null ? null : json['birthDate'] as String, heightCm: json['heightCm'] == null ? null : (json['heightCm'] as num).toDouble());
+  const Profile({required this.displayName, required this.locale, required this.timeZone, required this.dayStartHour, required this.sex, required this.birthDate, required this.heightCm, this.maxHeartRate});
+  factory Profile.fromJson(Json json) => Profile(displayName: json['displayName'] as String, locale: AppLocale.of(json['locale']), timeZone: json['timeZone'] as String, dayStartHour: (json['dayStartHour'] as num).toInt(), sex: json['sex'] == null ? null : Sex.of(json['sex']), birthDate: json['birthDate'] == null ? null : json['birthDate'] as String, heightCm: json['heightCm'] == null ? null : (json['heightCm'] as num).toDouble(), maxHeartRate: json['maxHeartRate'] == null ? null : (json['maxHeartRate'] as num).toInt());
   final String displayName;
   final AppLocale locale;
   final String timeZone;
@@ -815,8 +835,9 @@ final class Profile {
   final Sex? sex;
   final String? birthDate;
   final double? heightCm;
-  Json toJson() => {'displayName': displayName, 'locale': locale.wire, 'timeZone': timeZone, 'dayStartHour': dayStartHour, 'sex': sex == null ? null : sex!.wire, 'birthDate': birthDate, 'heightCm': heightCm == null ? null : _number(heightCm!)};
-  Profile copyWith({String? displayName, AppLocale? locale, String? timeZone, int? dayStartHour, Object? sex = _keep, Object? birthDate = _keep, Object? heightCm = _keep}) => Profile(displayName: displayName ?? this.displayName, locale: locale ?? this.locale, timeZone: timeZone ?? this.timeZone, dayStartHour: dayStartHour ?? this.dayStartHour, sex: identical(sex, _keep) ? this.sex : sex as Sex?, birthDate: identical(birthDate, _keep) ? this.birthDate : birthDate as String?, heightCm: identical(heightCm, _keep) ? this.heightCm : (heightCm as num?)?.toDouble());
+  final int? maxHeartRate;
+  Json toJson() => {'displayName': displayName, 'locale': locale.wire, 'timeZone': timeZone, 'dayStartHour': dayStartHour, 'sex': sex == null ? null : sex!.wire, 'birthDate': birthDate, 'heightCm': heightCm == null ? null : _number(heightCm!), if (maxHeartRate != null) 'maxHeartRate': maxHeartRate};
+  Profile copyWith({String? displayName, AppLocale? locale, String? timeZone, int? dayStartHour, Object? sex = _keep, Object? birthDate = _keep, Object? heightCm = _keep, Object? maxHeartRate = _keep}) => Profile(displayName: displayName ?? this.displayName, locale: locale ?? this.locale, timeZone: timeZone ?? this.timeZone, dayStartHour: dayStartHour ?? this.dayStartHour, sex: identical(sex, _keep) ? this.sex : sex as Sex?, birthDate: identical(birthDate, _keep) ? this.birthDate : birthDate as String?, heightCm: identical(heightCm, _keep) ? this.heightCm : (heightCm as num?)?.toDouble(), maxHeartRate: identical(maxHeartRate, _keep) ? this.maxHeartRate : maxHeartRate as int?);
 }
 
 final class AccountExport {
@@ -2012,16 +2033,73 @@ final class ArousedStretch {
   ArousedStretch copyWith({int? fromMin, int? toMin}) => ArousedStretch(fromMin: fromMin ?? this.fromMin, toMin: toMin ?? this.toMin);
 }
 
+final class LoadReport {
+  const LoadReport({required this.items, required this.basis, required this.missing, required this.usual, required this.usualDays});
+  factory LoadReport.fromJson(Json json) => LoadReport(items: [for (final item in json['items'] as List) LoadDay.fromJson(item as Json)], basis: json['basis'] == null ? null : LoadBasis.fromJson(json['basis'] as Json), missing: [for (final item in json['missing'] as List) LoadMissing.of(item)], usual: json['usual'] == null ? null : LoadRange.fromJson(json['usual'] as Json), usualDays: (json['usualDays'] as num).toInt());
+  final List<LoadDay> items;
+  final LoadBasis? basis;
+  final List<LoadMissing> missing;
+  final LoadRange? usual;
+  final int usualDays;
+  Json toJson() => {'items': [for (final item in items) item.toJson()], 'basis': basis == null ? null : basis!.toJson(), 'missing': [for (final item in missing) item.wire], 'usual': usual == null ? null : usual!.toJson(), 'usualDays': usualDays};
+  LoadReport copyWith({List<LoadDay>? items, Object? basis = _keep, List<LoadMissing>? missing, Object? usual = _keep, int? usualDays}) => LoadReport(items: items ?? this.items, basis: identical(basis, _keep) ? this.basis : basis as LoadBasis?, missing: missing ?? this.missing, usual: identical(usual, _keep) ? this.usual : usual as LoadRange?, usualDays: usualDays ?? this.usualDays);
+}
+
+final class LoadDay {
+  const LoadDay({required this.date, required this.load, required this.zoneMin, required this.measuredMin, required this.whole});
+  factory LoadDay.fromJson(Json json) => LoadDay(date: json['date'] as String, load: json['load'] == null ? null : (json['load'] as num).toDouble(), zoneMin: json['zoneMin'] == null ? null : ZoneMinutes.fromJson(json['zoneMin'] as Json), measuredMin: (json['measuredMin'] as num).toDouble(), whole: json['whole'] as bool);
+  final String date;
+  final double? load;
+  final ZoneMinutes? zoneMin;
+  final double measuredMin;
+  final bool whole;
+  Json toJson() => {'date': date, 'load': load == null ? null : _number(load!), 'zoneMin': zoneMin == null ? null : zoneMin!.toJson(), 'measuredMin': _number(measuredMin), 'whole': whole};
+  LoadDay copyWith({String? date, Object? load = _keep, Object? zoneMin = _keep, double? measuredMin, bool? whole}) => LoadDay(date: date ?? this.date, load: identical(load, _keep) ? this.load : (load as num?)?.toDouble(), zoneMin: identical(zoneMin, _keep) ? this.zoneMin : zoneMin as ZoneMinutes?, measuredMin: measuredMin ?? this.measuredMin, whole: whole ?? this.whole);
+}
+
+final class ZoneMinutes {
+  const ZoneMinutes({required this.light, required this.moderate, required this.vigorous, required this.nearMax});
+  factory ZoneMinutes.fromJson(Json json) => ZoneMinutes(light: (json['light'] as num).toDouble(), moderate: (json['moderate'] as num).toDouble(), vigorous: (json['vigorous'] as num).toDouble(), nearMax: (json['nearMax'] as num).toDouble());
+  final double light;
+  final double moderate;
+  final double vigorous;
+  final double nearMax;
+  Json toJson() => {'light': _number(light), 'moderate': _number(moderate), 'vigorous': _number(vigorous), 'nearMax': _number(nearMax)};
+  ZoneMinutes copyWith({double? light, double? moderate, double? vigorous, double? nearMax}) => ZoneMinutes(light: light ?? this.light, moderate: moderate ?? this.moderate, vigorous: vigorous ?? this.vigorous, nearMax: nearMax ?? this.nearMax);
+}
+
+final class LoadBasis {
+  const LoadBasis({required this.resting, required this.highest, required this.highestFrom, required this.sex});
+  factory LoadBasis.fromJson(Json json) => LoadBasis(resting: (json['resting'] as num).toDouble(), highest: (json['highest'] as num).toInt(), highestFrom: HighestPulseFrom.of(json['highestFrom']), sex: json['sex'] == null ? null : Sex.of(json['sex']));
+  final double resting;
+  final int highest;
+  final HighestPulseFrom highestFrom;
+  final Sex? sex;
+  Json toJson() => {'resting': _number(resting), 'highest': highest, 'highestFrom': highestFrom.wire, 'sex': sex == null ? null : sex!.wire};
+  LoadBasis copyWith({double? resting, int? highest, HighestPulseFrom? highestFrom, Object? sex = _keep}) => LoadBasis(resting: resting ?? this.resting, highest: highest ?? this.highest, highestFrom: highestFrom ?? this.highestFrom, sex: identical(sex, _keep) ? this.sex : sex as Sex?);
+}
+
+final class LoadRange {
+  const LoadRange({required this.low, required this.high});
+  factory LoadRange.fromJson(Json json) => LoadRange(low: (json['low'] as num).toDouble(), high: (json['high'] as num).toDouble());
+  final double low;
+  final double high;
+  Json toJson() => {'low': _number(low), 'high': _number(high)};
+  LoadRange copyWith({double? low, double? high}) => LoadRange(low: low ?? this.low, high: high ?? this.high);
+}
+
 final class WorkoutHeart {
-  const WorkoutHeart({required this.beats, required this.everySec, required this.average, required this.highest, required this.trackers});
-  factory WorkoutHeart.fromJson(Json json) => WorkoutHeart(beats: [for (final item in json['beats'] as List) item == null ? null : (item as num).toInt()], everySec: (json['everySec'] as num).toInt(), average: json['average'] == null ? null : (json['average'] as num).toInt(), highest: json['highest'] == null ? null : (json['highest'] as num).toInt(), trackers: [for (final item in json['trackers'] as List) item as String]);
+  const WorkoutHeart({required this.beats, required this.everySec, required this.average, required this.highest, required this.trackers, required this.load, required this.zoneMin});
+  factory WorkoutHeart.fromJson(Json json) => WorkoutHeart(beats: [for (final item in json['beats'] as List) item == null ? null : (item as num).toInt()], everySec: (json['everySec'] as num).toInt(), average: json['average'] == null ? null : (json['average'] as num).toInt(), highest: json['highest'] == null ? null : (json['highest'] as num).toInt(), trackers: [for (final item in json['trackers'] as List) item as String], load: json['load'] == null ? null : (json['load'] as num).toDouble(), zoneMin: json['zoneMin'] == null ? null : ZoneMinutes.fromJson(json['zoneMin'] as Json));
   final List<int?> beats;
   final int everySec;
   final int? average;
   final int? highest;
   final List<String> trackers;
-  Json toJson() => {'beats': beats, 'everySec': everySec, 'average': average, 'highest': highest, 'trackers': trackers};
-  WorkoutHeart copyWith({List<int?>? beats, int? everySec, Object? average = _keep, Object? highest = _keep, List<String>? trackers}) => WorkoutHeart(beats: beats ?? this.beats, everySec: everySec ?? this.everySec, average: identical(average, _keep) ? this.average : average as int?, highest: identical(highest, _keep) ? this.highest : highest as int?, trackers: trackers ?? this.trackers);
+  final double? load;
+  final ZoneMinutes? zoneMin;
+  Json toJson() => {'beats': beats, 'everySec': everySec, 'average': average, 'highest': highest, 'trackers': trackers, 'load': load == null ? null : _number(load!), 'zoneMin': zoneMin == null ? null : zoneMin!.toJson()};
+  WorkoutHeart copyWith({List<int?>? beats, int? everySec, Object? average = _keep, Object? highest = _keep, List<String>? trackers, Object? load = _keep, Object? zoneMin = _keep}) => WorkoutHeart(beats: beats ?? this.beats, everySec: everySec ?? this.everySec, average: identical(average, _keep) ? this.average : average as int?, highest: identical(highest, _keep) ? this.highest : highest as int?, trackers: trackers ?? this.trackers, load: identical(load, _keep) ? this.load : (load as num?)?.toDouble(), zoneMin: identical(zoneMin, _keep) ? this.zoneMin : zoneMin as ZoneMinutes?);
 }
 
 final class WorkoutHeartInput {
@@ -3476,6 +3554,7 @@ abstract final class ApiPath {
   static String syncSteps() => '/api/v1/steps';
   static String syncHeart() => '/api/v1/heart';
   static String getHeart({required String date}) => '/api/v1/heart/${_segment(date)}';
+  static String listLoad({required String from, required String to}) => _withQuery('/api/v1/load', {'from': from, 'to': to});
   static String getWorkoutHeart({required String id}) => '/api/v1/workouts/${_segment(id)}/heart';
   static String putWorkoutHeart({required String id}) => '/api/v1/workouts/${_segment(id)}/heart';
   static String listJournal({required String from, required String to}) => _withQuery('/api/v1/journal', {'from': from, 'to': to});
@@ -3661,7 +3740,9 @@ abstract class ApiCalls {
   Future<SignalsSaved> syncHeart({required HeartInput body}) async => SignalsSaved.fromJson(await send('PUT', ApiPath.syncHeart(), body.toJson()) as Json);
   /// The pulse of one day, what is usual for the person, and when the body was stirred up.
   Future<HeartDay> getHeart({required String date}) async => HeartDay.fromJson(await send('GET', ApiPath.getHeart(date: date)) as Json);
-  /// The pulse through a workout, from its beginning to its end.
+  /// The load of every day between two that has a pulse, and what is usual for the person.
+  Future<LoadReport> listLoad({required String from, required String to}) async => LoadReport.fromJson(await send('GET', ApiPath.listLoad(from: from, to: to)) as Json);
+  /// The pulse through a workout, from its beginning to its end, and its load.
   Future<WorkoutHeart> getWorkoutHeart({required String id}) async => WorkoutHeart.fromJson(await send('GET', ApiPath.getWorkoutHeart(id: id)) as Json);
   /// Send the pulse one tracker measured through a workout.
   Future<WorkoutHeart> putWorkoutHeart({required String id, required WorkoutHeartInput body}) async => WorkoutHeart.fromJson(await send('PUT', ApiPath.putWorkoutHeart(id: id), body.toJson()) as Json);
