@@ -55,6 +55,8 @@ describe('the page of a product of a maker', () => {
     expect(valuesOf(table(['', 'w porcji 30 g', 'w 100 g'], ([, all, portion]) => [portion, all]))).toEqual(PER_100)
     expect(valuesOf(table(['', 'w porcji 30 g'], ([, , portion]) => [portion]))).toBeNull()
     expect(valuesOf(`<p>Wartości po przygotowaniu</p>${table(['', 'w 100 g'], ([, all]) => [all])}`)).toBeNull()
+    // The powder and the dish next to each other.
+    expect(valuesOf(table(['', 'w 100 g produktu', 'w 1 porcji (235 g)', 'w 100 g proszku'], ([, all, portion]) => [portion, portion, all]))).toEqual(PER_100)
     // Nothing says of how much it is, unless the maker is known to mean 100 g.
     const bare = page(`<h1>Ser</h1>${table(['', 'Wartość'], ([, all]) => [all])}`)
     expect(readMakerPage(bare)[0]!.per100).toBeNull()
@@ -63,6 +65,17 @@ describe('the page of a product of a maker', () => {
     expect(valuesOf(`<div>Wartość odżywcza w 100 g</div>${ROWS.map(([name, all]) => `<div><span>${name}</span><span>${all}</span></div>`).join('')}`)).toEqual(PER_100)
     // Fewer than its sugars: a slip somewhere.
     expect(valuesOf(table(['', 'w 100 g'], ([name, all]) => [name === 'Węglowodany' ? '0 g' : name === 'w tym cukry' ? '5 g' : all]))).toBeNull()
+  })
+
+  it('has no values where they are of the pudding and the list is of its powder', () => {
+    const rows = (carbs: string, kcal: string) => `<table><tr><th></th><th>w 100 g</th></tr><tr><td>Wartość energetyczna</td><td>${kcal}</td></tr><tr><td>Tłuszcz</td><td>1,7 g</td></tr><tr><td>Węglowodany</td><td>${carbs}</td></tr><tr><td>Białko</td><td>3 g</td></tr></table>`
+    const of = (list: string, carbs = '16 g', kcal = '92 kcal') => readMakerPage(page(`<h1>Budyń</h1><h3>Skład</h3><p>${list}</p>${rows(carbs, kcal)}`))[0]!
+    expect(of('skrobia ziemniaczana, skrobia kukurydziana, aromat, barwnik: kurkumina')).toMatchObject({ ingredients: 'skrobia ziemniaczana, skrobia kukurydziana, aromat, barwnik: kurkumina', per100: null })
+    expect(of('suszone warzywa (cebula, czosnek), skrobia, sól').per100).toBeNull()
+    // Ready to eat, and dry as the list says.
+    expect(of('mleko, cukier, skrobia kukurydziana, aromat').per100).toMatchObject({ kcal: 92 })
+    expect(of('mąka pszenna, woda, ziemniaki, sól').per100).toMatchObject({ kcal: 92 })
+    expect(of('skrobia ziemniaczana, aromat, barwnik: kurkumina', '86 g', '372 kcal').per100).toMatchObject({ carbsG: 86 })
   })
 
   it('of several products says nothing of any, unless it is known where each begins', () => {

@@ -191,6 +191,19 @@ const PORTION = /porcj|sztuk|baton|kostk|saszet|szklank|opakowan|(?<!\p{L})(?:rw
 /** Of what comes out of the packet, not of what is in it. */
 const PREPARED = /po (?:przyrz[aą]dz|przygotow|ugotow|rozpuszcz|zaparz)|przyrz[aą]dzon|przygotowan(?:ego|ej) (?:produkt|nap|zup|dani|galaret|budyn)|gotowego (?:do spoż|nap|dani|produkt)/iu
 const ENERGY = /energ|kcal|kalor/iu
+/** Next to those of the dish, a column of what is in the packet. */
+const OF_POWDER = /100 ?g (?:such\p{L}* |produktu w )?(?:proszk|mieszank|produktu suchego)/iu
+
+/** The first and so the greatest thing in it is dry, and nothing says water was added. */
+const IS_DRY = /^(?:cukier|skrobi\p{L}*|mąka|żelatyna|maltodekstryna|glukoza|suszon\p{L}*|(?:\p{L}+ ){1,2}w proszku)(?!\p{L})/iu
+const WATER = /(?<!\p{L})wod[aąyę](?!\p{L})/iu
+/** What a dry thing is made of besides water, in 100 g: from 50 g for powders that fizz or sour, 12 to 31 g for what the same makers cooked of theirs. */
+const LEAST_DRY_G = 40
+
+/** Numbers of the pudding next to the list of its powder, where the page does not say so. */
+function isOfTheDish(list: string, { proteinG, fatG, carbsG, fiberG, saltG }: ShopValues): boolean {
+  return IS_DRY.test(list) && !WATER.test(list) && proteinG + fatG + carbsG + (fiberG ?? 0) + (saltG ?? 0) < LEAST_DRY_G
+}
 
 /** The rows of a table with their names and only the column of 100 g. null where nothing says which one that is. */
 function columnOf100(table: Element, isPer100: boolean): string | null {
@@ -198,7 +211,8 @@ function columnOf100(table: Element, isPer100: boolean): string | null {
   const isPer = (cell: string[]) => PER_100.test(cell.join(' '))
   const head = rows.find((cells) => cells.length > 1 && cells.some((cell, at) => at > 0 && isPer(cell)))
   if (!head && !(isPer100 && rows.every(({ length }) => length <= 2))) return null
-  const at = head?.findIndex((cell, index) => index > 0 && isPer(cell)) ?? 1
+  const powder = head?.findIndex((cell) => OF_POWDER.test(cell.join(' '))) ?? -1
+  const at = powder > 0 ? powder : (head?.findIndex((cell, index) => index > 0 && isPer(cell)) ?? 1)
   if (head && PREPARED.test(head[at]!.join(' '))) return null
   return rows
     .filter((cells) => cells !== head || /\d ?kcal/i.test(cells[at]!.join(' ')))
@@ -311,14 +325,15 @@ function productOn(html: string, name: string, brand: string | null, hint: Hint)
   }))
   const [listed, table] = [pieceOf(html, hint.ingredients), pieceOf(html, hint.values)]
   const ingredients = listed ? theOne([listAt(inOnePlace(listed.children))]) : ingredientsOn(page, byId)
-  const per100 = valuesOn(table ?? page, hint.per100 === true)
+  const values = valuesOn(table ?? page, hint.per100 === true)
   const said = hint.size?.exec(html)?.[1]
   const size = said === undefined ? packed(name) : packed(said)
   const text = textIn(page)
   const barcodes = hint.barcode ? barcodesOf([hint.barcode.exec(html)?.[1] ?? '']) : barcodesOn(text, html)
   // The one list may be of the flavour that is not in the one table.
-  const isOfSeveral = ingredients === 'several' || per100 === 'several'
-  return { name, brand, ...(size.amount === null ? packed(SIZE_SAID.exec(text)?.[1]) : size), barcodes, ingredients: isOfSeveral ? null : ingredients, per100: isOfSeveral ? null : per100 }
+  const isOfSeveral = ingredients === 'several' || values === 'several'
+  const per100 = isOfSeveral || (ingredients && values && isOfTheDish(ingredients, values)) ? null : values
+  return { name, brand, ...(size.amount === null ? packed(SIZE_SAID.exec(text)?.[1]) : size), barcodes, ingredients: isOfSeveral ? null : ingredients, per100 }
 }
 
 /** The products a page tells of, mostly one. None where it does not say which. */
