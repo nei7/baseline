@@ -138,6 +138,16 @@ function removeEntry(index: number) {
   })
 }
 
+// ---- how an exercise is done ------------------------------------------------------------------
+
+const previewing = ref(false)
+const previewed = ref<Exercise | null>(null)
+
+function preview(exercise: Exercise) {
+  previewed.value = exercise
+  previewing.value = true
+}
+
 // ---- finishing --------------------------------------------------------------------------------
 
 const confirmingFinish = ref(false)
@@ -292,6 +302,7 @@ const recordText = (record: WorkoutRecord) =>
           @done="onSetDone"
           @swap="pickSwap(index)"
           @remove="removeEntry(index)"
+          @preview="preview"
         />
 
         <UCard v-if="workout.exercises.length === 0">
@@ -348,6 +359,12 @@ const recordText = (record: WorkoutRecord) =>
       <ExercisePicker
         v-model:open="picking"
         @select="onPicked"
+      />
+
+      <ExercisePreview
+        v-if="previewed"
+        v-model:open="previewing"
+        :exercise="previewed"
       />
 
       <UModal

@@ -22,6 +22,8 @@ const emit = defineEmits<{
   done: [entry: WorkoutExercise]
   remove: []
   swap: []
+  /** How is it done? The answer is shown over the workout. */
+  preview: [exercise: Exercise]
 }>()
 
 const { t, d } = useI18n()
@@ -184,6 +186,16 @@ const menu = computed<DropdownMenuItem[][]>(() => [
         >
           {{ entry.note }}
         </p>
+        <UButton
+          v-if="exercise"
+          :label="t('training.workout.preview')"
+          :aria-label="t('training.workout.previewOf', { name })"
+          icon="i-lucide-circle-help"
+          color="neutral"
+          variant="outline"
+          class="mt-2"
+          @click="emit('preview', exercise)"
+        />
       </div>
       <UDropdownMenu :items="menu">
         <UButton
