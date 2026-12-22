@@ -329,6 +329,35 @@ describe('steps and the pulse', () => {
 
     for (const path of [`/api/v1/steps?from=${DAY}&to=${DAY}`, `/api/v1/heart/${DAY}`, `/api/v1/workouts/${workout}/heart`]) expect((await as(null).get(path)).status).toBe(401)
   })
+
+  it('make a load only from the nights and the profile of the same person', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const heart = { tracker: EDGE, days: [{ date: DAY, beats: from(150, 288), stillBeats: from(150, 288), hrv: from(50, 288) }] }
+    const nights = [-2, -1, 0].map((by) => nightOn(addDays(DAY, by)))
+    const loadOf = async (who: Person) => {
+      const { items, basis } = (await (await as(who).get(`/api/v1/load?from=${DAY}&to=${DAY}`)).json()) as { items: { load: number | null }[], basis: { highest: number } | null }
+      return { loads: items.map(({ load }) => load), highest: basis?.highest ?? null }
+    }
+    await as(a).put('/api/v1/me/profile', { ...validProfile, maxHeartRate: 190 })
+    await sendNights(a, nights)
+    await as(a).put('/api/v1/heart', heart)
+    const ofA = await loadOf(a)
+    expect(ofA).toEqual({ loads: [expect.any(Number)], highest: 190 })
+    expect(await loadOf(b)).toEqual({ loads: [], highest: null })
+
+    // The same pulse on the wrist of B has no number: what is known of A says nothing of B.
+    await as(b).put('/api/v1/heart', heart)
+    expect(await loadOf(b)).toEqual({ loads: [null], highest: null })
+    await as(b).put('/api/v1/me/profile', { ...validProfile, maxHeartRate: 160 })
+    await sendNights(b, nights)
+    const ofB = await loadOf(b)
+    expect(ofB).toEqual({ loads: [expect.any(Number)], highest: 160 })
+    expect(ofB.loads).not.toEqual(ofA.loads)
+    expect(await loadOf(a)).toEqual(ofA)
+
+    expect((await as(null).get(`/api/v1/load?from=${DAY}&to=${DAY}`)).status).toBe(401)
+  })
 })
 
 describe('the journal', () => {

@@ -1,6 +1,8 @@
 /** Steps and the pulse as devices send them, and as they are read back: one number for each piece of a day. */
 import { z } from 'zod'
+import { HIGHEST_FROM, LOAD_MISSING, WHOLE_DAY_MIN } from '../domain/load'
 import { CALM_HRV_RANGE, HOURS, MOST_STEPS_AN_HOUR, PIECES, PIECE_MIN, PULSE_RANGE, WORKOUT_PIECE_SEC } from '../domain/signals'
+import { SexSchema } from './account'
 import { InstantSchema, LocalDateSchema, orNull } from './common'
 import { TrackerIdSchema, TrackerInputSchema } from './nights'
 
@@ -80,6 +82,50 @@ export const HeartDaySchema = z
   .meta({ id: 'HeartDay' })
 export type HeartDay = z.infer<typeof HeartDaySchema>
 
+// ---- the load ---------------------------------------------------------------------------------
+
+export const ZoneMinutesSchema = z
+  .object({
+    light: z.number().describe('Minutes at 30 to 39 per cent of the way from the resting pulse to the highest one'),
+    moderate: z.number().describe('At 40 to 59 per cent'),
+    vigorous: z.number().describe('At 60 to 89 per cent'),
+    nearMax: z.number().describe('From 90 per cent')
+  })
+  .meta({ id: 'ZoneMinutes' })
+
+export const LoadDaySchema = z
+  .object({
+    date: LocalDateSchema,
+    load: z.number().nullable().describe('It grows with time and with how near the pulse was to the highest one, has no unit and no upper end. null: what it is worked out from was not known on that day'),
+    zoneMin: orNull(ZoneMinutesSchema).describe('null when the load is'),
+    measuredMin: z.number().describe('Minutes with a pulse outside the night'),
+    whole: z.boolean().describe(`Whether that is at least ${WHOLE_DAY_MIN / 60} hours. A day measured for less has its number as it is, never scaled up, and is no part of what is usual`)
+  })
+  .meta({ id: 'LoadDay' })
+export type LoadDay = z.infer<typeof LoadDaySchema>
+
+export const LoadBasisSchema = z
+  .object({
+    resting: z.number().describe('The resting pulse: the median of the nights of the last four weeks'),
+    highest: z.number().int(),
+    highestFrom: z.enum(HIGHEST_FROM).describe('own: the person gave it in their profile. age: worked out from their age'),
+    sex: SexSchema.nullable().describe('null: not known, and a minute weighs what it does for men')
+  })
+  .meta({ id: 'LoadBasis' })
+
+export const LoadRangeSchema = z.object({ low: z.number(), high: z.number() }).meta({ id: 'LoadRange' })
+
+export const LoadReportSchema = z
+  .object({
+    items: z.array(LoadDaySchema).describe('The days with a pulse, in order of day'),
+    basis: orNull(LoadBasisSchema).describe('From which resting and highest pulse the last of the days asked for is worked out. An earlier day is worked out from its own. null: something is missing'),
+    missing: z.array(z.enum(LOAD_MISSING)).describe('What that is. resting: three nights with a pulse in the last four weeks. highest: a date of birth or the highest pulse of the person, in their profile'),
+    usual: orNull(LoadRangeSchema).describe('Between which values the load of this person mostly was on the whole days of the four weeks before the last day, by the trackers that measured most of that day. null: not known yet'),
+    usualDays: z.number().int().describe('From how many days that is known')
+  })
+  .meta({ id: 'LoadReport' })
+export type LoadReport = z.infer<typeof LoadReportSchema>
+
 // ---- the pulse of a workout -------------------------------------------------------------------
 
 const MAX_WORKOUT_PIECES = (24 * 3600) / WORKOUT_PIECE_SEC
@@ -100,7 +146,9 @@ export const WorkoutHeartSchema = z
     everySec: z.number().int(),
     average: z.number().int().nullable(),
     highest: z.number().int().nullable(),
-    trackers: z.array(TrackerIdSchema).describe('Whose values these are, the main one first')
+    trackers: z.array(TrackerIdSchema).describe('Whose values these are, the main one first'),
+    load: z.number().nullable().describe('The load of the workout, from these values. null: there are none, or what it is worked out from is not known'),
+    zoneMin: orNull(ZoneMinutesSchema).describe('null when the load is')
   })
   .meta({ id: 'WorkoutHeart' })
 export type WorkoutHeart = z.infer<typeof WorkoutHeartSchema>

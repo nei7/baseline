@@ -27,7 +27,8 @@ import {
   filledIn,
   heartSummary,
   mergedSteps,
-  usualCalm
+  usualCalm,
+  workoutEffort
 } from '@baseline/shared'
 import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
@@ -36,13 +37,14 @@ import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { countedNights, itsLeader, leaders, mainFirst } from '../nights/counted'
 import { heardOf, oneAtATime } from '../nights/trackers'
+import { knownFor } from './basis'
 import { clockOf } from './clock'
 
 const measured = (values: Measured): boolean => values.some((value) => value !== null)
 const same = (a: Measured, b: Measured): boolean => a.length === b.length && a.every((value, index) => value === b[index])
 
 /** Rows in order of day, one group for each. */
-function byDay<Row extends { localDate: LocalDate }>(rows: readonly Row[]): Map<LocalDate, Row[]> {
+export function byDay<Row extends { localDate: LocalDate }>(rows: readonly Row[]): Map<LocalDate, Row[]> {
   const days = new Map<LocalDate, Row[]>()
   for (const row of rows) days.set(row.localDate, [...(days.get(row.localDate) ?? []), row])
   return days
@@ -201,7 +203,7 @@ export async function getHeart(userId: string, date: LocalDate): Promise<HeartDa
 }
 
 /** The line that measured most of a day. The screen shows one usual range, and it is of this one. */
-function mostOf(lines: readonly (string | null)[]): string {
+export function mostOf(lines: readonly (string | null)[]): string {
   const counts = new Map<string, number>()
   for (const line of lines) if (line !== null) counts.set(line, (counts.get(line) ?? 0) + 1)
   return [...counts].sort(([, a], [, b]) => b - a)[0]![0]
@@ -218,9 +220,17 @@ function countedFrom(start: number, { startedAt, beats }: { startedAt: Date, bea
   return later >= 0 ? [...Array<null>(Math.min(later, LONGEST)).fill(null), ...beats].slice(0, LONGEST) : beats.slice(-later)
 }
 
+/** The pulse of a workout from its beginning to its end, each piece from the first tracker that has it. */
+export function throughWorkout({ startedAt, finishedAt }: { startedAt: Date, finishedAt: Date | null }, rows: readonly { tracker: string, startedAt: Date, beats: Measured }[]) {
+  const sources = rows.map((row) => ({ tracker: row.tracker, beats: countedFrom(startedAt.getTime(), row) }))
+  const longest = Math.max(0, ...sources.map(({ beats }) => beats.length))
+  const length = finishedAt ? Math.min(longest, Math.ceil((finishedAt.getTime() - startedAt.getTime()) / PIECE_MS)) : longest
+  return { sources, counted: countedHeart(sources, length) }
+}
+
 async function ownWorkout(tx: Tx, userId: string, id: string) {
   const [workout] = await tx
-    .select({ startedAt: workouts.startedAt, finishedAt: workouts.finishedAt })
+    .select({ localDate: workouts.localDate, startedAt: workouts.startedAt, finishedAt: workouts.finishedAt })
     .from(workouts)
     .where(and(eq(workouts.id, id), eq(workouts.userId, userId), isNull(workouts.deletedAt)))
   if (!workout) throw new ApiError(404, 'not_found', 'No workout with this id.')
@@ -228,7 +238,7 @@ async function ownWorkout(tx: Tx, userId: string, id: string) {
 }
 
 export async function getWorkoutHeart(userId: string, id: string, tx: Tx = db): Promise<WorkoutHeart> {
-  const { startedAt, finishedAt } = await ownWorkout(tx, userId, id)
+  const workout = await ownWorkout(tx, userId, id)
   const rows = await tx
     .select({ tracker: workoutHearts.trackerId, startedAt: workoutHearts.startedAt, beats: workoutHearts.beats })
     .from(workoutHearts)
@@ -236,17 +246,19 @@ export async function getWorkoutHeart(userId: string, id: string, tx: Tx = db): 
     .innerJoin(leaders, itsLeader)
     .where(and(eq(workoutHearts.userId, userId), eq(workoutHearts.workoutId, id)))
     .orderBy(...mainFirst('heart'))
-  const sources = rows.map((row) => ({ tracker: row.tracker, beats: countedFrom(startedAt.getTime(), row) }))
-  const longest = Math.max(0, ...sources.map(({ beats }) => beats.length))
-  const length = finishedAt ? Math.min(longest, Math.ceil((finishedAt.getTime() - startedAt.getTime()) / PIECE_MS)) : longest
-  const counted = countedHeart(sources, length)
+  const { sources, counted } = throughWorkout(workout, rows)
   const summary = heartSummary(counted.beats)
+  // By the resting and the highest pulse of the day the workout belongs to.
+  const basis = summary ? (await knownFor(tx, userId, workout.localDate, workout.localDate)).on(workout.localDate).basis : null
+  const effort = basis && workoutEffort(counted.beats, basis)
   return {
     beats: summary ? counted.beats : [],
     everySec: WORKOUT_PIECE_SEC,
     average: summary?.average ?? null,
     highest: summary?.highest ?? null,
-    trackers: sources.map(({ tracker }) => tracker).filter((tracker) => counted.trackers.includes(tracker))
+    trackers: sources.map(({ tracker }) => tracker).filter((tracker) => counted.trackers.includes(tracker)),
+    load: effort?.load ?? null,
+    zoneMin: effort?.zoneMin ?? null
   }
 }
 

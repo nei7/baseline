@@ -1,5 +1,5 @@
 /** Routes of steps and the pulse. No logic here. Only a session opens them: the key of a tracker sends nights and nothing else. */
-import { HeartDaySchema, HeartInputSchema, IdSchema, LocalDateSchema, SignalsSavedSchema, StepListSchema, StepsInputSchema, WorkoutHeartInputSchema, WorkoutHeartSchema } from '@baseline/shared'
+import { HeartDaySchema, HeartInputSchema, IdSchema, LoadReportSchema, LocalDateSchema, MAX_SIGNAL_DAYS, SignalsSavedSchema, StepListSchema, StepsInputSchema, WorkoutHeartInputSchema, WorkoutHeartSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { requireUser } from '../auth/middleware'
 import { json, jsonBody, problem, sessionProblems, sessionSecurity } from '../http/contract'
@@ -50,6 +50,17 @@ export const getHeartRoute = createRoute({
   responses: { 200: json(HeartDaySchema, 'The day'), ...sessionProblems }
 })
 
+export const listLoadRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/load',
+  operationId: 'listLoad',
+  summary: 'The load of every day between two that has a pulse, and what is usual for the person',
+  description: `Worked out from the pulse alone, when it is asked for. It is no score and has no target. At most ${MAX_SIGNAL_DAYS} days at a time.`,
+  request: { query: z.object({ from: LocalDateSchema, to: LocalDateSchema }) },
+  responses: { 200: json(LoadReportSchema, 'The days with a pulse'), ...sessionProblems }
+})
+
 const workoutParams = z.object({ id: IdSchema })
 
 export const getWorkoutHeartRoute = createRoute({
@@ -57,7 +68,7 @@ export const getWorkoutHeartRoute = createRoute({
   method: 'get',
   path: '/api/v1/workouts/{id}/heart',
   operationId: 'getWorkoutHeart',
-  summary: 'The pulse through a workout, from its beginning to its end',
+  summary: 'The pulse through a workout, from its beginning to its end, and its load',
   request: { params: workoutParams },
   responses: { 200: json(WorkoutHeartSchema, 'The pulse, empty when nothing measured it'), 404: problem('No such workout'), ...sessionProblems }
 })

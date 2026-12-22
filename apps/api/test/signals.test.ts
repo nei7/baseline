@@ -201,14 +201,14 @@ describe('the pulse of a workout', () => {
   it('is counted from its beginning to its end', async () => {
     const person = await createPerson()
     const id = await trained(person)
-    const empty = { beats: [], everySec: 5, average: null, highest: null, trackers: [] }
+    const empty = { beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null }
     expect(await read(as(person).get(`/api/v1/workouts/${id}/heart`))).toEqual(empty)
     expect(await send(person, id, STRAP, START, [null, null])).toEqual(empty)
 
     // It came in two parts, and the second was the earlier one. What was after the workout is left out.
     await send(person, id, STRAP, at(15), [110, 120, 130, null, 150, 160, 170])
     const whole = await send(person, id, STRAP, at(-5), [80, 90, 100, null])
-    expect(whole).toEqual({ beats: [90, 100, null, 110, 120, 130, null, 150], everySec: 5, average: 117, highest: 150, trackers: [STRAP.id] })
+    expect(whole).toEqual({ beats: [90, 100, null, 110, 120, 130, null, 150], everySec: 5, average: 117, highest: 150, trackers: [STRAP.id], load: null, zoneMin: null })
     expect(await send(person, id, STRAP, at(-5), [80, 90, 100, null])).toEqual(whole)
 
     // Another tracker fills in, whenever it began.
