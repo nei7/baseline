@@ -433,6 +433,12 @@ void main() {
       await settle(tester);
       expect(store.saidByServer(store.nightOf(today)!), isFalse);
       expect(tester.widget<NightChart>(find.byType(NightChart)).stages, timeline);
+      // Such a night is not asked about, even with a connection: a server that does not have it yet
+      // would say what a server from before says about every night.
+      phone.server.online = true;
+      await begin(tester, () async => expect(await store.loadDetail(today), isTrue));
+      await settle(tester);
+      expect(server.looked, [today]);
       await close(tester, phone);
     });
   });

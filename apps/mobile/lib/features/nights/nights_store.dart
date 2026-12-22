@@ -105,6 +105,10 @@ class NightsStore extends PersonalStore {
   /// before it could answer, or one that cannot be reached, leaves the night as the list has it.
   Future<bool> loadDetail(LocalDate date) async {
     if (_withoutDetails) return false;
+    // A night this phone shows in place of the server's is not asked about. The server may not have
+    // it yet, and its "no night on this day" cannot be told from the answer of a server from before.
+    final shown = nightOf(date);
+    if (shown == null || !saidByServer(shown)) return detailOf(date) != null;
     try {
       final detail = await api.getNight(date: date);
       if (isGone) return false;
