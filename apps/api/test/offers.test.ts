@@ -264,7 +264,7 @@ describe('a page of a leaflet', () => {
     expect(image).toMatchObject({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: PAGE } })
     expect(words).toEqual(text(`Today is ${DAY}. List the offers on this page.`))
     for (const secret of [person.id, person.email, person.name]) expect(JSON.stringify(requests[0])).not.toContain(secret)
-    expect(await spent(person)).toEqual([{ feature: 'leaflet', costMicroUsd: 2600 }])
+    expect(await spent(person)).toEqual([{ feature: 'leaflet', costMicroUsd: 1300 }])
   })
 
   it('does not need the assistant, which reads the person\'s own data', async () => {

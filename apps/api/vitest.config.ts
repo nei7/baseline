@@ -30,7 +30,12 @@ export default defineConfig({
       ANTHROPIC_API_KEY: '',
       AI_MODEL_CHAT: '',
       AI_MODEL_SUMMARY: '',
+      AI_MODEL_LEAFLET: '',
+      AI_MODEL_LEAFLETS_AUTO: '',
+      AI_MODEL_LEAFLETS_MATCH: '',
+      AI_MODEL_RECIPES: '',
       AI_MONTHLY_BUDGET_USD: '',
+      AI_MONTHLY_BUDGET_LEAFLETS_USD: '',
       // Nor the real Open Food Facts.
       OPENFOODFACTS_CONTACT: '',
       PUSH_PUBLIC_KEY: '',

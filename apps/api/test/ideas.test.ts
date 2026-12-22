@@ -77,7 +77,7 @@ describe('recipes out of picked products', () => {
     })
     expect(idea!.portion.kcal).toBeCloseTo((noodles!.kcal * 200 + pepper!.kcal * 300 + oil!.kcal * 20) / 100 / 2, -1)
     expect(await (await as(person).get('/api/v1/recipes')).json()).toEqual({ items: [] })
-    expect(await spent(person)).toEqual([{ feature: 'recipes', costMicroUsd: 2600 }])
+    expect(await spent(person)).toEqual([{ feature: 'recipes', costMicroUsd: 1300 }])
   })
 
   it('are asked for with names and numbers, and nothing about the person', async () => {

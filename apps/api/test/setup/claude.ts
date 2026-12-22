@@ -28,6 +28,29 @@ export const text = (words: string): Block => ({ type: 'text', text: words })
 export const thinking = (signature: string): Block => ({ type: 'thinking', thinking: '', signature })
 export const call = (id: string, name: string, input: unknown = {}): Block => ({ type: 'tool_use', id, name, input })
 
+/** The words of JSON Schema the API takes where it holds the model to a schema. */
+const SCHEMA_WORDS = new Set(['type', 'properties', 'required', 'additionalProperties', 'items', 'enum', 'const', 'anyOf', 'allOf', 'description', '$ref', '$defs'])
+
+/**
+ * The keys of a schema that are none of them. Sonnet 5.6 and Opus 5.6 answer 400 to one, such as
+ * `nullable` of OpenAPI or the `id` of a named Zod schema.
+ */
+export function strangeWords(schema: unknown, named = false): string[] {
+  if (Array.isArray(schema)) return schema.flatMap((part) => strangeWords(part))
+  if (typeof schema !== 'object' || schema === null) return []
+  return Object.entries(schema).flatMap(([key, value]) => {
+    // Under `properties` and `$defs` the keys are names, and a list of values is not a schema.
+    const inside = key === 'enum' || key === 'const' || key === 'required' ? [] : strangeWords(value, !named && (key === 'properties' || key === '$defs'))
+    return named || SCHEMA_WORDS.has(key) ? inside : [key, ...inside]
+  })
+}
+
+/** What the request holds the model to: the format of the answer and the inputs of the strict tools. */
+function strangeIn(request: SentRequest): string[] {
+  const format = (request.output_config as { format?: { schema?: unknown } } | undefined)?.format
+  return [...strangeWords(format?.schema), ...(request.tools ?? []).filter((tool) => tool.strict).flatMap((tool) => strangeWords(tool.input_schema))]
+}
+
 let count = 0
 
 function messageOf(request: SentRequest, reply: Reply) {
@@ -73,6 +96,8 @@ function eventsOf(message: ReturnType<typeof messageOf>): { type: string, [key: 
 /** The response of the API to a request, for one step of a script. */
 export function respond(request: SentRequest, reply: Reply, pause: () => Promise<void> = async () => {}): Response {
   if (reply.status) return Response.json({ type: 'error', error: { type: 'api_error', message: 'stand-in' } }, { status: reply.status, headers: { 'x-should-retry': 'false' } })
+  const strange = strangeIn(request)
+  if (strange.length > 0) return Response.json({ type: 'error', error: { type: 'invalid_request_error', message: `stand-in: not words of JSON Schema: ${strange.join(', ')}` } }, { status: 400 })
   const message = messageOf(request, reply)
   if (!request.stream) return Response.json(message)
   const events = eventsOf(message)

@@ -10,12 +10,19 @@ interface Price {
   cacheWrite: number
 }
 
-/** Price list of the Claude API, read on 2026-12-17. A model that is not here costs as the dearest one. */
+/**
+ * Price list of the Claude API, read on 2026-12-23. A model that is not here costs as the dearest
+ * one. The models a declined request may be handed to have to be here too: Sonnet 5.6 hands it to
+ * Sonnet 5.5 or Sonnet 5.
+ */
 const PRICES: Record<string, Price> = {
   'claude-fable-5-2': { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+  'claude-opus-5-6': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  'claude-sonnet-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 }
 }
 const DEAREST: Price = { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 }

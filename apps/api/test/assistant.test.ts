@@ -11,7 +11,7 @@ import { TOOL_DEFINITIONS, runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
 import { assistantConversations, assistantMessages, assistantUsage } from '../src/db/schema'
 import { type Person, as, createPerson } from './helpers'
-import { type Block, type Reply, type SentRequest, call, respond, text, thinking } from './setup/claude'
+import { type Block, type Reply, type SentRequest, call, respond, strangeWords, text, thinking } from './setup/claude'
 
 const DAY = '2026-06-10'
 const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true }
@@ -92,7 +92,7 @@ describe('a conversation', () => {
     expect(two!.messages.slice(0, 1)).toEqual(one!.messages)
     expect(two!.messages[1]).toEqual({ role: 'assistant', content: [thinking('sig-1'), text('Dzień dobry. W czym pomóc?')] })
     expect(JSON.stringify({ ...two, messages: null })).toBe(JSON.stringify({ ...one, messages: null }))
-    expect(one).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' }, fallbacks: 'default', cache_control: { type: 'ephemeral' } })
+    expect(one).toMatchObject({ model: 'claude-sonnet-5-6', output_config: { effort: 'medium' }, fallbacks: 'default', cache_control: { type: 'ephemeral' } })
     // The day travels with the question and never with the instructions.
     expect(blocks(one, 0)[0]!.text).toContain('Today is Wednesday, 2026-06-10.')
     expect(blocks(two, 2)[0]!.text).toContain('Today is Thursday, 2026-06-11.')
@@ -173,6 +173,19 @@ describe('a conversation', () => {
     expect(requests[1]!.messages).toHaveLength(1)
     expect(JSON.stringify(requests[1]!.messages)).not.toContain('nie odpowie')
     expect((await view(person, conversation)).messages).toHaveLength(4)
+  })
+
+  it('does not take for an answer what stopped where the input of a tool did not fit its schema', async () => {
+    const person = await personWith()
+    const conversation = newId()
+    // A billed answer of the API: the call in it must not run, and its words are not a finished answer.
+    script = [{ content: [text('Sprawdzam'), call('toolu_cut', 'get_habits')], stop: 'schema_enforcement_failed' }, { content: [text('Słucham.')] }]
+    expect((await askAs(person, conversation, 'Jak moje nawyki?')).message).toMatchObject({ stopped: 'length', actions: [] })
+    expect(requests).toHaveLength(1)
+    await askAs(person, conversation, 'Jeszcze raz')
+    expect(JSON.stringify(requests[1]!.messages)).not.toContain('toolu_cut')
+    const [usage] = await db.select({ count: sql<number>`count(*)::int` }).from(assistantUsage).where(eq(assistantUsage.userId, person.id))
+    expect(usage!.count).toBe(2)
   })
 
   it('cannot be continued once the rules it began under have changed', async () => {
@@ -531,8 +544,8 @@ describe('the budget', () => {
     script = [{ content: [text('Raz.')] }]
     await askAs(person, newId(), 'Raz')
     const [row] = await db.select().from(assistantUsage).where(eq(assistantUsage.userId, person.id))
-    // 100 × 4 + 50 × 20 + 1000 × 0.2 + 200 × 5 millionths of a dollar.
-    expect(row).toMatchObject({ feature: 'chat', model: 'claude-opus-5-5', costMicroUsd: 2600 })
+    // 100 × 2 + 50 × 10 + 1000 × 0.1 + 200 × 2.5 millionths of a dollar.
+    expect(row).toMatchObject({ feature: 'chat', model: 'claude-sonnet-5-6', costMicroUsd: 1300 })
 
     await db.insert(assistantUsage).values({ ...row!, messageId: `big-${person.id}`, costMicroUsd: 10_000_000 })
     expect(await askAs(person, newId(), 'Dwa')).toMatchObject({ status: 429, problem: { code: 'budget_exceeded' } })
@@ -547,6 +560,11 @@ describe('the budget', () => {
     const usage = { ...none, input_tokens: 10, output_tokens: 10, iterations: [{ type: 'message', model: 'claude-opus-5-5', input_tokens: 100, output_tokens: 10, ...none }, { type: 'fallback_message', model: 'claude-opus-5', input_tokens: 100, output_tokens: 20, ...none }] }
     expect(costOf('claude-opus-5', usage as never)).toMatchObject({ inputTokens: 200, outputTokens: 30, costMicroUsd: 100 * 4 + 10 * 20 + 100 * 5 + 20 * 25 })
     expect(costOf('claude-something-new', { ...usage, iterations: null } as never).costMicroUsd).toBe(10 * 10 + 10 * 50)
+    // The model of every call, and the two a declined request of it may be handed to, have prices of their own.
+    const handed = { ...usage, iterations: [{ ...usage.iterations[0]!, model: 'claude-sonnet-5-6' }, { ...usage.iterations[1]!, model: 'claude-sonnet-5' }] }
+    expect(costOf('claude-sonnet-5', handed as never).costMicroUsd).toBe(100 * 2 + 10 * 10 + 100 * 2 + 20 * 10)
+    const read = { ...none, input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1000, iterations: null }
+    expect(['claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5'].map((model) => costOf(model, read as never).costMicroUsd)).toEqual([100, 100, 200])
   })
 })
 
@@ -594,6 +612,17 @@ describe('summaries', () => {
     expect((await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)).status).toBe(503)
     expect((await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)).status).toBe(503)
   })
+
+  it('pay for an answer that was cut short or does not fit, and keep nothing of it', async () => {
+    const person = await personWith()
+    await as(person).put(`/api/v1/planner/items/${newId()}`, { ...taskInput('Cokolwiek'), notes: '', doneDate: DAY, activity: null })
+    const whole = JSON.stringify(words)
+    script = [{ content: [text(whole.slice(0, 40))], stop: 'schema_enforcement_failed' }, { content: [text(whole.slice(0, 40))], stop: 'max_tokens' }, { content: [text('{"headline":1}')] }]
+    for (let asked = 0; asked < 3; asked++) expect((await as(person).put(`/api/v1/assistant/summaries/day/${DAY}`)).status).toBe(503)
+    expect(await (await as(person).get(`/api/v1/assistant/summaries?date=${DAY}`)).json()).toEqual({ day: null, week: null })
+    const paid = await db.select({ feature: assistantUsage.feature, costMicroUsd: assistantUsage.costMicroUsd }).from(assistantUsage).where(eq(assistantUsage.userId, person.id))
+    expect(paid).toEqual(Array.from({ length: 3 }, () => ({ feature: 'summary', costMicroUsd: 1300 })))
+  })
 })
 
 describe('what is sent', () => {
@@ -606,6 +635,12 @@ describe('what is sent', () => {
       for (const value of Object.values(schema)) walk(value)
     }
     for (const tool of TOOL_DEFINITIONS) walk(tool.input_schema)
+  })
+
+  it('uses only words of JSON Schema where the API holds the model to a schema', () => {
+    // The stand-in answers 400 to any other word, as Sonnet 5.6 does, so every test that sends a schema checks it.
+    for (const tool of TOOL_DEFINITIONS.filter((candidate) => candidate.strict)) expect({ tool: tool.name, strange: strangeWords(tool.input_schema) }).toEqual({ tool: tool.name, strange: [] })
+    expect(strangeWords({ type: 'object', properties: { id: { type: 'string', nullable: true, enum: ['id'] } }, id: 'Named', required: ['id'] })).toEqual(['nullable', 'id'])
   })
 
   it('asks for guaranteed inputs only where the schemas are simple enough to compile together', () => {

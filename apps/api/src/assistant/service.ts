@@ -19,6 +19,7 @@ import {
   type LocalDate,
   type STOPPED_REASONS,
   type SummaryKind,
+  type SummaryText,
   SummaryTextSchema,
   type WantedFood,
   addDays,
@@ -131,7 +132,10 @@ const toAction = (row: ActionRow): AssistantAction => ({
 const textsOf = (content: unknown[]): string[] =>
   content.flatMap((block) => (typeof block === 'object' && block !== null && 'type' in block && block.type === 'text' && 'text' in block && typeof block.text === 'string' && block.text.trim() !== '' ? [block.text.trim()] : []))
 
-const STOPS: Record<string, Stopped> = { refusal: 'refusal', max_tokens: 'length', model_context_window_exceeded: 'length', tool_use: 'length' }
+const STOPS: Record<string, Stopped> = { refusal: 'refusal', max_tokens: 'length', model_context_window_exceeded: 'length', tool_use: 'length', schema_enforcement_failed: 'length' }
+
+/** Stops after which what came is not an answer: declined, or cut off where the input of a tool did not fit its schema. */
+const BROKEN_STOPS = new Set<string | null>(['refusal', 'schema_enforcement_failed'])
 
 /** The rows of one question and its answer, as the person sees them. */
 function toMessages(rows: MessageRow[], actions: ActionRow[]): AssistantMessage[] {
@@ -365,9 +369,9 @@ export async function answer(turn: Turn, emit: (event: AssistantEvent) => void):
       const content = sendable(message.content)
       const calls = content.filter((block) => block.type === 'tool_use')
       if (message.stop_reason !== 'tool_use' || calls.length === 0 || round >= MAX_LOOKUPS) {
-        // Only an answer that is whole can be sent back later: not one that was declined, and
-        // not one that ends in a tool call nobody will answer.
-        const whole = message.stop_reason !== 'refusal' && calls.length === 0 && textsOf(content).length > 0
+        // Only an answer that is whole can be sent back later: not one that was declined or cut
+        // off, and not one that ends in a tool call nobody will answer.
+        const whole = !BROKEN_STOPS.has(message.stop_reason) && calls.length === 0 && textsOf(content).length > 0
         await append(turn, [{ kind: 'answer', content: whole ? content : [], stopReason: message.stop_reason, crisis }])
         break
       }
@@ -500,6 +504,15 @@ const periodStart = (kind: SummaryKind, date: LocalDate): LocalDate => (kind ===
 
 const toSummary = (row: typeof assistantSummaries.$inferSelect): AssistantSummary => ({ kind: row.kind as SummaryKind, ...row.text, facts: row.facts, createdAt: row.updatedAt.toISOString() })
 
+/** The words of a summary in an answer that ended by itself; null when they are not what was asked for. */
+function summaryIn(message: BetaMessage): SummaryText | null {
+  try {
+    return SummaryTextSchema.parse(JSON.parse(message.content.map((block) => (block.type === 'text' ? block.text : '')).join('')))
+  } catch {
+    return null
+  }
+}
+
 /** The summaries already written for a day and for its week. */
 export async function getSummaries(userId: string, date: LocalDate): Promise<{ day: AssistantSummary | null, week: AssistantSummary | null }> {
   const rows = await db
@@ -536,9 +549,10 @@ export async function writeSummary(userId: string, kind: SummaryKind, date: Loca
     journal: period.journal.map(({ date: on, kind: entry, body, answers }) => ({ date: on, kind: entry, text: [body, ...Object.values(answers)].filter(Boolean).join('\n').slice(0, 800) }))
   }
 
-  let message
+  // `parse` would throw on an answer that was cut short, before its cost is written down.
+  let message: BetaMessage
   try {
-    message = await claude().beta.messages.parse({
+    message = await claude().beta.messages.create({
       ...FALLBACK,
       betas: [...FALLBACK.betas],
       model: config.assistant.summaryModel,
@@ -551,9 +565,13 @@ export async function writeSummary(userId: string, kind: SummaryKind, date: Loca
     throw modelProblem(error)
   }
   await recordUsage(userId, 'summary', message)
-  if (message.stop_reason === 'refusal' || !message.parsed_output) throw new ApiError(503, 'unavailable', 'The model did not write a summary.')
+  const written = message.stop_reason === 'end_turn' ? summaryIn(message) : null
+  if (!written) {
+    console.warn(`[assistant] the model wrote no summary (${message.stop_reason ?? 'no reason given'})`)
+    throw new ApiError(503, 'unavailable', 'The model did not write a summary.')
+  }
 
-  const { headline, good, noticed, suggestions } = message.parsed_output
+  const { headline, good, noticed, suggestions } = written
   // The instructions ask for a few; the card has room for a few.
   const text = { headline, good: good.slice(0, 3), noticed: noticed.slice(0, 3), suggestions: suggestions.slice(0, 3) }
   const values = { text, facts: period.facts }
