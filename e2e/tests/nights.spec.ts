@@ -304,3 +304,144 @@ test('nights come in from a copy WHOOP made, and go out as a table', async ({ pa
   await removal.getByRole('button', { name: 'Usuń' }).click()
   await expect(card.getByText('WHOOP (z pliku)')).toBeHidden()
 })
+
+// ---- one night from its beginning to its end ----------------------------------------------------
+
+/** A strap the phone reads by itself: it sends the timeline of a night, and the pulse of the day. */
+const STRAP = { id: 'baseline.strap.5AG0000009', name: 'WHOOP 5.0' }
+
+/** The stages of a night as the server takes them: a letter for each half minute. */
+const timeline = (...stretches: [string, number][]) => stretches.map(([stage, minutes]) => stage.repeat(minutes * 2)).join('')
+
+/** An hour on the clock of the person, as the page writes it. */
+const clock = (moment: string | number) => new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }).format(new Date(moment))
+
+test('a night is drawn from its timeline and its pulse, next to the nights before it', async ({ page }) => {
+  const today = await logIn(page)
+  // The strap missed the last two nights, which the watch measured, and had the twenty-one before them.
+  const shown = before(today, 2)
+  const startedAt = `${before(shown, 1)}T22:00:00.000Z`
+  const start = Date.parse(startedAt)
+  const earlier = Array.from({ length: 20 }, (_, index) => nightOf(before(shown, index + 1), { asleepMin: 420 + index * 2, deepMin: 60 + index, remMin: 90, lightMin: 270 + index, restingHr: 51 }))
+  const response = await page.request.put('/api/v1/nights', {
+    data: {
+      tracker: STRAP,
+      nights: [
+        ...earlier,
+        {
+          date: shown,
+          startedAt,
+          endedAt: new Date(start + 480 * 60_000).toISOString(),
+          asleepMin: 447,
+          deepMin: 80,
+          remMin: 90,
+          lightMin: 277,
+          restingHr: 50,
+          // Awake at both ends, six minutes in the middle, and three more that are too short to count.
+          stages: timeline(['a', 10], ['l', 60], ['d', 60], ['l', 50], ['r', 40], ['a', 6], ['l', 87], ['a', 3], ['r', 50], ['l', 80], ['d', 20], ['a', 14])
+        }
+      ]
+    }
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+  // The pulse of that night only: the evening before it began and the morning it ended in.
+  const pulseOn = (date: string, worn: (piece: number) => boolean) => {
+    const pieces = (value: (piece: number) => number) => Array.from({ length: 288 }, (_, piece) => (worn(piece) ? value(piece) : null))
+    const beats = pieces(piece => 50 + (piece % 3) * 2)
+    return { date, beats, stillBeats: beats, hrv: pieces(piece => 60 + (piece % 3) * 4) }
+  }
+  const heart = await page.request.put('/api/v1/heart', { data: { tracker: STRAP, days: [pulseOn(before(shown, 1), piece => piece >= 264), pulseOn(shown, piece => piece < 144)] } })
+  expect(heart.ok(), await heart.text()).toBe(true)
+
+  await page.goto('/mind/sleep')
+  const night = page.locator('section', { has: page.locator('#night-title') })
+  const many = page.getByRole('region', { name: 'Noce na wykresie' })
+  const chart = night.getByRole('img', { name: /^Przebieg nocy/ })
+  const figure = (name: string) => night.locator('dl > div').filter({ has: page.getByText(name, { exact: true }) })
+
+  // The watch sent hours and nothing of what happened between them.
+  await expect(night.getByText(/ · OpenStrap Edge$/)).toBeVisible()
+  await expect(night.getByText('To urządzenie nie przysłało przebiegu tej nocy, więc nie ma tu wykresu faz.')).toBeVisible()
+  await expect(chart).toBeHidden()
+
+  await night.getByRole('button', { name: 'Poprzednia noc' }).click()
+  await night.getByRole('button', { name: 'Poprzednia noc' }).click()
+  await expect(night.getByText(`${clock(start)} – ${clock(start + 480 * 60_000)} · WHOOP 5.0`)).toBeVisible()
+  await expect(chart).toBeVisible()
+  await expect(night.getByText('To urządzenie nie przysłało przebiegu tej nocy')).toBeHidden()
+
+  // What the night was, each next to what is usual for the same person with the same strap.
+  await expect(figure('Zaśnięcie')).toContainText(clock(start))
+  await expect(figure('Pobudka')).toContainText(clock(start + 480 * 60_000))
+  await expect(figure('Sen')).toContainText('7 h 27 min')
+  await expect(figure('Sen')).toContainText('Zwykle 7 h 4 min – 7 h 34 min')
+  await expect(figure('Czuwanie w nocy')).toContainText('33 min')
+  await expect(figure('Czuwanie w nocy')).toContainText('Zwykle 26 min – 56 min')
+  await expect(figure('Udział snu w nocy')).toContainText('93%')
+  await expect(figure('Udział snu w nocy')).toContainText('Zwykle 88–95%')
+  await expect(figure('Wybudzenia od 5 min')).toContainText('1')
+  await expect(figure('Wybudzenia od 5 min')).not.toContainText('Zwykle')
+  await expect(figure('Tętno spoczynkowe')).toContainText('50/min')
+  await expect(figure('Średnie tętno w nocy')).toContainText('52/min')
+
+  // The stages have minutes, a share of the night and a usual range, and no goal.
+  await expect(night.getByText('Fazy snu (szacunek)')).toBeVisible()
+  const deep = night.locator('dl > div').filter({ has: page.getByText('Głęboki', { exact: true }) })
+  await expect(deep).toContainText('1 h 20 min')
+  await expect(deep).toContainText('17%')
+  await expect(deep).toContainText('Zwykle 1 h 2 min – 1 h 17 min')
+  await expect(night.getByText('Wykres pokazuje fazę, która w danych 30 sekundach była najbardziej prawdopodobna.')).toBeVisible()
+
+  // Pointing at the chart says what was measured then, and the tables say all of it.
+  await chart.hover()
+  await expect(night.getByText(/^Tętno: 5[024]\/min$/)).toBeVisible()
+  await expect(night.getByText(/^HRV: 6[048] ms$/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/sleep-night.png', fullPage: true })
+  await night.getByRole('button', { name: 'Pokaż jako tabelę' }).click()
+  await expect(night.getByRole('row', { name: `${clock(start)}–${clock(start + 10 * 60_000)} Czuwanie 10 min`, exact: true })).toBeVisible()
+  await expect(night.getByRole('row', { name: `${clock(start + 70 * 60_000)}–${clock(start + 130 * 60_000)} Głęboki 1 h`, exact: true })).toBeVisible()
+  await expect(night.getByRole('row', { name: `${clock(start)}–${clock(start + 30 * 60_000)} 50–54 60–68`, exact: true })).toBeVisible()
+  await night.getByRole('button', { name: 'Ukryj tabelę' }).click()
+
+  // Many nights: the week up to this one next to the four before it, and a bar for every night of the strap.
+  await expect(many.getByText('Tydzień do tej nocy: średnio 7 h 8 min snu, z 7 nocy. Cztery tygodnie wcześniej: średnio 7 h 25 min, z 14 nocy.')).toBeVisible()
+  await expect(many.getByRole('img', { name: /^Fazy noc po nocy/ })).toBeVisible()
+  await expect(many.getByRole('img', { name: /^Godziny snu/ })).toBeVisible()
+  await expect(many.getByText('Słupki pokazują tylko noce z urządzenia WHOOP 5.0. Każde mierzy trochę inaczej, więc ich nie mieszamy.')).toBeVisible()
+  // Of the three tables the last is that of the hours, and the one before it that of the stages.
+  const tables = many.getByRole('button', { name: 'Pokaż jako tabelę' })
+  await expect(tables).toHaveCount(3)
+  await tables.nth(2).click()
+  await tables.nth(1).click()
+  await expect(many.getByRole('row', { name: / 33 min 1 h 30 min 4 h 37 min 1 h 20 min$/ })).toBeVisible()
+  await expect(many.getByRole('row', { name: new RegExp(` ${clock(start)} ${clock(start + 480 * 60_000)}$`) })).toBeVisible()
+  await many.getByRole('tab', { name: 'Głęboki' }).click()
+  await expect(many.getByRole('img', { name: /^Sen głęboki/ })).toBeVisible()
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.screenshot({ path: 'test-results/screens/sleep-night-dark.png', fullPage: true })
+  await page.emulateMedia({ colorScheme: 'light' })
+
+  await page.getByText('Na ile ufać tym liczbom').click()
+  await expect(page.getByText(/Co do faz snu zgoda była mniejsza albo nie było jej wcale, dlatego fazy nie mają tu żadnego celu\./)).toBeVisible()
+  await expect(page.getByRole('link', { name: /Ohayon M\./ })).toHaveAttribute('href', 'https://doi.org/10.1016/j.sleh.2016.11.006')
+  await expect(page.getByRole('link', { name: /Sletten T\.L\./ })).toHaveAttribute('href', 'https://doi.org/10.1016/j.sleh.2023.07.016')
+  await expect(page.getByRole('link', { name: /Leota J\./ })).toHaveAttribute('href', 'https://doi.org/10.1093/sleep/zsag040')
+
+  // The night before came without a timeline and without the pulse: its numbers stay, the chart does not.
+  await night.getByRole('button', { name: 'Poprzednia noc' }).click()
+  await expect(figure('Sen').locator('dd span').first()).toHaveText('7 h')
+  await expect(night.getByText('To urządzenie nie przysłało przebiegu tej nocy, więc nie ma tu wykresu faz.')).toBeVisible()
+  await expect(chart).toBeHidden()
+  await expect(figure('Wybudzenia od 5 min')).toBeHidden()
+  await expect(figure('Średnie tętno w nocy')).toBeHidden()
+  await expect(night.getByText('Fazy snu (szacunek)')).toBeVisible()
+
+  // signals.spec.ts begins without this strap.
+  await page.goto('/settings')
+  const card = page.getByRole('region', { name: 'Opaski i zegarki' })
+  const removal = page.getByRole('dialog', { name: /^Usunąć/ })
+  await card.getByRole('button', { name: 'Usuń: WHOOP 5.0' }).click()
+  await removal.getByRole('button', { name: 'Usuń' }).click()
+  await expect(removal).toBeHidden()
+  await expect(card.getByText('WHOOP 5.0')).toBeHidden()
+})
