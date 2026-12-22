@@ -4,7 +4,7 @@
  * apart are the same on both sides. A list of ingredients is what people with allergies go by, so
  * whatever could be two things is none.
  *
- * Measured on 2026-12-22 with 5180 products of 47 makers. The names of products whose barcode a page has were looked
+ * Measured on 2026-12-22 with 5186 products of 48 makers. The names of products whose barcode a page has were looked
  * up without it: of 20 in the shops 8 led to the right page, none to another and 12 nowhere; of 528 in Open Food
  * Facts 95, 4 and 429, the four being names there that leave out "Zero Cukru", "bez laktozy", a percentage or the size. Of 37
  * things of the shops that have a list of their own and a page by their name alone, 32 had much the same list, and
