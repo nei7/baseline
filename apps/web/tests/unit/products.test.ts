@@ -299,7 +299,7 @@ describe('the page of a product', () => {
 
 describe('looking for a product', () => {
   const cards = cardsOf(
-    [product('Twaróg chudy', { chain: 'Biedronka', id: 'b1', per100: values(90, 18), amount: 250, unit: 'g', score: score(69) }), product('Kefir', { priceGr: 299, amount: 1000, unit: 'g', per100: values(50, 3.4), score: score(70) }), product('Chleb', { aisle: 'bakery', category: 'baked', score: score(35) })],
+    [product('Twaróg chudy', { chain: 'Biedronka', id: 'b1', per100: values(90, 18), amount: 250, unit: 'g', score: score(69) }), product('Kefir', { priceGr: 299, amount: 1000, unit: 'g', per100: values(50, 3.4), score: score(70) }), product('Chleb', { aisle: 'bakery', category: 'baked', score: score(35), ingredients: 'mąka żytnia, woda, sól' })],
     [offer('Ser gouda', { priceGr: 1200 }), offer('Banany', { chain: 'Dino', category: 'fruits', validFrom: '2026-12-23' })],
     [],
     TODAY
@@ -326,6 +326,7 @@ describe('looking for a product', () => {
     expect(found({ onOffer: true })).toEqual(['Ser gouda', 'Banany'])
     expect(found({ priced: true })).toEqual(['Ser gouda', 'Banany', 'Kefir'])
     expect(found({ rated: true })).toEqual(['Kefir'])
+    expect(found({ withList: true })).toEqual(['Chleb'])
     expect(found({ aisle: 'bakery' })).toEqual(['Chleb'])
     expect(found({ claims: ['high_protein'] })).toEqual(['Kefir', 'Twaróg chudy'])
   })

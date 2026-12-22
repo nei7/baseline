@@ -210,16 +210,15 @@ const listSource = computed(() => {
       :text="card.ingredients"
       :source="listSource"
     />
-    <!-- An apple or an egg has no list to look for. -->
     <section
-      v-else-if="card.factsFrom !== 'table'"
+      v-else
       :aria-label="t('productInside.ingredients')"
     >
       <h2 class="text-lg font-semibold text-highlighted">
         {{ t('productInside.ingredients') }}
       </h2>
       <p class="mt-1 text-sm text-muted">
-        {{ t('productInside.noIngredients') }}
+        {{ t(card.factsFrom === 'table' ? 'productInside.plainFood' : 'productInside.noIngredients') }}
       </p>
     </section>
   </div>

@@ -25,7 +25,8 @@ const chainChips = computed(() => chains.value.map(chain => ({ key: chain, label
 const kindChips = computed(() => [
   { key: 'onOffer', label: t('products.onOffer'), on: filters.onOffer, toggle: () => (filters.onOffer = !filters.onOffer) },
   { key: 'priced', label: t('products.priced'), on: filters.priced, toggle: () => (filters.priced = !filters.priced) },
-  { key: 'rated', label: t('foodScore.filter', { n: BAND_FROM.often }), on: filters.rated, toggle: () => (filters.rated = !filters.rated) }
+  { key: 'rated', label: t('foodScore.filter', { n: BAND_FROM.often }), on: filters.rated, toggle: () => (filters.rated = !filters.rated) },
+  { key: 'withList', label: t('products.withList'), on: filters.withList, toggle: () => (filters.withList = !filters.withList) }
 ])
 const claimChips = computed(() => CLAIMS.map(claim => ({ key: claim, label: t(`claims.${claim}`), on: filters.claims.includes(claim), toggle: () => (filters.claims = toggled(filters.claims, claim)) })))
 

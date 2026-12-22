@@ -439,13 +439,15 @@ export interface ShelfFilters {
   priced: boolean
   /** Only what the authors of the score would have people eat often. */
   rated: boolean
+  /** Only what the ingredients are known of. */
+  withList: boolean
   aisle: Aisle | 'all'
   /** All of them at once. */
   claims: Claim[]
   order: ShelfOrder
 }
 
-export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, rated: false, aisle: 'all', claims: [], order: 'offers' })
+export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, rated: false, withList: false, aisle: 'all', claims: [], order: 'offers' })
 
 export const proteinOfCard = ({ price, facts }: ShelfCard): number | null => (price && facts ? proteinPerZloty(price, facts.per100.proteinG) : null)
 
@@ -458,6 +460,7 @@ export function chosenCards(cards: readonly ShelfCard[], filters: ShelfFilters):
     && (!filters.onOffer || (card.offer !== null && !card.ended))
     && (!filters.priced || card.price !== null)
     && (!filters.rated || (card.score !== null && card.score.value >= BAND_FROM.often))
+    && (!filters.withList || card.ingredients !== null)
     && (filters.aisle === 'all' || card.aisle === filters.aisle)
     && filters.claims.every(claim => card.claims.includes(claim))
 

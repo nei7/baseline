@@ -339,6 +339,12 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await expect(pasta).toBeVisible()
   await page.getByRole('button', { name: 'Ocena od 70' }).click()
 
+  // Most of what is on offer has no list of ingredients: those that have one are a tap away.
+  await pressed(page.getByRole('button', { name: 'Ze składem' }))
+  await expect(cards(page, 'Chleb żytni')).toBeVisible()
+  await expect(cards(page, 'Banan')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ze składem' }).click()
+
   // The person can say what it costs: the shop and the size of the pack are known already.
   await pasta.getByRole('button', { name: 'Wpisz cenę: Makaron pełnoziarnisty świderki 500 g' }).click()
   const dialog = page.getByRole('dialog')
