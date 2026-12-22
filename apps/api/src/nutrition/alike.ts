@@ -6,15 +6,15 @@
  *
  * Tried on 2026-12-22 on 395 products of the shops whose page has both the values and the
  * ingredients, without the products that have just the same values: the energy was off by 6 % in
- * the middle, and by less than 20 % for 79 in 100. By the name alone it was the same 6 %, and 78
+ * the middle, and by less than 20 % for 80 in 100. By the name alone it was the same 6 %, and 78
  * in 100 of 431 products. Counted from the ingredients alone it was off by 21 %, and by less than
  * 20 % for 49 in 100.
  *
  * Their scores are the estimate of a score too, for a product whose ingredients nobody says
  * (food-score.ts). Tried on 679 products, half of them of Biedronka: from those with nearly the
  * same values it was off by 4 points in the middle and by 9 on average, and in the right band for
- * 80 in 100. Without the values, from those called alike, by 4 and by 9, and for 81 in 100 of the
- * 307 products of the shops it was tried on.
+ * 80 in 100. Without the values, from those called alike, by 4 and by 9, and for 83 in 100 of the
+ * 318 products of the shops it was tried on.
  */
 import { type ListedIngredient, nameStems, normaliseText, readIngredients } from '@baseline/shared'
 import { type LabelValues, type Share, roughSharesOf } from './ingredient-shares'

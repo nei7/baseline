@@ -4,7 +4,17 @@
  *
  *   https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
  *
- *   pnpm --filter @baseline/api catalog:products <products.csv.gz>
+ *   pnpm --filter @baseline/api catalog:products <products.csv.gz> [polish-lists.jsonl]
+ *
+ * That export has one list of ingredients for a product, the English one where somebody typed in
+ * several: on 2026-12-22 a Polish one was lost for about 1800 products of this copy. Their other
+ * export has all of them (https://huggingface.co/datasets/openfoodfacts/product-database, 8 GB, of
+ * which DuckDB fetches only the columns it is asked for, about 350 MB). The second file is made of it:
+ *
+ *   COPY (SELECT code, list_filter(ingredients_text, lambda x: x.lang = 'pl')[1].text AS text
+ *         FROM 'https://huggingface.co/datasets/openfoodfacts/product-database/resolve/main/food.parquet'
+ *         WHERE (list_contains(countries_tags, 'en:poland') OR regexp_matches(code, '^0?590[0-9]{10}$')) AND text <> '')
+ *   TO 'polish-lists.jsonl' (FORMAT json);
  *
  * The export is meant for this: their search is not to be asked product by product, and it finds
  * few of the names that stand in leaflets. The data are © Open Food Facts contributors, under the
@@ -21,7 +31,7 @@
  * The result is committed. The server reads it into memory when somebody looks at an offer or at
  * the products of the shops (src/nutrition/product-catalog.ts).
  */
-import { createReadStream, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createGunzip } from 'node:zlib'
@@ -30,15 +40,26 @@ import { toProduct } from '../src/nutrition/open-food-facts'
 import { listIn } from '../src/nutrition/printed-list'
 import { type IngredientListFile, type ProductFile, type ProductRow, pictureNamed } from '../src/nutrition/product-catalog'
 
-const [given] = process.argv.slice(2)
+const [given, givenLists] = process.argv.slice(2)
 if (!given) {
-  console.error('Usage: pnpm --filter @baseline/api catalog:products <products.csv.gz>')
+  console.error('Usage: pnpm --filter @baseline/api catalog:products <products.csv.gz> [polish-lists.jsonl]')
   process.exit(1)
 }
 const path = resolve(process.env.INIT_CWD ?? '.', given)
 
 const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'countries_tags', 'image_url', 'last_modified_datetime', 'ingredients_text', 'energy-kcal_100g', 'energy-kj_100g', 'proteins_100g', 'fat_100g', 'carbohydrates_100g', 'fiber_100g', 'sugars_100g', 'saturated-fat_100g', 'salt_100g'] as const
 type Column = (typeof COLUMNS)[number]
+
+/** What stands in the field for Polish, by barcode. */
+const polishTexts = new Map<string, string>()
+if (givenLists) {
+  for (const line of readFileSync(resolve(process.env.INIT_CWD ?? '.', givenLists), 'utf8').split('\n')) {
+    if (line === '') continue
+    const { code, text } = JSON.parse(line) as { code: string, text: string }
+    const barcode = barcodeOf(code)
+    if (barcode) polishTexts.set(barcode, text)
+  }
+}
 
 const rows = new Map<string, ProductRow>()
 const lists = new Map<string, string>()
@@ -80,7 +101,7 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
     continue
   }
   const quantity = cell('quantity').replace(/\s+/g, ' ').trim()
-  const list = listIn(cell('ingredients_text'), barcode)
+  const list = listIn(polishTexts.get(barcode) ?? '', barcode) ?? listIn(cell('ingredients_text'), barcode)
   if (list) lists.set(barcode, list)
   else lists.delete(barcode)
   rows.set(barcode, [barcode, product.name, product.brand, quantity === '' || quantity.length > 24 ? null : quantity, kcal, proteinG, fatG, carbsG, product.fiberG, product.sugarsG, product.satFatG, product.saltG, picture])

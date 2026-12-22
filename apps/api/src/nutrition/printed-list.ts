@@ -18,10 +18,15 @@ export function isList(text: string): boolean {
 /** With its own barcode in it, a text is everything that stands on the pack, as a machine has read it. */
 const isWholePack = (text: string, barcode: string): boolean => text.replace(/(?<=\d)[^\p{L}\d]+(?=\d)/gu, '').includes(barcode)
 
-/** The list of a product in Open Food Facts. Allergens stand between underscores there. null for one that is not in Polish, or was not read well. */
+/** What comes after the list on a pack. */
+const VALUES = /[\s*]*(?:średnia\s+)?wartość (?:odżywcza|energetyczna).*$/iu
+/** With energy in it, or a share of the day, a text is not a list either, but words from all over the pack. */
+const OF_THE_PACK = /\d\s?k(?:cal|J)\b|referencyjnej wartości/iu
+
+/** The list of a product in Open Food Facts. Allergens stand between underscores there, or in tags. null for one that is not in Polish, or was not read well. */
 export function listIn(text: string, barcode: string): string | null {
-  const list = text.replaceAll('_', '').replaceAll('&quot;', '"').replace(/\s+/g, ' ').trim().slice(0, LONGEST_LIST)
-  return !isWholePack(list, barcode) && isList(list) ? list : null
+  const list = text.replace(/<[^>]*>/g, '').replaceAll('_', '').replaceAll('&quot;', '"').replace(/\s+/g, ' ').replace(VALUES, '').trim().slice(0, LONGEST_LIST)
+  return !isWholePack(list, barcode) && !OF_THE_PACK.test(list) && isList(list) ? list : null
 }
 
 /** It breaks off: in the middle of a sentence, or inside of a bracket. */
