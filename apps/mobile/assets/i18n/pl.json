@@ -98,6 +98,11 @@
     "birthDate": "Data urodzenia",
     "heightCm": "Wzrost",
     "heightUnit": "cm",
+    "maxHeartRate": "Najwyższe tętno",
+    "maxHeartRateUnit": "/min",
+    "maxHeartRateHint": "Z niego i z tętna spoczynkowego liczymy obciążenie. Wpisz je, jeśli znasz je z pomiaru. Bez niego wyliczamy je z wieku: 211 − 0,64 × wiek. U 3320 zdrowych dorosłych to równanie miało błąd standardowy około 11 uderzeń na minutę, więc zmierzona wartość jest lepsza.",
+    "maxHeartRateSource": "Badanie",
+    "maxHeartRateWrong": "Wpisz liczbę całkowitą od {min} do {max}.",
     "saved": "Zapisano profil."
   },
   "today": {
@@ -1681,12 +1686,73 @@
       "note": "Przy gwałtownym ruchu nadgarstek myli się najbardziej, więc traktuj to jako przybliżenie.",
       "source": "Badanie"
     },
+    "load": {
+      "title": "Obciążenie",
+      "lead": "Jedna liczba z samego tętna. Rośnie z czasem i z tym, jak blisko najwyższego było tętno. Nie ma jednostki ani celu i nie jest oceną.",
+      "day": "Tego dnia",
+      "usual": "Zwykle u Ciebie",
+      "usualLater": "Co jest u Ciebie zwykłe, pokażemy, gdy zbierze się {needed} pełnych dni z 4 tygodni. Potrzeba jeszcze {n}.",
+      "failed": "Nie udało się wczytać obciążenia z tego dnia.",
+      "partial": "Niepełny dzień: tętno było mierzone przez {time} poza nocą, a pełny dzień liczymy od {hours} godzin. Niczego nie doliczamy.",
+      "profile": "Otwórz profil",
+      "zones": {
+        "title": "Minuty w strefach wysiłku",
+        "light": "Lekki",
+        "moderate": "Umiarkowany",
+        "vigorous": "Intensywny",
+        "nearMax": "Blisko maksimum",
+        "minutes": "{n} min"
+      },
+      "days": {
+        "title": "Ostatnie {n} dni",
+        "label": "Obciążenie dzień po dniu",
+        "measured": "Zmierzono poza nocą",
+        "partial": "Niepełny dzień: mniej niż {hours} godzin pomiaru poza nocą",
+        "partialTime": "{time}, niepełny dzień",
+        "partialShort": "Niepełny dzień"
+      },
+      "recent": {
+        "both": "Ostatnie 7 dni: średnio {recent} na dzień, z {recentDays} pełnych dni. Trzy tygodnie przed nimi: średnio {before} na dzień, z {beforeDays} pełnych dni.",
+        "alone": "Ostatnie 7 dni: średnio {recent} na dzień, z {recentDays} pełnych dni. Trzy tygodnie przed nimi pokażemy obok, gdy będzie w nich co najmniej {needed} pełnych dni.",
+        "later": "Średnią z ostatnich 7 dni pokażemy, gdy co najmniej {needed} z nich będzie pełnych."
+      },
+      "basis": {
+        "own": "Wysiłek liczymy jako część drogi od Twojego tętna spoczynkowego ({resting}/min) do najwyższego ({highest}/min). Spoczynkowe to środkowa wartość (mediana) z Twoich nocy z ostatnich 4 tygodni. Najwyższe jest z Twojego profilu.",
+        "age": "Wysiłek liczymy jako część drogi od Twojego tętna spoczynkowego ({resting}/min) do najwyższego ({highest}/min). Spoczynkowe to środkowa wartość (mediana) z Twoich nocy z ostatnich 4 tygodni. Najwyższe wyliczamy z wieku, bo w profilu nie ma Twojego własnego.",
+        "sexUnknown": "W profilu nie ma płci, więc każda minuta liczy się tak jak u mężczyzn."
+      },
+      "missing": {
+        "title": "Tej liczby nie da się jeszcze policzyć.",
+        "resting": "Nie znamy Twojego tętna spoczynkowego. Bierzemy je z nocy: potrzeba co najmniej {n} nocy z tętnem z ostatnich 4 tygodni. Wyśle je opaska lub zegarek, w którym śpisz.",
+        "nights": "Zobacz swoje noce",
+        "highest": "Nie znamy Twojego najwyższego tętna. Podaj w profilu datę urodzenia albo własne najwyższe tętno."
+      },
+      "workout": {
+        "title": "Obciążenie treningu",
+        "note": "Liczone z samego tętna, bez serii i ciężarów. W treningu siłowym czujniki na nadgarstku pokazywały tętno średnio o około 7 uderzeń na minutę za niskie, więc taki trening dostaje tutaj niższą liczbę.",
+        "source": "Przegląd 44 badań",
+        "missing": "Pokażemy je, gdy będzie znane Twoje tętno spoczynkowe i najwyższe.",
+        "more": "Zobacz, czego brakuje"
+      },
+      "evidence": {
+        "what": "Ta liczba powstaje z samego tętna. Liczy wszystko, co je podniosło, i nie wie, co to było. Nie jest oceną i nie ma celu.",
+        "strength": "W treningu siłowym czujniki na nadgarstku pokazywały tętno średnio o około 7 uderzeń na minutę za niskie (przegląd 44 badań). Taki trening dostaje więc tutaj niższą liczbę. Serie i ciężary są w samym treningu.",
+        "movement": "W ruchu błąd optycznych czujników tętna, takich jak w opaskach i zegarkach, był średnio o 30% większy niż w spoczynku.",
+        "heat": "Upał i odwodnienie podnoszą tętno bez większego wysiłku, więc liczba wtedy też rośnie.",
+        "burst": "Poza treningiem znamy tylko średnie tętno z każdych 5 minut, więc krótki zryw w nim znika.",
+        "weight": "To, ile waży minuta, pochodzi z pracy Banistera, Mortona i Fitz-Clarke’a z 1992 roku: im bliżej najwyższego tętna, tym więcej, na wzór tego, jak z wysiłkiem rośnie mleczan. Autorzy opisali tak jeden trening. Liczenie tak całego dnia i liczenie dopiero od 40% drogi od tętna spoczynkowego do najwyższego to nasze wybory, których nikt nie zbadał. Dowody dla liczby z całego dnia są słabe.",
+        "zones": "Strefy są z zaleceń American College of Sports Medicine z 2011 roku. To części drogi od tętna spoczynkowego do najwyższego: lekki wysiłek od 30%, umiarkowany od 40%, intensywny od 60%, blisko maksimum od 90%.",
+        "whole": "Dzień jest pełny od 10 godzin pomiaru poza nocą: tyle zaleca sieć INTERLIVE (2025). Zaleca też brać tętno z nocy jako spoczynkowe. Niepełny dzień ma liczbę taką, jaka wyszła, i nie przeliczamy go na pełny.",
+        "usual": "„Zwykle u Ciebie” to zakres, w którym mieściło się około 8 na 10 Twoich pełnych dni z poprzednich 4 tygodni, mierzonych tym samym urządzeniem. Średnie z 7 dni i z 3 tygodni przed nimi też liczymy tylko z pełnych dni. To średnie, a nie sumy, więc dzień bez pomiaru ich nie obniża.",
+        "age": "Najwyższe tętno z wieku liczymy równaniem 211 − 0,64 × wiek. U 3320 zdrowych dorosłych jego błąd standardowy wynosił około 11 uderzeń na minutę, więc zmierzona wartość jest lepsza."
+      }
+    },
     "evidence": {
       "one": "Każda godzina kroków i każde 5 minut tętna pochodzi z jednego urządzenia: głównego, a gdy ono nic nie zmierzyło, z następnego. Godzina kroków z opaski liczy się, gdy była na ręce co najmniej pół godziny.",
       "usual": "„Zwykle w spokoju” to zakres, w którym mieści się około 8 na 10 Twoich chwil bez ruchu z poprzednich 4 tygodni, bez nocy i treningów. HRV mocno różni się między zdrowymi ludźmi, dlatego porównujemy Cię tylko z Tobą.",
       "stress": "Nie pokazujemy wyniku stresu. W badaniu 781 studentów z zegarkami stres z pomiaru u większości nie pokrywał się z tym, co sami zgłaszali. Dlatego obok jest Twoja ocena z check-inu.",
       "laboratory": "W laboratorium u 197 osób nawet tętno poprawione o ruch tylko w ograniczonym stopniu odróżniało stres od wysiłku. To, od kiedy mówimy o pobudzeniu, jest naszym wyborem, a nie progiem z badań.",
-      "wrist": "Opaska WHOOP 4.0 na nadgarstku 28 zdrowych, aktywnych osób myliła się średnio o 3% w spoczynku, 6% na rowerze i bieżni i 17% przy burpees. Ćwiczeń siłowych tam nie było i nie znaleźliśmy badania, które by je sprawdziło.",
+      "wrist": "Opaska WHOOP 4.0 na nadgarstku 28 zdrowych, aktywnych osób myliła się średnio o 3% w spoczynku, 6% na rowerze i bieżni i 17% przy burpees. Ćwiczeń siłowych tam nie było.",
       "steps": "Kroki z opaski WHOOP 5.0 traktuj jako szacunek: czytamy jej licznik i nie znaleźliśmy badania jego dokładności. Telefon liczy tylko wtedy, gdy masz go przy sobie."
     }
   },

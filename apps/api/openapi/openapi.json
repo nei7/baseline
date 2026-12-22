@@ -4185,6 +4185,28 @@
           "usualDays": {
             "type": "integer",
             "description": "From how many days that is known"
+          },
+          "recent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadMean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole days among the 7 that end on the last day, by the same trackers. null: fewer than 5 of them"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadMean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole days among the 21 before those, to stand next to it and not to be divided by. null: fewer than 10 of them"
           }
         },
         "required": [
@@ -4192,7 +4214,9 @@
           "basis",
           "missing",
           "usual",
-          "usualDays"
+          "usualDays",
+          "recent",
+          "before"
         ]
       },
       "LoadDay": {
@@ -4315,6 +4339,23 @@
         "required": [
           "low",
           "high"
+        ]
+      },
+      "LoadMean": {
+        "type": "object",
+        "properties": {
+          "load": {
+            "type": "number",
+            "description": "The mean load of whole days. A mean and not a sum: a day that was not measured makes it no lower"
+          },
+          "days": {
+            "type": "integer",
+            "description": "Of how many whole days"
+          }
+        },
+        "required": [
+          "load",
+          "days"
         ]
       },
       "WorkoutHeart": {

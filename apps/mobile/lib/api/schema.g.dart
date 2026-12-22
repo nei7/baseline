@@ -2034,15 +2034,17 @@ final class ArousedStretch {
 }
 
 final class LoadReport {
-  const LoadReport({required this.items, required this.basis, required this.missing, required this.usual, required this.usualDays});
-  factory LoadReport.fromJson(Json json) => LoadReport(items: [for (final item in json['items'] as List) LoadDay.fromJson(item as Json)], basis: json['basis'] == null ? null : LoadBasis.fromJson(json['basis'] as Json), missing: [for (final item in json['missing'] as List) LoadMissing.of(item)], usual: json['usual'] == null ? null : LoadRange.fromJson(json['usual'] as Json), usualDays: (json['usualDays'] as num).toInt());
+  const LoadReport({required this.items, required this.basis, required this.missing, required this.usual, required this.usualDays, required this.recent, required this.before});
+  factory LoadReport.fromJson(Json json) => LoadReport(items: [for (final item in json['items'] as List) LoadDay.fromJson(item as Json)], basis: json['basis'] == null ? null : LoadBasis.fromJson(json['basis'] as Json), missing: [for (final item in json['missing'] as List) LoadMissing.of(item)], usual: json['usual'] == null ? null : LoadRange.fromJson(json['usual'] as Json), usualDays: (json['usualDays'] as num).toInt(), recent: json['recent'] == null ? null : LoadMean.fromJson(json['recent'] as Json), before: json['before'] == null ? null : LoadMean.fromJson(json['before'] as Json));
   final List<LoadDay> items;
   final LoadBasis? basis;
   final List<LoadMissing> missing;
   final LoadRange? usual;
   final int usualDays;
-  Json toJson() => {'items': [for (final item in items) item.toJson()], 'basis': basis == null ? null : basis!.toJson(), 'missing': [for (final item in missing) item.wire], 'usual': usual == null ? null : usual!.toJson(), 'usualDays': usualDays};
-  LoadReport copyWith({List<LoadDay>? items, Object? basis = _keep, List<LoadMissing>? missing, Object? usual = _keep, int? usualDays}) => LoadReport(items: items ?? this.items, basis: identical(basis, _keep) ? this.basis : basis as LoadBasis?, missing: missing ?? this.missing, usual: identical(usual, _keep) ? this.usual : usual as LoadRange?, usualDays: usualDays ?? this.usualDays);
+  final LoadMean? recent;
+  final LoadMean? before;
+  Json toJson() => {'items': [for (final item in items) item.toJson()], 'basis': basis == null ? null : basis!.toJson(), 'missing': [for (final item in missing) item.wire], 'usual': usual == null ? null : usual!.toJson(), 'usualDays': usualDays, 'recent': recent == null ? null : recent!.toJson(), 'before': before == null ? null : before!.toJson()};
+  LoadReport copyWith({List<LoadDay>? items, Object? basis = _keep, List<LoadMissing>? missing, Object? usual = _keep, int? usualDays, Object? recent = _keep, Object? before = _keep}) => LoadReport(items: items ?? this.items, basis: identical(basis, _keep) ? this.basis : basis as LoadBasis?, missing: missing ?? this.missing, usual: identical(usual, _keep) ? this.usual : usual as LoadRange?, usualDays: usualDays ?? this.usualDays, recent: identical(recent, _keep) ? this.recent : recent as LoadMean?, before: identical(before, _keep) ? this.before : before as LoadMean?);
 }
 
 final class LoadDay {
@@ -2086,6 +2088,15 @@ final class LoadRange {
   final double high;
   Json toJson() => {'low': _number(low), 'high': _number(high)};
   LoadRange copyWith({double? low, double? high}) => LoadRange(low: low ?? this.low, high: high ?? this.high);
+}
+
+final class LoadMean {
+  const LoadMean({required this.load, required this.days});
+  factory LoadMean.fromJson(Json json) => LoadMean(load: (json['load'] as num).toDouble(), days: (json['days'] as num).toInt());
+  final double load;
+  final int days;
+  Json toJson() => {'load': _number(load), 'days': days};
+  LoadMean copyWith({double? load, int? days}) => LoadMean(load: load ?? this.load, days: days ?? this.days);
 }
 
 final class WorkoutHeart {

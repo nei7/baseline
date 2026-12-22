@@ -2432,6 +2432,10 @@ export interface components {
             usual: components["schemas"]["LoadRange"] | null;
             /** @description From how many days that is known */
             usualDays: number;
+            /** @description The whole days among the 7 that end on the last day, by the same trackers. null: fewer than 5 of them */
+            recent: components["schemas"]["LoadMean"] | null;
+            /** @description The whole days among the 21 before those, to stand next to it and not to be divided by. null: fewer than 10 of them */
+            before: components["schemas"]["LoadMean"] | null;
         };
         LoadDay: {
             date: string;
@@ -2472,6 +2476,12 @@ export interface components {
         LoadRange: {
             low: number;
             high: number;
+        };
+        LoadMean: {
+            /** @description The mean load of whole days. A mean and not a sum: a day that was not measured makes it no lower */
+            load: number;
+            /** @description Of how many whole days */
+            days: number;
         };
         WorkoutHeart: {
             beats: (number | null)[];
