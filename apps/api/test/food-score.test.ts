@@ -233,6 +233,7 @@ describe('a food that needs no list', () => {
     expect([can('Cola', 'beverages', 0, 10.6), can('Śmietanka do kawy', 'dairy_eggs', 0, 4.5)]).toEqual([false, false])
     expect([can('Makaron penne', 'grains', 156), can('Makaron penne', 'grains', 350), can('Kasza gryczana prażona', 'grains', 104), can('Płatki owsiane', 'grains', 60)]).toEqual([false, true, false, false])
     expect([can('Makaron konjac', 'grains', 6), can('Ryż basmati gotowy w 2 minuty', 'grains', 150), can('Kaszanka', 'sausages', 175), can('Makaron z sosem', 'meals', 120)]).toEqual([true, true, true, true])
+    expect([can('Posiłek w formie batona', 'meals', 100), can('Batonik daktylowy', 'sweets', 330), can('Szynkowa baton', 'sausages', 160), can('Batonada', 'beverages', 40)]).toEqual([false, true, true, true])
     expect(plain('Kasza gryczana prażona', 'grains')![0]).toBeGreaterThan(330)
   })
 

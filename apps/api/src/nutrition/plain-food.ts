@@ -68,15 +68,20 @@ const NEXT_TO_NOTHING = 1
 const DRY = /^(makaron|kasza|ryz|platki)( |$)/
 const NOT_DRY = /konjac|shirataki|gotow|swiez|mroz|parow|instant|minut| (z|ze|w|po) /
 const LEAST_DRY_KCAL = 250
+/** Of 147 bars in Open Food Facts on 2026-12-22 all but two mistakes had more. Sausage and cheese come as a "baton" too. */
+const LEAST_IN_A_BAR = 250
+const BAR = /(^| )baton(y|a|ik\S*)?( |$)/
+const NEVER_A_BAR: ReadonlySet<string | null> = new Set([...MEAT, 'sausages', 'fish', 'dairy_eggs'])
 
 /**
  * Whether 100 g of a thing can have what somebody has written down. No energy is a form nobody has
  * filled in, or only in part, unless it is of a drink, of salt or of a sweetener; and dry pasta with
- * 150 kcal is cooked pasta.
+ * 150 kcal is cooked pasta. A bar with 100 kcal is the drink its maker sells under the same name.
  */
 export function canHave({ kcal, proteinG, fatG, carbsG }: Pick<Macros, 'kcal' | 'proteinG' | 'fatG' | 'carbsG'>, { name, category }: { name: string, category: string | null }): boolean {
   const plain = normaliseText(name)
   if (kcal === 0) return proteinG + fatG < NEXT_TO_NOTHING && (SWEETENER.test(plain) || (carbsG < NEXT_TO_NOTHING && MAY_BE_NOTHING.has(category) && !BY_THE_SPOON.test(plain)))
+  if (kcal < LEAST_IN_A_BAR && BAR.test(plain) && !NEVER_A_BAR.has(category)) return false
   return kcal >= LEAST_DRY_KCAL || category !== 'grains' || !DRY.test(plain) || NOT_DRY.test(plain.replace(NOTHING_MORE, ''))
 }
 
