@@ -643,7 +643,7 @@ export interface paths {
          * @description The one route a tracker needs. With the key of a tracker the nights are its own; with a session `tracker` says whose they are.
          *
          *     A night that is known already is replaced, and the same nights sent again change nothing, so it is fine to send the last weeks every time.
-         *     A heart rate, its variability or breaths left out do not erase those sent before.
+         *     A heart rate, its variability or breaths left out do not erase those sent before. The timeline of the stages is not kept that way: a night sent without one has none.
          */
         put: operations["syncNights"];
         post?: never;
@@ -665,6 +665,26 @@ export interface paths {
          * @description Semicolons between the cells and a comma in a number, the way a spreadsheet set to Polish reads it. Of a day measured by several trackers the nights of all of them are there.
          */
         get: operations["exportNights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nights/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One night with what was measured through it: its stages by the half minute and the pulse
+         * @description Of a day measured by several trackers it is the night that counts. Each piece of the pulse is from one tracker, the main one for the pulse or the next where that one measured nothing, whichever of them measured the night.
+         */
+        get: operations["getNight"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2173,6 +2193,23 @@ export interface components {
             breathsPerMin: number | null;
             updatedAt: string;
         };
+        NightDetail: {
+            night: components["schemas"]["Night"];
+            /** @description The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. null: the tracker sent none */
+            stages: string | null;
+            /** @description null: nothing measured the pulse in that time */
+            heart: components["schemas"]["NightHeart"] | null;
+        };
+        NightHeart: {
+            /** @description The moment the first value begins at: that of the piece of the day the person fell asleep in */
+            startedAt: string;
+            /** @description How long a piece is, in minutes: 5 */
+            everyMin: number;
+            /** @description The mean pulse of each piece up to waking up, beats a minute. null: not measured */
+            beats: (number | null)[];
+            /** @description RMSSD in milliseconds where the body was still, from the tracker whose pulse counts in that piece. As many as `beats` */
+            hrv: (number | null)[];
+        };
         NightsSaved: {
             /** @description Nights that were new or different */
             saved: number;
@@ -2240,6 +2277,11 @@ export interface components {
              * @default null
              */
             breathsPerMin: number | null;
+            /**
+             * @description The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. Never longer than the night. Left out, the night has none, also when one was sent before
+             * @default null
+             */
+            stages: string | null;
         };
         TrackerList: {
             items: components["schemas"]["Tracker"][];
@@ -5823,6 +5865,65 @@ export interface operations {
             };
             /** @description Not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getNight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The day the person woke up on */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The night */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NightDetail"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No night on this day */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

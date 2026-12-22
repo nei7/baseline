@@ -3375,6 +3375,80 @@
           "updatedAt"
         ]
       },
+      "NightDetail": {
+        "type": "object",
+        "properties": {
+          "night": {
+            "$ref": "#/components/schemas/Night"
+          },
+          "stages": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2880,
+            "pattern": "^[aldrs\\-]*$",
+            "description": "The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. null: the tracker sent none"
+          },
+          "heart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NightHeart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: nothing measured the pulse in that time"
+          }
+        },
+        "required": [
+          "night",
+          "stages",
+          "heart"
+        ]
+      },
+      "NightHeart": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "The moment the first value begins at: that of the piece of the day the person fell asleep in"
+          },
+          "everyMin": {
+            "type": "integer",
+            "description": "How long a piece is, in minutes: 5"
+          },
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "description": "The mean pulse of each piece up to waking up, beats a minute. null: not measured"
+          },
+          "hrv": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "description": "RMSSD in milliseconds where the body was still, from the tracker whose pulse counts in that piece. As many as `beats`"
+          }
+        },
+        "required": [
+          "startedAt",
+          "everyMin",
+          "beats",
+          "hrv"
+        ]
+      },
       "NightsSaved": {
         "type": "object",
         "properties": {
@@ -3544,6 +3618,17 @@
             "maximum": 60,
             "default": null,
             "description": "Breaths a minute"
+          },
+          "stages": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2880,
+            "pattern": "^[aldrs\\-]*$",
+            "default": null,
+            "description": "The night in stretches of 30 seconds counted from `startedAt`, one letter for each:`a` awake, `l` light sleep, `d` deep sleep, `r` REM, `s` asleep with the stage not told apart, `-` nothing recorded. Never longer than the night. Left out, the night has none, also when one was sent before"
           }
         },
         "required": [
@@ -12397,7 +12482,7 @@
         ],
         "operationId": "syncNights",
         "summary": "Send the nights a tracker measured",
-        "description": "The one route a tracker needs. With the key of a tracker the nights are its own; with a session `tracker` says whose they are.\n\nA night that is known already is replaced, and the same nights sent again change nothing, so it is fine to send the last weeks every time.\nA heart rate, its variability or breaths left out do not erase those sent before.",
+        "description": "The one route a tracker needs. With the key of a tracker the nights are its own; with a session `tracker` says whose they are.\n\nA night that is known already is replaced, and the same nights sent again change nothing, so it is fine to send the last weeks every time.\nA heart rate, its variability or breaths left out do not erase those sent before. The timeline of the stages is not kept that way: a night sent without one has none.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12481,6 +12566,89 @@
           },
           "401": {
             "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nights/{date}": {
+      "get": {
+        "tags": [
+          "nights"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getNight",
+        "summary": "One night with what was measured through it: its stages by the half minute and the pulse",
+        "description": "Of a day measured by several trackers it is the night that counts. Each piece of the pulse is from one tracker, the main one for the pulse or the next where that one measured nothing, whichever of them measured the night.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The day the person woke up on"
+            },
+            "required": true,
+            "description": "The day the person woke up on",
+            "name": "date",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The night",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No night on this day",
             "content": {
               "application/problem+json": {
                 "schema": {
