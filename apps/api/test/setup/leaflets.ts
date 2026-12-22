@@ -135,13 +135,15 @@ export const lidlKind = (product: ReturnType<typeof lidlProduct>, number: string
   }
 }
 
-/** The page of one product, with the kinds it is sold in: the brand and the photograph are only in the part for search engines. */
-export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: string[] = [], { kinds = [], selected = product.erpNumber }: { kinds?: ReturnType<typeof lidlKind>[], selected?: string } = {}) => {
+/** The page of one product, with the kinds it is sold in and its photographs, each with what it shows in words: the brand and the first photograph are only in the part for search engines. */
+export const lidlProductPage = (product: ReturnType<typeof lidlProduct>, eans: string[] = [], { kinds = [], selected = product.erpNumber, photos = {} }: { kinds?: ReturnType<typeof lidlKind>[], selected?: string, photos?: Record<string, string> } = {}) => {
   const { image, brand, ...rest } = { brand: undefined, ...product }
   const linked = { '@type': 'Product', name: product.keyfacts.title, brand: brand ?? { '@type': 'Brand', name: "'" }, gtin13: eans.filter((code) => code.length === 13), image }
   // The page keeps its products by their numbers, and says which kind it shows first.
   const variants = Object.fromEntries(kinds.map((kind) => [kind.erpNumber, kind]))
-  const products = { productId: product.erpNumber, selected, byId: { [product.erpNumber]: { ...rest, eans, variants } } }
+  const shown = Object.entries(photos)
+  const media = { gallery: { havingOwnImages: true, images: shown.map((_, at) => at + 1) }, imageMap: Object.fromEntries(shown.map(([photo, accessibility], at) => [at + 1, { largeUrl: lidlPhoto(photo), accessibility }])) }
+  const products = { productId: product.erpNumber, selected, byId: { [product.erpNumber]: { ...rest, eans, media, variants } } }
   return `<script type="application/ld+json">${JSON.stringify(linked)}</script><script type="application/json" data-ssr="true" id="__NUXT_DATA__">${flat({ pinia: { products } })}</script>`
 }
 
@@ -155,9 +157,9 @@ export const LIDL_LISTS = [
 export const lidlLinks = (...paths: string[]) => paths.map((path) => `<a href="/p/${path}" class="product-grid-box__link">x</a>`).join('')
 export const lidlCardPhoto = (asset: number) => `https://www.lidl.pl/static/assets/card-${asset}.png`
 /** A card of a page of a brand: a name, what kind or how much under it, and a photograph. One with a link is about something else. */
-export const lidlCard = (number: number | null, claim: string, under = '', { asset = number ?? 1, picture = `/static/assets/card-${asset}.png`, link }: { asset?: number, picture?: string, link?: string } = {}) => {
+export const lidlCard = (number: number | null, claim: string, under = '', { asset = number ?? 1, picture = `/static/assets/card-${asset}.png`, caption = '', link }: { asset?: number, picture?: string, caption?: string, link?: string } = {}) => {
   const seen = number === null ? '' : ` data-unified-impression="${encodeURIComponent(JSON.stringify({ promotionId: number, promotionName: 'Card_Section', creativeName: claim }))}"`
-  const card = `<div class="ATheContentPageCard"><div class="ATheContentPageCard__ImageWrapper"><img alt="" src="${quoted(picture)}" class="ATheContentPageCard__Image"></div><header class="ATheContentPageCard__Header"><div class="ATheContentPageCard__Content"><div class="ATheContentPageCard__Claim">${quoted(claim)}</div><p class="ATheContentPageCard__Subclaim">${quoted(under)}</p></div></header></div>`
+  const card = `<div class="ATheContentPageCard"><div class="ATheContentPageCard__ImageWrapper"><img alt="${quoted(caption)}" src="${quoted(picture)}" class="ATheContentPageCard__Image"></div><header class="ATheContentPageCard__Header"><div class="ATheContentPageCard__Content"><div class="ATheContentPageCard__Claim">${quoted(claim)}</div><p class="ATheContentPageCard__Subclaim">${quoted(under)}</p></div></header></div>`
   return `<li${seen} class="ATheContentPageCardList__Item">${link ? `<a href="${link}">${card}</a>` : card}</li>`
 }
 
@@ -168,11 +170,13 @@ export const biedronkaMap = (parts: string[], products: string[] = []) =>
 export const BIEDRONKA_FOOD = ['artykuly-spozywcze', 'dania-gotowe', 'mieso', 'mrozone', 'nabial', 'napoje-2', 'owoce', 'piekarnia', 'warzywa', 'dla-dzieci/jedzenie-dla-dzieci']
 export const BIEDRONKA_NOT_FOOD = ['dla-domu', 'dla-dzieci', 'dla-zwierzat', 'drogeria']
 export const biedronkaPart = (part: string) => `https://zakupy.biedronka.pl/${part}/`
-export const biedronkaTiles = (...products: { id: string, name: string, pack?: string }[]) =>
+/** What the shop shows in place of a photograph it has not. */
+export const BIEDRONKA_NO_PHOTO = 'https://zakupy.biedronka.pl/assets/brak-zdjecia.svg'
+export const biedronkaTiles = (...products: { id: string, name: string, pack?: string, photo?: string }[]) =>
   products
     .map(
-      ({ id, name, pack = '' }) =>
-        `<div class="product-tile" data-itemid="${id}"><a href="/x-${id}.html"></a><img class="tile-image__img" src="/dw/${id}.jpg?sw=370&amp;sm=fit"><div class="product-tile__name" itemprop="name">\n${quoted(name)}\n</div><div class="packaging-details">${pack}</div></div>`
+      ({ id, name, pack = '', photo = `/dw/${id}.jpg?sw=370&sm=fit` }) =>
+        `<div class="product-tile" data-itemid="${id}"><a href="/x-${id}.html"></a><img class="tile-image__img" src="${quoted(photo)}"><div class="product-tile__name" itemprop="name">\n${quoted(name)}\n</div><div class="packaging-details">${pack}</div></div>`
     )
     .join('')
 export const biedronkaPhoto = (id: string) => `https://zakupy.biedronka.pl/dw/${id}.jpg?sw=370&sm=fit`

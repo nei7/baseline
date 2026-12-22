@@ -3,15 +3,18 @@
  * (scripts/build-shop-products.ts), as it asks for well over two thousand pages and photographs,
  * one a second. After that the server looks once a week, by itself, and only for what is new:
  * the lists, the pages of products it does not know, those that carry a price, and the
- * photographs that are missing. A page found to have no food on it is known as well, where pages
- * have no prices. Where nobody ran the script the server asks nobody. Dino names only
- * what is on offer, so its products gather week by week, and one not seen for long is forgotten.
+ * photographs that are missing. Where a shop has none, that of the same product in Open Food Facts
+ * is kept (pictures.ts). A page found to have no food on it is known as well, where pages have no
+ * prices. Where nobody ran the script the server asks nobody. Dino names only what is on offer, so
+ * its products gather week by week, and one not seen for long is forgotten.
  */
 import { type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
 import { db } from '../db/client'
 import { fetchPhoto } from '../leaflets/sources'
+import { picturedAt } from '../nutrition/product-catalog'
 import { seedShopFoods } from '../nutrition/shop-foods'
-import { type PageWithout, SHOP_SITES, type ShopProduct, type ShopProductFile, type ShopSite, forgetPictures, haveShopProducts, keyOf, shopProducts, writePicture, writeShopProducts } from './file'
+import { type PageWithout, type ProductFacts, SHOP_SITES, type ShopProduct, type ShopProductFile, type ShopSite, forgetPictures, haveShopProducts, keptPrices, keyOf, pricesWith, shopProducts, sitePrices, writePicture, writeShopProducts } from './file'
+import { pictureElsewhere } from './pictures'
 import { listShopProducts } from './service'
 import { type Listed, apart, isPassing, isPriced, listedAt, productAt } from './sites'
 
@@ -53,14 +56,37 @@ function patience(chain: ShopSite) {
 }
 
 export async function refreshShopProducts(today: LocalDate, tell: (text: string) => void = () => undefined): Promise<Refreshed> {
-  const { asOf, products: before, notFood: without = [] } = shopProducts()
+  const { asOf, products: before, notFood: without = [], past: gone = {} } = shopProducts()
   const done: Refreshed = { products: 0, read: 0, pictures: 0, missed: [] }
   const now = new Map<string, ShopProduct>(before.map((product) => [keyOf(product), product]))
   const notFood = new Map<string, PageWithout>(without.map((page) => [keyOf(page), page]))
+  const past = new Map(Object.entries(gone).flatMap(([key, prices]) => (keptPrices(prices, today).length === 0 ? [] : [[key, prices] as const])))
   const longAgo = addDays(today, -REREAD_DAYS)
-  const written = (busyUntil: string | null): ShopProductFile => ({ asOf, busyUntil, products: [...now.values()], notFood: [...notFood.values()] })
+  const written = (busyUntil: string | null): ShopProductFile => ({ asOf, busyUntil, products: [...now.values()], notFood: [...notFood.values()], past: Object.fromEntries(past) })
+  /** A product as its shop has it today. */
+  const put = (chain: ShopSite, facts: ProductFacts, isOnCard = false) => {
+    const key = keyOf({ chain, id: facts.id })
+    const known = now.get(key)
+    now.set(key, { chain, ...facts, ...pricesWith(known ? sitePrices(known) : (past.get(key) ?? []), facts, today), readOn: today, picture: pictureOf(facts, known, isOnCard) })
+    past.delete(key)
+  }
+  /** What it has cost stays, for it may come back. */
+  const leave = (key: string) => {
+    const known = now.get(key)
+    if (known && sitePrices(known).length > 0) past.set(key, sitePrices(known))
+    now.delete(key)
+  }
   const save = () => writeShopProducts(written(new Date(Date.now() + BUSY_MS).toISOString()))
   save()
+  const show = (key: string, picture: string, webp: Buffer) => {
+    const product = { ...now.get(key)!, picture }
+    writePicture(product, webp)
+    now.set(key, product)
+    if (++done.pictures % SAVED_EVERY === 0) save()
+    if (done.pictures % 100 === 0) tell(`${done.pictures} photographs`)
+  }
+  /** What the shops have no photograph of. */
+  const bare: string[] = []
 
   const look = async (chain: ShopSite) => {
     const attempt = patience(chain)
@@ -101,11 +127,10 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       done.read++
       notFood.delete(key)
       const fresh = new Set(found.map(({ id }) => keyOf({ chain, id })))
-      for (const gone of onPage(listed.id)) if (!fresh.has(gone)) now.delete(gone)
+      for (const its of onPage(listed.id)) if (!fresh.has(its)) leave(its)
       for (const facts of found) {
-        const its = keyOf({ chain, id: facts.id })
-        seen.add(its)
-        now.set(its, { chain, ...facts, readOn: today, picture: now.get(its)?.picture ?? null })
+        seen.add(keyOf({ chain, id: facts.id }))
+        put(chain, facts)
       }
       if (found.length === 0 && !isPriced(chain)) notFood.set(key, { chain, id: listed.id, readOn: today })
       if (++since % SAVED_EVERY === 0) save()
@@ -115,25 +140,22 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     const paged = namesakeFinder([...now].flatMap(([key, product]) => (product.chain === chain && seen.has(key) ? [product] : [])), nameOf)
     for (const { id, whole: facts } of all) {
       if (!facts || paged(nameOf(facts)).some((product) => sameSize(facts, product))) continue
-      const key = keyOf({ chain, id })
-      seen.add(key)
-      now.set(key, { chain, ...facts, readOn: today, picture: now.get(key)?.picture ?? null })
+      seen.add(keyOf({ chain, id }))
+      put(chain, facts, true)
     }
     // What the shop does not list any more is gone.
-    for (const [key, product] of now) if (product.chain === chain && !seen.has(key) && (!isPassing(chain) || product.readOn <= longAgo)) now.delete(key)
+    for (const [key, product] of now) if (product.chain === chain && !seen.has(key) && (!isPassing(chain) || product.readOn <= longAgo)) leave(key)
     // A page without food that the shop does not list any more is forgotten.
     const listedNow = new Set(all.map(({ id }) => keyOf({ chain, id })))
     for (const [key, page] of notFood) if (page.chain === chain && !listedNow.has(key)) notFood.delete(key)
     save()
 
-    for (const [key, product] of [...now].filter(([, { chain: its, photo, picture }]) => its === chain && photo !== null && photo !== picture)) {
-      const webp = await attempt(product.photo!, () => fetchPhoto(chain, product.photo!))
-      if (!webp) continue
-      const pictured = { ...product, picture: product.photo }
-      writePicture(pictured, webp)
-      now.set(key, pictured)
-      if (++done.pictures % SAVED_EVERY === 0) save()
-      if (done.pictures % 100 === 0) tell(`${done.pictures} photographs`)
+    for (const [key, { photo, picture }] of [...now].filter(([, product]) => product.chain === chain)) {
+      const wanted = photo === picture ? null : photo
+      const webp = wanted === null ? null : await attempt(wanted, () => fetchPhoto(chain, wanted))
+      if (wanted !== null && webp) show(key, wanted, webp)
+      // Not one that did not come: next time it may.
+      else if (webp === null && picture === null) bare.push(key)
     }
   }
 
@@ -146,6 +168,12 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       })
     )
   )
+  for (const [at, key] of bare.entries()) {
+    if (at % SAVED_EVERY === 0) save()
+    const found = await pictureElsewhere(now.get(key)!).catch((error: unknown) => console.warn(`[products] ${key}: a photograph is skipped: ${reason(error)}`))
+    if (found) show(key, found.address, found.webp)
+    else tell(`no photograph of ${key}, ${nameOf(now.get(key)!)}`)
+  }
   // Next time comes in a week, unless a shop did not answer.
   writeShopProducts({ ...written(null), asOf: done.missed.length === 0 ? today : asOf })
   forgetPictures([...now.values()])
@@ -154,6 +182,17 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
 }
 
 const nameOf = ({ brand, name }: Pick<ShopProduct, 'brand' | 'name'>) => `${brand ?? ''} ${name}`
+
+/**
+ * The photograph a product keeps until there is another one. That of a kind, or of a card of a
+ * brand, goes when the shop does not show it there any more: it may have turned out to be of
+ * another product. One of Open Food Facts is of this product, whatever the shop shows.
+ */
+function pictureOf({ photo, kindOf }: ProductFacts, known: ShopProduct | undefined, isOnCard: boolean): string | null {
+  const picture = known?.picture ?? null
+  const isOfShop = picture !== null && picturedAt(picture) === null
+  return photo === null && isOfShop && (isOnCard || kindOf !== undefined) ? null : picture
+}
 
 const withList = (known: ShopProduct, { url, facts }: Listed): ShopProduct => (facts ? { ...known, ...facts, ...apart(facts.name, known.brand), url } : { ...known, url })
 

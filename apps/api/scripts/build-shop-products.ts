@@ -5,9 +5,11 @@
  *   pnpm --filter @baseline/api catalog:shop-products
  *
  * It asks each shop for one thing a second, so the first time it takes over an hour. Stopped in
- * between, it goes on from there. Afterwards the server looks for what is new once a week by
- * itself (src/products/refresh.ts). The food whose values are known gets to the search of food
- * when the server starts, or at that weekly look.
+ * between, it goes on from there. What a shop has no photograph of gets that of Open Food Facts,
+ * where there is one: as on the server, barcodes are looked up only with OPENFOODFACTS_CONTACT.
+ * Afterwards the server looks for what is new once a week by itself (src/products/refresh.ts). The
+ * food whose values are known gets to the search of food when the server starts, or at that weekly
+ * look.
  */
 import { localDateAt } from '@baseline/shared'
 import { refreshShopProducts } from '../src/products/refresh'

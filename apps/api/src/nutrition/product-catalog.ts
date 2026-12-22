@@ -45,6 +45,15 @@ export function pictureAddress(barcode: string, picture: string, size: 200 | 400
   return `${PICTURES}${folder}/${picture}.${size}.jpg`
 }
 
+/** "front_pl.4" out of the address they give for the large picture of the front of this product; null when that is not where it would be. */
+export function pictureNamed(address: string, barcode: string): string | null {
+  const name = /\/(front_[a-z]{2}\.\d+)\.400\.jpg$/.exec(address)?.[1]
+  return name && pictureAddress(barcode, name, 400) === address ? name : null
+}
+
+/** The barcode, in 13 digits, of the product a picture of theirs is of; null for a picture from elsewhere. */
+export const picturedAt = (address: string): string | null => (address.startsWith(PICTURES) ? address.slice(PICTURES.length).split('/', 4).join('') : null)
+
 const wordsOf = (name: string, brand: string | null): Set<string> => nameStems(`${brand ?? ''} ${name}`)
 
 const SIZE = /\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:kg|g|ml|l|szt)(?![\p{L}])\.?/giu
