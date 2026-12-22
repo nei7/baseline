@@ -294,6 +294,7 @@ Na stronie „Sen” wybierz „Pobierz wszystkie noce (CSV)”, w przeglądarce
 - Jedna noc pokazuje przebieg faz co pół minuty z tętnem i HRV co 5 minut, gdy urządzenie go przysłało. Robi to opaska, którą czyta telefon, i aplikacje, które zapisują fazy w Health Connect. Noce z pliku WHOOP i noce sprzed tej wersji mają same sumy.
 - Liczby nocy to godzina zaśnięcia i pobudki, sen, czuwanie w nocy, sen jako część czasu od zaśnięcia do pobudki, wybudzenia od 5 minut, tętno, HRV, oddechy i fazy. Nie ma oceny snu, potrzeby ani długu snu, celu dla faz ani procentu regularności.
 - „Fazy noc po nocy” i „Godziny snu” pokazują 30 dni do wybranej nocy, tylko z jej urządzenia. „Tydzień do tej nocy” stoi obok czterech tygodni wcześniej, gdy w tygodniu jest co najmniej 5 nocy, a wcześniej 10.
+- Przeglądarka i telefon pokazują to samo. Przebieg i tętno nocy telefon bierze z serwera, gdy noc jest na ekranie, i nie trzyma ich w swojej bazie. Ze starszym serwerem strona wygląda jak przed tą wersją.
 - Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego danymi.
 - „Zwykle” porównuje tylko noce z tego samego urządzenia i z połączonych z nim, bo każde mierzy po swojemu. Pojawia się po 10 nocach z 4 tygodni.
 - Godziny wpisane w check-inie są ważniejsze niż te z opaski.
@@ -327,7 +328,7 @@ Co warto wiedzieć:
   - W treningu liczy się jego tętno co 5 sekund, poza nim średnia z 5 minut, w której krótki zryw ginie.
   - Dzień jest pełny, gdy poza nocą zmierzono co najmniej 10 godzin, jak zaleca sieć INTERLIVE ([Schumann i inni 2025](https://doi.org/10.1007/s40279-024-02159-1)). Krótszy dostaje swoją liczbę bez przeliczania w górę i nie wchodzi do zwykłego zakresu, który pojawia się po 10 pełnych dniach z 4 tygodni.
   - Średnia z ostatnich 7 dni stoi obok średniej z trzech tygodni przed nimi. Obie są tylko z pełnych dni: w tygodniu musi ich być co najmniej 5, a wcześniej 10.
-  - Liczy tylko serwer, przy odczycie. Niczego z tego nie zapisuje.
+  - Liczy tylko serwer, przy odczycie. Niczego z tego nie zapisuje. Telefon pokazuje jego odpowiedź, więc bez połączenia obciążenia nie ma, a ze starszym serwerem nie ma też karty.
 - Kroki z Health Connect telefon czyta z 30 dni, a tętno za pierwszym razem z 30, potem z ostatnich 3.
 - Opaska zaczyna dawać kroki i tętno dnia od wersji aplikacji, która je czyta. Wcześniejszych nie da się odzyskać.
 - Najpierw zaktualizuj serwer, potem aplikację. Starszy serwer nie zna tych danych.
