@@ -1505,8 +1505,8 @@ final class ExerciseList {
 }
 
 final class Exercise {
-  const Exercise({required this.id, required this.sourceKey, required this.name, required this.namePl, required this.category, required this.equipment, required this.mechanic, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, required this.custom, required this.archived});
-  factory Exercise.fromJson(Json json) => Exercise(id: json['id'] as String, sourceKey: json['sourceKey'] == null ? null : json['sourceKey'] as String, name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, category: ExerciseCategory.of(json['category']), equipment: Equipment.of(json['equipment']), mechanic: json['mechanic'] == null ? null : Mechanic.of(json['mechanic']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], custom: json['custom'] as bool, archived: json['archived'] as bool);
+  const Exercise({required this.id, required this.sourceKey, required this.name, required this.namePl, required this.category, required this.equipment, required this.mechanic, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, required this.steps, required this.filmUrl, required this.pictureId, required this.custom, required this.archived});
+  factory Exercise.fromJson(Json json) => Exercise(id: json['id'] as String, sourceKey: json['sourceKey'] == null ? null : json['sourceKey'] as String, name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, category: ExerciseCategory.of(json['category']), equipment: Equipment.of(json['equipment']), mechanic: json['mechanic'] == null ? null : Mechanic.of(json['mechanic']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], steps: [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String, custom: json['custom'] as bool, archived: json['archived'] as bool);
   final String id;
   final String? sourceKey;
   final String name;
@@ -1517,22 +1517,28 @@ final class Exercise {
   final Tracking tracking;
   final List<Muscle> primaryMuscles;
   final List<Muscle> secondaryMuscles;
+  final List<String> steps;
+  final String? filmUrl;
+  final String? pictureId;
   final bool custom;
   final bool archived;
-  Json toJson() => {'id': id, 'sourceKey': sourceKey, 'name': name, 'namePl': namePl, 'category': category.wire, 'equipment': equipment.wire, 'mechanic': mechanic == null ? null : mechanic!.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], 'custom': custom, 'archived': archived};
-  Exercise copyWith({String? id, Object? sourceKey = _keep, String? name, Object? namePl = _keep, ExerciseCategory? category, Equipment? equipment, Object? mechanic = _keep, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, bool? custom, bool? archived}) => Exercise(id: id ?? this.id, sourceKey: identical(sourceKey, _keep) ? this.sourceKey : sourceKey as String?, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, category: category ?? this.category, equipment: equipment ?? this.equipment, mechanic: identical(mechanic, _keep) ? this.mechanic : mechanic as Mechanic?, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, custom: custom ?? this.custom, archived: archived ?? this.archived);
+  Json toJson() => {'id': id, 'sourceKey': sourceKey, 'name': name, 'namePl': namePl, 'category': category.wire, 'equipment': equipment.wire, 'mechanic': mechanic == null ? null : mechanic!.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], 'steps': steps, 'filmUrl': filmUrl, 'pictureId': pictureId, 'custom': custom, 'archived': archived};
+  Exercise copyWith({String? id, Object? sourceKey = _keep, String? name, Object? namePl = _keep, ExerciseCategory? category, Equipment? equipment, Object? mechanic = _keep, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, List<String>? steps, Object? filmUrl = _keep, Object? pictureId = _keep, bool? custom, bool? archived}) => Exercise(id: id ?? this.id, sourceKey: identical(sourceKey, _keep) ? this.sourceKey : sourceKey as String?, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, category: category ?? this.category, equipment: equipment ?? this.equipment, mechanic: identical(mechanic, _keep) ? this.mechanic : mechanic as Mechanic?, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, steps: steps ?? this.steps, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?, custom: custom ?? this.custom, archived: archived ?? this.archived);
 }
 
 final class ExerciseInput {
-  const ExerciseInput({required this.name, required this.equipment, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles});
-  factory ExerciseInput.fromJson(Json json) => ExerciseInput(name: json['name'] as String, equipment: Equipment.of(json['equipment']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)]);
+  const ExerciseInput({required this.name, required this.equipment, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, this.steps, this.filmUrl, this.pictureId});
+  factory ExerciseInput.fromJson(Json json) => ExerciseInput(name: json['name'] as String, equipment: Equipment.of(json['equipment']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], steps: json['steps'] == null ? null : [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String);
   final String name;
   final Equipment equipment;
   final Tracking tracking;
   final List<Muscle> primaryMuscles;
   final List<Muscle> secondaryMuscles;
-  Json toJson() => {'name': name, 'equipment': equipment.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire]};
-  ExerciseInput copyWith({String? name, Equipment? equipment, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles}) => ExerciseInput(name: name ?? this.name, equipment: equipment ?? this.equipment, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles);
+  final List<String>? steps;
+  final String? filmUrl;
+  final String? pictureId;
+  Json toJson() => {'name': name, 'equipment': equipment.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], if (steps != null) 'steps': steps, if (filmUrl != null) 'filmUrl': filmUrl, if (pictureId != null) 'pictureId': pictureId};
+  ExerciseInput copyWith({String? name, Equipment? equipment, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, Object? steps = _keep, Object? filmUrl = _keep, Object? pictureId = _keep}) => ExerciseInput(name: name ?? this.name, equipment: equipment ?? this.equipment, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, steps: identical(steps, _keep) ? this.steps : steps as List<String>?, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?);
 }
 
 final class ExerciseProgress {
@@ -1593,18 +1599,17 @@ final class ProgramList {
 }
 
 final class Program {
-  const Program({required this.id, required this.name, required this.note, required this.active, required this.templateKey, required this.days, required this.createdAt, required this.updatedAt});
-  factory Program.fromJson(Json json) => Program(id: json['id'] as String, name: json['name'] as String, note: json['note'] == null ? null : json['note'] as String, active: json['active'] as bool, templateKey: json['templateKey'] == null ? null : json['templateKey'] as String, days: [for (final item in json['days'] as List) ProgramDay.fromJson(item as Json)], createdAt: json['createdAt'] as String, updatedAt: json['updatedAt'] as String);
+  const Program({required this.id, required this.name, required this.note, required this.active, required this.days, required this.createdAt, required this.updatedAt});
+  factory Program.fromJson(Json json) => Program(id: json['id'] as String, name: json['name'] as String, note: json['note'] == null ? null : json['note'] as String, active: json['active'] as bool, days: [for (final item in json['days'] as List) ProgramDay.fromJson(item as Json)], createdAt: json['createdAt'] as String, updatedAt: json['updatedAt'] as String);
   final String id;
   final String name;
   final String? note;
   final bool active;
-  final String? templateKey;
   final List<ProgramDay> days;
   final String createdAt;
   final String updatedAt;
-  Json toJson() => {'id': id, 'name': name, 'note': note, 'active': active, 'templateKey': templateKey, 'days': [for (final item in days) item.toJson()], 'createdAt': createdAt, 'updatedAt': updatedAt};
-  Program copyWith({String? id, String? name, Object? note = _keep, bool? active, Object? templateKey = _keep, List<ProgramDay>? days, String? createdAt, String? updatedAt}) => Program(id: id ?? this.id, name: name ?? this.name, note: identical(note, _keep) ? this.note : note as String?, active: active ?? this.active, templateKey: identical(templateKey, _keep) ? this.templateKey : templateKey as String?, days: days ?? this.days, createdAt: createdAt ?? this.createdAt, updatedAt: updatedAt ?? this.updatedAt);
+  Json toJson() => {'id': id, 'name': name, 'note': note, 'active': active, 'days': [for (final item in days) item.toJson()], 'createdAt': createdAt, 'updatedAt': updatedAt};
+  Program copyWith({String? id, String? name, Object? note = _keep, bool? active, List<ProgramDay>? days, String? createdAt, String? updatedAt}) => Program(id: id ?? this.id, name: name ?? this.name, note: identical(note, _keep) ? this.note : note as String?, active: active ?? this.active, days: days ?? this.days, createdAt: createdAt ?? this.createdAt, updatedAt: updatedAt ?? this.updatedAt);
 }
 
 final class ProgramDay {
@@ -1645,15 +1650,14 @@ final class Progression {
 }
 
 final class ProgramInput {
-  const ProgramInput({required this.name, required this.note, required this.active, required this.templateKey, required this.days});
-  factory ProgramInput.fromJson(Json json) => ProgramInput(name: json['name'] as String, note: json['note'] == null ? null : json['note'] as String, active: json['active'] as bool, templateKey: json['templateKey'] == null ? null : json['templateKey'] as String, days: [for (final item in json['days'] as List) ProgramDay.fromJson(item as Json)]);
+  const ProgramInput({required this.name, required this.note, required this.active, required this.days});
+  factory ProgramInput.fromJson(Json json) => ProgramInput(name: json['name'] as String, note: json['note'] == null ? null : json['note'] as String, active: json['active'] as bool, days: [for (final item in json['days'] as List) ProgramDay.fromJson(item as Json)]);
   final String name;
   final String? note;
   final bool active;
-  final String? templateKey;
   final List<ProgramDay> days;
-  Json toJson() => {'name': name, 'note': note, 'active': active, 'templateKey': templateKey, 'days': [for (final item in days) item.toJson()]};
-  ProgramInput copyWith({String? name, Object? note = _keep, bool? active, Object? templateKey = _keep, List<ProgramDay>? days}) => ProgramInput(name: name ?? this.name, note: identical(note, _keep) ? this.note : note as String?, active: active ?? this.active, templateKey: identical(templateKey, _keep) ? this.templateKey : templateKey as String?, days: days ?? this.days);
+  Json toJson() => {'name': name, 'note': note, 'active': active, 'days': [for (final item in days) item.toJson()]};
+  ProgramInput copyWith({String? name, Object? note = _keep, bool? active, List<ProgramDay>? days}) => ProgramInput(name: name ?? this.name, note: identical(note, _keep) ? this.note : note as String?, active: active ?? this.active, days: days ?? this.days);
 }
 
 final class WorkoutList {
@@ -2535,8 +2539,8 @@ final class RecipeList {
 }
 
 final class Recipe {
-  const Recipe({required this.id, required this.name, required this.ready, required this.ingredients, required this.steps, required this.minutes, required this.cookedG, required this.servings, required this.food});
-  factory Recipe.fromJson(Json json) => Recipe(id: json['id'] as String, name: json['name'] as String, ready: json['ready'] as bool, ingredients: [for (final item in json['ingredients'] as List) RecipeIngredient.fromJson(item as Json)], steps: [for (final item in json['steps'] as List) RecipeStep.fromJson(item as Json)], minutes: json['minutes'] == null ? null : (json['minutes'] as num).toInt(), cookedG: json['cookedG'] == null ? null : (json['cookedG'] as num).toDouble(), servings: (json['servings'] as num).toInt(), food: Food.fromJson(json['food'] as Json));
+  const Recipe({required this.id, required this.name, required this.ready, required this.ingredients, required this.steps, required this.minutes, required this.cookedG, required this.servings, required this.pictureId, required this.food});
+  factory Recipe.fromJson(Json json) => Recipe(id: json['id'] as String, name: json['name'] as String, ready: json['ready'] as bool, ingredients: [for (final item in json['ingredients'] as List) RecipeIngredient.fromJson(item as Json)], steps: [for (final item in json['steps'] as List) RecipeStep.fromJson(item as Json)], minutes: json['minutes'] == null ? null : (json['minutes'] as num).toInt(), cookedG: json['cookedG'] == null ? null : (json['cookedG'] as num).toDouble(), servings: (json['servings'] as num).toInt(), pictureId: json['pictureId'] == null ? null : json['pictureId'] as String, food: Food.fromJson(json['food'] as Json));
   final String id;
   final String name;
   final bool ready;
@@ -2545,9 +2549,10 @@ final class Recipe {
   final int? minutes;
   final double? cookedG;
   final int servings;
+  final String? pictureId;
   final Food food;
-  Json toJson() => {'id': id, 'name': name, 'ready': ready, 'ingredients': [for (final item in ingredients) item.toJson()], 'steps': [for (final item in steps) item.toJson()], 'minutes': minutes, 'cookedG': cookedG == null ? null : _number(cookedG!), 'servings': servings, 'food': food.toJson()};
-  Recipe copyWith({String? id, String? name, bool? ready, List<RecipeIngredient>? ingredients, List<RecipeStep>? steps, Object? minutes = _keep, Object? cookedG = _keep, int? servings, Food? food}) => Recipe(id: id ?? this.id, name: name ?? this.name, ready: ready ?? this.ready, ingredients: ingredients ?? this.ingredients, steps: steps ?? this.steps, minutes: identical(minutes, _keep) ? this.minutes : minutes as int?, cookedG: identical(cookedG, _keep) ? this.cookedG : (cookedG as num?)?.toDouble(), servings: servings ?? this.servings, food: food ?? this.food);
+  Json toJson() => {'id': id, 'name': name, 'ready': ready, 'ingredients': [for (final item in ingredients) item.toJson()], 'steps': [for (final item in steps) item.toJson()], 'minutes': minutes, 'cookedG': cookedG == null ? null : _number(cookedG!), 'servings': servings, 'pictureId': pictureId, 'food': food.toJson()};
+  Recipe copyWith({String? id, String? name, bool? ready, List<RecipeIngredient>? ingredients, List<RecipeStep>? steps, Object? minutes = _keep, Object? cookedG = _keep, int? servings, Object? pictureId = _keep, Food? food}) => Recipe(id: id ?? this.id, name: name ?? this.name, ready: ready ?? this.ready, ingredients: ingredients ?? this.ingredients, steps: steps ?? this.steps, minutes: identical(minutes, _keep) ? this.minutes : minutes as int?, cookedG: identical(cookedG, _keep) ? this.cookedG : (cookedG as num?)?.toDouble(), servings: servings ?? this.servings, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?, food: food ?? this.food);
 }
 
 final class RecipeIngredient {
@@ -2572,12 +2577,13 @@ final class KitchenMeasure {
 }
 
 final class RecipeStep {
-  const RecipeStep({required this.text, required this.timerMin});
-  factory RecipeStep.fromJson(Json json) => RecipeStep(text: json['text'] as String, timerMin: json['timerMin'] == null ? null : (json['timerMin'] as num).toDouble());
+  const RecipeStep({required this.text, required this.timerMin, this.pictureId});
+  factory RecipeStep.fromJson(Json json) => RecipeStep(text: json['text'] as String, timerMin: json['timerMin'] == null ? null : (json['timerMin'] as num).toDouble(), pictureId: json['pictureId'] == null ? null : json['pictureId'] as String);
   final String text;
   final double? timerMin;
-  Json toJson() => {'text': text, 'timerMin': timerMin == null ? null : _number(timerMin!)};
-  RecipeStep copyWith({String? text, Object? timerMin = _keep}) => RecipeStep(text: text ?? this.text, timerMin: identical(timerMin, _keep) ? this.timerMin : (timerMin as num?)?.toDouble());
+  final String? pictureId;
+  Json toJson() => {'text': text, 'timerMin': timerMin == null ? null : _number(timerMin!), if (pictureId != null) 'pictureId': pictureId};
+  RecipeStep copyWith({String? text, Object? timerMin = _keep, Object? pictureId = _keep}) => RecipeStep(text: text ?? this.text, timerMin: identical(timerMin, _keep) ? this.timerMin : (timerMin as num?)?.toDouble(), pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?);
 }
 
 final class ReadyRecipeList {
@@ -2672,16 +2678,17 @@ final class PickedProduct {
 }
 
 final class RecipeInput {
-  const RecipeInput({required this.name, required this.ingredients, required this.steps, required this.minutes, required this.cookedG, required this.servings});
-  factory RecipeInput.fromJson(Json json) => RecipeInput(name: json['name'] as String, ingredients: [for (final item in json['ingredients'] as List) RecipeIngredientInput.fromJson(item as Json)], steps: [for (final item in json['steps'] as List) RecipeStep.fromJson(item as Json)], minutes: json['minutes'] == null ? null : (json['minutes'] as num).toInt(), cookedG: json['cookedG'] == null ? null : (json['cookedG'] as num).toDouble(), servings: (json['servings'] as num).toInt());
+  const RecipeInput({required this.name, required this.ingredients, required this.steps, required this.minutes, required this.cookedG, required this.servings, this.pictureId});
+  factory RecipeInput.fromJson(Json json) => RecipeInput(name: json['name'] as String, ingredients: [for (final item in json['ingredients'] as List) RecipeIngredientInput.fromJson(item as Json)], steps: [for (final item in json['steps'] as List) RecipeStep.fromJson(item as Json)], minutes: json['minutes'] == null ? null : (json['minutes'] as num).toInt(), cookedG: json['cookedG'] == null ? null : (json['cookedG'] as num).toDouble(), servings: (json['servings'] as num).toInt(), pictureId: json['pictureId'] == null ? null : json['pictureId'] as String);
   final String name;
   final List<RecipeIngredientInput> ingredients;
   final List<RecipeStep> steps;
   final int? minutes;
   final double? cookedG;
   final int servings;
-  Json toJson() => {'name': name, 'ingredients': [for (final item in ingredients) item.toJson()], 'steps': [for (final item in steps) item.toJson()], 'minutes': minutes, 'cookedG': cookedG == null ? null : _number(cookedG!), 'servings': servings};
-  RecipeInput copyWith({String? name, List<RecipeIngredientInput>? ingredients, List<RecipeStep>? steps, Object? minutes = _keep, Object? cookedG = _keep, int? servings}) => RecipeInput(name: name ?? this.name, ingredients: ingredients ?? this.ingredients, steps: steps ?? this.steps, minutes: identical(minutes, _keep) ? this.minutes : minutes as int?, cookedG: identical(cookedG, _keep) ? this.cookedG : (cookedG as num?)?.toDouble(), servings: servings ?? this.servings);
+  final String? pictureId;
+  Json toJson() => {'name': name, 'ingredients': [for (final item in ingredients) item.toJson()], 'steps': [for (final item in steps) item.toJson()], 'minutes': minutes, 'cookedG': cookedG == null ? null : _number(cookedG!), 'servings': servings, if (pictureId != null) 'pictureId': pictureId};
+  RecipeInput copyWith({String? name, List<RecipeIngredientInput>? ingredients, List<RecipeStep>? steps, Object? minutes = _keep, Object? cookedG = _keep, int? servings, Object? pictureId = _keep}) => RecipeInput(name: name ?? this.name, ingredients: ingredients ?? this.ingredients, steps: steps ?? this.steps, minutes: identical(minutes, _keep) ? this.minutes : minutes as int?, cookedG: identical(cookedG, _keep) ? this.cookedG : (cookedG as num?)?.toDouble(), servings: servings ?? this.servings, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?);
 }
 
 final class RecipeIngredientInput {
@@ -2801,6 +2808,22 @@ final class ShoppingItemInput {
   final bool done;
   Json toJson() => {'name': name, 'foodId': foodId, 'category': category == null ? null : category!.wire, 'grams': grams == null ? null : _number(grams!), 'measure': measure == null ? null : measure!.toJson(), 'done': done};
   ShoppingItemInput copyWith({String? name, Object? foodId = _keep, Object? category = _keep, Object? grams = _keep, Object? measure = _keep, bool? done}) => ShoppingItemInput(name: name ?? this.name, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?, done: done ?? this.done);
+}
+
+final class Picture {
+  const Picture({required this.id});
+  factory Picture.fromJson(Json json) => Picture(id: json['id'] as String);
+  final String id;
+  Json toJson() => {'id': id};
+  Picture copyWith({String? id}) => Picture(id: id ?? this.id);
+}
+
+final class PictureInput {
+  const PictureInput({required this.image});
+  factory PictureInput.fromJson(Json json) => PictureInput(image: json['image'] as String);
+  final String image;
+  Json toJson() => {'image': image};
+  PictureInput copyWith({String? image}) => PictureInput(image: image ?? this.image);
 }
 
 final class PlaceList {
@@ -3903,6 +3926,8 @@ abstract final class ApiPath {
   static String listShopping() => '/api/v1/shopping/items';
   static String putShoppingItem({required String id}) => '/api/v1/shopping/items/${_segment(id)}';
   static String deleteShoppingItem({required String id}) => '/api/v1/shopping/items/${_segment(id)}';
+  static String putPicture({required String id}) => '/api/v1/pictures/${_segment(id)}';
+  static String getPicture({required String id}) => '/api/v1/pictures/${_segment(id)}';
   static String findPlaces() => '/api/v1/shops/places';
   static String findShops() => '/api/v1/shops/nearby';
   static String listShops() => '/api/v1/shops';
@@ -4120,6 +4145,8 @@ abstract class ApiCalls {
   Future<ShoppingItem> putShoppingItem({required String id, required ShoppingItemInput body}) async => ShoppingItem.fromJson(await send('PUT', ApiPath.putShoppingItem(id: id), body.toJson()) as Json);
   /// Take something off the list; answers the same whether or not it was there.
   Future<Removed> deleteShoppingItem({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deleteShoppingItem(id: id)) as Json);
+  /// Send a photograph, to be named afterwards by an exercise or a recipe; one that nothing names is deleted after a week. Sent again, it changes nothing.
+  Future<Picture> putPicture({required String id, required PictureInput body}) async => Picture.fromJson(await send('PUT', ApiPath.putPicture(id: id), body.toJson()) as Json);
   /// Places for a town, a street or a postcode somebody typed; nothing is kept.
   Future<PlaceList> findPlaces({required PlaceQuery body}) async => PlaceList.fromJson(await send('POST', ApiPath.findPlaces(), body.toJson()) as Json);
   /// Supermarkets and convenience stores around a point; the point is not kept.
