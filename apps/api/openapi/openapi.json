@@ -7130,11 +7130,23 @@
             ],
             "enum": [
               "label",
+              "maker",
+              "elsewhere",
               "barcode",
               "same",
               "table",
               "alike",
               null
+            ]
+          },
+          "per100Page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePage"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "ingredients": {
@@ -7150,9 +7162,21 @@
             ],
             "enum": [
               "label",
+              "maker",
+              "elsewhere",
               "barcode",
               "same",
               null
+            ]
+          },
+          "ingredientsPage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePage"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "score": {
@@ -7188,8 +7212,10 @@
           "liquid",
           "per100",
           "per100From",
+          "per100Page",
           "ingredients",
           "ingredientsFrom",
+          "ingredientsPage",
           "score"
         ]
       },
@@ -7225,6 +7251,21 @@
           "brand",
           "url",
           "foodId"
+        ]
+      },
+      "SourcePage": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
         ]
       },
       "FoodScore": {
@@ -7750,11 +7791,23 @@
             ],
             "enum": [
               "label",
+              "maker",
+              "elsewhere",
               "barcode",
               "same",
               "table",
               "alike",
               null
+            ]
+          },
+          "per100Page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePage"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "ingredients": {
@@ -7770,9 +7823,21 @@
             ],
             "enum": [
               "label",
+              "maker",
+              "elsewhere",
               "barcode",
               "same",
               null
+            ]
+          },
+          "ingredientsPage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePage"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "score": {
@@ -7790,8 +7855,10 @@
           "liquid",
           "per100",
           "per100From",
+          "per100Page",
           "ingredients",
           "ingredientsFrom",
+          "ingredientsPage",
           "score"
         ]
       },

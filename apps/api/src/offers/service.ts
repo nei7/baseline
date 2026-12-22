@@ -7,6 +7,7 @@ import { ApiError } from '../http/errors'
 import { canHave } from '../nutrition/plain-food'
 import { ingredientsOf, productOf } from '../nutrition/product-catalog'
 import { type FoodRow, factsOfFood, factsOfRow, knownByName, workOutByName } from './products'
+import { isOfSeveral } from '../products/maker-match'
 
 type Row = typeof offers.$inferSelect
 
@@ -17,7 +18,9 @@ function productOfOffer({ name, category, productBarcode, productFoodId, product
   const facts = productFoodId !== null && food ? factsOfFood(food, unit) : row && factsOfRow(row, null, unit)
   // A form nobody has filled in tells nothing. One that a person has seen and chosen is their word.
   if (facts && !food && productBy !== 'person' && !canHave(facts.per100, { name, category })) return null
-  return facts ? { ...facts, by: productBy, ingredients: facts.barcode && ingredientsOf(facts.barcode) } : null
+  // An offer of several kinds is not made of what one of them is, unless a person has said that it is this one.
+  const ofOne = productBy === 'person' || !isOfSeveral(name)
+  return facts ? { ...facts, by: productBy, ingredients: facts.barcode && ofOne ? ingredientsOf(facts.barcode) : null } : null
 }
 
 const toOffer = (row: Row, hasPicture: boolean, food: FoodRow | null): Offer => {

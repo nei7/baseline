@@ -60,7 +60,7 @@ describe('offers', () => {
     expect(carrot.per100!.kcal).toBeLessThan(50)
     // Not food; and of several, with sugar and without, nothing can be said at once.
     expect((await of(liquid)).known).toBeNull()
-    expect((await of(drinks)).known).toEqual({ liquid: true, per100: null, per100From: null, ingredients: null, ingredientsFrom: null, score: null })
+    expect((await of(drinks)).known).toEqual({ liquid: true, per100: null, per100From: null, ingredients: null, per100Page: null, ingredientsFrom: null, ingredientsPage: null, score: null })
     expect((await of(butterId)).known).toMatchObject({ per100From: 'table' })
     expect((await as(person).put(`/api/v1/offers/${butterId}/product`, { barcode: '5900000000015', foodId: null })).status).toBe(200)
     expect(await of(butterId)).toMatchObject({ matched: { barcode: '5900000000015', by: 'person', ingredients: null }, known: null })

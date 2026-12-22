@@ -7,6 +7,7 @@ import { INGREDIENTS_FROM, VALUES_FROM } from '../domain/shop-products'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { FoodScoreSchema } from './food-score'
 import { MacrosSchema } from './nutrition'
+import { SourcePageSchema } from './shop-products'
 
 const price = z.number().int().min(1).max(1_000_000)
 
@@ -87,9 +88,13 @@ export const OfferKnownSchema = z
     /** null where there is nothing to make an estimate from. */
     per100: orNull(MacrosSchema),
     per100From: z.enum(VALUES_FROM).nullable(),
-    /** Of the same product in the copy of Open Food Facts. */
+    /** The page of its maker, or of another shop, where they are from one. */
+    per100Page: orNull(SourcePageSchema),
+    /** Of the same product on the page of its maker or of another shop, or in Open Food Facts. */
     ingredients: z.string().nullable(),
     ingredientsFrom: z.enum(INGREDIENTS_FROM).nullable(),
+    /** As `per100Page`, for the ingredients. */
+    ingredientsPage: orNull(SourcePageSchema),
     /** null for what is not rated, and where too little is known. */
     score: orNull(FoodScoreSchema)
   })

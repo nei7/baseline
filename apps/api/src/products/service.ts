@@ -22,7 +22,7 @@ function toShown(product: ShopProduct): Listed {
   const { chain, id, name, brand, url, category, aisle, loose, barcode, priceGr, priceTo, readOn } = product
   const key = keyOf(product)
   const known = knownOf(key, product)
-  const { per100, per100From, ingredients, ingredientsFrom, score, row } = known
+  const { per100, per100From, ingredients, ingredientsFrom, per100Page, ingredientsPage, score, row } = known
   const size = product.amount === null ? sizeIn(known) : null
   const unit = product.unit ?? size?.unit ?? null
   return {
@@ -46,8 +46,10 @@ function toShown(product: ShopProduct): Listed {
     liquid: isLiquid(unit, row?.[3] ?? null, category),
     per100,
     per100From,
+    per100Page,
     ingredients,
     ingredientsFrom,
+    ingredientsPage,
     score
   }
 }

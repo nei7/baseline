@@ -12,7 +12,7 @@ import { ApiError } from '../http/errors'
 import { inParts, readRecipes } from '../nutrition/alike'
 import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, productsAsOf, similarProducts } from '../nutrition/product-catalog'
 import { scoreOf } from '../nutrition/rated'
-import { workedOut } from '../products/known'
+import { rememberedProducts } from '../products/known'
 
 export type FoodRow = typeof foods.$inferSelect
 
@@ -63,9 +63,9 @@ export function factsOfFood(food: FoodRow, unit: OfferUnit | null): ProductFacts
 
 type Named = Pick<typeof offers.$inferSelect, 'name' | 'product' | 'category' | 'amount' | 'unit'>
 
-let named: { by: Map<string, string>, answers: Map<string, OfferKnown> } | null = null
 /** Offers come and go: now and then the answers start anew. Those over in the last 90 days are asked for too, so there is room for some thousands a person, a few hundred bytes each. */
 const MOST_NAMED = 20_000
+const named = rememberedProducts(MOST_NAMED)
 
 const askedOf = ({ name, product, category, amount, unit }: Named) => JSON.stringify([name, product, category, amount, unit])
 
@@ -75,22 +75,15 @@ const askedOf = ({ name, product, category, amount, unit }: Named) => JSON.strin
  */
 export function knownByName(offer: Named): OfferKnown | null {
   if (offer.category === null) return null
-  const by = listedProducts()
-  if (named?.by !== by || named.answers.size >= MOST_NAMED) named = { by, answers: new Map() }
-  const asked = askedOf(offer)
-  const before = named.answers.get(asked)
-  if (before) return before
   const { name, product, amount } = offer
   const [category, unit] = [offer.category as FoodCategory, offer.unit as OfferUnit | null]
-  const { per100, per100From, ingredients, ingredientsFrom, score } = workedOut({ name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
-  const answer = { liquid: isLiquid(unit, null, category), per100, per100From, ingredients, ingredientsFrom, score }
-  named.answers.set(asked, answer)
-  return answer
+  const { row: _, ...known } = named.of(askedOf(offer), { name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
+  return { liquid: isLiquid(unit, null, category), ...known }
 }
 
 /** Works out a little at a time what is not known yet: the first time, with the lists of thousands of products to read, it takes a few seconds. */
 export async function workOutByName(offers: readonly Named[]): Promise<void> {
-  const todo = offers.filter((offer) => offer.category !== null && !named?.answers.has(askedOf(offer)))
+  const todo = offers.filter((offer) => offer.category !== null && !named.has(askedOf(offer)))
   if (todo.length === 0) return
   await readRecipes()
   await inParts(

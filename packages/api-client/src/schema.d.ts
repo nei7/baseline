@@ -3055,10 +3055,12 @@ export interface components {
             liquid: boolean;
             per100: components["schemas"]["Macros"] | null;
             /** @enum {string|null} */
-            per100From: "label" | "barcode" | "same" | "table" | "alike" | null;
+            per100From: "label" | "maker" | "elsewhere" | "barcode" | "same" | "table" | "alike" | null;
+            per100Page: components["schemas"]["SourcePage"] | null;
             ingredients: string | null;
             /** @enum {string|null} */
-            ingredientsFrom: "label" | "barcode" | "same" | null;
+            ingredientsFrom: "label" | "maker" | "elsewhere" | "barcode" | "same" | null;
+            ingredientsPage: components["schemas"]["SourcePage"] | null;
             score: components["schemas"]["FoodScore"] | null;
         };
         ShopProductTwin: {
@@ -3067,6 +3069,10 @@ export interface components {
             brand: string | null;
             url: string;
             foodId: string | null;
+        };
+        SourcePage: {
+            name: string;
+            url: string;
         };
         FoodScore: {
             value: number;
@@ -3140,10 +3146,12 @@ export interface components {
             liquid: boolean;
             per100: components["schemas"]["Macros"] | null;
             /** @enum {string|null} */
-            per100From: "label" | "barcode" | "same" | "table" | "alike" | null;
+            per100From: "label" | "maker" | "elsewhere" | "barcode" | "same" | "table" | "alike" | null;
+            per100Page: components["schemas"]["SourcePage"] | null;
             ingredients: string | null;
             /** @enum {string|null} */
-            ingredientsFrom: "label" | "barcode" | "same" | null;
+            ingredientsFrom: "label" | "maker" | "elsewhere" | "barcode" | "same" | null;
+            ingredientsPage: components["schemas"]["SourcePage"] | null;
             score: components["schemas"]["FoodScore"] | null;
         };
         EndedOffers: {

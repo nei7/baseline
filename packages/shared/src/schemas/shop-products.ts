@@ -11,6 +11,10 @@ import { MacrosSchema } from './nutrition'
 /** What a product that is listed twice is known by where it is left out. */
 export const ShopProductTwinSchema = z.object({ id: z.string(), name: z.string(), brand: z.string().nullable(), url: z.string(), foodId: IdSchema.nullable() }).meta({ id: 'ShopProductTwin' }) satisfies z.ZodType<Twin>
 
+/** The page of a maker or of another shop that says what a product is made of or what 100 g of it has, for a person to look at. */
+export const SourcePageSchema = z.object({ name: z.string(), url: z.string() }).meta({ id: 'SourcePage' })
+export type SourcePage = z.infer<typeof SourcePageSchema>
+
 export const ShopProductSchema = z
   .object({
     /** "biedronka-0000017529": GET /shop-products/{id}/picture. */
@@ -48,9 +52,13 @@ export const ShopProductSchema = z
     /** null when nobody says, and there is nothing to make an estimate from. */
     per100: orNull(MacrosSchema),
     per100From: z.enum(VALUES_FROM).nullable(),
-    /** As the page of the product has them, or the copy of Open Food Facts for the same product. */
+    /** The page of its maker, or of another shop, where they are from one. */
+    per100Page: orNull(SourcePageSchema),
+    /** As the page of the product has them, that of its maker or of another shop, or Open Food Facts for the same product. */
     ingredients: z.string().nullable(),
     ingredientsFrom: z.enum(INGREDIENTS_FROM).nullable(),
+    /** As `per100Page`, for the ingredients. */
+    ingredientsPage: orNull(SourcePageSchema),
     /** null for what is not rated (water, coffee, spices, food for babies), and where too little is known. */
     score: orNull(FoodScoreSchema)
   })

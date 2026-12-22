@@ -1459,7 +1459,9 @@
     "of": "Dla produktu: {name}.",
     "valuesFrom": {
       "label": "Ze strony sieci.",
+      "maker": "Ze strony producenta.",
       "barcode": "Z Open Food Facts, po kodzie kreskowym.",
+      "elsewhere": "Ze strony innego sklepu.",
       "same": "Z Open Food Facts, dla produktu o tej samej nazwie albo tym samym składzie.",
       "table": "Typowe wartości z tabel USDA. Konkretna sztuka może się trochę różnić.",
       "alike": "To szacunek z podobnych produktów. Dokładne wartości są na opakowaniu."
@@ -1485,7 +1487,9 @@
     },
     "ingredientsFrom": {
       "label": "Ze strony sieci.",
+      "maker": "Ze strony producenta.",
       "barcode": "Z Open Food Facts, po kodzie kreskowym.",
+      "elsewhere": "Ze strony innego sklepu.",
       "same": "Z Open Food Facts, dla produktu o tej samej nazwie albo tym samym składzie."
     }
   },
