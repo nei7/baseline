@@ -3,7 +3,7 @@
  * and that somebody registering. Runs against the built app served by the API on one port, with
  * one account that scripts/e2e-server.ts creates.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, test } from './fixtures'
 
 const OWNER = { name: 'Ala', email: 'ala@example.test', password: 'correct horse battery staple' }
 const GUEST = { name: 'Ola', email: 'ola@example.test', password: 'another long password' }
@@ -62,12 +62,32 @@ test('the profile can be changed in settings and the change stays', async ({ pag
   await expect(page.getByLabel('Wzrost')).toHaveValue('181,5')
 
   await page.getByLabel('Imię').fill('Alicja')
+  // The highest pulse is a whole number a heart can reach: anything else stays in the form.
+  const hint = page.getByText(/^Z niego i z tętna spoczynkowego liczymy obciążenie\./)
+  await page.getByLabel('Najwyższe tętno').fill('250')
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page.getByLabel('Najwyższe tętno')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Wpisz liczbę całkowitą od 100 do 230.', { exact: true })).toBeVisible()
+  await expect(hint).toBeHidden()
+  await page.getByLabel('Najwyższe tętno').fill('172')
+  // The hint comes back in place of the error, and moves the button.
+  await expect(hint).toBeVisible()
   await page.getByRole('button', { name: 'Zapisz' }).click()
   await expect(page.getByText('Zapisano profil.', { exact: true })).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/settings.png', fullPage: true })
 
   await page.reload()
   await expect(page.getByLabel('Imię')).toHaveValue('Alicja')
+  await expect(page.getByLabel('Najwyższe tętno')).toHaveValue('172')
+
+  // Emptied, it is sent as nothing and not left out, so the server forgets it.
+  await page.getByLabel('Najwyższe tętno').fill('')
+  const cleared = confirmed(page, 'PUT', '/api/v1/me/profile', '"maxHeartRate":null')
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await cleared
+  await page.reload()
+  await expect(page.getByLabel('Imię')).toHaveValue('Alicja')
+  await expect(page.getByLabel('Najwyższe tętno')).toHaveValue('')
 })
 
 test('an invitation is created and its link is shown once', async ({ page }) => {

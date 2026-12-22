@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Profile, ProfileSchema } from '@baseline/shared'
+import { NES_2013, OWN_HIGHEST_RANGE, type Profile, ProfileSchema } from '@baseline/shared'
 import type { FormError } from '@nuxt/ui'
 
 /**
@@ -30,7 +30,8 @@ const state = reactive({
   dayStartHour: props.initial?.dayStartHour ?? 3,
   sex: props.initial?.sex ?? UNSET,
   birthDate: props.initial?.birthDate ?? '',
-  heightCm: formatDecimal(props.initial?.heightCm)
+  heightCm: formatDecimal(props.initial?.heightCm),
+  maxHeartRate: formatDecimal(props.initial?.maxHeartRate)
 })
 
 const dayStartItems = computed(() => [0, 1, 2, 3, 4, 5, 6].map(hour => ({ label: t('profile.dayStartOption', { hour }), value: hour })))
@@ -49,14 +50,20 @@ function candidate() {
     dayStartHour: state.dayStartHour,
     sex: state.sex === UNSET ? null : state.sex,
     birthDate: state.birthDate === '' ? null : state.birthDate,
-    heightCm: parseDecimal(state.heightCm)
+    heightCm: parseDecimal(state.heightCm),
+    // An empty field is sent as null and clears it: left out, the server would keep what it has.
+    maxHeartRate: parseDecimal(state.maxHeartRate)
   }
 }
 
 function validate(): FormError[] {
   const parsed = ProfileSchema.safeParse(candidate())
   if (parsed.success) return []
-  return parsed.error.issues.map(issue => ({ name: issue.path.map(String).join('.'), message: issue.message }))
+  return parsed.error.issues.map((issue) => {
+    const name = issue.path.map(String).join('.')
+    // The schema's own words for this one speak of types, so the field says what to type instead.
+    return { name, message: name === 'maxHeartRate' ? t('profile.maxHeartRateWrong', OWN_HIGHEST_RANGE) : issue.message }
+  })
 }
 
 function onSubmit() {
@@ -161,6 +168,31 @@ function onSubmit() {
           </UInput>
         </UFormField>
       </div>
+
+      <UFormField
+        name="maxHeartRate"
+        :label="t('profile.maxHeartRate')"
+      >
+        <UInput
+          v-model="state.maxHeartRate"
+          inputmode="numeric"
+          autocomplete="off"
+          class="w-full sm:w-1/3"
+        >
+          <template #trailing>
+            <span class="text-sm text-muted">{{ t('profile.maxHeartRateUnit') }}</span>
+          </template>
+        </UInput>
+        <template #help>
+          {{ t('profile.maxHeartRateHint') }}
+          <a
+            :href="NES_2013.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline decoration-1 underline-offset-2"
+          >{{ t('profile.maxHeartRateSource') }}</a>
+        </template>
+      </UFormField>
     </fieldset>
 
     <div>

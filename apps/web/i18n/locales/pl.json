@@ -98,6 +98,11 @@
     "birthDate": "Data urodzenia",
     "heightCm": "Wzrost",
     "heightUnit": "cm",
+    "maxHeartRate": "Najwyższe tętno",
+    "maxHeartRateUnit": "/min",
+    "maxHeartRateHint": "Z niego i z tętna spoczynkowego liczymy obciążenie. Wpisz je, jeśli znasz je z pomiaru. Bez niego wyliczamy je z wieku: 211 − 0,64 × wiek. U 3320 zdrowych dorosłych to równanie miało błąd standardowy około 11 uderzeń na minutę, więc zmierzona wartość jest lepsza.",
+    "maxHeartRateSource": "Badanie",
+    "maxHeartRateWrong": "Wpisz liczbę całkowitą od {min} do {max}.",
     "saved": "Zapisano profil."
   },
   "today": {
