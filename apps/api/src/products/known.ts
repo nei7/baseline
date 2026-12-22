@@ -5,12 +5,12 @@
  * words of its name, or by all of its ingredients. An apple is what every apple is. Only then come
  * estimates, and they say so.
  */
-import { type FoodCategory, type FoodScore, type IngredientsFrom, type Macros, type ValuesFrom, normaliseText } from '@baseline/shared'
+import { type FoodScore, type IngredientsFrom, type Macros, type ValuesFrom, normaliseText } from '@baseline/shared'
 import { sameRecipe, valuesLike } from '../nutrition/alike'
 import { asOnLabel } from '../nutrition/ingredient-shares'
-import { isNotRated, plainFood } from '../nutrition/plain-food'
+import { canHave, isBySpoon, isNotRated, plainFood } from '../nutrition/plain-food'
 import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, sameProducts } from '../nutrition/product-catalog'
-import { BY_THE_SPOON, scoreOf } from '../nutrition/rated'
+import { scoreOf } from '../nutrition/rated'
 import type { ShopProduct } from './file'
 
 export interface KnownProduct {
@@ -44,18 +44,21 @@ export interface ToKnow extends Pick<ShopProduct, 'name' | 'brand' | 'amount' | 
   what?: string
 }
 
-/** An entry without energy is one nobody has filled in, unless it is of a drink, of salt or of a sweetener. */
-const MAY_BE_ZERO: ReadonlySet<string | null> = new Set<FoodCategory>(['beverages', 'spices'])
+/** "Coca-Cola lub Coca-Cola Zero", "Zestaw słodyczy", "Wszystkie wędliny": of several things that have little in common a name alone says nothing. */
+const SEVERAL = /^zestaw |(wszystkie|selekcja) (\S+ )?wedlin|(,(?!\d)| lub | i ).*\b(zero|light|bez cukru)\b|\b(zero|light|bez cukru)\b.*(,(?!\d)| lub | i )/
 
-export function workedOut({ name, what, brand, amount, unit, category, aisle, barcode, per100: printed, ingredients: listed = null, forChildren }: ToKnow): KnownProduct {
-  const isFilledIn = ([, , , , kcal]: ProductRow) => kcal > 0 || MAY_BE_ZERO.has(category)
+export function workedOut({ name, what, brand, amount, unit, category, aisle, barcode, per100: label, ingredients: listed = null, forChildren }: ToKnow): KnownProduct {
+  const isRight = (row: ProductRow) => canHave(macrosOf(row), { name, category })
+  const printed = label && canHave(label, { name, category }) ? label : null
   const found = barcode === null ? undefined : productOf(barcode)
-  const byBarcode = found && isFilledIn(found) ? found : null
+  const byBarcode = found && isRight(found) ? found : null
   // Where the shop sells it as food for small children, its name need not say so: on 2026-12-21 those of 3 of the 51 on that shelf of Biedronka did not.
   const notRated = forChildren === true || isNotRated({ name, brand })
-  const plain = notRated ? null : plainFood({ name, category, ingredients: listed })
-  const same = () => typical(sameProducts({ name, brand, amount, unit }).filter(isFilledIn)) ?? (listed === null ? null : typical(sameRecipe(listed, name).filter(isFilledIn)))
-  const row = byBarcode ?? (plain?.fresh ? null : same())
+  const bySpoon = isBySpoon({ name, what, category, amount, unit })
+  const plain = notRated || bySpoon ? null : plainFood({ name, category, ingredients: listed, amount, unit })
+  const isSeveral = listed === null && SEVERAL.test(normaliseText(name))
+  const same = () => typical(sameProducts({ name, brand, amount, unit }).filter(isRight)) ?? (listed === null ? null : typical(sameRecipe(listed, name).filter(isRight)))
+  const row = byBarcode ?? (plain?.fresh || isSeveral ? null : same())
   const ingredients = listed ?? (row && ingredientsOf(row[0]))
   const ingredientsFrom = ingredients === null ? null : listed !== null ? 'label' : byBarcode ? 'barcode' : 'same'
   const whole = (per100: Macros | null, from: ValuesFrom): KnownProduct => ({
@@ -63,7 +66,7 @@ export function workedOut({ name, what, brand, amount, unit, category, aisle, ba
     per100From: per100 && from,
     ingredients,
     ingredientsFrom,
-    score: notRated ? null : scoreOf({ name, what, brand, ingredients, per100, category, estimated: from === 'alike' }),
+    score: notRated || (per100 === null && isSeveral) ? null : scoreOf({ name, what, brand, ingredients, per100, category, amount, unit, estimated: from === 'alike' }),
     row
   })
   if (printed) return whole(printed, 'label')
@@ -71,7 +74,7 @@ export function workedOut({ name, what, brand, amount, unit, category, aisle, ba
   if (plain) return whole(rounded(asOnLabel(plain.known.composition)), 'table')
   // Too few of what is on these shelves are in the copy, and their names are also those of crisps, seeds and drinks.
   const saysEnough = listed !== null || (aisle !== 'produce' && category !== 'spices')
-  const guess = saysEnough && !notRated && !BY_THE_SPOON.test(normaliseText(name)) ? valuesLike({ name, what, brand, category, ingredients }) : null
+  const guess = saysEnough && !notRated && !isSeveral && !bySpoon ? valuesLike({ name, what, brand, category, ingredients }) : null
   return whole(guess && rounded(guess), 'alike')
 }
 

@@ -3,9 +3,8 @@
  * and flour is flour. Anything more made than that has a list of ingredients, or is like other
  * products (alike.ts).
  */
-import { type FoodCategory, normaliseText } from '@baseline/shared'
+import { type FoodCategory, type Macros, type OfferUnit, normaliseText, readIngredients } from '@baseline/shared'
 import { type Known, knownAs } from './composition'
-import { readIngredients } from './ingredient-list'
 
 /** Food for babies has needs of its own, and what is taken by the dose is a medicine: the method of the score leaves both out. */
 const NOT_RATED = /gerber|\bhipp|bobovita|bebiko|bebilon|enfamil|\bnan (optipro|pro)|(dla|po) (niemowl|dzieci|\d+ ?(mies|m\b))|mleko (modyfik|poczatk|nastepn)|suplement|kapsulk|\d ?mg( |$)/
@@ -15,12 +14,15 @@ export const isNotRated = ({ name, brand }: { name: string, brand: string | null
 const MEAT: ReadonlySet<string | null> = new Set<FoodCategory>(['pork', 'beef', 'poultry', 'lamb_game'])
 const FRESH: ReadonlySet<string | null> = new Set([...MEAT, 'vegetables', 'fruits', 'fish'])
 /** Then it is more than its name says. */
-const DRESSED = /(^| )(w|we|z|ze|po) |smak|\bsm\b|aromat|lukier|sos|panier|marynow|nadziewan|faszerow|przypraw|smazon|pieczon|grillow|mix( |$)|miesz|zestaw|mini warzyw|salatk(?!ow)|surowk|koktajl|burger|kotlet|kielbas|salami|parowk|kaban|nugget|palusz|krokiet|surimi|carpaccio|tatar|gulasz|pulpet|klops|galaret|pasztet|past[aey]( |$)|wedlin|obiadow|piekarnik|frytk|talark/
+const DRESSED = /(^| )(w|we|z|ze|po) |smak|\bsm\b|aromat|lukier|sos|panier|marynow|nadziewan|faszerow|przypraw|smazon|pieczon|grillow|mix( |$)|miesz|zestaw|mini warzyw|salatk(?!ow)|surowk|koktajl|burger|kotlet|kielbas|salami|parowk|kaban|nugget|palusz|krokiet|surimi|carpaccio|tatar|gulasz|pulpet|klops|pierog|sushi|kanapk|galaret|pasztet|past[aey]( |$)|wedlin|obiadow|piekarnik|frytk|talark/
 /** Cured, whether or not the name says so: ham and loin that do not say what of are for bread, and herring comes salted. */
 const CURED = /wedzon|dojrzew|szynka(?!.*(wieprzow|swiez|kosc|skor|miel))|poledwica(?!.*(wolow|wieprzow|swiez))/
 const SALTED = /sledz(?!.*(swiez|mroz|tusz))/
-/** "bez pestek", "z koscia", "w plastrach" change nothing about what it is. */
-const AS_IT_IS = /(^| )(bez|z|ze|w) (\S+ )?(pest\S*|kosc\S*|skor\S*|osc\S*|glow\S*|plast\S*|kost[kc]\S*|wolowin\S*|wieprzowin\S*|kurczak\S*|indyk\S*|peczk\S*|doniczc\S*|siatc\S*|lisc\S*|natk\S*|piersi|udzc\S*|lopatk\S*|szynk\S*|karkowk\S*|karpi\S*|dorsz\S*|losos\S*|mintaj\S*|morszczuk\S*|mirun\S*|pstrag\S*|sandacz\S*|tilapi\S*|halibut\S*)/g
+/** So little ham, loin or bacon is slices for bread, whatever it is of. All of the shops on 2026-12-22 in packs under this were. */
+const SLICED_G = 300
+const SLICED = /(^| )(szynk|schab|boczek|boczk|karkowk)/
+/** "bez pestek", "z koscia", "w plastrach" change nothing about what it is, nor does what it is a piece of: "z łososia", but not "z łososiem". */
+const AS_IT_IS = /(^| )(bez|z|ze|w) (\S+ )?(pest\S*|kosc\S*|skor\S*|osc\S*|glow\S*|plast\S*|kost[kc]\S*|peczk\S*|doniczc\S*|siatc\S*|lisc\S*|natk\S*|(wolowiny|wieprzowiny|kurczaka|indyka|piersi|udzca|lopatki|szynki|karkowki|karpia|dorsza|lososia|mintaja|morszczuka|miruny|pstraga|sandacza|tilapii|halibuta)(?![^ ,]))/g
 /** In a jar or a tin, "565/340g", it lies in something. */
 const IN_A_TIN = /\d\/\d/
 /** Cuts of meat the shop has put on no shelf. */
@@ -36,7 +38,7 @@ const MOSTLY_WATER = 50
 const STAPLE = /^(maka|makaron|kasza|ryz|platki (owsian\S*|jeczm\S*|zytn\S*|gorsk\S*)|mleko|maslo|olej|oliwa|cukier|miod|jaja|jajka|orzechy|migdaly|pestki|slonecznik|siemie|soczewica|daktyle|twarog)( |$)/
 /** Then there is something more in it. */
 const WITH_MORE = /(^| )(w|we|z|ze|po|do) |smak|kinder|\bsm\b|sos|truskaw|owoc|malin|jagod|brzoskw|wanil|czekol|czosnk|karmel|wedzon|solon|prazon|salatk|zup|krem|dani|lekk|light|bez|wysokobialk|protein|kakao|\bpitn|roslin|sojow|ryzow|kokos|zageszcz|proszk|pad thai|carbonar|bolo(gn|ns)|ramen|chow|soba|wonton|udon|instant/
-const NOTHING_MORE = / z (oliwek|pest\S* \S+|peln\S* \S+|woln\S* \S+|chowu( \S+)?|sciolk\S*|gryki|lnu)/g
+const NOTHING_MORE = / z (oliwek|pest\S* \S+|peln\S* \S+|woln\S* \S+|chowu( \S+)?|sciolk\S*|gryki|lnu)|(?<=^kasza .*)prazon\S*/g
 const comesDownToItself = (plain: string) => STAPLE.test(plain) && !WITH_MORE.test(plain.replace(NOTHING_MORE, ''))
 
 /** One of those kitchen goods, and nothing else with it. */
@@ -47,6 +49,36 @@ const MADE: ReadonlySet<string | null> = new Set<FoodCategory>(['sweets', 'snack
 export const isMade = (category: string | null): boolean => MADE.has(category)
 /** But for sugar and honey among the sweets, and nuts among the snacks: of the products of the shops on 2026-12-21, only sugar and honey. */
 const ON_MADE_SHELVES = /^(cukier|miod|orzechy|migdaly|pestki|slonecznik|daktyle)( |$)/
+
+/** Coffee, tea and stock cubes: 100 g of them as they are sold is nothing anybody eats, and the names alike are of the drink as often as of the leaves. */
+const BY_THE_SPOON = /(^| )(kaw[ay]|herbat[ay]|herbatk[ai]|yerba|napar|bulion|kostk[ai] rosol\S*)( |$)/
+/** In grams. In packs up to this size herbs and spices are dried, and what tables have of them is about fresh ones. */
+const LARGEST_OF_SPICE = 50
+
+/** Whether nobody eats 100 g of a thing as it is sold. What is sold by the litre is ready to drink, whatever its name says. */
+export const isBySpoon = ({ name, what = '', category, amount = null, unit = null }: { name: string, what?: string | undefined, category: string | null, amount?: number | null | undefined, unit?: OfferUnit | null | undefined }): boolean =>
+  unit !== 'ml' && (BY_THE_SPOON.test(normaliseText(`${name} ${what}`)) || (category === 'spices' && unit === 'g' && amount !== null && amount <= LARGEST_OF_SPICE))
+
+const MAY_BE_NOTHING: ReadonlySet<string | null> = new Set<FoodCategory>(['beverages', 'spices'])
+/** All carbohydrate, and no energy. */
+const SWEETENER = /eryt|ksylit|stewi|slodzik/
+/** In grams. With less a drink still has nothing in it. */
+const NEXT_TO_NOTHING = 1
+/** Dry they have about 350 kcal. */
+const DRY = /^(makaron|kasza|ryz|platki)( |$)/
+const NOT_DRY = /konjac|shirataki|gotow|swiez|mroz|parow|instant|minut| (z|ze|w|po) /
+const LEAST_DRY_KCAL = 250
+
+/**
+ * Whether 100 g of a thing can have what somebody has written down. No energy is a form nobody has
+ * filled in, or only in part, unless it is of a drink, of salt or of a sweetener; and dry pasta with
+ * 150 kcal is cooked pasta.
+ */
+export function canHave({ kcal, proteinG, fatG, carbsG }: Pick<Macros, 'kcal' | 'proteinG' | 'fatG' | 'carbsG'>, { name, category }: { name: string, category: string | null }): boolean {
+  const plain = normaliseText(name)
+  if (kcal === 0) return proteinG + fatG < NEXT_TO_NOTHING && (SWEETENER.test(plain) || (carbsG < NEXT_TO_NOTHING && MAY_BE_NOTHING.has(category) && !BY_THE_SPOON.test(plain)))
+  return kcal >= LEAST_DRY_KCAL || category !== 'grains' || !DRY.test(plain) || NOT_DRY.test(plain.replace(NOTHING_MORE, ''))
+}
 
 export interface PlainFood {
   known: Known
@@ -62,8 +94,17 @@ function isAllOf({ thing }: Known, ingredients: string): boolean {
   return list.length === 1 && knownAs(list[0]!.name)?.thing === thing
 }
 
+/** What a product is called, and how much of it there is, where that is known. */
+export interface Named {
+  name: string
+  category: string | null
+  ingredients: string | null
+  amount?: number | null
+  unit?: OfferUnit | null
+}
+
 /** What a thing is by its name alone, where that is enough: fruit, vegetables, meat, fish, water, flour, milk. null for anything more made than that. */
-export function plainFood({ name, category, ingredients }: { name: string, category: string | null, ingredients: string | null }): PlainFood | null {
+export function plainFood({ name, category, ingredients, amount = null, unit = null }: Named): PlainFood | null {
   const plain = normaliseText(name)
   const as = (words: string, fresh: boolean): PlainFood | null => {
     const known = knownAs(words)
@@ -74,7 +115,7 @@ export function plainFood({ name, category, ingredients }: { name: string, categ
   const isHerb = category === 'spices'
   if (!FRESH.has(category) && !isHerb && !(category === null && CUT.test(plain))) return null
   const isFruit = category === 'fruits' || category === 'vegetables'
-  if (DRESSED.test(plain.replace(AS_IT_IS, ' ')) || (isFruit && IN_A_TIN.test(name)) || (MEAT.has(category) && CURED.test(plain)) || (category === 'fish' && SALTED.test(plain))) return null
+  if (DRESSED.test(plain.replace(AS_IT_IS, ' ')) || (isFruit && IN_A_TIN.test(name)) || (MEAT.has(category) && (CURED.test(plain) || (unit === 'g' && amount !== null && amount < SLICED_G && SLICED.test(plain)))) || (category === 'fish' && SALTED.test(plain))) return null
   // In a list of ingredients sweet pepper is the spice, and what is for salads is cheese.
   const food = as(isFruit ? plain.replace(/ (slodk|salatkow|deserow)\S*/g, '') : plain, true)
   return food && isHerb && food.known.composition.water < MOSTLY_WATER ? null : food
