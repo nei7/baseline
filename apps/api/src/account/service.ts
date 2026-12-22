@@ -17,7 +17,8 @@ function toProfile(row: ProfileRow): Profile {
     dayStartHour: row.dayStartHour,
     sex: row.sex as Profile['sex'],
     birthDate: row.birthDate,
-    heightCm: row.heightCm
+    heightCm: row.heightCm,
+    maxHeartRate: row.maxHeartRate
   }
 }
 
@@ -39,7 +40,9 @@ export async function saveProfile(user: AuthUser, profile: Profile, now: Date = 
     dayStartHour: profile.dayStartHour,
     sex: profile.sex,
     birthDate: profile.birthDate,
-    heightCm: profile.heightCm
+    heightCm: profile.heightCm,
+    // An app from before the highest pulse saves the profile without it, and must not wipe it out.
+    ...(profile.maxHeartRate === undefined ? {} : { maxHeartRate: profile.maxHeartRate })
   }
   await db.transaction(async (tx) => {
     await tx

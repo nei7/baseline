@@ -1,5 +1,6 @@
 /** The account: who is logged in, their profile, and invitations for other people. */
 import { z } from 'zod'
+import { OWN_HIGHEST_RANGE } from '../domain/load'
 import { IdSchema, InstantSchema, LocalDateSchema, LocaleSchema, TimeZoneSchema, orNull } from './common'
 
 export const SEXES = ['female', 'male'] as const
@@ -21,7 +22,12 @@ export const ProfileSchema = z
     dayStartHour: z.number().int().min(0).max(6),
     sex: SexSchema.nullable(),
     birthDate: LocalDateSchema.nullable(),
-    heightCm: z.number().min(100).max(250).nullable()
+    heightCm: z.number().min(100).max(250).nullable(),
+    /**
+     * The highest pulse the person knows of themselves. null: worked out from their age. An app from
+     * before this field saves the profile without it, so left out it stays as it was.
+     */
+    maxHeartRate: z.number().int().min(OWN_HIGHEST_RANGE.min).max(OWN_HIGHEST_RANGE.max).nullable().optional()
   })
   .meta({ id: 'Profile' })
 export type Profile = z.infer<typeof ProfileSchema>

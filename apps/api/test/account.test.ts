@@ -29,6 +29,25 @@ describe('PUT /api/v1/me/profile', () => {
     })
   })
 
+  it('keeps the highest pulse when a save leaves it out, and clears it on null', async () => {
+    const person = await createPerson()
+    const saved = async (profile: object) => ((await (await as(person).put('/api/v1/me/profile', profile)).json()) as { profile: { maxHeartRate: number | null } }).profile.maxHeartRate
+    expect(await saved(validProfile)).toBeNull()
+    expect(await saved({ ...validProfile, maxHeartRate: 187 })).toBe(187)
+    // An app from before this field sends the whole profile without it.
+    expect(await saved({ ...validProfile, displayName: 'Ola', sex: 'female' })).toBe(187)
+    expect(await (await as(person).get('/api/v1/me')).json()).toMatchObject({ profile: { displayName: 'Ola', sex: 'female', maxHeartRate: 187 } })
+    expect(await saved({ ...validProfile, maxHeartRate: null })).toBeNull()
+    expect(await (await as(person).get('/api/v1/me')).json()).toMatchObject({ profile: { maxHeartRate: null } })
+  })
+
+  it('takes a highest pulse only as a whole number a wrist could measure', async () => {
+    const person = await createPerson()
+    const status = async (maxHeartRate: unknown) => (await as(person).put('/api/v1/me/profile', { ...validProfile, maxHeartRate })).status
+    expect(await Promise.all([99, 231, 150.5, '150'].map(status))).toEqual([422, 422, 422, 422])
+    expect([await status(100), await status(230)]).toEqual([200, 200])
+  })
+
   it('trims the name', async () => {
     const person = await createPerson()
     const saved = await as(person).put('/api/v1/me/profile', { ...validProfile, displayName: '  Ala  ' })
