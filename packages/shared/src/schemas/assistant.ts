@@ -1,28 +1,41 @@
 /** The assistant: what it may read, conversations with it, what it proposes, and summaries. */
 import { z } from 'zod'
-import { ASSISTANT_DATA, SUMMARY_KINDS } from '../domain/assistant'
+import { ASSISTANT_DATA, SUMMARY_KINDS, WEEK_AREAS } from '../domain/assistant'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, ErrorCodeSchema, orNull } from './common'
-import { HabitKindSchema, HabitScheduleSchema, habitTargetProblem } from './habits'
+import { HabitKindSchema, HabitLogStatusSchema, HabitScheduleSchema, habitTargetProblem } from './habits'
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { KitchenMeasureSchema, MealSlotSchema, ProposedPortionSchema, RecipeInputSchema } from './nutrition'
-import { PlannerItemInputSchema } from './planner'
-import { ExerciseInputSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
+import { PlannerItemInputSchema, TimeOfDaySchema } from './planner'
+import { ExerciseInputSchema, MuscleSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
 
 // ---- settings ---------------------------------------------------------------------------------
 
+const allowFields = { plan: z.boolean(), habits: z.boolean(), training: z.boolean(), nutrition: z.boolean(), shopping: z.boolean(), mood: z.boolean(), journal: z.boolean() }
+
 export const AssistantAllowSchema = z
-  .object({ plan: z.boolean(), habits: z.boolean(), training: z.boolean(), nutrition: z.boolean(), shopping: z.boolean(), mood: z.boolean(), journal: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
+  .object({ ...allowFields, body: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
   .meta({ id: 'AssistantAllow' })
+
+/** As it is sent. An app from before a switch existed leaves it out, and the switch stays as it was. */
+export const AssistantAllowInputSchema = z.object({ ...allowFields, body: z.boolean().optional() }).meta({ id: 'AssistantAllowInput' })
 
 export const AssistantSettingsInputSchema = z
   .object({
     /** The person agreed that what the switches allow is sent to the model's provider. */
     enabled: z.boolean(),
-    allow: AssistantAllowSchema
+    allow: AssistantAllowInputSchema
   })
   .meta({ id: 'AssistantSettingsInput' })
 export type AssistantSettingsInput = z.infer<typeof AssistantSettingsInputSchema>
+
+/**
+ * The review of a week written by itself: on Monday, from this hour of the person's own clock on,
+ * about the week that ended. Off until asked for: it sends the week to the model's provider with
+ * nobody pressing a button.
+ */
+export const AssistantWeeklySchema = z.object({ on: z.boolean(), time: TimeOfDaySchema }).meta({ id: 'AssistantWeekly' })
+export type AssistantWeekly = z.infer<typeof AssistantWeeklySchema>
 
 export const AssistantStateSchema = z
   .object({
@@ -34,7 +47,8 @@ export const AssistantStateSchema = z
     model: z.string().nullable(),
     /** What this person's use cost this month, and the most it may cost, in US dollars. */
     spentUsd: z.number(),
-    budgetUsd: z.number()
+    budgetUsd: z.number(),
+    weekly: AssistantWeeklySchema
   })
   .meta({ id: 'AssistantState' })
 export type AssistantState = z.infer<typeof AssistantStateSchema>
@@ -257,7 +271,15 @@ export const PeriodFactsSchema = z
     weight: orNull(z.object({ trendKg: z.number(), perWeekKg: z.number().nullable() })),
     nutrition: orNull(z.object({ days: z.number().int(), kcal: z.number(), proteinG: z.number(), targetKcal: z.number().nullable(), targetProteinG: z.number().nullable() })),
     mood: orNull(z.object({ checkins: z.number().int(), mood: z.number(), energy: z.number().nullable(), stress: z.number().nullable(), sleepHours: z.number().nullable() })),
-    journal: orNull(z.object({ entries: z.number().int() }))
+    journal: orNull(z.object({ entries: z.number().int() })),
+    /**
+     * Nights the person's devices measured: how many, and the mean hours asleep. `usual`: between
+     * which hours most nights of the four weeks before lay, on the same device; null with too few
+     * nights, or when the nights are of devices that are not compared with each other.
+     */
+    sleep: orNull(z.object({ nights: z.number().int(), hours: z.number(), usual: orNull(z.object({ low: z.number(), high: z.number() })) })),
+    /** Days with steps counted, and the mean of them. */
+    steps: orNull(z.object({ days: z.number().int(), perDay: z.number().int() }))
   })
   .meta({ id: 'PeriodFacts' })
 export type PeriodFacts = z.infer<typeof PeriodFactsSchema>
@@ -279,3 +301,118 @@ export type AssistantSummary = z.infer<typeof AssistantSummarySchema>
 export const AssistantSummariesSchema = z
   .object({ day: orNull(AssistantSummarySchema), week: orNull(AssistantSummarySchema) })
   .meta({ id: 'AssistantSummaries' })
+
+// ---- the review of a week ---------------------------------------------------------------------
+
+/**
+ * A day of a habit in a week: what was logged, or else `off` for a day the habit was not expected
+ * on and `open` for one it was.
+ */
+export const WEEK_DAY_MARKS = [...HabitLogStatusSchema.options, 'off', 'open'] as const
+export type WeekDayMark = (typeof WEEK_DAY_MARKS)[number]
+
+export const WeekHabitSchema = z
+  .object({
+    id: IdSchema,
+    name: z.string(),
+    area: z.enum(AREAS),
+    kept: z.number().int(),
+    expected: z.number().int(),
+    /** One for each day of the review, from Monday on. */
+    days: z.array(z.enum(WEEK_DAY_MARKS))
+  })
+  .meta({ id: 'WeekHabit' })
+export type WeekHabit = z.infer<typeof WeekHabitSchema>
+
+/**
+ * What the app counted for a week, day by day where a chart can show it. A part is null when the
+ * assistant may not read it, or when there is nothing in it.
+ */
+export const WeekFactsSchema = z
+  .object({
+    /** The Monday. */
+    from: LocalDateSchema,
+    /** The last day counted: the Sunday, or the day the review was asked for. */
+    to: LocalDateSchema,
+    /** The week is over: its last day is expected of habits like the others. */
+    over: z.boolean(),
+    habits: orNull(z.object({ kept: z.number().int(), expected: z.number().int(), each: z.array(WeekHabitSchema) })),
+    /** Tasks of the days of the week: done by its last day, and still open. */
+    tasks: orNull(z.object({ done: z.number().int(), open: z.number().int() })),
+    training: orNull(
+      z.object({
+        workouts: z.number().int(),
+        sets: z.number().int(),
+        volumeKg: z.number(),
+        /** Hard sets per muscle; a muscle that only assists counts half. */
+        muscles: z.array(z.object({ muscle: MuscleSchema, sets: z.number() })),
+        /** Records set in the workouts of the week. */
+        records: z.number().int(),
+        sessions: z.array(z.object({ date: LocalDateSchema, name: z.string(), sets: z.number().int(), volumeKg: z.number() }))
+      })
+    ),
+    weight: orNull(z.object({ trendKg: z.number(), perWeekKg: z.number().nullable() })),
+    nutrition: orNull(
+      z.object({
+        /** Only days with something written down. */
+        days: z.array(z.object({ date: LocalDateSchema, kcal: z.number(), proteinG: z.number() })),
+        kcal: z.number(),
+        proteinG: z.number(),
+        targetKcal: z.number().nullable(),
+        targetProteinG: z.number().nullable()
+      })
+    ),
+    /** Nights by the day of waking up. Never a grade: the hours, next to what is usual for this person. */
+    sleep: orNull(
+      z.object({
+        nights: z.array(z.object({ date: LocalDateSchema, hours: z.number() })),
+        hours: z.number(),
+        usual: orNull(z.object({ low: z.number(), high: z.number() }))
+      })
+    ),
+    steps: orNull(z.object({ days: z.array(z.object({ date: LocalDateSchema, steps: z.number().int() })), perDay: z.number().int() })),
+    mood: orNull(
+      z.object({
+        days: z.array(z.object({ date: LocalDateSchema, mood: z.number(), energy: z.number().nullable(), stress: z.number().nullable() })),
+        mood: z.number(),
+        energy: z.number().nullable(),
+        stress: z.number().nullable(),
+        sleepHours: z.number().nullable()
+      })
+    ),
+    journal: orNull(z.object({ entries: z.number().int() })),
+    /** The week before, for the numbers to stand next to; null when it had nothing. */
+    before: orNull(PeriodFactsSchema)
+  })
+  .meta({ id: 'WeekFacts' })
+export type WeekFacts = z.infer<typeof WeekFactsSchema>
+
+/** The words of a review. Every number on the page comes from WeekFacts, never from here. */
+export const WeekTextSchema = z.object({
+  headline: z.string(),
+  overview: z.string(),
+  sections: z.array(z.object({ area: z.enum(WEEK_AREAS), text: z.string() })),
+  good: z.array(z.string()),
+  noticed: z.array(z.string()),
+  suggestions: z.array(z.string())
+})
+export type WeekText = z.infer<typeof WeekTextSchema>
+
+export const WeekReviewSchema = z
+  .object({
+    /** The Monday of the week. */
+    monday: LocalDateSchema,
+    ...WeekTextSchema.shape,
+    facts: WeekFactsSchema,
+    /** The journal or a note of the week speaks of death or of hurting oneself: show the numbers to call. */
+    crisis: z.boolean(),
+    createdAt: InstantSchema
+  })
+  .meta({ id: 'WeekReview' })
+export type WeekReview = z.infer<typeof WeekReviewSchema>
+
+/** The weeks that have a review, newest first. */
+export const WeekListSchema = z
+  .object({ items: z.array(z.object({ monday: LocalDateSchema, headline: z.string(), createdAt: InstantSchema }).meta({ id: 'WeekListed' })) })
+  .meta({ id: 'WeekList' })
+export type WeekList = z.infer<typeof WeekListSchema>

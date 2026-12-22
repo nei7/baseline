@@ -1,6 +1,8 @@
 /** Reminders: which, when, and the devices they go to. */
 import { z } from 'zod'
-import { orNull } from './common'
+import { REMINDERS } from '../content/reminders'
+import { REMINDER_ANSWERS } from '../domain/notices'
+import { IdSchema, LocalDateSchema, orNull } from './common'
 import { TimeOfDaySchema } from './planner'
 
 /** The hour of each reminder, or null for none. */
@@ -26,11 +28,37 @@ export type ReminderMail = z.infer<typeof ReminderMailSchema>
 export const ReminderMailInputSchema = z.object({ on: z.boolean() }).meta({ id: 'ReminderMailInput' })
 export type ReminderMailInput = z.infer<typeof ReminderMailInputSchema>
 
+/**
+ * Habits at their own hours. `names`: the notification carries the name of the habit, which can
+ * then be read on a locked screen; without it the notification says only that it is time for a habit.
+ */
+export const HabitRemindersSchema = z.object({ on: z.boolean(), names: z.boolean() }).meta({ id: 'HabitReminders' })
+export type HabitReminders = z.infer<typeof HabitRemindersSchema>
+
+/**
+ * What the person answered a reminder with, from its buttons. `later`: it comes back in an hour,
+ * unless the day of the person is over by then. `quiet`: nothing more of it today. Answering twice
+ * changes nothing.
+ */
+export const ReminderAnswerInputSchema = z
+  .object({
+    kind: z.enum([...REMINDERS, 'habit']),
+    /** The day the reminder was of. */
+    date: LocalDateSchema,
+    /** Which habit; only for `habit`. */
+    habitId: IdSchema.nullable().default(null),
+    answer: z.enum(REMINDER_ANSWERS)
+  })
+  .refine((input) => (input.kind === 'habit') === (input.habitId !== null), { path: ['habitId'], message: 'A habit needs its id, and nothing else has one' })
+  .meta({ id: 'ReminderAnswerInput' })
+export type ReminderAnswerInput = z.infer<typeof ReminderAnswerInputSchema>
+
 export const RemindersSchema = z
   .object({
     /** The key a browser needs to subscribe; null when this server cannot send notifications. */
     publicKey: z.string().nullable(),
     settings: ReminderSettingsSchema,
+    habits: HabitRemindersSchema,
     /** How many devices get them. */
     devices: z.number().int(),
     /** Null when this server has no mailbox to send from. */
