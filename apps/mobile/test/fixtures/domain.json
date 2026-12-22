@@ -1958,6 +1958,40 @@
     {"args":[719.5],"result":"11:59"},
     {"args":[1440],"result":"24:00"}
   ],
+  "amountText": [
+    {"args":[0],"result":"0"},
+    {"args":[0.04],"result":"0"},
+    {"args":[0.05],"result":"0,1"},
+    {"args":[0.4],"result":"0,4"},
+    {"args":[7.5],"result":"7,5"},
+    {"args":[9.94],"result":"9,9"},
+    {"args":[9.95],"result":"10"},
+    {"args":[9.96],"result":"10"},
+    {"args":[10],"result":"10"},
+    {"args":[10.4],"result":"10"},
+    {"args":[10.5],"result":"11"},
+    {"args":[53.7],"result":"54"},
+    {"args":[99.5],"result":"100"},
+    {"args":[144.6],"result":"145"},
+    {"args":[1234.56],"result":"1235"}
+  ],
+  "zoneParts": [
+    {"args":[{"nearMax":5,"light":15,"vigorous":0,"moderate":30}],"result":[{"zone":"light","minutes":15,"share":0.3},{"zone":"moderate","minutes":30,"share":0.6},{"zone":"vigorous","minutes":0,"share":0},{"zone":"nearMax","minutes":5,"share":0.1}]},
+    {"args":[{"light":0,"moderate":0,"vigorous":0,"nearMax":0}],"result":[{"zone":"light","minutes":0,"share":0},{"zone":"moderate","minutes":0,"share":0},{"zone":"vigorous","minutes":0,"share":0},{"zone":"nearMax","minutes":0,"share":0}]},
+    {"args":[{"light":0,"moderate":0,"vigorous":12.5,"nearMax":0}],"result":[{"zone":"light","minutes":0,"share":0},{"zone":"moderate","minutes":0,"share":0},{"zone":"vigorous","minutes":12.5,"share":1},{"zone":"nearMax","minutes":0,"share":0}]},
+    {"args":[{"light":61.3,"moderate":24.9,"vigorous":9.6,"nearMax":0.4}],"result":[{"zone":"light","minutes":61.3,"share":0.6372141372141372},{"zone":"moderate","minutes":24.9,"share":0.2588357588357589},{"zone":"vigorous","minutes":9.6,"share":0.0997920997920998},{"zone":"nearMax","minutes":0.4,"share":0.004158004158004159}]}
+  ],
+  "loadFrom": [
+    {"args":["2026-12-22"],"result":"2026-11-23"},
+    {"args":["2026-01-15"],"result":"2025-12-17"},
+    {"args":["2028-03-01"],"result":"2028-02-01"},
+    {"args":["2027-03-28"],"result":"2027-02-27"}
+  ],
+  "loadBars": [
+    {"args":[[{"date":"2026-11-22","load":50,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-23","load":40,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-30","load":null,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-01","load":0,"zoneMin":null,"measuredMin":90,"whole":false},{"date":"2026-12-22","load":80.5,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-23","load":10,"zoneMin":null,"measuredMin":720,"whole":true}],"2026-11-23","2026-12-22"],"result":[{"date":"2026-11-23","index":0,"load":40,"measuredMin":720,"whole":true},{"date":"2026-12-01","index":8,"load":0,"measuredMin":90,"whole":false},{"date":"2026-12-22","index":29,"load":80.5,"measuredMin":720,"whole":true}]},
+    {"args":[[{"date":"2026-11-22","load":50,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-23","load":40,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-30","load":null,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-01","load":0,"zoneMin":null,"measuredMin":90,"whole":false},{"date":"2026-12-22","load":80.5,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-23","load":10,"zoneMin":null,"measuredMin":720,"whole":true}],"2026-12-23","2027-01-21"],"result":[{"date":"2026-12-23","index":0,"load":10,"measuredMin":720,"whole":true}]},
+    {"args":[[],"2026-11-23","2026-12-22"],"result":[]}
+  ],
   "choicesFor": [
     {"args":[[{"id":"strap","name":"STRAP","hasKey":false,"nights":0,"lastNight":null,"syncedAt":null,"main":true,"joinedTo":null,"measures":["steps"],"mainFor":["sleep","steps","heart"]}],"sleep"],"result":["strap"]},
     {"args":[[{"id":"strap","name":"STRAP","hasKey":false,"nights":0,"lastNight":null,"syncedAt":null,"main":true,"joinedTo":null,"measures":["steps"],"mainFor":["sleep","steps","heart"]}],"steps"],"result":["strap"]},
@@ -2238,6 +2272,6 @@
     {"args":["2025-12-18T13:50:00.000Z","UTC"],"result":110}
   ],
   "constants": [
-    {"args":[],"result":{"PASSWORD_MIN_LENGTH":10,"LOW_SHARE":0.7,"FAIR_COVERAGE":0.7,"MAX_RATE_PERCENT":{"lose":1,"maintain":0,"gain":0.5},"PROTEIN_PER_KG":{"min":1.6,"max":2.2,"default":1.8},"MAX_STEPS":40,"MAX_STEP_LENGTH":1000,"TEMPLATE_TARGET_RIR":2,"STALL_DAYS":21,"STALL_SESSIONS":4,"SESSIONS_AT_HAND":12,"TAP_WATER":"Woda z kranu","AISLES":["produce","bakery","dairy","meat","fish","dry","canned","seasoning","sweets","drinks","frozen","other"],"DEFAULT_REST_SEC":120,"DEFAULT_ALLOW":{"plan":true,"habits":true,"training":true,"nutrition":true,"shopping":true,"mood":false,"journal":false},"NIGHT_RANGES":{"restingHr":{"min":20,"max":200},"hrvMs":{"min":1,"max":400},"breathsPerMin":{"min":4,"max":60}},"MAX_NIGHT_MINUTES":1440,"USUAL_WINDOW_DAYS":28,"USUAL_MIN_NIGHTS":10,"COUNTED_HERE":"baseline.strap.","SHORTEST_NIGHT_MIN":180,"WEEKS_FROM_DAYS":120,"WEEK_MIN_NIGHTS":3,"WHOOP_EXPORT":"whoop.export","HOURS":24,"PIECE_MIN":5,"WORKOUT_PIECE_SEC":5,"PULSE_RANGE":{"min":25,"max":230},"CALM_HRV_RANGE":{"min":1,"max":400},"MOST_STEPS_AN_HOUR":15000,"PHONE_STEPS":"baseline.phone.","STAGE_SEC":30,"STAGES":{"awake":"a","light":"l","deep":"d","rem":"r","asleep":"s","missing":"-"},"MAX_STAGES":2880,"AWAKENING_MIN":5}}
+    {"args":[],"result":{"PASSWORD_MIN_LENGTH":10,"LOW_SHARE":0.7,"FAIR_COVERAGE":0.7,"MAX_RATE_PERCENT":{"lose":1,"maintain":0,"gain":0.5},"PROTEIN_PER_KG":{"min":1.6,"max":2.2,"default":1.8},"MAX_STEPS":40,"MAX_STEP_LENGTH":1000,"TEMPLATE_TARGET_RIR":2,"STALL_DAYS":21,"STALL_SESSIONS":4,"SESSIONS_AT_HAND":12,"TAP_WATER":"Woda z kranu","AISLES":["produce","bakery","dairy","meat","fish","dry","canned","seasoning","sweets","drinks","frozen","other"],"DEFAULT_REST_SEC":120,"DEFAULT_ALLOW":{"plan":true,"habits":true,"training":true,"nutrition":true,"shopping":true,"mood":false,"journal":false},"NIGHT_RANGES":{"restingHr":{"min":20,"max":200},"hrvMs":{"min":1,"max":400},"breathsPerMin":{"min":4,"max":60}},"MAX_NIGHT_MINUTES":1440,"USUAL_WINDOW_DAYS":28,"USUAL_MIN_NIGHTS":10,"COUNTED_HERE":"baseline.strap.","SHORTEST_NIGHT_MIN":180,"WEEKS_FROM_DAYS":120,"WEEK_MIN_NIGHTS":3,"WHOOP_EXPORT":"whoop.export","LOAD_DAYS":30,"WHOLE_DAY_MIN":600,"RESTING_MIN_NIGHTS":3,"RECENT_MIN_DAYS":5,"BEFORE_MIN_DAYS":10,"OWN_HIGHEST_RANGE":{"min":100,"max":230},"EFFORT_ZONES":["light","moderate","vigorous","nearMax"],"HOURS":24,"PIECE_MIN":5,"WORKOUT_PIECE_SEC":5,"PULSE_RANGE":{"min":25,"max":230},"CALM_HRV_RANGE":{"min":1,"max":400},"MOST_STEPS_AN_HOUR":15000,"PHONE_STEPS":"baseline.phone.","STAGE_SEC":30,"STAGES":{"awake":"a","light":"l","deep":"d","rem":"r","asleep":"s","missing":"-"},"MAX_STAGES":2880,"AWAKENING_MIN":5}}
   ]
 }

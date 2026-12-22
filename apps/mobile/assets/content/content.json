@@ -3240,6 +3240,36 @@
       "url": "/settings"
     }
   },
+  "loadSources": [
+    {
+      "citation": "Zhang Y., Weaver R.G., Armstrong B., Burkart S., Zhang S., Beets M.W. (2020). Validity of Wrist-Worn photoplethysmography devices to measure heart rate: A systematic review and meta-analysis. Journal of Sports Sciences 38(17):2021–2034.",
+      "url": "https://doi.org/10.1080/02640414.2020.1767348"
+    },
+    {
+      "citation": "Bent B., Goldstein B.A., Kibbe W.A., Dunn J.P. (2020). Investigating sources of inaccuracy in wearable optical heart rate sensors. NPJ Digital Medicine 3:18.",
+      "url": "https://doi.org/10.1038/s41746-020-0226-6"
+    },
+    {
+      "citation": "Achten J., Jeukendrup A.E. (2003). Heart rate monitoring: applications and limitations. Sports Medicine 33(7):517–538.",
+      "url": "https://doi.org/10.2165/00007256-200333070-00004"
+    },
+    {
+      "citation": "Banister E.W., Morton R.H., Fitz-Clarke J. (1992). Dose/response effects of exercise modeled from training: physical and biochemical measures. The Annals of Physiological Anthropology 11(3):345–356.",
+      "url": "https://doi.org/10.2114/ahs1983.11.345"
+    },
+    {
+      "citation": "Garber C.E., Blissmer B., Deschenes M.R., Franklin B.A., Lamonte M.J., Lee I.M., Nieman D.C., Swain D.P. (2011). American College of Sports Medicine position stand. Quantity and quality of exercise for developing and maintaining cardiorespiratory, musculoskeletal, and neuromotor fitness in apparently healthy adults: guidance for prescribing exercise. Medicine & Science in Sports & Exercise 43(7):1334–1359.",
+      "url": "https://doi.org/10.1249/MSS.0b013e318213fefb"
+    },
+    {
+      "citation": "Schumann M., Feuerbacher J.F., Heinrich L., Olvera-Rojas M., Sclafani A., Brønd J.C., Grøntved A., Caulfield B., Ekelund U., Bloch W., Cheng S., Sardinha L.B., Ortega F.B. (2025). Using Free-Living Heart Rate Data as an Objective Method to Assess Physical Activity: A Scoping Review and Recommendations by the INTERLIVE-Network Targeting Consumer Wearables. Sports Medicine 55(2):275–300.",
+      "url": "https://doi.org/10.1007/s40279-024-02159-1"
+    },
+    {
+      "citation": "Nes B.M., Janszky I., Wisløff U., Støylen A., Karlsen T. (2013). Age-predicted maximal heart rate in healthy subjects: The HUNT fitness study. Scandinavian Journal of Medicine & Science in Sports 23(6):697–704.",
+      "url": "https://doi.org/10.1111/j.1600-0838.2012.01445.x"
+    }
+  ],
   "sources": {
     "bell2023": {
       "citation": "Bell L., Strafford B.W., Coleman M., Androulakis Korakakis P., Nolan D. (2023). Integrating Deloading into Strength and Physique Sports Training Programmes: An International Delphi Consensus Approach. Sports Medicine - Open 9(1):87.",
@@ -3296,6 +3326,14 @@
     "siepe2025": {
       "citation": "Siepe B.S., Tutunji R., Rieble C.L., Proppert R.K.K., Fried E.I. (2025). Associations between ecological momentary assessment and passive sensor data in a large student sample. Journal of Psychopathology and Clinical Science 134(8):912–925.",
       "url": "https://doi.org/10.1037/abn0001013"
+    },
+    "zhang2020": {
+      "citation": "Zhang Y., Weaver R.G., Armstrong B., Burkart S., Zhang S., Beets M.W. (2020). Validity of Wrist-Worn photoplethysmography devices to measure heart rate: A systematic review and meta-analysis. Journal of Sports Sciences 38(17):2021–2034.",
+      "url": "https://doi.org/10.1080/02640414.2020.1767348"
+    },
+    "nes2013": {
+      "citation": "Nes B.M., Janszky I., Wisløff U., Støylen A., Karlsen T. (2013). Age-predicted maximal heart rate in healthy subjects: The HUNT fitness study. Scandinavian Journal of Medicine & Science in Sports 23(6):697–704.",
+      "url": "https://doi.org/10.1111/j.1600-0838.2012.01445.x"
     },
     "vanDeVen2025": {
       "citation": "van de Ven S.R.B., Gevonden M.J., Noordzij M.L., de Geus E.J.C. (2025). Accelerometer-based heart rate adjustment for ambulatory stress research. Psychophysiology 62(1):e14721.",
