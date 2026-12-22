@@ -1,12 +1,14 @@
 /** The products of the shops, as the app shows them. The same for everybody: nothing here is about a person. */
 import { type LocalDate, type PictureFrom, type Price, type ShopProduct as ShownProduct, type ShopProductList, listName, namedTheSame, normaliseText, withoutDoubles } from '@baseline/shared'
+import { db } from '../db/client'
 import { ApiError } from '../http/errors'
 import { inParts, readRecipes } from '../nutrition/alike'
 import { picturedAt } from '../nutrition/product-catalog'
-import { isShopFood, shopFoodId } from '../nutrition/shop-foods'
+import { isShopFood, seedShopFoods, shopFoodId } from '../nutrition/shop-foods'
 import { isLiquid } from '../offers/products'
 import { type SeenPrice, type ShopProduct, keyOf, readPicture, shopProducts, sitePrices } from './file'
 import { knownOf, sizeIn } from './known'
+import { type MakerProductFile, makerProducts } from './maker-file'
 
 /** As the shop lists it: some of them twice. */
 type Listed = Omit<ShownProduct, 'sameAs'>
@@ -42,7 +44,7 @@ function toShown(product: ShopProduct): Listed {
     readOn,
     hasPicture: product.picture !== null,
     pictureFrom: pictureFrom(product),
-    foodId: isShopFood(product) ? shopFoodId(id) : null,
+    foodId: isShopFood(known) ? shopFoodId(product) : null,
     liquid: isLiquid(unit, row?.[3] ?? null, category),
     per100,
     per100From,
@@ -59,14 +61,24 @@ function* allShown(): Generator<Listed> {
 }
 
 let working: Promise<void> | null = null
+/** The products that stand among the foods by now, and what their makers said of them then. */
+let seeded: { products: readonly ShopProduct[], makers: MakerProductFile } | null = null
 
-/** Works out what is not known yet, which the first time takes a few seconds, while the server goes on answering. Whoever asks meanwhile waits for the same work. */
+/**
+ * Works out what is not known yet, which the first time takes a few seconds, while the server goes on
+ * answering, and puts what is known among the foods: the list says which food a product is, so it has
+ * to be there. Whoever asks meanwhile waits for the same work.
+ */
 const workOut = (): Promise<void> =>
   (working ??= (async () => {
     // Only where there are products: the lists of thousands of others are read for them.
-    if (shopProducts().products.length === 0) return
+    const [{ products }, makers] = [shopProducts(), makerProducts()]
+    if (products.length === 0) return
     await readRecipes()
     await inParts(allShown())
+    if (seeded?.products === products && seeded.makers === makers) return
+    await db.transaction((tx) => seedShopFoods(tx))
+    seeded = { products, makers }
   })().finally(() => {
     working = null
   }))

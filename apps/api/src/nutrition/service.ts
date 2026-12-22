@@ -18,11 +18,12 @@ import {
 import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type Tx, db } from '../db/client'
-import { diaryEntries, foodUsage, foods, nutritionTargets } from '../db/schema'
+import { diaryEntries, foodUsage, foods, nutritionTargets, recipes } from '../db/schema'
 import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
+import { forgetPictures } from '../pictures/service'
 import { recordActivity, revokeActivity } from '../progress/service'
-import { SHOP_SOURCE } from './shop-foods'
+import { SHOP_SOURCES } from './shop-foods'
 
 type FoodRow = typeof foods.$inferSelect
 type EntryRow = typeof diaryEntries.$inferSelect
@@ -36,8 +37,8 @@ const SIMILARITY = 0.4
 export function toFood(row: FoodRow, lastGrams: number | null = null): Food {
   return {
     id: row.id,
-    // An app installed earlier does not know the products of the shop. It only has to tell a recipe from the rest.
-    source: row.source === SHOP_SOURCE ? 'custom' : (row.source as Food['source']),
+    // An app installed earlier does not know the products of the shops. It only has to tell a recipe from the rest.
+    source: SHOP_SOURCES.includes(row.source) ? 'custom' : (row.source as Food['source']),
     name: row.name,
     namePl: row.namePl,
     brand: row.brand,
@@ -172,12 +173,19 @@ export async function saveFood(userId: string, id: string, input: FoodInput): Pr
   })
 }
 
-/** Takes one of the person's own products out of the search. Diary entries made from it keep their numbers. */
+/** Takes one of the person's own products out of the search. Diary entries made from it keep their numbers. The photographs of a recipe go with it. */
 export async function removeFood(userId: string, id: string, now: Date = new Date()): Promise<void> {
-  await db
-    .update(foods)
-    .set({ deletedAt: now })
-    .where(and(eq(foods.id, id), eq(foods.userId, userId), isNull(foods.deletedAt)))
+  await db.transaction(async (tx) => {
+    await tx
+      .update(foods)
+      .set({ deletedAt: now })
+      .where(and(eq(foods.id, id), eq(foods.userId, userId), isNull(foods.deletedAt)))
+    const [recipe] = await tx
+      .select({ steps: recipes.steps, pictureId: recipes.pictureId })
+      .from(recipes)
+      .where(and(eq(recipes.id, id), eq(recipes.userId, userId)))
+    if (recipe) await forgetPictures(tx, userId, [recipe.pictureId, ...recipe.steps.map(({ pictureId }) => pictureId)])
+  })
 }
 
 // ---- targets ----------------------------------------------------------------------------------

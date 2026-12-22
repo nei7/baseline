@@ -121,6 +121,8 @@ replaceLeafletSites(
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()
+// As the server does a moment after its start: those with values are food everybody finds.
+await (await import('../src/products/service')).listShopProducts()
 
 // The first person, who then invites the others from inside the app.
 const { auth } = await import('../src/auth/auth')

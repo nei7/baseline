@@ -10,10 +10,8 @@
  * makers are looked at (maker-refresh.ts), where that was begun by hand as well.
  */
 import { type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
-import { db } from '../db/client'
 import { fetchPhoto } from '../leaflets/sources'
 import { picturedAt } from '../nutrition/product-catalog'
-import { seedShopFoods } from '../nutrition/shop-foods'
 import { type PageWithout, type ProductFacts, SHOP_SITES, type ShopProduct, type ShopProductFile, type ShopSite, forgetPictures, haveShopProducts, keptPrices, keyOf, pricesWith, shopProducts, sitePrices, writePicture, writeShopProducts } from './file'
 import { isMakersDue, refreshMakerProducts } from './maker-refresh'
 import { patience, reason } from './patience'
@@ -180,7 +178,7 @@ function pictureOf({ photo, kindOf }: ProductFacts, known: ShopProduct | undefin
 const withList = (known: ShopProduct, { url, facts }: Listed): ShopProduct => (facts ? { ...known, ...facts, ...apart(facts.name, known.brand), url } : { ...known, url })
 
 const LOOK_MS = 60 * 60_000
-/** What is known of the products is worked out this long after the start, so that the first one to open them does not wait. */
+/** What is known of the products is worked out this long after the start, so that the first one to open them does not wait and the search for food knows them. */
 const WARM_UP_MS = 10_000
 const warmUp = () => void listShopProducts().catch((error: unknown) => console.error('[products] working out what is known of them failed', error))
 
@@ -202,7 +200,6 @@ export function startShopProducts(): () => void {
     try {
       if (areShopsDue) {
         const { products, read, pictures } = await refreshShopProducts(today)
-        await db.transaction((tx) => seedShopFoods(tx))
         console.log(`[products] ${products} products, ${read} pages read, ${pictures} new photographs`)
       }
       if (isMakersDue(today)) {

@@ -2,13 +2,14 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type ShopProductList, addDays } from '@baseline/shared'
+import { type Food, type ShopProductList, addDays } from '@baseline/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { replaceLeafletSites } from '../src/leaflets/sources'
 import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
+import { shopFoodId } from '../src/nutrition/shop-foods'
 import { knownByName } from '../src/offers/products'
-import { type ShopProduct, keyOf, useShopProductsIn, writeShopProducts } from '../src/products/file'
+import { type ShopProduct, type ShopValues, keyOf, useShopProductsIn, writeShopProducts } from '../src/products/file'
 import { knownOf } from '../src/products/known'
 import { lisekPage } from '../src/products/lisek'
 import { type BarcodeAnswer, type MakerPage, makerProducts, writeMakerProducts } from '../src/products/maker-file'
@@ -194,13 +195,13 @@ describe('a look at the makers', () => {
 })
 
 describe('what a maker, Lisek or Open Food Facts says of a product', () => {
-  type Page = MakerSays & { host?: string, amount?: number, unit?: 'g' | 'ml', url?: string }
+  type Page = MakerSays & { host?: string, amount?: number, unit?: 'g' | 'ml', url?: string, per100?: ShopValues | null }
   const per100 = { kcal: 150, proteinG: 4, fatG: 8, carbsG: 15, fiberG: null, sugarsG: null, satFatG: null, saltG: null }
-  const pageOf = ({ name, list, barcode, host = DAIRY.host, amount, unit = 'g', url }: Page): MakerPage => ({
+  const pageOf = ({ name, list, barcode, host = DAIRY.host, amount, unit = 'g', url, per100: values = null }: Page): MakerPage => ({
     host,
     url: url ?? `https://${host}/${name}`,
     readOn: TODAY,
-    products: [{ name, brand: null, amount: amount ?? null, unit: amount ? unit : null, barcodes: barcode ? [barcode] : [], ingredients: list ?? null, per100: null }]
+    products: [{ name, brand: null, amount: amount ?? null, unit: amount ? unit : null, barcodes: barcode ? [barcode] : [], ingredients: list ?? null, per100: values }]
   })
   const tell = (pages: Page[], { lisek = {}, openFoodFacts = {} }: { lisek?: Record<string, Partial<BarcodeAnswer>>, openFoodFacts?: Record<string, Partial<BarcodeAnswer>> } = {}) => {
     const whole = (said: Record<string, Partial<BarcodeAnswer>>) => Object.fromEntries(Object.entries(said).map(([barcode, answer]) => [barcode, { readOn: TODAY, ...NOTHING, ...answer }]))
@@ -317,5 +318,19 @@ describe('what a maker, Lisek or Open Food Facts says of a product', () => {
     sell(shopProduct({ id: '1', name: NAME }))
     const { items } = (await (await as(await createPerson()).get('/api/v1/shop-products')).json()) as ShopProductList
     expect(items).toMatchObject([{ ingredients: LIST, ingredientsFrom: 'maker', ingredientsPage: { name: 'Mleczarnia Testowa', url: pageAt('deser') }, per100Page: null }])
+  })
+
+  it('puts the product among the foods once the values are known, though the shop says nothing new, but not one for small children', async () => {
+    const [pudding, purée] = [shopProduct({ id: '1', name: NAME }), shopProduct({ id: '2', name: 'Bobas Jabłko z gruszką 125g', amount: 125, unit: 'g', category: 'fruits' })]
+    sell(pudding, purée)
+    const person = as(await createPerson())
+    const foodIds = async () => ((await (await person.get('/api/v1/shop-products')).json()) as ShopProductList).items.map(({ foodId }) => foodId)
+    const found = async () => ((await (await person.get(`/api/v1/foods?q=${encodeURIComponent('deser śmietankowy')}`)).json()) as { items: Food[] }).items.map(({ id, kcal }) => [id, kcal])
+    tell([])
+    expect(await foodIds()).toEqual([null, null])
+    expect(await found()).not.toContainEqual([shopFoodId(pudding), expect.anything()])
+    tell([{ name: 'Deser śmietankowy', list: LIST, per100 }, { name: 'Bobas Jabłko z gruszką 125 g', amount: 125, list: 'jabłka, gruszki', host: BABY.host, per100: { ...per100, kcal: 50, fatG: 0, proteinG: 0.3, carbsG: 11.5 } }])
+    expect(await foodIds()).toEqual([shopFoodId(pudding), null])
+    expect(await found()).toContainEqual([shopFoodId(pudding), 150])
   })
 })

@@ -77,7 +77,7 @@ export function knownByName(offer: Named): OfferKnown | null {
   if (offer.category === null) return null
   const { name, product, amount } = offer
   const [category, unit] = [offer.category as FoodCategory, offer.unit as OfferUnit | null]
-  const { row: _, ...known } = named.of(askedOf(offer), { name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
+  const { row: _, forChildren: __, ...known } = named.of(askedOf(offer), { name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
   return { liquid: isLiquid(unit, null, category), ...known }
 }
 

@@ -28,6 +28,8 @@ export interface KnownProduct {
   ingredientsPage: SourcePage | null
   /** The same product in the copy of Open Food Facts. */
   row: ProductRow | null
+  /** Food for small children, by the shelf it stands on or by its maker. */
+  forChildren: boolean
 }
 
 const macrosOf = ([, , , , kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG]: ProductRow): Macros => ({ kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG })
@@ -81,7 +83,7 @@ function askedAbout(product: ToKnow): Asked {
 }
 
 export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Asked = askedAbout(product)): KnownProduct {
-  const { name, what, brand, amount, unit, category, aisle, barcode, per100: label, ingredients: listed = null, forChildren } = product
+  const { name, what, brand, amount, unit, category, aisle, barcode, per100: label, ingredients: listed = null } = product
   const right = <Values extends Macros>(values: Values | null | undefined): Values | null => (values && canHave(values, { name, category }) ? values : null)
   const isRight = (row: ProductRow) => right(macrosOf(row)) !== null
   const found = barcode === null ? undefined : productOf(barcode)
@@ -104,7 +106,8 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
   const ownList = list?.list ?? null
 
   // Where the shop sells it as food for small children, its name need not say so: on 2026-12-21 those of 3 of the 51 on that shelf of Biedronka did not.
-  const notRated = forChildren === true || maker?.maker.forChildren === true || isNotRated({ name, brand })
+  const forChildren = product.forChildren === true || maker?.maker.forChildren === true
+  const notRated = forChildren || isNotRated({ name, brand })
   const bySpoon = isBySpoon({ name, what, category, amount, unit })
   const plain = notRated || bySpoon ? null : plainFood({ name, category, ingredients: ownList, amount, unit })
   const isSeveral = ownList === null && SEVERAL.test(normaliseText(name))
@@ -120,7 +123,8 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
     score: notRated || (per100 === null && isSeveral) ? null : scoreOf({ name, what, brand, ingredients, per100, category, amount, unit, estimated: from === 'alike' }),
     per100Page: values?.page ?? null,
     ingredientsPage: list?.page ?? null,
-    row
+    row,
+    forChildren
   })
   if (values) return whole(values.values, values.from)
   if (row) return whole(macrosOf(row), 'same')
