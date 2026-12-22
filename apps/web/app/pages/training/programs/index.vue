@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { PROGRAM_TEMPLATES } from '@baseline/shared'
-
-/** The person's plans, and ready-made ones to start from. */
+/** The person's plans. */
 const { t } = useI18n()
 const store = useTrainingStore()
 
@@ -20,7 +18,7 @@ const programs = computed(() => store.pack?.programs ?? [])
     >
       <UButton
         to="/training/programs/new"
-        :label="t('training.programs.empty')"
+        :label="t('training.programs.newTitle')"
         icon="i-lucide-plus"
         color="neutral"
         variant="outline"
@@ -71,43 +69,11 @@ const programs = computed(() => store.pack?.programs ?? [])
         </ul>
       </UCard>
 
-      <section :aria-labelledby="'ready-plans'">
-        <h2
-          id="ready-plans"
-          class="font-medium text-highlighted"
-        >
-          {{ t('training.programs.ready') }}
-        </h2>
-        <p class="mt-1 text-sm text-muted">
-          {{ t('training.programs.readyLead') }}
+      <UCard v-else-if="store.pack">
+        <p class="text-sm text-muted">
+          {{ t('training.programs.none') }}
         </p>
-        <ul class="mt-3 grid gap-3">
-          <li
-            v-for="template in PROGRAM_TEMPLATES"
-            :key="template.key"
-          >
-            <UCard>
-              <h3 class="font-medium text-highlighted">
-                {{ template.name.pl }}
-              </h3>
-              <p class="mt-1 text-sm text-muted">
-                {{ template.summary.pl }}
-              </p>
-              <p class="mt-2 text-sm text-muted">
-                {{ template.days.map(day => day.name.pl).join(' · ') }}
-              </p>
-              <UButton
-                :to="`/training/programs/new?template=${template.key}`"
-                :label="t('training.programs.use')"
-                :aria-label="t('training.programs.useNamed', { name: template.name.pl })"
-                icon="i-lucide-plus"
-                variant="soft"
-                class="mt-3"
-              />
-            </UCard>
-          </li>
-        </ul>
-      </section>
+      </UCard>
     </div>
   </div>
 </template>

@@ -164,7 +164,6 @@ describe('newWorkout', () => {
     name: 'Plan',
     note: null,
     active: true,
-    templateKey: null,
     createdAt: '2026-12-01T10:00:00.000Z',
     updatedAt: '2026-12-01T10:00:00.000Z',
     days: [{ id: newId(), name: 'Góra A', weekdays: [1], exercises: [{ id: newId(), exerciseId: bench.id, supersetGroup: null, note: 'łopatki ściągnięte', ...prescription }] }]

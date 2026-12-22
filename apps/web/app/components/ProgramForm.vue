@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Exercise, PROGRESSION_TYPES, type Program, type ProgramDay, type ProgramExercise, type ProgramInput, type ProgramTemplate, TEMPLATE_TARGET_RIR, newId } from '@baseline/shared'
+import { type Exercise, PROGRESSION_TYPES, type Program, type ProgramDay, type ProgramExercise, type ProgramInput, DEFAULT_TARGET_RIR, newId } from '@baseline/shared'
 
 /**
  * A training plan, for creating and for editing: its days, and in each day the exercises with
@@ -7,8 +7,6 @@ import { type Exercise, PROGRESSION_TYPES, type Program, type ProgramDay, type P
  */
 const props = defineProps<{
   program?: Program | null
-  /** Creating from a ready-made plan: what the form starts with. */
-  template?: ProgramTemplate | null
   submitLabel: string
   loading?: boolean
 }>()
@@ -20,37 +18,12 @@ const store = useTrainingStore()
 
 const REST_CHOICES = [45, 60, 90, 120, 150, 180, 240, 300]
 
-function fromTemplate(template: ProgramTemplate): ProgramDay[] {
-  const byKey = new Map(store.exercises.filter(exercise => exercise.sourceKey).map(exercise => [exercise.sourceKey, exercise]))
-  return template.days.map(day => ({
-    id: newId(),
-    name: day.name.pl,
-    weekdays: [...day.weekdays],
-    exercises: day.exercises.flatMap((planned) => {
-      const exercise = byKey.get(planned.exercise)
-      if (!exercise) return []
-      return [{
-        id: newId(),
-        exerciseId: exercise.id,
-        supersetGroup: null,
-        note: null,
-        sets: planned.sets,
-        repMin: planned.repMin,
-        repMax: planned.repMax,
-        targetRir: exercise.tracking === 'duration' ? null : TEMPLATE_TARGET_RIR,
-        restSec: planned.restSec,
-        progression: { type: planned.progression, incrementKg: planned.incrementKg }
-      }]
-    })
-  }))
-}
-
 const emptyDay = (name: string): ProgramDay => ({ id: newId(), name, weekdays: [], exercises: [] })
 
 const state = reactive({
-  name: props.program?.name ?? props.template?.name.pl ?? '',
+  name: props.program?.name ?? '',
   active: props.program?.active ?? true,
-  days: (props.program ? JSON.parse(JSON.stringify(props.program.days)) : props.template ? fromTemplate(props.template) : [emptyDay(t('training.programForm.dayName', { n: 1 }))]) as ProgramDay[]
+  days: (props.program ? JSON.parse(JSON.stringify(props.program.days)) : [emptyDay(t('training.programForm.dayName', { n: 1 }))]) as ProgramDay[]
 })
 
 const problem = ref<string | null>(null)
@@ -97,7 +70,7 @@ function onPicked(exercise: Exercise) {
     sets: 3,
     repMin: isTimed ? 30 : 8,
     repMax: isTimed ? 60 : 12,
-    targetRir: isTimed ? null : TEMPLATE_TARGET_RIR,
+    targetRir: isTimed ? null : DEFAULT_TARGET_RIR,
     restSec: 120,
     progression: { type: 'double', incrementKg: 2.5 }
   })
@@ -137,7 +110,6 @@ function onSubmit() {
     name: state.name.trim(),
     note: props.program?.note ?? null,
     active: state.active,
-    templateKey: props.program?.templateKey ?? props.template?.key ?? null,
     days: state.days.map(day => ({ ...day, name: day.name.trim(), exercises: day.exercises.map(exercise => ({ ...exercise, note: exercise.note?.trim() || null })) }))
   })
 }

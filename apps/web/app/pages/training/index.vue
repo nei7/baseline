@@ -154,8 +154,8 @@ const links = computed(() => [
           </p>
           <div class="mt-4 flex flex-wrap gap-2">
             <UButton
-              to="/training/programs"
-              :label="t('training.choosePlan')"
+              to="/training/programs/new"
+              :label="t('training.makePlan')"
               icon="i-lucide-clipboard-list"
             />
             <UButton
