@@ -1,13 +1,15 @@
 /**
- * Steps and the pulse, sent the way the phone sends them (apps/mobile) and looked at in the browser.
- * Runs after nights.spec.ts, as the same person: their strap and their phone come on top of what
- * measured their nights there.
+ * Steps and the pulse, sent the way the phone sends them (apps/mobile) and looked at in the browser,
+ * and the load the server works out from that pulse. Runs after nights.spec.ts, as the same person:
+ * their strap and their phone come on top of what measured their nights there.
  */
 import { type Page, expect, test } from './fixtures'
 
 const GUEST = { email: 'ola@example.test', password: 'another long password' }
 const STRAP = { id: 'baseline.strap.5AG0000001', name: 'WHOOP 5.0' }
 const PHONE = { id: 'baseline.phone.0f1e2d3c', name: 'Telefon' }
+/** What measured the nights in nights.spec.ts. */
+const EDGE = { id: 'wtf.openstrap.openstrap_edge', name: 'OpenStrap Edge' }
 
 async function logIn(page: Page): Promise<string> {
   await page.goto('/login')
@@ -41,7 +43,28 @@ function pulseOn(date: string, { stirred = false } = {}) {
   }
 }
 
+/**
+ * The same day with more effort in it, by how many days ago it was: a run after the walk on most
+ * days, and five minutes near the highest pulse on some. On one day the strap was on the wrist from
+ * eight to two only. A day sent again keeps what it had where the new one has nothing, so that day
+ * is one the first test did not send.
+ */
+const SHORT_DAY = 17
+function effortOn(date: string, ago: number) {
+  const day = pulseOn(date, { stirred: ago === 1 })
+  if (ago === SHORT_DAY) return { ...day, beats: pieces(hour => (hour < 8 || hour >= 14 ? null : hour >= 12 && hour < 12.5 ? 150 : 70)), stillBeats: pieces(() => null), hrv: pieces(() => null) }
+  const run = (ago % 4) * 2
+  return { ...day, beats: day.beats.map((beats, piece) => (piece >= 216 && piece < 216 + run ? 150 : (ago % 5 === 0 || ago === 1) && piece === 228 ? 165 : beats)) }
+}
+
+/** A day as a table of days ending on another writes it: with the year only where it is not the same. */
+const dayText = (date: string, last: string) =>
+  new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long', year: date.slice(0, 4) === last.slice(0, 4) ? undefined : 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+
 test.describe.configure({ mode: 'serial' })
+
+/** Handed from the test that trains to the one that looks at the load of that workout. */
+let workoutId = ''
 
 test('steps and the pulse of a day come from one device at a time', async ({ page }) => {
   const today = await logIn(page)
@@ -87,7 +110,8 @@ test('steps and the pulse of a day come from one device at a time', async ({ pag
 
   const weeks = page.getByRole('region', { name: 'Kroki w ostatnich tygodniach' })
   await expect(weeks.getByText('Każde urządzenie ma swoją linię')).toBeVisible()
-  await page.getByText('Na ile ufać tym liczbom').click()
+  // The load has its own, in its card.
+  await page.getByText('Na ile ufać tym liczbom').last().click()
   await expect(page.getByRole('link', { name: /Siepe B\.S\./ })).toHaveAttribute('href', 'https://doi.org/10.1037/abn0001013')
   await heart.getByRole('img').hover()
   await page.screenshot({ path: 'test-results/screens/signals.png', fullPage: true })
@@ -125,11 +149,13 @@ test('the main device is chosen for steps apart from sleep', async ({ page }) =>
 
 test('a finished workout shows its pulse with the sets marked', async ({ page }) => {
   const today = await logIn(page)
-  const date = before(today, 2)
+  // Long enough ago to be no part of the days the next test looks at.
+  const date = before(today, 40)
   const begun = Date.parse(`${date}T16:00:00Z`)
   const moment = (minute: number) => new Date(begun + minute * 60_000).toISOString()
   const { items } = (await (await page.request.get('/api/v1/exercises')).json()) as { items: { id: string, namePl: string | null }[] }
   const id = crypto.randomUUID()
+  workoutId = id
   await put(page, `/api/v1/workouts/${id}`, {
     rev: 1, date, name: 'Trening A', startedAt: moment(0), finishedAt: moment(40), programId: null, programDayId: null, bodyweightKg: null, note: null,
     exercises: [{
@@ -150,4 +176,110 @@ test('a finished workout shows its pulse with the sets marked', async ({ page })
   await expect(heart.getByText('WHOOP 5.0')).toBeVisible()
   await expect(heart.getByText('Zakończona seria')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/workout-heart.png', fullPage: true })
+
+  // Nothing says yet what this person's resting and highest pulse are, so the workout has no load.
+  // The page about the pulse says what is missing.
+  await expect(heart.getByText('Pokażemy je, gdy będzie znane Twoje tętno spoczynkowe i najwyższe.')).toBeVisible()
+  await heart.getByRole('link', { name: 'Zobacz, czego brakuje' }).click()
+  await expect(page).toHaveURL(/\/mind\/signals$/)
+  await expect(page.getByRole('region', { name: 'Obciążenie' })).toBeVisible()
+})
+
+test('the load of a day stands next to what is usual for the person, once its basis is known', async ({ page }) => {
+  const today = await logIn(page)
+  const ago = (days: number) => before(today, days)
+  const openDay = async (date: string) => {
+    await page.goto('/mind/signals')
+    await page.getByLabel('Przejdź do dnia').fill(date)
+  }
+  const load = page.getByRole('region', { name: 'Obciążenie' })
+
+  // No night has a pulse yet, and the profile has neither a date of birth nor a highest pulse.
+  await openDay(ago(1))
+  await expect(load.getByText('Tej liczby nie da się jeszcze policzyć.')).toBeVisible()
+  await expect(load.getByText(/^Nie znamy Twojego tętna spoczynkowego\. .* co najmniej 3 nocy z tętnem/)).toBeVisible()
+  await expect(load.getByText(/^Nie znamy Twojego najwyższego tętna\./)).toBeVisible()
+  await expect(load.getByRole('img')).toBeHidden()
+  await page.screenshot({ path: 'test-results/screens/load-missing.png', fullPage: true })
+
+  await load.getByRole('link', { name: 'Otwórz profil' }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await page.getByLabel('Data urodzenia').fill('1990-06-15')
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page.getByText('Zapisano profil.', { exact: true })).toBeVisible()
+  await openDay(ago(1))
+  await expect(load.getByText(/^Nie znamy Twojego tętna spoczynkowego\./)).toBeVisible()
+  await expect(load.getByText(/^Nie znamy Twojego najwyższego tętna\./)).toBeHidden()
+
+  // Nights with a resting pulse of 50, and a month of days with the strap, one of them missing and one cut short.
+  const nights = Array.from({ length: 69 }, (_, index) => ({ date: ago(index + 2), startedAt: `${ago(index + 3)}T21:40:00Z`, endedAt: `${ago(index + 2)}T05:40:00Z`, asleepMin: 430, restingHr: 50 }))
+  await put(page, '/api/v1/nights', { tracker: EDGE, nights })
+  const days = Array.from({ length: 30 }, (_, index) => index + 1).filter(day => day !== 20)
+  await put(page, '/api/v1/heart', { tracker: STRAP, days: days.map(day => effortOn(ago(day), day)) })
+
+  // The highest pulse comes from the age until the person gives their own, and the card says which it is.
+  await openDay(ago(1))
+  await expect(load.getByText(/Najwyższe wyliczamy z wieku, bo w profilu nie ma Twojego własnego\./)).toBeVisible()
+  await expect(load.getByText('W profilu nie ma płci, więc każda minuta liczy się tak jak u mężczyzn.')).toBeVisible()
+  await load.getByRole('link', { name: 'Otwórz profil' }).click()
+  await page.getByLabel('Najwyższe tętno').fill('174')
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page.getByText('Zapisano profil.', { exact: true })).toBeVisible()
+
+  // Yesterday: an hour stirred up, an hour of walking, ten minutes of running and five near the highest pulse.
+  await openDay(ago(1))
+  await expect(load.getByText('144', { exact: true })).toBeVisible()
+  await expect(load.getByText('78–192', { exact: true })).toBeVisible()
+  await expect(load.getByRole('img', { name: /^Minuty w strefach wysiłku/ })).toHaveAccessibleName('Minuty w strefach wysiłku: Lekki 60 min, Umiarkowany 60 min, Intensywny 10 min, Blisko maksimum 5 min')
+  await expect(load.getByRole('listitem').filter({ hasText: 'Blisko maksimum' })).toHaveText(/5 min$/)
+  // Of the three weeks before the last seven days, one day has no pulse and one was cut short.
+  await expect(load.getByText('Ostatnie 7 dni: średnio 151 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi: średnio 141 na dzień, z 19 pełnych dni.')).toBeVisible()
+  await expect(load.getByText(/tętna spoczynkowego \(50\/min\) do najwyższego \(174\/min\)\. .* Najwyższe jest z Twojego profilu\./)).toBeVisible()
+
+  // Thirty days as bars, the day cut short among them, and the same as a table.
+  const chart = load.getByRole('img', { name: /^Obciążenie dzień po dniu, od / })
+  await expect(load.getByText('Niepełny dzień: mniej niż 10 godzin pomiaru poza nocą')).toBeVisible()
+  await chart.hover()
+  await expect(load.getByText(/^Zmierzono poza nocą: \d+ h/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/load.png', fullPage: true })
+  await load.getByRole('button', { name: 'Pokaż jako tabelę' }).click()
+  await expect(load.getByRole('row')).toHaveCount(1 + days.length)
+  await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(1), ago(1))} 144 \\d+ h$`) })).toBeVisible()
+  await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(SHORT_DAY), ago(1))} 114 6 h, niepełny dzień$`) })).toBeVisible()
+  await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(20), ago(1))} `) })).toBeHidden()
+
+  await load.getByText('Na ile ufać tym liczbom').click()
+  await expect(load.getByText(/Dowody dla liczby z całego dnia są słabe\.$/)).toBeVisible()
+  await expect(load.getByRole('link', { name: /Banister E\.W\./ })).toHaveAttribute('href', 'https://doi.org/10.2114/ahs1983.11.345')
+  await expect(load.getByRole('link', { name: /Zhang Y\./ })).toHaveAttribute('href', 'https://doi.org/10.1080/02640414.2020.1767348')
+
+  // A day cut short has its number as it is, and the card says how long it was measured.
+  await openDay(ago(SHORT_DAY))
+  await expect(load.getByText('114', { exact: true })).toBeVisible()
+  await expect(load.getByText('Niepełny dzień: tętno było mierzone przez 6 h poza nocą, a pełny dzień liczymy od 10 godzin. Niczego nie doliczamy.')).toBeVisible()
+
+  // Six whole days before it are not enough to say what is usual, nor for the weeks before to stand next to its week.
+  await openDay(ago(24))
+  await expect(load.getByText('78', { exact: true })).toBeVisible()
+  await expect(load.getByText('Co jest u Ciebie zwykłe, pokażemy, gdy zbierze się 10 pełnych dni z 4 tygodni. Potrzeba jeszcze 4.')).toBeVisible()
+  await expect(load.getByText('Ostatnie 7 dni: średnio 135 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi pokażemy obok, gdy będzie w nich co najmniej 10 pełnych dni.')).toBeVisible()
+
+  // Today nothing has measured the pulse, and the days before are still there.
+  await openDay(today)
+  await expect(load.getByText('Tego dnia nic nie mierzyło tętna.')).toBeVisible()
+  await expect(chart).toBeVisible()
+
+  // The workout of the test before this one now has a load too, from its own pulse.
+  await page.goto(`/training/workout/${workoutId}`)
+  const heart = page.getByRole('region', { name: 'Tętno w treningu' })
+  await expect(heart.getByText('Obciążenie treningu')).toBeVisible()
+  await expect(heart.getByText('67', { exact: true })).toBeVisible()
+  await expect(heart.getByRole('img', { name: /^Minuty w strefach wysiłku/ })).toHaveAccessibleName('Minuty w strefach wysiłku: Lekki 0 min, Umiarkowany 25 min, Intensywny 14 min, Blisko maksimum 0 min')
+  await expect(heart.getByRole('link', { name: 'Przegląd 44 badań' })).toHaveAttribute('href', 'https://doi.org/10.1080/02640414.2020.1767348')
+  await page.screenshot({ path: 'test-results/screens/workout-load.png', fullPage: true })
+
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await openDay(ago(1))
+  await expect(load.getByText('144', { exact: true })).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/load-dark.png', fullPage: true })
 })
