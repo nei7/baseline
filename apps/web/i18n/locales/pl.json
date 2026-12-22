@@ -1631,6 +1631,7 @@
       "stage": "Faza",
       "length": "Długość",
       "noStages": "To urządzenie nie przysłało przebiegu tej nocy, więc nie ma tu wykresu faz.",
+      "gap": "Przez {time} tej nocy nic nie zapisano. Nie wiemy, czy był to sen, więc czuwanie w nocy i udział snu są tu mniej pewne.",
       "own": "Wykres pokazuje fazę, która w danych 30 sekundach była najbardziej prawdopodobna. Minuty faz to suma tego, na ile prawdopodobna była każda z nich. Dlatego wykres i minuty mogą się różnić o kilka minut."
     },
     "stagesTitle": "Fazy snu (szacunek)",

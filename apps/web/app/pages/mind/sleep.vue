@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHINOY_2021, LEOTA_2026, MILLER_2022, NUNAN_2010, OHAYON_2017, OWN_NIGHT_SOURCES, SLETTEN_2023, USUAL_MIN_NIGHTS, addDays, awakenings, countedHere, diffDays, latelyAndBefore, nightLines, sleepHoursOf } from '@baseline/shared'
+import { CHINOY_2021, LEOTA_2026, MILLER_2022, NUNAN_2010, OHAYON_2017, OWN_NIGHT_SOURCES, SLETTEN_2023, USUAL_MIN_NIGHTS, addDays, awakenings, countedHere, diffDays, latelyAndBefore, missingMinOf, nightLines, sleepHoursOf } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 import type { NightBar } from '~/components/NightBars.vue'
 
@@ -127,6 +127,8 @@ const someStages = computed(() => {
   if (!shown) return []
   return ([['deep', shown.deepMin], ['rem', shown.remMin], ['light', shown.lightMin]] as const).flatMap(([stage, minutes]) => (minutes === null ? [] : [{ stage, text: formatMinutes(minutes) }]))
 })
+/** How long nothing was written down in the night, in minutes. */
+const gap = computed(() => missingMinOf(detail.value?.stages ?? ''))
 /** A timeline worked out by the Android app shows the likeliest stage, and its minutes add up how likely each was. */
 const ownTimeline = computed(() => night.value !== null && countedHere(night.value.tracker) && (detail.value?.stages ?? null) !== null)
 
@@ -352,6 +354,12 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, OHAYON_201
         <p class="mt-4 text-sm text-muted">
           {{ figures.some(figure => figure.usual) ? t('nights.usualNote') : t('nights.usualLater', { n: USUAL_MIN_NIGHTS }) }}
           {{ t('nights.shareNote') }}
+        </p>
+        <p
+          v-if="gap > 0"
+          class="mt-2 text-sm text-muted"
+        >
+          {{ t('nights.chart.gap', { time: formatMinutes(gap) }) }}
         </p>
         <p
           v-if="detail && detail.stages === null"

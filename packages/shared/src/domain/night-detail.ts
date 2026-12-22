@@ -48,6 +48,15 @@ export function awakenings(stages: string): number {
   return runs.filter((run, index) => run.stage === STAGES.awake && index > first && index < last && (run.to - run.from) * STAGE_SEC >= AWAKENING_MIN * 60).length
 }
 
+/**
+ * The minutes of a night its timeline says nothing about. Nobody knows whether they were sleep, so
+ * the time awake and the share of sleep of such a night are less sure, and the screen says so.
+ */
+export function missingMinOf(stages: string): number {
+  const missing = stageRuns(stages).reduce((sum, run) => sum + (run.stage === STAGES.missing ? run.to - run.from : 0), 0)
+  return Math.round((missing * STAGE_SEC) / 60)
+}
+
 /** What it takes of a night to say how much of it was sleep. */
 export interface NightSpan {
   startedAt: string

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AWAKENING_MIN, LATELY_DAYS, LATELY_MIN_NIGHTS, STAGE_SEC, USUAL_MIN_NIGHTS, USUAL_WINDOW_DAYS, addDays, asleepShareOf, awakeMinOf, awakenings, clockMinutes, latelyAndBefore, stageRuns, usualRange } from '../src'
+import { AWAKENING_MIN, LATELY_DAYS, LATELY_MIN_NIGHTS, STAGE_SEC, USUAL_MIN_NIGHTS, USUAL_WINDOW_DAYS, addDays, asleepShareOf, awakeMinOf, awakenings, clockMinutes, latelyAndBefore, missingMinOf, stageRuns, usualRange } from '../src'
 
 /** A timeline from its stretches, each a letter and its minutes. */
 const timeline = (...stretches: [string, number][]) => stretches.map(([stage, minutes]) => stage.repeat((minutes * 60) / STAGE_SEC)).join('')
@@ -18,6 +18,14 @@ describe('stageRuns', () => {
   it('has nothing for no timeline, and one stretch for a night of one stage', () => {
     expect(stageRuns('')).toEqual([])
     expect(stageRuns('s'.repeat(960))).toEqual([{ stage: 's', from: 0, to: 960 }])
+  })
+})
+
+describe('missingMinOf', () => {
+  it('adds up the stretches nothing was written down in, to the minute', () => {
+    expect(missingMinOf(timeline(['l', 60], ['-', 12], ['d', 30], ['-', 7.5], ['a', 3]))).toBe(20)
+    expect(missingMinOf(timeline(['l', 60], ['a', 12]))).toBe(0)
+    expect(missingMinOf('')).toBe(0)
   })
 })
 
