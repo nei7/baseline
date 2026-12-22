@@ -6,6 +6,7 @@
 import type { BarcodeProduct } from '@baseline/shared'
 import { config } from '../config'
 import { throttle } from '../http/throttle'
+import { pictureNamed } from './product-catalog'
 
 const PRODUCTS = 'https://world.openfoodfacts.org/api/v3.4/product/'
 // 3.4 is the last version with the values per 100 g in plain fields. The structure that replaces
@@ -18,8 +19,10 @@ export type OpenFoodFactsAnswer = { outcome: 'found', product: BarcodeProduct } 
 interface Connection {
   contact: string | null
   fetch: typeof fetch
+  /** Before a lookup nobody waits for. */
+  pauseMs?: number
 }
-const real: Connection = { contact: config.openFoodFacts.contact, fetch: (...request) => fetch(...request) }
+const real: Connection = { contact: config.openFoodFacts.contact, fetch: (...request) => fetch(...request), pauseMs: 10_000 }
 let connection = real
 
 /** They allow 15 lookups a minute from one address, which all the people of this server share. */
@@ -88,22 +91,43 @@ export async function fetchProductPicture(address: string): Promise<Uint8Array<A
 }
 
 /** @param barcode 8 or 13 digits, already checked: it becomes a part of the address. */
-export async function askOpenFoodFacts(barcode: string): Promise<OpenFoodFactsAnswer> {
+async function lookUp(barcode: string, fields: string): Promise<{ outcome: 'found', answer: unknown } | { outcome: 'unknown' | 'unavailable' | 'disabled' }> {
   const { contact, fetch: send } = connection
   if (!contact) return { outcome: 'disabled' }
   if (!allowed('all')) return { outcome: 'unavailable' }
   try {
-    const response = await send(`${PRODUCTS}${barcode}?fields=${FIELDS}`, {
+    const response = await send(`${PRODUCTS}${barcode}?fields=${fields}`, {
       headers: { 'User-Agent': `Baseline/${config.version} (${contact})`, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(PATIENCE_MS)
     })
     if (response.status === 404) return { outcome: 'unknown' }
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const product = toProduct(await response.json())
-    return product ? { outcome: 'found', product } : { outcome: 'unknown' }
+    return { outcome: 'found', answer: await response.json() }
   } catch (error) {
     console.warn(`Open Food Facts did not answer: ${error instanceof Error ? error.message : String(error)}`)
     return { outcome: 'unavailable' }
   }
+}
+
+/** @param barcode as for a lookup. */
+export async function askOpenFoodFacts(barcode: string): Promise<OpenFoodFactsAnswer> {
+  const found = await lookUp(barcode, FIELDS)
+  if (found.outcome !== 'found') return found
+  const product = toProduct(found.answer)
+  return product ? { outcome: 'found', product } : { outcome: 'unknown' }
+}
+
+/**
+ * The address of the picture of the front of a product; null when they have none, or do not answer.
+ * The server asks this by itself and takes its time, so that most lookups of a minute are left to
+ * people who have the product in their hands.
+ * @param barcode as for a lookup.
+ */
+export async function askForPicture(barcode: string): Promise<string | null> {
+  const { contact, pauseMs = 0 } = connection
+  if (contact) await new Promise((resolve) => setTimeout(resolve, pauseMs))
+  const found = await lookUp(barcode, 'image_front_url')
+  const address = found.outcome === 'found' ? asRecord(asRecord(found.answer).product).image_front_url : null
+  return typeof address === 'string' && pictureNamed(address, barcode) !== null ? address : null
 }

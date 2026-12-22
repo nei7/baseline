@@ -12,9 +12,10 @@
  * The parts of its lists its robots.txt keeps programs from are not asked for. Dino names
  * only what is in its leaflets now, with a price and mostly a barcode, but nothing of what is in it.
  */
-import { type Aisle, type FoodCategory, aisleOf, normaliseText, soldLoose } from '@baseline/shared'
+import { type Aisle, type FoodCategory, type LocalDate, aisleOf, localDateAt, normaliseText, soldLoose } from '@baseline/shared'
 import { LIDL_FOOD, type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isLidlFood, lidlCategory, lidlName, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
 import { productOf } from '../nutrition/product-catalog'
+import { showsOnly, showsRather } from './captions'
 import type { ProductFacts, ShopSite, ShopValues } from './file'
 import { type ReadValues, ingredientsIn, possible, textOf, valuesIn } from './labels'
 
@@ -162,6 +163,12 @@ const PRODUCT_PAGE = /<loc>(https:\/\/zakupy\.biedronka\.pl\/[^/<]+-(\d{10})\.ht
 /** The size the parts of the shop show their photographs in. */
 const TILE_PHOTO = 'sw=370&sh=370&sm=fit'
 
+/** Where the photograph of a product is. null where there is none: the shop has a drawing for that, on the tile and on the page. */
+function photoAt(path: string | undefined): URL | null {
+  const url = path ? new URL(plain(path), BIEDRONKA) : null
+  return url?.pathname.endsWith('/brak-zdjecia.svg') ? null : url
+}
+
 /**
  * What the page of a product no part lists says of it, as a part would: its name and photograph as
  * it tells search engines, its size under the name, and its place by the parts above it. null for
@@ -175,8 +182,7 @@ function onItsPage(html: string, id: string, linked: LinkedData | null): ListedF
   const trail = [...html.slice(above).matchAll(/<a\b[^>]*\bbreadcrumb__link\b[^>]*>/g)].flatMap(([link]) => /\shref="\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)\/"/.exec(link)?.[1] ?? [])
   if (!trail.some(isFoodPart)) return null
   const name = plain(linked.name).replace(/\s+/g, ' ').trim()
-  const image = first(linked.image)
-  const photo = image ? new URL(plain(image), BIEDRONKA) : null
+  const photo = photoAt(first(linked.image))
   if (photo?.search === '') photo.search = TILE_PHOTO
   // "0.4kg", now and then with a box of its own around it.
   const printed = textOf(/<div class="product-description__info\b[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '')
@@ -207,7 +213,7 @@ const biedronka: Site = {
         if (!/^\d+$/.test(id) || !name || !page) continue
         const title = plain(name).replace(/\s+/g, ' ')
         const printed = /packaging-details">\s*([^<]*?)\s*</.exec(tile)?.[1] ?? ''
-        found.set(id, { id, url: page.href, facts: { name: title, photo: photo ? at(photo).href : null, ...placeOf(part), ...sizeOf(title, printed) } })
+        found.set(id, { id, url: page.href, facts: { name: title, photo: photoAt(photo)?.href ?? null, ...placeOf(part), ...sizeOf(title, printed) } })
       }
     }
     // A part that is gone costs only the pages of what it listed.
@@ -276,15 +282,22 @@ const LIDL = 'https://www.lidl.pl/'
 /** Food for pets is most of what is left out of the list by its address: every page costs a second. */
 const LIDL_PETS = /\/p\/(?:mil+a-s-world|max-s-world|max-mila)/
 
+/** The photographs of a page or of a kind in their order, each with what it shows in words. A kind has those of the page, unless it has its own. */
+interface LidlMedia {
+  gallery?: { havingOwnImages?: boolean, images?: unknown[] }
+  imageMap?: Record<string, { largeUrl?: string, accessibility?: string } | undefined>
+}
+
 /** One of the kinds a product is sold in ("z grzybami", "Trufle"), with a number of 11 digits, a barcode and at times a photograph of its own. */
 interface LidlKind extends LidlProduct {
   title?: string
   ean?: string
-  media?: { gallery?: { havingOwnImages?: boolean, images?: unknown[] }, imageMap?: Record<string, { largeUrl?: string } | undefined> }
+  media?: LidlMedia
 }
 
 interface LidlPage extends LidlProduct {
   eans?: string[]
+  media?: LidlMedia
   variants?: Record<string, LidlKind>
   /** The number of the kind the page shows first. */
   selected?: string
@@ -313,12 +326,45 @@ function lidlKinds({ variants, selected }: LidlPage): { all: LidlKind[], itself:
   return { all, itself, others: all.filter((kind) => kind !== itself && kind.canonicalPath?.endsWith(`/p${kind.erpNumber}`)) }
 }
 
-/** What it costs outside an offer, and how much that is for. */
-function lidlRegular(product: LidlProduct, pack?: string): Pick<ProductFacts, 'amount' | 'unit' | 'priceGr'> {
+/** "z grzybami" of "Pasztet wieprzowy (z grzybami)". */
+const lidlWhich = ({ fullTitle, title }: LidlKind): string => /\(([^()]+)\)\s*$/.exec(fullTitle ?? '')?.[1] ?? title ?? fullTitle ?? ''
+
+const photosIn = ({ gallery, imageMap }: LidlMedia = {}) => (gallery?.images ?? []).flatMap((id) => {
+  const { largeUrl, accessibility = '' } = imageMap?.[String(id)] ?? {}
+  return largeUrl ? [{ url: largeUrl, caption: accessibility }] : []
+})
+
+/**
+ * The photograph of a kind: its own or, where it has none, one of the page that is of no other kind
+ * and that is said to show just this one. Tried on 2026-12-22 on all 17 pages with several kinds: of
+ * the 35 photographs that belong to a kind, 19 were known by what is said of them, and none was
+ * taken for another; and 7 of the 13 kinds without one got theirs. What is said of bread is only
+ * what it looks like, as there is no label to read: a roll with skyr was taken for a wheat one.
+ */
+function lidlPhoto(kind: LidlKind, { media, variants }: LidlPage, { category }: ProductFacts): string | null {
+  if (kind.media?.gallery?.havingOwnImages) return photosIn(kind.media)[0]?.url ?? null
+  if (category === 'baked') return null
+  const others = Object.values(variants ?? {}).filter((other) => other !== kind)
+  const taken = new Set(others.flatMap((other) => (other.media?.gallery?.havingOwnImages ? photosIn(other.media) : [])).map(({ url }) => url))
+  return photosIn(media).find(({ url, caption }) => !taken.has(url) && showsOnly(caption, lidlWhich(kind), others.map(lidlWhich)))?.url ?? null
+}
+
+const inPoland = (moment: string | null | undefined): LocalDate | undefined => (moment === undefined || moment === null ? undefined : localDateAt(new Date(moment), 'Europe/Warsaw'))
+
+/**
+ * What it costs outside an offer, and how much that is for. A price that is not reduced has days as
+ * well, the same ones offers have: it is what the product costs until then, and no longer.
+ */
+function lidlRegular(product: LidlProduct, pack?: string): Pick<ProductFacts, 'amount' | 'unit' | 'priceGr' | 'priceFrom' | 'priceTo'> {
   const priced = lidlPrice(product)
-  const reduced = priced !== null && (priced.condition !== null || priced.price.oldPrice !== undefined || priced.price.discount?.showDiscount === true)
+  const ends = { priceFrom: undefined, priceTo: undefined }
+  const size = packed(priced?.price.packaging?.text ?? pack)
+  if (priced === null || priced.regularPriceGr !== null) return { ...size, ...ends, priceGr: priced && priced.regularPriceGr }
   // An offer that does not say what it costs otherwise says nothing about that.
-  return { ...packed(priced?.price.packaging?.text ?? pack), priceGr: priced === null ? null : (priced.regularPriceGr ?? (reduced ? null : priced.priceGr)) }
+  const reduced = priced.condition !== null || priced.price.oldPrice !== undefined || priced.price.discount?.showDiscount === true
+  if (reduced) return { ...size, ...ends, priceGr: null }
+  const priceTo = inPoland(priced.price.endDate)
+  return { ...size, priceGr: priced.priceGr, priceFrom: priceTo && inPoland(priced.price.startDate), priceTo }
 }
 
 /** "Skórka miodowa" and "Brzoskwinia-marakuja" after another word; "Coca-Cola" and "BIO" stay as they are. */
@@ -327,22 +373,19 @@ const lowered = (text: string) => text.replace(/^\p{Lu}(?=\p{Ll}*(?:[\s,]|-\p{Ll
 /**
  * A kind as a product of its own. Its name says which kind it is outside the brackets, where the
  * names of offers do not look. The description, and the values in it, are of the page, so of no
- * kind in particular; the photographs of the page show one kind only, so a kind without its own
- * has none.
+ * kind in particular.
  */
-function lidlKind(kind: LidlKind, page: ProductFacts, pack: string | undefined): ProductFacts | null {
+function lidlKind(kind: LidlKind, product: LidlPage, page: ProductFacts): ProductFacts | null {
   const { brand, bare: title } = lidlName({ ...kind, fullTitle: kind.fullTitle ?? kind.title ?? '', keyfacts: undefined })
   const name = title.replace(/\s*\(([^()]+?)\.?\)$/, (_, which: string) => `, ${lowered(which)}`)
   if (!/\p{L}{3}/u.test(name)) return null
-  const { gallery, imageMap } = kind.media ?? {}
-  const photo = gallery?.havingOwnImages ? (imageMap?.[String(gallery.images?.[0])]?.largeUrl ?? null) : null
   return {
     ...page,
     id: kind.erpNumber,
     ...apart(name, spoken(brand) ?? page.brand),
     url: new URL(kind.canonicalPath, LIDL).href,
-    photo,
-    ...lidlRegular(kind, pack),
+    photo: lidlPhoto(kind, product, page),
+    ...lidlRegular(kind, lidlPrice(product)?.price.packaging?.text),
     loose: soldLoose(name),
     barcode: barcodeAmong(barcodesOf(kind.ean ? [kind.ean] : [])),
     per100: null,
@@ -394,6 +437,8 @@ const textIn = (html: string, place: RegExp) => bare(place.exec(html)?.[1] ?? ''
  */
 function lidlCards(html: string, url: string, [, brand, usual, shelf]: (typeof LIDL_BRANDS)[number]): ProductFacts[] {
   const found: ProductFacts[] = []
+  /** What each photograph is said to show. */
+  const captions = new Map<string, string>()
   for (const [card] of html.matchAll(/<li [^>]*class="ATheContentPageCardList__Item[^"]*"[^>]*>[\s\S]*?<\/li>/g)) {
     const claim = textIn(card, /ATheContentPageCard__Claim[^>]*>([\s\S]*?)<\/div>/)
     const under = textIn(card, /ATheContentPageCard__Subclaim[^>]*>([\s\S]*?)<\/p>/)
@@ -405,8 +450,10 @@ function lidlCards(html: string, url: string, [, brand, usual, shelf]: (typeof L
     } catch {
       number = null
     }
-    const src = /<img[^>]*\ssrc="([^"]+)"/.exec(card)?.[1]
+    const [img = ''] = /<img[^>]*>/.exec(card) ?? []
+    const src = /\ssrc="([^"]+)"/.exec(img)?.[1]
     const picture = src ? new URL(plain(src), LIDL) : null
+    if (picture) captions.set(picture.href, plain(/\salt="([^"]*)"/.exec(img)?.[1] ?? ''))
     // No number of a product starts with 0. Without one of the card, that of its picture.
     const asset = /-(\d{1,12})\.\w+$/.exec(picture?.pathname ?? '')?.[1]
     const id = /^\d{1,12}$/.test(String(number)) ? `0${String(number)}` : asset && `00${asset}`
@@ -433,7 +480,11 @@ function lidlCards(html: string, url: string, [, brand, usual, shelf]: (typeof L
       ingredients: null
     })
   }
-  return found
+  // Now and then the photograph of one product is left on the card of another as well.
+  return found.map((product) => {
+    const others = found.filter(({ photo, name }) => photo !== null && photo === product.photo && name !== product.name).map(({ name }) => name)
+    return others.length === 0 || showsRather(captions.get(product.photo!) ?? '', product.name, others) ? product : { ...product, photo: null }
+  })
 }
 
 const lidl: Site = {
@@ -489,9 +540,7 @@ const lidl: Site = {
   },
   kinds(html, page) {
     const product = lidlProductOn(html)
-    if (!product) return []
-    const pack = lidlPrice(product)?.price.packaging?.text
-    return lidlKinds(product).others.flatMap((kind) => lidlKind(kind, page, pack) ?? [])
+    return product ? lidlKinds(product).others.flatMap((kind) => lidlKind(kind, product, page) ?? []) : []
   }
 }
 

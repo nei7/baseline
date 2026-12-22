@@ -155,9 +155,10 @@ export async function fetchPage(chain: LeafletChain, url: string): Promise<Requi
   return fitted(picture, type)
 }
 
-/** The photograph of one product, as the small WebP that is kept with an offer. */
-export async function fetchPhoto(chain: LeafletChain, url: string): Promise<Buffer> {
-  return small((await pictureAt(chain, url)).picture)
+/** The photograph of one product, as the small WebP that is kept. null when it is not there, or is no photograph: that is an answer as well, and says nothing of the next one. */
+export async function fetchPhoto(chain: LeafletChain, url: string): Promise<Buffer | null> {
+  const picture = await ask(url, SOURCES[chain].hosts, LARGEST_PICTURE).catch((error: unknown) => Buffer.from(unlessGone(error)))
+  return typeOf(picture) === null ? null : small(picture)
 }
 
 // ---- reading what they answer -----------------------------------------------------------------
@@ -523,6 +524,7 @@ export const LIDL_FOOD = [
 interface LidlPrice {
   price?: number
   oldPrice?: number
+  startDate?: string
   endDate?: string
   packaging?: { text?: string }
   basePrice?: { text?: string }

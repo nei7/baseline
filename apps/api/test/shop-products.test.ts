@@ -8,18 +8,21 @@ import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/client'
-import { foods, leafletSettings } from '../src/db/schema'
+import { foods, leafletSettings, offers } from '../src/db/schema'
 import { loadSites } from '../src/leaflets/service'
 import { replaceLeafletSites } from '../src/leaflets/sources'
-import { type ProductRow, replaceProductCatalog } from '../src/nutrition/product-catalog'
+import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
+import { type ProductRow, pictureAddress, replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { SHOP_SOURCE, seedShopFoods, shopFoodId } from '../src/nutrition/shop-foods'
 import { type ShopProduct, keyOf, shopProducts, useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
-import { knownOf } from '../src/products/known'
+import { knownOf, workedOut } from '../src/products/known'
 import { refreshShopProducts } from '../src/products/refresh'
+import { listShopProducts } from '../src/products/service'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, DINO, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NO_PHOTO, BIEDRONKA_NOT_FOOD, DINO, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { openFoodFacts } from './setup/open-food-facts'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
@@ -33,12 +36,14 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'shop-products-'))
   useShopProductsIn(folder)
   replaceProductCatalog(PRODUCTS)
+  replaceOpenFoodFacts({ contact: null, fetch: () => Promise.reject(new Error('there is no Open Food Facts here')) })
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
 afterEach(async () => {
   useShopProductsIn(null)
   replaceProductCatalog(null)
   replaceLeafletSites(null)
+  replaceOpenFoodFacts(null)
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true, force: true })
   // One database for all the tests, and others count the catalogue.
@@ -127,7 +132,7 @@ describe('a look at the shops', () => {
     const site = await shops()
     expect(await refreshShopProducts(TODAY)).toEqual({ products: 7, read: 9, pictures: 7, missed: [] })
     expect(shopProducts()).toMatchObject({ asOf: TODAY, busyUntil: null })
-    const found = Object.fromEntries(shopProducts().products.map(({ chain, id, url: _, photo: __, picture: ___, readOn: ____, ...rest }) => [`${chain} ${id}`, rest]))
+    const found = Object.fromEntries(shopProducts().products.map(({ chain, id, url: _, photo: __, picture: ___, readOn: ____, prices: _____, ...rest }) => [`${chain} ${id}`, rest]))
     const nothing = { barcode: null, priceGr: null, per100: null, ingredients: null }
     expect(found).toEqual({
       // The brand stands apart, and the smaller part of the shop says more than the larger one.
@@ -137,7 +142,7 @@ describe('a look at the shops', () => {
       // What it costs without the offer.
       'Lidl 11000001': { ...nothing, name: 'Masło ekstra', brand: 'Pilos', category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499 },
       // The barcode was one of the shop's own scales.
-      'Lidl 11000002': { ...nothing, name: 'Polska marchew, luzem', brand: null, category: 'vegetables', aisle: 'produce', amount: 1000, unit: 'g', loose: true, priceGr: 399 },
+      'Lidl 11000002': { ...nothing, name: 'Polska marchew, luzem', brand: null, category: 'vegetables', aisle: 'produce', amount: 1000, unit: 'g', loose: true, priceGr: 399, priceTo: '2026-12-23' },
       // On offer now, and what it costs otherwise is known. The brand stands somewhere in the name.
       'Dino 21': { ...nothing, name: 'Twaróg półtłusty 250g', brand: null, category: 'dairy_eggs', aisle: 'dairy', amount: 250, unit: 'g', loose: false, barcode: '5900000000046', priceGr: 549 },
       'Dino 22': { ...nothing, name: 'Kiełbasa biała parzona', brand: null, category: 'sausages', aisle: 'meat', amount: 1000, unit: 'g', loose: true, priceGr: 1999 }
@@ -149,6 +154,21 @@ describe('a look at the shops', () => {
     expect(asked('https://marketdino.pl')).toEqual([DINO, dinoPageOf(21), dinoPageOf(22)])
   })
 
+  it('goes on where photographs are not there, and asks for none where the shop has only a drawing', async () => {
+    const gone = Array.from({ length: 8 }, (_, at) => String(31 + at))
+    // Before the others, and more in a row than a shop may leave without an answer. One sends a page instead.
+    const site = await shops({
+      [biedronkaPart('artykuly-spozywcze')]: biedronkaTiles(...gone.map((id) => ({ id, name: `Kasza ${id}`, photo: id === '34' ? BIEDRONKA_NO_PHOTO : undefined })), { id: '1', name: '7 Days Bake Rolls Pizza 150 g', pack: '0.15kg' }),
+      ...Object.fromEntries(gone.map((id) => [biedronkaPageOf(id), biedronkaPage('Biedronka')])),
+      [biedronkaPhoto('33')]: '<html>'
+    })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ pictures: 7, missed: [] })
+    const pictures = (ids: string[]) => ids.map((id) => shopProducts().byKey.get(`biedronka-${id}`)!.picture)
+    expect(pictures(gone)).toEqual(gone.map(() => null))
+    expect(pictures(['1', '2', '3'])).toEqual(['1', '2', '3'].map(biedronkaPhoto))
+    expect(site.asked).not.toContain(BIEDRONKA_NO_PHOTO)
+  })
+
   it('takes every kind of a product of Lidl as a product, but the one its page is about only once', async () => {
     const picture = await drawn()
     const pierogi = lidlProduct('11000005', 'Pierogi z łososiem', { brand: 'DELUXE', category: 'Dania gotowe/Pierogi', price: { price: 8.99, packaging: { text: '350 g' } } })
@@ -158,12 +178,18 @@ describe('a look at the shops', () => {
       lidlKind(pierogi, '002', 'Łosoś i boczek', { ean: '5900000000312', own: true, price: { price: 9.49 } }),
       lidlKind(pierogi, '003', 'Łosoś i szpinak', { ean: '5900000000336' })
     ]
-    const pages = (shown: typeof kinds) => ({
+    const photos = {
+      // Of the kind with bacon, so of no other, whatever is said of it.
+      '11000005002-front': 'Pierogi z łososiem i twarogiem',
+      '11000005-close': 'Pierogi z łososiem na ciemnym tle',
+      '11000005-green': 'Zielone pierogi z łososiem i szpinakiem, 350 g'
+    }
+    const pages = (shown: typeof kinds, said: Record<string, string> = photos) => ({
       [LIDL_MAP]: lidlMap('11000001', '11000005', '11000006'),
-      [lidlPageOf('11000005')]: lidlProductPage(pierogi, ['5900000000305', '5900000000312', '5900000000336'], { kinds: shown }),
+      [lidlPageOf('11000005')]: lidlProductPage(pierogi, ['5900000000305', '5900000000312', '5900000000336'], { kinds: shown, photos: said }),
       // The page shows its only kind first.
       [lidlPageOf('11000006')]: lidlProductPage(cola, ['5900000000329'], { kinds: [lidlKind(cola, '001', 'regularny', { ean: '5900000000329', own: true })], selected: '11000006001' }),
-      ...Object.fromEntries(['11000005', '11000005002-front', '11000006'].map((photo) => [lidlPhoto(photo), picture]))
+      ...Object.fromEntries(['11000005', '11000005002-front', '11000005-green', '11000006'].map((photo) => [lidlPhoto(photo), picture]))
     })
     await shops(pages(kinds))
     expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
@@ -173,10 +199,10 @@ describe('a look at the shops', () => {
       '11000001': expect.objectContaining({ name: 'Masło ekstra' }) as object,
       // It stands for all its kinds, so their barcodes are not its own.
       '11000005': { ...salmon, name: 'Pierogi z łososiem', url: lidlPageOf('11000005'), photo: lidlPhoto('11000005'), barcode: null, kindOf: undefined },
-      // The photograph of the page shows one kind only, so a kind without its own has none.
+      // A kind without a photograph of its own has one of the page only when that is said to show just this kind.
       '11000005001': { ...salmon, name: 'Pierogi z łososiem, łosoś i twaróg', url: lidlPageOf('11000005001'), photo: null, barcode: '5900000000305' },
       '11000005002': { ...salmon, name: 'Pierogi z łososiem, łosoś i boczek', url: lidlPageOf('11000005002'), photo: lidlPhoto('11000005002-front'), barcode: '5900000000312', priceGr: 949 },
-      '11000005003': { ...salmon, name: 'Pierogi z łososiem, łosoś i szpinak', url: lidlPageOf('11000005003'), photo: null, barcode: '5900000000336' },
+      '11000005003': { ...salmon, name: 'Pierogi z łososiem, łosoś i szpinak', url: lidlPageOf('11000005003'), photo: lidlPhoto('11000005-green'), barcode: '5900000000336' },
       '11000006': { name: 'Coca-Cola', brand: null, url: lidlPageOf('11000006'), photo: lidlPhoto('11000006'), amount: 4000, unit: 'ml', priceGr: 1996, barcode: '5900000000329', kindOf: undefined }
     })
     const pictured = join(folder, 'shop-pictures', 'lidl-11000005002.webp')
@@ -190,6 +216,13 @@ describe('a look at the shops', () => {
     expect(await refreshShopProducts('2027-01-04')).toMatchObject({ missed: [] })
     expect(Object.keys(lidl()).sort()).toEqual(['11000001', '11000005', '11000005001', '11000005003', '11000006'])
     expect(existsSync(pictured)).toBe(false)
+    // A photograph that is said to be of another kind after all is not kept for the first one.
+    const green = join(folder, 'shop-pictures', 'lidl-11000005003.webp')
+    expect(existsSync(green)).toBe(true)
+    await shops(pages([kinds[0]!, kinds[2]!], { '11000005-green': 'Pierogi z łososiem i twarogiem' }))
+    expect(await refreshShopProducts('2027-01-11')).toMatchObject({ missed: [] })
+    expect(['11000005001', '11000005003'].map((id) => shopProducts().byKey.get(`lidl-${id}`)!.picture)).toEqual([lidlPhoto('11000005-green'), null])
+    expect(existsSync(green)).toBe(false)
   })
 
   it('finds more food of Lidl on the pages of its food and of its brands, and a product with a page of its own only there', async () => {
@@ -244,6 +277,32 @@ describe('a look at the shops', () => {
     expect(lidl()['010090639']).toMatchObject({ name: 'Ser gouda XXL w plastrach' })
   })
 
+  it('does not tell the kinds of bread by what is said of their photographs, as that is only what they look like', async () => {
+    const [bread, crisps] = [['11000011', 'Piekarnia/Bułki'], ['11000012', 'Słodycze i przekąski/Chipsy']].map(([id, category]) => lidlProduct(id!, 'Rogalik', { category }))
+    const page = (product: typeof bread) => lidlProductPage(product!, [], { kinds: [lidlKind(product!, '001', 'z makiem'), lidlKind(product!, '002', 'z sezamem')], photos: { [`${product!.erpNumber}-seeds`]: 'Rogalik z makiem' } })
+    await shops({ [LIDL_MAP]: lidlMap('11000011', '11000012'), [lidlPageOf('11000011')]: page(bread), [lidlPageOf('11000012')]: page(crisps) })
+    await refreshShopProducts(TODAY)
+    expect(['11000011001', '11000011002', '11000012001', '11000012002'].map((id) => shopProducts().byKey.get(`lidl-${id}`)!.photo)).toEqual([null, null, lidlPhoto('11000012-seeds'), null])
+  })
+
+  it('does not take the photograph of one product for that of another, where a page of a brand of Lidl shows it with both', async () => {
+    const vegan = 'https://www.lidl.pl/c/produkty-roslinne/s10033872'
+    const salads = (...captions: string[]) => ({
+      [vegan]: ([[10063022, 'Sałatka z kaszy bulgur', 'z żurawiną'], [10063023, 'Sałatka z soczewicy', 'z kuskusem']] as const).map(([number, claim, under], at) => lidlCard(number, claim, under, { asset: captions.length === 1 ? 10063022 : number, caption: captions[at] ?? captions[0] })).join(''),
+      ...Object.fromEntries([10063022, 10063023].map((asset) => [lidlCardPhoto(asset), picture]))
+    })
+    const picture = await drawn()
+    const photos = () => ['010063022', '010063023'].map((id) => shopProducts().byKey.get(`lidl-${id}`)).map((product) => [product?.photo, product?.picture])
+    await shops(salads('Sałatka z bulguru', 'Sałatka z soczewicy'))
+    await refreshShopProducts(TODAY)
+    expect(photos()).toEqual([10063022, 10063023].map((asset) => [lidlCardPhoto(asset), lidlCardPhoto(asset)]))
+    // The one that was kept is gone as well.
+    await shops(salads('Sałatka z bulguru'))
+    await refreshShopProducts('2026-12-28')
+    expect(photos()).toEqual([[lidlCardPhoto(10063022), lidlCardPhoto(10063022)], [null, null]])
+    expect(['010063022', '010063023'].map((id) => existsSync(join(folder, 'shop-pictures', `lidl-${id}.webp`)))).toEqual([true, false])
+  })
+
   it('asks later only for what is new or has a price, and forgets what is gone', async () => {
     await shops()
     await refreshShopProducts(TODAY)
@@ -270,6 +329,59 @@ describe('a look at the shops', () => {
     await shops({ [DINO]: dinoWeek('2027-03-25', '2027-03-31', SAUSAGE) })
     await refreshShopProducts('2027-03-29')
     expect([...shopProducts().byKey.keys()].filter((key) => key.startsWith('dino'))).toEqual(['dino-22'])
+  })
+
+  it('keeps what a product cost before, and since when it costs what it does', async () => {
+    const butter = (price: number, more: object = {}) => ({ [lidlPageOf('11000001')]: lidlProductPage(lidlProduct('11000001', 'Masło ekstra', { brand: 'Pilos', price: { price, endDate: undefined, ...more } })) })
+    const prices = () => shopProducts().byKey.get('lidl-11000001')!.prices!.map(({ priceGr, amount, from, to }) => [priceGr, amount, from, to])
+    await shops(butter(6.99))
+    await refreshShopProducts(TODAY)
+    expect(prices()).toEqual([[699, 200, TODAY, TODAY]])
+    // A file of an earlier version has only the price of that day.
+    writeShopProducts({ ...shopProducts(), products: shopProducts().products.map(({ prices: _, ...rest }) => rest) })
+    await shops(butter(6.99))
+    await refreshShopProducts('2026-12-28')
+    expect(prices()).toEqual([[699, 200, TODAY, '2026-12-28']])
+    // On offer, and the page does not say what it costs otherwise.
+    await shops(butter(4.99, { discount: { discountText: '-28%', showDiscount: true } }))
+    await refreshShopProducts('2027-01-04')
+    expect(shopProducts().byKey.get('lidl-11000001')).toMatchObject({ priceGr: null })
+    expect(prices()).toEqual([[699, 200, TODAY, '2026-12-28']])
+    await shops(butter(7.49))
+    await refreshShopProducts('2027-01-11')
+    await shops(butter(7.49, { packaging: { text: '250 g' } }))
+    await refreshShopProducts('2027-01-18')
+    expect(prices()).toEqual([[699, 200, TODAY, '2026-12-28'], [749, 200, '2027-01-11', '2027-01-11'], [749, 250, '2027-01-18', '2027-01-18']])
+    // Two years later the first of them is forgotten.
+    await shops(butter(7.49, { packaging: { text: '250 g' } }))
+    await refreshShopProducts('2029-01-05')
+    expect(prices()).toEqual([[749, 200, '2027-01-11', '2027-01-11'], [749, 250, '2027-01-18', '2029-01-05']])
+    // Not listed for some weeks, it comes back with what it cost before.
+    await shops({ [LIDL_MAP]: lidlMap('11000002', '11000003', '11000004') })
+    await refreshShopProducts('2029-01-12')
+    expect(shopProducts().byKey.has('lidl-11000001')).toBe(false)
+    await shops({ [LIDL_MAP]: lidlMap('11000002', '11000003', '11000004') })
+    await refreshShopProducts('2029-01-19')
+    await shops(butter(8.49, { packaging: { text: '250 g' } }))
+    await refreshShopProducts('2029-01-26')
+    expect(prices()).toEqual([[749, 250, '2027-01-18', '2029-01-05'], [849, 250, '2029-01-26', '2029-01-26']])
+    expect(shopProducts().past).toEqual({})
+  })
+
+  it('takes a price for which Lidl names the days as one for those days only', async () => {
+    const butter = (startDate?: string, endDate?: string) => ({ [lidlPageOf('11000001')]: lidlProductPage(lidlProduct('11000001', 'Masło ekstra', { brand: 'Pilos', price: { price: 4.99, startDate, endDate } })) })
+    const now = () => shopProducts().byKey.get('lidl-11000001')!
+    await shops(butter('2026-12-20T23:00:00Z', '2026-12-23T22:59:59Z'))
+    await refreshShopProducts(TODAY)
+    expect(now()).toMatchObject({ priceGr: 499, priceFrom: '2026-12-21', priceTo: '2026-12-23' })
+    // The same again next week is another offer, and without days it is what it costs.
+    await shops(butter('2026-12-27T23:00:00Z', '2026-12-30T22:59:59Z'))
+    await refreshShopProducts('2026-12-28')
+    await shops(butter())
+    await refreshShopProducts('2027-01-04')
+    expect(now().priceTo).toBeUndefined()
+    const price = { priceGr: 499, amount: 200, unit: 'g' }
+    expect(now().prices).toEqual([{ ...price, from: '2026-12-21', to: '2026-12-23', onOffer: true }, { ...price, from: '2026-12-28', to: '2026-12-30', onOffer: true }, { ...price, from: '2027-01-04', to: '2027-01-04' }])
   })
 
   it('reads once more what it read before it cared for the ingredients', async () => {
@@ -377,6 +489,125 @@ describe('the products of Biedronka that no part of its shop lists', () => {
 
 })
 
+describe('a product its shop has no photograph of', () => {
+  const PLACE = 'https://images.openfoodfacts.org/images/products/'
+  const CHEESE = { id: '0000000021', name: 'Mleczarnia Testowa Twaróg chudy 250 g', pack: '0.25kg' }
+
+  /** Open Food Facts with these products, each picture of theirs, and what was asked. */
+  async function facts(products: Record<string, unknown> = {}) {
+    const lookUps = openFoodFacts(products)
+    const jpeg = await sharp({ create: { width: 300, height: 400, channels: 3, background: 'green' } }).jpeg().toBuffer()
+    const pictures: string[] = []
+    const send: typeof fetch = async (input, init) => {
+      const url = String(input)
+      if (!url.startsWith(PLACE)) return lookUps.fetch(input, init)
+      pictures.push(url)
+      return new Response(new Uint8Array(jpeg))
+    }
+    replaceOpenFoodFacts({ contact: 'ktos@example.test', fetch: send })
+    return { pictures, asked: () => lookUps.requests.map(({ url }) => url) }
+  }
+  /** A cheese of Biedronka with this photograph, with the page that says who makes it. */
+  const cheese = (photo: string, brand = 'Mleczarnia Testowa') => ({ [biedronkaPart('mrozone')]: biedronkaTiles({ ...CHEESE, photo }), [biedronkaPageOf(CHEESE.id)]: biedronkaPage(brand) })
+  const pictureOf = (key: string) => shopProducts().byKey.get(key)!.picture
+  const fromOf = async (key: string) => (await listShopProducts()).items.find(({ id }) => id === key)!.pictureFrom
+
+  it('gets that of Open Food Facts, by the barcode, and the app is told whose it is', async () => {
+    const jam = lidlProduct('11000009', 'Dżem', { category: 'Spiżarnia/Dżemy' })
+    const juice = lidlProduct('11000010', 'Sok', { category: 'Napoje/Soki' })
+    const kinds = [lidlKind(jam, '001', 'malinowy', { ean: '5900000000602' }), lidlKind(jam, '002', 'wiśniowy', { ean: '5900000000619' }), lidlKind(jam, '003', 'morelowy', { ean: '5900000000626' }), lidlKind(jam, '004', 'z róży')]
+    const juices = [lidlKind(juice, '001', 'jabłkowy', { ean: '5900000000060' }), lidlKind(juice, '002', 'gruszkowy', { ean: '20586133' })]
+    const picture = await drawn()
+    await shops({
+      [LIDL_MAP]: lidlMap('11000001', '11000009', '11000010'),
+      [lidlPageOf('11000009')]: lidlProductPage(jam, [], { kinds }),
+      [lidlPageOf('11000010')]: lidlProductPage(juice, [], { kinds: juices }),
+      ...Object.fromEntries(['11000009', '11000010'].map((id) => [lidlPhoto(id), picture]))
+    })
+    const place = (code: string, name: string) => pictureAddress(code, name, 400)
+    const open = await facts({
+      '5900000000602': { image_front_url: place('5900000000602', 'front_pl.12') },
+      // Of another product, and at another place: neither is asked for.
+      '5900000000619': { image_front_url: place('5900000000602', 'front_pl.12') },
+      '5900000000626': { image_front_url: 'https://example.com/front_pl.3.400.jpg' },
+      '20586133': { image_front_url: place('20586133', 'front_hr.4') }
+    })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
+    expect(['11000009001', '11000009002', '11000009003', '11000009004', '11000010001', '11000010002'].map((id) => pictureOf(`lidl-${id}`))).toEqual([place('5900000000602', 'front_pl.12'), null, null, null, place('5900000000060', 'front_pl.3'), place('20586133', 'front_hr.4')])
+    // Only the barcode leaves, and only of what the copy here does not know.
+    expect(open.asked()).toEqual(['5900000000602', '5900000000619', '5900000000626', '20586133'].map((code) => `https://world.openfoodfacts.org/api/v3.4/product/${code}?fields=image_front_url`))
+    expect(open.pictures).toHaveLength(3)
+    expect(await sharp(join(folder, 'shop-pictures', 'lidl-11000009001.webp')).metadata()).toMatchObject({ format: 'webp', width: 300 })
+    expect([await fromOf('lidl-11000009001'), await fromOf('lidl-11000009002'), await fromOf('lidl-11000010002'), await fromOf('lidl-11000009')]).toEqual(['barcode', null, 'barcode', 'shop'])
+  })
+
+  it('gets that of the product with the same name, brand and size, but only where there is just one and the brand is known', async () => {
+    const open = await facts()
+    // The drawing the shop has instead is not asked for.
+    const site = await shops(cheese(BIEDRONKA_NO_PHOTO))
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
+    expect(site.asked).not.toContain(BIEDRONKA_NO_PHOTO)
+    expect(pictureOf(`biedronka-${CHEESE.id}`)).toBe(pictureAddress('5900000000053', 'front_pl.9', 400))
+    expect(await fromOf(`biedronka-${CHEESE.id}`)).toBe('same')
+    expect(open.asked()).toEqual([])
+
+    const again = async (brand?: string) => {
+      rmSync(join(folder, 'shop-products.json'))
+      await shops(cheese(BIEDRONKA_NO_PHOTO, brand))
+      await refreshShopProducts(TODAY)
+      return pictureOf(`biedronka-${CHEESE.id}`)
+    }
+    expect(await again('Biedronka')).toBeNull()
+    // Two go by that name, so there is more to tell them apart than it says.
+    const other: ProductRow = ['5900000000084', 'Twaróg chudy', 'Mleczarnia Testowa', null, 98, 20, 1, 3.5, null, 3.5, 0.6, 0.1, null]
+    replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, other] })
+    expect(await again()).toBeNull()
+    // One of another size is not taken for it.
+    replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, other.with(3, '500 g') as ProductRow] })
+    expect(await again()).toBe(pictureAddress('5900000000053', 'front_pl.9', 400))
+  })
+
+  it('has its own again as soon as the shop has one', async () => {
+    const own = biedronkaPhoto(CHEESE.id)
+    await facts()
+    // Its photograph is not there.
+    await shops(cheese(own))
+    await refreshShopProducts(TODAY)
+    expect(await fromOf(`biedronka-${CHEESE.id}`)).toBe('same')
+    // Nothing better came, so what there is stays and is not asked for again.
+    const again = await facts()
+    await shops(cheese(own))
+    await refreshShopProducts('2026-12-28')
+    expect([await fromOf(`biedronka-${CHEESE.id}`), again.pictures]).toEqual(['same', []])
+    await shops({ ...cheese(own), [own]: await drawn() })
+    await refreshShopProducts('2027-01-04')
+    expect([pictureOf(`biedronka-${CHEESE.id}`), await fromOf(`biedronka-${CHEESE.id}`)]).toEqual([own, 'shop'])
+  })
+
+  it('stays with a card of a brand, whether Open Food Facts answers next time or not', async () => {
+    const kefir: ProductRow = ['5900000000077', 'Kefir naturalny', 'Pilos', '400 g', 50, 3.4, 2, 4.7, null, 4.7, 1.2, 0.1, 'front_pl.5']
+    replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, kefir] })
+    const card = { 'https://www.lidl.pl/c/pilos/s10015077': lidlCard(10090643, 'Kefir naturalny', '400 g', { picture: 'https://cdn.example.com/kefir.png' }) }
+    await facts()
+    await shops(card)
+    await refreshShopProducts(TODAY)
+    expect(await fromOf('lidl-010090643')).toBe('same')
+    const down = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 503 })))
+    replaceOpenFoodFacts({ contact: 'ktos@example.test', fetch: down })
+    await shops(card)
+    await refreshShopProducts('2026-12-28')
+    expect([await fromOf('lidl-010090643'), down.mock.calls]).toEqual(['same', []])
+    expect(existsSync(join(folder, 'shop-pictures', 'lidl-010090643.webp'))).toBe(true)
+  })
+
+  it('is not one whose photograph only did not come this time', async () => {
+    const open = await facts()
+    await shops({ ...cheese(biedronkaPhoto(CHEESE.id)), [biedronkaPhoto(CHEESE.id)]: () => new Response('', { status: 503 }) })
+    await refreshShopProducts(TODAY)
+    expect([pictureOf(`biedronka-${CHEESE.id}`), open.pictures]).toEqual([null, []])
+  })
+})
+
 describe('what is known of a product', () => {
   /** Biscuits of three makers, made of about the same; a drink without energy; and an entry nobody has filled in. */
   const biscuits = (code: string, name: string, brand: string, kcal: number, list: string): [ProductRow, [string, string]] => [[code, name, brand, '200 g', kcal, 6, 20, 65, 3, 24, 9, 0.8, null], [code, list]]
@@ -396,11 +627,23 @@ describe('what is known of a product', () => {
     listed('5900000000213', 'Jajka czekoladowe mleczne', 'Słodko', 545, 'cukier, tłuszcz palmowy, mleko w proszku, kakao'),
     ...([['220', 18, 184], ['237', 18, 186], ['244', 18, 182], ['251', 12, 133], ['268', 12, 135], ['275', 12, 131]] as const).map(([code, percent, kcal]) => listed(`5900000000${code}`, `Śmietana ${percent}%`, `Mleczarnia ${code}`, kcal, 'śmietanka pasteryzowana, kultury bakterii'))
   ]
+  /** Desserts whose numbers add up, each in its own way; colas; the oil of coconuts, and pesto. */
+  const whole = (code: string, name: string, brand: string, kcal: number, proteinG: number, fatG: number, carbsG: number): [ProductRow, [string, string]] => [[code, name, brand, null, kcal, proteinG, fatG, carbsG, 0, 0, 0, 0.1, null], [code, 'mleko, cukier, skrobia, aromat']]
+  const ADDING_UP = [
+    whole('5900000000282', 'Budyń waniliowy', 'Rano', 100, 0, 10, 2.5),
+    whole('5900000000299', 'Budyń waniliowy', 'Wieczór', 110, 0, 0, 27.5),
+    whole('5900000000305', 'Budyń waniliowy', 'Południe', 120, 12, 8, 0),
+    ...(['312', '329', '336'] as const).map((code, at) => whole(`5900000000${code}`, 'Cola klasyczna', `Bąbel ${at}`, 42, 0, 0, 10.5)),
+    whole('5900000000411', 'Cola klasyczna lub Cola zero', 'Bąbel', 42, 0, 0, 10.5),
+    ...(['343', '350', '367'] as const).map((code, at) => whole(`5900000000${code}`, 'Pesto z bazylią', `Zioło ${at}`, 500, 5, 50, 7.5)),
+    ...(['374', '381', '398', '404'] as const).map((code, at) => whole(`5900000000${code}`, 'Olej kokosowy', `Tłocznia ${at}`, 900, 0, 100, 0))
+  ]
   const EMPTY: ProductRow[] = [
     ['5900000000145', 'Baton zbożowy', 'Zbożowe', '40 g', 0, 0, 0, 0, null, null, null, null, null],
     ['5900000000152', 'Cola zero', 'Sad', '1 l', 0, 0, 0, 0, null, 0, 0, 0.02, null]
   ]
-  beforeEach(() => replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, ...[...OTHERS, ...ALIKE_IN_WORDS].map(([row]) => row), ...EMPTY], lists: [...PRODUCTS.lists, ...[...OTHERS, ...ALIKE_IN_WORDS].map(([, list]) => list)] }))
+  const LISTED = [...OTHERS, ...ALIKE_IN_WORDS, ...ADDING_UP]
+  beforeEach(() => replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, ...LISTED.map(([row]) => row), ...EMPTY], lists: [...PRODUCTS.lists, ...LISTED.map(([, list]) => list)] }))
   const known = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'name'>) => {
     const product = shopProduct({ id: '1', ...changes })
     const { per100, per100From, ingredients, ingredientsFrom, score } = knownOf(keyOf(product), product)
@@ -409,6 +652,7 @@ describe('what is known of a product', () => {
     expect(ingredientsFrom === 'label').toBe(changes.ingredients != null)
     return { kcal: per100?.kcal ?? null, from: per100From, ingredients, basis: score?.basis ?? null }
   }
+  const valuesFor = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'name'>) => knownOf('lidl-values', shopProduct({ id: '1', ...changes })).per100
   const BARCODE = '5900000000046'
   const LIST = 'mleko pasteryzowane, kultury bakterii mlekowych'
   const per100 = { kcal: 120, proteinG: 17, fatG: 5, carbsG: 3.5, fiberG: null, sugarsG: 3.5, satFatG: 3, saltG: 0.1 }
@@ -458,6 +702,58 @@ describe('what is known of a product', () => {
     expect(kcal('Śmietana 18% kwaśna', 'dairy_eggs')).toBeGreaterThan(180)
   })
 
+  it('is an estimate that adds up, though the middle of each number is of another product', () => {
+    const { kcal, proteinG, fatG, carbsG } = valuesFor({ name: 'Budyń waniliowy', category: 'dairy_eggs' })!
+    expect([kcal, proteinG, fatG, carbsG]).toEqual([110, 4, 6, 10])
+  })
+
+  it('is not that of something else with the same addition, nor for a drink that of an oil', () => {
+    expect(valuesFor({ name: 'Pesto z bazylią i orzechami', category: 'soups_sauces' })!.kcal).toBe(500)
+    expect(valuesFor({ name: 'Pomidory siekane z bazylią', category: 'vegetables' })).toBeNull()
+    expect(valuesFor({ name: 'Woda kokosowa', category: 'beverages' })).toBeNull()
+  })
+
+  it('is nothing for several things under one name, as some with sugar and some without', () => {
+    expect(valuesFor({ name: 'Cola klasyczna 1,5 l', category: 'beverages' })!.kcal).toBe(42)
+    const nothing = { kcal: null, from: null, ingredients: null, basis: null }
+    for (const name of ['Cola klasyczna lub Cola zero', 'Cola klasyczna lub Cola zero, regularna', 'Zestaw Cola klasyczna']) expect(known({ name, category: 'beverages' })).toEqual(nothing)
+    // Also where somebody has put them down as one thing there.
+    expect(known({ name: 'Cola klasyczna lub Cola zero', brand: 'Bąbel', category: 'beverages' })).toEqual(nothing)
+  })
+
+  it('is what the products of the same line have, where the name says which line that is', () => {
+    const yoghurt = (code: string, name: string, brand: string | null, kcal: number, carbsG: number): [ProductRow, [string, string]] => [[code, name, brand, null, kcal, 4, 3, carbsG, 0, 4, 2, 0.1, null], [code, 'mleko, cukier, kultury bakterii']]
+    const listed = [
+      ...['Jogurt', 'Jogurt naturalny', 'Jogurt gęsty', 'Jogurt pitny'].map((name, at) => yoghurt(`590000000050${at}`, name, null, 60, 4)),
+      ...['z płatkami', 'z musem', 'z wiśnią'].map((filling, at) => yoghurt(`590000000060${at}`, `Fantazja ${filling}`, 'Krówka', 158, 24))
+    ]
+    replaceProductCatalog({ ...PRODUCTS, products: listed.map(([row]) => row), lists: listed.map(([, list]) => list) })
+    // As a leaflet calls them; the packs of that line do not say that they are yoghurts.
+    const kcal = (name: string) => workedOut({ ...shopProduct({ id: '1', name, category: 'dairy_eggs' }), what: 'jogurt' }).per100?.kcal
+    expect(kcal('Jogurt Fantazja Krówka')).toBe(158)
+    // That they are of one maker says nothing.
+    expect(kcal('Jogurt Krówka')).toBe(60)
+  })
+
+  it('of what goes in by the spoon is what its label says, but neither a guess nor scored', () => {
+    const label = { ...per100, kcal: 300 }
+    const nothing = { kcal: null, from: null, basis: null }
+    expect(known({ name: 'Kawa mielona', category: 'beverages', amount: 250, unit: 'g', per100: label, ingredients: 'kawa palona mielona 100 %' })).toMatchObject({ kcal: 300, from: 'label', basis: null })
+    // The table has it fresh, and in a small pack it is dried.
+    expect(known({ name: 'Bazylia', category: 'spices', amount: 8, unit: 'g' })).toMatchObject(nothing)
+    // By the litre it is ready to drink.
+    expect(known({ name: 'Kawa mrożona z mlekiem', category: 'beverages', amount: 250, unit: 'ml', per100: { ...per100, kcal: 60 }, ingredients: 'mleko, woda, cukier, ekstrakt kawy' })).toMatchObject({ kcal: 60, basis: 'counted' })
+  })
+
+  it('is not what its page says when that is a form nobody has filled in, or is of the cooked thing', () => {
+    const label = (kcal: number, carbsG: number) => ({ kcal, proteinG: 0, fatG: 0, carbsG, fiberG: null, sugarsG: 0, satFatG: 0, saltG: 0 })
+    expect(known({ name: 'Pinsa Capriciosa', category: 'baked', per100: label(0, 0) })).toMatchObject({ kcal: null, from: null })
+    expect(known({ name: 'Cola zero', category: 'beverages', per100: label(0, 0) })).toMatchObject({ kcal: 0, from: 'label' })
+    const pasta = known({ name: 'Makaron pełnoziarnisty penne', category: 'grains', aisle: 'dry', per100: label(156, 26) })
+    expect(pasta.from).toBe('table')
+    expect(pasta.kcal).toBeGreaterThan(320)
+  })
+
   it('is not an entry nobody has filled in, unless a drink really has nothing', () => {
     expect(known({ name: 'Baton zbożowy', category: 'sweets', barcode: '5900000000145' }).kcal).not.toBe(0)
     expect(known({ name: 'Cola zero', category: 'beverages', barcode: '5900000000152' })).toEqual({ kcal: 0, from: 'barcode', ingredients: null, basis: null })
@@ -493,9 +789,9 @@ describe('the products', () => {
     const { items, asOf } = (await answer.json()) as ShopProductList
     expect(asOf).toBe(TODAY)
     expect(items).toEqual([
-      { id: 'biedronka-0000000001', chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, readOn: '2026-12-20', hasPicture: true, foodId: shopFoodId(milk.id), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
+      { id: 'biedronka-0000000001', sameAs: [], chain: 'Biedronka', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, priceTo: null, readOn: '2026-12-20', hasPicture: true, pictureFrom: 'shop', foodId: shopFoodId(milk.id), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
       // Its values and its size come from the copy of Open Food Facts, by the barcode.
-      { id: 'lidl-11000001', chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, readOn: '2026-12-20', hasPicture: false, foodId: null, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
+      { id: 'lidl-11000001', sameAs: [], chain: 'Lidl', name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: null, liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
     ])
     expect(items.map(({ score }) => score!.value > 30)).toEqual([true, false])
     const same = { 'If-None-Match': answer.headers.get('ETag')! }
@@ -534,6 +830,24 @@ describe('the products', () => {
     expect((await as(person).get(`/api/v1/shop-products/${encodeURIComponent('../shop-products')}/picture`)).status).toBe(422)
   })
 
+  it('are there once where the shop lists them twice, though both are kept, with their photographs and as food', async () => {
+    const person = await createPerson()
+    // A dessert that only the photographs tell apart, and one of its flavours listed again.
+    const [vanilla, chocolate, again] = ['0000000005', '0000000006', '0000000007'].map((id) => ({ ...milk, id, name: 'Deser testowy z sosem 200 g', brand: 'Zott', amount: 200, unit: 'g' as const, per100: null }))
+    load(milk, vanilla!, chocolate!, { ...again!, per100: milk.per100 })
+    for (const [product, photograph] of [[vanilla, 'vanilla'], [chocolate, 'chocolate'], [again, 'vanilla']] as const) writePicture(product!, Buffer.from(photograph))
+    const { items } = (await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList
+    // It says more, for it has values.
+    expect(items.map(({ id, sameAs }) => [id, ...sameAs.map((twin) => twin.id)])).toEqual([['biedronka-0000000001'], ['biedronka-0000000006'], ['biedronka-0000000007', 'biedronka-0000000005']])
+    for (const id of ['0000000005', '0000000007']) expect(await (await as(person).get(`/api/v1/shop-products/biedronka-${id}/picture`)).text()).toBe('vanilla')
+
+    load({ ...milk, ingredients: 'mleko' }, { ...milk, id: '0000000009', ingredients: 'Mleko.' })
+    expect(await db.transaction((tx) => seedShopFoods(tx))).toBe(2)
+    const once = (await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList
+    // The other one is still known by its own name, page and food.
+    expect(once.items.map(({ id, sameAs, foodId }) => [id, sameAs, foodId])).toEqual([['biedronka-0000000001', [{ id: 'biedronka-0000000009', name: milk.name, brand: milk.brand, url: milk.url, foodId: shopFoodId('0000000009') }], shopFoodId(milk.id)]])
+  })
+
   it('lend their prices to the shopping list of a person who goes to that chain', async () => {
     replaceShopCatalog(SHOPS)
     try {
@@ -542,7 +856,11 @@ describe('the products', () => {
       const prices = async () => ((await (await as(person).get(`/api/v1/prices?date=${TODAY}`)).json()) as { items: Price[] }).items.filter(({ source }) => source === 'site')
       expect(await prices()).toEqual([])
       await as(person).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })
-      expect(await prices()).toEqual([{ id: 'site:lidl-11000001', chain: 'Lidl', name: 'Masło ekstra (PILOS)', foodId: null, priceGr: 499, amount: null, unit: null, loose: false, source: 'site', seenOn: '2026-12-20', shopId: null }])
+      expect(await prices()).toEqual([{ id: 'site:lidl-11000001', chain: 'Lidl', name: 'Masło ekstra (PILOS)', product: null, foodId: null, priceGr: 499, amount: null, unit: null, loose: false, source: 'site', seenOn: '2026-12-20', shopId: null }])
+      // One that names its last day holds until then.
+      load({ ...butter, priceFrom: '2026-12-14', priceTo: '2026-12-20' }, { ...butter, id: '11000002', name: 'Masło klarowane', priceFrom: '2026-12-18', priceTo: TODAY })
+      expect((await prices()).map(({ id }) => id)).toEqual(['site:lidl-11000002'])
+      expect(((await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList).items.map(({ priceTo }) => priceTo).sort()).toEqual(['2026-12-20', TODAY])
     } finally {
       replaceShopCatalog(null)
     }
@@ -561,6 +879,12 @@ describe('the products', () => {
     const person = await createPerson()
     const found = (await (await as(person).get(`/api/v1/foods?q=${encodeURIComponent('mleko testowe')}`)).json()) as { items: Food[] }
     expect(found.items[0]).toMatchObject({ id: shopFoodId(milk.id), brand: 'Mleczna Dolina', kcal: 61, source: 'custom', custom: false })
+    // A label with nothing on it takes it out of the search, until the shop puts it right.
+    const search = async () => ((await (await as(person).get(`/api/v1/foods?q=${encodeURIComponent('mleko testowe')}`)).json()) as { items: Food[] }).items.map(({ id, kcal }) => [id, kcal])
+    expect(await seed({ ...milk, per100: { ...milk.per100!, kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 } })).toBe(0)
+    expect(await search()).not.toContainEqual([shopFoodId(milk.id), expect.anything()])
+    expect(await seed({ ...milk, per100: { ...milk.per100!, kcal: 61 } })).toBe(1)
+    expect(await search()).toContainEqual([shopFoodId(milk.id), 61])
 
     replaceLeafletSites(leafletSites({}))
     const offer = { chain: 'Biedronka', product: 'mleko', category: 'dairy_eggs', amount: 1000, unit: 'ml', priceGr: 299, regularPriceGr: null, condition: null, validFrom: '2026-12-20', validTo: '2026-12-23' }
@@ -571,5 +895,14 @@ describe('the products', () => {
     const { items } = (await (await as(person).get(`/api/v1/offers?date=${TODAY}`)).json()) as { items: Offer[] }
     expect(items.find(({ id }) => id === same)?.matched).toMatchObject({ foodId: shopFoodId(milk.id), by: 'chain', per100: { kcal: 61 } })
     expect(items.find(({ id }) => id === other)?.matched).toBeNull()
+
+    // A food taken back is what no offer is about, neither one matched before nor a new one.
+    await seed({ ...milk, per100: { ...milk.per100!, kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 } })
+    const again = newId()
+    await as(person).put('/api/v1/offers', { items: [{ id: again, offer: { ...offer, name: 'Mleko testowe Mleczna Dolina, 1 l', priceGr: 279, validTo: '2026-12-22' } }] })
+    await loadSites(person.id, ['Biedronka'], TODAY, () => new Date('2026-12-21T11:00:00Z'))
+    const now = ((await (await as(person).get(`/api/v1/offers?date=${TODAY}`)).json()) as { items: Offer[] }).items
+    expect([same, again].map((id) => now.find((one) => one.id === id)!.matched)).toEqual([null, null])
+    expect(await db.select({ food: offers.productFoodId, by: offers.productBy }).from(offers).where(eq(offers.id, again))).toEqual([{ food: null, by: null }])
   })
 })
