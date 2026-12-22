@@ -3,7 +3,8 @@
  * where on the clock it began and ended. None of it is a score: these are numbers to show next to
  * what is usual for the same person (usualRange in nights.ts).
  */
-import { MAX_NIGHT_MINUTES } from './nights'
+import { type LocalDate, addDays } from '../dates'
+import { MAX_NIGHT_MINUTES, type NightValue, USUAL_MIN_NIGHTS, USUAL_WINDOW_DAYS } from './nights'
 
 /** The timeline of a night says what the person was in every stretch this long, in seconds. */
 export const STAGE_SEC = 30
@@ -78,4 +79,43 @@ export function clockMinutes(moment: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(moment)
   const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((entry) => entry.type === type)?.value ?? 0)
   return (part('hour') * 60 + part('minute') + DAY_MIN / 2) % DAY_MIN
+}
+
+// ---- the last nights next to those before them ------------------------------------------------
+
+/** The last nights are those of this many days, the night that is looked at among them, and at least this many of them. */
+export const LATELY_DAYS = 7
+export const LATELY_MIN_NIGHTS = 5
+
+/** A mean, and how many nights it is of. */
+export interface NightsMean {
+  mean: number
+  nights: number
+}
+
+export interface LatelyAndBefore {
+  /** The week that ends on the night. */
+  lately: NightsMean
+  /** The four weeks before that week. */
+  before: NightsMean
+}
+
+/**
+ * The mean of one number of the nights in the week that ends on a night, next to its mean in the four
+ * weeks before that week. Two numbers to read side by side, and no verdict about the difference. As
+ * in usualRange, only the nights of the same tracker count. null when either has too few nights.
+ *
+ * How many are too few is our own choice and no finding: five of the seven, since a week is rarely
+ * whole, and of the four weeks as many as a usual range needs. Leota 2026 (content/night-sources.ts)
+ * found the mean sleep of a person sound from seven nights, so one of five is a little less so.
+ */
+export function latelyAndBefore(nights: readonly NightValue[], { date, tracker }: { date: LocalDate; tracker: string }): LatelyAndBefore | null {
+  const week = addDays(date, -LATELY_DAYS)
+  const from = addDays(week, -USUAL_WINDOW_DAYS)
+  const meanOf = (after: LocalDate, until: LocalDate): NightsMean => {
+    const values = nights.flatMap((night) => (night.tracker === tracker && night.date > after && night.date <= until && night.value !== null ? [night.value] : []))
+    return { mean: values.reduce((sum, value) => sum + value, 0) / values.length, nights: values.length }
+  }
+  const [lately, before] = [meanOf(week, date), meanOf(from, week)]
+  return lately.nights < LATELY_MIN_NIGHTS || before.nights < USUAL_MIN_NIGHTS ? null : { lately, before }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AWAKENING_MIN, STAGE_SEC, USUAL_MIN_NIGHTS, addDays, asleepShareOf, awakeMinOf, awakenings, clockMinutes, stageRuns, usualRange } from '../src'
+import { AWAKENING_MIN, LATELY_DAYS, LATELY_MIN_NIGHTS, STAGE_SEC, USUAL_MIN_NIGHTS, USUAL_WINDOW_DAYS, addDays, asleepShareOf, awakeMinOf, awakenings, clockMinutes, latelyAndBefore, stageRuns, usualRange } from '../src'
 
 /** A timeline from its stretches, each a letter and its minutes. */
 const timeline = (...stretches: [string, number][]) => stretches.map(([stage, minutes]) => stage.repeat((minutes * 60) / STAGE_SEC)).join('')
@@ -87,5 +87,41 @@ describe('clockMinutes', () => {
     // Asleep at 23:30 and up at 7:00, through each of them.
     expect([at('2026-03-28T22:30:00Z'), at('2026-03-29T05:00:00Z')]).toEqual([690, 1140])
     expect([at('2026-10-24T21:30:00Z'), at('2026-10-25T06:00:00Z')]).toEqual([690, 1140])
+  })
+})
+
+describe('latelyAndBefore', () => {
+  const TODAY = '2026-12-18'
+  const ABOUT = { date: TODAY, tracker: 'strap' }
+  /** A night on each of the days, counted back from the one that is asked about. */
+  const nights = (daysAgo: number[], value: number | null, tracker = 'strap') => daysAgo.map((ago) => ({ date: addDays(TODAY, -ago), tracker, value }))
+  const range = (from: number, count: number) => Array.from({ length: count }, (_, index) => from + index)
+
+  it('puts the mean of the week that ends on the night next to that of the four weeks before', () => {
+    const week = range(0, LATELY_DAYS).map((ago) => ({ date: addDays(TODAY, -ago), tracker: 'strap', value: 420 + ago * 10 }))
+    expect(latelyAndBefore([...week, ...nights(range(LATELY_DAYS, USUAL_WINDOW_DAYS), 400)], ABOUT)).toEqual({ lately: { mean: 450, nights: 7 }, before: { mean: 400, nights: 28 } })
+  })
+
+  it('takes the night itself for one of the week, and nothing from after it or from longer ago', () => {
+    const before = nights(range(LATELY_DAYS, USUAL_MIN_NIGHTS), 400)
+    const all = [...nights([-2, -1], 900), ...nights(range(0, LATELY_MIN_NIGHTS), 430), ...before, ...nights([LATELY_DAYS + USUAL_WINDOW_DAYS, 60], 100)]
+    expect(latelyAndBefore(all, ABOUT)).toEqual({ lately: { mean: 430, nights: LATELY_MIN_NIGHTS }, before: { mean: 400, nights: USUAL_MIN_NIGHTS } })
+    // The day a week before belongs to the four weeks, and so does the last day of those.
+    const edges = [...nights(range(0, LATELY_MIN_NIGHTS), 430), ...nights([LATELY_DAYS, LATELY_DAYS + USUAL_WINDOW_DAYS - 1], 300), ...nights(range(10, USUAL_MIN_NIGHTS - 2), 400)]
+    expect(latelyAndBefore(edges, ABOUT)!.before).toEqual({ mean: 380, nights: USUAL_MIN_NIGHTS })
+  })
+
+  it('says nothing when the week or the four weeks have too few nights', () => {
+    const before = nights(range(LATELY_DAYS, USUAL_MIN_NIGHTS), 400)
+    expect(latelyAndBefore([...nights(range(0, LATELY_MIN_NIGHTS - 1), 430), ...before], ABOUT)).toBeNull()
+    expect(latelyAndBefore([...nights(range(0, LATELY_DAYS), 430), ...before.slice(1)], ABOUT)).toBeNull()
+    expect(latelyAndBefore([], ABOUT)).toBeNull()
+  })
+
+  it('leaves out the nights of another tracker and those without the number', () => {
+    const week = nights(range(0, LATELY_MIN_NIGHTS), 430)
+    const before = nights(range(LATELY_DAYS, USUAL_MIN_NIGHTS), 400)
+    expect(latelyAndBefore([...week, ...before, ...nights([5, 6, 20, 21], 900, 'watch'), ...nights([22, 23], null)], ABOUT)).toEqual({ lately: { mean: 430, nights: LATELY_MIN_NIGHTS }, before: { mean: 400, nights: USUAL_MIN_NIGHTS } })
+    expect(latelyAndBefore([...week, ...nights(range(LATELY_DAYS, USUAL_MIN_NIGHTS), 400, 'watch')], ABOUT)).toBeNull()
   })
 })
