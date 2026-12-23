@@ -11809,6 +11809,9 @@
           },
           "body": {
             "type": "boolean"
+          },
+          "measurements": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11821,7 +11824,8 @@
           "journal",
           "sleep",
           "signals",
-          "body"
+          "body",
+          "measurements"
         ]
       },
       "ConnectionKey": {
@@ -11854,7 +11858,7 @@
             "description": "What the person calls it, such as \"Claude on the phone\""
           },
           "allow": {
-            "$ref": "#/components/schemas/ConnectionAllow"
+            "$ref": "#/components/schemas/ConnectionAllowInput"
           },
           "mayWrite": {
             "type": "boolean",
@@ -11873,6 +11877,56 @@
           "mayEdit"
         ]
       },
+      "ConnectionAllowInput": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "boolean"
+          },
+          "habits": {
+            "type": "boolean"
+          },
+          "training": {
+            "type": "boolean"
+          },
+          "nutrition": {
+            "type": "boolean"
+          },
+          "shopping": {
+            "type": "boolean"
+          },
+          "mood": {
+            "type": "boolean"
+          },
+          "journal": {
+            "type": "boolean"
+          },
+          "sleep": {
+            "type": "boolean"
+          },
+          "signals": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "boolean"
+          },
+          "measurements": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "habits",
+          "training",
+          "nutrition",
+          "shopping",
+          "mood",
+          "journal",
+          "sleep",
+          "signals",
+          "body"
+        ]
+      },
       "ConnectionInput": {
         "type": "object",
         "properties": {
@@ -11883,7 +11937,7 @@
             "description": "What the person calls it, such as \"Claude on the phone\""
           },
           "allow": {
-            "$ref": "#/components/schemas/ConnectionAllow"
+            "$ref": "#/components/schemas/ConnectionAllowInput"
           },
           "mayWrite": {
             "type": "boolean",

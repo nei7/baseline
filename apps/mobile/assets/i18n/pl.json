@@ -2473,7 +2473,7 @@
         "name": "Kroki i tętno",
         "what": "Kroki i tętno z urządzeń, dzień po dniu i godzina po godzinie."
       },
-      "body": {
+      "measurements": {
         "name": "Pomiary ciała",
         "what": "Waga i obwody, wpis po wpisie."
       }

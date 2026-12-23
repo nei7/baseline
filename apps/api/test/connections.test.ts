@@ -36,7 +36,7 @@ describe('a connection', () => {
     expect(made.connection).toMatchObject({ id, name: 'Claude w telefonie', allow: DEFAULT_CONNECTION_ALLOW, mayWrite: false, mayEdit: false, usedAt: null })
     expect(made.key).toMatch(/^baseline_mcp_[\w-]{43}$/)
     // What the assistant of the app does not read is off until the person says otherwise.
-    expect(DEFAULT_CONNECTION_ALLOW).toMatchObject({ sleep: false, signals: false, body: false })
+    expect(DEFAULT_CONNECTION_ALLOW).toMatchObject({ sleep: false, signals: false, measurements: false })
 
     // The same request again cannot be answered with the key, so it is refused, and nothing changes.
     expect((await as(person).post('/api/v1/connections', { id, ...settings, name: 'Inna' })).status).toBe(409)
@@ -73,6 +73,23 @@ describe('a connection', () => {
     expect((await as(person).post(`/api/v1/connections/${newId()}/key`)).status).toBe(404)
     expect((await as(person).get(`/api/v1/connections/${newId()}/changes`)).status).toBe(404)
     expect(await listed(person)).toHaveLength(1)
+  })
+
+  it('reads a page from before the body had a switch of its own as that page meant it', async () => {
+    const person = await createPerson()
+    const id = newId()
+    // Sleep and steps from devices went by one switch with the weight then.
+    const before = Object.fromEntries(Object.entries(EVERYTHING).filter(([part]) => part !== 'measurements'))
+    const settings = { name: 'Dawna strona', mayWrite: false, mayEdit: false }
+    const made = await json<ConnectionKey>(as(person).post('/api/v1/connections', { id, ...settings, allow: before }))
+    expect(made.connection.allow).toMatchObject({ body: true, measurements: true })
+    const off = await json<Connection>(as(person).put(`/api/v1/connections/${id}`, { ...settings, allow: { ...before, body: false } }))
+    expect(off.allow).toMatchObject({ body: false, measurements: false })
+
+    // A page of today says each by itself.
+    const apart = await json<Connection>(as(person).put(`/api/v1/connections/${id}`, { ...settings, allow: { ...EVERYTHING, body: false } }))
+    expect(apart.allow).toMatchObject({ body: false, measurements: true })
+    expect(await listed(person)).toEqual([apart])
   })
 
   it('goes away with its key and its list, and leaves in the app what it did', async () => {

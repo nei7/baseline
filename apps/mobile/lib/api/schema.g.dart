@@ -4460,8 +4460,8 @@ final class Connection {
 }
 
 final class ConnectionAllow {
-  const ConnectionAllow({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal, required this.sleep, required this.signals, required this.body});
-  factory ConnectionAllow.fromJson(Json json) => ConnectionAllow(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool, sleep: json['sleep'] as bool, signals: json['signals'] as bool, body: json['body'] as bool);
+  const ConnectionAllow({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal, required this.sleep, required this.signals, required this.body, required this.measurements});
+  factory ConnectionAllow.fromJson(Json json) => ConnectionAllow(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool, sleep: json['sleep'] as bool, signals: json['signals'] as bool, body: json['body'] as bool, measurements: json['measurements'] as bool);
   final bool plan;
   final bool habits;
   final bool training;
@@ -4472,8 +4472,9 @@ final class ConnectionAllow {
   final bool sleep;
   final bool signals;
   final bool body;
-  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal, 'sleep': sleep, 'signals': signals, 'body': body};
-  ConnectionAllow copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal, bool? sleep, bool? signals, bool? body}) => ConnectionAllow(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal, sleep: sleep ?? this.sleep, signals: signals ?? this.signals, body: body ?? this.body);
+  final bool measurements;
+  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal, 'sleep': sleep, 'signals': signals, 'body': body, 'measurements': measurements};
+  ConnectionAllow copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal, bool? sleep, bool? signals, bool? body, bool? measurements}) => ConnectionAllow(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal, sleep: sleep ?? this.sleep, signals: signals ?? this.signals, body: body ?? this.body, measurements: measurements ?? this.measurements);
 }
 
 final class ConnectionKey {
@@ -4487,25 +4488,43 @@ final class ConnectionKey {
 
 final class NewConnection {
   const NewConnection({required this.id, required this.name, required this.allow, required this.mayWrite, required this.mayEdit});
-  factory NewConnection.fromJson(Json json) => NewConnection(id: json['id'] as String, name: json['name'] as String, allow: ConnectionAllow.fromJson(json['allow'] as Json), mayWrite: json['mayWrite'] as bool, mayEdit: json['mayEdit'] as bool);
+  factory NewConnection.fromJson(Json json) => NewConnection(id: json['id'] as String, name: json['name'] as String, allow: ConnectionAllowInput.fromJson(json['allow'] as Json), mayWrite: json['mayWrite'] as bool, mayEdit: json['mayEdit'] as bool);
   final String id;
   final String name;
-  final ConnectionAllow allow;
+  final ConnectionAllowInput allow;
   final bool mayWrite;
   final bool mayEdit;
   Json toJson() => {'id': id, 'name': name, 'allow': allow.toJson(), 'mayWrite': mayWrite, 'mayEdit': mayEdit};
-  NewConnection copyWith({String? id, String? name, ConnectionAllow? allow, bool? mayWrite, bool? mayEdit}) => NewConnection(id: id ?? this.id, name: name ?? this.name, allow: allow ?? this.allow, mayWrite: mayWrite ?? this.mayWrite, mayEdit: mayEdit ?? this.mayEdit);
+  NewConnection copyWith({String? id, String? name, ConnectionAllowInput? allow, bool? mayWrite, bool? mayEdit}) => NewConnection(id: id ?? this.id, name: name ?? this.name, allow: allow ?? this.allow, mayWrite: mayWrite ?? this.mayWrite, mayEdit: mayEdit ?? this.mayEdit);
+}
+
+final class ConnectionAllowInput {
+  const ConnectionAllowInput({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal, required this.sleep, required this.signals, required this.body, this.measurements});
+  factory ConnectionAllowInput.fromJson(Json json) => ConnectionAllowInput(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool, sleep: json['sleep'] as bool, signals: json['signals'] as bool, body: json['body'] as bool, measurements: json['measurements'] == null ? null : json['measurements'] as bool);
+  final bool plan;
+  final bool habits;
+  final bool training;
+  final bool nutrition;
+  final bool shopping;
+  final bool mood;
+  final bool journal;
+  final bool sleep;
+  final bool signals;
+  final bool body;
+  final bool? measurements;
+  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal, 'sleep': sleep, 'signals': signals, 'body': body, if (measurements != null) 'measurements': measurements};
+  ConnectionAllowInput copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal, bool? sleep, bool? signals, bool? body, Object? measurements = _keep}) => ConnectionAllowInput(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal, sleep: sleep ?? this.sleep, signals: signals ?? this.signals, body: body ?? this.body, measurements: identical(measurements, _keep) ? this.measurements : measurements as bool?);
 }
 
 final class ConnectionInput {
   const ConnectionInput({required this.name, required this.allow, required this.mayWrite, required this.mayEdit});
-  factory ConnectionInput.fromJson(Json json) => ConnectionInput(name: json['name'] as String, allow: ConnectionAllow.fromJson(json['allow'] as Json), mayWrite: json['mayWrite'] as bool, mayEdit: json['mayEdit'] as bool);
+  factory ConnectionInput.fromJson(Json json) => ConnectionInput(name: json['name'] as String, allow: ConnectionAllowInput.fromJson(json['allow'] as Json), mayWrite: json['mayWrite'] as bool, mayEdit: json['mayEdit'] as bool);
   final String name;
-  final ConnectionAllow allow;
+  final ConnectionAllowInput allow;
   final bool mayWrite;
   final bool mayEdit;
   Json toJson() => {'name': name, 'allow': allow.toJson(), 'mayWrite': mayWrite, 'mayEdit': mayEdit};
-  ConnectionInput copyWith({String? name, ConnectionAllow? allow, bool? mayWrite, bool? mayEdit}) => ConnectionInput(name: name ?? this.name, allow: allow ?? this.allow, mayWrite: mayWrite ?? this.mayWrite, mayEdit: mayEdit ?? this.mayEdit);
+  ConnectionInput copyWith({String? name, ConnectionAllowInput? allow, bool? mayWrite, bool? mayEdit}) => ConnectionInput(name: name ?? this.name, allow: allow ?? this.allow, mayWrite: mayWrite ?? this.mayWrite, mayEdit: mayEdit ?? this.mayEdit);
 }
 
 final class ConnectionRemoved {

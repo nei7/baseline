@@ -211,6 +211,13 @@
       "when": 1798043905261,
       "tag": "0029_aims",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798064483651,
+      "tag": "0030_connection_measurements",
+      "breakpoints": true
     }
   ]
 }

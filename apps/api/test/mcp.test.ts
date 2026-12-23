@@ -261,8 +261,17 @@ describe('reading', () => {
 
     expect((await call('get_body', { from: addDays(DAY, -7), to: DAY })).data).toEqual({ weight: [{ date: DAY, value: 81.4 }], waist: [{ date: addDays(DAY, -1), value: 88 }] })
 
-    const closed = await connected({ allow: { sleep: false, signals: false, body: false } }, person)
+    const closed = await connected({ allow: { sleep: false, signals: false, measurements: false } }, person)
     for (const name of ['get_sleep', 'get_steps', 'get_heart', 'get_body']) expect((await closed.call(name, { from: DAY, to: DAY, date: DAY })).isError, name).toBe(true)
+
+    // Sleep and steps of each day, which the assistant of the app reads too, are another switch than the weight.
+    const withoutDevices = await connected({ allow: { body: false } }, person)
+    expect((await withoutDevices.call('get_body', { from: DAY, to: DAY })).data).toEqual({ weight: [{ date: DAY, value: 81.4 }] })
+    expect((await withoutDevices.call('get_period', { from: DAY, to: DAY })).data).not.toHaveProperty('steps')
+    const withoutWeight = await connected({ allow: { measurements: false }, mayWrite: true }, person)
+    expect((await withoutWeight.call('get_period', { from: DAY, to: DAY })).data.steps).toEqual([{ date: DAY, steps: 1500 }])
+    expect((await withoutWeight.call('get_body', { from: DAY, to: DAY })).isError).toBe(true)
+    expect((await withoutWeight.call('add_measurement', { metric: 'weight', value: 80, date: addDays(DAY, 1) })).isError).toBe(true)
   })
 
   it('reads the plans, a recipe and an exercise whole', async () => {

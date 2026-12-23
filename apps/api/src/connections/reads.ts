@@ -203,7 +203,7 @@ const getBodyTool = tool({
   title: 'Waga i pomiary ciała',
   description: `Body weight (kg) and circumferences (waist, hips, chest, thigh and arm, in cm) the person wrote down between two days, at most ${MAX_BODY_DAYS}. A day without a value is a day nothing was written down. Weight moves by a kilogram or two from one day to the next by itself: speak of where it goes over weeks, never of one weighing, and never judge the numbers.`,
   schema: z.object({ from: day, to: day }),
-  needs: 'body',
+  needs: 'measurements',
   does: 'read',
   run: async ({ caller: { userId } }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_BODY_DAYS)

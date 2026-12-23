@@ -21,7 +21,7 @@ const allow = reactive({ ...props.settings.allow })
 const mayWrite = ref(props.settings.mayWrite)
 const mayEdit = ref(props.settings.mayEdit)
 
-/** Seven parts are those of the assistant of the app, with the same words. Three are read only here. */
+/** The parts of the assistant of the app go by its words. Three more are read only here. */
 const shared = ASSISTANT_DATA as readonly ConnectionData[]
 const words = (part: ConnectionData, which: 'name' | 'what') => (shared.includes(part) ? t(`assistant.data.${part}.${which}`) : t(`connections.data.${part}.${which}`))
 

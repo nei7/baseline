@@ -4224,6 +4224,7 @@ export interface components {
             sleep: boolean;
             signals: boolean;
             body: boolean;
+            measurements: boolean;
         };
         ConnectionKey: {
             connection: components["schemas"]["Connection"];
@@ -4234,16 +4235,29 @@ export interface components {
             id: string;
             /** @description What the person calls it, such as "Claude on the phone" */
             name: string;
-            allow: components["schemas"]["ConnectionAllow"];
+            allow: components["schemas"]["ConnectionAllowInput"];
             /** @description It may add new things and tick off habits and tasks, in the parts it may read */
             mayWrite: boolean;
             /** @description It may change tasks and events, training plans, recipes and own exercises, in the parts it may read */
             mayEdit: boolean;
         };
+        ConnectionAllowInput: {
+            plan: boolean;
+            habits: boolean;
+            training: boolean;
+            nutrition: boolean;
+            shopping: boolean;
+            mood: boolean;
+            journal: boolean;
+            sleep: boolean;
+            signals: boolean;
+            body: boolean;
+            measurements?: boolean;
+        };
         ConnectionInput: {
             /** @description What the person calls it, such as "Claude on the phone" */
             name: string;
-            allow: components["schemas"]["ConnectionAllow"];
+            allow: components["schemas"]["ConnectionAllowInput"];
             /** @description It may add new things and tick off habits and tasks, in the parts it may read */
             mayWrite: boolean;
             /** @description It may change tasks and events, training plans, recipes and own exercises, in the parts it may read */

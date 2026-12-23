@@ -226,7 +226,7 @@ const addMeasurementTool = tool({
   title: 'Zapisanie wagi albo pomiaru',
   description: `Writes down the body weight (kg) or a circumference (waist, hips, chest, thigh or arm, in cm) the person told you. Today when date is left out, at most ${BACK_DAYS} days back. Only for a day that has none of that kind: one that is there is changed by the person, in the app. Write down only a number the person gave, as they gave it, and do not comment on it.`,
   schema: z.object({ metric: z.enum(MEASUREMENT_METRICS), value: z.number().describe('Kilograms for weight, centimetres for the rest'), date }),
-  needs: 'body',
+  needs: 'measurements',
   does: 'add',
   run: async (call, { metric, value, date: day = call.today }) => {
     const { caller, today } = call

@@ -19,6 +19,12 @@ const NOTHING = Object.fromEntries(CONNECTION_DATA.map((part) => [part, false]))
 /** A part added to the app later is not covered by an older consent. */
 const allowOf = (row: Row): ConnectionAllow => ({ ...NOTHING, ...row.allow })
 
+/**
+ * What a connection may read, as it is kept. Measurements of the body went by the switch of sleep
+ * and steps once, so a page from then, which does not send theirs, still says both with the one it has.
+ */
+const allowed = (sent: ConnectionInput['allow']): ConnectionAllow => ({ ...sent, measurements: sent.measurements ?? sent.body })
+
 const toConnection = (row: Row): Connection => ({
   id: row.id,
   name: row.name,
@@ -38,7 +44,10 @@ export async function listConnections(userId: string): Promise<Connection[]> {
 
 export async function addConnection(userId: string, { id, name, allow, mayWrite, mayEdit }: NewConnection): Promise<ConnectionKey> {
   const key = newKey()
-  const [row] = await db.insert(assistantConnections).values({ id, userId, name, allow, mayWrite, mayEdit, keyHash: hashOf(key) }).onConflictDoNothing({ target: assistantConnections.id }).returning()
+  const [row] = await db
+    .insert(assistantConnections)
+    .values({ id, userId, name, allow: allowed(allow), mayWrite, mayEdit, keyHash: hashOf(key) })
+    .onConflictDoNothing({ target: assistantConnections.id }).returning()
   // The key is shown only now, so a repeated request cannot be answered with the same body as the first.
   if (!row) throw new ApiError(409, 'conflict', 'This connection exists already. If its key was lost, ask for a new one.')
   return { connection: toConnection(row), key }
@@ -46,7 +55,11 @@ export async function addConnection(userId: string, { id, name, allow, mayWrite,
 
 /** Changes what a connection is called and what it may do. Its key stays. */
 export async function saveConnection(userId: string, id: string, { name, allow, mayWrite, mayEdit }: ConnectionInput): Promise<Connection> {
-  const [row] = await db.update(assistantConnections).set({ name, allow, mayWrite, mayEdit }).where(own(userId, id)).returning()
+  const [row] = await db
+    .update(assistantConnections)
+    .set({ name, allow: allowed(allow), mayWrite, mayEdit })
+    .where(own(userId, id))
+    .returning()
   if (!row) throw new ApiError(404, 'not_found', 'No connection with this id.')
   return toConnection(row)
 }

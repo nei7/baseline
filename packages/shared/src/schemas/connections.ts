@@ -3,25 +3,32 @@ import { z } from 'zod'
 import { CHANGE_KINDS, CONNECTION_DATA } from '../domain/connections'
 import { IdSchema, InstantSchema } from './common'
 
+const allowFields = {
+  plan: z.boolean(),
+  habits: z.boolean(),
+  training: z.boolean(),
+  nutrition: z.boolean(),
+  shopping: z.boolean(),
+  mood: z.boolean(),
+  journal: z.boolean(),
+  sleep: z.boolean(),
+  signals: z.boolean(),
+  body: z.boolean()
+}
+
 export const ConnectionAllowSchema = z
-  .object({
-    plan: z.boolean(),
-    habits: z.boolean(),
-    training: z.boolean(),
-    nutrition: z.boolean(),
-    shopping: z.boolean(),
-    mood: z.boolean(),
-    journal: z.boolean(),
-    sleep: z.boolean(),
-    signals: z.boolean(),
-    body: z.boolean()
-  } satisfies Record<(typeof CONNECTION_DATA)[number], z.ZodBoolean>)
+  .object({ ...allowFields, measurements: z.boolean() } satisfies Record<(typeof CONNECTION_DATA)[number], z.ZodBoolean>)
   .meta({ id: 'ConnectionAllow' })
+
+/** As it is sent. A page from before a switch existed leaves it out: on a connection that is there the switch stays as it was, and on a new one it is off. */
+export const ConnectionAllowInputSchema = z
+  .object({ ...allowFields, measurements: z.boolean().optional() })
+  .meta({ id: 'ConnectionAllowInput' })
 
 const settings = {
   name: z.string().trim().min(1).max(60).describe('What the person calls it, such as "Claude on the phone"'),
   /** The person agreed that what the switches allow is read by the assistant they connect with this key. */
-  allow: ConnectionAllowSchema,
+  allow: ConnectionAllowInputSchema,
   mayWrite: z.boolean().describe('It may add new things and tick off habits and tasks, in the parts it may read'),
   mayEdit: z.boolean().describe('It may change tasks and events, training plans, recipes and own exercises, in the parts it may read')
 }
@@ -36,6 +43,7 @@ export const ConnectionSchema = z
   .object({
     id: IdSchema,
     ...settings,
+    allow: ConnectionAllowSchema,
     usedAt: InstantSchema.nullable().describe('When an assistant last came with its key. null: never'),
     createdAt: InstantSchema
   })
