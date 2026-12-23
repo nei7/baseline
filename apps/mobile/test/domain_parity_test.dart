@@ -351,6 +351,14 @@ void main() {
     'laterAt': (a) => laterAt(a[0] as String, a[1] as int),
     'intoDay': (a) => intoDay(a[0] as String, a[1] as int),
     'buttonLog': (a) => buttonLog(TodayHabit.fromJson(a[0] as Json), NoticeAction.values.byName(a[1] as String))?.toJson(),
+    'buttonsNow': (a) => [
+      for (final action in buttonsNow(
+        NoticeKind.values.byName(a[0] as String),
+        item: a[1] == null ? null : TodayHabit.fromJson(a[1] as Json),
+        comesBack: a[2] as bool,
+      ))
+        action.name,
+    ],
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,

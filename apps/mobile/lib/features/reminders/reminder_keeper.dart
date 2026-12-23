@@ -331,12 +331,7 @@ class ReminderKeeper extends PersonalStore {
       title: named ? habit.name : text.title,
       body: named ? _content.habitNamedBody : text.body,
       path: habit == null ? text.url : '/?habit=${habit.id}',
-      buttons: [
-        for (final action in noticeActions(kind, minimal: habit != null && hasMinimal(habit)))
-          // Not a button that could write nothing as the day stands: a day off after an amount logged in part.
-          if ((action != NoticeAction.later || comesBack) && (item == null || !habitAnswers.contains(action) || buttonLog(item, action) != null))
-            (label: words[action]!, tick: tickOf(action)),
-      ],
+      buttons: [for (final action in buttonsNow(kind, item: item, comesBack: comesBack)) (label: words[action]!, tick: tickOf(action))],
       scale: kind == NoticeKind.checkin
           ? (
               steps: [for (var mood = 1; mood <= 5; mood++) (label: '$mood', name: t('checkin.moods.$mood'), tick: MoodTick(date, mood).text)],

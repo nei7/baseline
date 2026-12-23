@@ -64,6 +64,14 @@ HabitLogInput? buttonLog(TodayHabit item, NoticeAction answer) {
   };
 }
 
+/// The buttons of a notification as the day stands when it is shown: none that could write nothing
+/// (a day off after an amount logged in part), and no "in an hour" when [comesBack] says that hour
+/// is past the end of the person's day. [item] is the habit's day, for a notification about a habit.
+List<NoticeAction> buttonsNow(NoticeKind kind, {TodayHabit? item, required bool comesBack}) => [
+  for (final action in noticeActions(kind, minimal: item != null && hasMinimal(item.habit)))
+    if ((action != NoticeAction.later || comesBack) && (item == null || !habitAnswers.contains(action) || buttonLog(item, action) != null)) action,
+];
+
 /// A reminder put off comes back after this long.
 const laterMinutes = 60;
 

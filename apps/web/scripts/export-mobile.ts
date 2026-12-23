@@ -549,6 +549,13 @@ for (const start of [0, 3, 4, 6]) {
   ]
   for (const item of days) for (const answer of shared.HABIT_ANSWERS) ask('buttonLog', shared.buttonLog, item, answer)
   times(60, () => ask('buttonLog', shared.buttonLog, { ...todayHabit(), due: chance(0.9) }, pick(shared.HABIT_ANSWERS)))
+  // The buttons as the day stands: the same days under a habit's notification, and the other kinds without one.
+  const buttons = (kind: shared.NoticeKind, item: TodayHabit | null, comesBack: boolean) => shared.buttonsNow(kind, { item, comesBack })
+  for (const comesBack of [true, false]) {
+    for (const kind of shared.NOTICE_KINDS) ask('buttonsNow', buttons, kind, null, comesBack)
+    for (const item of days) ask('buttonsNow', buttons, 'habit', item, comesBack)
+  }
+  times(40, () => ask('buttonsNow', buttons, 'habit', { ...todayHabit(), due: chance(0.9) }, chance(0.7)))
 }
 
 /** Numbers the app works with, held in the Dart code and compared here. */
