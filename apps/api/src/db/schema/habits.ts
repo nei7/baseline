@@ -1,6 +1,6 @@
 /** Habits with their schedule history and daily logs, the daily check-in, and the mode of a day. */
-import { date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import type { HabitAuto, HabitSchedule } from '@baseline/shared'
+import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import type { HabitAuto, HabitCount, HabitRule, HabitSchedule } from '@baseline/shared'
 import { users } from './auth'
 
 const owner = () =>
@@ -25,10 +25,19 @@ export const habits = pgTable(
     cue: text(),
     minimalLabel: text(),
     templateId: text(),
-    /** What keeps the habit by itself (a finished workout, enough sleep); empty for a habit ticked by hand. */
+    /**
+     * The rule in force now as an app from before rules reads it (a finished workout, enough sleep,
+     * a journal entry); empty when the habit has no rule or the rule says more than that. The rule
+     * itself is kept with the schedule, day by day.
+     */
     auto: jsonb().$type<HabitAuto>(),
     /** The hour of the person's own day to be reminded at, `HH:MM`. */
     time: text(),
+    /**
+     * When the days lived before the habit had counts were counted by its rule (src/habits/backfill.ts).
+     * Empty until then: a habit that kept itself before rules were stored has its history counted once.
+     */
+    countedAt: timestamp({ withTimezone: true }),
     /** The first day the habit is graded for. */
     startDate: date({ mode: 'string' }).notNull(),
     position: integer().notNull().default(0),
@@ -41,8 +50,9 @@ export const habits = pgTable(
 )
 
 /**
- * The schedule and targets of a habit, each with the day it came into force. A change adds a row
- * instead of replacing one, so a day already lived is always graded by the rules it was lived under.
+ * The schedule, the targets and the rule of a habit, each with the day it came into force. A change
+ * adds a row instead of replacing one, so a day already lived is always graded by the rules it was
+ * lived under.
  */
 export const habitSchedules = pgTable(
   'habit_schedules',
@@ -56,10 +66,38 @@ export const habitSchedules = pgTable(
     schedule: jsonb().$type<HabitSchedule>().notNull(),
     target: doublePrecision(),
     minimalTarget: doublePrecision(),
+    /** What keeps the habit by itself; empty for a habit ticked by hand. */
+    rule: jsonb().$type<HabitRule>(),
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },
   (table) => [unique('habit_schedules_habit_id_effective_from_unique').on(table.habitId, table.effectiveFrom)]
+)
+
+/**
+ * What the rule of a habit counted for a day, written whenever something it counts changes. The
+ * log of the day is read from here unless the person logged the day by hand.
+ */
+export const habitCounts = pgTable(
+  'habit_counts',
+  {
+    habitId: uuid()
+      .notNull()
+      .references(() => habits.id, { onDelete: 'cascade' }),
+    localDate: date({ mode: 'string' }).notNull(),
+    userId: owner(),
+    /** done, minimal, partial or missed. Empty: the day has a number and nothing to say of it yet. */
+    status: text(),
+    /** What the one condition of the rule counted. Empty with several conditions, or with nothing to go by. */
+    value: doublePrecision(),
+    /** The numbers will not change any more. */
+    final: boolean().notNull(),
+    /** What each condition counted, in the order of the rule. */
+    parts: jsonb().$type<HabitCount[]>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [primaryKey({ columns: [table.habitId, table.localDate] }), index().on(table.userId, table.localDate)]
 )
 
 /** One row per habit per day. The key is the natural one, so two devices write the same row. */
