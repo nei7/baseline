@@ -100,7 +100,10 @@ Monorepo pnpm:
 
 ## Opisy i rysunki ćwiczeń
 
-- Jak wykonać ćwiczenie, mówi `packages/shared/src/content/exercise-guides.ts`. Każde ćwiczenie z polską nazwą ma tam opis (pilnuje tego test). Opis mówi, co zrobić, nie co to daje.
+- Katalog ćwiczeń (`apps/api/data/exercise-catalog.json`) ma dwa źródła: otwartą bazę free-exercise-db i ćwiczenia dopisane u nas (`exercise-own.json`, źródło `baseline`, klucz małymi literami z myślnikami). Składa je skrypt `catalog:exercises` i nie przepuszcza dwóch ćwiczeń o tej samej nazwie. Tego, jak liczy się seria (`tracking`), nie zmieniamy w ćwiczeniu, które już jest: zapisane serie straciłyby sens. Oczywisty błąd otwartej bazy poprawia `CORRECTIONS` w skrypcie, tylko w sprzęcie i mięśniach.
+- Wyszukiwarka szuka słów tylko w polskiej i angielskiej nazwie. Dlatego słowo, którego ludzie używają na siłowni („dipy”, „narciarz”, „hip thrust”), stoi w nawiasie w polskiej nazwie.
+- Z cudzych atlasów (Fabryka Siły, SmartWorkout, MuscleWiki) bierzemy tylko to, jakie ćwiczenia istnieją i jak się je nazywa. Ich opisów, zdjęć i filmów nie kopiujemy, bo katalog jest w repozytorium i w aplikacji na telefon. ExerciseDB swoją bazę sprzedaje: nie bierzemy z niej nic.
+- Jak wykonać ćwiczenie, mówi `packages/shared/src/content/exercise-guides.ts` (opisy z rysunkami) razem z `exercise-guides-more.ts` (same słowa; ćwiczenie, które dostaje rysunek, przechodzi do pierwszego pliku). Każde ćwiczenie z polską nazwą ma opis, napisany własnymi słowami (pilnuje tego test). Opis mówi, co zrobić, nie co to daje, i nie podaje liczby serii, powtórzeń ani kilogramów.
 - Własne ćwiczenie ma to, co wpisze osoba: zdjęcie, kroki i link do filmu. Link zapisujemy wyłącznie w postaci z `youtubeLink` i tylko otwieramy w nowej karcie: bez osadzania i miniatur, bo to obcy adres. Gotowych planów treningowych nie ma i nie dodawaj ich: zostały usunięte na prośbę właściciela.
 - Rysunek musi pokazywać dokładnie to ćwiczenie: ten sam sprzęt, chwyt i pozycję. Gdy takiego nie ma, zostaje sam opis. Każdy nowy obejrzyj przed dodaniem.
 - Pliki w `apps/web/public/exercises` powstają ze skryptu `build-exercise-pictures.mjs` i są na CC BY-SA 4.0: autorzy i licencja muszą zostać pod rysunkami. Nowe źródło obrazków wymaga jasnej licencji; zdjęć z free-exercise-db nie bierzemy. Kopię dla telefonu robi `pnpm mobile:sync`.
