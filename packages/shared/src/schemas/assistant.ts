@@ -14,11 +14,13 @@ import { ExerciseInputSchema, MuscleSchema, PrescriptionSchema, ProgramDaySchema
 const allowFields = { plan: z.boolean(), habits: z.boolean(), training: z.boolean(), nutrition: z.boolean(), shopping: z.boolean(), mood: z.boolean(), journal: z.boolean() }
 
 export const AssistantAllowSchema = z
-  .object({ ...allowFields, body: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
+  .object({ ...allowFields, body: z.boolean(), screen: z.boolean(), coding: z.boolean() } satisfies Record<(typeof ASSISTANT_DATA)[number], z.ZodBoolean>)
   .meta({ id: 'AssistantAllow' })
 
 /** As it is sent. An app from before a switch existed leaves it out, and the switch stays as it was. */
-export const AssistantAllowInputSchema = z.object({ ...allowFields, body: z.boolean().optional() }).meta({ id: 'AssistantAllowInput' })
+export const AssistantAllowInputSchema = z
+  .object({ ...allowFields, body: z.boolean().optional(), screen: z.boolean().optional(), coding: z.boolean().optional() })
+  .meta({ id: 'AssistantAllowInput' })
 
 export const AssistantSettingsInputSchema = z
   .object({
@@ -324,6 +326,48 @@ export const WeekHabitSchema = z
   .meta({ id: 'WeekHabit' })
 export type WeekHabit = z.infer<typeof WeekHabitSchema>
 
+export const WeekTimeDaySchema = z
+  .object({ date: LocalDateSchema, screenMin: z.number().int().nullable(), unlocks: z.number().int().nullable(), codingMin: z.number().int().nullable(), focusMin: z.number().int().nullable() })
+  .meta({ id: 'WeekTimeDay' })
+
+export const WeekTimeNameSchema = z.object({ name: z.string(), minutes: z.number().int() }).meta({ id: 'WeekTimeName' })
+
+export const WeekTimeRangeSchema = z.object({ low: z.number(), high: z.number() }).meta({ id: 'WeekTimeRange' })
+
+/** The phone in a week: only days read to their end count, so that a day half read does not pass for a quiet one. */
+export const WeekScreenSchema = z
+  .object({
+    days: z.number().int(),
+    perDayMin: z.number().int(),
+    unlocksPerDay: z.number().int(),
+    /** Between which minutes most days of the four weeks before lay. null with too few days. */
+    usual: orNull(WeekTimeRangeSchema),
+    /** The same mean of the week before. null: it had no such days. */
+    beforePerDayMin: z.number().int().nullable(),
+    /** The apps most in front, most first. */
+    apps: z.array(WeekTimeNameSchema)
+  })
+  .meta({ id: 'WeekScreen' })
+
+export const WeekCodingSchema = z
+  .object({
+    days: z.number().int(),
+    minutes: z.number().int(),
+    perDayMin: z.number().int(),
+    usual: orNull(WeekTimeRangeSchema),
+    beforePerDayMin: z.number().int().nullable(),
+    projects: z.array(WeekTimeNameSchema),
+    /** Minutes of coding the phone did not break into. null: not known without the phone and the hours of coding. */
+    focusMin: z.number().int().nullable()
+  })
+  .meta({ id: 'WeekCoding' })
+
+/** The time of the phone and of coding in a week. Each half is null when the assistant may not read it, or it has nothing. */
+export const WeekTimeSchema = z
+  .object({ days: z.array(WeekTimeDaySchema), screen: orNull(WeekScreenSchema), coding: orNull(WeekCodingSchema) })
+  .meta({ id: 'WeekTime' })
+export type WeekTime = z.infer<typeof WeekTimeSchema>
+
 /**
  * What the app counted for a week, day by day where a chart can show it. A part is null when the
  * assistant may not read it, or when there is nothing in it.
@@ -382,7 +426,9 @@ export const WeekFactsSchema = z
     ),
     journal: orNull(z.object({ entries: z.number().int() })),
     /** The week before, for the numbers to stand next to; null when it had nothing. */
-    before: orNull(PeriodFactsSchema)
+    before: orNull(PeriodFactsSchema),
+    /** The phone and coding. Left out in a review written before the app knew of them. */
+    time: orNull(WeekTimeSchema).optional()
   })
   .meta({ id: 'WeekFacts' })
 export type WeekFacts = z.infer<typeof WeekFactsSchema>
@@ -398,11 +444,20 @@ export const WeekTextSchema = z.object({
 })
 export type WeekText = z.infer<typeof WeekTextSchema>
 
+/**
+ * The same words with a paragraph about the phone and coding, asked for only in a week that has
+ * numbers of them. It is not a section: the areas of a review are a closed list an older app reads.
+ */
+export const WeekTimeTextSchema = z.object({ ...WeekTextSchema.shape, time: z.string() })
+export type WeekTimeText = z.infer<typeof WeekTimeTextSchema>
+
 export const WeekReviewSchema = z
   .object({
     /** The Monday of the week. */
     monday: LocalDateSchema,
     ...WeekTextSchema.shape,
+    /** The paragraph about the phone and coding. null or left out: the week has no numbers of them, or was written before the app knew of them. */
+    time: z.string().nullable().optional(),
     facts: WeekFactsSchema,
     /** The journal or a note of the week speaks of death or of hurting oneself: show the numbers to call. */
     crisis: z.boolean(),

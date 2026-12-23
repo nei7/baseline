@@ -17,12 +17,12 @@ const allowFields = {
 }
 
 export const ConnectionAllowSchema = z
-  .object({ ...allowFields, measurements: z.boolean() } satisfies Record<(typeof CONNECTION_DATA)[number], z.ZodBoolean>)
+  .object({ ...allowFields, measurements: z.boolean(), screen: z.boolean(), coding: z.boolean() } satisfies Record<(typeof CONNECTION_DATA)[number], z.ZodBoolean>)
   .meta({ id: 'ConnectionAllow' })
 
 /** As it is sent. A page from before a switch existed leaves it out: on a connection that is there the switch stays as it was, and on a new one it is off. */
 export const ConnectionAllowInputSchema = z
-  .object({ ...allowFields, measurements: z.boolean().optional() })
+  .object({ ...allowFields, measurements: z.boolean().optional(), screen: z.boolean().optional(), coding: z.boolean().optional() })
   .meta({ id: 'ConnectionAllowInput' })
 
 const settings = {

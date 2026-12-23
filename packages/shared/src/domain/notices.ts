@@ -3,6 +3,7 @@
  * when it sends one to a browser, the phone when it shows its own: it has them again in Dart.
  */
 import type { Habit, HabitLogInput, TodayHabit } from '../schemas/habits'
+import { isAtMost } from './habit-rules'
 import { minutesOf } from './planner'
 
 /**
@@ -53,9 +54,11 @@ export function hasMinimal(habit: Pick<Habit, 'kind' | 'minimalTarget' | 'minima
 /**
  * Whether a habit still waits on the day its item is of: it is expected, nothing final is logged,
  * and a habit of some times a week has not had its times yet. An amount logged in part still waits.
+ * A habit whose rule asks for at most so much never waits: it is not done by doing something, and
+ * the day says by itself how it went.
  */
-export function habitWaits(item: Pick<TodayHabit, 'due' | 'log' | 'stats'> & { habit: Pick<Habit, 'schedule' | 'archivedAt'> }): boolean {
-  if (item.habit.archivedAt !== null || !item.due) return false
+export function habitWaits(item: Pick<TodayHabit, 'due' | 'log' | 'stats'> & { habit: Pick<Habit, 'schedule' | 'archivedAt'> & Partial<Pick<Habit, 'kind' | 'rule'>> }): boolean {
+  if (item.habit.archivedAt !== null || !item.due || isAtMost(item.habit)) return false
   if (item.log !== null && item.log.status !== 'partial') return false
   const { schedule } = item.habit
   return schedule.type !== 'timesPerWeek' || item.stats.keptThisWeek < schedule.times

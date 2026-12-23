@@ -19,11 +19,11 @@ export interface ScheduleVersion {
 }
 
 /** The version in force on a day: the latest one that started on or before it. */
-export function versionOn(versions: readonly ScheduleVersion[], date: LocalDate): ScheduleVersion {
+export function versionOn<V extends ScheduleVersion>(versions: readonly V[], date: LocalDate): V {
   const first = versions[0]
   if (first === undefined) throw new RangeError('A habit has at least one schedule version')
   let earliest = first
-  let inForce: ScheduleVersion | undefined
+  let inForce: V | undefined
   for (const version of versions) {
     if (version.effectiveFrom < earliest.effectiveFrom) earliest = version
     if (version.effectiveFrom <= date && (inForce === undefined || version.effectiveFrom > inForce.effectiveFrom)) inForce = version

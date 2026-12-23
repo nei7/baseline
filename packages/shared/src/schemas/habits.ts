@@ -1,6 +1,7 @@
 /** Habits, their daily logs, the daily check-in, and the "today" view that brings them together. */
 import { z } from 'zod'
 import { JOURNAL_KINDS } from '../content/journal-templates'
+import { MAX_RULE_CONDITIONS, MAX_RULE_ONLY, ruleProblem } from '../domain/habit-rules'
 import { AREAS } from '../domain/xp'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { TimeOfDaySchema } from './planner'
@@ -55,6 +56,34 @@ export const HabitAutoSchema = z
   .meta({ id: 'HabitAuto' })
 export type HabitAuto = z.infer<typeof HabitAutoSchema>
 
+/**
+ * One thing a rule counts, and how much of it there has to be. The sources, and what each allows,
+ * are in HABIT_SOURCES. `of` and `near` are plain words here and are checked when a habit is
+ * saved: a source added later must not be a value an older app cannot read.
+ */
+export const HabitConditionSchema = z
+  .object({
+    of: z.string().min(1).max(40).describe('What is counted: one of HABIT_SOURCES, such as screen_minutes, coding_minutes, workouts, steps'),
+    from: z.number().int().min(0).max(23).optional().describe('Only what lies between two hours of the day counts: from this hour. With `to`. A beginning later than the end goes over midnight and belongs to the day it ends in'),
+    to: z.number().int().min(1).max(24).optional().describe('To this hour; 24 is the end of the day'),
+    only: z.array(z.string().trim().min(1).max(200)).min(1).max(MAX_RULE_ONLY).optional().describe('Only these count: ids of apps, names of projects, or kinds of journal entries, by the source'),
+    near: z.string().min(1).max(20).optional().describe('Next to sleep instead of between hours: bedtime (the minutes before falling asleep) or waking (the minutes after waking up). With `within`'),
+    within: z.number().int().min(1).max(1440).optional().describe('How many minutes next to sleep'),
+    least: z.number().min(0).max(1_000_000).optional().describe('At least this much, in the unit of the source. Only in a yes/no habit; a habit with an amount has its target'),
+    most: z.number().min(0).max(1_000_000).optional().describe('At most this much. Said only once the day, or the hours asked about, are over')
+  })
+  .meta({ id: 'HabitCondition' })
+export type HabitCondition = z.infer<typeof HabitConditionSchema>
+
+/**
+ * What keeps a habit by itself: every condition has to hold. `weekly`: the conditions are about
+ * the sum from Monday to Sunday, and the habit is kept once, on the day the sum got there.
+ */
+export const HabitRuleSchema = z
+  .object({ weekly: z.boolean(), all: z.array(HabitConditionSchema).min(1).max(MAX_RULE_CONDITIONS) })
+  .meta({ id: 'HabitRule' })
+export type HabitRule = z.infer<typeof HabitRuleSchema>
+
 const habitFields = {
   name: z.string().trim().min(1).max(80),
   kind: HabitKindSchema,
@@ -78,8 +107,13 @@ export const HabitSchema = z
   .object({
     id: IdSchema,
     ...habitFields,
-    /** What keeps the habit by itself; null for a habit that is only ticked by hand. */
+    /**
+     * The rule as an app from before rules reads it: set only for a yes/no habit kept by a workout,
+     * by hours of sleep or by a journal entry, the three things that existed then. null otherwise.
+     */
     auto: orNull(HabitAutoSchema),
+    /** What keeps the habit by itself; null for a habit that is only ticked by hand. */
+    rule: orNull(HabitRuleSchema),
     /** The hour to be reminded at; null for a habit that only waits on the list of the day. */
     time: TimeOfDaySchema.nullable(),
     startDate: LocalDateSchema,
@@ -111,8 +145,13 @@ export function habitTargetProblem(habit: { kind: HabitKind, unit: string | null
 export const HabitInputSchema = z
   .object({
     ...habitFields,
-    /** Only a yes/no habit can be kept by itself. */
+    /** How an app from before rules says what keeps the habit. Read only when `rule` is left out. */
     auto: orNull(HabitAutoSchema).default(null),
+    /**
+     * What keeps the habit by itself, or null for one ticked by hand. Left out, by an app from
+     * before rules, the rule stays as it was unless `auto` says something else than it did.
+     */
+    rule: orNull(HabitRuleSchema).optional(),
     time: TimeOfDaySchema.nullable().default(null),
     archived: z.boolean().default(false),
     position: z.number().int().min(0).max(10_000).optional(),
@@ -126,6 +165,8 @@ export const HabitInputSchema = z
     const problem = habitTargetProblem(habit)
     if (problem) context.addIssue({ code: 'custom', path: [problem.path], message: problem.message })
     if (habit.auto !== null && habit.kind !== 'boolean') context.addIssue({ code: 'custom', path: ['auto'], message: 'Only a yes/no habit can be kept automatically' })
+    const wrong = ruleProblem(habit)
+    if (wrong) context.addIssue({ code: 'custom', path: wrong.path.split('.'), message: wrong.message })
   })
   .meta({ id: 'HabitInput' })
 export type HabitInput = z.input<typeof HabitInputSchema>
@@ -149,7 +190,7 @@ export const HabitLogSchema = z
     date: LocalDateSchema,
     status: HabitLogStatusSchema,
     value: z.number().nullable(),
-    /** true: nothing was logged by hand; the habit is kept by what was recorded elsewhere. */
+    /** true: nothing was logged by hand; the day is as the rule of the habit counted it. */
     auto: z.boolean(),
     updatedAt: InstantSchema
   })
@@ -195,6 +236,69 @@ export const HabitHistorySchema = z
   })
   .meta({ id: 'HabitHistory' })
 
+/** What one condition of a rule counted, in the unit of its source. */
+export const HabitCountSchema = z
+  .object({
+    value: z.number().nullable().describe('null: nothing to go by, such as a day the phone was not read'),
+    final: z.boolean().describe('The number will not change any more. Until then "at most" is not said')
+  })
+  .meta({ id: 'HabitCount' })
+export type HabitCount = z.infer<typeof HabitCountSchema>
+
+/** What the rule of a habit counted for a day, also while the day has no log yet. */
+export const HabitCountedSchema = z
+  .object({
+    value: z.number().nullable().describe('The number of the habit: what its one condition counted. null with several conditions, or with nothing to go by'),
+    final: z.boolean(),
+    parts: z.array(HabitCountSchema).describe('One for each condition of the rule, in its order. Over a week: the sum from Monday')
+  })
+  .meta({ id: 'HabitCounted' })
+export type HabitCounted = z.infer<typeof HabitCountedSchema>
+
+/** How many days back a rule is tried on before it is saved. */
+export const TRY_DAYS = 28
+
+/** A rule to try on the days already lived, before the habit is saved. */
+export const HabitTryInputSchema = z
+  .object({
+    kind: HabitKindSchema,
+    rule: HabitRuleSchema,
+    target: z.number().min(0).max(1_000_000).nullable(),
+    minimalTarget: z.number().min(0).max(1_000_000).nullable(),
+    schedule: HabitScheduleSchema,
+    /** The person's today: the last of the days tried. */
+    date: LocalDateSchema
+  })
+  .superRefine((habit, context) => {
+    const problem = habitTargetProblem({ ...habit, unit: null }) ?? ruleProblem(habit)
+    if (problem) context.addIssue({ code: 'custom', path: problem.path.split('.'), message: problem.message })
+  })
+  .meta({ id: 'HabitTryInput' })
+export type HabitTryInput = z.infer<typeof HabitTryInputSchema>
+
+export const HabitTryDaySchema = z
+  .object({
+    date: LocalDateSchema,
+    value: z.number().nullable().describe('What the one condition counted that day. null with several conditions, or with nothing to go by'),
+    parts: z.array(HabitCountSchema),
+    status: HabitLogStatusSchema.nullable().describe('What the day would have got. null: nothing'),
+    known: z.boolean().describe('Every condition had something to go by')
+  })
+  .meta({ id: 'HabitTryDay' })
+
+export const HabitTryRangeSchema = z.object({ low: z.number(), high: z.number() }).meta({ id: 'HabitTryRange' })
+
+/** What a rule would have said of the last TRY_DAYS days. Nothing is saved by asking. */
+export const HabitTrySchema = z
+  .object({
+    days: z.array(HabitTryDaySchema).describe('Oldest first'),
+    kept: z.number().int().describe('Days it would have been kept on. For a rule over a week: weeks'),
+    known: z.number().int().describe('Days with something to go by for every condition'),
+    usual: orNull(HabitTryRangeSchema).describe('Between which values the number of one condition mostly lay on those days. null: several conditions, or too few days')
+  })
+  .meta({ id: 'HabitTry' })
+export type HabitTry = z.infer<typeof HabitTrySchema>
+
 const scale = z.number().int().min(1).max(5)
 
 const checkinFields = {
@@ -232,7 +336,9 @@ export const TodayHabitSchema = z
     /** Whether the schedule expects the habit on this day. */
     due: z.boolean(),
     log: orNull(HabitLogSchema),
-    stats: HabitStatsSchema
+    stats: HabitStatsSchema,
+    /** What the rule counted for this day. null: the habit has no rule, or nothing is counted yet. */
+    counted: orNull(HabitCountedSchema)
   })
   .meta({ id: 'TodayHabit' })
 export type TodayHabit = z.infer<typeof TodayHabitSchema>
