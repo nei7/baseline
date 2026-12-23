@@ -236,7 +236,7 @@ Powiadomienia pokazuje sam Android o zaplanowanej chwili, kodem aplikacji, bez w
 
 ### Powiadomienie „Teraz”
 
-Włącza się je w Ustawieniach, domyślnie jest wyłączone. Pokazuje zadanie, wydarzenie albo nawyk, którego godzina już przyszła, następną rzecz z godziną i listę tego, co zostało na dziś. Godzinę nawyku ustawia się w jego formularzu („Przypomnij o”). Trening stoi o godzinie przypomnienia o treningu. Przyciski działają bez otwierania aplikacji i bez zasięgu, a zmiana czeka wtedy w kolejce, jak każda inna: przy zadaniu „Zrobione”, przy nawyku „Zrobione”, „Wersja mini”, gdy nawyk ją ma, i „Pomiń dziś”.
+Włącza się je w Ustawieniach, domyślnie jest wyłączone. Pokazuje zadanie, wydarzenie albo nawyk, którego godzina już przyszła, następną rzecz z godziną i listę tego, co zostało na dziś. Godzinę nawyku ustawia się w jego formularzu („Przypomnij o”). Trening stoi o godzinie przypomnienia o treningu. Przyciski działają bez otwierania aplikacji i bez zasięgu, a zmiana czeka wtedy w kolejce, jak każda inna: przy zadaniu „Zrobione”, przy nawyku „Zrobione”, „Wersja mini”, gdy nawyk ją ma, i „Pomiń dziś”. Zadanie albo nawyk bez godziny nigdy nie jest „teraz”, więc gdy nic nie trwa, przycisk z nazwą dostają trzy pierwsze rzeczy z listy. Android pokazuje przyciski dopiero w rozwiniętym powiadomieniu.
 
 Powiadomienie nie wydaje dźwięku. W odróżnieniu od przypomnień zawiera nazwy zadań i nawyków. Na zablokowanym ekranie Android je ukrywa, jeśli w telefonie włączono ukrywanie poufnych treści.
 
