@@ -7,8 +7,9 @@
  * is kept (pictures.ts). A page found to have no food on it is known as well, where pages have no
  * prices. Where nobody ran the script the server asks nobody. Dino names only what is on offer, so
  * its products gather week by week, and one not seen for long is forgotten. After the site of Biedronka
- * its shop at Glovo is looked at (glovo.ts), for prices, barcodes and what the site does not list. After the
- * shops the makers are looked at (maker-refresh.ts), where that was begun by hand as well.
+ * its shop at Glovo is looked at (glovo.ts), for prices, barcodes and what the site does not list. Products
+ * of the own brands of the chains that none of them lists come from a file (own-brand-products.ts), anew
+ * every time. After the shops the makers are looked at (maker-refresh.ts), where that was begun by hand as well.
  */
 import { type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
 import { fetchPhoto } from '../leaflets/sources'
@@ -16,6 +17,7 @@ import { picturedAt } from '../nutrition/product-catalog'
 import { type PageWithout, type ProductFacts, SHOP_SITES, type ShopProduct, type ShopProductFile, type ShopSite, forgetPictures, haveShopProducts, keptPrices, keyOf, pricesWith, shopProducts, sitePrices, writePicture, writeShopProducts } from './file'
 import { keepingGlovo, listedAtGlovo, withGlovo } from './glovo'
 import { isMakersDue, refreshMakerProducts } from './maker-refresh'
+import { ownBrandProducts } from './own-brand-products'
 import { patience, reason } from './patience'
 import { pictureElsewhere } from './pictures'
 import { listShopProducts } from './service'
@@ -73,6 +75,16 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
   }
   /** What the shops have no photograph of. */
   const bare: string[] = []
+
+  /** Puts in what of its own brands nobody lists, and takes out what somebody lists by now. Gives those without a photograph. */
+  const putOwnBrands = (chain: ShopSite): string[] => {
+    const all = [...now.values()].filter((product) => product.chain === chain)
+    const own = ownBrandProducts(chain, all.filter(({ listedBy }) => listedBy !== 'brand'))
+    const keys = own.map(({ id }) => keyOf({ chain, id }))
+    for (const key of all.filter(({ listedBy }) => listedBy === 'brand').map(keyOf)) if (!keys.includes(key)) leave(key)
+    own.forEach((facts) => put(chain, facts))
+    return keys.filter((key) => now.get(key)!.picture === null)
+  }
 
   const look = async (chain: ShopSite) => {
     const attempt = patience(chain)
@@ -183,6 +195,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       if (chain === 'Biedronka') await lookAtGlovo().catch(missed('Glovo'))
     })
   )
+  for (const chain of SHOP_SITES) bare.push(...putOwnBrands(chain))
   // Glovo has another number for some of them by now, and photographs.
   for (const [at, key] of bare.filter((key) => now.get(key)?.picture === null).entries()) {
     if (at % SAVED_EVERY === 0) save()

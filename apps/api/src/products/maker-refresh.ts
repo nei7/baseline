@@ -90,11 +90,14 @@ const IS_OF_LIDL = /^20\d{6}$/
 
 type Part = 'ingredients' | 'per100'
 
-/** The barcodes of the products of the shops of which the list or the values are open: neither the shop, nor the maker, nor whoever else is given tells them. */
+/**
+ * The barcodes of the products of the shops of which the list or the values are open: neither the shop, nor the maker, nor whoever else is given tells them.
+ * Not of those only Open Food Facts knows of: they have what stands there, and nobody else is asked for a thing that may not be sold any more.
+ */
 function barcodesOpen(isTold: (barcode: string, part: Part) => boolean = () => false): string[] {
   const open = shopProducts().products.flatMap((product) => {
-    const { barcode } = product
-    if (barcode === null || isOfSeveral(product.name)) return []
+    const { barcode, listedBy } = product
+    if (barcode === null || listedBy === 'brand' || isOfSeveral(product.name)) return []
     const maker = makerPageOf(product)?.facts
     const isKnown = (part: Part) => Boolean(product[part] ?? maker?.[part]) || isTold(barcode, part)
     return isKnown('ingredients') && isKnown('per100') ? [] : [barcode]

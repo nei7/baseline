@@ -11,6 +11,7 @@ import type { Tx } from '../db/client'
 import { foods } from '../db/schema'
 import { SHOP_SITES, type ShopProduct, keyOf, shopProducts } from '../products/file'
 import { type KnownProduct, knownOf } from '../products/known'
+import { ownBrandBarcodes } from '../products/own-brand-products'
 
 /** Of the products of Biedronka, whose offers are matched with them by name (leaflets/service.ts). */
 export const SHOP_SOURCE = 'biedronka'
@@ -25,11 +26,14 @@ const CHUNK = 500
 
 /**
  * Writes them to `foods`. Nothing is ever deleted: somebody may have eaten it. But what was taken
- * before with values it cannot have, or as food for everybody, is found no more.
+ * before with values it cannot have, or as food for everybody, is found no more. Nor is one that only
+ * Open Food Facts knew of, once a shop lists it: it is there under the number the shop gives it.
  */
 export async function seedShopFoods(tx: Tx): Promise<number> {
-  const all = shopProducts().products.map((product) => ({ product, known: knownOf(keyOf(product), product) }))
-  const wrong = all.filter(({ known }) => !isShopFood(known)).map(({ product }) => shopFoodId(product))
+  const { products, byKey } = shopProducts()
+  const all = products.map((product) => ({ product, known: knownOf(keyOf(product), product) }))
+  const listed = ownBrandBarcodes().filter((own) => !byKey.has(keyOf(own)))
+  const wrong = [...all.filter(({ known }) => !isShopFood(known)).map(({ product }) => product), ...listed].map(shopFoodId)
   if (wrong.length > 0) await tx.update(foods).set({ deletedAt: new Date() }).where(and(inArray(foods.id, wrong), isNull(foods.deletedAt)))
   const right = all
     .filter(({ known }) => isShopFood(known))

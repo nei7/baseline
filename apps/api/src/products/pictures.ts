@@ -11,7 +11,7 @@
  * became cherry cola, so those say nothing here. The app is told whose photograph it is.
  */
 import { small } from '../leaflets/picture'
-import { askForPicture, fetchProductPicture } from '../nutrition/open-food-facts'
+import { askForPicture, keepProductPicture } from '../nutrition/open-food-facts'
 import { pictureAddress, productOf, sameProducts } from '../nutrition/product-catalog'
 import type { ShopProduct } from './file'
 
@@ -28,6 +28,6 @@ async function addressOf({ name, brand, amount, unit, barcode }: ShopProduct): P
 /** The address, and the small WebP that is kept. null where there is none to be had. */
 export async function pictureElsewhere(product: ShopProduct): Promise<{ address: string, webp: Buffer } | null> {
   const address = await addressOf(product)
-  const picture = address === null ? null : await fetchProductPicture(address)
+  const picture = address === null ? null : await keepProductPicture(address)
   return address !== null && picture ? { address, webp: await small(Buffer.from(picture)) } : null
 }

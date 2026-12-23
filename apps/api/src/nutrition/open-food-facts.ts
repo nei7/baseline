@@ -22,8 +22,10 @@ interface Connection {
   fetch: typeof fetch
   /** Before a lookup nobody waits for. */
   pauseMs?: number
+  /** Before a picture nobody waits for: plain files, of which the server may want a thousand at once. */
+  picturePauseMs?: number
 }
-const real: Connection = { contact: config.openFoodFacts.contact, fetch: (...request) => fetch(...request), pauseMs: 10_000 }
+const real: Connection = { contact: config.openFoodFacts.contact, fetch: (...request) => fetch(...request), pauseMs: 10_000, picturePauseMs: 1000 }
 let connection = real
 
 /** They allow 15 lookups a minute from one address, which all the people of this server share. */
@@ -122,7 +124,15 @@ export async function askOpenFoodFacts(barcode: string): Promise<OpenFoodFactsAn
 /** Before a lookup the server makes by itself: it takes its time, so that most lookups of a minute are left to people who have the product in their hands. */
 async function unhurried(): Promise<void> {
   const { contact, pauseMs = 0 } = connection
-  if (contact) await new Promise((resolve) => setTimeout(resolve, pauseMs))
+  if (contact) await pause(pauseMs)
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** A picture for the server itself, which nobody waits for. */
+export async function keepProductPicture(address: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  await pause(connection.picturePauseMs ?? 0)
+  return fetchProductPicture(address)
 }
 
 /**
