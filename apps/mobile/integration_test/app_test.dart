@@ -529,6 +529,8 @@ void main() {
     final sample = (await _untilShown(tester, 'reminders', title: content.reminders['test']!.title))!;
     expect(sample['buttons'], [word(NoticeAction.later), word(NoticeAction.quiet)]);
     expect((sample['text'], sample['scale']), (t('reminders.sample'), false));
+    // Android lets it slide in over the screen, where its buttons are in view.
+    expect(sample['importance'], 4);
     expect(await alarms.press(sample['id']! as int, label: word(NoticeAction.quiet)), isTrue);
     await _untilShown(tester, 'reminders', title: content.reminders['test']!.title, gone: true);
     await _untilShown(tester, 'reminders', title: t('reminders.tried'));
@@ -543,6 +545,7 @@ void main() {
     expect(habit['buttons'], [word(NoticeAction.done), if (hourLeft) word(NoticeAction.later), word(NoticeAction.skip)]);
     expect(plan['buttons'], [if (hourLeft) word(NoticeAction.later), word(NoticeAction.quiet)]);
     expect((plan['scale'], checkin['scale']), (false, true));
+    expect([habit['importance'], plan['importance'], checkin['importance']], [4, 4, 4]);
 
     // The habit is kept from under its reminder.
     expect(await alarms.press(habit['id']! as int, label: word(NoticeAction.done)), isTrue);
