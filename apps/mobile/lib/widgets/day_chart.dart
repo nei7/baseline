@@ -13,9 +13,13 @@ enum DayMark { line, bars }
 
 const _pad = EdgeInsets.fromLTRB(44, 14, 14, 26);
 
+/// Never a slab: seven days have a lot of room on a wide screen.
+const _maxBar = 32.0;
+
 /// A chart within one day or one workout: a line that breaks where nothing was measured, or a bar for
-/// each hour. Colour only fills the marks, as in LineChart. A tap, or a finger drawn along it, shows the
-/// value of the nearest moment, and the same data is there as a table.
+/// each hour. With [days] it is a bar for each day of a week. Colour only fills the marks, as in
+/// LineChart. A tap, or a finger drawn along it, shows the value of the nearest moment, and the same
+/// data is there as a table.
 class DayChart extends StatefulWidget {
   const DayChart(
     this.values, {
@@ -27,6 +31,9 @@ class DayChart extends StatefulWidget {
     required this.unit,
     required this.timeText,
     required this.tickEvery,
+    this.tickText,
+    this.days = false,
+    this.digits = 0,
     this.tableEvery = 1,
     this.band,
     this.bandLabel = '',
@@ -38,7 +45,7 @@ class DayChart extends StatefulWidget {
   });
 
   /// One value for each piece of time, from the beginning. null: not measured.
-  final List<int?> values;
+  final List<num?> values;
 
   /// How long a piece is, in minutes.
   final double every;
@@ -54,6 +61,16 @@ class DayChart extends StatefulWidget {
 
   /// Minutes between the labels under the axis.
   final int tickEvery;
+
+  /// A shorter way to write a moment under the axis, where [timeText] is too long for it.
+  final String Function(double minute)? tickText;
+
+  /// Each piece is a day of its own, not a stretch of one: its name stands under its middle, and it
+  /// is called by that name alone.
+  final bool days;
+
+  /// How many decimal places a value has.
+  final int digits;
 
   /// How many pieces a row of the table covers.
   final int tableEvery;
@@ -97,10 +114,10 @@ class _DayChartState extends State<DayChart> {
       if (mark == DayMark.bars) 0.0,
     ];
     final found = chart.niceAxis(inAxis.reduce(min), inAxis.reduce(max));
-    // Whole numbers only: half a step is not a thing.
+    // Whole numbers only, unless the values have fractions themselves: half a step is not a thing.
     final axis = chart.Axis(found.low, found.high, [
       for (final tick in found.ticks)
-        if (tick == tick.roundToDouble()) tick,
+        if (widget.digits > 0 || tick == tick.roundToDouble()) tick,
     ]);
 
     return LayoutBuilder(
@@ -152,7 +169,7 @@ class _DayChartState extends State<DayChart> {
                     left: (middleOf(pointed) - 110).clamp(0, max(0, width - 220)),
                     width: min(220, width),
                     top: 0,
-                    child: IgnorePointer(child: Center(child: _Readout(_timeOf(pointed), '${formatDecimal(values[pointed], 0)} ${widget.unit}'))),
+                    child: IgnorePointer(child: Center(child: _Readout(_timeOf(pointed), '${formatDecimal(values[pointed], widget.digits)} ${widget.unit}'))),
                   ),
               ],
             ),
@@ -186,11 +203,12 @@ class _DayChartState extends State<DayChart> {
     );
   }
 
-  /// A piece of a few seconds is a moment.
-  String _timeOf(int index) => widget.every < 1 ? widget.timeText(index * widget.every) : _span(index * widget.every, (index + 1) * widget.every);
+  /// A piece of a few seconds is a moment, and a day has a name.
+  String _timeOf(int index) =>
+      widget.every < 1 || widget.days ? widget.timeText(index * widget.every) : _span(index * widget.every, (index + 1) * widget.every);
 
   Widget _asTable(BuildContext context) {
-    final DayChart(:values, :every, :tableEvery) = widget;
+    final DayChart(:values, :every, :tableEvery, :digits, :days) = widget;
     Widget cell(String text, {bool end = false, TextStyle? style}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Text(
@@ -199,9 +217,9 @@ class _DayChartState extends State<DayChart> {
         textAlign: end ? TextAlign.end : TextAlign.start,
       ),
     );
-    String between(Iterable<int> found) {
+    String between(Iterable<num> found) {
       final (low, high) = (found.reduce(min), found.reduce(max));
-      return low == high ? formatDecimal(low, 0) : '${formatDecimal(low, 0)}–${formatDecimal(high, 0)}';
+      return low == high ? formatDecimal(low, digits) : '${formatDecimal(low, digits)}–${formatDecimal(high, digits)}';
     }
 
     return ConstrainedBox(
@@ -212,13 +230,15 @@ class _DayChartState extends State<DayChart> {
           children: [
             TableRow(
               children: [
-                cell(t('chart.time'), style: context.smallMuted),
+                cell(t(days ? 'chart.date' : 'chart.time'), style: context.smallMuted),
                 cell(widget.unit, end: true, style: context.smallMuted),
               ],
             ),
             for (var from = 0; from < values.length; from += tableEvery)
               if (values.skip(from).take(tableEvery).nonNulls case final there when there.isNotEmpty)
-                TableRow(children: [cell(_span(from * every, (from + tableEvery) * every)), cell(between(there), end: true)]),
+                TableRow(
+                  children: [cell(days ? widget.timeText(from * every) : _span(from * every, (from + tableEvery) * every)), cell(between(there), end: true)],
+                ),
           ],
         ),
       ),
@@ -332,13 +352,19 @@ class _Painter extends CustomPainter {
       ..strokeWidth = 1;
     for (final tick in axis.ticks) {
       canvas.drawLine(Offset(_pad.left, y(tick)), Offset(size.width - _pad.right, y(tick)), grid);
-      _write(canvas, formatDecimal(tick, 0), Offset(_pad.left - 8, y(tick)), 1);
+      _write(canvas, formatDecimal(tick, chart.digits), Offset(_pad.left - 8, y(tick)), 1);
     }
-    for (var minute = 0; minute <= length; minute += tickEvery) {
+    final tickText = chart.tickText ?? chart.timeText;
+    if (chart.days) {
+      for (var index = 0; index < values.length; index++) {
+        _write(canvas, tickText(index * every), Offset(middleOf(index), size.height - 10), 0.5);
+      }
+    }
+    for (var minute = 0; !chart.days && minute <= length; minute += tickEvery) {
       final last = minute + tickEvery > length && length - minute < tickEvery / 3;
       _write(
         canvas,
-        chart.timeText(minute.toDouble()),
+        tickText(minute.toDouble()),
         Offset(x(minute.toDouble()), size.height - 10),
         minute == 0
             ? 0
@@ -350,7 +376,7 @@ class _Painter extends CustomPainter {
 
     if (mark == DayMark.bars) {
       // Two pixels of the surface between neighbours.
-      final wide = max(2, x(every) - x(0) - 2).toDouble();
+      final wide = min(_maxBar, max(2, x(every) - x(0) - 2).toDouble());
       for (final (index, value) in values.indexed) {
         if (value == null || value == 0) continue;
         final corner = Radius.circular(min(3, bottom - y(value.toDouble())));
