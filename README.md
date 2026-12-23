@@ -390,6 +390,7 @@ Od 23 grudnia 2026 aplikacja liczy cztery oceny z danych opaski albo zegarka. Wz
   - HRV czyta się na tle własnej normy i ze średnich z kilku dni, a nie z jednej nocy ([Buchheit 2014](https://doi.org/10.3389/fphys.2014.00073)). Planowanie treningu według HRV dawało niewiele ([Manresa-Rocamora i inni 2021](https://doi.org/10.3390/ijerph181910299)). Ekran to mówi i nie radzi, czy trenować.
 - **Obciążenie (0–21)** i **stres z ciała (0–3)** są opisane wyżej, w „Tętno i kroki”.
 - Liczy tylko serwer, przy odczycie (`GET /api/v1/scores`), i niczego nie zapisuje. Przeglądarka i telefon pokazują jego odpowiedź: kółka w jednym odcieniu w trzech stopniach, bez czerwieni, zawsze ze słowem. Ze starszym serwerem telefon ich nie pokazuje.
+- Na „Dziś” są trzy kółka (sen, regeneracja, obciążenie) i pasek stresu z ciała. Ocena snu z częściami jest na stronie snu, regeneracja ma własną stronę w „Głowie”, a obciążenie i stres są przy tętnie i krokach.
 - Nie ma długu snu, potrzeby snu liczonej z obciążenia ani ocen wziętych z pliku WHOOP. Asystent i połączenia MCP ocen nie dostają.
 
 **Cele dnia i tygodnia** ustawia się w „Postępach”: godziny snu, pora snu, kroki, treningi w tygodniu, białko, energia i dni z posiłkami w tygodniu.
