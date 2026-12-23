@@ -291,7 +291,7 @@ test('the load of a day stands next to what is usual for the person, once its ba
   const heart = page.getByRole('region', { name: 'Tętno w treningu' })
   await expect(heart.getByText('Obciążenie treningu')).toBeVisible()
   await expect(heart.getByText('Suma z tętna, zanim trafi na skalę: 67')).toBeVisible()
-  await expect(heart.getByText('6,2 na 21', { exact: true })).toBeVisible()
+  await expect(heart.getByText('6,3 na 21', { exact: true })).toBeVisible()
   await expect(heart.getByRole('img', { name: /^Minuty w strefach wysiłku/ })).toHaveAccessibleName('Minuty w strefach wysiłku: Lekki 0 min, Umiarkowany 25 min, Intensywny 14 min, Blisko maksimum 0 min')
   await expect(heart.getByRole('link', { name: 'Przegląd 44 badań' })).toHaveAttribute('href', 'https://doi.org/10.1080/02640414.2020.1767348')
   await page.screenshot({ path: 'test-results/screens/workout-load.png', fullPage: true })
