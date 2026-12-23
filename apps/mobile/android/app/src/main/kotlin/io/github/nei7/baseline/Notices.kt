@@ -36,6 +36,16 @@ object Notices {
     const val SHOW = "io.github.nei7.baseline.NOTICE_SHOW"
 
     private const val TIMERS = "timers"
+
+    /**
+     * The channel of reminders: one slides in over what the person is doing, with its buttons in
+     * view. Their first channel (up to 0.4.0) could not, and Android never lets an app raise a channel
+     * it has made, so they have a second one and the first is taken away.
+     */
+    private const val REMINDERS = "reminders-2"
+
+    /** The channel before, and still what Dart calls the kind (NoticeChannel in lib/app/alarms.dart). */
+    private const val REMINDERS_BEFORE = "reminders"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
     private val steps = intArrayOf(R.id.scale_1, R.id.scale_2, R.id.scale_3, R.id.scale_4, R.id.scale_5)
@@ -195,21 +205,32 @@ object Notices {
 
     // ---- on the screen ----
 
-    private fun channel(context: Context, id: String): String {
+    /**
+     * The channel of Android for what Dart calls [kind], `timers` or `reminders`, made when it is first
+     * needed. A plan kept by an earlier version says `reminders` too, and comes on the new channel.
+     */
+    private fun channel(context: Context, kind: String): String {
+        val id = if (kind == TIMERS) TIMERS else REMINDERS
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return id
-        val names = JSONObject(kept(context).getString("channels", null) ?: "{}")
-        // Both are as the first version of the app made them. Android keeps what a channel was made
-        // with, and what the person chose for it since: only the name is taken from here again.
+        val notifications = notifications(context)
+        val name = JSONObject(kept(context).getString("channels", null) ?: "{}").optString(kind, kind)
+        // Android keeps what a channel was made with, and what the person chose for it since: only
+        // the name is taken from here again.
         val channel = if (id == TIMERS) {
-            NotificationChannel(id, names.optString(id, id), NotificationManager.IMPORTANCE_MAX).apply {
+            NotificationChannel(id, name, NotificationManager.IMPORTANCE_MAX).apply {
                 setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
                 vibrationPattern = longArrayOf(0, 400, 200, 400)
             }
         } else {
-            NotificationChannel(id, names.optString(id, id), NotificationManager.IMPORTANCE_DEFAULT)
+            // Reminders the person had switched off in the settings of the phone stay switched off.
+            val off = notifications.getNotificationChannel(REMINDERS_BEFORE)?.importance == NotificationManager.IMPORTANCE_NONE
+            NotificationChannel(id, name, if (off) NotificationManager.IMPORTANCE_NONE else NotificationManager.IMPORTANCE_HIGH)
         }
         channel.enableVibration(true)
-        notifications(context).createNotificationChannel(channel)
+        notifications.createNotificationChannel(channel)
+        // After the new one is made: what the old one still shows goes with it, and the settings of
+        // the phone do not list two of the same name.
+        if (id == REMINDERS) notifications.deleteNotificationChannel(REMINDERS_BEFORE)
         return id
     }
 
@@ -228,7 +249,7 @@ object Notices {
             .setContentIntent(open(context, id, notice.getString("path")))
             .setAutoCancel(true)
             .setCategory(if (channel == TIMERS) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(if (channel == TIMERS) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(if (channel == TIMERS) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
             .setOngoing(notice.optBoolean("ongoing"))
             .setSilent(quiet)
             .setOnlyAlertOnce(quiet)
@@ -254,7 +275,10 @@ object Notices {
             }
             notice.optJSONObject("scale")?.let { scale ->
                 builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                builder.setCustomBigContentView(scaleView(context, group, notice, scale, buttons.length()))
+                builder.setCustomBigContentView(scaleView(context, R.layout.notice_scale, group, notice, scale, buttons.length()))
+                // Sliding in, it has the scale too, in the little room there is: Android would show only
+                // the title and the buttons there.
+                builder.setCustomHeadsUpContentView(scaleView(context, R.layout.notice_scale_peek, group, notice, scale, buttons.length()))
             }
         }
         val built = builder.build()
@@ -262,12 +286,17 @@ object Notices {
         notifications(context).notify(id, built)
     }
 
-    /** The open notification with a scale: its words, and one touch for each step. */
-    private fun scaleView(context: Context, group: String?, notice: JSONObject, scale: JSONObject, buttons: Int): RemoteViews {
-        val view = RemoteViews(context.packageName, R.layout.notice_scale)
+    /**
+     * A notification with a scale, open (notice_scale) or sliding in (notice_scale_peek): its words,
+     * and one touch for each step. The words at either end are only in the open one.
+     */
+    private fun scaleView(context: Context, layout: Int, group: String?, notice: JSONObject, scale: JSONObject, buttons: Int): RemoteViews {
+        val view = RemoteViews(context.packageName, layout)
         view.setTextViewText(R.id.scale_title, notice.getString("title"))
-        view.setTextViewText(R.id.scale_low, scale.getString("low"))
-        view.setTextViewText(R.id.scale_high, scale.getString("high"))
+        if (layout == R.layout.notice_scale) {
+            view.setTextViewText(R.id.scale_low, scale.getString("low"))
+            view.setTextViewText(R.id.scale_high, scale.getString("high"))
+        }
         val asked = scale.getJSONArray("steps")
         for ((index, step) in steps.withIndex()) {
             if (index >= asked.length()) {
@@ -319,9 +348,13 @@ object Notices {
     /** What is on the screen now, for the scenarios on the emulator. */
     private fun shown(context: Context): List<Map<String, Any?>> = notifications(context).activeNotifications.map { shown ->
         val notice = shown.notification
+        val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) notice.channelId else null
         mapOf(
             "id" to shown.id,
-            "channel" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) notice.channelId else null,
+            // As Dart calls it.
+            "channel" to if (channel == REMINDERS) REMINDERS_BEFORE else channel,
+            // 4 and above: Android lets it slide in over the screen. 0: the person switched the channel off.
+            "importance" to channel?.let { notifications(context).getNotificationChannel(it)?.importance },
             "title" to notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
             "text" to notice.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             "buttons" to (notice.actions ?: emptyArray()).map { it.title.toString() },

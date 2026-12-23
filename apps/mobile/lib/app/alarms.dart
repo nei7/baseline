@@ -24,11 +24,12 @@ typedef LockedNotice = ({String title, String? body});
 /// What the notification "now" says from a moment on. Without a [title] it is not there.
 typedef NowFrame = ({DateTime at, String? title, List<String> lines, List<NoticeButton> buttons, String path});
 
-/// reminders  come at about their hour, when it suits the battery
+/// reminders  come at about their hour, when it suits the battery, and slide in over the screen
 /// timers     come on the second, and ring
 ///
-/// Android lets the person set each up apart, under these names; they are the ones the app had
-/// from its first version, with all the person chose for them.
+/// Android lets the person set each up apart, under these names. Which channel of Android stands
+/// behind a kind is its business (Notices.kt): reminders got a second one, because the first could
+/// not slide in, and with it the person's choice of its sound started anew.
 enum NoticeChannel { reminders, timers }
 
 /// One notification and the moment it comes at. All of it is decided here; Android only shows it

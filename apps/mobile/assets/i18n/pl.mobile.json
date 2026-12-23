@@ -40,7 +40,7 @@
     "denied": "Telefon nie pozwala na powiadomienia",
     "deniedBody": "Możesz to zmienić w ustawieniach telefonu, w powiadomieniach aplikacji Baseline.",
     "onPhone": "Planuje je sam telefon. Zmiany z przeglądarki uwzględni, gdy otworzysz tu aplikację, a po tygodniu bez otwierania przypomnienia milkną.",
-    "buttons": "Pod przypomnieniem są przyciski, na przykład „Za godzinę” i „Nie dziś”, a przy check-inie skala nastroju. Jeśli ich nie widać, rozwiń powiadomienie: pociągnij je w dół albo dotknij strzałki.",
+    "buttons": "Przypomnienie wysuwa się u góry ekranu razem z przyciskami, na przykład „Za godzinę” i „Nie dziś”, a przy check-inie ze skalą nastroju. Na liście powiadomień przyciski widać po rozwinięciu: pociągnij powiadomienie w dół albo dotknij strzałki. Dźwięk i wysuwanie zmienisz w ustawieniach telefonu, w powiadomieniach aplikacji Baseline.",
     "sample": "Przyciski są pod spodem. Jeśli ich nie widać, rozwiń powiadomienie. Tutaj niczego nie zmieniają.",
     "saved": "Zapisano",
     "tried": "Przycisk działa"

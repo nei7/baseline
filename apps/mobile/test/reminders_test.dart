@@ -387,7 +387,7 @@ void main() {
       await tester.ensureVisible(find.text(t('reminders.switchOn')));
       await tap(tester, find.text(t('reminders.switchOn')));
       expect(find.text(t('reminders.here')), findsOneWidget);
-      expect(find.text(t('reminders.buttons')), findsOneWidget, reason: 'Android shows them only in an open notification');
+      expect(find.text(t('reminders.buttons')), findsOneWidget, reason: 'in the list of notifications Android shows them only in an open one');
 
       await tester.ensureVisible(find.text(t('reminders.test')));
       await tap(tester, find.text(t('reminders.test')));
