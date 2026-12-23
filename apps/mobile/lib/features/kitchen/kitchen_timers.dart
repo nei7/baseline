@@ -8,7 +8,9 @@ import '../../app/alarms.dart';
 import '../../app/personal_store.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../domain/dates.dart';
 import '../../domain/ids.dart';
+import '../../domain/ticks.dart';
 import '../../domain/words.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
@@ -21,29 +23,42 @@ final kitchenTimersProvider = personalStore(KitchenTimers.new);
 const _key = 'kitchen:timers';
 const _firstRingId = 100;
 
+/// How long a timer that ran out is still worth ringing for, and showing.
+const _ringsFor = Duration(hours: 1);
+
 /// Timers of a kitchen: several at once, because the pasta and the sauce do not wait for each other.
 /// They belong to the whole app, count towards a moment in time and are kept on the phone.
 ///
 /// Each is given to Android as soon as it starts, so it rings on time whatever happens to the app:
-/// on the screen, in the back, or closed. The app itself only shows how much is left.
+/// on the screen, in the back, or closed. The app itself only shows how much is left. While it is
+/// off the screen Android shows that too, a quiet countdown, and the buttons under it and under
+/// the ring do what the ones in the app do.
 class KitchenTimers extends PersonalStore {
   KitchenTimers(super.ref) : _alarms = ref.read(alarmsProvider), _book = ref.read(timerBookProvider) {
-    unawaited(_restore());
+    _book.add(this, _plan);
+    restored = _restore();
   }
 
   final Alarms _alarms;
   final TimerBook _book;
   List<KitchenTimer> timers = const [];
   Timer? _tick;
+  Future<void> _planning = Future.value();
+
+  /// Done when the timers kept on the phone are here, and Android was told about them again.
+  late final Future<void> restored;
 
   Future<void> _restore() async {
     final stored = await kept(_key, (json) => [for (final item in json['items'] as List) _timerOf(item as Json)]);
     // A timer that ran out long ago is of no use to anybody.
-    final recent = DateTime.now().subtract(const Duration(hours: 1));
+    final recent = DateTime.now().subtract(_ringsFor);
     final alive = [...?stored?.where((timer) => timer.endsAt.isAfter(recent))];
-    if (alive.isEmpty) return;
-    timers = [...alive, ...timers];
-    _show();
+    if (alive.isNotEmpty) {
+      timers = [...alive, ...timers];
+      _show();
+    }
+    // The version of the app before this one asked Android another way, which is gone.
+    await _plan();
   }
 
   static KitchenTimer _timerOf(Json json) => (
@@ -71,8 +86,59 @@ class KitchenTimers extends PersonalStore {
     });
   }
 
-  Future<void> _plan(KitchenTimer timer) =>
-      _alarms.ring((id: timer.ringId, at: timer.endsAt, title: t('recipes.timers.over'), body: timer.label, path: timer.path), untilHeard: true);
+  /// All the timers, as Android shows them from now on.
+  Future<void> _plan() => _planning = _planning.then((_) async {
+    if (isGone) return;
+    final (now, date) = (DateTime.now(), currentDate);
+    await _alarms.keep(kitchenGroup, [for (final timer in timers) ..._notices(timer, now, date)]);
+  });
+
+  /// A timer rings at its end, until it is heard. Off the screen it counts down before that. What
+  /// is cooking is nobody else's business: a locked screen says only that a timer is there.
+  List<PhoneNotice> _notices(KitchenTimer timer, DateTime now, LocalDate date) {
+    final buttons = [
+      (label: t('recipes.timers.more'), tick: KitchenTick(timer.id, timer.endsAt, date, TimerWay.more).text),
+      (label: t('recipes.timers.stop'), tick: KitchenTick(timer.id, timer.endsAt, date, TimerWay.over).text),
+    ];
+    return [
+      if (_book.away && timer.endsAt.isAfter(now))
+        PhoneNotice(
+          id: timer.ringId,
+          at: now,
+          channel: NoticeChannel.timers,
+          title: timer.label,
+          path: timer.path,
+          buttons: buttons,
+          locked: (title: t('recipes.timers.label'), body: null),
+          until: timer.endsAt,
+          quiet: true,
+          ongoing: true,
+          countsTo: timer.endsAt,
+        ),
+      PhoneNotice(
+        id: timer.ringId,
+        at: timer.endsAt,
+        channel: NoticeChannel.timers,
+        title: t('recipes.timers.over'),
+        body: timer.label,
+        path: timer.path,
+        buttons: buttons,
+        locked: (title: t('recipes.timers.over'), body: null),
+        until: timer.endsAt.add(_ringsFor),
+        exact: true,
+        untilHeard: true,
+      ),
+    ];
+  }
+
+  /// A tap on a button under a notification. One that names another end than the timer has now
+  /// was taken in before, or is of a timer that is gone: nothing happens.
+  Future<void> answer(KitchenTick tick) async {
+    await restored;
+    final timer = timers.where((timer) => timer.id == tick.timerId && timer.endsAt.millisecondsSinceEpoch == tick.endsAt.millisecondsSinceEpoch).firstOrNull;
+    if (timer == null) return;
+    await (tick.way == TimerWay.more ? addMinute(timer) : stop(timer));
+  }
 
   Future<void> start({required String label, required String path, required double minutes}) async {
     final others = [...timers.where((timer) => timer.path != path)];
@@ -89,9 +155,9 @@ class KitchenTimers extends PersonalStore {
       ringId: ringId,
     );
     await _set([...others, timer]);
+    // Asked before the first one is planned: Android shows nothing of an app it does not let.
     await _book.askOnce();
-    // The question may have taken a while, and the timer may be gone by now.
-    if (timers.contains(timer)) await _plan(timer);
+    await _plan();
   }
 
   /// A minute longer: from now when the time is already up, from the planned end otherwise.
@@ -101,22 +167,20 @@ class KitchenTimers extends PersonalStore {
     final longer = (id: timer.id, label: timer.label, path: timer.path, endsAt: from.add(const Duration(minutes: 1)), ringId: timer.ringId);
     await _set([for (final other in timers) other.id == timer.id ? longer : other]);
     // What rings now stops; the same number is planned again.
-    await _alarms.cancel(timer.ringId);
-    await _plan(longer);
+    await _plan();
   }
 
   Future<void> stop(KitchenTimer timer) async {
     await _set([...timers.where((other) => other.id != timer.id)]);
-    await _alarms.cancel(timer.ringId);
+    await _plan();
   }
 
+  // What is planned with Android stays when this goes: the app may be closing with something on
+  // the stove. When somebody logs out, all of it is taken off the phone (Alarms.forget).
   @override
   void dispose() {
+    _book.remove(this);
     _tick?.cancel();
-    // Somebody logged out: what they were cooking is not to ring for whoever comes next.
-    for (final timer in timers) {
-      unawaited(_alarms.cancel(timer.ringId));
-    }
     super.dispose();
   }
 }

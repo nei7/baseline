@@ -53,30 +53,41 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// What the alarms were asked for.
+/// What the alarms were asked for. Like Android, it keeps the plan of each group as it was last
+/// given, and what was tapped until it is taken in.
 class SpyAlarms extends NoAlarms {
   SpyAlarms();
-  final List<Ring> rings = [];
-  final Map<int, Ring> reminders = {};
-  final List<int> cancelled = [];
+
+  final Map<String, List<PhoneNotice>> _plans = {};
+  final Map<String, Set<int>> _staying = {};
+
+  /// How many times each group was planned.
+  final Map<String, int> planned = {};
+
+  /// Those shown at once, apart from every group.
+  final List<PhoneNotice> shown = [];
+
+  List<PhoneNotice> of(String group) => _plans[group] ?? const [];
+  List<PhoneNotice> get reminders => of(remindersGroup);
+  List<PhoneNotice> get rest => of(restGroup);
+  List<PhoneNotice> get kitchen => of(kitchenGroup);
+
+  /// The numbers of the reminders that were to stay on the screen.
+  Set<int> get staying => _staying[remindersGroup] ?? const {};
+
   @override
   Future<bool> allowed() async => true;
   @override
-  Future<void> ring(Ring ring, {bool untilHeard = false}) async => rings.add(ring);
-  @override
-  Future<void> remind(Ring ring) async => reminders[ring.id] = ring;
-  @override
-  Future<void> show(Ring ring) async => rings.add(ring);
-  @override
-  Future<void> cancel(int id) async {
-    cancelled.add(id);
-    reminders.remove(id);
+  Future<void> keep(String group, List<PhoneNotice> notices, {Set<int> stay = const {}}) async {
+    _plans[group] = notices;
+    _staying[group] = stay;
+    planned[group] = (planned[group] ?? 0) + 1;
   }
 
   @override
-  Future<Set<int>> planned() async => {...reminders.keys};
+  Future<void> show(PhoneNotice notice) async => shown.add(notice);
 
-  /// What the notification "now" was given, and what was ticked off in it.
+  /// What the notification "now" was given, and the lines of the buttons that were tapped.
   List<NowFrame> now = const [];
   final List<String> ticked = [];
   @override
@@ -85,6 +96,25 @@ class SpyAlarms extends NoAlarms {
   Future<List<String>> ticks() async => [...ticked];
   @override
   Future<void> tookIn(String tick) async => ticked.remove(tick);
+  @override
+  Future<void> forget() async {
+    _plans.clear();
+    _staying.clear();
+    now = const [];
+    ticked.clear();
+  }
+
+  /// A tap on the button that says [label], under a planned notification or in the notification
+  /// "now": Android writes its line down. Fails when no button says so.
+  void press(String label) => ticked.add(
+    [
+      for (final frame in now.where((frame) => !frame.at.isAfter(DateTime.now())).toList().reversed.take(1)) ...frame.buttons,
+      for (final notice in _plans.values.expand((plan) => plan)) ...[
+        ...notice.buttons,
+        ...?notice.scale?.steps.map((step) => (label: step.name, tick: step.tick)),
+      ],
+    ].firstWhere((button) => button.label == label).tick,
+  );
 }
 
 /// A camera in front of which the test holds the codes. Like the real one, it reads only while it is on the screen.

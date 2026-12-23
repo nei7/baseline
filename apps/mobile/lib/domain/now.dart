@@ -6,6 +6,7 @@ import '../api/schema.g.dart';
 import 'basics.dart';
 import 'dates.dart';
 import 'habits.dart';
+import 'notices.dart';
 import 'planner.dart';
 import 'reminders.dart';
 
@@ -13,7 +14,7 @@ enum ThingKind { task, event, habit, workout }
 
 /// One thing of a day. [at] is the moment its hour comes, null for one without an hour.
 class NowThing {
-  const NowThing(this.kind, this.id, this.name, this.date, {this.at, this.end, this.minimalLabel});
+  const NowThing(this.kind, this.id, this.name, this.date, {this.at, this.end, this.minimalLabel, this.answers = const []});
   final ThingKind kind;
   final String id;
   final String name;
@@ -23,13 +24,13 @@ class NowThing {
   /// When it is over by itself. Null for what stays until it is ticked off.
   final DateTime? end;
 
-  /// On a hard day: the smaller version, which is what ticking it off records.
+  /// On a hard day: the smaller version, which is all that day asks for.
   final String? minimalLabel;
 
-  String get key => '${kind.name}:$id:$date';
+  /// For a habit: what one touch under the notification can record of it.
+  final List<NoticeAction> answers;
 
-  /// What names it when it is ticked off in the notification; null for what is not done by a tick.
-  String? get tick => kind == ThingKind.task || kind == ThingKind.habit ? key : null;
+  String get key => '${kind.name}:$id:$date';
 
   bool isOnAt(DateTime moment) => at != null && !at!.isAfter(moment) && (end == null || moment.isBefore(end!));
 }
@@ -117,7 +118,15 @@ List<NowThing> _thingsOf(KnownDays known, LocalDate date, DateTime? Function(Str
       NowThing(ThingKind.workout, workout.id, workout.name, date, at: moment(workoutTime)),
     for (final item in habits)
       if (_isOpen(item, today!.date, date))
-        NowThing(ThingKind.habit, item.habit.id, item.habit.name, date, at: moment(item.habit.time), minimalLabel: hard ? item.habit.minimalLabel : null),
+        NowThing(
+          ThingKind.habit,
+          item.habit.id,
+          item.habit.name,
+          date,
+          at: moment(item.habit.time),
+          minimalLabel: hard ? item.habit.minimalLabel : null,
+          answers: _answers(item, today: date == today.date),
+        ),
   ];
   return sortedBy(
     things,
@@ -131,6 +140,13 @@ List<NowThing> _thingsOf(KnownDays known, LocalDate date, DateTime? Function(Str
 }
 
 /// Whether the habit still waits on [date]. What the phone knows is how things stand on [today].
+/// What a button could write for a habit that is open: today what [buttonLog] lets through as the
+/// day stands, on a day to come all that the habit has.
+List<NoticeAction> _answers(TodayHabit item, {required bool today}) => [
+  for (final answer in habitAnswers)
+    if (today ? buttonLog(item, answer) != null : answer != NoticeAction.minimal || hasMinimal(item.habit)) answer,
+];
+
 bool _isOpen(TodayHabit item, LocalDate today, LocalDate date) {
   if (date == today && item.log != null && item.log!.status != HabitLogStatus.partial) return false;
   if (item.habit.schedule case HabitScheduleTimesPerWeek(:final times)) {

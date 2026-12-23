@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/theme.dart';
 import 'package:baseline/domain/dates.dart';
@@ -150,20 +151,25 @@ void main() {
     await tap(tester, find.text(t('recipes.cook.start')));
     expect(find.text('Ugotuj ryż.'), findsOneWidget);
     await tap(tester, find.text(t('recipes.cook.setTimer', {'time': '12 min'})));
-    final ring = phone.alarms.rings.single;
+    final ring = phone.alarms.kitchen.single;
     expect(ring.path, '/nutrition/recipes/dish/cook?portions=2&step=1');
     expect(ring.at.difference(DateTime.now()).inSeconds, inInclusiveRange(700, 720));
+    expect((ring.untilHeard, ring.exact, ring.quiet), (true, true, false), reason: 'on the screen the app counts down itself, and Android only rings');
+    expect(ring.buttons.map((button) => button.label), [t('recipes.timers.more'), t('recipes.timers.stop')]);
+    expect('${ring.locked}', isNot(contains('Ryż')), reason: 'a locked screen does not say what is cooking');
     await tap(tester, find.text(t('recipes.cook.next')));
     expect(find.text('Dodaj jabłko.'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(phone.restart);
-    final cancelled = phone.alarms.cancelled.length;
+    final planned = phone.alarms.planned[kitchenGroup]!;
     await tester.pumpWidget(phone.app);
     await settle(tester);
     expect(find.text(t('recipes.timers.name', {'n': 1, 'dish': 'Ryż z jabłkiem'})), findsOneWidget);
+    expect(phone.alarms.planned[kitchenGroup], greaterThan(planned), reason: 'Android is told again when the app starts');
+    expect(phone.alarms.kitchen.single.at.millisecondsSinceEpoch, ring.at.millisecondsSinceEpoch);
     await tap(tester, find.text(t('recipes.timers.stop')));
-    expect(phone.alarms.cancelled.skip(cancelled), [ring.id]);
+    expect(phone.alarms.kitchen, isEmpty);
     expect(phone.container.read(kitchenTimersProvider).timers, isEmpty);
     await close(tester, phone);
   });

@@ -20,7 +20,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        // flutter_local_notifications uses java.time on phones that do not have it.
+        // HealthReader.kt uses java.time, which phones before Android 8 do not have.
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

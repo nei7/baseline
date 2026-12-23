@@ -1,6 +1,7 @@
 package io.github.nei7.baseline
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -17,6 +18,9 @@ import java.util.TimeZone
 class MainActivity : FlutterActivity() {
     /** Whoever waits for the person to answer whether the camera may be used. */
     private var cameraAnswer: MethodChannel.Result? = null
+
+    /** The same for notifications. */
+    private var noticesAnswer: MethodChannel.Result? = null
     private var health: HealthReader? = null
     private var strap: StrapLink? = null
 
@@ -24,13 +28,16 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         flutterEngine.platformViewsController.registry.registerViewFactory("baseline/scanner", ScannerViewFactory(this, messenger))
+        Notices.forgetPlugin(applicationContext)
         val now = MethodChannel(messenger, NowNotice.CHANNEL)
         now.setMethodCallHandler { call, result ->
-            if (call.method == "opened") {
-                result.success(pathIn(intent))
-                intent?.removeExtra("path")
-            } else {
-                NowNotice.answer(applicationContext, call, result)
+            when (call.method) {
+                "opened" -> {
+                    result.success(pathIn(intent))
+                    intent?.removeExtra("path")
+                }
+                "ask" -> askForNotices(result)
+                else -> NowNotice.answer(applicationContext, call, result)
             }
         }
         QuietDart.ticks.app = now
@@ -68,7 +75,7 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
-    /** The screen a tap on the notification "now" leads to. Opened again from the recent apps, the old tap does not count. */
+    /** The screen a tap on a notification leads to. Opened again from the recent apps, the old tap does not count. */
     private fun pathIn(intent: Intent?): String? =
         intent?.takeIf { it.action == NowNotice.OPEN && it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }?.getStringExtra("path")
 
@@ -89,10 +96,24 @@ class MainActivity : FlutterActivity() {
         requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_REQUEST)
     }
 
+    private fun noticesAllowed() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    /** Before Android 13 there is nothing to ask: notifications are on unless the person switched them off. */
+    private fun askForNotices(result: MethodChannel.Result) {
+        if (noticesAllowed() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return result.success(noticesAllowed())
+        noticesAnswer?.success(false)
+        noticesAnswer = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTICES_REQUEST)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == HealthReader.REQUEST) health?.answered()
         strap?.answered(requestCode)
+        if (requestCode == NOTICES_REQUEST) {
+            noticesAnswer?.success(noticesAllowed())
+            noticesAnswer = null
+        }
         if (requestCode != CAMERA_REQUEST) return
         cameraAnswer?.success(cameraAllowed())
         cameraAnswer = null
@@ -116,5 +137,6 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val CAMERA_REQUEST = 4201
+        const val NOTICES_REQUEST = 4205
     }
 }

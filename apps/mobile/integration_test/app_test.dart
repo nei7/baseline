@@ -20,7 +20,6 @@ import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
 import 'package:baseline/widgets/night_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -161,9 +160,8 @@ Future<Session> _ala() async {
 
 /// The title and the first line of the notification "now" in Android at this moment, null when there is none.
 Future<String?> _nowNotice() async {
-  final shown = await FlutterLocalNotificationsPlugin().getActiveNotifications();
-  final notice = shown.where((notice) => notice.channelId == 'now').firstOrNull;
-  return notice == null ? null : '${notice.title}\n${notice.body}';
+  final notice = (await PhoneAlarms().shown()).where((notice) => notice['channel'] == 'now').firstOrNull;
+  return notice == null ? null : '${notice['title']}\n${notice['text']}';
 }
 
 Future<void> _untilNotice(WidgetTester tester, Object expected, {Duration within = const Duration(seconds: 20)}) async {

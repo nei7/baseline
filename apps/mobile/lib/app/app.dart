@@ -45,14 +45,13 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
       if (now != null) unawaited(Future(() => mounted ? ref.read(assistantProvider).loadState() : null));
       if (now != null) unawaited(Future(_visitStrap));
       if (before != null && now == null) {
-        unawaited(cancelReminders(ref.read(alarmsProvider)));
-        unawaited(ref.read(alarmsProvider).keepNow(const []));
+        unawaited(ref.read(alarmsProvider).forget());
         unawaited(ref.read(healthProvider).syncHourly(on: false));
       }
     }, fireImmediately: true);
   }
 
-  /// Nothing to do for a person who is not logged in: what was ticked off goes with the notification.
+  /// Nothing to do for a person who is not logged in: what was tapped went with the notifications.
   Future<void> _takeTicks() async {
     if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).takeTicks();
   }
@@ -70,14 +69,12 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
   }
 
   Future<void> _refreshReminders() async {
-    if (!mounted || ref.read(userIdProvider) == null) return;
-    final device = ref.read(deviceProvider);
-    if (!device.reminders && !device.now) return;
-    await ref.read(reminderKeeperProvider).refresh();
+    // Also with reminders off: a tap on a button of a timer may be waiting.
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).refresh();
   }
 
   void _leaveScreen() {
-    unawaited(ref.read(timerBookProvider).handOver());
+    unawaited(ref.read(timerBookProvider).leave());
     if (ref.exists(reminderKeeperProvider)) unawaited(ref.read(reminderKeeperProvider).planNow());
     if (ref.exists(strapProvider) && ref.read(strapProvider).visiting) unawaited(ref.read(healthProvider).syncOn());
   }
@@ -92,7 +89,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
   }
 
   void _comeBack() {
-    unawaited(ref.read(timerBookProvider).takeBack());
+    unawaited(ref.read(timerBookProvider).comeBack());
     unawaited(_askWhoIsIn());
     unawaited(ref.read(outboxProvider).retryNow());
     unawaited(_refreshReminders());

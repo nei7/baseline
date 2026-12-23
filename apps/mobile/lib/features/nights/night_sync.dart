@@ -91,7 +91,7 @@ Future<void> syncWhileClosed(
   }
   final visits = session.userId != null && await _visitWhileClosed(session, radio, pace);
   // The session may have ended meanwhile: nothing of the person stays in sight.
-  if (session.userId == null) await alarms.keepNow(const []);
+  if (session.userId == null) await alarms.forget();
   // The last thing done, because Android stops whatever runs for something it is told to forget.
   if (!(reads || visits) || session.userId == null) await health.syncHourly(on: false);
 }

@@ -6,6 +6,8 @@ import '../../app/personal_store.dart';
 import '../../app/router.dart';
 import '../../domain/dates.dart';
 import '../../domain/habits.dart';
+import '../../domain/notices.dart';
+import '../../domain/ticks.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/overlays.dart';
 
@@ -112,23 +114,40 @@ class TodayStore extends PersonalStore {
     await _apply((today) => _withHabit(today, habitId, input), 'PUT', ApiPath.putHabitLog(id: habitId, date: date), 'habit-log:$habitId:$date', input.toJson());
   }
 
-  /// Ticks a habit off from outside the screen, for the day it was asked about. Nothing happens
-  /// when it is already kept.
-  Future<void> tickOff(String habitId, LocalDate date) async {
+  /// A button under a notification answered a habit, for the day the notification was about: kept,
+  /// kept in its smallest version, or given a day off. The notification can be hours old, so what
+  /// the button may still write is asked of [buttonLog], with the day as this phone knows it now.
+  /// When that says nothing, the tap is let go: the day has moved on. So is a tap about a day this
+  /// phone knows nothing of. Asked twice, the second time finds the habit logged and changes nothing.
+  Future<void> tickOff(String habitId, LocalDate date, [HabitWay way = HabitWay.done]) {
     final today = day;
     if (today == null || today.date != date) {
-      // That day is over by now, or the phone does not know it. The server does.
-      await queue(
-        'PUT',
-        ApiPath.putHabitLog(id: habitId, date: date),
-        'habit-log:$habitId:$date',
-        const HabitLogInput(status: HabitLogAction.done, value: null).toJson(),
-      );
-      return;
+      // One after another: each has to find what the one before it wrote.
+      final turn = _pastTicks.then((_) => _tickOffPast(habitId, date, way));
+      _pastTicks = turn.then((_) {}, onError: (Object _) {});
+      return turn;
     }
-    final item = today.habits.where((item) => item.habit.id == habitId).firstOrNull;
-    if (item == null || isKept(item.log?.status)) return;
-    await logHabit(habitId, tickOf(item, hard: today.mode == DayMode.hard));
+    // The day on the screen changes before anything is awaited: whoever plans next sees it.
+    final input = _answerOf(today, habitId, way);
+    return input == null ? Future.value() : logHabit(habitId, input);
+  }
+
+  Future<void> _pastTicks = Future.value();
+
+  HabitLogInput? _answerOf(Today known, String habitId, HabitWay way) {
+    final item = known.habits.where((item) => item.habit.id == habitId).firstOrNull;
+    return item == null ? null : buttonLog(item, way.answer);
+  }
+
+  /// The same for a day that is not on the screen: yesterday, most often, tapped after midnight.
+  /// The copy of that day on the phone is what is known of it, and it takes the change in.
+  Future<void> _tickOffPast(String habitId, LocalDate date, HabitWay way) async {
+    final known = await kept('today:$date', Today.fromJson);
+    if (isGone || known == null) return;
+    final input = _answerOf(known, habitId, way);
+    if (input == null) return;
+    if (await queue('PUT', ApiPath.putHabitLog(id: habitId, date: date), 'habit-log:$habitId:$date', input.toJson()) == null) return;
+    await _keepDay(_withHabit(known, habitId, input));
   }
 
   Future<void> clearHabitLog(String habitId) async {
@@ -152,6 +171,35 @@ class TodayStore extends PersonalStore {
       updatedAt: DateTime.now().toUtc().toIso8601String(),
     );
     await _apply((today) => today.copyWith(checkin: checkin), 'PUT', ApiPath.putCheckin(date: date), 'checkin:$date', input.toJson());
+  }
+
+  /// The mood from the scale under a reminder: a check-in of that day with nothing else in it.
+  /// A day that has a check-in keeps it, so the server is asked first, and when it does not answer,
+  /// what the phone knows of the day decides. True when the check-in is in the outbox.
+  Future<bool> saveMood(LocalDate date, int mood) async {
+    bool? onServer;
+    try {
+      await sendFirst();
+      onServer = (await api.listCheckins(from: date, to: date).timeout(const Duration(seconds: 4))).items.isNotEmpty;
+    } on Object {
+      onServer = null;
+    }
+    if (isGone) return false;
+    final known = day?.date == date;
+    if (onServer ?? false) {
+      // Made elsewhere meanwhile: the screen learns of it.
+      if (known && day!.checkin == null) await load();
+      return false;
+    }
+    final input = CheckinInput(mood: mood, energy: null, stress: null, sleepHours: null, sleepQuality: null, tags: const [], note: null);
+    if (known) {
+      if (day!.checkin != null) return false;
+      await saveCheckin(input);
+      return day?.checkin != null;
+    }
+    // A day the phone does not know, and the server said nothing about: nobody knows whether it has one.
+    if (onServer == null) return false;
+    return await queue('PUT', ApiPath.putCheckin(date: date), 'checkin:$date', input.toJson()) != null;
   }
 
   Future<void> setMode(DayMode mode) async {

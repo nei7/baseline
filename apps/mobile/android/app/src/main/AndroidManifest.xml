@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Reminders, also after the phone was restarted. -->
+    <!-- Reminders and timers, also after the phone was restarted (Notices.kt). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -73,21 +73,9 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
-            android:exported="false" />
-        <receiver
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
-            </intent-filter>
-        </receiver>
-
-        <!-- The notification "now" (NowNotice.kt). -->
+        <!-- Every notification of the app: the one that says what is on now (NowNotice.kt) and those
+             that come at a moment (Notices.kt). Woken at their moments, after the phone has started or
+             the app was replaced, and for a tap on one of their buttons. -->
         <receiver
             android:name=".NowReceiver"
             android:exported="false">

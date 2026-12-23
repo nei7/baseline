@@ -1,0 +1,368 @@
+package io.github.nei7.baseline
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
+import androidx.core.app.NotificationCompat
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/**
+ * The notifications that come at a moment: reminders, habits at their hour, timers. Dart decides
+ * which, when, with what words and which buttons (lib/app/alarms.dart) and hands them over group by
+ * group; here each is shown at its moment, also after the phone was restarted, so nothing of the app
+ * has to run for it. There are no rules here and no words. A tap on a button is written down by
+ * [NowNotice] and taken in by Dart, like one in the notification "now".
+ */
+object Notices {
+    /** The moment of one notification has come. */
+    const val SHOW = "io.github.nei7.baseline.NOTICE_SHOW"
+
+    private const val TIMERS = "timers"
+    private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+    private val steps = intArrayOf(R.id.scale_1, R.id.scale_2, R.id.scale_3, R.id.scale_4, R.id.scale_5)
+
+    private fun kept(context: Context) = context.getSharedPreferences("notices", Context.MODE_PRIVATE)
+
+    private fun notifications(context: Context) = context.getSystemService(NotificationManager::class.java)
+
+    /** What Dart asks for. False for what is not asked of this place. */
+    fun answer(context: Context, call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "keepNotices" -> {
+                forgetPlugin(context)
+                keep(context, JSONObject(call.arguments as String))
+                result.success(null)
+            }
+            "showNotice" -> {
+                val asked = JSONObject(call.arguments as String)
+                name(context, asked)
+                draw(context, null, asked.getJSONObject("notice"))
+                result.success(null)
+            }
+            // Asking takes a screen (MainActivity). Without one the answer is how things stand.
+            "allowed", "ask" -> result.success(notifications(context).areNotificationsEnabled())
+            "shown" -> result.success(shown(context))
+            "press" -> result.success(tap(context, call.argument<Int>("id")!!, call.argument<String>("label"), call.argument<Int>("index") ?: 0, call.argument<String>("tick")))
+            else -> return false
+        }
+        return true
+    }
+
+    // ---- what is kept ----
+
+    private class Plan(val notices: List<JSONObject>, val stay: Set<Int>)
+
+    private fun plan(context: Context, group: String): Plan {
+        val kept = try {
+            JSONObject(kept(context).getString("plan:$group", null) ?: "{}")
+        } catch (_: JSONException) {
+            JSONObject()
+        }
+        val notices = kept.optJSONArray("notices") ?: JSONArray()
+        val stay = kept.optJSONArray("stay") ?: JSONArray()
+        return Plan(List(notices.length()) { notices.getJSONObject(it) }.sortedBy { it.getLong("at") }, List(stay.length()) { stay.getInt(it) }.toSet())
+    }
+
+    private fun groups(context: Context) = kept(context).all.keys.filter { it.startsWith("plan:") }.map { it.removePrefix("plan:") }
+
+    /** The last one drawn in each place of a group, by the moment it came at: none is drawn twice, and none after a later one. */
+    private fun drawn(context: Context, group: String): MutableMap<Int, Long> {
+        val kept = JSONObject(kept(context).getString("drawn:$group", null) ?: "{}")
+        return kept.keys().asSequence().associate { it.toInt() to kept.getLong(it) }.toMutableMap()
+    }
+
+    private fun keepDrawn(context: Context, group: String, drawn: Map<Int, Long>) {
+        kept(context).edit().putString("drawn:$group", JSONObject(drawn.mapKeys { it.key.toString() }).toString()).commit()
+    }
+
+    /** The names of the channels come with every plan: Android shows them in its settings. */
+    private fun name(context: Context, asked: JSONObject) {
+        asked.optJSONObject("channels")?.let { kept(context).edit().putString("channels", it.toString()).commit() }
+    }
+
+    private fun same(one: JSONObject, other: JSONObject) = one.getInt("id") == other.getInt("id") && one.getLong("at") == other.getLong("at")
+
+    private fun keep(context: Context, asked: JSONObject) {
+        val group = asked.getString("group")
+        val before = plan(context, group)
+        name(context, asked)
+        kept(context).edit()
+            .putString("plan:$group", JSONObject().put("notices", asked.getJSONArray("notices")).put("stay", asked.optJSONArray("stay") ?: JSONArray()).toString())
+            .commit()
+        val now = plan(context, group)
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val moment = System.currentTimeMillis()
+        for (notice in before.notices) {
+            if (now.notices.any { same(it, notice) }) continue
+            alarms.cancel(wake(context, group, notice))
+            // Its moment came before Android woke the app for it, and it is among those that stay: it comes now.
+            if (notice.getInt("id") in now.stay && notice.getLong("at") <= moment) due(context, group, notice)
+        }
+        // What is on the screen and was not asked to stay there goes with the plan it came from.
+        val drawn = drawn(context, group)
+        for ((id, at) in drawn.toMap()) {
+            if (id in now.stay || now.notices.any { it.getInt("id") == id && it.getLong("at") == at }) continue
+            // What takes its place at this very moment is drawn over it, without a gap.
+            val replaced = now.notices.any { it.getInt("id") == id && it.getLong("at") <= moment && (it.isNull("until") || moment < it.getLong("until")) }
+            if (!replaced) notifications(context).cancel(id)
+            drawn.remove(id)
+        }
+        keepDrawn(context, group, drawn)
+        arm(context, group, now)
+    }
+
+    // ---- at its moment ----
+
+    private fun wake(context: Context, group: String, notice: JSONObject): PendingIntent {
+        val (id, at) = notice.getInt("id") to notice.getLong("at")
+        val intent = Intent(context, NowReceiver::class.java).setAction(SHOW).setData(Uri.parse("baseline://notice/$group/$id/$at"))
+        return PendingIntent.getBroadcast(context, id, intent, FLAGS)
+    }
+
+    /** Asks to be woken for what is still to come, and shows what came due while nobody was woken. */
+    private fun arm(context: Context, group: String, plan: Plan) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val exactly = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
+        for (notice in plan.notices) {
+            val at = notice.getLong("at")
+            if (at <= System.currentTimeMillis()) {
+                due(context, group, notice)
+            } else if (notice.optBoolean("exact") && exactly) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(context, group, notice))
+            } else {
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(context, group, notice))
+            }
+        }
+    }
+
+    /** The phone has started, or the app was replaced: Android forgot what it was asked to wake the app for. */
+    fun again(context: Context) {
+        forgetPlugin(context)
+        for (group in groups(context)) arm(context, group, plan(context, group))
+    }
+
+    /** Android woke the app for one notification. A plan that changed meanwhile may not have it any more. */
+    fun wokenFor(context: Context, intent: Intent) {
+        val parts = intent.data?.pathSegments ?: return
+        if (parts.size != 3) return
+        val (group, id, at) = Triple(parts[0], parts[1].toIntOrNull(), parts[2].toLongOrNull())
+        plan(context, group).notices.firstOrNull { it.getInt("id") == id && it.getLong("at") == at }?.let { due(context, group, it) }
+    }
+
+    private fun due(context: Context, group: String, notice: JSONObject) {
+        val (id, at) = notice.getInt("id") to notice.getLong("at")
+        if (!notice.isNull("until") && System.currentTimeMillis() >= notice.getLong("until")) return
+        val drawn = drawn(context, group)
+        if ((drawn[id] ?: 0) >= at) return
+        draw(context, group, notice)
+        drawn[id] = at
+        keepDrawn(context, group, drawn)
+    }
+
+    // ---- on the screen ----
+
+    private fun channel(context: Context, id: String): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return id
+        val names = JSONObject(kept(context).getString("channels", null) ?: "{}")
+        // Both are as the first version of the app made them. Android keeps what a channel was made
+        // with, and what the person chose for it since: only the name is taken from here again.
+        val channel = if (id == TIMERS) {
+            NotificationChannel(id, names.optString(id, id), NotificationManager.IMPORTANCE_MAX).apply {
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+                vibrationPattern = longArrayOf(0, 400, 200, 400)
+            }
+        } else {
+            NotificationChannel(id, names.optString(id, id), NotificationManager.IMPORTANCE_DEFAULT)
+        }
+        channel.enableVibration(true)
+        notifications(context).createNotificationChannel(channel)
+        return id
+    }
+
+    private fun text(from: JSONObject, name: String): String? = if (from.isNull(name)) null else from.getString(name)
+
+    /** [bare]: without its buttons, after one of them was tapped. */
+    private fun draw(context: Context, group: String?, notice: JSONObject, bare: Boolean = false) {
+        val (id, at) = notice.getInt("id") to notice.getLong("at")
+        val channel = channel(context, notice.getString("channel"))
+        val quiet = notice.optBoolean("quiet") || bare
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(notice.getString("title"))
+            .setContentText(text(notice, "body"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text(notice, "body")))
+            .setContentIntent(open(context, id, notice.getString("path")))
+            .setAutoCancel(true)
+            .setCategory(if (channel == TIMERS) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(if (channel == TIMERS) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
+            .setOngoing(notice.optBoolean("ongoing"))
+            .setSilent(quiet)
+            .setOnlyAlertOnce(quiet)
+        // Before Android 8 there are no channels: each notification says by itself that it sounds.
+        if (!quiet) builder.setDefaults(NotificationCompat.DEFAULT_ALL)
+        if (!notice.isNull("countsTo")) {
+            builder.setWhen(notice.getLong("countsTo")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+        }
+        if (!notice.isNull("until")) builder.setTimeoutAfter((notice.getLong("until") - System.currentTimeMillis()).coerceAtLeast(1))
+        notice.optJSONObject("locked")?.let { locked ->
+            // A locked screen is read by others too: there it says only this.
+            val public = NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(locked.getString("title"))
+                .setContentText(text(locked, "body"))
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public.build())
+        }
+        if (!bare) {
+            val buttons = notice.optJSONArray("buttons") ?: JSONArray()
+            for (index in 0 until buttons.length()) {
+                val button = buttons.getJSONObject(index)
+                builder.addAction(0, button.getString("label"), press(context, group, id, at, index, button.getString("tick")))
+            }
+            notice.optJSONObject("scale")?.let { scale ->
+                builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                builder.setCustomBigContentView(scaleView(context, group, notice, scale, buttons.length()))
+            }
+        }
+        val built = builder.build()
+        if (notice.optBoolean("insistent") && !bare) built.flags = built.flags or Notification.FLAG_INSISTENT
+        notifications(context).notify(id, built)
+    }
+
+    /** The open notification with a scale: its words, and one touch for each step. */
+    private fun scaleView(context: Context, group: String?, notice: JSONObject, scale: JSONObject, buttons: Int): RemoteViews {
+        val view = RemoteViews(context.packageName, R.layout.notice_scale)
+        view.setTextViewText(R.id.scale_title, notice.getString("title"))
+        view.setTextViewText(R.id.scale_low, scale.getString("low"))
+        view.setTextViewText(R.id.scale_high, scale.getString("high"))
+        val asked = scale.getJSONArray("steps")
+        for ((index, step) in steps.withIndex()) {
+            if (index >= asked.length()) {
+                view.setViewVisibility(step, View.GONE)
+                continue
+            }
+            val button = asked.getJSONObject(index)
+            view.setViewVisibility(step, View.VISIBLE)
+            view.setTextViewText(step, button.getString("label"))
+            view.setContentDescription(step, button.getString("name"))
+            view.setOnClickPendingIntent(step, press(context, group, notice.getInt("id"), notice.getLong("at"), buttons + index, button.getString("tick")))
+        }
+        return view
+    }
+
+    private fun open(context: Context, id: Int, path: String): PendingIntent {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .setAction(NowNotice.OPEN)
+            .setData(Uri.parse("baseline://open/$id"))
+            .putExtra("path", path)
+        return PendingIntent.getActivity(context, id, intent, FLAGS)
+    }
+
+    private fun press(context: Context, group: String?, id: Int, at: Long, index: Int, tick: String): PendingIntent =
+        NowNotice.tickOff(context, id * NowNotice.BUTTONS + index, tick) { putExtra("notice", id).putExtra("group", group).putExtra("at", at) }
+
+    /** A button was tapped: it goes at once. One that stays loses its buttons; any other goes whole. */
+    fun pressed(context: Context, intent: Intent) {
+        val id = intent.getIntExtra("notice", 0)
+        // A button of the notification "now", which draws itself anew.
+        if (id == 0) return
+        val at = intent.getLongExtra("at", 0)
+        val group = intent.getStringExtra("group")
+        val notice = group?.let { plan(context, it).notices.firstOrNull { one -> one.getInt("id") == id && one.getLong("at") == at } }
+        if (notice != null && notice.optBoolean("ongoing")) draw(context, group, notice, bare = true) else notifications(context).cancel(id)
+    }
+
+    /** Nobody is logged in any more: nothing planned and nothing on the screen stays. */
+    fun forget(context: Context) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        for (group in groups(context)) {
+            for (notice in plan(context, group).notices) alarms.cancel(wake(context, group, notice))
+        }
+        val plugin = kept(context).getBoolean("plugin", true)
+        kept(context).edit().clear().putBoolean("plugin", plugin).commit()
+        notifications(context).cancelAll()
+    }
+
+    /** What is on the screen now, for the scenarios on the emulator. */
+    private fun shown(context: Context): List<Map<String, Any?>> = notifications(context).activeNotifications.map { shown ->
+        val notice = shown.notification
+        mapOf(
+            "id" to shown.id,
+            "channel" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) notice.channelId else null,
+            "title" to notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            "text" to notice.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+            "buttons" to (notice.actions ?: emptyArray()).map { it.title.toString() },
+            "ongoing" to (notice.flags and Notification.FLAG_ONGOING_EVENT != 0),
+            "scale" to (notice.bigContentView != null),
+        )
+    }
+
+    /**
+     * Sends what a button of a notification on the screen sends under a finger, for the scenarios on
+     * the emulator: the button with this word, or the step of a scale that writes down this line.
+     * False when the notification is not there or has no such button.
+     */
+    private fun tap(context: Context, id: Int, label: String?, index: Int, tick: String?): Boolean {
+        val shown = notifications(context).activeNotifications.firstOrNull { it.id == id } ?: return false
+        val touch = if (tick == null) {
+            shown.notification.actions?.firstOrNull { it.title.toString() == label }?.actionIntent
+        } else {
+            NowNotice.tickOn(context, id * NowNotice.BUTTONS + index, tick)
+        }
+        touch?.send() ?: return false
+        return true
+    }
+
+    // ---- the version before ----
+
+    /**
+     * Up to 0.3.0 reminders and timers were planned through a plugin, which is gone. What it had
+     * planned must neither come a second time nor stay behind: Android is told to forget it, what it
+     * left on the screen is taken off, and its notes are deleted. Dart plans all of it anew here.
+     */
+    fun forgetPlugin(context: Context) {
+        val plugin = context.getSharedPreferences(PLUGIN_PLANS, Context.MODE_PRIVATE)
+        if (!plugin.contains(PLUGIN_PLANS) && !kept(context).getBoolean("plugin", true)) return
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        // Whatever the plugin left there: notes that cannot be read are deleted like the others.
+        val planned = try {
+            JSONArray(plugin.getString(PLUGIN_PLANS, null) ?: "[]")
+        } catch (_: Exception) {
+            JSONArray()
+        }
+        val receiver = Intent().setComponent(ComponentName(context.packageName, PLUGIN_RECEIVER))
+        for (index in 0 until planned.length()) {
+            val id = planned.optJSONObject(index)?.optInt("id") ?: continue
+            PendingIntent.getBroadcast(context, id, receiver, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)?.let {
+                alarms.cancel(it)
+                it.cancel()
+            }
+        }
+        // Whatever of the app is on the screen now is the plugin's, except the notification "now".
+        for (shown in notifications(context).activeNotifications) {
+            if (shown.id != NowNotice.ID) notifications(context).cancel(shown.id)
+        }
+        context.deleteSharedPreferences(PLUGIN_PLANS)
+        context.deleteSharedPreferences(PLUGIN_NOTES)
+        kept(context).edit().putBoolean("plugin", false).commit()
+    }
+
+    private const val PLUGIN_PLANS = "scheduled_notifications"
+    private const val PLUGIN_NOTES = "notification_plugin_cache"
+    private const val PLUGIN_RECEIVER = "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+}

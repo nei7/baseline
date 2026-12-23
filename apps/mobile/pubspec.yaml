@@ -12,7 +12,6 @@ dependencies:
   flutter:
     sdk: flutter
   # These resolve to the newest versions the Flutter of flake.nix can run; later ones need 3.44.
-  flutter_local_notifications: ^22.3.3
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^2.6.1

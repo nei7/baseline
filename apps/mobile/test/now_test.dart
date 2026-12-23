@@ -18,9 +18,9 @@ String _clock(DateTime moment) => clockIn(_warsaw, moment);
 /// What can be read in the notification at an hour, as one line per state: title | lines [button].
 String _seen(KnownDays known, String time, {LocalDate date = _today, int dayStartHour = 3, String? workoutTime, DateTime? now}) {
   final states = nowStates(known, now: now ?? _at('03:00'), timeZone: 'Europe/Warsaw', dayStartHour: dayStartHour, workoutTime: workoutTime);
-  final frame = nowFrame(states.lastWhere((state) => !state.at.isAfter(_at(time, date))), _clock);
+  final frame = nowFrame(states.lastWhere((state) => !state.at.isAfter(_at(time, date))), _clock, content.noticeButtons);
   if (frame.title == null) return '';
-  return [frame.title, ...frame.lines, if (frame.tick != null) '[${frame.tick}]'].join(' | ');
+  return [frame.title, ...frame.lines, for (final (:label, :tick) in frame.buttons) '[$label: $tick]'].join(' | ');
 }
 
 void main() {
@@ -38,11 +38,17 @@ void main() {
       today: day(_today, [habit('stretch', time: '18:30'), habit('vitamin')]),
     );
     expect(_seen(known, '04:00'), 'Do odhaczenia dziś: 4 | Potem, 09:00: invoice | • invoice | • stretch | • call | • vitamin');
-    expect(_seen(known, '09:00'), 'Teraz: invoice | Potem, 10:00: meeting | Do odhaczenia dziś: 4 | • stretch | • call | • vitamin | [task:invoice:$_today]');
+    expect(
+      _seen(known, '09:00'),
+      'Teraz: invoice | Potem, 10:00: meeting | Do odhaczenia dziś: 4 | • stretch | • call | • vitamin | [Zrobione: task:invoice:$_today]',
+    );
     expect(_seen(known, '10:44'), 'Teraz: meeting | Potem, 18:30: stretch | Do odhaczenia dziś: 4 | • invoice | • stretch | • call | • vitamin');
     // The meeting is over by itself; the invoice still waits.
     expect(_seen(known, '10:45'), startsWith('Teraz: invoice | Potem, 18:30: stretch'));
-    expect(_seen(known, '18:30'), 'Teraz: stretch | Do odhaczenia dziś: 4 | • invoice | • call | • vitamin | [habit:stretch:$_today]');
+    expect(
+      _seen(known, '18:30'),
+      'Teraz: stretch | Do odhaczenia dziś: 4 | • invoice | • call | • vitamin | [Zrobione: habit:stretch:$_today] | [Pomiń dziś: habit:stretch:$_today:skipped]',
+    );
   });
 
   test('an event with no length lasts an hour, one without an hour is not shown, and an empty day says nothing', () {
@@ -83,10 +89,14 @@ void main() {
     );
     expect(
       _seen(known, '11:00'),
-      'Teraz: stretch | Minimum: Trzy skłony | Potem, 12:00: doctor | Do odhaczenia dziś: 2 | • water the plants | [habit:stretch:$_today]',
+      'Teraz: stretch | Minimum: Trzy skłony | Potem, 12:00: doctor | Do odhaczenia dziś: 2 | • water the plants | [Zrobione: habit:stretch:$_today] | [Wersja mini: habit:stretch:$_today:minimal] | [Pomiń dziś: habit:stretch:$_today:skipped]',
+      reason: 'the buttons say what they write: "done" is the whole habit on a hard day too',
     );
     // The next day is an ordinary one again.
-    expect(_seen(known, '08:00', date: '2026-12-19'), 'Teraz: stretch | Do odhaczenia dziś: 2 | • Trening: Dzień A | [habit:stretch:2026-12-19]');
+    expect(
+      _seen(known, '08:00', date: '2026-12-19'),
+      'Teraz: stretch | Do odhaczenia dziś: 2 | • Trening: Dzień A | [Zrobione: habit:stretch:2026-12-19] | [Wersja mini: habit:stretch:2026-12-19:minimal] | [Pomiń dziś: habit:stretch:2026-12-19:skipped]',
+    );
   });
 
   test('habits leave the list when they are kept, skipped or past the limit, and come back the next day', () {
@@ -101,6 +111,18 @@ void main() {
     );
     expect(_seen(known, '12:00'), 'Do odhaczenia dziś: 1 | • partly');
     expect(_seen(known, '12:00', date: '2026-12-19'), 'Do odhaczenia dziś: 5 | • kept | • skipped | • over | • partly | • weekend');
+  });
+
+  test('a habit with an amount logged in part is not offered a day off: the button could not take the amount away', () {
+    final known = KnownDays(
+      today: day(_today, [habit('partly', time: '08:00', log: HabitLogStatus.partial, minimalLabel: 'Trzy skłony')]),
+    );
+    expect(_seen(known, '12:00'), 'Teraz: partly | Do odhaczenia dziś: 1 | [Zrobione: habit:partly:$_today] | [Wersja mini: habit:partly:$_today:minimal]');
+    // The next day starts with nothing logged.
+    expect(
+      _seen(known, '12:00', date: '2026-12-19'),
+      'Teraz: partly | Do odhaczenia dziś: 1 | [Zrobione: habit:partly:2026-12-19] | [Wersja mini: habit:partly:2026-12-19:minimal] | [Pomiń dziś: habit:partly:2026-12-19:skipped]',
+    );
   });
 
   test('a habit for some days of the week rests once the week has enough, until Monday', () {
@@ -127,7 +149,7 @@ void main() {
       items: [task('sleep', date: _today, time: '00:30')],
     );
     expect(_seen(known, '23:00'), 'Do odhaczenia dziś: 1 | Potem, 00:30: sleep | • sleep');
-    expect(_seen(known, '00:30', date: '2026-12-19'), 'Teraz: sleep | Do odhaczenia dziś: 1 | [task:sleep:$_today]');
+    expect(_seen(known, '00:30', date: '2026-12-19'), 'Teraz: sleep | Do odhaczenia dziś: 1 | [Zrobione: task:sleep:$_today]');
     expect(_seen(known, '03:00', date: '2026-12-19'), '');
   });
 

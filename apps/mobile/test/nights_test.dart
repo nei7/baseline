@@ -736,7 +736,7 @@ void main() {
     });
 
     test('a session that has ended ends it, and leaves nothing of the person in sight', () async {
-      phone.alarms.now = [(at: DateTime.now(), title: 'Trening', lines: const [], tick: null, path: '/')];
+      phone.alarms.now = [(at: DateTime.now(), title: 'Trening', lines: const [], buttons: const [], path: '/')];
       phone.server.answers['PUT /api/v1/nights'] = FakeServer.problem(401, 'unauthorized');
       await phone.whileClosed();
       expect(phone.health.hourly, isFalse);

@@ -103,16 +103,27 @@ void main() {
     expect(phone.container.read(plannerProvider).items.single.doneDate, today);
   });
 
-  test('a late tick belongs to the day it was asked about', () async {
+  test('a late tick belongs to the day it was asked about, as the phone knows that day, and a day it does not know gets none', () async {
     await start();
     await keeper().switchNowOn();
-    final yesterday = addDays(today, -1);
-    phone.alarms.ticked.add('habit:spacer:$yesterday');
-    await keeper().takeTicks();
+    final (yesterday, before) = (addDays(today, -1), addDays(today, -2));
+    await todays().keep('today:$yesterday', day(yesterday, [habit('spacer'), habit('witamina', log: HabitLogStatus.skipped)]).toJson());
+    // Twice: the second time the day on the phone has it.
+    for (var round = 0; round < 2; round++) {
+      phone.alarms.ticked.addAll(['habit:spacer:$yesterday', 'habit:witamina:$yesterday', 'habit:spacer:$before']);
+      await keeper().takeTicks();
+      expect(phone.alarms.ticked, isEmpty);
+    }
     await todays().sendFirst();
     expect(sent(), ['PUT /api/v1/habits/spacer/logs/$yesterday']);
-    expect(todays().day!.habits.first.log, isNull);
-    expect(phone.alarms.ticked, isEmpty);
+    expect(todays().day!.habits.first.log, isNull, reason: 'today is another day');
+
+    // After the app was killed the phone still knows what it wrote into yesterday.
+    await phone.restart();
+    phone.alarms.ticked.add('habit:spacer:$yesterday:skipped');
+    await keeper().takeTicks();
+    await todays().sendFirst();
+    expect(sent(), hasLength(1));
   });
 
   test('a day that begins without a connection has the habits of the last one, not yet ticked', () async {
@@ -134,7 +145,7 @@ void main() {
 
   testWidgets('nobody logged in: nothing of the person stays in the notification', (tester) async {
     phone = await openAt(tester, '/', {'POST /api/auth/sign-out': const <String, Object?>{}});
-    phone.alarms.now = [(at: DateTime.now(), title: 'Teraz: faktura', lines: const [], tick: null, path: '/plan')];
+    phone.alarms.now = [(at: DateTime.now(), title: 'Teraz: faktura', lines: const [], buttons: const [], path: '/plan')];
     await begin(tester, phone.container.read(sessionProvider).signOut);
     expect(phone.alarms.now, isEmpty);
     await close(tester, phone);

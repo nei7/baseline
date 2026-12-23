@@ -6,6 +6,7 @@ import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/theme.dart';
 import 'package:baseline/domain/training.dart';
+import 'package:baseline/features/reminders/reminder_keeper.dart';
 import 'package:baseline/features/training/exercise_pages.dart';
 import 'package:baseline/features/training/rest_timer.dart';
 import 'package:baseline/features/training/training_store.dart';
@@ -198,20 +199,58 @@ void main() {
     phone.container.dispose();
   });
 
-  test('a rest that counts when the app goes to the back rings through Android', () async {
+  test('a rest that counts when the app goes to the back is shown by Android: a quiet countdown, then a ring', () async {
     final phone = await Phone.start(_answers());
     final timer = phone.container.read(restTimerProvider)..start(90, workoutId: 'w');
     final book = phone.container.read(timerBookProvider);
     expect(timer.remainingSec, 90);
-    await book.handOver();
-    expect(phone.alarms.rings.single.title, t('training.rest.over'));
-    expect(phone.alarms.rings.single.at.difference(DateTime.now()).inSeconds, closeTo(90, 1));
-    await book.takeBack();
-    expect(phone.alarms.cancelled, [phone.alarms.rings.single.id]);
+    await book.leave();
+    final [countdown, ring] = phone.alarms.rest;
+    expect((countdown.title, countdown.quiet, countdown.ongoing, countdown.channel), (t('training.rest.label'), true, true, NoticeChannel.timers));
+    expect(countdown.countsTo!.difference(DateTime.now()).inSeconds, closeTo(90, 1));
+    expect(countdown.until, countdown.countsTo, reason: 'the countdown does not outlive the rest');
+    expect(countdown.buttons.map((button) => button.label), [t('training.rest.longer'), t('training.rest.skip')]);
+    expect((ring.id, ring.title, ring.exact, ring.quiet, ring.path), (countdown.id, t('training.rest.over'), true, false, '/training/workout/w'));
+    expect(ring.at, countdown.countsTo, reason: 'the ring takes the place of the countdown when the rest ends');
+    await book.comeBack();
+    expect(phone.alarms.rest, isEmpty, reason: 'on the screen the app shows the rest itself');
 
     timer.stop();
-    await book.handOver();
-    expect(phone.alarms.rings, hasLength(1), reason: 'a rest that was skipped does not ring');
+    await book.leave();
+    expect(phone.alarms.rest, isEmpty, reason: 'a rest that was skipped does not ring');
+    phone.container.dispose();
+  });
+
+  test('the buttons under the rest make it longer or end it, also after the app was killed, and a tap taken in twice counts once', () async {
+    final phone = await Phone.start(_answers());
+    RestTimer timer() => phone.container.read(restTimerProvider);
+    Future<void> takeTicks() => phone.container.read(reminderKeeperProvider).takeTicks();
+    timer().start(90, workoutId: 'w');
+    await phone.container.read(timerBookProvider).leave();
+
+    phone.alarms.press(t('training.rest.longer'));
+    final line = phone.alarms.ticked.single;
+    await takeTicks();
+    expect(phone.alarms.ticked, isEmpty);
+    expect(timer().remainingSec, closeTo(120, 1));
+    expect(phone.alarms.rest.last.at.difference(DateTime.now()).inSeconds, closeTo(120, 1), reason: 'Android rings at the new end');
+
+    phone.alarms.ticked.add(line);
+    await takeTicks();
+    expect(phone.alarms.ticked, isEmpty);
+    expect(timer().remainingSec, closeTo(120, 1), reason: 'the rest it named has another end by now');
+
+    // Android closes the app. What it shows of the rest goes on, and a tap finds the rest on the phone.
+    await phone.restart();
+    phone.container.read(timerBookProvider).away = true;
+    phone.alarms.press(t('training.rest.skip'));
+    await takeTicks();
+    expect(phone.alarms.ticked, isEmpty);
+    expect(timer().running, isFalse);
+    expect(phone.alarms.rest, isEmpty, reason: 'neither the countdown nor the ring stays');
+
+    await phone.restart();
+    expect(timer().running, isFalse, reason: 'a rest that is over does not come back with the app');
     phone.container.dispose();
   });
 

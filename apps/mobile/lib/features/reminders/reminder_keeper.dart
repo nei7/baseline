@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../api/problem.dart';
 import '../../api/schema.g.dart';
@@ -9,38 +10,62 @@ import '../../app/personal_store.dart';
 import '../../app/providers.dart';
 import '../../domain/content.dart';
 import '../../domain/dates.dart';
+import '../../domain/notices.dart';
 import '../../domain/now.dart';
 import '../../domain/reminders.dart';
+import '../../domain/ticks.dart';
+import '../../i18n/texts.dart';
+import '../kitchen/kitchen_timers.dart';
 import '../plan/planner_store.dart';
 import '../today/today_store.dart';
+import '../training/rest_timer.dart';
 import '../training/training_store.dart';
 import 'now_text.dart';
 
 final reminderKeeperProvider = personalStore(ReminderKeeper.new);
 
 const _settingsKey = 'reminders:settings';
+const _habitsKey = 'reminders:habits';
+const _answersKey = 'reminders:answers';
 
-/// The notifications of reminders have the ids from here on, one for each kind and day. A week
+/// The notifications of reminders have the numbers from here on, one for each kind and day. A week
 /// with today has eight days, so the remainder of the day tells them apart.
 const _firstId = 10;
 const _daysApart = 8;
 const _idCount = 3 * _daysApart;
 
-int _idOf(DueReminder due) => _firstId + due.kind.index * _daysApart + diffDays('2020-01-01', due.date) % _daysApart;
+/// The one that shows what a reminder looks like, and the one that says a tap was saved.
+const _testId = _firstId + _idCount;
+const _savedId = _testId + 1;
 
-/// Takes every planned reminder off this phone.
-Future<void> cancelReminders(Alarms alarms) async {
-  for (final id in await alarms.planned()) {
-    if (id >= _firstId && id < _firstId + _idCount) await alarms.cancel(id);
+/// A habit at its hour has a number worked out from the habit and the day, far from all the others.
+const _firstHabitId = 1000;
+const _habitIds = 100000000;
+
+/// How long the word that a tap was saved stays.
+const _savedFor = Duration(seconds: 4);
+
+int _idOf(Reminder reminder) => switch (reminder.habit) {
+  null => _firstId + ReminderKind.values.byName(reminder.kind.name).index * _daysApart + diffDays('2020-01-01', reminder.date) % _daysApart,
+  final habit => _firstHabitId + _hash('${habit.id}:${reminder.date}') % _habitIds,
+};
+
+/// FNV-1a: the same text gives the same number on every start of the app.
+int _hash(String text) {
+  var hash = 0x811c9dc5;
+  for (final unit in text.codeUnits) {
+    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
   }
+  return hash;
 }
 
-/// Keeps the reminders planned on this phone in step with what it knows. The hours belong to the
-/// account and are the same as in the browser; whether this phone shows them is its own choice.
-/// Nothing is sent to anybody: Android gets the week ahead, and it is worked out again after each
-/// change. What changed in a browser is taken in when the app opens.
+/// Keeps the notifications of this phone in step with what it knows, and takes in what was tapped
+/// on their buttons. The hours belong to the account and are the same as in the browser; whether
+/// this phone shows them is its own choice. Nothing is sent to anybody: Android gets the week
+/// ahead, and it is worked out again after each change. What changed in a browser is taken in when
+/// the app opens.
 class ReminderKeeper extends PersonalStore {
-  ReminderKeeper(super.ref) : _ref = ref, _alarms = ref.read(alarmsProvider), _device = ref.read(deviceProvider), _texts = ref.read(contentProvider).reminders {
+  ReminderKeeper(super.ref) : _ref = ref, _alarms = ref.read(alarmsProvider), _device = ref.read(deviceProvider), _content = ref.read(contentProvider) {
     for (final store in [todayProvider, plannerProvider, trainingProvider]) {
       _ref.listen(store, (_, _) => _planSoon());
     }
@@ -49,9 +74,12 @@ class ReminderKeeper extends PersonalStore {
   final Ref _ref;
   final Alarms _alarms;
   final DeviceSettings _device;
-  final Map<String, ReminderText> _texts;
+  final Content _content;
 
   ReminderSettings? settings;
+
+  /// Whether habits remind of themselves at their own hour, and by name. The account says so.
+  HabitReminders? habits;
   String? errorKey;
 
   /// Whether this phone shows them: the person wants it here, and Android lets the app.
@@ -62,35 +90,58 @@ class ReminderKeeper extends PersonalStore {
 
   bool get _wanted => _device.reminders || _device.now;
 
-  /// What was ticked off in the notification and is being taken in.
+  /// What the person answered reminders with. It stays on this phone.
+  ReminderAnswers? _answers;
+
+  /// The lines of the taps that are being taken in.
   final Set<String> _inHand = {};
 
   Timer? _soon;
   Future<void> _planning = Future.value();
 
-  /// What Android was given since the app started; null until then, when only Android knows.
-  Map<int, Ring>? _given;
+  /// Whether Android was given a plan since the app started.
+  bool _planned = false;
+
+  Future<void> _restore() async {
+    settings ??= await kept(_settingsKey, ReminderSettings.fromJson);
+    habits ??= await kept(_habitsKey, HabitReminders.fromJson);
+    if (_answers != null) return;
+    final known = await kept(_answersKey, ReminderAnswers.fromJson) ?? const ReminderAnswers();
+    // Taken in meanwhile, an answer is newer than what was kept.
+    _answers ??= known.from(currentDate);
+  }
+
+  Future<void> _took(Reminders fresh) async {
+    settings = fresh.settings;
+    habits = fresh.habits;
+    changed();
+    await keep(_settingsKey, fresh.settings.toJson());
+    await keep(_habitsKey, fresh.habits.toJson());
+  }
 
   Future<void> load() async {
-    settings ??= await kept(_settingsKey, ReminderSettings.fromJson);
+    await _restore();
     final allowed = await _alarms.allowed();
     here = _device.reminders && allowed;
     nowHere = _device.now && allowed;
     changed();
     errorKey = null;
     try {
-      settings = (await api.getReminders()).settings;
-      await keep(_settingsKey, settings!.toJson());
+      await _took(await api.getReminders());
     } on Object catch (error) {
       if (settings == null) errorKey = problemMessageKey(error);
     }
     changed();
   }
 
-  /// When the app opens or comes back: asks for what may have changed elsewhere, and plans anew.
+  /// When the app opens or comes back: takes in what was tapped, asks for what may have changed
+  /// elsewhere, and plans anew.
   Future<void> refresh() async {
-    if (!_wanted || isGone) return;
+    if (isGone) return;
     await takeTicks();
+    if (!_wanted || isGone) return;
+    // From what the phone knows first: an app without a screen may have no time for more.
+    if (!_planned) await plan();
     await load();
     if (isGone) return;
     await (_ref.read(plannerProvider).load(), _ref.read(trainingProvider).load(withExercises: false), _ref.read(todayProvider).load()).wait;
@@ -98,9 +149,7 @@ class ReminderKeeper extends PersonalStore {
   }
 
   Future<void> save(ReminderSettings next) async {
-    settings = (await api.putReminders(body: next)).settings;
-    changed();
-    await keep(_settingsKey, settings!.toJson());
+    await _took(await api.putReminders(body: next));
     await plan();
   }
 
@@ -117,9 +166,8 @@ class ReminderKeeper extends PersonalStore {
   Future<void> switchOff() async {
     await _device.setReminders(on: false);
     here = false;
-    _given = null;
     changed();
-    await cancelReminders(_alarms);
+    await _alarms.keep(remindersGroup, const []);
   }
 
   Future<bool> switchNowOn() async {
@@ -138,33 +186,74 @@ class ReminderKeeper extends PersonalStore {
     await _alarms.keepNow(const []);
   }
 
-  /// Takes in what was ticked off in the notification: a change like one made on the screen. The
-  /// notification moves on at once, and the tick is forgotten only when the change is in the outbox:
-  /// one that was cut short is taken in when the app opens.
+  /// Takes in what was tapped on the buttons of notifications: each a change like one made on the
+  /// screen. Android took the button away at once and wrote the tap down; it is forgotten there
+  /// only when the change is in the outbox, or kept on the phone. One that was cut short is taken
+  /// in when the app opens, and one taken in twice changes nothing the second time.
   Future<void> takeTicks() async {
-    final ticks = [
-      for (final tick in await _alarms.ticks())
-        if (_inHand.add(tick)) tick,
+    final lines = [
+      for (final line in await _alarms.ticks())
+        if (_inHand.add(line)) line,
     ];
-    if (ticks.isEmpty || isGone) return;
+    if (lines.isEmpty) return;
+    if (isGone) return _inHand.removeAll(lines);
     final (today, planner) = (_ref.read(todayProvider), _ref.read(plannerProvider));
-    await (today.restore(), planner.restore()).wait;
+    await (today.restore(), planner.restore(), _restore()).wait;
+    final ticks = [for (final line in lines) Tick.parse(line)];
     final taking = [
-      for (final tick in ticks)
+      for (final (index, line) in lines.indexed)
         () async {
-          if (tick.split(':') case [final kind, final id, final date]) {
-            await (kind == ThingKind.habit.name ? today.tickOff(id, date) : planner.tickOff(id, date));
-          }
-          await _alarms.tookIn(tick);
+          // One that says nothing to this app is let go, not guessed at.
+          if (ticks[index] case final tick?) await _take(tick);
+          await _alarms.tookIn(line);
         }(),
     ];
+    // What a tap changes is known at once, before anything is sent: the notifications move on now.
     await plan();
-    await Future.wait(taking).whenComplete(() => _inHand.removeAll(ticks));
+    await Future.wait(taking).whenComplete(() => _inHand.removeAll(lines));
+    // All but the mood, which asks the server first whether the day has a check-in.
+    if (ticks.any((tick) => tick is MoodTick)) await plan();
+  }
+
+  Future<void> _take(Tick tick) async {
+    switch (tick) {
+      case HabitTick(:final habitId, :final date, :final way):
+        await _ref.read(todayProvider).tickOff(habitId, date, way);
+      case TaskTick(:final taskId, :final date):
+        await _ref.read(plannerProvider).tickOff(taskId, date);
+      case MoodTick(:final date, :final mood):
+        if (await _ref.read(todayProvider).saveMood(date, mood)) await _saySaved();
+      case AnswerTick():
+        await _answer(tick);
+      case RestTick():
+        await _ref.read(restTimerProvider).answer(tick);
+      case KitchenTick():
+        await _ref.read(kitchenTimersProvider).answer(tick);
+    }
+  }
+
+  /// "In an hour" and "not today": nothing in the app changes, only when the reminder comes.
+  Future<void> _answer(AnswerTick tick) async {
+    final before = _answers ?? const ReminderAnswers();
+    final after = tick.answer == NoticeAction.later
+        ? before.later(tick.row, tick.date, now: DateTime.now(), timeZone: session.timeZone, dayStartHour: _dayStartHour)
+        : before.quiet(tick.row, tick.date);
+    if (after == before) return;
+    _answers = after;
+    await keep(_answersKey, after.toJson());
+  }
+
+  /// For a moment, in place of the reminder that was answered: the tap did not go nowhere.
+  Future<void> _saySaved() {
+    final now = DateTime.now();
+    return _alarms.show(
+      PhoneNotice(id: _savedId, at: now, channel: NoticeChannel.reminders, title: t('reminders.saved'), path: '/', quiet: true, until: now.add(_savedFor)),
+    );
   }
 
   Future<void> tryOut() async {
-    final text = _texts['test']!;
-    await _alarms.show((id: _firstId + _idCount, at: DateTime.now(), title: text.title, body: text.body, path: text.url));
+    final text = _content.reminders['test']!;
+    await _alarms.show(PhoneNotice(id: _testId, at: DateTime.now(), channel: NoticeChannel.reminders, title: text.title, body: text.body, path: text.url));
   }
 
   /// Several changes often come one after another; they are planned together.
@@ -184,40 +273,86 @@ class ReminderKeeper extends PersonalStore {
     return _planning = _planning.then((_) => _plan());
   }
 
+  int get _dayStartHour => session.profile?.dayStartHour ?? 0;
+
   Future<void> _plan() async {
-    final settings = this.settings ??= await kept(_settingsKey, ReminderSettings.fromJson);
+    await _restore();
     if (!_wanted || isGone) return;
     final known = await _known();
     if (isGone) return;
+    _planned = true;
+    final settings = this.settings;
     if (_device.now) await _planNotice(known, settings?.workout);
     if (!_device.reminders || isGone || settings == null) return;
-    final due = dueReminders(settings, known, now: DateTime.now(), timeZone: session.timeZone, dayStartHour: session.profile?.dayStartHour ?? 0);
-    final wanted = <int, Ring>{
-      for (final reminder in due)
-        if (_texts[reminder.kind.name] case final text?)
-          _idOf(reminder): (id: _idOf(reminder), at: reminder.at, title: text.title, body: text.body, path: text.url),
+    final zone = zoneNamed(session.timeZone);
+    final ahead = remindersAhead(
+      settings,
+      known,
+      now: DateTime.now(),
+      timeZone: session.timeZone,
+      dayStartHour: _dayStartHour,
+      habits: habits ?? const HabitReminders(on: false, names: false),
+      answers: _answers ?? const ReminderAnswers(),
+    );
+    await _alarms.keep(
+      remindersGroup,
+      [
+        for (final reminder in ahead)
+          if (!reminder.shown) _notice(reminder, zone),
+      ],
+      // One whose moment has passed today may be on the screen, and stays while it is of use.
+      stay: {
+        for (final reminder in ahead)
+          if (reminder.shown) _idOf(reminder),
+      },
+    );
+  }
+
+  /// What a reminder says and what can be answered under it. It is gone when its day ends.
+  PhoneNotice _notice(Reminder reminder, tz.Location zone) {
+    final Reminder(:kind, :date, :item) = reminder;
+    final habit = item?.habit;
+    final text = _content.reminders[kind.name]!;
+    final words = _content.noticeButtons;
+    // "In an hour" is offered only when an hour later is still the same day.
+    final comesBack = laterAt(clockIn(zone, reminder.at), _dayStartHour) != null;
+    String tickOf(NoticeAction action) => switch (action) {
+      NoticeAction.done => HabitTick(habit!.id, date).text,
+      NoticeAction.minimal => HabitTick(habit!.id, date, HabitWay.minimal).text,
+      NoticeAction.skip => HabitTick(habit!.id, date, HabitWay.skipped).text,
+      NoticeAction.later || NoticeAction.quiet => AnswerTick(reminder.row, date, action).text,
     };
-    final given = _given;
-    if (given == null) await cancelReminders(_alarms);
-    for (final id in given?.keys ?? const <int>[]) {
-      if (!wanted.containsKey(id)) await _alarms.cancel(id);
-    }
-    for (final ring in wanted.values) {
-      if (given?[ring.id] != ring) await _alarms.remind(ring);
-    }
-    _given = wanted;
+    // The name of a habit is there only for somebody who asked for names, and never on a locked screen.
+    final named = habit != null && (habits?.names ?? false);
+    return PhoneNotice(
+      id: _idOf(reminder),
+      at: reminder.at,
+      channel: NoticeChannel.reminders,
+      title: named ? habit.name : text.title,
+      body: named ? _content.habitNamedBody : text.body,
+      path: habit == null ? text.url : '/?habit=${habit.id}',
+      buttons: [
+        for (final action in noticeActions(kind, minimal: habit != null && hasMinimal(habit)))
+          // Not a button that could write nothing as the day stands: a day off after an amount logged in part.
+          if ((action != NoticeAction.later || comesBack) && (item == null || !habitAnswers.contains(action) || buttonLog(item, action) != null))
+            (label: words[action]!, tick: tickOf(action)),
+      ],
+      scale: kind == NoticeKind.checkin
+          ? (
+              steps: [for (var mood = 1; mood <= 5; mood++) (label: '$mood', name: t('checkin.moods.$mood'), tick: MoodTick(date, mood).text)],
+              low: t('checkin.moods.1'),
+              high: t('checkin.moods.5'),
+            )
+          : null,
+      locked: named ? (title: text.title, body: text.body) : null,
+      until: dayEnd(date, zone, _dayStartHour),
+    );
   }
 
   Future<void> _planNotice(KnownDays known, String? workoutTime) {
     final zone = zoneNamed(session.timeZone);
-    final states = nowStates(
-      known,
-      now: DateTime.now(),
-      timeZone: session.timeZone,
-      dayStartHour: session.profile?.dayStartHour ?? 0,
-      workoutTime: workoutTime,
-    );
-    return _alarms.keepNow([for (final state in states) nowFrame(state, (moment) => clockIn(zone, moment))]);
+    final states = nowStates(known, now: DateTime.now(), timeZone: session.timeZone, dayStartHour: _dayStartHour, workoutTime: workoutTime);
+    return _alarms.keepNow([for (final state in states) nowFrame(state, (moment) => clockIn(zone, moment), _content.noticeButtons)]);
   }
 
   Future<KnownDays> _known() async {

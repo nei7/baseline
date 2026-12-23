@@ -2,24 +2,135 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/timezone.dart' as tz;
 
+import '../api/schema.g.dart';
 import '../i18n/texts.dart';
 
-/// Something that rings at a moment.
-typedef Ring = ({int id, DateTime at, String title, String? body, String path});
+/// A button of a notification: what it says, and the line a tap on it writes down. What the line
+/// means is read in one place, domain/ticks.dart.
+typedef NoticeButton = ({String label, String tick});
 
-/// What the notification "now" says from a moment on. Without a [title] it is not there. [tick]
-/// names what its button ticks off; without it there is no button.
-typedef NowFrame = ({DateTime at, String? title, List<String> lines, String? tick, String path});
+/// One step of a scale: what stands on it, what it is called for somebody who does not see it,
+/// and the line a tap on it writes down.
+typedef NoticeStep = ({String label, String name, String tick});
+
+/// A scale in the open notification: one touch for each step, and a word at either end.
+typedef NoticeScale = ({List<NoticeStep> steps, String low, String high});
+
+/// What a locked screen says instead, on a phone that hides what notifications hold.
+typedef LockedNotice = ({String title, String? body});
+
+/// What the notification "now" says from a moment on. Without a [title] it is not there.
+typedef NowFrame = ({DateTime at, String? title, List<String> lines, List<NoticeButton> buttons, String path});
+
+/// reminders  come at about their hour, when it suits the battery
+/// timers     come on the second, and ring
+///
+/// Android lets the person set each up apart, under these names; they are the ones the app had
+/// from its first version, with all the person chose for them.
+enum NoticeChannel { reminders, timers }
+
+/// One notification and the moment it comes at. All of it is decided here; Android only shows it
+/// (Notices.kt).
+@immutable
+class PhoneNotice {
+  const PhoneNotice({
+    required this.id,
+    required this.at,
+    required this.channel,
+    required this.title,
+    this.body,
+    required this.path,
+    this.buttons = const [],
+    this.scale,
+    this.locked,
+    this.until,
+    this.exact = false,
+    this.untilHeard = false,
+    this.quiet = false,
+    this.ongoing = false,
+    this.countsTo,
+  });
+
+  /// Its place among the notifications of the app. Two with the same number follow one another
+  /// in that place: the later one takes over when its moment comes.
+  final int id;
+  final DateTime at;
+  final NoticeChannel channel;
+  final String title;
+  final String? body;
+
+  /// The screen a tap on it opens.
+  final String path;
+
+  /// At most three: Android shows no more.
+  final List<NoticeButton> buttons;
+  final NoticeScale? scale;
+  final LockedNotice? locked;
+
+  /// From this moment on it is of no use: it is not shown any more if its own moment was missed,
+  /// and goes from the screen by itself.
+  final DateTime? until;
+
+  /// On the second, and not when it suits the battery.
+  final bool exact;
+
+  /// It rings again and again until the person reacts: a pot is louder than a phone.
+  final bool untilHeard;
+
+  /// No sound, no vibration and nothing sliding in over what the person is doing.
+  final bool quiet;
+
+  /// It stays until it is taken off, and a tap on a button takes only the buttons: what comes of
+  /// the tap is shown in the same place.
+  final bool ongoing;
+
+  /// The moment a countdown in it runs to.
+  final DateTime? countsTo;
+
+  Json toJson() => {
+    'id': id,
+    'at': at.millisecondsSinceEpoch,
+    'channel': channel.name,
+    'title': title,
+    'body': body,
+    'path': path,
+    'buttons': [for (final (:label, :tick) in buttons) _button(label, tick)],
+    if (scale case (:final steps, :final low, :final high))
+      'scale': {
+        'steps': [
+          for (final (:label, :name, :tick) in steps) {'label': label, 'name': name, 'tick': tick},
+        ],
+        'low': low,
+        'high': high,
+      },
+    if (locked case (:final title, :final body)) 'locked': {'title': title, 'body': body},
+    'until': ?until?.millisecondsSinceEpoch,
+    if (exact) 'exact': true,
+    if (untilHeard) 'insistent': true,
+    if (quiet) 'quiet': true,
+    if (ongoing) 'ongoing': true,
+    'countsTo': ?countsTo?.millisecondsSinceEpoch,
+  };
+
+  static Json _button(String label, String tick) => {'label': label, 'tick': tick};
+
+  @override
+  bool operator ==(Object other) => other is PhoneNotice && jsonEncode(other.toJson()) == jsonEncode(toJson());
+
+  @override
+  int get hashCode => Object.hash(id, at);
+
+  @override
+  String toString() => jsonEncode(toJson());
+}
 
 /// Notifications of this phone. They are planned here and shown by Android itself, also when the
 /// app is closed; nothing about them leaves the phone.
 abstract interface class Alarms {
-  /// [onOpen] gets the screen a tapped notification leads to, [onTicked] is called when something
-  /// was ticked off in the notification "now": see [ticks].
+  /// [onOpen] gets the screen a tapped notification leads to, [onTicked] is called when a button
+  /// of one was tapped: see [ticks].
   Future<void> start(void Function(String path) onOpen, {required Future<void> Function() onTicked});
 
   /// Whether Android lets the app show notifications.
@@ -28,144 +139,119 @@ abstract interface class Alarms {
   /// Asks the person, through Android. False when they said no, now or before.
   Future<bool> ask();
 
-  /// A timer: rings on time, even when the phone sleeps. With [untilHeard] it rings again and
-  /// again until the person reacts: a pot is louder than a phone.
-  Future<void> ring(Ring ring, {bool untilHeard = false});
+  /// The notifications of one [group] from now on. Android shows each at its moment by itself, also
+  /// after the phone was restarted. What the group had before and is not among them goes, from the
+  /// screen too, unless [stay] names it: those whose moment has passed and that may still be there.
+  /// One of those that Android has not got round to showing yet is shown at once.
+  Future<void> keep(String group, List<PhoneNotice> notices, {Set<int> stay = const {}});
 
-  /// A reminder: comes at about its hour, when it suits the battery.
-  Future<void> remind(Ring ring);
-
-  /// The same, at once.
-  Future<void> show(Ring ring);
-  Future<void> cancel(int id);
-
-  /// The ids of what is planned and has not been shown yet.
-  Future<Set<int>> planned();
+  /// One at once, apart from every group.
+  Future<void> show(PhoneNotice notice);
 
   /// The quiet notification that says what is on now: what it says from which moment, for days
   /// ahead. Android changes it on time by itself. An empty list takes all of it off the phone.
   Future<void> keepNow(List<NowFrame> frames);
 
-  /// What was ticked off in it and not taken in yet. It waits on the phone until [tookIn].
+  /// The lines of the buttons that were tapped and not taken in yet. Each waits on the phone until [tookIn].
   Future<List<String>> ticks();
   Future<void> tookIn(String tick);
+
+  /// Nobody is logged in any more: nothing planned, nothing on the screen and no tap that waits stays.
+  Future<void> forget();
 }
 
-/// Notification.FLAG_INSISTENT of Android.
-const _insistent = 4;
+/// The groups of [Alarms.keep], each kept by its own store.
+const remindersGroup = 'reminders';
+const restGroup = 'rest';
+const kitchenGroup = 'kitchen';
 
 class PhoneAlarms implements Alarms {
-  static const _now = MethodChannel('baseline/now');
-
-  final _plugin = FlutterLocalNotificationsPlugin();
-  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  static const _android = MethodChannel('baseline/now');
 
   @override
   Future<void> start(void Function(String path) onOpen, {required Future<void> Function() onTicked}) async {
-    _now.setMethodCallHandler((call) async {
+    _android.setMethodCallHandler((call) async {
       if (call.method == 'open') onOpen(call.arguments as String);
       if (call.method == 'ticked') await onTicked();
     });
-    if (await _now.invokeMethod<String>('opened') case final path?) onOpen(path);
-
-    void open(NotificationResponse? response) {
-      final path = response?.payload;
-      if (path != null && path.startsWith('/')) onOpen(path);
-    }
-
-    await _plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
-      onDidReceiveNotificationResponse: open,
-    );
-    final launch = await _plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp ?? false) open(launch?.notificationResponse);
+    if (await _android.invokeMethod<String>('opened') case final path?) onOpen(path);
   }
 
   @override
-  Future<bool> allowed() async => await _android?.areNotificationsEnabled() ?? false;
+  Future<bool> allowed() async => await _android.invokeMethod<bool>('allowed') ?? false;
 
   @override
-  Future<bool> ask() async => await _android?.requestNotificationsPermission() ?? false;
-
-  Future<void> _plan(Ring ring, AndroidNotificationDetails details, AndroidScheduleMode mode) => _plugin.zonedSchedule(
-    id: ring.id,
-    title: ring.title,
-    body: ring.body,
-    payload: ring.path,
-    scheduledDate: tz.TZDateTime.from(ring.at, tz.UTC),
-    notificationDetails: NotificationDetails(android: details),
-    androidScheduleMode: mode,
-  );
-
-  @override
-  Future<void> ring(Ring ring, {bool untilHeard = false}) async {
-    final exact = await _android?.canScheduleExactNotifications() ?? false;
-    await _plan(
-      ring,
-      AndroidNotificationDetails(
-        'timers',
-        t('alarms.timers'),
-        importance: Importance.max,
-        priority: Priority.max,
-        category: AndroidNotificationCategory.alarm,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-        enableVibration: true,
-        vibrationPattern: Int64List.fromList([0, 400, 200, 400]),
-        additionalFlags: untilHeard ? Int32List.fromList([_insistent]) : null,
-      ),
-      exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
-    );
-  }
-
-  AndroidNotificationDetails get _reminder => AndroidNotificationDetails('reminders', t('alarms.reminders'), category: AndroidNotificationCategory.reminder);
-
-  @override
-  Future<void> remind(Ring ring) => _plan(ring, _reminder, AndroidScheduleMode.inexactAllowWhileIdle);
-
-  @override
-  Future<void> show(Ring ring) => _plugin.show(
-    id: ring.id,
-    title: ring.title,
-    body: ring.body,
-    payload: ring.path,
-    notificationDetails: NotificationDetails(android: _reminder),
-  );
-
-  @override
-  Future<void> cancel(int id) => _plugin.cancel(id: id);
-
-  @override
-  Future<Set<int>> planned() async => {for (final request in await _plugin.pendingNotificationRequests()) request.id};
+  Future<bool> ask() async => await _android.invokeMethod<bool>('ask') ?? false;
 
   /// For the app without a screen (tickedOff in main.dart): all there is to do is [onTicked].
   Future<void> startWithoutScreen(Future<void> Function() onTicked) {
-    _now.setMethodCallHandler((call) async {
+    _android.setMethodCallHandler((call) async {
       if (call.method == 'ticked') await onTicked();
     });
-    return _now.invokeMethod<void>('ready');
+    return _android.invokeMethod<void>('ready');
   }
 
+  /// What Android calls the two kinds in its settings.
+  Json get _channels => {for (final channel in NoticeChannel.values) channel.name: t('alarms.${channel.name}')};
+
   @override
-  Future<void> keepNow(List<NowFrame> frames) => _now.invokeMethod<void>(
+  Future<void> keep(String group, List<PhoneNotice> notices, {Set<int> stay = const {}}) => _android.invokeMethod<void>(
+    'keepNotices',
+    jsonEncode({
+      'group': group,
+      'channels': _channels,
+      'notices': [for (final notice in notices) notice.toJson()],
+      'stay': [...stay],
+    }),
+  );
+
+  @override
+  Future<void> show(PhoneNotice notice) => _android.invokeMethod<void>('showNotice', jsonEncode({'channels': _channels, 'notice': notice.toJson()}));
+
+  @override
+  Future<void> keepNow(List<NowFrame> frames) => _android.invokeMethod<void>(
     'keep',
     frames.isEmpty
         ? null
         : jsonEncode({
             'channel': t('now.title'),
-            'done': t('now.done'),
             'locked': t('now.locked'),
             'frames': [
               for (final frame in frames)
-                {'at': frame.at.millisecondsSinceEpoch, 'title': frame.title, 'lines': frame.lines, 'tick': frame.tick, 'path': frame.path},
+                {
+                  'at': frame.at.millisecondsSinceEpoch,
+                  'title': frame.title,
+                  'lines': frame.lines,
+                  'buttons': [
+                    for (final (:label, :tick) in frame.buttons) {'label': label, 'tick': tick},
+                  ],
+                  'path': frame.path,
+                },
             ],
           }),
   );
 
   @override
-  Future<List<String>> ticks() async => await _now.invokeListMethod<String>('ticks') ?? const [];
+  Future<List<String>> ticks() async => await _android.invokeListMethod<String>('ticks') ?? const [];
 
   @override
-  Future<void> tookIn(String tick) => _now.invokeMethod<void>('tookIn', tick);
+  Future<void> tookIn(String tick) => _android.invokeMethod<void>('tookIn', tick);
+
+  @override
+  Future<void> forget() => _android.invokeMethod<void>('forget');
+
+  /// What Android shows of the app at this moment, each as its number, channel, title, text, the
+  /// words on its buttons and whether it has a scale. For the scenarios on the emulator.
+  Future<List<Json>> shown() async => [
+    for (final notice in await _android.invokeListMethod<Map<Object?, Object?>>('shown') ?? const <Map<Object?, Object?>>[]) notice.cast<String, Object?>(),
+  ];
+
+  /// Sends what a finger on a button of the notification [id] sends: the button that says [label],
+  /// or the step of its scale that writes down [tick], which is the [index]th thing to touch there.
+  /// False when Android shows no such button. For the scenarios on the emulator too: nobody can
+  /// reach into the notifications of Android from inside the app.
+  Future<bool> press(int id, {String? label, String? tick, int index = 0}) async =>
+      await _android.invokeMethod<bool>('press', {'id': id, 'label': label, 'tick': tick, 'index': index}) ?? false;
 }
 
 /// Replaced in main.dart; on its own it does nothing, which is what tests want.
@@ -178,36 +264,35 @@ class NoAlarms implements Alarms {
   @override
   Future<bool> ask() async => false;
   @override
-  Future<void> ring(Ring ring, {bool untilHeard = false}) async {}
+  Future<void> keep(String group, List<PhoneNotice> notices, {Set<int> stay = const {}}) async {}
   @override
-  Future<void> remind(Ring ring) async {}
-  @override
-  Future<void> show(Ring ring) async {}
-  @override
-  Future<void> cancel(int id) async {}
-  @override
-  Future<Set<int>> planned() async => const {};
+  Future<void> show(PhoneNotice notice) async {}
   @override
   Future<void> keepNow(List<NowFrame> frames) async {}
   @override
   Future<List<String>> ticks() async => const [];
   @override
   Future<void> tookIn(String tick) async {}
+  @override
+  Future<void> forget() async {}
 }
 
 final alarmsProvider = Provider<Alarms>((ref) => const NoAlarms());
 
-/// The timers that are counting. While the app is on the screen each shows itself; when the app
-/// goes to the back, they are handed to Android, and taken back when it returns.
+/// The timers that are counting. While the app is on the screen each shows itself. When it leaves,
+/// Android shows them, with their buttons, and stops when it returns: whoever keeps timers plans
+/// them anew at both moments.
 class TimerBook {
-  TimerBook(this._alarms);
+  TimerBook(this._alarms, {this.away = false});
   final Alarms _alarms;
-  final Map<Object, Iterable<Ring> Function()> _sources = {};
-  final Set<int> _handed = {};
+  final Map<Object, Future<void> Function()> _owners = {};
   bool _asked = false;
 
-  void add(Object owner, Iterable<Ring> Function() rings) => _sources[owner] = rings;
-  void remove(Object owner) => _sources.remove(owner);
+  /// Whether the app is off the screen, or has none.
+  bool away;
+
+  void add(Object owner, Future<void> Function() plan) => _owners[owner] = plan;
+  void remove(Object owner) => _owners.remove(owner);
 
   /// Asked when the first timer starts: then it is clear what the permission is for.
   Future<void> askOnce() async {
@@ -216,20 +301,13 @@ class TimerBook {
     if (!await _alarms.allowed()) await _alarms.ask();
   }
 
-  Future<void> handOver() async {
-    final now = DateTime.now();
-    for (final ring in [for (final rings in _sources.values) ...rings()]) {
-      if (!ring.at.isAfter(now)) continue;
-      _handed.add(ring.id);
-      await _alarms.ring(ring);
-    }
-  }
+  Future<void> leave() => _turn(away: true);
+  Future<void> comeBack() => _turn(away: false);
 
-  Future<void> takeBack() async {
-    final ids = {..._handed};
-    _handed.clear();
-    for (final id in ids) {
-      await _alarms.cancel(id);
+  Future<void> _turn({required bool away}) async {
+    this.away = away;
+    for (final plan in [..._owners.values]) {
+      await plan();
     }
   }
 }

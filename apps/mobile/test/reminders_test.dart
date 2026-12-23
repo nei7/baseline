@@ -1,6 +1,8 @@
 import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/notices.dart';
 import 'package:baseline/domain/reminders.dart';
 import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/features/progress/progress_page.dart';
@@ -10,6 +12,7 @@ import 'package:baseline/i18n/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app.dart';
+import 'support/day.dart';
 
 const _stamp = '2026-12-01T08:00:00.000Z';
 
@@ -55,8 +58,18 @@ void main() {
   group('what is due', () {
     // Thursday, 21:00 in Warsaw.
     final now = DateTime.utc(2026, 12, 17, 20);
-    List<DueReminder> due(ReminderSettings settings, KnownDays known, {DateTime? at, int dayStartHour = 0}) =>
-        dueReminders(settings, known, now: at ?? now, timeZone: 'Europe/Warsaw', dayStartHour: dayStartHour);
+    List<Reminder> all(
+      ReminderSettings settings,
+      KnownDays known, {
+      DateTime? at,
+      int dayStartHour = 0,
+      HabitReminders habits = const HabitReminders(on: true, names: false),
+      ReminderAnswers answers = const ReminderAnswers(),
+    }) => remindersAhead(settings, known, now: at ?? now, timeZone: 'Europe/Warsaw', dayStartHour: dayStartHour, habits: habits, answers: answers);
+
+    /// Those still to come: what Android is asked to show.
+    List<Reminder> due(ReminderSettings settings, KnownDays known, {DateTime? at, int dayStartHour = 0}) =>
+        all(settings, known, at: at, dayStartHour: dayStartHour).where((reminder) => !reminder.shown).toList();
 
     test('a check-in is asked about each evening it is missing, for a week ahead', () {
       final found = due(_off.copyWith(checkin: '20:30'), const KnownDays(checkedIn: {'2026-12-19'}));
@@ -95,6 +108,139 @@ void main() {
       final found = due(_off.copyWith(checkin: '00:30'), const KnownDays(checkedIn: {'2026-12-17'}), dayStartHour: 3);
       expect(found.first.date, '2026-12-18');
       expect(found.first.at, DateTime.utc(2026, 12, 18, 23, 30));
+    });
+
+    test('one whose hour has passed today may still be on the screen, for as long as it is worth it', () {
+      final settings = _off.copyWith(checkin: '20:30');
+      final found = all(settings, const KnownDays());
+      expect(found.first.shown, isTrue);
+      expect((found.first.date, found.first.at), ('2026-12-17', DateTime.utc(2026, 12, 17, 19, 30)));
+      expect(found.skip(1).every((reminder) => !reminder.shown), isTrue);
+      expect(all(settings, const KnownDays(checkedIn: {'2026-12-17'})).where((reminder) => reminder.shown), isEmpty, reason: 'the check-in is done');
+      // Yesterday is over: nothing of it stays.
+      expect(all(settings, const KnownDays(), at: DateTime.utc(2026, 12, 17, 12)).where((reminder) => reminder.shown), isEmpty);
+    });
+
+    group('answered', () {
+      final settings = _off.copyWith(checkin: '20:30');
+      ReminderAnswers later(ReminderAnswers answers, DateTime at, {String row = 'checkin', LocalDate date = '2026-12-17', int dayStartHour = 0}) =>
+          answers.later(row, date, now: at, timeZone: 'Europe/Warsaw', dayStartHour: dayStartHour);
+
+      test('"in an hour" brings it back once more, sixty minutes after the tap', () {
+        final answers = later(const ReminderAnswers(), now);
+        expect(answers.againAt('checkin', '2026-12-17'), DateTime.utc(2026, 12, 17, 21));
+        final found = all(settings, const KnownDays(), answers: answers);
+        expect((found.first.date, found.first.at, found.first.shown), ('2026-12-17', DateTime.utc(2026, 12, 17, 21), false));
+        expect(found[1].at, DateTime.utc(2026, 12, 18, 19, 30), reason: 'tomorrow has its own hour');
+        // Once it is back it may stand there like any other.
+        final back = all(settings, const KnownDays(), answers: answers, at: DateTime.utc(2026, 12, 17, 21, 5));
+        expect((back.first.at, back.first.shown), (DateTime.utc(2026, 12, 17, 21), true));
+      });
+
+      test('not when the check-in was done meanwhile', () {
+        final answers = later(const ReminderAnswers(), now);
+        expect(all(settings, const KnownDays(checkedIn: {'2026-12-17'}), answers: answers).first.date, '2026-12-18');
+      });
+
+      test('said twice it keeps the first hour, and said again after it came back it gets another', () {
+        final once = later(const ReminderAnswers(), now);
+        expect(later(once, now.add(const Duration(minutes: 20))), once);
+        final again = later(once, DateTime.utc(2026, 12, 17, 21, 10));
+        expect(again.againAt('checkin', '2026-12-17'), DateTime.utc(2026, 12, 17, 22, 10));
+      });
+
+      test('not past the end of the day of the person, which may be after midnight', () {
+        // 23:10: an hour later is tomorrow for somebody whose day starts at midnight.
+        final late = DateTime.utc(2026, 12, 17, 22, 10);
+        expect(later(const ReminderAnswers(), late), const ReminderAnswers());
+        // With a day that starts at 4 it is still today, also at half past two in the night.
+        expect(later(const ReminderAnswers(), late, dayStartHour: 4).againAt('checkin', '2026-12-17'), DateTime.utc(2026, 12, 17, 23, 10));
+        final night = DateTime.utc(2026, 12, 18, 1, 30);
+        expect(later(const ReminderAnswers(), night, dayStartHour: 4).againAt('checkin', '2026-12-17'), DateTime.utc(2026, 12, 18, 2, 30));
+        expect(
+          later(const ReminderAnswers(), DateTime.utc(2026, 12, 18, 2, 0), dayStartHour: 4),
+          const ReminderAnswers(),
+          reason: '03:00 and an hour is 04:00',
+        );
+        // And a day that is over does not come back at all.
+        expect(later(const ReminderAnswers(), DateTime.utc(2026, 12, 18, 9)), const ReminderAnswers());
+      });
+
+      test('"not today" ends it for the day, whatever was said before, and tomorrow is as ever', () {
+        final answers = later(const ReminderAnswers(), now).quiet('checkin', '2026-12-17');
+        expect(answers.isQuiet('checkin', '2026-12-17'), isTrue);
+        expect(later(answers, now), answers, reason: 'no way back from it');
+        final found = all(settings, const KnownDays(), answers: answers);
+        expect(found.first.date, '2026-12-18');
+        expect(found.where((reminder) => reminder.shown), isEmpty, reason: 'what is on the screen goes');
+        expect(
+          all(
+            _off.copyWith(plan: '20:30'),
+            KnownDays(items: [_item('open', date: '2026-12-17')]),
+            answers: answers,
+          ).first.shown,
+          isTrue,
+          reason: 'another kind',
+        );
+      });
+
+      test('they are kept as they are, and the days that are over are forgotten', () {
+        final answers = later(const ReminderAnswers(), now).quiet('plan', '2026-12-16').quiet(habitRow('h'), '2026-12-17');
+        expect(ReminderAnswers.fromJson(answers.toJson()), answers);
+        final kept = answers.from('2026-12-17');
+        expect((kept.isQuiet('plan', '2026-12-16'), kept.isQuiet(habitRow('h'), '2026-12-17')), (false, true));
+        expect(kept.againAt('checkin', '2026-12-17'), isNotNull);
+      });
+    });
+
+    group('habits at their hour', () {
+      // Thursday, the 17th.
+      final known = KnownDays(
+        today: day('2026-12-17', [
+          habit('walk', time: '21:30'),
+          habit('read', time: '07:00', log: HabitLogStatus.done),
+          habit('water'),
+          habit(
+            'gym',
+            time: '18:00',
+            schedule: const HabitScheduleWeekdays(days: [1, 5]),
+            due: false,
+          ),
+          habit('run', time: '06:00', schedule: const HabitScheduleTimesPerWeek(times: 2), keptThisWeek: 2),
+        ]),
+      );
+      List<String> seen(List<Reminder> found) => [
+        for (final reminder in found) '${reminder.habit!.id} ${reminder.date} ${reminder.shown ? 'shown' : clockIn(zoneNamed('Europe/Warsaw'), reminder.at)}',
+      ];
+
+      test('only when the account asks for them', () {
+        expect(all(_off, known, habits: const HabitReminders(on: false, names: true)), isEmpty);
+      });
+
+      test('each habit with an hour, on the days it waits', () {
+        final found = all(_off, known);
+        expect(found.every((reminder) => reminder.kind == NoticeKind.habit && reminder.row == habitRow(reminder.habit!.id)), isTrue);
+        expect(seen(found.where((reminder) => reminder.habit!.id == 'walk').take(2).toList()), ['walk 2026-12-17 21:30', 'walk 2026-12-18 21:30']);
+        // Done today, it is back tomorrow. One without an hour has nothing to come at.
+        expect(seen(found.where((reminder) => reminder.habit!.id == 'read').take(1).toList()), ['read 2026-12-18 07:00']);
+        expect(found.where((reminder) => reminder.habit!.id == 'water'), isEmpty);
+        // Mondays and Fridays only; the hour of this Thursday is nobody's.
+        expect(seen(found.where((reminder) => reminder.habit!.id == 'gym').toList()), ['gym 2026-12-18 18:00', 'gym 2026-12-21 18:00']);
+        // Twice a week, and this week has had its two: the next one starts on Monday.
+        expect(seen(found.where((reminder) => reminder.habit!.id == 'run').take(1).toList()), ['run 2026-12-21 06:00']);
+      });
+
+      test('they are answered like the others, each on its own', () {
+        final answers = const ReminderAnswers().later(
+          habitRow('walk'),
+          '2026-12-17',
+          now: DateTime.utc(2026, 12, 17, 20, 45),
+          timeZone: 'Europe/Warsaw',
+          dayStartHour: 0,
+        );
+        final found = all(_off, known, answers: answers, at: DateTime.utc(2026, 12, 17, 20, 45));
+        expect(seen(found.where((reminder) => reminder.habit!.id == 'walk').take(2).toList()), ['walk 2026-12-17 22:45', 'walk 2026-12-18 21:30']);
+      });
     });
   });
 
@@ -136,11 +282,12 @@ void main() {
 
       expect(await keeper.switchOn(), isTrue);
       expect(keeper.here, isTrue);
-      final planned = phone.alarms.reminders.values;
-      expect(planned.where((ring) => ring.path == '/plan'), hasLength(1));
-      expect(planned.where((ring) => ring.path == '/?checkin=1').length, greaterThanOrEqualTo(6));
+      final planned = phone.alarms.reminders;
+      expect(planned.where((notice) => notice.path == '/plan'), hasLength(1));
+      expect(planned.where((notice) => notice.path == '/?checkin=1').length, greaterThanOrEqualTo(6));
+      expect(planned.every((notice) => notice.channel == NoticeChannel.reminders && !notice.exact && !notice.quiet), isTrue);
       // A locked screen is read by others too.
-      expect(planned.map((ring) => '${ring.title} ${ring.body}').join(), isNot(contains('lekarz')));
+      expect(planned.join(), isNot(contains('lekarz')));
 
       await keeper.switchOff();
       expect(phone.alarms.reminders, isEmpty);
@@ -155,16 +302,16 @@ void main() {
       final planner = phone.container.read(plannerProvider);
       await planner.setDone(planner.items.single, done: true);
       await keeper.plan();
-      expect(phone.alarms.reminders.values.where((ring) => ring.path == '/plan'), isEmpty);
+      expect(phone.alarms.reminders.where((notice) => notice.path == '/plan'), isEmpty);
 
       final before = phone.alarms.reminders.length;
-      final todays = dueReminders(
+      final todays = remindersAhead(
         _off.copyWith(checkin: '20:30'),
         const KnownDays(),
         now: DateTime.now(),
         timeZone: 'Europe/Warsaw',
         dayStartHour: 3,
-      ).where((reminder) => reminder.date == today).length;
+      ).where((reminder) => reminder.date == today && !reminder.shown).length;
       await phone.container
           .read(todayProvider)
           .saveCheckin(const CheckinInput(mood: 4, energy: null, stress: null, sleepHours: null, sleepQuality: null, tags: [], note: null));

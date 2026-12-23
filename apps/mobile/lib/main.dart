@@ -15,6 +15,7 @@ import 'app/providers.dart';
 import 'app/session.dart';
 import 'app/strap.dart';
 import 'domain/content.dart';
+import 'features/kitchen/kitchen_timers.dart';
 import 'features/nights/night_sync.dart';
 import 'features/reminders/reminder_keeper.dart';
 import 'i18n/texts.dart';
@@ -38,9 +39,10 @@ Future<void> main() async {
   );
 }
 
-/// Runs without a screen, when something was ticked off in the notification "now" and the app is
-/// closed (NowReceiver.kt). It has a few seconds: the change goes into the outbox first, then to
-/// the server, and what changed elsewhere is taken in on the way.
+/// Runs without a screen, when a button of a notification was tapped and the app is closed, and
+/// when the app was replaced by a newer one (NowReceiver.kt). It has a few seconds: the change goes
+/// into the outbox first, then to the server, and what changed elsewhere is taken in on the way.
+/// The notifications are planned anew.
 @pragma('vm:entry-point')
 Future<void> tickedOff() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,17 +54,24 @@ Future<void> tickedOff() async {
   Future<ProviderContainer>? starting;
   await alarms.startWithoutScreen(() async {
     ticks++;
-    starting ??= prepared(
-      http.Client(),
-      KeystoreSecrets(),
-      LocalDb('baseline-device.db'),
-      alarms: alarms,
-    ).then((overrides) => ProviderContainer(overrides: overrides));
+    starting ??=
+        prepared(
+          http.Client(),
+          KeystoreSecrets(),
+          LocalDb('baseline-device.db'),
+          alarms: alarms,
+          // Nothing is on the screen: Android shows the timers that count.
+        ).then(
+          (overrides) =>
+              ProviderContainer(overrides: [...overrides, timerBookProvider.overrideWith((ref) => TimerBook(ref.watch(alarmsProvider), away: true))]),
+        );
     try {
       final container = running = await starting!;
       if (container.read(userIdProvider) != null) await container.read(reminderKeeperProvider).refresh();
+      // The timers too are told to Android again: a version before this one asked another way.
+      if (container.read(userIdProvider) != null) await container.read(kitchenTimersProvider).restored;
       // The session may have ended meanwhile: nothing of the person stays in sight.
-      if (container.read(userIdProvider) == null) await alarms.keepNow(const []);
+      if (container.read(userIdProvider) == null) await alarms.forget();
     } finally {
       if (--ticks == 0) {
         starting = null;
