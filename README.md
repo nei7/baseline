@@ -23,6 +23,8 @@ Gotowe:
 
   Sprawdzone na atrapie API mówiącej jego formatem, przez prawdziwe SDK. Rozmowy z prawdziwym modelem jeszcze nie było: wymaga klucza.
 
+- **Inne asystenty (MCP):** Claude albo inny asystent AI, podłączony kluczem z Ustawień, czyta te części danych, na które jest zgoda, a po włączeniu także dodaje, odhacza i zmienia. Niczego nie usuwa, a każdą zmianę da się przywrócić. Opis niżej, w „Inne asystenty (MCP)”.
+
 - **Postępy (etap 7):** poziom i cztery obszary, wyzwania tygodnia dobrane do średniej z ostatnich tygodni, cele wagi i ciężaru z prognozą przy obecnym tempie (bez celów poniżej granicy niedowagi WHO), mapa roku, osiągnięcia za pojawianie się, także za powrót po przerwie. Przypomnienia push o planie, treningu i check-inie, tylko gdy jest o czym, bez danych w treści. Prawdziwego dostarczenia powiadomienia jeszcze nie sprawdzono: wymaga kluczy i HTTPS.
 
 - **Utwardzenie (etap 8):** hamulec na zgadywanie haseł (na konto i na adres), polityka bezpieczeństwa stron, która nie dopuszcza obcych skryptów, zmiana hasła, pobranie wszystkich swoich danych w jednym pliku i usunięcie konta razem z każdym wierszem.
@@ -438,6 +440,35 @@ Promocje z gazetek w tle serwer łączy z produktami. Najpierw po kodzie kreskow
 Kreator posiłków pyta model tylko po naciśnięciu „Ułóż nowe”. Do Anthropic idą nazwy wybranych produktów, liczba porcji, nazwy przepisów ułożonych wcześniej i lista 478 składników z polską nazwą, nic o osobie. Model odpowiada numerami z tej listy, więc nie wskaże składnika, którego aplikacja nie zna. Na Opus 5.5 to szacunkowo do 10 centów za jedno ułożenie (około 5 tysięcy tokenów listy i trzy przepisy), a Sonnet 5.6 ma cennik o połowę niższy. Model można ustawić osobno (`AI_MODEL_RECIPES`, domyślnie ten do rozmowy).
 
 Za zgodą „Promocje i lista zakupów” asystent czyta promocje ze sklepów osoby (z cenami, produktem i jego cechami z etykiety), jej listę zakupów i przepisy. Może zaproponować zakupy na listę i przepis do zapisania jako własny, a gotowanie dopisać do planu. Wartości porcji liczy aplikacja, a ceny na kartach pochodzą z promocji, nie z tekstu modelu. Przy istniejących zgodach ten przełącznik jest wyłączony, dopóki osoba go nie włączy.
+
+## Inne asystenty (MCP)
+
+Baseline ma wbudowany serwer MCP pod adresem `/api/mcp`. Podłączysz do niego Claude'a albo innego asystenta AI, który zna ten protokół, i poprosisz go na przykład o ułożenie dnia, dopisanie posiłku albo poprawienie planu treningowego. Serwer sam nie woła żadnego modelu, więc nie potrzebuje `ANTHROPIC_API_KEY` i nie rusza limitu asystenta z aplikacji.
+
+1. W Ustawieniach, w karcie „Inne asystenty”, wybierz „Podłącz asystenta”. Nazwij połączenie i zdecyduj, co asystent może czytać i czy może dodawać i zmieniać.
+2. Skopiuj klucz (`baseline_mcp_…`). Widać go tylko raz, a w bazie zostaje wyłącznie jego skrót.
+3. Podaj asystentowi adres serwera i klucz.
+
+Claude Code:
+
+```sh
+claude mcp add --transport http baseline https://twoj-serwer.example/api/mcp \
+  --header "Authorization: Bearer $BASELINE_MCP_KEY"
+```
+
+W claude.ai dodaj w ustawieniach własny konektor: wpisz adres serwera, a klucz w polu na klucz API. Serwer musi być wtedy dostępny z internetu po HTTPS. Klucza w konektorze nie da się tam potem zmienić, więc po wymianie klucza trzeba dodać konektor od nowa. Każdy inny asystent wysyła klucz w nagłówku `Authorization: Bearer <klucz>`.
+
+Każde połączenie ma własne przełączniki, niezależne od zgody na asystenta w aplikacji, bo dane idą do innego odbiorcy:
+
+- **Czytanie**, osobno dla każdej części: plan, nawyki, trening, jedzenie, promocje i lista zakupów, samopoczucie, dziennik, sen z urządzeń, kroki i tętno, pomiary ciała. Pięć ostatnich jest domyślnie wyłączonych.
+- **„Może dodawać i odhaczać”**, domyślnie wyłączone: zadania i wydarzenia, nawyk, posiłek, przepis, rzeczy na listę zakupów, własne ćwiczenie, plan treningowy i wpis w dzienniku. Odhacza nawyki i zadania. Check-in i pomiar zapisuje tylko, gdy danego dnia jeszcze ich nie ma. To samo wysłane drugi raz tego samego dnia nie dodaje się drugi raz.
+- **„Może zmieniać”**, domyślnie wyłączone: zadania i wydarzenia, plany treningowe, własne przepisy i własne ćwiczenia. Przed każdą zmianą serwer zapisuje poprzednią wersję.
+
+Asystent dodaje i zmienia tylko w częściach, które może czytać, i od razu, bez pytania w aplikacji. Niczego nie usuwa i nie wybiera, który plan treningowy jest aktywny. Lista „Co zrobił asystent” w Ustawieniach pokazuje, co połączenie dodało i zmieniło. „Przywróć” oddaje poprzednią wersję, ale tylko dla ostatniej zmiany danej rzeczy i tylko, dopóki nikt jej potem nie ruszył. Usunięcie połączenia usuwa tę listę, a to, co asystent dodał i zmienił, zostaje.
+
+Klucz połączenia otwiera wyłącznie `/api/mcp`: żadnej trasy pod `/api/v1`. Jedno połączenie może zadać 120 pytań na minutę. Tego, co asystent już przeczytał, aplikacja nie cofnie: jego dostawca przetwarza te dane według własnych zasad.
+
+Sprawdzone prawdziwym klientem MCP (`@modelcontextprotocol/client`) w testach i na lokalnym serwerze w Dockerze. Z Claude Code, z claude.ai i z aplikacją Claude na telefonie jeszcze tego nie uruchamiano.
 
 ## Zapomniane hasło
 
