@@ -7,7 +7,7 @@ import { type AimDayFacts, type AimWeekFacts, type LocalDate, addDays, clockMinu
 import { and, asc, eq, gte, isNull, lte, sql } from 'drizzle-orm'
 import type { Tx } from '../db/client'
 import { diaryEntries, nutritionTargets, stepDays, trackers, userProfiles } from '../db/schema'
-import { loadDayFacts } from '../habits/service'
+import { loadDayFacts } from '../habits/facts'
 import { countedNights, itsLeader, leaders, mainFirst } from '../nights/counted'
 
 export interface AimFacts {
@@ -38,7 +38,7 @@ async function stepsOf(tx: Tx, userId: string, from: LocalDate, to: LocalDate): 
 }
 
 /** What the food diary of each day with something in it adds up to. */
-async function eatenOn(tx: Tx, userId: string, from: LocalDate, to: LocalDate): Promise<Map<LocalDate, { kcal: number, proteinG: number }>> {
+export async function eatenOn(tx: Tx, userId: string, from: LocalDate, to: LocalDate): Promise<Map<LocalDate, { kcal: number, proteinG: number }>> {
   const rows = await tx
     .select({ date: diaryEntries.localDate, kcal: sql<number>`sum(${diaryEntries.kcal})::float`, proteinG: sql<number>`sum(${diaryEntries.proteinG})::float` })
     .from(diaryEntries)
@@ -48,7 +48,7 @@ async function eatenOn(tx: Tx, userId: string, from: LocalDate, to: LocalDate): 
 }
 
 /** The targets of the food diary in force on a day: the latest that began on or before it. */
-async function targetsUpTo(tx: Tx, userId: string, to: LocalDate): Promise<(date: LocalDate) => { kcal: number, proteinG: number } | null> {
+export async function targetsUpTo(tx: Tx, userId: string, to: LocalDate): Promise<(date: LocalDate) => { kcal: number, proteinG: number } | null> {
   const rows = await tx
     .select({ from: nutritionTargets.effectiveFrom, kcal: nutritionTargets.kcal, proteinG: nutritionTargets.proteinG })
     .from(nutritionTargets)

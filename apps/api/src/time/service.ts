@@ -33,7 +33,7 @@ import {
 import { and, asc, eq, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { userProfiles, workoutSets, workouts } from '../db/schema'
-import { loadDayFacts } from '../habits/service'
+import { loadDayFacts } from '../habits/facts'
 import { ApiError } from '../http/errors'
 import { countedNights } from '../nights/counted'
 import { listPlanner } from '../planner/service'
