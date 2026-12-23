@@ -13,11 +13,14 @@ import '../../app/theme.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
+import '../scores/scores_store.dart';
+import 'aims_card.dart';
 import 'goals_card.dart';
 import 'level_card.dart';
 import 'year_map.dart';
 
-/// The level, the challenges of the week, goals, the year and achievements. Needs a connection.
+/// The level, the challenges of the week, the aims of the person, goals, the year and achievements.
+/// Needs a connection.
 class ProgressPage extends ConsumerStatefulWidget {
   const ProgressPage({super.key});
 
@@ -35,6 +38,9 @@ class _ProgressPageState extends ConsumerState<ProgressPage> with Reloading {
     try {
       // What was just done on this phone counts too.
       await ref.read(outboxProvider).flush();
+      if (!mounted) return;
+      // The aims first: reading them is when the server settles their points, which the overview counts.
+      await ref.read(scoresProvider).loadAims();
       if (!mounted) return;
       _overview = await ref.read(apiProvider).getProgressOverview(date: ref.read(sessionProvider).today());
     } on Object catch (error) {
@@ -62,6 +68,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> with Reloading {
                 for (final challenge in overview.challenges) _ChallengeRow(challenge),
               ]),
             ),
+          AimsCard(onChanged: () => unawaited(load())),
           GoalsCard(overview.goals, onChanged: () => unawaited(load())),
           AppCard(child: Gaps(12, [Heading(t('progress.year.title')), YearMap(overview.days, today: ref.watch(sessionProvider).today())])),
           AppCard(child: Gaps(16, [Heading(t('progress.achievements.title')), for (final achievement in overview.achievements) _AchievementRow(achievement)])),

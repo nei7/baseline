@@ -22,6 +22,8 @@ import '../nights/sleep_page.dart';
 import '../nutrition/macro_meters.dart';
 import '../plan/plan_today_card.dart';
 import '../progress/level_card.dart';
+import '../scores/scores_store.dart';
+import '../scores/today_cards.dart';
 import '../training/training_page.dart';
 import 'checkin_card.dart';
 import 'sync_notice.dart';
@@ -44,8 +46,31 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
   final _habitRow = GlobalKey();
   bool _atHabit = false;
 
+  /// Whether the page itself is asking: it asks for the scores when the rest has answered.
+  bool _loading = false;
+
   @override
-  Future<void> load() => (ref.read(todayProvider).load(), ref.read(nightsProvider).load(), ref.read(signalsProvider).load()).wait;
+  void initState() {
+    super.initState();
+    // The day changed on the server outside a load of the page: a check-in or a habit went out, or a
+    // night came in. What the server makes of the day may have changed with it.
+    ref.listenManual(todayProvider.select((store) => store.answers), (_, _) {
+      if (!_loading) unawaited(ref.read(scoresProvider).loadToday());
+    });
+  }
+
+  /// The scores and the aims come last: they are worked out from the nights and the pulse this phone
+  /// has just sent.
+  @override
+  Future<void> load() async {
+    _loading = true;
+    try {
+      await (ref.read(todayProvider).load(), ref.read(nightsProvider).load(), ref.read(signalsProvider).load()).wait;
+    } finally {
+      _loading = false;
+    }
+    if (mounted) await ref.read(scoresProvider).loadToday();
+  }
 
   @override
   void didUpdateWidget(TodayPage old) {
@@ -119,6 +144,8 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
             onSave: store.saveCheckin,
             open: widget.checkin,
           ),
+          ScoresTodayCard(day.date),
+          const AimsTodayCard(),
           _HabitsCard(day, hard: hard, shown: widget.habit, shownKey: _habitRow),
           NightTodayCard(day.date),
           StepsTodayCard(day.date),

@@ -21,6 +21,10 @@ class TodayStore extends PersonalStore {
   Today? day;
   String? errorKey;
 
+  /// How many times the server has said the day. What it works out from the day, such as the aims
+  /// of the person, is asked for again when this grows.
+  int answers = 0;
+
   /// Whether [day] is worked out from the day before, with nothing from the server about it yet.
   bool _guessed = false;
 
@@ -64,6 +68,7 @@ class TodayStore extends PersonalStore {
       // The points of a guessed day are those of the day before: what came since is no news of today.
       final before = _guessed ? null : day?.progress.overall;
       day = fresh;
+      answers++;
       _guessed = false;
       _celebrate(before, fresh.progress.overall);
       await _keepDay(fresh);
