@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolveLog } from '../src/domain/habits'
-import { buttonLog, habitWaits, hasMinimal, intoDay, laterAt, noticeActions } from '../src/domain/notices'
+import { buttonLog, buttonsNow, habitWaits, hasMinimal, intoDay, laterAt, noticeActions } from '../src/domain/notices'
 
 type Item = Parameters<typeof buttonLog>[0]
 
@@ -72,6 +72,26 @@ describe('what a button writes', () => {
 
   it('has no smaller version of a habit that lost it', () => {
     expect(buttonLog(waiting({ ...minutes, minimalTarget: null }), 'minimal')).toBeNull()
+  })
+})
+
+describe('the buttons as the day stands', () => {
+  const whole = { ...minutes, minimalTarget: null }
+
+  it('are all there in the middle of a day nothing is written into', () => {
+    expect(buttonsNow('plan', { comesBack: true })).toEqual(['later', 'quiet'])
+    expect(buttonsNow('habit', { item: waiting(), comesBack: true })).toEqual(['done', 'minimal', 'later'])
+    expect(buttonsNow('habit', { item: waiting(whole), comesBack: true })).toEqual(['done', 'later', 'skip'])
+    expect(buttonsNow('week', { comesBack: true })).toEqual([])
+  })
+
+  it('leave out the one that would do nothing', () => {
+    // A day off would take the logged part away, so it is not offered.
+    expect(buttonsNow('habit', { item: waiting(whole, logged('partial', 5)), comesBack: true })).toEqual(['done', 'later'])
+    // In the last hour of the day nothing comes back.
+    expect(buttonsNow('checkin', { comesBack: false })).toEqual(['quiet'])
+    expect(buttonsNow('habit', { item: waiting(whole), comesBack: false })).toEqual(['done', 'skip'])
+    expect(buttonsNow('habit', { item: waiting(), comesBack: false })).toEqual(['done', 'minimal'])
   })
 })
 

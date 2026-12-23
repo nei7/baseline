@@ -77,6 +77,17 @@ export function buttonLog(
   return { status: 'done' }
 }
 
+/**
+ * The buttons of a notification as the day stands when it is shown: none that could write nothing
+ * (a day off after an amount logged in part), and no "in an hour" when `comesBack` says that hour
+ * is past the end of the person's day. `item` is the habit's day, for a notification about a habit.
+ */
+export function buttonsNow(kind: NoticeKind, { item = null, comesBack }: { item?: Parameters<typeof buttonLog>[0] | null, comesBack: boolean }): NoticeAction[] {
+  return noticeActions(kind, { minimal: item !== null && hasMinimal(item.habit) }).filter(
+    (action) => (action !== 'later' || comesBack) && (item === null || !isHabitAnswer(action) || buttonLog(item, action) !== null)
+  )
+}
+
 /** A reminder put off comes back after this long. */
 export const LATER_MINUTES = 60
 

@@ -2,7 +2,6 @@
 import {
   HABIT_NAMED_BODY,
   HABIT_TEXT,
-  type Habit,
   type HabitReminders,
   LATER_MINUTES,
   type LocalDate,
@@ -14,17 +13,17 @@ import {
   type ReminderSettings,
   type Reminders,
   TEST_TEXT,
+  type TodayHabit,
   WEEK_TEXT,
   buttonLog,
+  buttonsNow,
   dayPlan,
   habitWaits,
-  hasMinimal,
   isHabitAnswer,
   isOpenTask,
   laterAt,
   localDateAt,
-  minutesOf,
-  noticeActions
+  minutesOf
 } from '@baseline/shared'
 import { and, eq, exists, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
@@ -110,15 +109,17 @@ export async function sendTestMail(userId: string): Promise<number> {
 
 // ---- what a notification says -----------------------------------------------------------------
 
-const reminderNotice = (kind: ReminderKind, date: LocalDate): Notice => ({ text: REMINDER_TEXTS[kind], tag: kind, actions: noticeActions(kind), about: { kind, date } })
+/** `comesBack`: an hour from now is still the same day of the person, so "in an hour" can be offered. */
+const reminderNotice = (kind: ReminderKind, date: LocalDate, comesBack: boolean): Notice => ({ text: REMINDER_TEXTS[kind], tag: kind, actions: buttonsNow(kind, { comesBack }), about: { kind, date } })
 
 /** The name of the habit is in it only for a person who asked for names. The id in the address says nothing to anybody else. */
-function habitNotice(habit: Habit, date: LocalDate, names: boolean): Notice {
+function habitNotice(item: TodayHabit, date: LocalDate, names: boolean, comesBack: boolean): Notice {
+  const { habit } = item
   const url = `/?habit=${habit.id}`
   return {
     text: names ? { title: { pl: habit.name }, body: HABIT_NAMED_BODY, url } : { ...HABIT_TEXT, url },
     tag: `habit:${habit.id}`,
-    actions: noticeActions('habit', { minimal: hasMinimal(habit) }),
+    actions: buttonsNow('habit', { item, comesBack }),
     about: { kind: 'habit', date, habitId: habit.id }
   }
 }
@@ -144,9 +145,9 @@ async function isWorthIt(userId: string, kind: ReminderKind, date: LocalDate): P
 }
 
 /** The habit as it stands on a day, when it still waits there; null for one that is kept, off or gone. */
-async function waitingHabit(userId: string, habitId: string, date: LocalDate): Promise<Habit | null> {
+async function waitingHabit(userId: string, habitId: string, date: LocalDate): Promise<TodayHabit | null> {
   const item = (await getTodayHabits(userId, date)).find(({ habit }) => habit.id === habitId)
-  return item && habitWaits(item) ? item.habit : null
+  return item && habitWaits(item) ? item : null
 }
 
 const wasSent = async (userId: string, kind: string, date: LocalDate): Promise<boolean> =>
@@ -181,11 +182,12 @@ async function sendPutOff(now: Date): Promise<number> {
         .returning({ kind: remindersSent.kind })
       // Another server has it, the moment has passed, or the day it was of is over.
       if (!taken || now.getTime() - row.againAt!.getTime() >= WINDOW_MINUTES * 60_000 || localDateAt(now, timeZone, dayStartHour) !== date) continue
+      const comesBack = laterAt(clockAt(now, timeZone), dayStartHour) !== null
       if (kind.startsWith('habit:')) {
         const habit = await waitingHabit(userId, kind.slice('habit:'.length), date)
-        if (habit) sent += await notify(userId, habitNotice(habit, date, names ?? false))
+        if (habit) sent += await notify(userId, habitNotice(habit, date, names ?? false, comesBack))
       } else if ((REMINDERS as readonly string[]).includes(kind) && (await isWorthIt(userId, kind as ReminderKind, date))) {
-        sent += await notify(userId, reminderNotice(kind as ReminderKind, date))
+        sent += await notify(userId, reminderNotice(kind as ReminderKind, date, comesBack))
       }
     } catch (error) {
       console.error(`[reminders] ${kind.split(':')[0]} put off failed`, error)
@@ -219,6 +221,7 @@ export async function sendDueReminders(now: Date = new Date()): Promise<number> 
     const { userId } = settings
     const clock = clockAt(now, timeZone)
     const date = localDateAt(now, timeZone, dayStartHour)
+    const comesBack = laterAt(clock, dayStartHour) !== null
     const isDue = (time: string): boolean => {
       const late = minutesOf(clock) - minutesOf(time)
       return late >= 0 && late < WINDOW_MINUTES
@@ -229,7 +232,7 @@ export async function sendDueReminders(now: Date = new Date()): Promise<number> 
       try {
         // Looked into before it is claimed: a plan filled in a few minutes after the hour is still reminded of.
         if ((await wasSent(userId, kind, date)) || !(await isWorthIt(userId, kind, date)) || !(await claim(userId, kind, date))) continue
-        const [devices, mailed] = await Promise.all([notify(userId, reminderNotice(kind, date)), settings.mail ? mail(email, kind) : false])
+        const [devices, mailed] = await Promise.all([notify(userId, reminderNotice(kind, date, comesBack)), settings.mail ? mail(email, kind) : false])
         sent += devices + (mailed ? 1 : 0)
       } catch (error) {
         // One person's trouble must not keep the others from theirs.
@@ -245,7 +248,7 @@ export async function sendDueReminders(now: Date = new Date()): Promise<number> 
       for (const { id, time } of timed) {
         if (!isDue(time!) || (await wasSent(userId, habitRow(id), date))) continue
         const habit = await waitingHabit(userId, id, date)
-        if (habit && (await claim(userId, habitRow(id), date))) sent += await notify(userId, habitNotice(habit, date, settings.names))
+        if (habit && (await claim(userId, habitRow(id), date))) sent += await notify(userId, habitNotice(habit, date, settings.names, comesBack))
       }
     } catch (error) {
       console.error('[reminders] habits failed', error)

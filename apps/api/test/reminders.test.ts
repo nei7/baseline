@@ -295,6 +295,19 @@ describe('reminders of habits', () => {
     expect(await logOf(whole)).toEqual({ status: 'done', value: null })
   })
 
+  it('offer no button that would do nothing: no day off after a part of the amount, no "in an hour" at the end of the day', async () => {
+    const { person, mine } = await personWith({ checkin: '02:30' })
+    await habitsOn(person)
+    const walk = await habitWith(person, { kind: 'duration', unit: 'min', target: 20, minimalTarget: null })
+    await as(person).put(`/api/v1/habits/${walk}/logs/${DAY}`, { value: 5 })
+    await sendDueReminders(MORNING)
+    expect(mine().map(({ actions }) => actions.map(({ action }) => action))).toEqual([['done', 'later']])
+    // Half past two at night in Warsaw, of somebody whose day starts at three: an hour later is tomorrow.
+    const late = await habitWith(person, { time: '02:30' })
+    await sendDueReminders(new Date('2026-06-11T00:31:00Z'))
+    expect(mine().slice(1).map(({ tag, actions }) => [tag, actions.map(({ action }) => action)])).toEqual([['checkin', ['quiet']], [`habit:${late}`, ['done', 'skip']]])
+  })
+
   it('come back when put off, unless the habit is kept by then, and never by e-mail', async () => {
     const letters: Letter[] = []
     replaceMailer(async (letter) => void letters.push(letter))
