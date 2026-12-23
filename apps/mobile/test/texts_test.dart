@@ -10,6 +10,34 @@ import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _file(String name) => jsonDecode(File('assets/i18n/$name').readAsStringSync()) as Map<String, dynamic>;
 
+/// The keys a file has more than once in one place. Read as JSON, the later one would silently win.
+List<String> _twice(String json) {
+  final found = <String>[];
+  // The keys seen so far in each object that is open, and the way to it.
+  final open = <Set<String>>[];
+  final path = <String>[];
+  String? last;
+  for (var at = 0; at < json.length; at++) {
+    switch (json[at]) {
+      case '"':
+        final from = at + 1;
+        for (at++; json[at] != '"'; at++) {
+          if (json[at] == r'\') at++;
+        }
+        last = json.substring(from, at);
+      case ':':
+        if (!open.last.add(last!)) found.add([...path, last].join('.'));
+      case '{':
+        if (open.isNotEmpty) path.add(last!);
+        open.add({});
+      case '}':
+        open.removeLast();
+        if (path.isNotEmpty) path.removeLast();
+    }
+  }
+  return found;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final web = Texts([_file('pl.json')]);
@@ -39,6 +67,12 @@ void main() {
     final beginnings = {for (final match in RegExp(r"'([a-zA-Z0-9_.]+\.)\$").allMatches(code)) match[1]!};
     // A text that replaces one of the web app is reached the way that one is.
     expect(phone.keys.where((key) => !web.has(key) && !code.contains("'$key'") && !beginnings.any(key.startsWith)), isEmpty);
+  });
+
+  test('no word is in the file of the phone twice: neither a key, nor what the web app already says under it', () {
+    expect(_twice('{"a": {"b": "x: {y}", "c": {"b": ""}, "b": ""}, "d": "", "a": {}}'), ['a.b', 'a'], reason: 'the reader itself');
+    expect(_twice(File('assets/i18n/pl.mobile.json').readAsStringSync()), isEmpty);
+    expect(phone.keys.where((key) => web.has(key) && web.text(key, const {}, null) == phone.text(key, const {}, null)), isEmpty);
   });
 
   test('the window that tells Android why health data is read finds its texts', () {
