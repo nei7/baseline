@@ -2203,6 +2203,123 @@
     "saved": "Noce wczytane",
     "tracker": "WHOOP (z pliku)"
   },
+  "connections": {
+    "title": "Inne asystenty",
+    "lead": "Podłącz Claude'a albo innego asystenta AI, który zna protokół MCP. Przeczyta tylko to, na co pozwolisz.",
+    "empty": "Nie ma jeszcze żadnego połączenia.",
+    "used": "ostatnio {when}",
+    "never": "jeszcze nieużywane",
+    "does": {
+      "read": "Tylko czyta",
+      "write": "Czyta, dodaje i odhacza",
+      "edit": "Czyta i zmienia",
+      "both": "Czyta, dodaje, odhacza i zmienia"
+    },
+    "data": {
+      "sleep": {
+        "name": "Sen z urządzeń",
+        "what": "Noce z opaski albo zegarka: godziny i fazy snu, tętno i HRV w nocy."
+      },
+      "signals": {
+        "name": "Kroki i tętno",
+        "what": "Kroki i tętno z urządzeń, dzień po dniu i godzina po godzinie."
+      },
+      "body": {
+        "name": "Pomiary ciała",
+        "what": "Waga i obwody, wpis po wpisie."
+      }
+    },
+    "form": {
+      "name": "Nazwa",
+      "placeholder": "np. Claude na komputerze",
+      "where": "To, na co pozwolisz, przeczyta asystent, którego podłączysz tym kluczem. Jego dostawca przetwarza te dane według własnych zasad.",
+      "kept": "Tego, co asystent już przeczytał, aplikacja nie cofnie. Połączenie możesz w każdej chwili zmienić albo usunąć.",
+      "read": "Co może czytać",
+      "do": "Co może robić",
+      "write": {
+        "name": "Może dodawać i odhaczać",
+        "what": "Dodaje zadania, nawyki, posiłki, przepisy, ćwiczenia, plany treningowe i rzeczy na listę zakupów. Odhacza nawyki i zadania. Zapisuje check-in i pomiar, jeśli danego dnia jeszcze ich nie ma, i dopisuje wpis w dzienniku."
+      },
+      "edit": {
+        "name": "Może zmieniać",
+        "what": "Zmienia zadania i wydarzenia, plany treningowe, Twoje przepisy i Twoje ćwiczenia. Poprzednia wersja zostaje i możesz ją przywrócić."
+      },
+      "limits": "Asystent dodaje i zmienia tylko w częściach, które może czytać, i od razu, bez pytania w aplikacji. Niczego nie usuwa. Bez tych dwóch przełączników tylko czyta."
+    },
+    "add": {
+      "open": "Podłącz asystenta",
+      "title": "Podłącz asystenta",
+      "lead": "Nazwij połączenie i wybierz, co asystent może czytać i robić. Potem dostaniesz klucz.",
+      "submit": "Utwórz połączenie"
+    },
+    "settings": {
+      "open": "Zmień ustawienia: {name}",
+      "title": "Ustawienia: {name}",
+      "lead": "Zmiana działa od następnego pytania asystenta.",
+      "done": "Zapisano"
+    },
+    "key": {
+      "title": "Klucz: {name}",
+      "lead": "Widać go tylko teraz. Skopiuj go do asystenta. Kto ma ten klucz, czyta Twoje dane.",
+      "key": "Klucz",
+      "copy": "Kopiuj klucz",
+      "address": "Adres serwera MCP",
+      "reach": "Asystent musi móc połączyć się z tym adresem. Asystent w chmurze, taki jak claude.ai, łączy się z internetu.",
+      "code": "Claude Code: wklej w terminalu",
+      "copyCommand": "Kopiuj polecenie",
+      "web": "claude.ai",
+      "webHow": "W ustawieniach dodaj własny konektor: wpisz adres serwera, a klucz w polu na klucz API.",
+      "webKey": "Klucza w konektorze nie da się tam potem zmienić. Po wymianie klucza dodaj konektor od nowa."
+    },
+    "renew": {
+      "open": "Wymień klucz: {name}",
+      "title": "Nowy klucz: {name}",
+      "lead": "Stary klucz przestanie działać od razu. Nowy trzeba wpisać u asystenta.",
+      "submit": "Wymień klucz"
+    },
+    "remove": {
+      "open": "Usuń połączenie: {name}",
+      "title": "Usunąć połączenie: {name}?",
+      "lead": "Klucz przestanie działać, a lista tego, co zrobił ten asystent, zniknie. To, co dodał i zmienił, zostaje w aplikacji.",
+      "submit": "Usuń połączenie",
+      "done": "Usunięto połączenie"
+    },
+    "changes": {
+      "open": "Co zrobił asystent: {name}",
+      "title": "Co zrobił asystent: {name}",
+      "lead": "Ostatnie rzeczy, które ten asystent dodał albo zmienił.",
+      "empty": "Ten asystent jeszcze nic nie dodał ani nie zmienił.",
+      "restore": "Przywróć",
+      "restoreLabel": "Przywróć poprzednią wersję: {name}",
+      "restored": "Przywrócono poprzednią wersję",
+      "restoredAt": "Przywrócono {when}",
+      "changedLater": "Zmieniono później, więc nie da się już przywrócić.",
+      "late": "Tę rzecz zmieniono później. Nie da się jej już przywrócić.",
+      "note": "Przywrócić można ostatnią zmianę rzeczy, dopóki nikt jej potem nie ruszył. To, co asystent dodał, usuniesz tam, gdzie to jest."
+    },
+    "kinds": {
+      "add": "Dodano",
+      "edit": "Zmieniono"
+    },
+    "did": {
+      "add_plan_items": "Dodano do planu",
+      "complete_task": "Odhaczono zadanie",
+      "add_habit": "Dodano nawyk",
+      "tick_habit": "Odhaczono nawyk",
+      "add_meal": "Dodano posiłek",
+      "add_recipe": "Dodano przepis",
+      "add_shopping_items": "Dodano do listy zakupów",
+      "add_exercise": "Dodano ćwiczenie",
+      "add_training_plan": "Dodano plan treningowy",
+      "save_checkin": "Zapisano check-in",
+      "add_measurement": "Zapisano pomiar",
+      "add_journal_entry": "Dodano wpis w dzienniku",
+      "edit_plan_item": "Zmieniono w planie",
+      "edit_training_plan": "Zmieniono plan treningowy",
+      "edit_recipe": "Zmieniono przepis",
+      "edit_exercise": "Zmieniono ćwiczenie"
+    }
+  },
   "moment": {
     "today": "dziś o {time}",
     "yesterday": "wczoraj o {time}",
