@@ -19,13 +19,13 @@ Gotowe:
 
 - **Plan (etap 5):** zadania i wydarzenia z dniem, godziną, ważnością i potrzebną energią, skrzynka na zadania bez dnia, powtarzanie (kolejna runda powstaje po odhaczeniu, spóźnione nie mnożą się w kolejce), kalendarz miesiąca pokazujący plan razem z treningami, oceny aktywności przed i po, a w gorszy dzień ekran „Dziś” zostawia tylko lekkie zadania. Działa bez połączenia.
 
-- **Asystent AI (etap 6):** rozmowa, w której model sam zagląda do danych (tylko tych, na które jest zgoda, osobno dla każdej części), proponuje zadania, wydarzenia, nawyki, plany treningowe, ćwiczenia, przepisy, wpisy posiłków i zakupy jako karty do zatwierdzenia (także na podstawie promocji), oraz podsumowania dnia i tygodnia z liczbami policzonymi przez aplikację. Numery pomocy pojawiają się od razu po słowach o śmierci lub samookaleczeniu, bez czekania na model. Miesięczny limit kosztu na osobę.
+- **Asystent AI (etap 6):** rozmowa, w której model sam zagląda do danych (tylko tych, na które jest zgoda, osobno dla każdej części), proponuje zadania, wydarzenia, nawyki, plany treningowe, ćwiczenia, przepisy, wpisy posiłków i zakupy jako karty do zatwierdzenia (także na podstawie promocji), oraz podsumowania dnia i tygodnia z liczbami policzonymi przez aplikację. Tydzień ma też pełny przegląd: obszar po obszarze, dzień po dniu, obok tygodnia wcześniej, pisany na przycisk albo sam w poniedziałek, jeśli osoba to włączy. Numery pomocy pojawiają się od razu po słowach o śmierci lub samookaleczeniu, bez czekania na model. Miesięczny limit kosztu na osobę.
 
   Sprawdzone na atrapie API mówiącej jego formatem, przez prawdziwe SDK. Rozmowy z prawdziwym modelem jeszcze nie było: wymaga klucza.
 
 - **Inne asystenty (MCP):** Claude albo inny asystent AI, podłączony kluczem z Ustawień, czyta te części danych, na które jest zgoda, a po włączeniu także dodaje, odhacza i zmienia. Niczego nie usuwa, a każdą zmianę da się przywrócić. Opis niżej, w „Inne asystenty (MCP)”.
 
-- **Postępy (etap 7):** poziom i cztery obszary, wyzwania tygodnia dobrane do średniej z ostatnich tygodni, cele wagi i ciężaru z prognozą przy obecnym tempie (bez celów poniżej granicy niedowagi WHO), mapa roku, osiągnięcia za pojawianie się, także za powrót po przerwie. Przypomnienia push o planie, treningu i check-inie, tylko gdy jest o czym, bez danych w treści. Prawdziwego dostarczenia powiadomienia jeszcze nie sprawdzono: wymaga kluczy i HTTPS.
+- **Postępy (etap 7):** poziom i cztery obszary, wyzwania tygodnia dobrane do średniej z ostatnich tygodni, cele wagi i ciężaru z prognozą przy obecnym tempie (bez celów poniżej granicy niedowagi WHO), mapa roku, osiągnięcia za pojawianie się, także za powrót po przerwie. Przypomnienia push o planie, treningu i check-inie, a po włączeniu także o nawykach o ich godzinie, tylko gdy jest o czym, bez danych w treści. Pod powiadomieniem są przyciski: nawyk odhacza się bez otwierania aplikacji, a przypomnienie można odłożyć o godzinę albo wyciszyć na dziś. Prawdziwego dostarczenia powiadomienia jeszcze nie sprawdzono: wymaga kluczy i HTTPS.
 
 - **Utwardzenie (etap 8):** hamulec na zgadywanie haseł (na konto i na adres), polityka bezpieczeństwa stron, która nie dopuszcza obcych skryptów, zmiana hasła, pobranie wszystkich swoich danych w jednym pliku i usunięcie konta razem z każdym wierszem.
 
@@ -59,7 +59,7 @@ Gotowe:
 
 - **Koszt zakupów (tylko w przeglądarce):** lista zakupów liczy, ile kosztuje w każdej sieci, do której osoba chodzi, i podpowiada najtańszy podział między nie. Listę można ułożyć według działów albo sklepów, a sieci wyłączyć z porównania. Cena pozycji to najtańsza ważna promocja tej sieci, a bez niej najnowsza cena z cennika: wpisana przez osobę („Ile kosztowało?” przy pozycji w koszyku albo „Wpisz cenę” przy produkcie), cena ze strony Lidla albo Dino, cena Biedronki z Glovo, cena sprzed promocji z gazetki albo cena z kopii Open Prices. Przy każdej widać, skąd jest i z którego dnia, a sumy mówią „ok.” i ile pozycji ma cenę. Opakowanie liczy się w całości, towar na wagę (rozpoznany po „luz” albo „na wagę”) proporcjonalnie. Przepis pokazuje koszt składników i porcji, a formularz przepisu promocje przy składnikach. Filtr „Z promocji” działa też dla własnych przepisów.
 
-- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
+- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push, i mają przyciski: nawyk, nastrój dnia albo minutnik da się załatwić bez otwierania aplikacji. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
@@ -71,7 +71,7 @@ Na później:
 - **Jedzenie:** skaner kodów w przeglądarce, zapisane zestawy posiłków, ocena jakości diety.
 - **Postępy:** zdjęcia sylwetki.
 - **Plan:** podzadania, widok tygodnia z przeciąganiem bloków, nawyki w kalendarzu.
-- **Asystent:** podsumowania tworzone o stałej porze, wpis posiłku ze zdjęcia, wgląd w noce z opaski.
+- **Asystent:** podsumowanie dnia o stałej porze, wpis posiłku ze zdjęcia, szczegóły nocy z opaski (fazy, tętno) w rozmowie.
 
 ## Budowa
 
@@ -220,11 +220,21 @@ Godziny przypomnień są wspólne z przeglądarką, ale włącza się je osobno 
 - Zmiany zrobione w przeglądarce telefon uwzględni dopiero po otwarciu aplikacji.
 - Po tygodniu bez otwierania aplikacji przypomnienia milkną.
 
-Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza.
+Pod przypomnieniem są przyciski, a każdy działa bez otwierania aplikacji i bez zasięgu: zmiana czeka wtedy w kolejce, jak każda inna.
+
+- Plan, trening i check-in: „Za godzinę” i „Nie dziś”. Odłożone przypomnienie wraca raz, po godzinie, jeśli dalej jest o czym przypominać i dzień jeszcze trwa. Oba zostają na telefonie.
+- Check-in po rozwinięciu pokazuje skalę nastroju od 1 do 5. Dotknięcie zapisuje check-in z samym nastrojem i tylko wtedy, gdy tego dnia jeszcze go nie ma.
+- Nawyk o swojej godzinie (przełącznik wspólny z przeglądarką, domyślnie wyłączony): „Zrobione”, „Wersja mini”, gdy nawyk ją ma, „Za godzinę” albo „Pomiń dziś”. Nazwę nawyku widać dopiero po włączeniu „Pokazuj nazwy nawyków”. Na zablokowanym ekranie Android pokazuje wtedy wersję bez nazwy, jeśli w telefonie włączono ukrywanie poufnych treści.
+
+Powiadomienie może mieć kilka godzin, więc jego przycisk zapisuje nawyk tylko, dopóki ten czeka: nie nadpisze ilości wpisanej później w aplikacji ani dnia już zaliczonego czy pominiętego.
+
+Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza. Gdy aplikacja schodzi z ekranu, minutnik pokazuje ciche odliczanie z przyciskami: przerwa „+30 s” i „Pomiń”, minutnik kuchenny „+1 min” i „Wyłącz”, także gdy już dzwoni.
+
+Powiadomienia pokazuje sam Android o zaplanowanej chwili, kodem aplikacji, bez wtyczki. Po aktualizacji z wersji 0.3.0 aplikacja kasuje przypomnienia zaplanowane przez dawną wtyczkę i planuje je od nowa. Na emulatorze sprawdziliśmy odhaczenie nawyku, odłożenie planu, nastrój ze skali i wyłączenie minutnika. Na prawdziwym telefonie jeszcze nie: dźwięku i wibracji, wersji na zablokowany ekran, aktualizacji z 0.3.0 ani dotknięcia przy zamkniętej aplikacji.
 
 ### Powiadomienie „Teraz”
 
-Włącza się je w Ustawieniach, domyślnie jest wyłączone. Pokazuje zadanie, wydarzenie albo nawyk, którego godzina już przyszła, następną rzecz z godziną i listę tego, co zostało na dziś. Godzinę nawyku ustawia się w jego formularzu („Przypomnij o”). Trening stoi o godzinie przypomnienia o treningu. „Zrobione” działa bez otwierania aplikacji i bez zasięgu: zmiana czeka wtedy w kolejce, jak każda inna.
+Włącza się je w Ustawieniach, domyślnie jest wyłączone. Pokazuje zadanie, wydarzenie albo nawyk, którego godzina już przyszła, następną rzecz z godziną i listę tego, co zostało na dziś. Godzinę nawyku ustawia się w jego formularzu („Przypomnij o”). Trening stoi o godzinie przypomnienia o treningu. Przyciski działają bez otwierania aplikacji i bez zasięgu, a zmiana czeka wtedy w kolejce, jak każda inna: przy zadaniu „Zrobione”, przy nawyku „Zrobione”, „Wersja mini”, gdy nawyk ją ma, i „Pomiń dziś”.
 
 Powiadomienie nie wydaje dźwięku. W odróżnieniu od przypomnień zawiera nazwy zadań i nawyków. Na zablokowanym ekranie Android je ukrywa, jeśli w telefonie włączono ukrywanie poufnych treści.
 
@@ -427,6 +437,12 @@ Wszystkie wywołania używają domyślnie Claude Sonnet 5.6 (`claude-sonnet-5-6`
 
 Z tego samego klucza i limitu korzystają czytanie gazetek i kreator posiłków, także u osób, które nie włączyły asystenta.
 
+Przegląd tygodnia (`/assistant/week`) pokazuje nawyki dzień po dniu, plan, trening, jedzenie, sen, kroki i nastrój, każdy obszar obok tygodnia wcześniej. Liczby liczy aplikacja, a model pisze do nich słowa: jedno wywołanie, z danych, na które jest zgoda. Sen i kroki z urządzeń mają osobny przełącznik zgody, wyłączony także przy istniejących zgodach. Sen stoi obok zwykłego zakresu tej osoby z tego samego urządzenia, bez oceny. Gdy dziennik albo notatka tygodnia mówi o śmierci lub samookaleczeniu, strona pokazuje numery pomocy, bez udziału modelu.
+
+Przegląd pisze się na przycisk albo sam. Po włączeniu w ustawieniach asystenta (domyślnie wyłączone) serwer pisze go w poniedziałek od wybranej godziny na zegarze osoby, a we wtorek nadrabia poniedziałek, w którym nie działał. Mieści się w tej samej zgodzie i limicie co pytania, a potem wysyła powiadomienie bez danych. Bez zgody, po wyczerpaniu limitu albo gdy nie ma o czym pisać, nic się nie dzieje. Po błędzie modelu próbuje jeszcze dwa razy, co godzinę. Tygodnia, o który osoba poprosiła sama po jego końcu, nie pisze drugi raz. Kosztu prawdziwego przeglądu jeszcze nie zmierzyliśmy: z rozmiaru danych wynika kilka centów na Sonnet 5.6.
+
+Aplikacja na Androida ma tę samą stronę i te same przełączniki. Przeglądu nie trzyma na telefonie, więc strona potrzebuje połączenia. Telefon nie ma usługi push i o gotowym przeglądzie dowiaduje się sam: w poniedziałek 5, 65 i 125 minut po wybranej godzinie Android budzi aplikację bez ekranu, a ta pyta serwer, czy przegląd jest. Jeśli jest, pokazuje powiadomienie bez danych, raz, i tylko gdy na telefonie włączone są przypomnienia. Android może taki alarm opóźnić. Gdy serwer napisze przegląd później, telefon powie o nim przy otwarciu aplikacji w poniedziałek albo wtorek. Budzenia przy zamkniętej aplikacji nie sprawdziliśmy jeszcze na prawdziwym telefonie.
+
 Przy czytaniu gazetki do Anthropic idą tylko wybrane strony i dzisiejsza data. 20 grudnia 2026 na Opus 5.5 strona kosztowała średnio 3,2 centa (121 stron za 3,83 USD), więc 20 stron to około 0,65 USD. Na stronach Dino 296 z 325 cen zgadzało się co do grosza z danymi sieci, a większość błędów dotyczyła ceny przy zakupie kilku sztuk, co instrukcja dla modelu teraz opisuje. Od 23 grudnia 2026 domyślnym modelem jest Sonnet 5.6, w cenniku o połowę tańszy od Opus 5.5. Jak dokładnie czyta ceny, nie zmierzyliśmy: liczby wyżej są z Opus 5.5. Model do gazetek można zmienić osobno (`AI_MODEL_LEAFLET`, domyślnie ten sam co do rozmowy), więc Opus 5.5 wraca po wpisaniu `AI_MODEL_LEAFLET=claude-opus-5-5`.
 
 Gazetki wczytywane w tle to dużo więcej stron: 20 grudnia 2026 jedna gazetka Biedronki miała ich 92, Dino 108, a Lidla 99. Strony bez jedzenia pomijamy, zanim trafią do modelu: w Lidlu po opisach, które podaje sieć (narzędzia, piwo, pranie, pieluchy, zwierzęta, ręczniki papierowe i same zapowiedzi cen; 21 grudnia 2026 zostało 80 ze 100 stron gazetki na tydzień), a w Biedronce po nazwach plików (kosmetyki, rzeczy do domu, godziny otwarcia, bony). Z Lidla czytamy każdą gazetkę poza katalogami ubrań, narzędzi, zabawek i alkoholu, także „Rewolucję cenową” z cenami na co dzień (37 stron, z czego 30 z jedzeniem). Gazetka Biedronki ma tytuł ze swojej strony, np. „Festiwal wędlin”. Na Opus 5.5 to około 3 USD za gazetkę (Sonnet 5.6 ma cennik o połowę niższy), dlatego:
@@ -477,6 +493,12 @@ Aplikacja nie wysyła maili z linkiem do zmiany hasła, więc nowe hasło ustawi
 ## Powiadomienia
 
 Bez kluczy przypomnienia są wyłączone. `pnpm push:keys` drukuje parę kluczy do wklejenia w `.env` (`PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`). Zmiana kluczy oznacza, że każde urządzenie musi zgodzić się ponownie. Powiadomienia wymagają HTTPS (poza localhost), a na iPhonie aplikacji dodanej do ekranu głównego.
+
+Pod powiadomieniem są przyciski. Przypomnienie o planie, treningu i check-inie ma „Za godzinę” i „Nie dziś”: odłożone wraca raz, po godzinie, jeśli dalej jest o czym przypominać i dzień osoby jeszcze trwa. Przypomnienie o nawyku ma „Zrobione” i drugi przycisk: „Wersja mini”, gdy nawyk ją ma, albo „Za godzinę”. Chrome i Edge pokazują dwa przyciski. W Firefoksie i na iPhonie przycisków nie ma, a dotknięcie otwiera właściwe miejsce w aplikacji: formularz check-inu albo ten nawyk na „Dziś”. Tak samo kończy się przycisk naciśnięty bez zasięgu albo po wylogowaniu.
+
+Powiadomienie może mieć kilka godzin, więc jego przycisk zapisuje nawyk tylko, dopóki ten czeka: nie nadpisze ilości wpisanej później w aplikacji ani dnia już zaliczonego czy pominiętego.
+
+Przypomnienia o nawykach o ich godzinie włącza się osobno w Ustawieniach (domyślnie wyłączone). Przychodzą tylko jako powiadomienia, nigdy mailem. Nazwa nawyku jest w powiadomieniu dopiero po włączeniu „Pokazuj nazwy nawyków”: widać ją wtedy także na zablokowanym ekranie, o czym ekran ostrzega. Bez tego powiadomienie mówi tylko, że pora na nawyk.
 
 Te same przypomnienia mogą przychodzić na maila, na adres konta. Serwer wysyła je ze skrzynki wpisanej w `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, wzór w `.env.example`), a każda osoba włącza je sobie w Ustawieniach. Dla Gmaila `SMTP_PASSWORD` to [hasło do aplikacji](https://myaccount.google.com/apppasswords). Bez skrzynki tej opcji nie widać. Część serwerowni, na przykład Hetzner, blokuje port 465, więc domyślny jest 587.
 
