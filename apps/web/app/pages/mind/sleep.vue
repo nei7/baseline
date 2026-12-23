@@ -1,18 +1,40 @@
 <script setup lang="ts">
-import { CHINOY_2021, LEOTA_2026, MILLER_2022, NUNAN_2010, OHAYON_2017, OWN_NIGHT_SOURCES, SLETTEN_2023, USUAL_MIN_NIGHTS, addDays, awakenings, countedHere, diffDays, latelyAndBefore, missingMinOf, nightLines, sleepHoursOf } from '@baseline/shared'
+import {
+  CHINOY_2021,
+  LEOTA_2026,
+  MILLER_2022,
+  NUNAN_2010,
+  OHAYON_2017,
+  OWN_NIGHT_SOURCES,
+  REGULAR_MIN_NIGHTS,
+  SLEEP_SCORE_SOURCES,
+  SLETTEN_2023,
+  USUAL_MIN_NIGHTS,
+  addDays,
+  asleepShareOf,
+  awakenings,
+  countedHere,
+  diffDays,
+  latelyAndBefore,
+  missingMinOf,
+  nightLines,
+  sleepHoursOf
+} from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 import type { NightBar } from '~/components/NightBars.vue'
 
 /**
  * Nights measured by a strap or a watch: one night at a time, minute by minute where the tracker
- * says so, next to what is usual for the same person, and the nights before it as charts. No score
- * and no verdict: the devices are not that exact, and the page says how exact they are.
+ * says so, next to what is usual for the same person, and the nights before it as charts. The night
+ * has a score, the app's own: the page shows what it is made of and says what it stands on, and how
+ * exact the devices are.
  */
 const { t, d } = useI18n()
 const toast = useToast()
 const session = useSessionStore()
 const today = useTodayStore()
 const store = useNightsStore()
+const scores = useScoresStore()
 const momentText = useMomentText()
 
 useHead({ title: () => `${t('nights.title')} · ${t('app.name')}` })
@@ -23,7 +45,7 @@ const timeZone = computed(() => session.me?.profile?.timeZone ?? Intl.DateTimeFo
 onMounted(() => void openWide())
 useEventListener(document, 'visibilitychange', () => {
   // The pulse of a night may come later than the night itself, so it is asked for again as well.
-  if (document.visibilityState === 'visible') void store.load(period.value).then(loadDetail)
+  if (document.visibilityState === 'visible') void store.load(period.value).then(() => Promise.all([loadDetail(), loadScore()]))
 })
 
 /** Whether some tracker has more nights than are shown. */
@@ -133,6 +155,37 @@ const gap = computed(() => missingMinOf(detail.value?.stages ?? ''))
 const ownTimeline = computed(() => night.value !== null && countedHere(night.value.tracker) && (detail.value?.stages ?? null) !== null)
 
 const dayLabel = (date: string) => d(new Date(`${date}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', year: yearSaid(date, today.currentDate()), timeZone: 'UTC' })
+
+// ---- the score of the night ---------------------------------------------------------------------
+
+/** The scores of the thirty days that end on the night, for the ring and for the bars under it. */
+async function loadScore() {
+  const date = night.value?.date
+  if (date) await scores.loadUpTo(date)
+}
+watch(() => night.value?.date, () => void loadScore(), { immediate: true })
+
+/** The score the server worked out for the day, when it is of this very night and not of another tracker's. */
+const score = computed(() => {
+  const shown = night.value
+  const found = shown && scores.dayOf(shown.date)?.sleep
+  return shown && found && found.tracker === shown.tracker ? found : null
+})
+const scoreParts = computed(() => {
+  const [shown, found] = [night.value, score.value]
+  if (!shown || !found) return []
+  return [
+    { key: 'hours', name: t('scores.sleep.parts.hours'), value: found.hours, note: t('scores.sleep.hoursNote', { asleep: formatMinutes(found.asleepMin), need: formatMinutes(found.needMin) }) },
+    { key: 'regular', name: t('scores.sleep.parts.regular'), value: found.regular, note: found.regular === null ? t('scores.sleep.regularLater', { n: REGULAR_MIN_NIGHTS }) : t('scores.sleep.regularNote') },
+    { key: 'steady', name: t('scores.sleep.parts.steady'), value: found.steady, note: t('scores.sleep.steadyNote', { share: nightText('share', asleepShareOf(shown)) }) }
+  ]
+})
+const scoreDays = computed(() => {
+  const to = night.value?.date
+  if (!to) return null
+  const from = scoresFrom(to)
+  return { from, to, bars: scoreBars(scores.between(from, to), 'sleep', from, to) }
+})
 const clock = (moment: string) => d(new Date(moment), { hour: '2-digit', minute: '2-digit', timeZone: timeZone.value })
 
 // ---- many nights --------------------------------------------------------------------------------
@@ -216,6 +269,8 @@ const hours = computed(() => {
 /** Whether some of the nights were worked out by the Android app, from a strap it reads by itself. */
 const own = computed(() => store.nights.some(item => countedHere(item.tracker)))
 const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, OHAYON_2017, SLETTEN_2023, LEOTA_2026, ...(own.value ? OWN_NIGHT_SOURCES : [])])
+/** What the score stands on beyond those: no source is listed twice on the page. */
+const scoreSources = computed(() => SLEEP_SCORE_SOURCES.filter(({ url }) => !sources.value.some(source => source.url === url)))
 </script>
 
 <template>
@@ -407,6 +462,60 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, OHAYON_201
       </UCard>
 
       <UCard
+        v-if="score"
+        as="section"
+        :aria-label="t('scores.sleep.title')"
+      >
+        <h2 class="font-medium text-highlighted">
+          {{ t('scores.sleep.title') }}
+        </h2>
+        <p class="mt-1 text-sm text-muted">
+          {{ t('scores.sleep.lead') }}
+        </p>
+        <div class="mt-4 grid items-center gap-x-6 gap-y-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
+          <ScoreRing
+            size="lg"
+            :name="t('scores.sleep.title')"
+            :value="score.score"
+            :most="100"
+            :band="t(`scores.bands.sleep.${score.band}`)"
+            :color="levelColor(score.band)"
+          />
+          <ScoreParts :parts="scoreParts" />
+        </div>
+        <p class="mt-4 text-sm text-muted">
+          <template v-if="score.needFrom === 'aim'">
+            {{ t('scores.sleep.needAim', { hours: formatMinutes(score.needMin) }) }}
+          </template>
+          <template v-else>
+            {{ t('scores.sleep.needDefault') }}
+            <NuxtLink
+              to="/progress"
+              class="underline decoration-1 underline-offset-2"
+            >{{ t('scores.sleep.setAim') }}</NuxtLink>
+          </template>
+        </p>
+
+        <template v-if="scoreDays && scoreDays.bars.length >= 2">
+          <h3 class="mt-5 border-t border-default pt-4 text-sm font-medium text-highlighted">
+            {{ t('scores.sleep.days.title') }}
+          </h3>
+          <p class="mt-1 text-sm text-muted">
+            {{ t('nights.window') }}
+          </p>
+          <ScoreBars
+            kind="sleep"
+            :bars="scoreDays.bars"
+            :from="scoreDays.from"
+            :to="scoreDays.to"
+            :name="t('scores.sleep.title')"
+            :label="t('scores.sleep.days.label', { n: SCORE_DAYS })"
+            class="mt-3"
+          />
+        </template>
+      </UCard>
+
+      <UCard
         as="section"
         :aria-label="t('nights.many')"
       >
@@ -547,6 +656,36 @@ const sources = computed(() => [MILLER_2022, CHINOY_2021, NUNAN_2010, OHAYON_201
             <ul class="grid gap-1">
               <li
                 v-for="source in sources"
+                :key="source.url"
+              >
+                <a
+                  :href="source.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline decoration-1 underline-offset-2"
+                >{{ source.citation }}</a>
+              </li>
+            </ul>
+          </div>
+        </details>
+        <!-- Under the first, so that the two lists of sources read as one. -->
+        <details
+          v-if="score"
+          class="mt-4 border-t border-default pt-4 text-sm text-muted"
+        >
+          <summary class="cursor-pointer font-medium text-highlighted">
+            {{ t('scores.sleep.evidence.title') }}
+          </summary>
+          <div class="mt-3 grid gap-2">
+            <p>{{ t('scores.sleep.evidence.own') }}</p>
+            <p>{{ t('scores.sleep.evidence.hours') }}</p>
+            <p>{{ t('scores.sleep.evidence.regular') }}</p>
+            <p>{{ t('scores.sleep.evidence.steady') }}</p>
+            <p>{{ t('scores.sleep.evidence.stages') }}</p>
+            <p>{{ t('scores.sleep.evidence.words') }}</p>
+            <ul class="grid gap-1">
+              <li
+                v-for="source in scoreSources"
                 :key="source.url"
               >
                 <a

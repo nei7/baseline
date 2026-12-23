@@ -2,7 +2,7 @@
 import { JOURNAL_TEMPLATES, type JournalEntry, findJournalTemplate } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 
-/** The journal, and how the last weeks felt. */
+/** The journal, how the last weeks felt, and the ways to sleep, the recovery, the pulse and the steps. */
 const { t, d } = useI18n()
 const toast = useToast()
 const store = useMindStore()
@@ -150,6 +150,27 @@ function preview(entry: JournalEntry): string {
             to="/mind/sleep"
             :label="t('nights.open')"
             :aria-label="t('nights.openLabel')"
+            color="neutral"
+            variant="outline"
+            class="shrink-0"
+          />
+        </div>
+      </UCard>
+
+      <UCard>
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="font-medium text-highlighted">
+              {{ t('scores.recovery.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              {{ t('scores.recovery.about') }}
+            </p>
+          </div>
+          <UButton
+            to="/mind/recovery"
+            :label="t('scores.recovery.open')"
+            :aria-label="t('scores.recovery.openLabel')"
             color="neutral"
             variant="outline"
             class="shrink-0"
