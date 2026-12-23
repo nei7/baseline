@@ -1766,7 +1766,7 @@
     },
     "consent": {
       "title": "Zanim zaczniesz",
-      "where": "Asystent to model AI (Claude). Żeby odpowiedzieć, serwer wysyła do niego Twoje pytanie i te dane, na które się zgodzisz. Tylko wtedy, gdy o coś pytasz albo prosisz o podsumowanie.",
+      "where": "Asystent to model AI (Claude). Żeby odpowiedzieć, serwer wysyła do niego Twoje pytanie i te dane, na które się zgodzisz. Tylko wtedy, gdy o coś pytasz albo prosisz o podsumowanie. Jeśli włączysz podsumowanie tygodnia pisane w poniedziałek, serwer wyśle te dane także sam, raz w tygodniu.",
       "provider": "Model prowadzi firma Anthropic i przetwarza to, co dostanie, według własnych zasad.",
       "privacy": "Polityka prywatności Anthropic",
       "kept": "Rozmowy zapisują się na serwerze tej aplikacji. Możesz usunąć każdą z nich.",
@@ -1881,7 +1881,11 @@
         "protein": "Białko",
         "proteinAverage": "Białko dziennie",
         "mood": "Nastrój",
-        "sleep": "Sen"
+        "sleep": "Sen",
+        "night": "Sen (pomiar)",
+        "nightsAverage": "Sen na noc (pomiar)",
+        "steps": "Kroki",
+        "stepsAverage": "Kroki dziennie"
       },
       "groups": {
         "good": "Co się udało",
@@ -1889,6 +1893,91 @@
         "suggestions": "Co dalej"
       },
       "note": "Liczby policzyła aplikacja. Zdania napisał model AI i może się mylić."
+    },
+    "week": {
+      "title": "Podsumowanie tygodnia",
+      "previous": "Poprzedni tydzień",
+      "next": "Następny tydzień",
+      "open": "Zobacz cały tydzień",
+      "latest": "Zobacz ostatnie podsumowanie tygodnia",
+      "overview": "Tydzień w skrócie",
+      "none": {
+        "title": "Ten tydzień nie ma jeszcze podsumowania",
+        "past": "Asystent opisze ten tydzień z tego, co wtedy zapisano."
+      },
+      "nothing": "Z tego tygodnia nie ma czego podsumować.",
+      "writing": "Piszę podsumowanie. To może potrwać do minuty.",
+      "written": "Napisano {when}.",
+      "partial": "Ostatni policzony dzień: {day}.",
+      "partialOver": "Tydzień już się skończył. Napisz podsumowanie od nowa, a obejmie go cały.",
+      "consent": {
+        "title": "Asystent nie jest włączony",
+        "body": "Żeby napisać podsumowanie, włącz go i wybierz, co może czytać."
+      },
+      "areas": {
+        "habits": "Nawyki",
+        "plan": "Plan",
+        "training": "Trening",
+        "nutrition": "Jedzenie",
+        "sleep": "Sen",
+        "movement": "Kroki",
+        "mood": "Samopoczucie"
+      },
+      "numbers": {
+        "habits": "Zaliczone dni",
+        "tasksDone": "Zrobione zadania",
+        "tasksOpen": "Zadania do zrobienia",
+        "workouts": "Treningi",
+        "sets": "Serie",
+        "volume": "Objętość",
+        "records": "Nowe rekordy",
+        "foodDays": "Dni z wpisami",
+        "kcal": "Energia dziennie",
+        "protein": "Białko dziennie",
+        "weight": "Waga (trend)",
+        "sleepHours": "Sen na noc",
+        "nights": "Zmierzone noce",
+        "steps": "Kroki dziennie",
+        "stepDays": "Dni z krokami",
+        "mood": "Nastrój",
+        "energy": "Energia",
+        "tension": "Napięcie",
+        "typedSleep": "Sen z check-inów",
+        "checkins": "Check-iny",
+        "journal": "Wpisy w dzienniku"
+      },
+      "aside": {
+        "target": "Cel: {value}",
+        "usual": "Zwykle {value}",
+        "rate": "{value} na tydzień"
+      },
+      "before": "Tydzień wcześniej: {value}",
+      "charts": {
+        "kcal": "Energia dzień po dniu",
+        "protein": "Białko dzień po dniu",
+        "sleep": "Sen noc po nocy",
+        "steps": "Kroki dzień po dniu",
+        "mood": "Nastrój dzień po dniu"
+      },
+      "usualBand": "Twój zwykły zakres",
+      "notes": {
+        "food": "Dzień bez słupka to dzień bez wpisu, nie dzień bez jedzenia.",
+        "sleep": "Noc stoi przy dniu, w którym się skończyła."
+      },
+      "habits": {
+        "off": "nie na ten dzień",
+        "day": "{day}: {mark}"
+      },
+      "muscles": "Ciężkie serie na partię mięśni",
+      "weeks": "Podsumowane tygodnie",
+      "auto": {
+        "switch": "Pisz podsumowanie w każdy poniedziałek",
+        "when": "Serwer napisze je sam, o tygodniu, który się skończył.",
+        "hour": "Od godziny",
+        "note": "Raz w tygodniu serwer sam wysyła do modelu AI dane z zakończonego tygodnia: tylko te, na które się zgadzasz. Koszt idzie z miesięcznego budżetu asystenta. Gdy podsumowanie będzie gotowe, przyjdzie powiadomienie, jeśli masz je włączone.",
+        "stillOn": "Podsumowanie tygodnia pisane w poniedziałek jest włączone (od {time}). Po Twojej zgodzie serwer znów będzie wysyłać dane sam, raz w tygodniu.",
+        "change": "Zmień to w ustawieniach asystenta"
+      }
     },
     "settings": {
       "title": "Ustawienia asystenta",
