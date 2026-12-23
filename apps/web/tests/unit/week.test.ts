@@ -1,6 +1,6 @@
-import { type PeriodFacts, WEEK_AREAS, type WeekFacts } from '@baseline/shared'
+import { type PeriodFacts, WEEK_AREAS, type WeekFacts, areasOf, countedTo, weekAt } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { areasOf, byDay, countedTo, hoursRange, weekAt, weekNumbers, weekText } from '../../app/utils/week'
+import { byDay, hoursRange, weekNumbers, weekText } from '../../app/utils/week'
 
 /** A Wednesday. Its week runs from Monday the 21st to Sunday the 27th of December 2026. */
 const TODAY = '2026-12-23'

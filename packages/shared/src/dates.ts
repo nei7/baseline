@@ -79,3 +79,8 @@ export function localDateAt(instant: Date, timeZone: string, dayStartHour = 0): 
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
+
+/** The hour on the clock of somebody in `timeZone` at a moment, as `HH:MM`. */
+export function clockAt(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(instant)
+}

@@ -1,6 +1,7 @@
 /// The week of a review: which one an address stands for, up to which day it counts, which of its
-/// parts have numbers, and when the server writes one by itself. The first four are the same as
-/// apps/web/app/utils/week.ts, the last two follow apps/api/src/assistant/weekly.ts.
+/// parts have numbers, and when the server writes one by itself. The same rules as
+/// packages/shared/src/domain/weeks.ts, compared with it case by case; the moments at which the
+/// phone looks whether a review is written are its own.
 library;
 
 import '../api/schema.g.dart';

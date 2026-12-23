@@ -1,22 +1,5 @@
-import { type LocalDate, WEEK_AREAS, type WeekArea, type WeekFacts, addDays, dateRange, isLocalDate, startOfIsoWeek } from '@baseline/shared'
+import { type LocalDate, type WeekArea, type WeekFacts, addDays, dateRange } from '@baseline/shared'
 import { formatDecimal } from './numbers'
-
-/**
- * The Monday an address of a week stands for: that of the week the day in it belongs to. Anything
- * that is not a day, and a week that has not begun, stand for the week that is going on.
- */
-export function weekAt(address: unknown, today: LocalDate): LocalDate {
-  const current = startOfIsoWeek(today)
-  if (!isLocalDate(address)) return current
-  const monday = startOfIsoWeek(address)
-  return monday > current ? current : monday
-}
-
-/** Up to which day a review of a week is asked for: today while the week goes on, its Sunday once it is over. */
-export function countedTo(monday: LocalDate, today: LocalDate): LocalDate {
-  const sunday = addDays(monday, 6)
-  return sunday < today ? sunday : today
-}
 
 /** `14–20 grudnia`, `30 listopada – 6 grudnia`. The year is said when the week does not end in this one; one that lies across two years names both by itself. */
 export function weekText(monday: LocalDate, today: LocalDate, locale = 'pl-PL'): string {
@@ -24,23 +7,6 @@ export function weekText(monday: LocalDate, today: LocalDate, locale = 'pl-PL'):
   const noon = (date: LocalDate) => new Date(`${date}T12:00:00Z`)
   const year = sunday.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year, timeZone: 'UTC' }).formatRange(noon(monday), noon(sunday))
-}
-
-/**
- * The parts of a week that have numbers, in the order of the page. The server keeps a paragraph
- * of the model by the same rule, so a paragraph never stands without numbers above it.
- */
-export function areasOf(facts: WeekFacts): WeekArea[] {
-  const has: Record<WeekArea, boolean> = {
-    habits: facts.habits !== null,
-    plan: facts.tasks !== null,
-    training: facts.training !== null,
-    nutrition: facts.nutrition !== null || facts.weight !== null,
-    sleep: facts.sleep !== null,
-    movement: facts.steps !== null,
-    mood: facts.mood !== null || facts.journal !== null
-  }
-  return WEEK_AREAS.filter(area => has[area])
 }
 
 /** A value for each of the seven days from the Monday on; null for a day without one. */

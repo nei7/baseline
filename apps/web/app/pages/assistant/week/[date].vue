@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type LocalDate, type WeekReview, addDays, startOfIsoWeek } from '@baseline/shared'
+import { type LocalDate, type WeekReview, addDays, areasOf, countedTo, startOfIsoWeek, weekAt } from '@baseline/shared'
 
 /**
  * The review of one week. The address holds its Monday; any other day leads to the Monday of its

@@ -1,10 +1,10 @@
 /** The review of a week: the numbers the app counts for it, the words of a scripted model, and the job that writes it on Monday. */
 import Anthropic from '@anthropic-ai/sdk'
-import { type AssistantSummary, type WeekReview, addDays, dateRange, newId } from '@baseline/shared'
+import { type AssistantSummary, type WeekReview, addDays, dateRange, newId, weekDue } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
-import { weekDue, writeDueWeeks } from '../src/assistant/weekly'
+import { writeDueWeeks } from '../src/assistant/weekly'
 import { db } from '../src/db/client'
 import { assistantSettings, assistantUsage } from '../src/db/schema'
 import { replaceSender } from '../src/reminders/push'

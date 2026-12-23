@@ -8,12 +8,11 @@ import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/mess
 import {
   type AssistantAllow,
   type LocalDate,
-  WEEK_AREAS,
-  type WeekArea,
   type WeekFacts,
   type WeekText,
   WeekTextSchema,
   addDays,
+  areasOf,
   localDateAt,
   mentionsSelfHarm,
   startOfIsoWeek
@@ -109,17 +108,6 @@ export async function readWeek(userId: string, monday: LocalDate, to: LocalDate,
 /** Whether the week has anything to write about. The week before does not count. */
 const hasWeek = ({ from, to, over, before, ...parts }: WeekFacts): boolean => from <= to && Object.values(parts).some((part) => part !== null)
 
-/** Which numbers a paragraph has to stand on. */
-const BEHIND: Record<WeekArea, (facts: WeekFacts) => boolean> = {
-  habits: (facts) => facts.habits !== null,
-  plan: (facts) => facts.tasks !== null,
-  training: (facts) => facts.training !== null,
-  nutrition: (facts) => facts.nutrition !== null || facts.weight !== null,
-  sleep: (facts) => facts.sleep !== null,
-  movement: (facts) => facts.steps !== null,
-  mood: (facts) => facts.mood !== null || facts.journal !== null
-}
-
 const few = (lines: string[]): string[] =>
   lines
     .map((line) => line.trim().slice(0, LIMITS.line))
@@ -131,9 +119,10 @@ function tidy(written: WeekText, facts: WeekFacts): WeekText {
   return {
     headline: written.headline.trim().slice(0, LIMITS.headline),
     overview: written.overview.trim().slice(0, LIMITS.overview),
-    sections: WEEK_AREAS.flatMap((area) => {
+    // A paragraph stays only where the page has numbers for it to stand on, one for each part, in the order of the page.
+    sections: areasOf(facts).flatMap((area) => {
       const text = written.sections.find((section) => section.area === area)?.text.trim().slice(0, LIMITS.section)
-      return text && BEHIND[area](facts) ? [{ area, text }] : []
+      return text ? [{ area, text }] : []
     }),
     good: few(written.good),
     noticed: few(written.noticed),

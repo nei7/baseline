@@ -14,7 +14,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import * as shared from '@baseline/shared'
-import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, Signal, StepDay, TodayHabit, Tracker, TrainingPack, Workout } from '@baseline/shared'
+import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, Signal, StepDay, TodayHabit, Tracker, TrainingPack, WeekFacts, Workout } from '@baseline/shared'
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
@@ -556,6 +556,51 @@ for (const start of [0, 3, 4, 6]) {
     for (const item of days) ask('buttonsNow', buttons, 'habit', item, comesBack)
   }
   times(40, () => ask('buttonsNow', buttons, 'habit', { ...todayHabit(), due: chance(0.9) }, chance(0.7)))
+}
+
+// The week of a review: which one an address stands for, up to which day it counts, which of its
+// parts have numbers, and when the server writes one by itself.
+{
+  const todays = ['2026-12-23', '2026-12-27', '2026-12-28', '2027-01-01']
+  for (const today of todays) {
+    for (const address of ['2026-12-14', '2026-12-17', '2026-12-20', '2026-12-21', '2026-12-23', '2026-12-27', '2026-12-28', '2027-03-01', '2026-02-31', '2026-1-5', 'now', '', null, ...times(8, () => day(-60, 30))]) {
+      ask('weekAt', shared.weekAt, address, today)
+    }
+    for (const monday of ['2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04']) ask('countedTo', shared.countedTo, monday, today)
+  }
+  const whole: WeekFacts = {
+    from: '2026-12-21',
+    to: '2026-12-23',
+    over: false,
+    habits: { kept: 5, expected: 6, each: [{ id: '0199c5a0-0000-7000-8000-000000000001', name: 'Rozciąganie', area: 'mind', kept: 3, expected: 3, days: ['done', 'minimal', 'open'] }] },
+    tasks: { done: 3, open: 1 },
+    training: { workouts: 1, sets: 14, volumeKg: 2480, muscles: [{ muscle: 'quadriceps', sets: 6 }], records: 2, sessions: [{ date: '2026-12-22', name: 'Dzień A', sets: 14, volumeKg: 2480 }] },
+    weight: { trendKg: 74.5, perWeekKg: -0.31 },
+    nutrition: { days: [{ date: '2026-12-21', kcal: 2100, proteinG: 120 }], kcal: 2100, proteinG: 120, targetKcal: 2300, targetProteinG: 130 },
+    sleep: { nights: [{ date: '2026-12-21', hours: 7.4 }], hours: 7.4, usual: { low: 6.5, high: 8 } },
+    steps: { days: [{ date: '2026-12-21', steps: 8432 }], perDay: 8432 },
+    mood: { days: [{ date: '2026-12-21', mood: 4, energy: 3, stress: 2 }], mood: 4, energy: 3, stress: 2, sleepHours: 7.5 },
+    journal: { entries: 1 },
+    before: null
+  }
+  const parts = ['habits', 'tasks', 'training', 'weight', 'nutrition', 'sleep', 'steps', 'mood', 'journal'] as const
+  ask('areasOf', shared.areasOf, whole)
+  ask('areasOf', shared.areasOf, { ...whole, ...Object.fromEntries(parts.map(part => [part, null])) })
+  // Each part alone: the weight counts to food, the journal to mood.
+  for (const only of parts) ask('areasOf', shared.areasOf, { ...whole, ...Object.fromEntries(parts.filter(part => part !== only).map(part => [part, null])) })
+  times(30, () => ask('areasOf', shared.areasOf, { ...whole, ...Object.fromEntries(parts.filter(() => chance(0.5)).map(part => [part, null])) }))
+
+  const due = (at: string, timeZone: string, dayStartHour: number, time: string) => shared.weekDue(new Date(at), { timeZone, dayStartHour, time })
+  // From a Sunday evening to a Wednesday, around midnight and the hours a day starts at, in summer
+  // and winter, and on the Mondays after the clocks change in Europe.
+  const moments = [
+    '2026-06-14T21:00:00Z', '2026-06-14T22:30:00Z', '2026-06-15T00:30:00Z', '2026-06-15T01:00:00Z', '2026-06-15T05:59:00Z', '2026-06-15T06:00:00Z', '2026-06-15T06:05:00Z', '2026-06-15T12:05:00Z',
+    '2026-06-15T21:31:00Z', '2026-06-15T23:30:00Z', '2026-06-16T00:59:00Z', '2026-06-16T01:00:00Z', '2026-06-16T10:00:00Z', '2026-06-16T22:00:00Z', '2026-06-17T01:30:00Z', '2026-06-17T10:00:00Z',
+    '2026-10-25T23:30:00Z', '2026-10-26T06:30:00Z', '2026-10-26T07:30:00Z', '2026-03-30T05:30:00Z', '2026-03-30T06:30:00Z', '2026-12-28T06:59:00Z', '2026-12-28T07:00:00Z', '2026-12-29T23:30:00Z'
+  ]
+  for (const zone of ['Europe/Warsaw', 'America/New_York', 'Asia/Kolkata', 'UTC']) {
+    for (const start of [0, 3, 4]) for (const time of ['00:00', '02:30', '08:00', '23:30']) for (const moment of moments) ask('weekDue', due, moment, zone, start, time)
+  }
 }
 
 /** Numbers the app works with, held in the Dart code and compared here. */

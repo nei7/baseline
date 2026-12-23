@@ -3,7 +3,7 @@
  * hour they chose on their own clock, about the week that ended. Tuesday makes up for a Monday the
  * server was down. Nothing of this runs for somebody who did not switch it on.
  */
-import { type LocalDate, addDays, intoDay, isoWeekday, localDateAt, startOfIsoWeek } from '@baseline/shared'
+import { type LocalDate, addDays, weekDue } from '@baseline/shared'
 import { and, eq, isNull, lt, lte, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { assistantSettings, assistantSummaries, userProfiles } from '../db/schema'
@@ -18,22 +18,6 @@ const LEASE_MS = 10 * 60_000
 const AGAIN_MS = 60 * 60_000
 /** After this many failures in a row the week is left alone; the person can still ask on the page. */
 const MOST_TRIES = 3
-
-const MONDAY = 1
-const TUESDAY = 2
-
-const clockAt = (now: Date, timeZone: string): string => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(now)
-
-/**
- * The Monday of the week whose review is due for a person at this moment, or null. The day is the
- * person's own: an hour before their day starts still belongs to the day before.
- */
-export function weekDue(now: Date, { timeZone, dayStartHour, time }: { timeZone: string, dayStartHour: number, time: string }): LocalDate | null {
-  const today = localDateAt(now, timeZone, dayStartHour)
-  const weekday = isoWeekday(today)
-  const isTime = weekday === TUESDAY || (weekday === MONDAY && intoDay(clockAt(now, timeZone), dayStartHour) >= intoDay(time, dayStartHour))
-  return isTime ? addDays(startOfIsoWeek(today), -7) : null
-}
 
 /** Why a week was not written, when that is nobody's fault: nothing in it, no consent any more, or the month's budget is spent. */
 const isQuiet = (error: unknown): boolean => error instanceof ApiError && (error.status === 409 || error.status === 403 || error.code === 'budget_exceeded')

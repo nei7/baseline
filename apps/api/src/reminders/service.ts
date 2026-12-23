@@ -17,6 +17,7 @@ import {
   WEEK_TEXT,
   buttonLog,
   buttonsNow,
+  clockAt,
   dayPlan,
   habitWaits,
   isHabitAnswer,
@@ -134,8 +135,6 @@ const WINDOW_MINUTES = 30
 
 /** The row of a habit among the reminders sent. */
 const habitRow = (habitId: string): string => `habit:${habitId}`
-
-const clockAt = (now: Date, timeZone: string): string => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(now)
 
 /** Whether there is anything to be reminded of. An empty plan or a check-in already done stays quiet. */
 async function isWorthIt(userId: string, kind: ReminderKind, date: LocalDate): Promise<boolean> {

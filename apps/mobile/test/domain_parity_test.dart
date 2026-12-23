@@ -26,6 +26,7 @@ import 'package:baseline/domain/planner.dart';
 import 'package:baseline/domain/progress.dart';
 import 'package:baseline/domain/signals.dart';
 import 'package:baseline/domain/training.dart';
+import 'package:baseline/domain/weeks.dart';
 import 'package:baseline/domain/words.dart';
 import 'package:baseline/domain/youtube.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -359,6 +360,10 @@ void main() {
       ))
         action.name,
     ],
+    'weekAt': (a) => weekAt(a[0] as String?, a[1] as String),
+    'countedTo': (a) => countedTo(a[0] as String, a[1] as String),
+    'areasOf': (a) => [for (final area in areasOf(WeekFacts.fromJson(a[0] as Json))) area.name],
+    'weekDue': (a) => weekDue(DateTime.parse(a[0] as String), timeZone: a[1] as String, dayStartHour: a[2] as int, time: a[3] as String),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,
