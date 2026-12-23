@@ -3,8 +3,8 @@ import { normaliseText } from '@baseline/shared'
 import { type ShelfCard, elsewhere, savedThere } from '~/utils/products'
 
 /**
- * Where a thing is sold. What is known is known of a chain, from its site or its leaflet: nobody
- * says what is on a shelf today, so neither does this. Then the person's own shops of the chain,
+ * Where a thing is sold. What is known is known of a chain, from its site, its shop at Glovo or its
+ * leaflet, or only from its brand: nobody says what is on a shelf today, so neither does this. Then the person's own shops of the chain,
  * and what other chains sell under the same name, which need not be the same thing.
  */
 const props = defineProps<{ card: ShelfCard, cards: readonly ShelfCard[] }>()
@@ -12,10 +12,21 @@ const props = defineProps<{ card: ShelfCard, cards: readonly ShelfCard[] }>()
 const { t } = useI18n()
 const store = useShopsStore()
 const { hoursText, mapUrl } = useShopText()
+const { monthText } = useOfferText()
 
 const known = computed(() => {
-  const { product, later, ended } = props.card
-  return product ? 'site' : ended ? 'ended' : later ? 'later' : 'offer'
+  const { product, offer, later, ended } = props.card
+  // A copy kept on the device by an earlier version had only what the sites list.
+  const by = product && (product.listedBy ?? 'site')
+  if (by === 'site' || by === 'glovo') return by
+  // A leaflet says more than a brand does.
+  return offer ? (ended ? 'ended' : later ? 'later' : 'offer') : 'brand'
+})
+/** What nobody can say: whether it is on the shelf today, or whether it is sold at all any more. */
+const unsure = computed(() => {
+  if (known.value !== 'brand') return t('productPage.shops.shelf')
+  const day = props.card.product!.photographedOn
+  return [t('productPage.shops.maybeGone'), day && t('productPage.shops.photographed', { month: monthText(day) })].filter(Boolean).join(' ')
 })
 const shops = computed(() =>
   store.items
@@ -32,7 +43,7 @@ const others = computed(() => elsewhere(props.card, props.cards).map(card => ({ 
     </h2>
     <p class="mt-1 text-default">
       {{ t(`productPage.shops.known.${known}`, { chain: card.chain }) }}
-      <span class="text-muted">{{ t('productPage.shops.shelf') }}</span>
+      <span class="text-muted">{{ unsure }}</span>
     </p>
 
     <template v-if="shops.length > 0">

@@ -5,7 +5,10 @@ import { type ShelfCard, otherNameOf, proteinOfCard } from '~/utils/products'
 const props = defineProps<{ card: ShelfCard }>()
 
 const { t } = useI18n()
-const { amountText, dayText } = useOfferText()
+const { amountText, dayText, monthText } = useOfferText()
+
+/** Who has the page of the product. A copy kept on the device by an earlier version had only those of the chains. */
+const listedBy = computed(() => props.card.product?.listedBy ?? 'site')
 
 /** An offer may be about several, and its page is that of one of them. */
 const otherName = computed(() => otherNameOf(props.card))
@@ -19,7 +22,9 @@ const rows = computed(() => {
     { name: 'barcode', value: product?.barcode ?? (matched?.by === 'person' ? matched.barcode : null) },
     // Of juice it would only say that there is none.
     { name: 'protein', value: protein === null || protein < 1 ? null : t(factsFrom === 'alike' ? 'productPage.details.gramsAbout' : 'productPage.details.grams', { n: formatDecimal(protein, 1) }) },
-    { name: 'readOn', value: product && dayText(product.readOn) }
+    listedBy.value === 'brand'
+      ? { name: 'photographedOn', value: product?.photographedOn && monthText(product.photographedOn) }
+      : { name: `readOn.${listedBy.value}`, value: product && dayText(product.readOn) }
   ].filter(({ value }) => value)
 })
 </script>
@@ -58,7 +63,7 @@ const rows = computed(() => {
       target="_blank"
       rel="noopener noreferrer"
       class="mt-2 inline-flex items-center gap-1 text-sm underline decoration-1 underline-offset-2"
-    >{{ t('products.onSite') }}<UIcon
+    >{{ t(`products.openAt.${listedBy}`) }}<UIcon
       name="i-lucide-external-link"
       class="size-4"
       aria-hidden="true"

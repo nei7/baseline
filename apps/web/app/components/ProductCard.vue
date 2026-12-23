@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ShelfCard, picturesOf, productPath } from '~/utils/products'
+import { type ShelfCard, isUnconfirmed, picturesOf, productPath } from '~/utils/products'
 
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
@@ -19,7 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [], remove: [], add: [], pick: [], price: [] }>()
 
 const { t } = useI18n()
-const { offerText, datesText } = useOfferText()
+const { offerText, datesText, monthText } = useOfferText()
 const { shortText } = useProductText()
 const { isProduct, priceOf, sizeOf, originText, isPaidToday } = useCardText()
 
@@ -30,6 +30,8 @@ const asProduct = computed(() => isProduct(props.card))
 const others = computed(() => props.card.more.filter(({ ended }) => !ended))
 const size = computed(() => sizeOf(props.card))
 const origin = computed(() => originText(props.card.price))
+/** The day somebody took its photo: nobody has seen it in the shop since, as far as the app knows. */
+const lastSeen = computed(() => (isUnconfirmed(props.card) ? props.card.product!.photographedOn : null))
 const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : null))
 </script>
 
@@ -130,6 +132,12 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
           :aria-label="t('products.typePriceNamed', { name: card.name })"
           @click="emit('price')"
         >{{ t('products.typePrice') }}</button></span>
+      </p>
+      <p
+        v-if="lastSeen"
+        class="text-sm text-muted"
+      >
+        {{ t('products.unconfirmed', { month: monthText(lastSeen) }) }}
       </p>
       <p
         v-if="origin"

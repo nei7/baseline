@@ -1055,7 +1055,7 @@
     "cheapest": "Najtaniej: {price} w {n} sklepie | Najtaniej: {price} w {n} sklepach | Najtaniej: {price} w {n} sklepach",
     "part": "{chain} {price} ({n} pozycja) | {chain} {price} ({n} pozycje) | {chain} {price} ({n} pozycji)",
     "missing": "{n} pozycja nie ma ceny w tych sklepach. Po zakupach możesz ją wpisać przy pozycji w koszyku. | {n} pozycje nie mają ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku. | {n} pozycji nie ma ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku.",
-    "sources": "Ceny pochodzą z promocji, Twoich wpisów, stron sieci, cen sprzed promocji w gazetkach i Open Prices. Mogą być nieaktualne.",
+    "sources": "Ceny pochodzą z promocji, Twoich wpisów, stron sieci, Glovo, cen sprzed promocji w gazetkach i Open Prices. Mogą być nieaktualne.",
     "openPrices": "Open Prices: © autorzy Open Food Facts, licencja ODbL, stan na {date}.",
     "order": "Układ listy",
     "byAisle": "Według działów",
@@ -1135,6 +1135,8 @@
     "onOffer": "W promocji",
     "soon": "Wkrótce w promocji",
     "priced": "Z ceną",
+    "confirmed": "Potwierdzone w sklepie",
+    "unconfirmed": "Nie wiemy, czy jest jeszcze w sprzedaży. Znamy to z Open Food Facts, ze zdjęcia z {month}.",
     "withList": "Ze składem",
     "aisle": "Dział",
     "allAisles": "Wszystkie działy",
@@ -1165,7 +1167,11 @@
     "newPriceNamed": "Wpisz nową cenę: {name}",
     "fixPrice": "Popraw cenę",
     "fixPriceNamed": "Popraw cenę: {name}",
-    "onSite": "Zobacz na stronie sieci",
+    "openAt": {
+      "site": "Zobacz na stronie sieci",
+      "glovo": "Zobacz w Glovo",
+      "brand": "Zobacz w Open Food Facts"
+    },
     "proteinPerZloty": "{n} g białka za 1 zł",
     "proteinPerZlotyAbout": "ok. {n} g białka za 1 zł",
     "toList": "Dodaj do listy",
@@ -1174,8 +1180,14 @@
     "onListNamed": "Jest na liście zakupów: {name}",
     "toMeal": "Do posiłku",
     "toMealNamed": "Do posiłku: {name}",
-    "source": "Produkty pochodzą ze stron Biedronki, Lidla i Dino, stan na {date}. Biedronka nie podaje tam cen, Lidl podaje tylko część, a Dino pokazuje to, co ma w gazetkach.",
-    "openFoodFacts": "Część wartości, składów i zdjęć: © autorzy Open Food Facts (ODbL i CC BY-SA). Z ich danych robimy też szacunki.",
+    "source": "Produkty pochodzą ze stron Biedronki, Lidla i Dino, ze sklepu Biedronki w Glovo i z Open Food Facts, stan na {date}. Ceny Biedronki są z Glovo, a przy części rzeczy ceny nie podaje nikt.",
+    "others": {
+      "title": "Inne produkty z Open Food Facts",
+      "lead": "Nie wiemy, który sklep je ma ani ile kosztują.",
+      "open": "Zobacz w Open Food Facts",
+      "openNamed": "Zobacz w Open Food Facts: {name}"
+    },
+    "openFoodFacts": "Część produktów, wartości, składów i zdjęć: © autorzy Open Food Facts (ODbL i CC BY-SA). Z ich danych robimy też szacunki.",
     "bar": {
       "title": "Lista zakupów i posiłek",
       "items": "Do kupienia: {n} rzecz | Do kupienia: {n} rzeczy | Do kupienia: {n} rzeczy",
@@ -1195,11 +1207,15 @@
       "title": "Gdzie kupić",
       "known": {
         "site": "{chain} pokazuje to na swojej stronie.",
+        "glovo": "{chain} sprzedaje to w Glovo.",
+        "brand": "Według Open Food Facts to produkt sieci {chain}.",
         "offer": "{chain} ma to w promocji.",
         "later": "{chain} będzie to mieć w promocji.",
         "ended": "Było w promocji w sieci {chain}."
       },
       "shelf": "Nie wiemy, czy dziś leży na półce.",
+      "maybeGone": "Nie wiemy, czy jest jeszcze w sprzedaży.",
+      "photographed": "Zdjęcie jest z {month}.",
       "map": "{name} na mapie",
       "none": "Nie masz wybranego sklepu tej sieci.",
       "elsewhere": "Pod tą samą nazwą w innych sieciach",
@@ -1230,7 +1246,11 @@
       "protein": "Białko za 1 zł",
       "grams": "{n} g",
       "gramsAbout": "ok. {n} g",
-      "readOn": "Dane ze strony sieci z"
+      "readOn": {
+        "site": "Dane ze strony sieci z",
+        "glovo": "Dane z Glovo z"
+      },
+      "photographedOn": "Zdjęcie z"
     }
   },
   "mealCreator": {

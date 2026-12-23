@@ -10,6 +10,12 @@ export function useOfferText() {
   const noon = (date: LocalDate) => new Date(`${date}T12:00:00Z`)
   const dayText = (date: LocalDate) => d(noon(date), { day: 'numeric', month: 'numeric', timeZone: 'UTC' })
 
+  /** `marca 2025`, as it stands after "z": only next to a day does the month take that form. */
+  function monthText(date: LocalDate): string {
+    const parts = new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatToParts(noon(date))
+    return ['month', 'year'].map(type => parts.find(part => part.type === type)?.value).join(' ')
+  }
+
   /** Days long past: `16–22 grudnia`, with the year once it is another one. */
   function daysText(from: LocalDate, to: LocalDate): string {
     const isThisYear = to.slice(0, 4) === today.currentDate().slice(0, 4)
@@ -48,5 +54,5 @@ export function useOfferText() {
   const datesText = ({ validFrom, validTo }: Pick<Offer, 'validFrom' | 'validTo'>, whole = false) =>
     whole ? t('offers.fromTo', { from: dayText(validFrom), to: dayText(validTo) }) : t('offers.until', { to: dayText(validTo) })
 
-  return { amountText, priceParts, priceText, offerText, datesText, dayText, daysText }
+  return { amountText, priceParts, priceText, offerText, datesText, dayText, daysText, monthText }
 }

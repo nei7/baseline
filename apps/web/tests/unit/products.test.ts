@@ -1,6 +1,6 @@
 import type { FoodScore, Offer, Price, ReadyRecipe, Recipe, ShopProduct, Twin } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { type ShelfCard, alikeCards, cardAt, cardsOf, chosenCards, elsewhere, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, knownPrices, leftOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere } from '../../app/utils/products'
+import { type ShelfCard, alikeCards, cardAt, cardsOf, chosenCards, elsewhere, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere } from '../../app/utils/products'
 import { recipeRows } from '../../app/utils/recipes'
 
 const TODAY = '2026-12-21'
@@ -11,7 +11,7 @@ const score = (value: number, basis: FoodScore['basis'] = 'counted'): FoodScore 
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
   id: `lidl-${name}`, sameAs: [], chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
-  priceGr: null, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
+  priceGr: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
 })
 
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
@@ -324,6 +324,22 @@ describe('looking for a product', () => {
 
   it('starts with what is on offer, then what has a price', () => {
     expect(found({})).toEqual(['Ser gouda', 'Banany', 'Kefir', 'Chleb', 'Twaróg chudy'])
+  })
+
+  it('puts last what only its brand says a shop has, until a leaflet or the person has seen it there', () => {
+    const own = (name: string) => product(name, { chain: 'Biedronka', id: name, listedBy: 'brand', photographedOn: '2025-03-14' })
+    const over = offer('Kasza', { chain: 'Biedronka', validFrom: '2026-12-08', validTo: '2026-12-14' })
+    const withOwn = cardsOf([own('Banany suszone'), own('Dżem'), own('Kasza'), product('Żurek', { chain: 'Biedronka' }), product('Syrop', { chain: 'Biedronka', listedBy: 'glovo', priceGr: 799, pricedBy: 'glovo', pricedOn: '2026-12-20' })], [over], [paid('Dżem', 499, '2026-12-19', { chain: 'Biedronka' })], TODAY)
+    const among = (filters: Partial<ReturnType<typeof noFilters>>) => chosenCards(withOwn, { ...noFilters(), ...filters }).map(({ name }) => name)
+    expect(among({})).toEqual(['Dżem', 'Syrop', 'Kasza', 'Żurek', 'Banany suszone'])
+    expect(among({ order: 'name' })[0]).toBe('Banany suszone')
+    expect(among({ confirmed: true })).toEqual(['Dżem', 'Syrop', 'Kasza', 'Żurek'])
+    expect(withOwn.filter(isUnconfirmed).map(({ name }) => name)).toEqual(['Banany suszone'])
+    expect(withOwn.find(({ name }) => name === 'Syrop')!.price).toMatchObject({ source: 'glovo', seenOn: '2026-12-20' })
+    // Whatever else is known of it, that it is there at all is from Open Food Facts.
+    expect(withOwn.filter(isOfOpenFoodFacts).map(({ name }) => name).sort()).toEqual(['Banany suszone', 'Dżem', 'Kasza'])
+    // A copy kept by an earlier version does not say who listed it, and had only what the sites did.
+    expect(cardsOf([product('Kefir', { listedBy: undefined })], [], [], TODAY).some(isUnconfirmed)).toBe(false)
   })
 
   it('counts a thing whose offer is over among the products, not among the offers', () => {

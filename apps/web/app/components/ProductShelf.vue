@@ -22,9 +22,12 @@ const chains = computed(() => [...new Set(store.cards.map(card => card.chain))].
 /** A shop whose last offer is gone narrows nothing. */
 const inChains = computed(() => filters.chains.filter(chain => chains.value.includes(chain)))
 const chainChips = computed(() => chains.value.map(chain => ({ key: chain, label: chain, on: inChains.value.includes(chain), toggle: () => (filters.chains = toggled(inChains.value, chain)) })))
+/** Before there is anything the shops may not have any more, there is nothing to choose. */
+const hasUnconfirmed = computed(() => store.cards.some(isUnconfirmed))
 const kindChips = computed(() => [
   { key: 'onOffer', label: t('products.onOffer'), on: filters.onOffer, toggle: () => (filters.onOffer = !filters.onOffer) },
   { key: 'priced', label: t('products.priced'), on: filters.priced, toggle: () => (filters.priced = !filters.priced) },
+  ...(hasUnconfirmed.value ? [{ key: 'confirmed', label: t('products.confirmed'), on: filters.confirmed, toggle: () => (filters.confirmed = !filters.confirmed) }] : []),
   { key: 'rated', label: t('foodScore.filter', { n: BAND_FROM.often }), on: filters.rated, toggle: () => (filters.rated = !filters.rated) },
   { key: 'withList', label: t('products.withList'), on: filters.withList, toggle: () => (filters.withList = !filters.withList) }
 ])
@@ -39,6 +42,9 @@ const orderItems = computed(() => SHELF_ORDERS.map(value => ({ label: t(`product
 const chosen = computed(() => chosenCards(store.cards, { ...filters, chains: inChains.value }))
 
 const shown = computed(() => chosen.value.slice(0, store.count))
+
+/** Nobody knows of the other products of Open Food Facts who sells them, for how much or on which aisle: only words can find them. */
+const onlyWords = computed(() => inChains.value.length === 0 && filters.aisle === 'all' && filters.claims.length === 0 && !filters.onOffer && !filters.priced && !filters.confirmed && !filters.rated && !filters.withList)
 
 const isEmpty = computed(() => store.cards.length === 0)
 const isLoading = computed(() => isEmpty.value && !(offers.loaded && store.loaded) && !problem.value)
@@ -198,6 +204,11 @@ defineExpose({ edit })
           @click="store.count += SHELF_STEP"
         />
       </section>
+
+      <OtherProducts
+        v-if="onlyWords"
+        :query="filters.query"
+      />
 
       <div class="grid gap-1 text-xs text-muted">
         <p v-if="store.asOf">

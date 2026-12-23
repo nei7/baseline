@@ -431,12 +431,18 @@ export function isPictureBorrowed(card: Pictured): boolean {
   return first.startsWith('/api/v1/products/') || (first.startsWith('/api/v1/shop-products/') && isBorrowed(card.product))
 }
 
+/**
+ * Only Open Food Facts says that the chain has it, because of its brand: neither its site nor a
+ * leaflet has shown it, and the person has not paid for it. It may be gone from the shops for long.
+ */
+export const isUnconfirmed = ({ product, offer, paid }: Pick<ShelfCard, 'product' | 'offer' | 'paid'>): boolean => product?.listedBy === 'brand' && offer === null && paid === null
+
 /** Something on the card is of Open Food Facts, or an estimate made of its products: their terms ask for a word about them. What was matched and has no barcode is of the app's own catalogue. */
 export const isOfOpenFoodFacts = ({ offer, more, product, factsFrom, ingredientsFrom, score }: ShelfCard): boolean =>
   [offer, ...more.map(other => other.offer)].some(one => one?.matched?.barcode)
   || factsFrom === 'barcode' || factsFrom === 'same' || factsFrom === 'alike'
   || ingredientsFrom === 'barcode' || ingredientsFrom === 'same'
-  || score?.basis === 'alike' || isBorrowed(product)
+  || score?.basis === 'alike' || isBorrowed(product) || product?.listedBy === 'brand'
 
 // ---- what to look for ---------------------------------------------------------------------------
 
@@ -449,6 +455,8 @@ export interface ShelfFilters {
   chains: string[]
   onOffer: boolean
   priced: boolean
+  /** Only what the chain itself, its shop at Glovo, a leaflet or the person has seen in the shop. */
+  confirmed: boolean
   /** Only what the authors of the score would have people eat often. */
   rated: boolean
   /** Only what the ingredients are known of. */
@@ -459,7 +467,7 @@ export interface ShelfFilters {
   order: ShelfOrder
 }
 
-export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, rated: false, withList: false, aisle: 'all', claims: [], order: 'offers' })
+export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: false, priced: false, confirmed: false, rated: false, withList: false, aisle: 'all', claims: [], order: 'offers' })
 
 export const proteinOfCard = ({ price, facts }: ShelfCard): number | null => (price && facts ? proteinPerZloty(price, facts.per100.proteinG) : null)
 
@@ -471,14 +479,15 @@ export function chosenCards(cards: readonly ShelfCard[], filters: ShelfFilters):
     && (filters.chains.length === 0 || filters.chains.includes(card.chain))
     && (!filters.onOffer || (card.offer !== null && !card.ended))
     && (!filters.priced || card.price !== null)
+    && (!filters.confirmed || !isUnconfirmed(card))
     && (!filters.rated || (card.score !== null && card.score.value >= BAND_FROM.often))
     && (!filters.withList || card.ingredients !== null)
     && (filters.aisle === 'all' || card.aisle === filters.aisle)
     && filters.claims.every(claim => card.claims.includes(claim))
 
   const rank: Record<ShelfOrder, (card: ShelfCard) => number> = {
-    // Offers that hold, those that begin soon, products with a price, the rest; a thing whose offer is over is a product.
-    offers: card => (card.offer && !card.ended ? (card.later ? 1 : 0) : card.price ? 2 : 3),
+    // Offers that hold, those that begin soon, products with a price, the rest, and those the shops may not have any more; a thing whose offer is over is a product.
+    offers: card => (card.offer && !card.ended ? (card.later ? 1 : 0) : card.price ? 2 : isUnconfirmed(card) ? 4 : 3),
     score: card => -(card.score?.value ?? -Infinity),
     price: card => card.price?.priceGr ?? Infinity,
     name: () => 0,
