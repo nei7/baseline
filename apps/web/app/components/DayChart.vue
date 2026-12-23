@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * A chart within one day or one workout: a line that breaks where nothing was measured, or a bar for
- * each hour. Colour only fills the marks, as in LineChart; pointing at it (or tapping) shows the values
- * of the nearest moment, and the same data is there as a table.
+ * each hour. With `days` it is a bar for each day of a week. Colour only fills the marks, as in
+ * LineChart; pointing at it (or tapping) shows the values of the nearest moment, and the same data is
+ * there as a table.
  */
 const props = withDefaults(
   defineProps<{
@@ -19,6 +20,12 @@ const props = withDefaults(
     timeText: (minute: number) => string
     /** Minutes between the labels under the axis. */
     tickEvery: number
+    /** A shorter way to write a moment under the axis, where `timeText` is too long for it. */
+    tickText?: ((minute: number) => string) | null
+    /** Each piece is a day of its own, not a stretch of one: its name stands under its middle, and it is called by that name alone. */
+    days?: boolean
+    /** How many decimal places a value has. */
+    digits?: number
     /** How many pieces a row of the table covers. */
     tableEvery?: number
     /** The values that are usual, drawn as a band behind the line. */
@@ -31,7 +38,7 @@ const props = withDefaults(
     momentsLabel?: string
     height?: number
   }>(),
-  { tableEvery: 1, band: null, spans: () => [], spansLabel: '', moments: () => [], momentsLabel: '', height: 200 }
+  { tickText: null, days: false, digits: 0, tableEvery: 1, band: null, spans: () => [], spansLabel: '', moments: () => [], momentsLabel: '', height: 200 }
 )
 
 const { t } = useI18n()
@@ -41,14 +48,15 @@ const { width: measured } = useElementSize(frame)
 const width = computed(() => Math.max(240, measured.value || 320))
 
 const PAD = { left: 44, right: 14, top: 14, bottom: 26 }
+const MAX_BAR = 32
 const bottom = computed(() => props.height - PAD.bottom)
 
 const length = computed(() => props.values.length * props.every)
 const axis = computed(() => {
   const found = [...props.values.filter(value => value !== null), ...(props.band ? [props.band.low, props.band.high] : []), ...(props.kind === 'bars' ? [0] : [])]
-  // Whole numbers only: half a step is not a thing.
+  // Whole numbers only, unless the values have fractions themselves: half a step is not a thing.
   const { domain, ticks } = niceAxis(Math.min(...found), Math.max(...found))
-  return { domain, ticks: ticks.filter(tick => Number.isInteger(tick)) }
+  return { domain, ticks: ticks.filter(tick => props.digits > 0 || Number.isInteger(tick)) }
 })
 const x = computed(() => linearScale([0, length.value], [PAD.left, width.value - PAD.right]))
 const y = computed(() => linearScale(axis.value.domain, [bottom.value, PAD.top]))
@@ -57,13 +65,14 @@ const middleOf = (index: number) => x.value((index + 0.5) * props.every)
 const path = computed(() => (props.kind === 'line' ? brokenPath(props.values.map((value, index) => (value === null ? null : { x: middleOf(index), y: y.value(value) }))) : ''))
 const bars = computed(() => {
   if (props.kind !== 'bars') return []
-  // Two pixels of the surface between neighbours.
-  const wide = Math.max(2, x.value(props.every) - x.value(0) - 2)
+  // Two pixels of the surface between neighbours, and never a slab: seven days have a lot of room on a wide screen.
+  const wide = Math.min(MAX_BAR, Math.max(2, x.value(props.every) - x.value(0) - 2))
   return props.values.flatMap((value, index) => (value === null || value === 0 ? [] : [{ index, path: barPath(middleOf(index) - wide / 2, y.value(value), wide, bottom.value) }]))
 })
 
 const timeTicks = computed(() => {
   const ticks: { minute: number, x: number, anchor: 'start' | 'middle' | 'end' }[] = []
+  if (props.days) return props.values.map((_, index) => ({ minute: index * props.every, x: middleOf(index), anchor: 'middle' as const }))
   for (let minute = 0; minute <= length.value; minute += props.tickEvery) {
     const last = minute + props.tickEvery > length.value && length.value - minute < props.tickEvery / 3
     ticks.push({ minute, x: x.value(minute), anchor: minute === 0 ? 'start' : last ? 'end' : 'middle' })
@@ -81,14 +90,15 @@ function onPointer(event: PointerEvent) {
   pointed.value = filled.value[nearestIndex(filled.value.map(middleOf), event.clientX - box.left)] ?? null
 }
 
+const number = (value: number) => formatDecimal(value, props.digits)
 const spanText = (from: number, to: number) => `${props.timeText(from)}–${props.timeText(Math.min(to, length.value))}`
 const readout = computed(() => {
   const index = pointed.value
   const value = index === null ? null : (props.values[index] ?? null)
   if (index === null || value === null) return null
   const at = middleOf(index)
-  // A piece of a few seconds is a moment.
-  const time = props.every < 1 ? props.timeText(index * props.every) : spanText(index * props.every, (index + 1) * props.every)
+  // A piece of a few seconds is a moment, and a day has a name.
+  const time = props.every < 1 || props.days ? props.timeText(index * props.every) : spanText(index * props.every, (index + 1) * props.every)
   return { x: at, y: y.value(value), left: Math.min(Math.max(at, 70), width.value - 70), time, value }
 })
 
@@ -99,7 +109,8 @@ const rows = computed(() => {
     const there = props.values.slice(from, from + props.tableEvery).filter(value => value !== null)
     if (there.length === 0) continue
     const [low, high] = [there.reduce((a, b) => Math.min(a, b)), there.reduce((a, b) => Math.max(a, b))]
-    found.push({ time: spanText(from * props.every, (from + props.tableEvery) * props.every), text: low === high ? formatDecimal(low, 0) : `${formatDecimal(low, 0)}–${formatDecimal(high, 0)}` })
+    const time = props.days ? props.timeText(from * props.every) : spanText(from * props.every, (from + props.tableEvery) * props.every)
+    found.push({ time, text: low === high ? number(low) : `${number(low)}–${number(high)}` })
   }
   return found
 })
@@ -159,7 +170,7 @@ const rows = computed(() => {
             dominant-baseline="middle"
             fill="var(--ui-text-muted)"
             font-size="11"
-          >{{ formatDecimal(tick, 0) }}</text>
+          >{{ number(tick) }}</text>
         </g>
         <text
           v-for="tick in timeTicks"
@@ -169,7 +180,7 @@ const rows = computed(() => {
           :text-anchor="tick.anchor"
           fill="var(--ui-text-muted)"
           font-size="11"
-        >{{ timeText(tick.minute) }}</text>
+        >{{ (tickText ?? timeText)(tick.minute) }}</text>
 
         <line
           v-if="readout && kind === 'line'"
@@ -226,7 +237,7 @@ const rows = computed(() => {
           {{ readout.time }}
         </p>
         <p class="font-medium text-highlighted tabular-nums">
-          {{ formatDecimal(readout.value, 0) }} {{ unit }}
+          {{ number(readout.value) }} {{ unit }}
         </p>
       </div>
     </div>
@@ -280,7 +291,7 @@ const rows = computed(() => {
         <thead class="text-left text-muted">
           <tr>
             <th class="py-1 pr-3 font-normal">
-              {{ t('chart.time') }}
+              {{ days ? t('chart.date') : t('chart.time') }}
             </th>
             <th class="py-1 pr-3 text-right font-normal">
               {{ unit }}
