@@ -121,6 +121,29 @@ describe('habits, their logs, check-ins and day modes', () => {
     expect(await (await as(a).get(`/api/v1/today?date=${DAY}`)).json()).toMatchObject({ checkin: { mood: 1 } })
     expect(await (await as(b).get(`/api/v1/today?date=${DAY}`)).json()).toMatchObject({ checkin: { mood: 5 } })
   })
+
+  it('are counted by their rules from the days of their own person, also when a rule is only tried', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const rule = { weekly: false, all: [{ of: 'journal', least: 1 }] }
+    const [ofA, ofB] = [newId(), newId()]
+    await as(a).put(`/api/v1/habits/${ofA}`, { ...habit, rule })
+    await as(b).put(`/api/v1/habits/${ofB}`, { ...habit, name: 'Tylko B', rule })
+    await as(a).put(`/api/v1/journal/${newId()}`, { date: DAY, kind: 'free', title: null, body: 'tylko A', answers: {} })
+
+    // A's entry keeps A's habit, and is counted for nobody else.
+    const today = async (who: Person) => ((await (await as(who).get(`/api/v1/today?date=${DAY}`)).json()) as { habits: unknown[] }).habits
+    expect(await today(a)).toMatchObject([{ log: { status: 'done', auto: true }, counted: { value: 1 } }])
+    expect(await today(b)).toMatchObject([{ log: null, counted: { value: 0 } }])
+    const counted = async (who: Person) => ((await (await as(who).get('/api/v1/me/export')).json()) as { tables: Record<string, { habitId: string }[]> }).tables.habit_counts!.map(({ habitId }) => habitId)
+    expect([new Set(await counted(a)), new Set(await counted(b))]).toEqual([new Set([ofA]), new Set([ofB])])
+
+    // A rule that is tried looks at the days of the one who asks, and nobody asks without a session.
+    const tried = (who: Person | null) => as(who).post('/api/v1/habits/try', { kind: 'boolean', rule, target: null, minimalTarget: null, schedule: { type: 'daily' }, date: DAY })
+    expect(await (await tried(a)).json()).toMatchObject({ kept: 1, known: 28 })
+    expect(await (await tried(b)).json()).toMatchObject({ kept: 0, known: 28 })
+    expect((await tried(null)).status).toBe(401)
+  })
 })
 
 describe('exercises, plans, workouts and measurements', () => {
