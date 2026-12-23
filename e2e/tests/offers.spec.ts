@@ -289,8 +289,8 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await page.goto('/nutrition')
   await page.getByRole('link', { name: 'Produkty', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Produkty' })).toBeVisible()
-  // Four offers and five products, of which the peppers are one of the four.
-  await expect(page.getByRole('status').filter({ hasText: '8 produktów' })).toBeVisible()
+  // Four offers and seven products, of which the peppers are one of the four.
+  await expect(page.getByRole('status').filter({ hasText: '10 produktów' })).toBeVisible()
   await expect(cards(page).first()).toContainText('W promocji')
   await expect(cards(page, 'Papryka czerwona')).toHaveCount(1)
   await expect(cards(page, 'Papryka czerwona')).toContainText('8,99 zł/kg')
@@ -380,6 +380,64 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await page.getByRole('button', { name: 'Usuń z listy: Chleb żytni (Piekarnia)' }).click()
   await page.getByRole('link', { name: 'Produkty', exact: true }).click()
   await expect(cards(page)).toHaveCount(1)
+})
+
+test('what only Open Food Facts knows stands last, and the rest of it is found by words', async ({ page, context }) => {
+  await logIn(page)
+  await page.goto('/nutrition/products')
+  // The price of the shop at Glovo says that it is from there.
+  const biscuits = cards(page, 'Herbatniki maślane 200 g')
+  await expect(biscuits).toContainText(/5,29\szł/)
+  await expect(biscuits).toContainText('cena w Glovo, 20.12')
+
+  // Nobody has seen it in the shop: it says so, stands last, and can be left out.
+  const flakes = cards(page, 'Płatki jaglane 400 g')
+  await expect(cards(page).last()).toContainText('Płatki jaglane 400 g')
+  await expect(flakes).toContainText('Nie wiemy, czy jest jeszcze w sprzedaży. Znamy to z Open Food Facts, ze zdjęcia z marca 2025.')
+  await pressed(page.getByRole('button', { name: 'Potwierdzone w sklepie' }))
+  await expect(flakes).toHaveCount(0)
+  await expect(biscuits).toBeVisible()
+  await page.getByRole('button', { name: 'Potwierdzone w sklepie' }).click()
+
+  // Their pages say who has them, and lead there.
+  await openCard(page, biscuits, 'Herbatniki maślane 200 g')
+  const shops = page.getByRole('region', { name: 'Gdzie kupić' })
+  await expect(shops).toContainText('Biedronka sprzedaje to w Glovo. Nie wiemy, czy dziś leży na półce.')
+  await expect(page.getByRole('link', { name: 'Zobacz w Glovo' })).toHaveAttribute('href', 'https://glovoapp.com/pl/pl/warszawa/stores/biedronka-waw')
+  await toProducts(page)
+  await openCard(page, flakes, 'Płatki jaglane 400 g')
+  await expect(shops).toContainText('Według Open Food Facts to produkt sieci Biedronka. Nie wiemy, czy jest jeszcze w sprzedaży. Zdjęcie jest z marca 2025.')
+  await expect(page.getByRole('link', { name: 'Zobacz w Open Food Facts' })).toHaveAttribute('href', 'https://pl.openfoodfacts.org/product/5900000000107')
+  await fitsTheScreen(page)
+  await toProducts(page)
+
+  // What no shop is known to have is under the products, and only for words.
+  const others = page.getByRole('region', { name: 'Inne produkty z Open Food Facts' })
+  await expect(others).toHaveCount(0)
+  await page.getByLabel('Szukaj produktu').fill('twaróg')
+  await expect(others.getByRole('listitem')).toHaveCount(2)
+  await expect(others).toContainText('Nie wiemy, który sklep je ma ani ile kosztują.')
+  const curd = others.getByRole('listitem').filter({ hasText: 'Twaróg chudy' })
+  await expect(curd).toContainText(/85 kcal, białko 19 g w 100 g/)
+  await expect(curd.getByRole('link', { name: 'Zobacz w Open Food Facts: Twaróg chudy' })).toHaveAttribute('href', 'https://pl.openfoodfacts.org/product/5900000000053')
+  await fitsTheScreen(page)
+  await page.screenshot({ path: 'test-results/screens/products-others.png', fullPage: true })
+  await curd.getByRole('button', { name: 'Dodaj do listy zakupów: Twaróg chudy' }).click()
+  await expect(curd.getByRole('button', { name: 'Jest na liście zakupów: Twaróg chudy' })).toBeDisabled()
+  // They have no shop: narrowed down to one, there is nothing of them.
+  await page.getByRole('group', { name: 'Z których sklepów' }).getByRole('button', { name: 'Biedronka' }).click()
+  await expect(others).toHaveCount(0)
+  await page.getByRole('group', { name: 'Z których sklepów' }).getByRole('button', { name: 'Biedronka' }).click()
+  await expect(others.getByRole('listitem')).toHaveCount(2)
+
+  // Without a signal the products are there, and the others are not spoken of.
+  await context.setOffline(true)
+  await page.getByLabel('Szukaj produktu').fill('masło')
+  await expect(others).toHaveCount(0)
+  await context.setOffline(false)
+
+  await page.goto('/nutrition/shopping')
+  await page.getByRole('button', { name: /^Usuń z listy: Twaróg chudy/ }).click()
 })
 
 test('a card leads to the page of its product, and its buttons do not', async ({ page }) => {
@@ -836,7 +894,7 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
   await pressed(inShops.getByRole('button', { name: 'Dino' }))
   await expect(cards(page)).toHaveCount(3)
   await pressed(inShops.getByRole('button', { name: 'Biedronka' }))
-  await expect(cards(page)).toHaveCount(5)
+  await expect(cards(page)).toHaveCount(7)
   await inShops.getByRole('button', { name: 'Biedronka' }).click()
   await inShops.getByRole('button', { name: 'Dino' }).click()
   await expect(cards(page, 'Lidl').first()).toBeVisible()
