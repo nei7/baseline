@@ -253,7 +253,8 @@ function typeOf(schema: Schema, path: string): DartType {
       name: `List<${item.name}${suffix}>`,
       nullable,
       read: (source) => `[for (final item in ${source} as List) ${item.nullable && item.name !== 'Object' ? `item == null ? null : ${item.read('item')}` : item.read('item')}]`,
-      write: (value) => (item.write('item') === 'item' ? value : `[for (final item in ${value}) ${item.write('item')}]`)
+      // An item that may be null is written as null, like it is read: a number that is not there has nothing to round.
+      write: (value) => (item.write('item') === 'item' ? value : `[for (final item in ${value}) ${item.nullable ? `item == null ? null : ${item.write('item')}` : item.write('item')}]`)
     }
   }
   if (kind === 'object') {

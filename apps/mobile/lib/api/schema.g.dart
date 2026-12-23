@@ -2311,7 +2311,7 @@ final class HeartDay {
   final List<ArousedStretch> aroused;
   final List<double?> levels;
   final StressDay? stress;
-  Json toJson() => {'date': date, 'beats': beats, 'trackers': trackers, 'average': average, 'highest': highest, 'usual': usual == null ? null : usual!.toJson(), 'usualDays': usualDays, 'aroused': [for (final item in aroused) item.toJson()], 'levels': [for (final item in levels) _number(item)], 'stress': stress == null ? null : stress!.toJson()};
+  Json toJson() => {'date': date, 'beats': beats, 'trackers': trackers, 'average': average, 'highest': highest, 'usual': usual == null ? null : usual!.toJson(), 'usualDays': usualDays, 'aroused': [for (final item in aroused) item.toJson()], 'levels': [for (final item in levels) item == null ? null : _number(item)], 'stress': stress == null ? null : stress!.toJson()};
   HeartDay copyWith({String? date, List<int?>? beats, List<String?>? trackers, Object? average = _keep, Object? highest = _keep, Object? usual = _keep, int? usualDays, List<ArousedStretch>? aroused, List<double?>? levels, Object? stress = _keep}) => HeartDay(date: date ?? this.date, beats: beats ?? this.beats, trackers: trackers ?? this.trackers, average: identical(average, _keep) ? this.average : average as int?, highest: identical(highest, _keep) ? this.highest : highest as int?, usual: identical(usual, _keep) ? this.usual : usual as PulseRange?, usualDays: usualDays ?? this.usualDays, aroused: aroused ?? this.aroused, levels: levels ?? this.levels, stress: identical(stress, _keep) ? this.stress : stress as StressDay?);
 }
 
