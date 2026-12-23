@@ -42,6 +42,7 @@ describe('the load of a day', () => {
       basis: { resting: 50, highest: 150, highestFrom: 'own', sex: 'male' },
       missing: [],
       usual: null,
+      usualStrain: null,
       usualDays: 0,
       recent: null,
       before: null
@@ -63,7 +64,7 @@ describe('the load of a day', () => {
     const person = await createPerson()
     await sendHeart(person, STRAP, heartDay(day(-2), AWAKE), heartDay(DAY, { ...AWAKE, ...span(100, 6, 120) }))
     const unknown = { date: DAY, load: null, strain: null, strainBand: null, zoneMin: null, measuredMin: 720, whole: true }
-    expect(await loadOf(person)).toEqual({ items: [unknown], basis: null, missing: ['resting', 'highest'], usual: null, usualDays: 0, recent: null, before: null })
+    expect(await loadOf(person)).toEqual({ items: [unknown], basis: null, missing: ['resting', 'highest'], usual: null, usualStrain: null, usualDays: 0, recent: null, before: null })
 
     await profiled(person)
     await slept(person, -1)
@@ -95,7 +96,7 @@ describe('the load of a day', () => {
     expect((await as(person).get(`/api/v1/load?from=${DAY}&to=${day(-1)}`)).status).toBe(422)
     expect((await as(person).get(`/api/v1/load?from=${day(-MAX_SIGNAL_DAYS)}&to=${DAY}`)).status).toBe(422)
     expect((await as(person).get(`/api/v1/load?from=${DAY}`)).status).toBe(422)
-    expect(await loadOf(person, day(1 - MAX_SIGNAL_DAYS), DAY)).toEqual({ items: [], basis: null, missing: ['resting', 'highest'], usual: null, usualDays: 0, recent: null, before: null })
+    expect(await loadOf(person, day(1 - MAX_SIGNAL_DAYS), DAY)).toEqual({ items: [], basis: null, missing: ['resting', 'highest'], usual: null, usualStrain: null, usualDays: 0, recent: null, before: null })
   })
 })
 
@@ -119,7 +120,7 @@ describe('the usual load', () => {
     expect(yesterday.items).toMatchObject([{ load: 13.4, measuredMin: 540, whole: false }])
 
     await sendHeart(person, EDGE, heartDay(day(-1), span(204, 36, 60)))
-    expect(await loadOf(person)).toMatchObject({ items: [today], usual: { low: 25.5, high: 122.1 }, usualDays: 10 })
+    expect(await loadOf(person)).toMatchObject({ items: [today], usual: { low: 25.5, high: 122.1 }, usualStrain: { low: 2.6, high: 10 }, usualDays: 10 })
   })
 })
 
@@ -137,14 +138,15 @@ describe('the last seven days next to the three weeks before them', () => {
     // An hour at 0.70 of the reserve is twelve on the scale.
     expect((await loadOf(person, day(-1))).items).toMatchObject([{ load: 161, strain: 12, strainBand: 'moderate', whole: false }])
     // 80.5, 26.8, 53.7, 80.5 and 26.8: their sum would be 268.3.
-    expect(await loadOf(person)).toMatchObject({ recent: { load: 53.7, days: 5 }, before: null })
+    expect(await loadOf(person)).toMatchObject({ recent: { load: 53.7, strain: 5.1, days: 5 }, before: null })
 
     // Nine whole days of the three weeks before are too few, and a day before those weeks is no part of them.
     await sendHeart(person, STRAP, ...Array.from({ length: 9 }, (_, index) => active(day(-7 - index), 2)), active(day(-28), 12))
     expect(await loadOf(person)).toMatchObject({ recent: { load: 53.7, days: 5 }, before: null })
     await sendHeart(person, STRAP, active(day(-27), 4))
     const report = await loadOf(person)
-    expect(report).toMatchObject({ recent: { load: 53.7, days: 5 }, before: { load: 29.5, days: 10 } })
+    // On the scale each is the mean of the numbers of its days, a little less than its mean load put on the scale.
+    expect(report).toMatchObject({ recent: { load: 53.7, strain: 5.1, days: 5 }, before: { load: 29.5, strain: 3, days: 10 } })
     // However many days are asked for, they are those of the last of them.
     expect(await loadOf(person, day(-29), DAY)).toMatchObject({ recent: report.recent, before: report.before })
 

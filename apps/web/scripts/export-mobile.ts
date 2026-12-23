@@ -19,6 +19,7 @@ import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
 import { LOAD_DAYS, amountText, loadBars, loadFrom, zoneParts } from '../app/utils/load'
+import { SCORE_DAYS, SCORE_KINDS, aimShare, dayClockText, levelBars, ringShare, scoreBars, scoresFrom, stressBand, stressParts } from '../app/utils/scores'
 import { BARS_DAYS, clockAxis, hourMarks, hoursAxis, hoursBars, meanPulse, stageColumns, stageMinutes, stageRows } from '../app/utils/night-charts'
 import { NIGHT_METRICS, clockText, nightText, nightValue, usualText } from '../app/utils/nights'
 import { formatDecimal, parseDecimal } from '../app/utils/numbers'
@@ -41,6 +42,7 @@ const content = {
   notices: { habitNamedBody: shared.HABIT_NAMED_BODY, buttons: shared.NOTICE_BUTTONS },
   loadSources: shared.LOAD_SOURCES,
   foodScore: { evidence: shared.FOOD_SCORE_EVIDENCE, sources: [shared.BARRETT_2024, shared.MONTEIRO_2019] },
+  scoreSources: { sleep: shared.SLEEP_SCORE_SOURCES, recovery: shared.RECOVERY_SOURCES, strain: shared.STRAIN_SOURCES, stress: shared.STRESS_LEVEL_SOURCES },
   sources: {
     bell2023: shared.BELL_2023,
     coleman2024: shared.COLEMAN_2024,
@@ -377,7 +379,8 @@ for (const minute of [0, 5, 425, 60, 719.5, 1440]) ask('minuteText', minuteText,
 for (const amount of [0, 0.04, 0.05, 0.4, 7.5, 9.94, 9.95, 9.96, 10, 10.4, 10.5, 53.7, 99.5, 144.6, 1234.56]) ask('amountText', amountText, amount)
 for (const zoneMin of [{ nearMax: 5, light: 15, vigorous: 0, moderate: 30 }, { light: 0, moderate: 0, vigorous: 0, nearMax: 0 }, { light: 0, moderate: 0, vigorous: 12.5, nearMax: 0 }, { light: 61.3, moderate: 24.9, vigorous: 9.6, nearMax: 0.4 }]) ask('zoneParts', zoneParts, zoneMin)
 for (const date of ['2026-12-22', '2026-01-15', '2028-03-01', '2027-03-28']) ask('loadFrom', loadFrom, date)
-const loadDay = (date: string, load: number | null, more: Partial<shared.LoadDay> = {}): shared.LoadDay => ({ date, load, zoneMin: null, measuredMin: 720, whole: true, ...more })
+const onScale = (load: number | null) => ({ strain: shared.strainOf(load), strainBand: load === null ? null : shared.strainBand(shared.strainOf(load)) })
+const loadDay = (date: string, load: number | null, more: Partial<shared.LoadDay> = {}): shared.LoadDay => ({ date, load, ...onScale(load), zoneMin: null, measuredMin: 720, whole: true, ...more })
 // A day before the first, the first, one without a number, one that is not whole and came to nothing, the last, and one after it.
 const loadDaysAsked = [loadDay('2026-11-22', 50), loadDay('2026-11-23', 40), loadDay('2026-11-30', null), loadDay('2026-12-01', 0, { whole: false, measuredMin: 90 }), loadDay('2026-12-22', 80.5), loadDay('2026-12-23', 10)]
 ask('loadBars', loadBars, loadDaysAsked, '2026-11-23', '2026-12-22')
@@ -613,6 +616,7 @@ cases.constants = [{
     DEFAULT_TARGET_RIR: shared.DEFAULT_TARGET_RIR, MAX_EXERCISE_STEPS: shared.MAX_EXERCISE_STEPS, MAX_PICTURE_LENGTH: shared.MAX_PICTURE_LENGTH, PICTURE_EDGE: shared.PICTURE_EDGE, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
     SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
+    SCORE_DAYS, STRAIN_MOST: shared.STRAIN_MOST, STRESS_MOST: shared.STRESS_MOST, LEVEL_BANDS: shared.LEVEL_BANDS, STRAIN_BANDS: shared.STRAIN_BANDS, AIM_KINDS: shared.AIM_KINDS, AIM_RULES: shared.AIM_RULES, REGULAR_MIN_NIGHTS: shared.REGULAR_MIN_NIGHTS,
     LOAD_DAYS, WHOLE_DAY_MIN: shared.WHOLE_DAY_MIN, RESTING_MIN_NIGHTS: shared.RESTING_MIN_NIGHTS, RECENT_MIN_DAYS: shared.RECENT_MIN_DAYS, BEFORE_MIN_DAYS: shared.BEFORE_MIN_DAYS, OWN_HIGHEST_RANGE: shared.OWN_HIGHEST_RANGE, EFFORT_ZONES: shared.EFFORT_ZONES,
     MOST_ACTIONS: shared.MOST_ACTIONS, LATER_MINUTES: shared.LATER_MINUTES, NOTICE_KINDS: shared.NOTICE_KINDS, NOTICE_ACTIONS: shared.NOTICE_ACTIONS, REMINDER_ANSWERS: shared.REMINDER_ANSWERS, HABIT_ANSWERS: shared.HABIT_ANSWERS,
     HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS,
@@ -623,6 +627,34 @@ cases.constants = [{
 }]
 
 // ---- the files --------------------------------------------------------------------------------
+
+// How the scores of a day and the aims are shown. The scores themselves are worked out only by the
+// server and have no version in Dart. Nothing here is left to chance, and it is asked last.
+for (const [value, most] of [[null, 100], [0, 100], [61, 100], [100, 100], [120, 100], [-3, 100], [7.3, 21], [21, 21], [12, 0]] as const) ask('ringShare', ringShare, value, most)
+for (const minutes of [0, 5, 59, 60, 690, 720, 1380, 1410, 1435, 1439, 1440, 1500, -30, 629.6]) ask('dayClockText', dayClockText, minutes)
+for (const level of [0, 0.9, 1, 1.9, 2, 3]) ask('stressBand', stressBand, level)
+for (const day of [{ lowMin: 200, midMin: 250, highMin: 20 }, { lowMin: 0, midMin: 0, highMin: 0 }, { lowMin: 0, midMin: 60, highMin: 0 }, { lowMin: 195, midMin: 215, highMin: 60 }]) ask('stressParts', stressParts, day)
+ask('levelBars', levelBars, [null, 0, 0.5, null, null, 1, 1.6, 2, 3, null])
+ask('levelBars', levelBars, [])
+ask('levelBars', levelBars, [null, null])
+for (const date of ['2026-12-23', '2026-01-15', '2028-03-01', '2027-03-28']) ask('scoresFrom', scoresFrom, date)
+const nightScore = (score: number, band: shared.SleepScore['band']): shared.SleepScore => ({ score, band, hours: 90, regular: null, steady: 99, asleepMin: 431, needMin: 480, needFrom: 'default', tracker: 'baseline.strap.5AB' })
+const nightRecovery = (score: number, band: shared.Recovery['band']): shared.Recovery => ({ score, band, hrv: 50, resting: 50, sleep: 93, hrvMs: 64.2, restingHr: 52, usualHrv: { low: 58, high: 71 }, usualResting: { low: 50, high: 55 }, nights: 12 })
+const scoreDay = (date: string, more: Partial<shared.ScoreDay> = {}): shared.ScoreDay => ({ date, sleep: null, recovery: null, recoveryMissing: [], recoveryNights: 0, strain: null, stress: null, ...more })
+// A day before the first, the first with everything, one with a night and no recovery, one with a load alone, one with nothing, the last, and one after it.
+const scoreDaysAsked = [
+  scoreDay('2026-11-23', { sleep: nightScore(70, 'mid') }),
+  scoreDay('2026-11-24', { sleep: nightScore(91, 'high'), recovery: nightRecovery(61, 'mid'), strain: { value: 7.3, band: 'light', whole: true }, stress: { average: 1.2, band: 'mid', lowMin: 195, midMin: 215, highMin: 60, measuredMin: 470 } }),
+  scoreDay('2026-12-01', { sleep: nightScore(64, 'low'), recoveryMissing: ['nights'], recoveryNights: 4 }),
+  scoreDay('2026-12-10', { strain: { value: 14.2, band: 'high', whole: false } }),
+  scoreDay('2026-12-11'),
+  scoreDay('2026-12-23', { sleep: nightScore(100, 'high'), recovery: nightRecovery(23, 'low'), strain: { value: 0, band: 'light', whole: true }, stress: { average: 0.4, band: 'low', lowMin: 60, midMin: 0, highMin: 0, measuredMin: 60 } }),
+  scoreDay('2026-12-24', { sleep: nightScore(80, 'mid') })
+]
+for (const kind of SCORE_KINDS) ask('scoreBars', scoreBars, scoreDaysAsked, kind, '2026-11-24', '2026-12-23')
+ask('scoreBars', scoreBars, [], 'sleep', '2026-11-24', '2026-12-23')
+const aimAsked = (kind: shared.Aim['kind'], value: number | null, target: number | null): Pick<shared.Aim, 'kind' | 'value' | 'target'> => ({ kind, value, target })
+for (const aim of [aimAsked('steps', 6214, 8000), aimAsked('steps', 9000, 8000), aimAsked('steps', null, 8000), aimAsked('steps', 0, 8000), aimAsked('sleep_hours', 7.2, 8), aimAsked('bedtime', 690, 660), aimAsked('protein', 110, null), aimAsked('protein', 110, 0), aimAsked('energy', 1900, 2000), aimAsked('workouts', 2, 3), aimAsked('food_days', 0, 5)]) ask('aimShare', aimShare, aim)
 
 const questions = Object.entries(cases).map(([name, list]) => `  ${JSON.stringify(name)}: [\n${list.map(item => `    ${JSON.stringify(item)}`).join(',\n')}\n  ]`)
 const PUBLIC = resolve(import.meta.dirname, '../public')

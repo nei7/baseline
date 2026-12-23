@@ -1826,17 +1826,6 @@
     {"args":[{"name":"Jajka","category":"legumes"}],"result":"dry"},
     {"args":[{"name":"Jajka","category":"grains"}],"result":"dry"}
   ],
-  "scoreBand": [
-    {"args":[1],"result":"seldom"},
-    {"args":[2],"result":"seldom"},
-    {"args":[30],"result":"seldom"},
-    {"args":[31],"result":"moderate"},
-    {"args":[50],"result":"moderate"},
-    {"args":[69],"result":"moderate"},
-    {"args":[70],"result":"often"},
-    {"args":[71],"result":"often"},
-    {"args":[100],"result":"often"}
-  ],
   "splitSteps": [
     {"args":["Krok 1: Pokrój cebulę.\nKrok 2:\n  Podsmaż."],"result":["Pokrój cebulę.","Podsmaż."]},
     {"args":["1. Zagotuj wodę\n2) Wrzuć makaron\r\n\r\n- Odcedź\n• Podaj"],"result":["Zagotuj wodę","Wrzuć makaron","Odcedź","Podaj"]},
@@ -2098,8 +2087,8 @@
     {"args":["2027-03-28"],"result":"2027-02-27"}
   ],
   "loadBars": [
-    {"args":[[{"date":"2026-11-22","load":50,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-23","load":40,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-30","load":null,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-01","load":0,"zoneMin":null,"measuredMin":90,"whole":false},{"date":"2026-12-22","load":80.5,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-23","load":10,"zoneMin":null,"measuredMin":720,"whole":true}],"2026-11-23","2026-12-22"],"result":[{"date":"2026-11-23","index":0,"load":40,"measuredMin":720,"whole":true},{"date":"2026-12-01","index":8,"load":0,"measuredMin":90,"whole":false},{"date":"2026-12-22","index":29,"load":80.5,"measuredMin":720,"whole":true}]},
-    {"args":[[{"date":"2026-11-22","load":50,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-23","load":40,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-30","load":null,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-01","load":0,"zoneMin":null,"measuredMin":90,"whole":false},{"date":"2026-12-22","load":80.5,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-23","load":10,"zoneMin":null,"measuredMin":720,"whole":true}],"2026-12-23","2027-01-21"],"result":[{"date":"2026-12-23","index":0,"load":10,"measuredMin":720,"whole":true}]},
+    {"args":[[{"date":"2026-11-22","load":50,"strain":4.9,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-23","load":40,"strain":4,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-30","load":null,"strain":null,"strainBand":null,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-01","load":0,"strain":0,"strainBand":"light","zoneMin":null,"measuredMin":90,"whole":false},{"date":"2026-12-22","load":80.5,"strain":7.3,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-23","load":10,"strain":1.1,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true}],"2026-11-23","2026-12-22"],"result":[{"date":"2026-11-23","index":0,"load":40,"measuredMin":720,"whole":true},{"date":"2026-12-01","index":8,"load":0,"measuredMin":90,"whole":false},{"date":"2026-12-22","index":29,"load":80.5,"measuredMin":720,"whole":true}]},
+    {"args":[[{"date":"2026-11-22","load":50,"strain":4.9,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-23","load":40,"strain":4,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-11-30","load":null,"strain":null,"strainBand":null,"zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-01","load":0,"strain":0,"strainBand":"light","zoneMin":null,"measuredMin":90,"whole":false},{"date":"2026-12-22","load":80.5,"strain":7.3,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true},{"date":"2026-12-23","load":10,"strain":1.1,"strainBand":"light","zoneMin":null,"measuredMin":720,"whole":true}],"2026-12-23","2027-01-21"],"result":[{"date":"2026-12-23","index":0,"load":10,"measuredMin":720,"whole":true}]},
     {"args":[[],"2026-11-23","2026-12-22"],"result":[]}
   ],
   "choicesFor": [
@@ -4352,6 +4341,78 @@
     {"args":["2026-12-29T23:30:00Z","UTC",4,"23:30"],"result":"2026-12-21"}
   ],
   "constants": [
-    {"args":[],"result":{"PASSWORD_MIN_LENGTH":10,"LOW_SHARE":0.7,"FAIR_COVERAGE":0.7,"MAX_RATE_PERCENT":{"lose":1,"maintain":0,"gain":0.5},"PROTEIN_PER_KG":{"min":1.6,"max":2.2,"default":1.8},"MAX_STEPS":40,"MAX_STEP_LENGTH":1000,"DEFAULT_TARGET_RIR":2,"MAX_EXERCISE_STEPS":20,"MAX_PICTURE_LENGTH":3500000,"PICTURE_EDGE":1280,"STALL_DAYS":21,"STALL_SESSIONS":4,"SESSIONS_AT_HAND":12,"TAP_WATER":"Woda z kranu","AISLES":["produce","bakery","dairy","meat","fish","dry","canned","seasoning","sweets","drinks","frozen","other"],"DEFAULT_REST_SEC":120,"DEFAULT_ALLOW":{"plan":true,"habits":true,"training":true,"nutrition":true,"shopping":true,"mood":false,"journal":false,"body":false},"NIGHT_RANGES":{"restingHr":{"min":20,"max":200},"hrvMs":{"min":1,"max":400},"breathsPerMin":{"min":4,"max":60}},"MAX_NIGHT_MINUTES":1440,"USUAL_WINDOW_DAYS":28,"USUAL_MIN_NIGHTS":10,"COUNTED_HERE":"baseline.strap.","SHORTEST_NIGHT_MIN":180,"WEEKS_FROM_DAYS":120,"WEEK_MIN_NIGHTS":3,"WHOOP_EXPORT":"whoop.export","LOAD_DAYS":30,"WHOLE_DAY_MIN":600,"RESTING_MIN_NIGHTS":3,"RECENT_MIN_DAYS":5,"BEFORE_MIN_DAYS":10,"OWN_HIGHEST_RANGE":{"min":100,"max":230},"EFFORT_ZONES":["light","moderate","vigorous","nearMax"],"MOST_ACTIONS":3,"LATER_MINUTES":60,"NOTICE_KINDS":["plan","workout","checkin","habit","week"],"NOTICE_ACTIONS":["done","minimal","skip","later","quiet"],"REMINDER_ANSWERS":["later","quiet"],"HABIT_ANSWERS":["done","minimal","skip"],"HOURS":24,"PIECE_MIN":5,"WORKOUT_PIECE_SEC":5,"PULSE_RANGE":{"min":25,"max":230},"CALM_HRV_RANGE":{"min":1,"max":400},"MOST_STEPS_AN_HOUR":15000,"PHONE_STEPS":"baseline.phone.","STAGE_SEC":30,"STAGES":{"awake":"a","light":"l","deep":"d","rem":"r","asleep":"s","missing":"-"},"MAX_STAGES":2880,"AWAKENING_MIN":5,"LATELY_DAYS":7,"LATELY_MIN_NIGHTS":5,"BARS_DAYS":30,"BAND_FROM":{"often":70,"moderate":31,"seldom":1}}}
+    {"args":[],"result":{"PASSWORD_MIN_LENGTH":10,"LOW_SHARE":0.7,"FAIR_COVERAGE":0.7,"MAX_RATE_PERCENT":{"lose":1,"maintain":0,"gain":0.5},"PROTEIN_PER_KG":{"min":1.6,"max":2.2,"default":1.8},"MAX_STEPS":40,"MAX_STEP_LENGTH":1000,"DEFAULT_TARGET_RIR":2,"MAX_EXERCISE_STEPS":20,"MAX_PICTURE_LENGTH":3500000,"PICTURE_EDGE":1280,"STALL_DAYS":21,"STALL_SESSIONS":4,"SESSIONS_AT_HAND":12,"TAP_WATER":"Woda z kranu","AISLES":["produce","bakery","dairy","meat","fish","dry","canned","seasoning","sweets","drinks","frozen","other"],"DEFAULT_REST_SEC":120,"DEFAULT_ALLOW":{"plan":true,"habits":true,"training":true,"nutrition":true,"shopping":true,"mood":false,"journal":false,"body":false},"NIGHT_RANGES":{"restingHr":{"min":20,"max":200},"hrvMs":{"min":1,"max":400},"breathsPerMin":{"min":4,"max":60}},"MAX_NIGHT_MINUTES":1440,"USUAL_WINDOW_DAYS":28,"USUAL_MIN_NIGHTS":10,"COUNTED_HERE":"baseline.strap.","SHORTEST_NIGHT_MIN":180,"WEEKS_FROM_DAYS":120,"WEEK_MIN_NIGHTS":3,"WHOOP_EXPORT":"whoop.export","SCORE_DAYS":30,"STRAIN_MOST":21,"STRESS_MOST":3,"LEVEL_BANDS":["low","mid","high"],"STRAIN_BANDS":["light","moderate","high","veryHigh"],"AIM_KINDS":["sleep_hours","bedtime","steps","workouts","protein","energy","food_days"],"AIM_RULES":{"sleep_hours":{"period":"day","area":"mind","amount":{"min":4,"max":12,"step":0.25,"start":8}},"bedtime":{"period":"day","area":"mind","amount":{"min":0,"max":1435,"step":5,"start":1380}},"steps":{"period":"day","area":"strength","amount":{"min":1000,"max":50000,"step":500,"start":8000}},"workouts":{"period":"week","area":"strength","amount":{"min":1,"max":7,"step":1,"start":3}},"protein":{"period":"day","area":"nutrition","amount":null},"energy":{"period":"day","area":"nutrition","amount":null},"food_days":{"period":"week","area":"nutrition","amount":{"min":1,"max":7,"step":1,"start":5}}},"REGULAR_MIN_NIGHTS":3,"LOAD_DAYS":30,"WHOLE_DAY_MIN":600,"RESTING_MIN_NIGHTS":3,"RECENT_MIN_DAYS":5,"BEFORE_MIN_DAYS":10,"OWN_HIGHEST_RANGE":{"min":100,"max":230},"EFFORT_ZONES":["light","moderate","vigorous","nearMax"],"MOST_ACTIONS":3,"LATER_MINUTES":60,"NOTICE_KINDS":["plan","workout","checkin","habit","week"],"NOTICE_ACTIONS":["done","minimal","skip","later","quiet"],"REMINDER_ANSWERS":["later","quiet"],"HABIT_ANSWERS":["done","minimal","skip"],"HOURS":24,"PIECE_MIN":5,"WORKOUT_PIECE_SEC":5,"PULSE_RANGE":{"min":25,"max":230},"CALM_HRV_RANGE":{"min":1,"max":400},"MOST_STEPS_AN_HOUR":15000,"PHONE_STEPS":"baseline.phone.","STAGE_SEC":30,"STAGES":{"awake":"a","light":"l","deep":"d","rem":"r","asleep":"s","missing":"-"},"MAX_STAGES":2880,"AWAKENING_MIN":5,"LATELY_DAYS":7,"LATELY_MIN_NIGHTS":5,"BARS_DAYS":30}}
+  ],
+  "ringShare": [
+    {"args":[null,100],"result":0},
+    {"args":[0,100],"result":0},
+    {"args":[61,100],"result":0.61},
+    {"args":[100,100],"result":1},
+    {"args":[120,100],"result":1},
+    {"args":[-3,100],"result":0},
+    {"args":[7.3,21],"result":0.3476190476190476},
+    {"args":[21,21],"result":1},
+    {"args":[12,0],"result":0}
+  ],
+  "dayClockText": [
+    {"args":[0],"result":"00:00"},
+    {"args":[5],"result":"00:05"},
+    {"args":[59],"result":"00:59"},
+    {"args":[60],"result":"01:00"},
+    {"args":[690],"result":"11:30"},
+    {"args":[720],"result":"12:00"},
+    {"args":[1380],"result":"23:00"},
+    {"args":[1410],"result":"23:30"},
+    {"args":[1435],"result":"23:55"},
+    {"args":[1439],"result":"23:59"},
+    {"args":[1440],"result":"00:00"},
+    {"args":[1500],"result":"01:00"},
+    {"args":[-30],"result":"23:30"},
+    {"args":[629.6],"result":"10:30"}
+  ],
+  "stressBand": [
+    {"args":[0],"result":"low"},
+    {"args":[0.9],"result":"low"},
+    {"args":[1],"result":"mid"},
+    {"args":[1.9],"result":"mid"},
+    {"args":[2],"result":"high"},
+    {"args":[3],"result":"high"}
+  ],
+  "stressParts": [
+    {"args":[{"lowMin":200,"midMin":250,"highMin":20}],"result":[{"band":"low","minutes":200,"share":0.425531914893617},{"band":"mid","minutes":250,"share":0.5319148936170213},{"band":"high","minutes":20,"share":0.0425531914893617}]},
+    {"args":[{"lowMin":0,"midMin":0,"highMin":0}],"result":[{"band":"low","minutes":0,"share":0},{"band":"mid","minutes":0,"share":0},{"band":"high","minutes":0,"share":0}]},
+    {"args":[{"lowMin":0,"midMin":60,"highMin":0}],"result":[{"band":"low","minutes":0,"share":0},{"band":"mid","minutes":60,"share":1},{"band":"high","minutes":0,"share":0}]},
+    {"args":[{"lowMin":195,"midMin":215,"highMin":60}],"result":[{"band":"low","minutes":195,"share":0.4148936170212766},{"band":"mid","minutes":215,"share":0.4574468085106383},{"band":"high","minutes":60,"share":0.1276595744680851}]}
+  ],
+  "levelBars": [
+    {"args":[[null,0,0.5,null,null,1,1.6,2,3,null]],"result":[{"piece":1,"level":0,"band":"low"},{"piece":2,"level":0.5,"band":"low"},{"piece":5,"level":1,"band":"mid"},{"piece":6,"level":1.6,"band":"mid"},{"piece":7,"level":2,"band":"high"},{"piece":8,"level":3,"band":"high"}]},
+    {"args":[[]],"result":[]},
+    {"args":[[null,null]],"result":[]}
+  ],
+  "scoresFrom": [
+    {"args":["2026-12-23"],"result":"2026-11-24"},
+    {"args":["2026-01-15"],"result":"2025-12-17"},
+    {"args":["2028-03-01"],"result":"2028-02-01"},
+    {"args":["2027-03-28"],"result":"2027-02-27"}
+  ],
+  "scoreBars": [
+    {"args":[[{"date":"2026-11-23","sleep":{"score":70,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-11-24","sleep":{"score":91,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":61,"band":"mid","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":7.3,"band":"light","whole":true},"stress":{"average":1.2,"band":"mid","lowMin":195,"midMin":215,"highMin":60,"measuredMin":470}},{"date":"2026-12-01","sleep":{"score":64,"band":"low","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":["nights"],"recoveryNights":4,"strain":null,"stress":null},{"date":"2026-12-10","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":{"value":14.2,"band":"high","whole":false},"stress":null},{"date":"2026-12-11","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-12-23","sleep":{"score":100,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":23,"band":"low","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":0,"band":"light","whole":true},"stress":{"average":0.4,"band":"low","lowMin":60,"midMin":0,"highMin":0,"measuredMin":60}},{"date":"2026-12-24","sleep":{"score":80,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null}],"sleep","2026-11-24","2026-12-23"],"result":[{"date":"2026-11-24","index":0,"value":91,"band":"high"},{"date":"2026-12-01","index":7,"value":64,"band":"low"},{"date":"2026-12-23","index":29,"value":100,"band":"high"}]},
+    {"args":[[{"date":"2026-11-23","sleep":{"score":70,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-11-24","sleep":{"score":91,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":61,"band":"mid","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":7.3,"band":"light","whole":true},"stress":{"average":1.2,"band":"mid","lowMin":195,"midMin":215,"highMin":60,"measuredMin":470}},{"date":"2026-12-01","sleep":{"score":64,"band":"low","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":["nights"],"recoveryNights":4,"strain":null,"stress":null},{"date":"2026-12-10","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":{"value":14.2,"band":"high","whole":false},"stress":null},{"date":"2026-12-11","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-12-23","sleep":{"score":100,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":23,"band":"low","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":0,"band":"light","whole":true},"stress":{"average":0.4,"band":"low","lowMin":60,"midMin":0,"highMin":0,"measuredMin":60}},{"date":"2026-12-24","sleep":{"score":80,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null}],"recovery","2026-11-24","2026-12-23"],"result":[{"date":"2026-11-24","index":0,"value":61,"band":"mid"},{"date":"2026-12-23","index":29,"value":23,"band":"low"}]},
+    {"args":[[{"date":"2026-11-23","sleep":{"score":70,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-11-24","sleep":{"score":91,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":61,"band":"mid","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":7.3,"band":"light","whole":true},"stress":{"average":1.2,"band":"mid","lowMin":195,"midMin":215,"highMin":60,"measuredMin":470}},{"date":"2026-12-01","sleep":{"score":64,"band":"low","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":["nights"],"recoveryNights":4,"strain":null,"stress":null},{"date":"2026-12-10","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":{"value":14.2,"band":"high","whole":false},"stress":null},{"date":"2026-12-11","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-12-23","sleep":{"score":100,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":23,"band":"low","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":0,"band":"light","whole":true},"stress":{"average":0.4,"band":"low","lowMin":60,"midMin":0,"highMin":0,"measuredMin":60}},{"date":"2026-12-24","sleep":{"score":80,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null}],"strain","2026-11-24","2026-12-23"],"result":[{"date":"2026-11-24","index":0,"value":7.3,"band":"light"},{"date":"2026-12-10","index":16,"value":14.2,"band":"high"},{"date":"2026-12-23","index":29,"value":0,"band":"light"}]},
+    {"args":[[{"date":"2026-11-23","sleep":{"score":70,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-11-24","sleep":{"score":91,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":61,"band":"mid","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":7.3,"band":"light","whole":true},"stress":{"average":1.2,"band":"mid","lowMin":195,"midMin":215,"highMin":60,"measuredMin":470}},{"date":"2026-12-01","sleep":{"score":64,"band":"low","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":["nights"],"recoveryNights":4,"strain":null,"stress":null},{"date":"2026-12-10","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":{"value":14.2,"band":"high","whole":false},"stress":null},{"date":"2026-12-11","sleep":null,"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null},{"date":"2026-12-23","sleep":{"score":100,"band":"high","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":{"score":23,"band":"low","hrv":50,"resting":50,"sleep":93,"hrvMs":64.2,"restingHr":52,"usualHrv":{"low":58,"high":71},"usualResting":{"low":50,"high":55},"nights":12},"recoveryMissing":[],"recoveryNights":0,"strain":{"value":0,"band":"light","whole":true},"stress":{"average":0.4,"band":"low","lowMin":60,"midMin":0,"highMin":0,"measuredMin":60}},{"date":"2026-12-24","sleep":{"score":80,"band":"mid","hours":90,"regular":null,"steady":99,"asleepMin":431,"needMin":480,"needFrom":"default","tracker":"baseline.strap.5AB"},"recovery":null,"recoveryMissing":[],"recoveryNights":0,"strain":null,"stress":null}],"stress","2026-11-24","2026-12-23"],"result":[{"date":"2026-11-24","index":0,"value":1.2,"band":"mid"},{"date":"2026-12-23","index":29,"value":0.4,"band":"low"}]},
+    {"args":[[],"sleep","2026-11-24","2026-12-23"],"result":[]}
+  ],
+  "aimShare": [
+    {"args":[{"kind":"steps","value":6214,"target":8000}],"result":0.77675},
+    {"args":[{"kind":"steps","value":9000,"target":8000}],"result":1},
+    {"args":[{"kind":"steps","value":null,"target":8000}],"result":null},
+    {"args":[{"kind":"steps","value":0,"target":8000}],"result":0},
+    {"args":[{"kind":"sleep_hours","value":7.2,"target":8}],"result":0.9},
+    {"args":[{"kind":"bedtime","value":690,"target":660}],"result":null},
+    {"args":[{"kind":"protein","value":110,"target":null}],"result":null},
+    {"args":[{"kind":"protein","value":110,"target":0}],"result":null},
+    {"args":[{"kind":"energy","value":1900,"target":2000}],"result":0.95},
+    {"args":[{"kind":"workouts","value":2,"target":3}],"result":0.6666666666666666},
+    {"args":[{"kind":"food_days","value":0,"target":5}],"result":0}
   ]
 }

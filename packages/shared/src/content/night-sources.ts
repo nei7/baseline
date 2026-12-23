@@ -98,8 +98,9 @@ export const LEOTA_2026: Source = {
 /**
  * Why the hours of sleep are shown night by night. A panel of experts reviewed 63 publications and
  * agreed by vote that regular times of falling asleep and waking are important for health, safety
- * and performance. A consensus of experts and no experiment, and it gives no number to aim at: so
- * there is no score of regularity here either.
+ * and performance. A consensus of experts and no experiment, and it gives no number to aim at. Since
+ * 23 December 2026 how alike a night lies to the nights before is a part of its score (score-sources.ts),
+ * and how much of the score it is, is a choice of this app.
  */
 export const SLETTEN_2023: Source = {
   citation: 'Sletten T.L., Weaver M.D., Foster R.G., Gozal D., Klerman E.B., Rajaratnam S.M.W., Roenneberg T., Takahashi J.S., Turek F.W., Vitiello M.V., Young M.W., Czeisler C.A. (2023). The importance of sleep regularity: a consensus statement of the National Sleep Foundation sleep timing and variability panel. Sleep Health 9(6):801–820.',

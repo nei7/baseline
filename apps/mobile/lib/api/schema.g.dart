@@ -2347,17 +2347,18 @@ final class StressDay {
 }
 
 final class LoadReport {
-  const LoadReport({required this.items, required this.basis, required this.missing, required this.usual, required this.usualDays, required this.recent, required this.before});
-  factory LoadReport.fromJson(Json json) => LoadReport(items: [for (final item in json['items'] as List) LoadDay.fromJson(item as Json)], basis: json['basis'] == null ? null : LoadBasis.fromJson(json['basis'] as Json), missing: [for (final item in json['missing'] as List) LoadMissing.of(item)], usual: json['usual'] == null ? null : LoadRange.fromJson(json['usual'] as Json), usualDays: (json['usualDays'] as num).toInt(), recent: json['recent'] == null ? null : LoadMean.fromJson(json['recent'] as Json), before: json['before'] == null ? null : LoadMean.fromJson(json['before'] as Json));
+  const LoadReport({required this.items, required this.basis, required this.missing, required this.usual, required this.usualStrain, required this.usualDays, required this.recent, required this.before});
+  factory LoadReport.fromJson(Json json) => LoadReport(items: [for (final item in json['items'] as List) LoadDay.fromJson(item as Json)], basis: json['basis'] == null ? null : LoadBasis.fromJson(json['basis'] as Json), missing: [for (final item in json['missing'] as List) LoadMissing.of(item)], usual: json['usual'] == null ? null : LoadRange.fromJson(json['usual'] as Json), usualStrain: json['usualStrain'] == null ? null : LoadRange.fromJson(json['usualStrain'] as Json), usualDays: (json['usualDays'] as num).toInt(), recent: json['recent'] == null ? null : LoadMean.fromJson(json['recent'] as Json), before: json['before'] == null ? null : LoadMean.fromJson(json['before'] as Json));
   final List<LoadDay> items;
   final LoadBasis? basis;
   final List<LoadMissing> missing;
   final LoadRange? usual;
+  final LoadRange? usualStrain;
   final int usualDays;
   final LoadMean? recent;
   final LoadMean? before;
-  Json toJson() => {'items': [for (final item in items) item.toJson()], 'basis': basis == null ? null : basis!.toJson(), 'missing': [for (final item in missing) item.wire], 'usual': usual == null ? null : usual!.toJson(), 'usualDays': usualDays, 'recent': recent == null ? null : recent!.toJson(), 'before': before == null ? null : before!.toJson()};
-  LoadReport copyWith({List<LoadDay>? items, Object? basis = _keep, List<LoadMissing>? missing, Object? usual = _keep, int? usualDays, Object? recent = _keep, Object? before = _keep}) => LoadReport(items: items ?? this.items, basis: identical(basis, _keep) ? this.basis : basis as LoadBasis?, missing: missing ?? this.missing, usual: identical(usual, _keep) ? this.usual : usual as LoadRange?, usualDays: usualDays ?? this.usualDays, recent: identical(recent, _keep) ? this.recent : recent as LoadMean?, before: identical(before, _keep) ? this.before : before as LoadMean?);
+  Json toJson() => {'items': [for (final item in items) item.toJson()], 'basis': basis == null ? null : basis!.toJson(), 'missing': [for (final item in missing) item.wire], 'usual': usual == null ? null : usual!.toJson(), 'usualStrain': usualStrain == null ? null : usualStrain!.toJson(), 'usualDays': usualDays, 'recent': recent == null ? null : recent!.toJson(), 'before': before == null ? null : before!.toJson()};
+  LoadReport copyWith({List<LoadDay>? items, Object? basis = _keep, List<LoadMissing>? missing, Object? usual = _keep, Object? usualStrain = _keep, int? usualDays, Object? recent = _keep, Object? before = _keep}) => LoadReport(items: items ?? this.items, basis: identical(basis, _keep) ? this.basis : basis as LoadBasis?, missing: missing ?? this.missing, usual: identical(usual, _keep) ? this.usual : usual as LoadRange?, usualStrain: identical(usualStrain, _keep) ? this.usualStrain : usualStrain as LoadRange?, usualDays: usualDays ?? this.usualDays, recent: identical(recent, _keep) ? this.recent : recent as LoadMean?, before: identical(before, _keep) ? this.before : before as LoadMean?);
 }
 
 final class LoadDay {
@@ -2406,12 +2407,13 @@ final class LoadRange {
 }
 
 final class LoadMean {
-  const LoadMean({required this.load, required this.days});
-  factory LoadMean.fromJson(Json json) => LoadMean(load: (json['load'] as num).toDouble(), days: (json['days'] as num).toInt());
+  const LoadMean({required this.load, required this.strain, required this.days});
+  factory LoadMean.fromJson(Json json) => LoadMean(load: (json['load'] as num).toDouble(), strain: (json['strain'] as num).toDouble(), days: (json['days'] as num).toInt());
   final double load;
+  final double strain;
   final int days;
-  Json toJson() => {'load': _number(load), 'days': days};
-  LoadMean copyWith({double? load, int? days}) => LoadMean(load: load ?? this.load, days: days ?? this.days);
+  Json toJson() => {'load': _number(load), 'strain': _number(strain), 'days': days};
+  LoadMean copyWith({double? load, double? strain, int? days}) => LoadMean(load: load ?? this.load, strain: strain ?? this.strain, days: days ?? this.days);
 }
 
 final class ScoreReport {

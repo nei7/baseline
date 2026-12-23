@@ -4374,6 +4374,17 @@
             ],
             "description": "Between which values the load of this person mostly was on the whole days of the four weeks before the last day, by the trackers that measured most of that day. null: not known yet"
           },
+          "usualStrain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same range on the scale of 0 to 21"
+          },
           "usualDays": {
             "type": "integer",
             "description": "From how many days that is known"
@@ -4406,6 +4417,7 @@
           "basis",
           "missing",
           "usual",
+          "usualStrain",
           "usualDays",
           "recent",
           "before"
@@ -4565,6 +4577,10 @@
             "type": "number",
             "description": "The mean load of whole days. A mean and not a sum: a day that was not measured makes it no lower"
           },
+          "strain": {
+            "type": "number",
+            "description": "The mean of what those days were on the scale of 0 to 21"
+          },
           "days": {
             "type": "integer",
             "description": "Of how many whole days"
@@ -4572,6 +4588,7 @@
         },
         "required": [
           "load",
+          "strain",
           "days"
         ]
       },

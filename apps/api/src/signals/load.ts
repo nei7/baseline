@@ -2,7 +2,7 @@
  * The load of days. Nothing of it is kept: it is worked out when it is read, by the rules in
  * domain/load.ts of the shared package, from the pulse of each day and of the workouts in it.
  */
-import { type LoadReport, type LocalDate, MAX_SIGNAL_DAYS, PIECE_MIN, USUAL_WINDOW_DAYS, WORKOUT_PIECE_SEC, addDays, countedHeart, dateRange, dayLoad, diffDays, recentLoad, usualLoad } from '@baseline/shared'
+import { type LoadReport, type LocalDate, MAX_SIGNAL_DAYS, PIECE_MIN, USUAL_WINDOW_DAYS, WORKOUT_PIECE_SEC, addDays, countedHeart, dateRange, dayLoad, diffDays, recentLoad, strainOf, usualLoad } from '@baseline/shared'
 import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm'
 import { db } from '../db/client'
 import { heartDays, trackers, workoutHearts, workouts } from '../db/schema'
@@ -110,6 +110,7 @@ export async function listLoad(userId: string, from: LocalDate, to: LocalDate): 
     basis: basis && { ...basis, resting: Math.round(basis.resting * 10) / 10 },
     missing,
     usual: usual.usual,
+    usualStrain: usual.usual && { low: strainOf(usual.usual.low), high: strainOf(usual.usual.high) },
     usualDays: usual.days,
     recent: lately.recent,
     before: lately.before

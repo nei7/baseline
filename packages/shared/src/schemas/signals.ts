@@ -126,6 +126,7 @@ export const LoadRangeSchema = z.object({ low: z.number(), high: z.number() }).m
 export const LoadMeanSchema = z
   .object({
     load: z.number().describe('The mean load of whole days. A mean and not a sum: a day that was not measured makes it no lower'),
+    strain: z.number().describe('The mean of what those days were on the scale of 0 to 21'),
     days: z.number().int().describe('Of how many whole days')
   })
   .meta({ id: 'LoadMean' })
@@ -136,6 +137,7 @@ export const LoadReportSchema = z
     basis: orNull(LoadBasisSchema).describe('From which resting and highest pulse the last of the days asked for is worked out. An earlier day is worked out from its own. null: something is missing'),
     missing: z.array(z.enum(LOAD_MISSING)).describe('What that is. resting: three nights with a pulse in the last four weeks. highest: a date of birth or the highest pulse of the person, in their profile'),
     usual: orNull(LoadRangeSchema).describe('Between which values the load of this person mostly was on the whole days of the four weeks before the last day, by the trackers that measured most of that day. null: not known yet'),
+    usualStrain: orNull(LoadRangeSchema).describe('The same range on the scale of 0 to 21'),
     usualDays: z.number().int().describe('From how many days that is known'),
     recent: orNull(LoadMeanSchema).describe(`The whole days among the ${RECENT_DAYS} that end on the last day, by the same trackers. null: fewer than ${RECENT_MIN_DAYS} of them`),
     before: orNull(LoadMeanSchema).describe(`The whole days among the ${BEFORE_DAYS} before those, to stand next to it and not to be divided by. null: fewer than ${BEFORE_MIN_DAYS} of them`)

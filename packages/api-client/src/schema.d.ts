@@ -2863,6 +2863,8 @@ export interface components {
             missing: ("resting" | "highest")[];
             /** @description Between which values the load of this person mostly was on the whole days of the four weeks before the last day, by the trackers that measured most of that day. null: not known yet */
             usual: components["schemas"]["LoadRange"] | null;
+            /** @description The same range on the scale of 0 to 21 */
+            usualStrain: components["schemas"]["LoadRange"] | null;
             /** @description From how many days that is known */
             usualDays: number;
             /** @description The whole days among the 7 that end on the last day, by the same trackers. null: fewer than 5 of them */
@@ -2920,6 +2922,8 @@ export interface components {
         LoadMean: {
             /** @description The mean load of whole days. A mean and not a sum: a day that was not measured makes it no lower */
             load: number;
+            /** @description The mean of what those days were on the scale of 0 to 21 */
+            strain: number;
             /** @description Of how many whole days */
             days: number;
         };

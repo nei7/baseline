@@ -2082,7 +2082,7 @@
     "stageShares": "Procenty to część czasu od zaśnięcia do pobudki.",
     "goTo": "Przejdź do dnia",
     "many": "Noce na wykresie",
-    "lately": "Tydzień do tej nocy: średnio {lately} snu, z\u00a0{n}\u00a0nocy. Cztery tygodnie wcześniej: średnio {before}, z\u00a0{m}\u00a0nocy.",
+    "lately": "Tydzień do tej nocy: średnio {lately} snu, z {n} nocy. Cztery tygodnie wcześniej: średnio {before}, z {m} nocy.",
     "stageBars": "Fazy noc po nocy",
     "stageWeeks": "Fazy tydzień po tygodniu",
     "hours": {
@@ -2113,9 +2113,9 @@
       "stages": "Fazy snu są najmniej pewne. W jednym badaniu sześć urządzeń zgadzało się z pomiarem w laboratorium przez 50–65% czasu. Zespół, który je zrobił, dostaje wsparcie od firmy WHOOP; firma nie brała w nim udziału.",
       "own": "Noce z opaski, z którą telefon łączy się sam przez Bluetooth, liczy Baseline. Początek i koniec nocy poznaje po tym, że nadgarstek długo się nie obraca. Długość snu i fazy szacuje z tętna i ruchu mała sieć neuronowa. Uczyła się na nocach ponad 1400 osób, którym w tym czasie mierzono sen elektrodami na głowie. U 69 zdrowych osób, których nie znała, zgadzała się z tym pomiarem przez 76–83% czasu, zależnie od badania. Ludzie, którzy zawodowo opisują takie pomiary, zgadzają się ze sobą w około 88%. Gdy początek i koniec nocy były znane, myliła się średnio o 12 min w długości snu, o 17 min w REM i o 26 min w śnie głębokim. Minutom snu głębokiego ufaj najmniej. Na opasce WHOOP nikt tego nie sprawdził.",
       "hrv": "HRV mocno różni się między zdrowymi ludźmi. Dlatego porównuj je ze swoimi nocami, a nie z cudzymi.",
-      "quality": "Zespół ekspertów przejrzał 277 badań i uznał, że o jakości snu zdrowych osób mówią: czas zasypiania, liczba wybudzeń dłuższych niż 5 minut, czas czuwania w nocy i to, jaką część czasu w łóżku zajmuje sen. Co do faz snu zgoda była mniejsza albo nie było jej wcale, dlatego fazy nie mają tu żadnego celu. Nie wiemy, kiedy kładziesz się do łóżka, więc pokazujemy sen jako część czasu od zaśnięcia do pobudki. To nie jest ta sama liczba.",
-      "regular": "Inny zespół ekspertów przejrzał 63 publikacje i uznał, że regularne pory zasypiania i wstawania są ważne dla zdrowia. To uzgodnione stanowisko ekspertów, a nie wynik eksperymentu, i nie podaje liczby, do której warto dążyć. Dlatego godziny snu pokazujemy noc po nocy, bez żadnej oceny.",
-      "means": "W badaniu 10\u00a0412 osób, które przez rok nosiły opaskę WHOOP, do wiarygodnej średniej długości snu wystarczało 7 nocy. Żeby wiarygodnie ocenić, jak bardzo noce różnią się od siebie, trzeba było ponad 40 nocy. Dlatego średniej z tygodnia można ufać bardziej niż zakresowi „zwykle” z 4 tygodni: traktuj go jako przybliżenie. Trzech autorów tego badania jest opłacanych przez WHOOP.",
+      "quality": "Zespół ekspertów przejrzał 277 badań i uznał, że o jakości snu zdrowych osób mówią: czas zasypiania, liczba wybudzeń dłuższych niż 5 minut, czas czuwania w nocy i to, jaką część czasu w łóżku zajmuje sen. Co do faz snu zgoda była mniejsza albo nie było jej wcale, dlatego fazy nie mają tu celu i nie wchodzą do oceny snu. Nie wiemy, kiedy kładziesz się do łóżka, więc pokazujemy sen jako część czasu od zaśnięcia do pobudki. To nie jest ta sama liczba.",
+      "regular": "Inny zespół ekspertów przejrzał 63 publikacje i uznał, że regularne pory zasypiania i wstawania są ważne dla zdrowia. To uzgodnione stanowisko ekspertów, a nie wynik eksperymentu, i nie podaje liczby, do której warto dążyć. Dlatego regularność to niewielka część oceny snu, a jak duża, wybraliśmy sami.",
+      "means": "W badaniu 10 412 osób, które przez rok nosiły opaskę WHOOP, do wiarygodnej średniej długości snu wystarczało 7 nocy. Żeby wiarygodnie ocenić, jak bardzo noce różnią się od siebie, trzeba było ponad 40 nocy. Dlatego średniej z tygodnia można ufać bardziej niż zakresowi „zwykle” z 4 tygodni: traktuj go jako przybliżenie. Trzech autorów tego badania jest opłacanych przez WHOOP.",
       "limits": "Te badania sprawdzały konkretne, starsze urządzenia. Twoja opaska i jej aplikacja mogą mierzyć inaczej. Traktuj liczby jako przybliżenie, a nie wynik badania lekarskiego."
     }
   },
@@ -2141,12 +2141,26 @@
       "failed": "Nie udało się wczytać tętna z tego dnia."
     },
     "arousal": {
-      "title": "Pobudzenie ciała",
-      "none": "Tego dnia nic nie odbiegało od tego, co u Ciebie zwykłe.",
-      "later": "Pokażemy je, gdy zbierze się {n} dni z 4 tygodni. Wtedy będzie wiadomo, co jest u Ciebie zwykłe.",
-      "cannot": "To urządzenie nie mówi, kiedy ciało było w bezruchu, więc nie da się go tu pokazać.",
+      "title": "Stres z ciała",
+      "none": "Tego dnia było za mało bezruchu z pomiarem, żeby podać poziom. Potrzeba co najmniej godziny.",
+      "later": "Pokażemy go, gdy zbierze się {n} dni z 4 tygodni. Wtedy będzie wiadomo, co jest u Ciebie zwykłe.",
+      "cannot": "To urządzenie nie mówi, kiedy ciało było w bezruchu, więc nie da się tu policzyć poziomu.",
       "stress": "Twój stres w check-inie: {n} na 5",
-      "what": "To chwile bez ruchu, w których tętno było wyższe, a HRV niższe niż u Ciebie zwykle. Tak działa stres, ale też radość, kawa, upał, posiłek i infekcja. Urządzenie ich nie odróżni."
+      "what": "Poziom od 0 do 3 dla każdych 5 minut w bezruchu: jak daleko tętno było powyżej, a HRV poniżej tego, co u Ciebie zwykłe. 1 znaczy: jak zwykle. Tak działa stres, ale też radość, kawa, upał, posiłek i infekcja. Urządzenie ich nie odróżni.",
+      "average": "Średnio {level} na 3",
+      "measured": "Poziom znamy dla {time} tego dnia: tyle było bezruchu poza snem i treningiem. Reszta dnia nie ma poziomu. Nie znaczy to, że była spokojna.",
+      "legend": {
+        "low": "Niski, poniżej 1",
+        "mid": "Średni, od 1 do 2",
+        "high": "Wysoki, od 2"
+      },
+      "chart": "Poziom stresu z ciała w ciągu dnia",
+      "gap": "Przerwy na wykresie to ruch, sen, trening albo brak pomiaru.",
+      "both": "Jedno nie poprawia drugiego: to, co czujesz, i to, co zmierzyła opaska, często się różnią.",
+      "days": {
+        "title": "Stres z ciała dzień po dniu",
+        "label": "Średni poziom z ostatnich {n} dni"
+      }
     },
     "steps": {
       "title": "Kroki",
@@ -2166,7 +2180,7 @@
     },
     "load": {
       "title": "Obciążenie",
-      "lead": "Jedna liczba z samego tętna. Rośnie z czasem i z tym, jak blisko najwyższego było tętno. Nie ma jednostki ani celu i nie jest oceną.",
+      "lead": "Liczba od 0 do 21 z samego tętna. Rośnie z czasem i z tym, jak blisko najwyższego było tętno. Im wyżej, tym trudniej o kolejny punkt. Wzór jest nasz: to nie jest Strain z WHOOP.",
       "day": "Tego dnia",
       "usual": "Zwykle u Ciebie",
       "usualLater": "Co jest u Ciebie zwykłe, pokażemy, gdy zbierze się {needed} pełnych dni z 4 tygodni. Potrzeba jeszcze {n}.",
@@ -2213,7 +2227,7 @@
         "more": "Zobacz, czego brakuje"
       },
       "evidence": {
-        "what": "Ta liczba powstaje z samego tętna. Liczy wszystko, co je podniosło, i nie wie, co to było. Nie jest oceną i nie ma celu.",
+        "what": "Ta liczba powstaje z samego tętna. Liczy wszystko, co je podniosło, i nie wie, co to było. Nie ma celu i nie daje punktów.",
         "strength": "W treningu siłowym czujniki na nadgarstku pokazywały tętno średnio o około 7 uderzeń na minutę za niskie (przegląd 44 badań). Taki trening dostaje więc tutaj niższą liczbę. Serie i ciężary są w samym treningu.",
         "movement": "W ruchu błąd optycznych czujników tętna, takich jak w opaskach i zegarkach, był średnio o 30% większy niż w spoczynku.",
         "heat": "Upał i odwodnienie podnoszą tętno bez większego wysiłku, więc liczba wtedy też rośnie.",
@@ -2222,16 +2236,133 @@
         "zones": "Strefy są z zaleceń American College of Sports Medicine z 2011 roku. To części drogi od tętna spoczynkowego do najwyższego: lekki wysiłek od 30%, umiarkowany od 40%, intensywny od 60%, blisko maksimum od 90%.",
         "whole": "Dzień jest pełny od 10 godzin pomiaru poza nocą: tyle zaleca sieć INTERLIVE (2025). Zaleca też brać tętno z nocy jako spoczynkowe. Niepełny dzień ma liczbę taką, jaka wyszła, i nie przeliczamy go na pełny.",
         "usual": "„Zwykle u Ciebie” to zakres, w którym mieściło się około 8 na 10 Twoich pełnych dni z poprzednich 4 tygodni, mierzonych tym samym urządzeniem. Średnie z 7 dni i z 3 tygodni przed nimi też liczymy tylko z pełnych dni. To średnie, a nie sumy, więc dzień bez pomiaru ich nie obniża.",
-        "age": "Najwyższe tętno z wieku liczymy równaniem 211 − 0,64 × wiek. U 3320 zdrowych dorosłych jego błąd standardowy wynosił około 11 uderzeń na minutę, więc zmierzona wartość jest lepsza."
-      }
+        "age": "Najwyższe tętno z wieku liczymy równaniem 211 − 0,64 × wiek. U 3320 zdrowych dorosłych jego błąd standardowy wynosił około 11 uderzeń na minutę, więc zmierzona wartość jest lepsza.",
+        "scale": "Skala 0–21 jest nasza. Sumę z tętna przeliczamy tak, żeby godzina przy 70% drogi od tętna spoczynkowego do najwyższego dawała około 12. Każdy kolejny punkt wymaga więcej wysiłku niż poprzedni, więc do 21 nie da się dojść. Słowa: do 10 lekkie, od 10 umiarkowane, od 14 wysokie, od 18 bardzo wysokie. Takie same granice ma Strain w WHOOP, ale wzory są inne i liczby nie będą takie same."
+      },
+      "raw": "Suma z tętna, zanim trafi na skalę: {load}"
     },
     "evidence": {
       "one": "Każda godzina kroków i każde 5 minut tętna pochodzi z jednego urządzenia: głównego, a gdy ono nic nie zmierzyło, z następnego. Godzina kroków z opaski liczy się, gdy była na ręce co najmniej pół godziny.",
       "usual": "„Zwykle w spokoju” to zakres, w którym mieści się około 8 na 10 Twoich chwil bez ruchu z poprzednich 4 tygodni, bez nocy i treningów. HRV mocno różni się między zdrowymi ludźmi, dlatego porównujemy Cię tylko z Tobą.",
-      "stress": "Nie pokazujemy wyniku stresu. W badaniu 781 studentów z zegarkami stres z pomiaru u większości nie pokrywał się z tym, co sami zgłaszali. Dlatego obok jest Twoja ocena z check-inu.",
-      "laboratory": "W laboratorium u 197 osób nawet tętno poprawione o ruch tylko w ograniczonym stopniu odróżniało stres od wysiłku. To, od kiedy mówimy o pobudzeniu, jest naszym wyborem, a nie progiem z badań.",
+      "stress": "Poziom stresu z ciała liczymy sami, w skali 0–3. W badaniu 781 studentów z zegarkami stres z pomiaru u większości nie pokrywał się z tym, co sami zgłaszali. Dlatego obok jest Twoja ocena z check-inu i żadna z nich nie poprawia drugiej.",
+      "laboratory": "W laboratorium u 197 osób nawet tętno poprawione o ruch tylko w ograniczonym stopniu odróżniało stres od wysiłku. Poziom 1 to środek Twojego zwykłego zakresu, a od 2 tętno i HRV są poza nim. Te granice są naszym wyborem, a nie progiem z badań.",
       "wrist": "Opaska WHOOP 4.0 na nadgarstku 28 zdrowych, aktywnych osób myliła się średnio o 3% w spoczynku, 6% na rowerze i bieżni i 17% przy burpees. Ćwiczeń siłowych tam nie było.",
       "steps": "Kroki z opaski WHOOP 5.0 traktuj jako szacunek: czytamy jej licznik i nie znaleźliśmy badania jego dokładności. Telefon liczy tylko wtedy, gdy masz go przy sobie."
+    }
+  },
+  "scores": {
+    "today": {
+      "title": "Ciało dziś",
+      "sleep": "Sen",
+      "recovery": "Regeneracja",
+      "strain": "Obciążenie",
+      "stress": "Stres z ciała",
+      "stressValue": "średnio {level} na 3",
+      "noSleep": "brak nocy",
+      "noRecovery": "za mało danych",
+      "noStrain": "brak tętna",
+      "soFar": "Obciążenie i stres pokazują dzień do tej chwili.",
+      "openSleep": "Zobacz ocenę snu",
+      "openRecovery": "Zobacz regenerację",
+      "openStrain": "Zobacz obciążenie i stres z ciała",
+      "failed": "Nie udało się wczytać ocen."
+    },
+    "outOf": "{value} na {most}",
+    "ring": "{name}: {value} na {most}, {band}",
+    "ringEmpty": "{name}: {reason}",
+    "bands": {
+      "sleep": {
+        "low": "niska",
+        "mid": "średnia",
+        "high": "wysoka"
+      },
+      "recovery": {
+        "low": "niska",
+        "mid": "zwykła",
+        "high": "wysoka"
+      },
+      "stress": {
+        "low": "niski",
+        "mid": "średni",
+        "high": "wysoki"
+      },
+      "strain": {
+        "light": "lekkie",
+        "moderate": "umiarkowane",
+        "high": "wysokie",
+        "veryHigh": "bardzo wysokie"
+      }
+    },
+    "sleep": {
+      "title": "Ocena snu",
+      "lead": "Liczba od 0 do 100 z trzech rzeczy: ile było snu, jak regularna była pora nocy i jaką jej część zajął sen. Wzór jest nasz.",
+      "parts": {
+        "hours": "Godziny snu",
+        "regular": "Regularność",
+        "steady": "Ciągłość"
+      },
+      "hoursNote": "{asleep} z {need}",
+      "regularNote": "Na ile pora tej nocy pokrywa się z porami nocy z poprzednich 7 dni.",
+      "regularLater": "Pokażemy ją, gdy z poprzednich 7 dni będą co najmniej {n} noce.",
+      "steadyNote": "Sen zajął {share} czasu od zaśnięcia do pobudki.",
+      "needAim": "Godziny liczymy wobec Twojego celu snu: {hours}.",
+      "needDefault": "Godziny liczymy wobec 8 godzin: to środek zaleceń dla dorosłych (7–9 godzin). Możesz ustawić własny cel snu.",
+      "setAim": "Ustaw cel snu",
+      "days": {
+        "title": "Ocena noc po nocy",
+        "label": "Ocena snu z ostatnich {n} dni"
+      },
+      "evidence": {
+        "title": "Skąd ta ocena i na ile jej ufać",
+        "own": "Wzór ułożyliśmy sami: godziny snu to 70% oceny, regularność 15% i ciągłość 15%. Żaden producent opasek nie podaje swojego wzoru, więc to nie jest ocena z WHOOP ani z innej aplikacji. Nikt nie sprawdził, czy idzie w parze z tym, jak się czujesz.",
+        "hours": "Dorosłym zaleca się co najmniej 7 godzin snu, najczęściej 7–9, a od 65 lat 7–8. To uzgodnione stanowiska ekspertów. Potrzeby są różne, dlatego możesz ustawić własny cel.",
+        "regular": "Regularność liczymy w skali wskaźnika regularności snu: 100 to noce o tej samej porze, 0 to przypadek. W badaniu blisko 61 tysięcy osób, średnio 63-letnich, regularniejszy sen szedł w parze z dłuższym życiem. To obserwacja: nie wiadomo, czy regularność jest przyczyną.",
+        "steady": "Ciągłość jest pełna, gdy sen zajął co najmniej 90% czasu od zaśnięcia do pobudki, a zerowa przy 75%. Te granice są nasze i łagodniejsze od zaleceń ekspertów (do 20 minut czuwania w nocy), bo opaski słabo rozpoznają leżenie bez snu.",
+        "stages": "Fazy snu nie wchodzą do oceny: z nadgarstka wychodzą zbyt niepewnie.",
+        "words": "Słowa przy liczbie (od 70 średnia, od 85 wysoka) są naszym wyborem, a nie progiem z badań."
+      }
+    },
+    "recovery": {
+      "title": "Regeneracja",
+      "lead": "Liczba od 0 do 100: jak ta noc wypada na tle Twoich nocy z ostatnich 4 tygodni. 50 znaczy: jak zwykle u Ciebie. Wzór jest nasz.",
+      "about": "Jak ciało wyszło z nocy na tle Twoich zwykłych nocy: HRV, tętno spoczynkowe i sen.",
+      "open": "Zobacz",
+      "openLabel": "Zobacz regenerację",
+      "parts": {
+        "hrv": "HRV w nocy",
+        "resting": "Tętno spoczynkowe",
+        "sleep": "Ocena snu"
+      },
+      "hrvNote": "{value} ms. Zwykle u Ciebie {low}–{high} ms.",
+      "restingNote": "{value}/min. Zwykle u Ciebie {low}–{high}/min.",
+      "sleepNote": "{score} na 100",
+      "partsLead": "Każda część ma od 0 do 100. Przy HRV i tętnie 50 to Twoja średnia z ostatnich 4 tygodni. Wyższe HRV i niższe tętno niż zwykle dają więcej.",
+      "nights": "Porównujemy z {n} nocami z ostatnich 4 tygodni, z tego samego urządzenia.",
+      "missing": {
+        "title": "Tej nocy nie da się jeszcze tak policzyć.",
+        "hrv": "Ta noc nie ma HRV. Mierzy je opaska albo zegarek, w którym śpisz.",
+        "resting": "Ta noc nie ma tętna spoczynkowego.",
+        "nights": "Potrzeba {needed} nocy z HRV i tętnem z ostatnich 4 tygodni, z tego samego urządzenia. Jest {n}.",
+        "noNight": "Nie ma nocy z tego dnia."
+      },
+      "days": {
+        "title": "Regeneracja dzień po dniu",
+        "label": "Regeneracja z ostatnich {n} dni"
+      },
+      "previous": "Poprzedni dzień",
+      "next": "Następny dzień",
+      "goTo": "Przejdź do dnia",
+      "failed": "Nie udało się wczytać regeneracji.",
+      "emptyTitle": "Nie ma tu jeszcze regeneracji",
+      "emptyBody": "Pojawi się, gdy opaska albo zegarek prześle noce z HRV i tętnem spoczynkowym.",
+      "evidence": {
+        "title": "Skąd ta liczba i na ile jej ufać",
+        "own": "Wzór ułożyliśmy sami: HRV to połowa liczby, tętno spoczynkowe ćwierć i ocena snu ćwierć. Producenci opasek nie podają swoich wzorów, więc to nie jest Recovery z WHOOP. Granice słów (do 33 niska, od 67 wysoka) są takie same jak tam, żeby liczby czytało się podobnie.",
+        "self": "HRV mocno różni się między zdrowymi ludźmi, dlatego porównujemy Cię tylko z Tobą. Liczba mówi, gdzie ta noc leży wśród Twoich nocy. O zdrowiu nie mówi nic.",
+        "oneNight": "Osoby, które prowadzą sportowców, czytają HRV ze średnich z kilku dni, a nie z jednej nocy, i nie znalazły progu, od którego zmiana na pewno coś znaczy. Jedna niska liczba mówi więc niewiele.",
+        "training": "W badaniach treningi planowane według porannego HRV dawały wyniki tylko trochę lepsze niż plan ułożony z góry, a różnica mogła być przypadkiem. Ta liczba nie mówi więc, czy dziś trenować.",
+        "validated": "Przegląd 14 takich ocen od 10 producentów: żaden nie podał wzoru, a tylko nieliczni pokazali badania. Nasza też nie ma badania, które by ją sprawdziło."
+      }
     }
   },
   "trackers": {
@@ -2532,6 +2663,65 @@
         "habit_days": "{n} dzień | {n} dni | {n} dni",
         "tasks": "{n} zadanie | {n} zadania | {n} zadań"
       }
+    }
+  },
+  "aims": {
+    "title": "Cele dnia i tygodnia",
+    "lead": "Wybierz, co chcesz robić. Spełniony cel dnia daje {day} XP, a tygodnia {week} XP. Niespełniony nic nie kosztuje.",
+    "kinds": {
+      "sleep_hours": "Sen",
+      "bedtime": "Pora snu",
+      "steps": "Kroki",
+      "workouts": "Treningi",
+      "protein": "Białko",
+      "energy": "Energia",
+      "food_days": "Dni z posiłkami"
+    },
+    "about": {
+      "sleep_hours": "Tyle godzin snu w nocy. Liczą się godziny z check-inu, a gdy ich nie ma, z opaski lub zegarka.",
+      "bedtime": "Zaśnięcie najpóźniej pół godziny po tej godzinie. Potrzebna jest noc z opaski lub zegarka.",
+      "steps": "Tyle kroków w ciągu dnia: z opaski, zegarka albo telefonu.",
+      "workouts": "Tyle skończonych treningów od poniedziałku do niedzieli.",
+      "protein": "Białko z dziennika posiłków co najmniej takie jak w Twoim celu żywieniowym.",
+      "energy": "Energia z dziennika w granicach 10% od Twojego celu żywieniowego. Liczymy ją po zakończeniu dnia. Za zjedzenie mniej nie ma punktów.",
+      "food_days": "Tyle dni z choć jednym wpisem w dzienniku posiłków, od poniedziałku do niedzieli."
+    },
+    "amount": {
+      "plain": "{value} z {target}",
+      "grams": "{value} z {target} g",
+      "kcal": "{value} z {target} kcal",
+      "week": "{value} z {target} w tym tygodniu",
+      "bedtime": "Zaśnięcie o {value}, cel: do {target}",
+      "target": "Cel: {target}",
+      "targetBedtime": "Cel: do {target}",
+      "noTarget": "Najpierw ustaw cel żywieniowy"
+    },
+    "today": {
+      "title": "Twoje cele",
+      "met": "Spełniony",
+      "xp": "+{xp} XP",
+      "energyLater": "Energię rozliczymy po zakończeniu dnia.",
+      "edit": "Zmień cele",
+      "failed": "Nie udało się wczytać celów."
+    },
+    "form": {
+      "switch": "Cel: {name}",
+      "number": {
+        "sleep_hours": "Godziny snu",
+        "bedtime": "Zasnąć do",
+        "steps": "Kroki dziennie",
+        "workouts": "Treningi w tygodniu",
+        "food_days": "Dni w tygodniu"
+      },
+      "less": "Mniej",
+      "more": "Więcej",
+      "byTargets": "Według Twojego celu żywieniowego.",
+      "setTargets": "Ustaw cel żywieniowy",
+      "xpDay": "{xp} XP za dzień",
+      "xpWeek": "{xp} XP za tydzień",
+      "fromToday": "Zmiana działa od dziś. Wcześniejsze dni zostają takie, jakie były.",
+      "notScores": "Punktów nie ma za wagę, regenerację ani stres z ciała: tego nie robisz, to się dzieje.",
+      "failed": "Nie udało się zapisać celu."
     }
   },
   "areas": {

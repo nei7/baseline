@@ -245,6 +245,8 @@ export const BEFORE_MIN_DAYS = 10
 /** The mean load of some whole days, to one decimal place, and how many days it is of. */
 export interface MeanLoad {
   load: number
+  /** The mean of what those days were on the scale of 0 to 21: of the numbers a person sees, which is less than the mean load put on the scale. */
+  strain: number
   days: number
 }
 
@@ -258,7 +260,8 @@ export function recentLoad(past: readonly PastLoad[], { date, line }: Pick<PastL
   const from = addDays(date, 1 - RECENT_DAYS)
   const mean = (first: LocalDate, last: LocalDate, least: number): MeanLoad | null => {
     const loads = past.flatMap((day) => (day.whole && day.load !== null && day.line !== null && day.line === line && day.date >= first && day.date <= last ? [day.load] : []))
-    return loads.length < least ? null : { load: tenth(loads.reduce((sum, load) => sum + load, 0) / loads.length), days: loads.length }
+    const meanOf = (values: readonly number[]) => tenth(values.reduce((sum, value) => sum + value, 0) / values.length)
+    return loads.length < least ? null : { load: meanOf(loads), strain: meanOf(loads.map((load) => strainOf(load))), days: loads.length }
   }
   return { recent: mean(from, date, RECENT_MIN_DAYS), before: mean(addDays(from, -BEFORE_DAYS), addDays(from, -1), BEFORE_MIN_DAYS) }
 }

@@ -27,6 +27,12 @@
     --zone-moderate: #ee6c29;
     --zone-vigorous: #bd4c02;
     --zone-near-max: #893500;
+
+    /* The three bands of a score (low, middle, high): the hue of the stages in three steps, checked
+       the same way. Never red: a low number is no alarm, and the word next to it says which band. */
+    --level-low: #84b9f3;
+    --level-mid: #338ced;
+    --level-high: #0e3d7e;
   }
 
   .dark {
@@ -47,6 +53,9 @@
     --zone-moderate: #c34d01;
     --zone-vigorous: #f16f30;
     --zone-near-max: #ffae8b;
+    --level-low: #1757ac;
+    --level-mid: #338ced;
+    --level-high: #b6d5f8;
   }
 }
 
