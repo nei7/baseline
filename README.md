@@ -66,7 +66,8 @@ Gotowe:
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
 - **Noce z opaski:** telefon z Androidem sam łączy się z opaską WHOOP 5.0 przez Bluetooth, bez aplikacji WHOOP i bez chmury. Pobiera z niej tętno i ruch, liczy sen i jego fazy, tętno spoczynkowe i HRV, a na serwer wysyła samą noc. Robi to po otwarciu aplikacji i mniej więcej co godzinę w tle. Noce z innych opasek i zegarków czyta z Health Connect, a każde inne urządzenie może wysyłać je przez API, z własnym kluczem. Noce z całego czasu wczytasz z kopii danych, którą daje WHOOP, a wszystkie, które tu są, zapiszesz jako arkusz (CSV). Jedna noc ma przebieg faz z tętnem i HRV, godziny zaśnięcia i pobudki, czuwanie i wybudzenia, a wiele nocy to fazy i godziny snu noc po nocy. Wszystko stoi obok tego, co jest zwykłe u tej samej osoby, bez punktów i ocen, z opisem, na ile ufać takim pomiarom. Godziny snu podpowiadają się w check-inie i zaliczają nawyk snu. Jak to włączyć: niżej, w „Noce z opaski”.
-- **Tętno i kroki:** tętno na żywo podczas treningu z opaską WHOOP 5.0 i jego wykres po treningu, tętno i kroki z całego dnia z opaski, zegarka albo samego telefonu. Z tętna powstaje obciążenie dnia i treningu z minutami w strefach wysiłku, bez celu i bez oceny. Gdy mierzy kilka urządzeń, główne wybiera się osobno dla snu, kroków i tętna, a pozostałe wypełniają luki. Niczego nie sumujemy. Zamiast wyniku stresu jest „pobudzenie ciała” na tle tego, co u tej osoby zwykłe, a obok stres z check-inu. Więcej: niżej, w „Tętno i kroki”.
+- **Tętno i kroki:** tętno na żywo podczas treningu z opaską WHOOP 5.0 i jego wykres po treningu, tętno i kroki z całego dnia z opaski, zegarka albo samego telefonu. Z tętna powstaje obciążenie dnia i treningu na skali 0–21, z minutami w strefach wysiłku. Gdy mierzy kilka urządzeń, główne wybiera się osobno dla snu, kroków i tętna, a pozostałe wypełniają luki. Niczego nie sumujemy. Stres z ciała ma poziom 0–3 na tle tego, co u tej osoby zwykłe, a obok stoi stres z check-inu. Więcej: niżej, w „Tętno i kroki”.
+- **Oceny i własne cele:** ocena snu i regeneracja (0–100), obciążenie (0–21) i stres z ciała (0–3), liczone własnymi, jawnymi wzorami i pokazane kółkami bez czerwieni. Do tego cele dnia i tygodnia, które osoba ustawia sama (sen, pora snu, kroki, treningi, białko, energia, dni z posiłkami), z XP za spełnione. Więcej: niżej, w „Oceny i cele”.
 
 Na później:
 
@@ -333,7 +334,7 @@ Na stronie „Sen” wybierz „Pobierz wszystkie noce (CSV)”, w przeglądarce
 - Strona „Sen” pokazuje ostatnie 2 miesiące, rok albo wszystkie noce. Otwiera się na 2 miesiącach, a gdy jest w nich mniej niż 10 nocy, na dłuższym okresie. Gdy ostatnio żadnej nie było, pokazuje najnowsze, jakie są. Przy dłuższym czasie punkt na wykresie to średnia z tygodnia, jeśli zmierzono w nim co najmniej 3 noce.
 - Noc należy do dnia, w którym się obudzisz.
 - Jedna noc pokazuje przebieg faz co pół minuty z tętnem i HRV co 5 minut, gdy urządzenie go przysłało. Robi to opaska, którą czyta telefon, i aplikacje, które zapisują fazy w Health Connect. Noce z pliku WHOOP i noce sprzed tej wersji mają same sumy.
-- Liczby nocy to godzina zaśnięcia i pobudki, sen, czuwanie w nocy, sen jako część czasu od zaśnięcia do pobudki, wybudzenia od 5 minut, tętno, HRV, oddechy i fazy. Nie ma oceny snu, potrzeby ani długu snu, celu dla faz ani procentu regularności.
+- Liczby nocy to godzina zaśnięcia i pobudki, sen, czuwanie w nocy, sen jako część czasu od zaśnięcia do pobudki, wybudzenia od 5 minut, tętno, HRV, oddechy i fazy. Noc ma też ocenę snu (niżej, w „Oceny i cele”). Nie ma długu snu, potrzeby snu liczonej z obciążenia ani celu dla faz.
 - „Fazy noc po nocy” i „Godziny snu” pokazują 30 dni do wybranej nocy, tylko z jej urządzenia. „Tydzień do tej nocy” stoi obok czterech tygodni wcześniej, gdy w tygodniu jest co najmniej 5 nocy, a wcześniej 10.
 - Przeglądarka i telefon pokazują to samo. Przebieg i tętno nocy telefon bierze z serwera, gdy noc jest na ekranie, i nie trzyma ich w swojej bazie. Ze starszym serwerem strona wygląda jak przed tą wersją.
 - Gdy aplikacja opaski poprawi albo usunie noc w Health Connect, to samo stanie się na serwerze. Wyłączenie odczytu, odłączenie opaski albo cofnięcie zgody w Androidzie niczego tam nie kasuje. Robi to dopiero usunięcie urządzenia w Ustawieniach, razem ze wszystkimi jego danymi.
@@ -361,8 +362,9 @@ Co warto wiedzieć:
 
 - **Kroki z WHOOP są szacunkiem.** Czytamy licznik z pamięci opaski, a co znaczy to pole, ustalili autorzy projektów wymienionych wyżej. Badania jego dokładności nie znaleźliśmy i na prawdziwej opasce nikt go jeszcze nie porównał z policzonymi krokami.
 - **Tętno na żywo** widać na ekranie trwającego treningu, gdy jest otwarty. Opaska 5.0 nie podaje go zwykłą usługą Bluetooth dla pulsometrów, tylko po osobnym poleceniu, we własnym zapisie. Aplikacja czyta ten zapis od wersji 0.3.0. Na prawdziwej opasce jeszcze tego nie sprawdzono: `nix develop .#mobile -c pnpm mobile:strap-check` buduje aplikację, która pokazuje, co opaska odpowiada. Wykres po treningu powstaje z pamięci opaski, więc wyjście z aplikacji niczego nie gubi. Gdy opaski nie ma w pobliżu, wykres pojawi się po następnym połączeniu.
-- **Pobudzenie ciała** to chwile bez ruchu, w których tętno było wyższe, a HRV niższe niż zwykle u tej samej osoby. Nie jest to wynik stresu: to samo robi radość, kawa, upał i infekcja. Obok jest stres wpisany w check-inie. Pokazuje się po 10 dniach danych z 4 tygodni i tylko z opaski WHOOP, bo Health Connect nie mówi, kiedy ciało było w bezruchu.
-- **Obciążenie** to jedna liczba dnia albo treningu, liczona z samego tętna. Rośnie z czasem i z tym, jak blisko najwyższego było tętno. Obok są minuty w czterech strefach wysiłku. Nie ma jednostki, górnej granicy ani celu i nie jest oceną: stoi tylko obok tego, co zwykłe u tej samej osoby.
+- **Stres z ciała** to poziom od 0 do 3 dla każdych 5 minut bez ruchu: jak daleko tętno było powyżej, a HRV poniżej tego, co zwykłe u tej samej osoby. 1 znaczy „jak zwykle”, a od 2 obie liczby są poza zwykłym zakresem. Dzień ma średnią i czas na każdym poziomie, od godziny pomiaru w bezruchu. To ciało, nie myśli: to samo robi radość, kawa, upał i infekcja. Obok jest stres wpisany w check-inie i żadna z tych liczb nie zmienia drugiej. Ruch, sen i trening nie mają poziomu, i nie znaczy to, że były spokojne. Skala i granice są nasze. Pokazuje się po 10 dniach danych z 4 tygodni i tylko z opaski WHOOP, bo Health Connect nie mówi, kiedy ciało było w bezruchu.
+- **Obciążenie** to jedna liczba dnia albo treningu od 0 do 21, liczona z samego tętna. Rośnie z czasem i z tym, jak blisko najwyższego było tętno, a każdy kolejny punkt wymaga więcej wysiłku. Obok są minuty w czterech strefach wysiłku i słowo: do 10 lekkie, od 10 umiarkowane, od 14 wysokie, od 18 bardzo wysokie. Nie ma celu i nie daje XP: stoi obok tego, co zwykłe u tej samej osoby.
+  - Skala jest nasza: 21 × (1 − e^(−suma/190)), tak żeby godzina przy 70% drogi od tętna spoczynkowego do najwyższego dawała około 12. Suma sprzed skali zostaje na ekranie drobnym drukiem. Granice słów są takie jak w Strain z WHOOP ([opis skali](https://developer.whoop.com/docs/whoop-101/)), ale wzór WHOOP nie jest jawny, więc liczby nie będą takie same.
   - Wysiłek to część drogi od tętna spoczynkowego do najwyższego. Spoczynkowe to mediana z nocy z ostatnich 4 tygodni (potrzebne są 3 noce z tętnem). Najwyższe wpisuje się w profilu, a bez niego wychodzi z wieku: 211 − 0,64 × wiek ([Nes i inni 2013](https://doi.org/10.1111/j.1600-0838.2012.01445.x), błąd standardowy około 11 uderzeń).
   - Strefy są takie jak w stanowisku ACSM ([Garber i inni 2011](https://doi.org/10.1249/MSS.0b013e318213fefb)): lekka od 30% tej drogi, umiarkowana od 40%, intensywna od 60%, bliska maksimum od 90%.
   - Minuta waży tyle, ile u Banistera, Mortona i Fitz-Clarke'a ([1992](https://doi.org/10.2114/ahs1983.11.345)): wysiłek × e^(1,92 × wysiłek) u mężczyzn i e^(1,67 × wysiłek) u kobiet. Bez płci w profilu liczymy jak dla mężczyzn. Ten wzór powstał dla jednego treningu. Liczenie nim całego dnia i dopiero od 40% to nasz wybór, którego nikt nie badał.
@@ -373,6 +375,30 @@ Co warto wiedzieć:
 - Kroki z Health Connect telefon czyta z 30 dni, a tętno za pierwszym razem z 30, potem z ostatnich 3.
 - Opaska zaczyna dawać kroki i tętno dnia od wersji aplikacji, która je czyta. Wcześniejszych nie da się odzyskać.
 - Najpierw zaktualizuj serwer, potem aplikację. Starszy serwer nie zna tych danych.
+
+### Oceny i cele
+
+Od 23 grudnia 2026 aplikacja liczy cztery oceny z danych opaski albo zegarka. Wzory są własne i jawne (`packages/shared/src/domain/scores.ts` i `load.ts`). Żaden producent nie podaje swoich ([Doherty i inni 2025](https://doi.org/10.1515/teb-2025-0001)), więc liczby nie będą takie same jak w WHOOP. Nikt nie sprawdził, czy idą w parze z tym, jak się czujesz. Wagi i progi wybrali autorzy i nikt ich jeszcze nie obejrzał na prawdziwych nocach.
+
+- **Ocena snu (0–100)** dla każdej nocy z każdego urządzenia. Słowa: od 70 średnia, od 85 wysoka.
+  - Godziny snu (70%) wobec własnego celu snu, a bez niego wobec 8 godzin. Dorosłym zaleca się co najmniej 7 godzin ([Watson i inni 2015](https://doi.org/10.5665/sleep.4716)), najczęściej 7–9, a od 65 lat 7–8 ([Hirshkowitz i inni 2015](https://doi.org/10.1016/j.sleh.2014.12.010)).
+  - Regularność (15%): na ile pora nocy pokrywa się z porami nocy z poprzednich 7 dni, w skali wskaźnika regularności snu ([Phillips i inni 2017](https://doi.org/10.1038/s41598-017-03171-4)). Liczy się od 3 nocy. W badaniu obserwacyjnym regularniejszy sen szedł w parze z dłuższym życiem ([Windred i inni 2024](https://doi.org/10.1093/sleep/zsad253)), ale nie wiadomo, czy jest przyczyną.
+  - Ciągłość (15%): sen jako część czasu od zaśnięcia do pobudki, zero przy 75%, pełna od 90%. Te granice są nasze.
+  - Fazy snu nie wchodzą do oceny: z nadgarstka wychodzą zbyt niepewnie.
+- **Regeneracja (0–100)** mówi, jak noc wypada na tle nocy tej samej osoby z ostatnich 4 tygodni, z tego samego urządzenia albo z połączonych. 50 znaczy „jak zwykle”. Słowa: do 33 niska, od 67 wysoka.
+  - HRV to połowa liczby, tętno spoczynkowe ćwierć, ocena snu ćwierć. Potrzeba 10 nocy z HRV i tętnem.
+  - HRV czyta się na tle własnej normy i ze średnich z kilku dni, a nie z jednej nocy ([Buchheit 2014](https://doi.org/10.3389/fphys.2014.00073)). Planowanie treningu według HRV dawało niewiele ([Manresa-Rocamora i inni 2021](https://doi.org/10.3390/ijerph181910299)). Ekran to mówi i nie radzi, czy trenować.
+- **Obciążenie (0–21)** i **stres z ciała (0–3)** są opisane wyżej, w „Tętno i kroki”.
+- Liczy tylko serwer, przy odczycie (`GET /api/v1/scores`), i niczego nie zapisuje. Przeglądarka i telefon pokazują jego odpowiedź: kółka w jednym odcieniu w trzech stopniach, bez czerwieni, zawsze ze słowem. Ze starszym serwerem telefon ich nie pokazuje.
+- Nie ma długu snu, potrzeby snu liczonej z obciążenia ani ocen wziętych z pliku WHOOP. Asystent i połączenia MCP ocen nie dostają.
+
+**Cele dnia i tygodnia** ustawia się w „Postępach”: godziny snu, pora snu, kroki, treningi w tygodniu, białko, energia i dni z posiłkami w tygodniu.
+
+- Spełniony cel dnia daje 15 XP, a tygodnia 40 XP. Niespełniony nic nie kosztuje i aplikacja nic o nim nie mówi.
+- XP jest tylko za to, co robisz. Nie ma go za wagę, za regenerację ani za stres z ciała.
+- Białko i energia idą według celu żywieniowego. Energia liczy się w granicach 10% od celu i dopiero po zakończeniu dnia, więc za zjedzenie mniej nie ma punktów.
+- Pora snu jest spełniona, gdy noc zaczęła się najpóźniej pół godziny po ustawionej godzinie.
+- Zmiana celu działa od dnia zmiany, a wcześniejsze dni zostają takie, jakie były. Gdy dane się zmienią (noc przyjdzie później, wpis z dziennika zniknie), punkty idą za nimi.
 
 ### API nocy
 
