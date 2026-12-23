@@ -1514,6 +1514,329 @@
       }
     ]
   },
+  "habitRules": {
+    "sources": {
+      "workouts": {
+        "part": "training",
+        "unit": "times",
+        "window": true,
+        "only": null,
+        "near": false,
+        "weekly": true,
+        "most": false,
+        "amount": {
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "start": 1
+        }
+      },
+      "workout_minutes": {
+        "part": "training",
+        "unit": "minutes",
+        "window": true,
+        "only": null,
+        "near": false,
+        "weekly": true,
+        "most": false,
+        "amount": {
+          "min": 5,
+          "max": 600,
+          "step": 5,
+          "start": 45
+        }
+      },
+      "sleep_hours": {
+        "part": "sleep",
+        "unit": "hours",
+        "window": false,
+        "only": null,
+        "near": false,
+        "weekly": false,
+        "most": false,
+        "amount": {
+          "min": 1,
+          "max": 14,
+          "step": 0.25,
+          "start": 7
+        }
+      },
+      "journal": {
+        "part": "journal",
+        "unit": "times",
+        "window": false,
+        "only": "journal",
+        "near": false,
+        "weekly": true,
+        "most": false,
+        "amount": {
+          "min": 1,
+          "max": 10,
+          "step": 1,
+          "start": 1
+        }
+      },
+      "steps": {
+        "part": "steps",
+        "unit": "steps",
+        "window": true,
+        "only": null,
+        "near": false,
+        "weekly": true,
+        "most": false,
+        "amount": {
+          "min": 500,
+          "max": 60000,
+          "step": 500,
+          "start": 8000
+        }
+      },
+      "screen_minutes": {
+        "part": "screen",
+        "unit": "minutes",
+        "window": true,
+        "only": "apps",
+        "near": true,
+        "weekly": true,
+        "most": true,
+        "amount": {
+          "min": 0,
+          "max": 1440,
+          "step": 5,
+          "start": 120
+        }
+      },
+      "unlocks": {
+        "part": "screen",
+        "unit": "times",
+        "window": true,
+        "only": null,
+        "near": false,
+        "weekly": true,
+        "most": true,
+        "amount": {
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "start": 60
+        }
+      },
+      "coding_minutes": {
+        "part": "coding",
+        "unit": "minutes",
+        "window": true,
+        "only": "projects",
+        "near": false,
+        "weekly": true,
+        "most": true,
+        "amount": {
+          "min": 0,
+          "max": 1440,
+          "step": 5,
+          "start": 120
+        }
+      },
+      "focus_minutes": {
+        "part": "coding",
+        "unit": "minutes",
+        "window": true,
+        "only": null,
+        "near": false,
+        "weekly": true,
+        "most": false,
+        "amount": {
+          "min": 5,
+          "max": 1440,
+          "step": 5,
+          "start": 60
+        }
+      },
+      "protein": {
+        "part": "food",
+        "unit": "grams",
+        "window": false,
+        "only": null,
+        "near": false,
+        "weekly": false,
+        "most": false,
+        "amount": {
+          "min": 10,
+          "max": 400,
+          "step": 5,
+          "start": 100
+        }
+      },
+      "energy_on_target": {
+        "part": "food",
+        "unit": "yes",
+        "window": false,
+        "only": null,
+        "near": false,
+        "weekly": true,
+        "most": false,
+        "amount": null
+      },
+      "food_logged": {
+        "part": "food",
+        "unit": "yes",
+        "window": false,
+        "only": null,
+        "near": false,
+        "weekly": true,
+        "most": false,
+        "amount": null
+      }
+    },
+    "nearWithin": {
+      "min": 5,
+      "max": 180,
+      "step": 5,
+      "start": 60
+    },
+    "maxConditions": 3,
+    "maxOnly": 30,
+    "presets": [
+      {
+        "id": "phone-day",
+        "name": {
+          "pl": "Telefon do 2 godzin dziennie"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "screen_minutes",
+              "most": 120
+            }
+          ]
+        }
+      },
+      {
+        "id": "phone-before-sleep",
+        "name": {
+          "pl": "Telefon odłożony przed snem"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "screen_minutes",
+              "near": "bedtime",
+              "within": 60,
+              "most": 10
+            }
+          ]
+        }
+      },
+      {
+        "id": "coding-morning",
+        "name": {
+          "pl": "Kodowanie przed południem"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "coding_minutes",
+              "from": 6,
+              "to": 12,
+              "least": 60
+            }
+          ]
+        }
+      },
+      {
+        "id": "focus",
+        "name": {
+          "pl": "Godzina skupienia"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "focus_minutes",
+              "least": 60
+            }
+          ]
+        }
+      },
+      {
+        "id": "workouts-week",
+        "name": {
+          "pl": "3 treningi w tygodniu"
+        },
+        "rule": {
+          "weekly": true,
+          "all": [
+            {
+              "of": "workouts",
+              "least": 3
+            }
+          ]
+        }
+      },
+      {
+        "id": "steps",
+        "name": {
+          "pl": "8000 kroków dziennie"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "steps",
+              "least": 8000
+            }
+          ]
+        }
+      },
+      {
+        "id": "sleep",
+        "name": {
+          "pl": "7 godzin snu"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "sleep_hours",
+              "least": 7
+            }
+          ]
+        }
+      },
+      {
+        "id": "journal",
+        "name": {
+          "pl": "Wpis w dzienniku"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "journal",
+              "least": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "food-logged",
+        "name": {
+          "pl": "Zapisane posiłki"
+        },
+        "rule": {
+          "weekly": false,
+          "all": [
+            {
+              "of": "food_logged",
+              "least": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
   "exercises": {
     "drawings": {
       "authors": [

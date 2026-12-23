@@ -35,6 +35,8 @@ const MOBILE = resolve(import.meta.dirname, '../../mobile')
 const content = {
   crisis: shared.CRISIS_RESOURCES_PL,
   habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, topics: shared.HABIT_TOPICS, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
+  // What the form of a rule is drawn from: the table of sources, the numbers around it, and the rules it offers to begin with.
+  habitRules: { sources: shared.HABIT_SOURCES, nearWithin: shared.NEAR_WITHIN, maxConditions: shared.MAX_RULE_CONDITIONS, maxOnly: shared.MAX_RULE_ONLY, presets: shared.HABIT_RULE_PRESETS },
   exercises: { drawings: shared.EXERCISE_DRAWINGS, guides: shared.EXERCISE_GUIDES },
   muscleSides: shared.MUSCLE_SIDES,
   journal: shared.JOURNAL_TEMPLATES,
