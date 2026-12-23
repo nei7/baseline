@@ -172,6 +172,8 @@ export function aroundSleep(night: SleepSpan, day: PhoneDay | null, dayBefore: P
   const before = phoneBetween(night.from - BEFORE_SLEEP_MIN * 60, night.from, day, dayBefore)
   const during = phoneBetween(night.from, night.to, day, dayBefore)
   const after = phoneBetween(night.to, night.to + AFTER_WAKING_MIN * 60, day, dayBefore)
+  // A reading that stops before the end of a time has not seen all of it. What it saw is not said: it would pass for the whole.
+  const seen = (time: PhoneTime | null): number | null => (time?.final ? time.seconds : null)
 
   // Both days on the clock of the day of waking, as far as each is known.
   const known = [...(dayBefore ? dayBefore.sessions.map((session) => ({ at: session.at - DAY_S, seconds: session.seconds })) : []), ...(day ? day.sessions : [])]
@@ -193,10 +195,10 @@ export function aroundSleep(night: SleepSpan, day: PhoneDay | null, dayBefore: P
 
   const times = known.filter((session) => session.at >= night.from && session.at < night.to).length
   return {
-    beforeSec: before?.seconds ?? null,
-    duringSec: during?.seconds ?? null,
-    duringTimes: during === null ? null : times,
-    afterSec: after?.seconds ?? null,
+    beforeSec: seen(before),
+    duringSec: seen(during),
+    duringTimes: during?.final ? times : null,
+    afterSec: seen(after),
     putDownMin,
     pickedUpMin
   }

@@ -152,6 +152,15 @@ describe('the phone next to sleep', () => {
     expect(aroundSleep(night, null, evening)).toMatchObject({ beforeSec: 20 * 60, duringSec: null, afterSec: null, putDownMin: 5, pickedUpMin: null })
   })
 
+  it('says nothing of a time the reading does not go to the end of', () => {
+    // Read at eight in the evening: the hour before sleep was not seen, and that is not an hour without the phone.
+    const early: PhoneDay = { until: 20 * HOUR_S, sessions: [at(19, 0, 30)] }
+    expect(aroundSleep(night, morning, early)).toEqual({ beforeSec: null, duringSec: null, duringTimes: null, afterSec: 15 * 60, putDownMin: null, pickedUpMin: 10 })
+    // Ten minutes after waking up, the half hour after it is not over.
+    const justUp: PhoneDay = { until: 7 * HOUR_S + 600, sessions: [at(3, 0, 2), at(7, 5, 5)] }
+    expect(aroundSleep(night, justUp, evening)).toEqual({ beforeSec: 20 * 60, duringSec: 2 * 60, duringTimes: 1, afterSec: null, putDownMin: 5, pickedUpMin: 5 })
+  })
+
   it('does not say when the phone was picked up before it was', () => {
     const quiet: PhoneDay = { until: 8 * HOUR_S, sessions: [] }
     expect(aroundSleep(night, quiet, evening).pickedUpMin).toBeNull()
