@@ -495,7 +495,7 @@
       "allEquipment": "Każdy sprzęt",
       "equipment": "Sprzęt",
       "created": "Ćwiczenie dodane.",
-      "source": "Katalog pochodzi z otwartej bazy free-exercise-db. Najczęstsze ćwiczenia mają polskie nazwy, pozostałe angielskie."
+      "source": "Katalog łączy otwartą bazę free-exercise-db z ćwiczeniami dopisanymi w Baseline. Częstsze ćwiczenia mają polskie nazwy i opisy, pozostałe angielskie."
     },
     "exercise": {
       "bests": "Najlepsze wyniki",
