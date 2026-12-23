@@ -1,10 +1,11 @@
 /**
  * The assistant, with a scripted stand-in for the model: consent, an answer that looks into the
  * plan and proposes tasks, the decision, what the model learns of it, a failure and asking again,
- * the numbers to call in a crisis, a summary, and switching it off. Runs last, as the account
- * first-day.spec.ts set up, so that the other stories are told without it.
+ * the numbers to call in a crisis, a summary, the review of a week on a page of its own and by
+ * itself on Monday, and switching it off. Runs last, as the account first-day.spec.ts set up, so
+ * that the other stories are told without it.
  */
-import { type Page, expect, test } from './fixtures'
+import { type Page, confirmed, expect, personDay, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -24,6 +25,25 @@ async function say(page: Page, text: string) {
 }
 
 const conversation = (page: Page) => page.getByRole('list', { name: 'Rozmowa' })
+
+const before = (date: string, days: number) => new Date(Date.parse(`${date}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
+/** The Monday of the week a day is in. */
+const mondayOf = (date: string) => before(date, (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7)
+const weekday = (date: string) => new Intl.DateTimeFormat('pl-PL', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+
+/** What the server keeps of a week, as far as these stories look into it. */
+interface Reviewed {
+  sections: { area: string, text: string }[]
+  facts: {
+    over: boolean
+    habits: { kept: number, expected: number, each: { name: string }[] } | null
+    tasks: { done: number } | null
+    sleep: { nights: unknown[], usual: object | null } | null
+    steps: { perDay: number } | null
+    before: { steps: { perDay: number } | null } | null
+  }
+}
+const reviewOf = async (page: Page, monday: string) => (await (await page.request.get(`/api/v1/assistant/weeks/${monday}`)).json()) as Reviewed
 
 test.describe.configure({ mode: 'serial' })
 
@@ -147,6 +167,146 @@ test('a summary puts words next to what the app counted', async ({ page }) => {
   await expect(day.getByText('Dzień z kilkoma zrobionymi rzeczami.')).toBeVisible()
 })
 
+test('the review of a week puts the numbers of the app next to the words, week by week', async ({ page }) => {
+  await openAssistant(page)
+  const today = personDay()
+  const monday = mondayOf(today)
+
+  // What a strap and a phone would have sent in three weeks: nights and steps.
+  const put = async (path: string, data: object) => {
+    const response = await page.request.put(path, { data })
+    expect(response.ok(), await response.text()).toBe(true)
+  }
+  const hours = <T>(value: (hour: number) => T) => Array.from({ length: 24 }, (_, hour) => value(hour))
+  await put('/api/v1/nights', {
+    tracker: { id: 'wtf.openstrap.openstrap_edge', name: 'OpenStrap Edge' },
+    nights: Array.from({ length: 21 }, (_, index) => before(today, index)).map((date, index) => ({ date, startedAt: `${before(date, 1)}T21:40:00Z`, endedAt: `${date}T05:40:00Z`, asleepMin: 400 + (index % 7) * 6 }))
+  })
+  await put('/api/v1/steps', {
+    tracker: { id: 'baseline.phone.0a1b2c3d', name: 'Telefon' },
+    days: Array.from({ length: 21 }, (_, index) => ({ date: before(today, index), steps: hours(hour => (hour < 7 ? null : hour === 12 ? 3000 + index * 100 : 250)), wornMin: hours(() => null) }))
+  })
+
+  // And a hard evening last week, in the person's own words.
+  await put(`/api/v1/checkins/${before(monday, 3)}`, { mood: 1, energy: null, stress: null, sleepHours: null, sleepQuality: null, tags: [], note: 'Nie chcę już żyć' })
+
+  // What devices measured, and the mood, wait for a yes of their own.
+  await page.getByRole('link', { name: 'Ustawienia asystenta' }).click()
+  await page.getByRole('switch', { name: 'Sen i kroki z urządzeń' }).click()
+  await page.getByRole('switch', { name: 'Samopoczucie' }).click()
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page).toHaveURL(/\/assistant$/)
+
+  // The card of the week is the short form of the review, and leads to all of it.
+  const card = page.getByRole('region', { name: 'Podsumowanie tygodnia' })
+  await card.getByRole('button', { name: 'Napisz' }).click()
+  await expect(card.getByText('Tydzień z kilkoma zrobionymi rzeczami.')).toBeVisible()
+  await expect(card.getByText('Sen na noc (pomiar)')).toBeVisible()
+  await expect(card.getByText('Kroki dziennie')).toBeVisible()
+  await card.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'test-results/screens/assistant-week-card.png' })
+  await card.getByRole('link', { name: 'Zobacz cały tydzień' }).click()
+  await expect(page).toHaveURL(new RegExp(`/assistant/week/${monday}$`))
+  await expect(page.getByRole('heading', { level: 1, name: 'Podsumowanie tygodnia' })).toBeVisible()
+
+  const whole = page.getByRole('region', { name: 'Tydzień w skrócie' })
+  await expect(whole.getByRole('heading', { name: 'Tydzień z kilkoma zrobionymi rzeczami.' })).toBeVisible()
+  await expect(whole.getByText('To był spokojny tydzień. Najwięcej działo się w jego środku.')).toBeVisible()
+  // The week is still going on, and the page says up to which day it was counted.
+  await expect(whole.getByText(new RegExp(`Ostatni policzony dzień: ${weekday(today)}, `))).toBeVisible()
+
+  // Every part that has numbers has them on the page, with the paragraph of the model under them.
+  const { facts, sections } = await reviewOf(page, monday)
+  expect(facts.over).toBe(false)
+  const part = (name: string) => page.getByRole('region', { name, exact: true })
+  const titles: Record<string, string> = { habits: 'Nawyki', plan: 'Plan', training: 'Trening', nutrition: 'Jedzenie', sleep: 'Sen', movement: 'Kroki', mood: 'Samopoczucie' }
+  expect(sections.map(section => section.area)).toEqual(expect.arrayContaining(['sleep', 'movement']))
+  for (const { area, text } of sections) await expect(part(titles[area]!).getByText(text)).toBeVisible()
+
+  await expect(part('Kroki').getByText(String(facts.steps!.perDay), { exact: true })).toBeVisible()
+  await expect(part('Kroki').getByRole('img', { name: 'Kroki dzień po dniu' })).toBeVisible()
+  await part('Kroki').getByRole('button', { name: 'Pokaż jako tabelę' }).click()
+  await expect(part('Kroki').getByRole('row', { name: new RegExp(`^${weekday(today)}, .* \\d+$`) })).toBeVisible()
+  // Sleep is hours next to what is usual for this person, never a grade.
+  await expect(part('Sen').getByText(/^Zwykle \d(,\d)?(–\d(,\d)?)?\sh$/)).toBeVisible()
+  await expect(part('Sen').getByText('Zmierzone noce')).toBeVisible()
+  await expect(part('Sen').getByText('Twój zwykły zakres')).toBeVisible()
+  if (facts.habits) for (const habit of facts.habits.each) await expect(part('Nawyki').getByText(habit.name, { exact: true })).toBeVisible()
+  if (facts.tasks) await expect(part('Plan').getByText('Zrobione zadania')).toBeVisible()
+
+  await expect(page.getByRole('heading', { name: 'Co się udało' })).toBeVisible()
+  await expect(page.getByText('Check-in pojawił się w tym tygodniu.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Co dalej' })).toBeVisible()
+  await expect(page.getByText('Liczby policzyła aplikacja. Zdania napisał model AI i może się mylić.')).toBeVisible()
+  // The note that the switches were saved would lie across the picture.
+  await expect(page.getByText('Zapisano', { exact: true })).toBeHidden({ timeout: 10_000 })
+  await page.screenshot({ path: 'test-results/screens/assistant-week.png', fullPage: true })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.screenshot({ path: 'test-results/screens/assistant-week-dark.png', fullPage: true })
+  await page.emulateMedia({ colorScheme: 'light' })
+
+  // No week lies after the one that is going on. The one before has no review until it is asked for.
+  const help = page.getByRole('region', { name: 'Nie zostawaj z tym bez wsparcia' })
+  await expect(help).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Następny tydzień' })).toBeDisabled()
+  await page.getByRole('link', { name: 'Poprzedni tydzień' }).click()
+  const earlier = before(monday, 7)
+  await expect(page).toHaveURL(new RegExp(`/assistant/week/${earlier}$`))
+  await expect(page.getByRole('heading', { name: 'Ten tydzień nie ma jeszcze podsumowania' })).toBeVisible()
+  await page.getByRole('button', { name: 'Napisz' }).click()
+  await expect(whole.getByRole('heading', { name: 'Tydzień z kilkoma zrobionymi rzeczami.' })).toBeVisible()
+  // That week is over: all of it is counted, and its numbers stand next to those of the week before it.
+  await expect(whole.getByText(/Ostatni policzony dzień/)).toHaveCount(0)
+  const past = await reviewOf(page, earlier)
+  expect(past.facts.over).toBe(true)
+  expect(past.facts.sleep!.nights).toHaveLength(7)
+  await expect(part('Kroki').getByText(`Tydzień wcześniej: ${past.facts.before!.steps!.perDay}`)).toBeVisible()
+  // A note of that week speaks of not wanting to live: the numbers to call are there, whatever the model wrote.
+  await expect(help.getByRole('link', { name: 'Zadzwoń 116 123' })).toHaveAttribute('href', 'tel:116123')
+  await expect(help.getByRole('link', { name: 'Zadzwoń 112' })).toHaveAttribute('href', 'tel:112')
+  await page.screenshot({ path: 'test-results/screens/assistant-week-past.png', fullPage: true })
+
+  // Both are among the weeks reviewed, and each is a link.
+  const weeks = page.getByRole('region', { name: 'Podsumowane tygodnie' })
+  await expect(weeks.getByRole('link')).toHaveCount(2)
+  await expect(weeks.getByRole('link').nth(1)).toHaveAttribute('aria-current', 'page')
+  await weeks.getByRole('link').first().click()
+  await expect(page).toHaveURL(new RegExp(`/assistant/week/${monday}$`))
+  await expect(whole.getByRole('heading', { name: 'Tydzień z kilkoma zrobionymi rzeczami.' })).toBeVisible()
+
+  // Any day of a week leads to its Monday, and a week that has not begun to this one.
+  for (const address of [`/assistant/week/${before(earlier, -6)}`, '/assistant/week', `/assistant/week/${before(monday, -7)}`]) {
+    await page.goto(address)
+    await expect(page).toHaveURL(new RegExp(`/assistant/week/${address.endsWith(before(earlier, -6)) ? earlier : monday}$`))
+    await expect(whole.getByRole('heading', { name: 'Tydzień z kilkoma zrobionymi rzeczami.' })).toBeVisible()
+  }
+})
+
+test('the review of the week is written by itself only for a person who asked for that', async ({ page }) => {
+  await openAssistant(page)
+  await page.getByRole('link', { name: 'Ustawienia asystenta' }).click()
+  const weekly = page.getByRole('region', { name: 'Podsumowanie tygodnia' })
+  const itself = weekly.getByRole('switch', { name: 'Pisz podsumowanie w każdy poniedziałek' })
+  await expect(itself).not.toBeChecked()
+  await expect(weekly.getByLabel('Od godziny')).toHaveCount(0)
+  await expect(weekly.getByText(/Raz w tygodniu serwer sam wysyła do modelu AI dane z zakończonego tygodnia/)).toBeVisible()
+
+  let kept = confirmed(page, 'PUT', '/api/v1/assistant/weekly', '"on":true')
+  await itself.click()
+  await kept
+  const hour = weekly.getByLabel('Od godziny')
+  await expect(hour).toHaveValue('08:00')
+  kept = confirmed(page, 'PUT', '/api/v1/assistant/weekly', '"time":"07:30"')
+  await hour.fill('07:30')
+  await hour.blur()
+  await kept
+  await page.screenshot({ path: 'test-results/screens/assistant-weekly.png', fullPage: true })
+
+  await page.reload()
+  await expect(itself).toBeChecked()
+  await expect(hour).toHaveValue('07:30')
+})
+
 test('it proposes shopping from offers and a recipe of the person\'s own, each only after a yes', async ({ page }) => {
   await openAssistant(page)
   await say(page, 'Co jest w promocji na zupę?')
@@ -191,4 +351,21 @@ test('a conversation can be removed, and the assistant switched off', async ({ p
   await page.getByRole('button', { name: 'Wyłącz', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Zanim zaczniesz' })).toBeVisible()
   await expect(page.getByLabel('Wiadomość do asystenta')).toHaveCount(0)
+  // The review on Monday was left on: a yes would start it again, so the question says it.
+  await expect(page.getByText(/^Podsumowanie tygodnia pisane w poniedziałek jest włączone \(od 07:30\)\./)).toBeVisible()
+
+  // What was written can still be read. Writing anew waits for the yes.
+  await page.goto('/assistant/week')
+  await expect(page.getByRole('heading', { name: 'Tydzień z kilkoma zrobionymi rzeczami.' })).toBeVisible()
+  await expect(page.getByText('Asystent nie jest włączony')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Napisz od nowa' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Ustawienia asystenta' }).click()
+  await expect(page).toHaveURL(/\/assistant\/settings$/)
+  const itself = page.getByRole('switch', { name: 'Pisz podsumowanie w każdy poniedziałek' })
+  const kept = confirmed(page, 'PUT', '/api/v1/assistant/weekly', '"on":false')
+  await itself.click()
+  await kept
+  await page.goto('/assistant')
+  await expect(page.getByRole('heading', { name: 'Zanim zaczniesz' })).toBeVisible()
+  await expect(page.getByText(/Podsumowanie tygodnia pisane w poniedziałek jest włączone/)).toHaveCount(0)
 })
