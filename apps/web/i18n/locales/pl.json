@@ -2272,6 +2272,46 @@
       "steps": "Kroki z opaski WHOOP 5.0 traktuj jako szacunek: czytamy jej licznik i nie znaleźliśmy badania jego dokładności. Telefon liczy tylko wtedy, gdy masz go przy sobie."
     }
   },
+  "time": {
+    "rows": {
+      "sleep": "Sen",
+      "workouts": "Trening",
+      "steps": "Kroki",
+      "plan": "Plan",
+      "screen": "Telefon",
+      "project": "Kodowanie: {name}",
+      "otherProjects": "Kodowanie: inne projekty",
+      "focus": "Skupienie"
+    },
+    "until": {
+      "soFar": "Do tej pory, stan na {time}.",
+      "partial": "Odczyt sięga tylko do {time}."
+    },
+    "around": {
+      "before": "W ciągu {span} przed zaśnięciem: {time}",
+      "putDown": "Odłożony {time} przed zaśnięciem",
+      "putDownNone": "W użyciu do chwili zaśnięcia",
+      "during": "Od zaśnięcia do pobudki: {time}, {n} odblokowanie | Od zaśnięcia do pobudki: {time}, {n} odblokowania | Od zaśnięcia do pobudki: {time}, {n} odblokowań",
+      "duringNone": "Od zaśnięcia do pobudki bez odblokowania",
+      "pickedUp": "Pierwsze odblokowanie {time} po pobudce",
+      "pickedUpNone": "Pierwsze odblokowanie od razu po pobudce",
+      "after": "W ciągu {span} po pobudce: {time}"
+    },
+    "hints": {
+      "screen": "Czas przed ekranem wysyła Baseline na Androidzie. Włącz to w telefonie, w Ustawieniach.",
+      "coding": "Czas kodowania czytamy z WakaTime. Połączysz je tutaj, w Ustawieniach.",
+      "codingLater": "WakaTime jest połączone, ale nie ma jeszcze żadnego dnia z kodowaniem."
+    }
+  },
+  "coding": {
+    "problems": {
+      "token": "WakaTime nie przyjęło tego tokenu. Wklej go jeszcze raz albo utwórz nowy.",
+      "rights": "Ten token nie ma prawa czytać czasu kodowania. Utwórz taki, który je ma.",
+      "busy": "WakaTime poprosiło, żeby poczekać. Spróbujemy ponownie później.",
+      "unreachable": "WakaTime nie odpowiedziało. Spróbujemy ponownie później.",
+      "other": "Coś poszło nie tak. Spróbuj ponownie później."
+    }
+  },
   "scores": {
     "today": {
       "title": "Ciało dziś",
