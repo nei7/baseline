@@ -153,6 +153,12 @@ class ReminderKeeper extends PersonalStore {
     await plan();
   }
 
+  /// Whether habits remind of themselves at their own hour, and whether they do it by name.
+  Future<void> saveHabits(HabitReminders next) async {
+    await _took(await api.putHabitReminders(body: next));
+    await plan();
+  }
+
   /// False when Android does not let the app show notifications, now or since before.
   Future<bool> switchOn() async {
     if (!await _alarms.allowed() && !await _alarms.ask()) return false;

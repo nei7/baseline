@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/providers.dart';
@@ -9,7 +11,10 @@ import 'package:baseline/features/progress/progress_page.dart';
 import 'package:baseline/features/reminders/reminder_keeper.dart';
 import 'package:baseline/features/today/today_store.dart';
 import 'package:baseline/i18n/texts.dart';
+import 'package:baseline/widgets/inputs.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 import 'support/app.dart';
 import 'support/day.dart';
@@ -318,6 +323,78 @@ void main() {
       await keeper.plan();
       expect(phone.alarms.reminders, hasLength(before - todays));
       phone.container.dispose();
+    });
+
+    testWidgets('habits at their hour are asked for on the card, and their names apart, each time anew', (tester) async {
+      Reminders account(HabitReminders habits) => Reminders(publicKey: null, settings: _off, habits: habits, devices: 0, mail: null);
+      final phone = await openAt(tester, '/settings', {'GET /api/v1/reminders': account(const HabitReminders(on: false, names: false)).toJson()});
+      final sent = <Object?>[];
+      phone.server.answers['PUT /api/v1/reminders/habits'] = (http.Request request) {
+        sent.add(jsonDecode(request.body));
+        return account(HabitReminders.fromJson(jsonDecode(request.body) as Json)).toJson();
+      };
+      bool isOn(String name) => tester.widget<SwitchRow>(find.widgetWithText(SwitchRow, t(name))).value;
+      Future<void> flip(String name) async {
+        await tester.ensureVisible(find.text(t(name)));
+        await tap(tester, find.text(t(name)));
+      }
+
+      expect(isOn('reminders.habits.name'), isFalse);
+      expect(find.text(t('reminders.habits.when')), findsOneWidget);
+      expect(find.text(t('reminders.habits.names')), findsNothing, reason: 'nothing to name while habits are quiet');
+      expect(find.text(t('reminders.habits.namesWarning')), findsNothing);
+      expect(find.text(t('reminders.buttons')), findsNothing, reason: 'that sentence is about browsers');
+
+      await flip('reminders.habits.name');
+      expect(sent, [
+        {'on': true, 'names': false},
+      ]);
+      expect(isOn('reminders.habits.name'), isTrue);
+      expect(isOn('reminders.habits.names'), isFalse);
+      expect(find.text(t('reminders.habits.namesWarning')), findsOneWidget, reason: 'who else reads a locked screen is said before the yes');
+
+      await flip('reminders.habits.names');
+      expect(sent.last, {'on': true, 'names': true});
+      expect(isOn('reminders.habits.names'), isTrue);
+      expect(phone.container.read(reminderKeeperProvider).habits?.toJson(), {'on': true, 'names': true});
+
+      // Off and on again: the names are not taken along.
+      await flip('reminders.habits.name');
+      expect(sent.last, {'on': false, 'names': false});
+      expect(find.text(t('reminders.habits.names')), findsNothing);
+      await flip('reminders.habits.name');
+      expect(sent.last, {'on': true, 'names': false});
+      expect(isOn('reminders.habits.names'), isFalse);
+      await flip('reminders.habits.names');
+      expect(sent, hasLength(5));
+
+      // What the account said stays on the phone: the notifications are planned from it without a connection.
+      phone.server.online = false;
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => phone.restart());
+      final keeper = phone.container.read(reminderKeeperProvider);
+      expect(keeper.habits, isNull);
+      await begin(tester, keeper.load);
+      expect(keeper.habits?.toJson(), {'on': true, 'names': true});
+      await close(tester, phone);
+    });
+
+    testWidgets('a refusal of the server leaves the switches as they were', (tester) async {
+      final phone = await openAt(tester, '/settings', {
+        'GET /api/v1/reminders': const Reminders(
+          publicKey: null,
+          settings: _off,
+          habits: HabitReminders(on: true, names: false),
+          devices: 0,
+          mail: null,
+        ).toJson(),
+      });
+      phone.server.online = false;
+      await tester.ensureVisible(find.text(t('reminders.habits.names')));
+      await tap(tester, find.text(t('reminders.habits.names')));
+      expect(tester.widget<SwitchRow>(find.widgetWithText(SwitchRow, t('reminders.habits.names'))).value, isFalse);
+      expect(phone.container.read(reminderKeeperProvider).habits?.toJson(), {'on': true, 'names': false});
+      await close(tester, phone);
     });
 
     testWidgets('the progress screen shows the year, the goals and what comes next', (tester) async {

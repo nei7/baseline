@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../api/schema.g.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/reminders.dart';
@@ -43,6 +44,7 @@ class _RemindersCardState extends ConsumerState<RemindersCard> with Reloading {
   Widget build(BuildContext context) {
     final keeper = ref.watch(reminderKeeperProvider);
     final settings = keeper.settings;
+    final habits = keeper.habits ?? const HabitReminders(on: false, names: false);
     void set(ReminderKind kind, String? time) => _attempt(() => keeper.save(settings!.withTime(kind, time)));
 
     return AppCard(
@@ -72,6 +74,27 @@ class _RemindersCardState extends ConsumerState<RemindersCard> with Reloading {
                   ),
                 ),
             ]),
+          SwitchRow(
+            t('reminders.habits.name'),
+            description: t('reminders.habits.when'),
+            value: habits.on,
+            // The names are agreed to each time anew, with the warning in view.
+            onChanged: _busy ? null : (on) => _attempt(() => keeper.saveHabits(HabitReminders(on: on, names: false))),
+          ),
+          if (habits.on)
+            Container(
+              margin: const EdgeInsets.only(left: 12),
+              padding: const EdgeInsets.only(left: 12),
+              decoration: BoxDecoration(
+                border: Border(left: BorderSide(color: context.colors.border)),
+              ),
+              child: SwitchRow(
+                t('reminders.habits.names'),
+                description: t('reminders.habits.namesWarning'),
+                value: habits.names,
+                onChanged: _busy ? null : (names) => _attempt(() => keeper.saveHabits(HabitReminders(on: true, names: names))),
+              ),
+            ),
           const Divider(),
           if (keeper.here) ...[
             Text(t('reminders.here'), style: context.small),
