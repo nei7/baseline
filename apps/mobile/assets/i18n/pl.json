@@ -1123,7 +1123,7 @@
       "open_prices": "Open Prices"
     },
     "fix": "Popraw cenę: {price}, {day}",
-    "note": "Zapisujemy ceny z gazetek i ze stron sieci oraz te, które wpiszesz. O wcześniejszych cenach nic nie wiemy."
+    "note": "Zapisujemy ceny z gazetek, ze stron sieci i z Glovo oraz te, które wpiszesz. O wcześniejszych cenach nic nie wiemy."
   },
   "products": {
     "title": "Produkty",
