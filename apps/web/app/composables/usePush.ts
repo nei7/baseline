@@ -1,4 +1,4 @@
-import { type ReminderSettings, type Reminders, PushSubscriptionSchema } from '@baseline/shared'
+import { type HabitReminders, type ReminderSettings, type Reminders, PushSubscriptionSchema } from '@baseline/shared'
 
 /** The key of the server, as the browser wants it: bytes, not text. */
 function bytesOf(key: string): Uint8Array<ArrayBuffer> {
@@ -67,7 +67,12 @@ export function usePush() {
     return (await unwrap(api.POST('/api/v1/reminders/mail/test'))).sent
   }
 
-  return { reminders, here, load, save, switchOn, switchOff, test, saveMail, testMail }
+  /** Habits at their own hours, and whether their names are in the notifications. */
+  async function saveHabits(habits: HabitReminders) {
+    reminders.value = await unwrap(api.PUT('/api/v1/reminders/habits', { body: habits }))
+  }
+
+  return { reminders, here, load, save, switchOn, switchOff, test, saveMail, testMail, saveHabits }
 }
 
 /** Takes this browser off the list, also when the person logs out: the next one to use it is somebody else. */

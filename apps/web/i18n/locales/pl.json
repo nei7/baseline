@@ -2453,7 +2453,7 @@
   },
   "reminders": {
     "title": "Przypomnienia",
-    "lead": "Przychodzą najwyżej raz dziennie i tylko wtedy, gdy jest o czym przypomnieć. Nie ma w nich niczego z Twoich danych.",
+    "lead": "Każde przychodzi najwyżej raz dziennie i tylko wtedy, gdy jest o czym przypomnieć. Nie mówią nic o tym, co masz w aplikacji, chyba że na to pozwolisz.",
     "noServer": "Ten serwer nie ma kluczy do powiadomień, więc przypomnienia są wyłączone.",
     "kinds": {
       "plan": {
@@ -2469,7 +2469,14 @@
         "when": "Gdy dziś jeszcze go nie było."
       }
     },
+    "habits": {
+      "name": "Nawyki o swojej godzinie",
+      "when": "O godzinie z pola „Przypomnij o”, gdy nawyk jest jeszcze do zrobienia. Tylko jako powiadomienia, na urządzeniach, które je dostają. Nigdy na maila.",
+      "names": "Pokazuj nazwy nawyków",
+      "namesWarning": "Nazwę nawyku widać wtedy także na zablokowanym ekranie. Przeczyta ją każdy, kto na niego spojrzy."
+    },
     "hour": "Godzina: {name}",
+    "buttons": "Przyciski pod powiadomieniem działają w Chrome i Edge. W innych przeglądarkach dotknij powiadomienia, a otworzy się właściwe miejsce.",
     "here": "To urządzenie dostaje powiadomienia.",
     "notHere": "To urządzenie nie dostaje jeszcze powiadomień.",
     "switchOn": "Włącz tutaj",
