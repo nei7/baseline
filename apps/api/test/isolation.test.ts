@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
-import { connectionActions, leafletSettings, leaflets, offerPictures, remindersSent } from '../src/db/schema'
+import { codingDays, connectionActions, leafletSettings, leaflets, offerPictures, remindersSent } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceMailer } from '../src/reminders/mail'
 import { EDGE, EVERYTHING, type Person, as, connected, connectionOf, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
@@ -358,6 +358,78 @@ describe('steps and the pulse', () => {
     expect(await loadOf(a)).toEqual(ofA)
 
     expect((await as(null).get(`/api/v1/load?from=${DAY}&to=${DAY}`)).status).toBe(401)
+  })
+})
+
+describe('the time on the phone and how days were spent', () => {
+  const DAY = '2026-06-10'
+  const PHONE = { id: 'baseline.phone.7f', name: 'Telefon' }
+  const inHour = (hour: number, value: number) => Array.from({ length: 24 }, (_, at) => (at === hour ? value : 0))
+  /** A whole day with the phone in the hand once, from ten. */
+  const screen = (seconds: number) => ({ tracker: PHONE, days: [{ date: DAY, until: 86_400, unlocks: inHour(10, 1), sessions: [{ at: 36_000, seconds }], apps: [{ id: 'org.mozilla.firefox', name: 'Firefox', seconds: inHour(10, seconds) }] }] })
+  const dayOf = async (who: Person) => (await (await as(who).get(`/api/v1/time/${DAY}`)).json()) as { screen: { seconds: number } | null }
+  const reportOf = async (who: Person) => (await (await as(who).get(`/api/v1/time?from=${DAY}&to=${DAY}`)).json()) as { days: { screenSec: number | null }[] }
+  /** The phone of the day as each of the two routes reads it, and how many days of it are kept. */
+  const phoneOf = async (who: Person) => {
+    const { tables } = (await (await as(who).get('/api/v1/me/export')).json()) as { tables: { screen_days: unknown[] } }
+    return [(await dayOf(who)).screen?.seconds ?? null, (await reportOf(who)).days.map(({ screenSec }) => screenSec), tables.screen_days.length]
+  }
+
+  it('is kept and forgotten only for the one whose phone it was', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    expect((await as(a).put('/api/v1/screen', screen(1800))).status).toBe(200)
+
+    // B sees none of it and has nothing of it to forget.
+    expect([await phoneOf(b), await trackersOf(b)]).toEqual([[null, [], 0], []])
+    expect(await (await as(b).delete('/api/v1/screen')).json()).toEqual({ days: 0 })
+    expect(await phoneOf(a)).toEqual([1800, [1800], 1])
+
+    // The same phone in the hand of B is another one: its day, its forgetting and its end are not those of A.
+    expect(await (await as(b).put('/api/v1/screen', screen(600))).json()).toEqual({ saved: 1 })
+    expect([await phoneOf(a), await phoneOf(b)]).toEqual([[1800, [1800], 1], [600, [600], 1]])
+    expect(await (await as(b).delete('/api/v1/screen')).json()).toEqual({ days: 1 })
+    expect([await phoneOf(a), await phoneOf(b)]).toEqual([[1800, [1800], 1], [null, [], 0]])
+    await as(b).put('/api/v1/screen', screen(600))
+    await as(b).delete(`/api/v1/trackers/${PHONE.id}`)
+    expect([await phoneOf(a), await phoneOf(b), (await trackersOf(a)).length]).toEqual([[1800, [1800], 1], [null, [], 0], 1])
+
+    expect((await as(null).put('/api/v1/screen', screen(600))).status).toBe(401)
+    expect((await as(null).delete('/api/v1/screen')).status).toBe(401)
+  })
+
+  it('is read back only from what the same person recorded', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const exerciseId = newId()
+    const set = { id: newId(), type: 'working', weightKg: 60, reps: 8, rir: null, durationSec: null, completedAt: `${DAY}T16:10:00.000Z` }
+    const workout = { rev: 1, date: DAY, name: 'Nogi', startedAt: `${DAY}T16:00:00.000Z`, finishedAt: `${DAY}T17:00:00.000Z`, programId: null, programDayId: null, bodyweightKg: null, note: null }
+    const task = { kind: 'task', title: 'Raport', notes: '', date: DAY, time: '09:00', durationMin: 30, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null }
+    const steps = { tracker: PHONE, days: [{ date: DAY, steps: inHour(12, 900), wornMin: Array<null>(24).fill(null) }] }
+
+    // A night, a workout with a set done, a task with an hour, steps, the phone, and an hour of coding from eight as WakaTime would report it.
+    await sendNights(a, [nightOn(DAY)])
+    expect((await as(a).put(`/api/v1/exercises/${exerciseId}`, { name: 'Tylko A', equipment: 'cable', tracking: 'weight_reps', primaryMuscles: ['shoulders'], secondaryMuscles: [] })).status).toBe(200)
+    expect((await as(a).put(`/api/v1/workouts/${newId()}`, { ...workout, exercises: [{ id: newId(), exerciseId, supersetGroup: null, note: null, prescription: null, sets: [set] }] })).status).toBe(200)
+    expect((await as(a).put(`/api/v1/planner/items/${newId()}`, task)).status).toBe(200)
+    expect((await as(a).put('/api/v1/steps', steps)).status).toBe(200)
+    expect((await as(a).put('/api/v1/screen', screen(1800))).status).toBe(200)
+    await db.insert(codingDays).values({ userId: a.id, localDate: DAY, until: 86_400, totalS: 3600, spans: [[28_800, 3600, 'baseline']], projects: [{ name: 'baseline', seconds: 3600 }], languages: [{ name: 'TypeScript', seconds: 3600 }], editors: [], categories: [] })
+
+    const ofA = { sleep: { hours: 7.2 }, workouts: [{ name: 'Nogi' }], plan: [{ title: 'Raport' }], coding: { seconds: 3600 }, screen: { seconds: 1800, phones: 1 }, steps: inHour(12, 900), focus: { seconds: 3600 }, aroundSleep: { afterSec: 0, pickedUpMin: 150 } }
+    const totalsOfA = { days: [{ screenSec: 1800, codingSec: 3600, focusSec: 3600, workouts: 1, sleepHours: 7.2, steps: 900 }], apps: [{ name: 'Firefox' }], projects: [{ name: 'baseline' }], languages: [{ name: 'TypeScript' }] }
+    expect([await dayOf(a), await reportOf(a)]).toMatchObject([ofA, totalsOfA])
+    // None of it is in the day of B, nor among the days of B.
+    expect(await dayOf(b)).toEqual({ date: DAY, sleep: null, workouts: [], plan: [], coding: null, screen: null, steps: null, focus: null, aroundSleep: null })
+    expect(await reportOf(b)).toMatchObject({ days: [], apps: [], projects: [], languages: [], screenByHour: null, codingByHour: null })
+
+    // The phone of B that day stands next to nothing of A: no night to be around, no coding to break into.
+    await as(b).put('/api/v1/screen', screen(600))
+    expect(await dayOf(b)).toMatchObject({ sleep: null, workouts: [], plan: [], coding: null, screen: { seconds: 600, phones: 1 }, steps: null, focus: null, aroundSleep: null })
+    expect((await reportOf(b)).days).toEqual([{ date: DAY, screenSec: 600, unlocks: 1, screenWhole: true, codingSec: null, focusSec: null, workouts: 0, workoutSec: 0, sleepHours: null, steps: null }])
+    expect([await dayOf(a), await reportOf(a)]).toMatchObject([ofA, totalsOfA])
+
+    for (const path of [`/api/v1/time/${DAY}`, `/api/v1/time?from=${DAY}&to=${DAY}`]) expect((await as(null).get(path)).status).toBe(401)
   })
 })
 
