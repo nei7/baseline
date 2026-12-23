@@ -121,6 +121,8 @@ async function ask(address: string, hosts: string[], largest: number, pace = 1):
     if (next) {
       await response.body?.cancel()
       url = new URL(next, url)
+      // Some pages of Dino send to http:// for a slash at the end, and that sends back: it is asked under https:// at once.
+      if (url.protocol === 'http:') url.protocol = 'https:'
       continue
     }
     if (!response.ok || !response.body) {

@@ -299,13 +299,16 @@ describe('the sites of the chains', () => {
 
   it('never send the server anywhere else', async () => {
     const away = 'https://169.254.169.254/latest/meta-data'
-    const site = leafletSites({ [dinoPage('a')]: () => new Response(null, { status: 302, headers: { location: away } }), [dinoPage('b')]: '<html>', [dinoPage('c')]: () => new Response(null, { status: 302, headers: { location: dinoPage('d') } }), [dinoPage('d')]: PICTURE })
+    const site = leafletSites({ [dinoPage('a')]: () => new Response(null, { status: 302, headers: { location: away } }), [dinoPage('b')]: '<html>', [dinoPage('c')]: () => new Response(null, { status: 302, headers: { location: dinoPage('d') } }), [dinoPage('d')]: PICTURE, [dinoPage('e')]: () => new Response(null, { status: 301, headers: { location: dinoPage('d').replace('https:', 'http:') } }) })
     replaceLeafletSites(site)
     await expect(fetchPage('Dino', away)).rejects.toThrow('not a host')
     await expect(fetchPage('Dino', 'http://marketdino.pl/')).rejects.toThrow('not a host')
     await expect(fetchPage('Dino', dinoPage('a'))).rejects.toThrow('not a host')
     await expect(fetchPage('Dino', dinoPage('b'))).rejects.toThrow('not a picture')
     expect(await fetchPage('Dino', dinoPage('c'))).toEqual({ type: 'image/png', data: PICTURE.toString('base64'), size: { width: 1, height: 1 } })
+    // Nor in the open, where a site sends there and back.
+    expect(await fetchPage('Dino', dinoPage('e'))).toMatchObject({ type: 'image/png' })
+    expect(site.asked.filter((url) => !url.startsWith('https:'))).toEqual([])
     expect(site.asked).not.toContain(away)
   })
 
