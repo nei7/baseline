@@ -2827,7 +2827,7 @@ export interface components {
             usualDays: number;
             /** @description When the pulse was above and its variability below the usual although the body was still, in minutes since midnight */
             aroused: components["schemas"]["ArousedStretch"][];
-            /** @description How stirred up the body was in each piece spent awake and still, from 0 to 3: 1 is usual for the person, from 2 on both the pulse and its variability are outside their usual range. null: moving, asleep, not measured, or nothing is usual yet */
+            /** @description How stirred up the body was in each piece spent awake and still, from 0 to 3: 1 is usual for the person, 2 is the edge of their usual range, with the pulse and its variability taken together. null: moving, asleep, not measured, or nothing is usual yet */
             levels: (number | null)[];
             /** @description The day from those levels. null: too few pieces have one */
             stress: components["schemas"]["StressDay"] | null;
@@ -2849,7 +2849,7 @@ export interface components {
             lowMin: number;
             /** @description From 1 to below 2 */
             midMin: number;
-            /** @description From 2: the pulse above and its variability below what is usual */
+            /** @description From 2: the pulse and its variability, taken together, at the edge of what is usual or beyond it */
             highMin: number;
             /** @description Minutes that have a level, at least 60. The rest of the day is not known, and not calm */
             measuredMin: number;

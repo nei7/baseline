@@ -81,7 +81,7 @@ export const HeartDaySchema = z
       .array(z.object({ fromMin: z.number().int(), toMin: z.number().int() }).meta({ id: 'ArousedStretch' }))
       .describe('When the pulse was above and its variability below the usual although the body was still, in minutes since midnight'),
     levels: pieces(z.number().min(0).max(STRESS_MOST).nullable()).describe(
-      `How stirred up the body was in each piece spent awake and still, from 0 to ${STRESS_MOST}: 1 is usual for the person, from 2 on both the pulse and its variability are outside their usual range. null: moving, asleep, not measured, or nothing is usual yet`
+      `How stirred up the body was in each piece spent awake and still, from 0 to ${STRESS_MOST}: 1 is usual for the person, 2 is the edge of their usual range, with the pulse and its variability taken together. null: moving, asleep, not measured, or nothing is usual yet`
     ),
     stress: orNull(StressDaySchema).describe('The day from those levels. null: too few pieces have one')
   })

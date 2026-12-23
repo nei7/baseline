@@ -67,7 +67,7 @@ export const StressDaySchema = z
     band: LevelBandSchema,
     lowMin: z.number().int().describe('Minutes at a level below 1'),
     midMin: z.number().int().describe('From 1 to below 2'),
-    highMin: z.number().int().describe('From 2: the pulse above and its variability below what is usual'),
+    highMin: z.number().int().describe('From 2: the pulse and its variability, taken together, at the edge of what is usual or beyond it'),
     measuredMin: z.number().int().describe(`Minutes that have a level, at least ${STRESS_MIN_PIECES * PIECE_MIN}. The rest of the day is not known, and not calm`)
   })
   .meta({ id: 'StressDay' })

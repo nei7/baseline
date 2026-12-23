@@ -4231,7 +4231,7 @@
               "minimum": 0,
               "maximum": 3
             },
-            "description": "How stirred up the body was in each piece spent awake and still, from 0 to 3: 1 is usual for the person, from 2 on both the pulse and its variability are outside their usual range. null: moving, asleep, not measured, or nothing is usual yet"
+            "description": "How stirred up the body was in each piece spent awake and still, from 0 to 3: 1 is usual for the person, 2 is the edge of their usual range, with the pulse and its variability taken together. null: moving, asleep, not measured, or nothing is usual yet"
           },
           "stress": {
             "anyOf": [
@@ -4315,7 +4315,7 @@
           },
           "highMin": {
             "type": "integer",
-            "description": "From 2: the pulse above and its variability below what is usual"
+            "description": "From 2: the pulse and its variability, taken together, at the edge of what is usual or beyond it"
           },
           "measuredMin": {
             "type": "integer",

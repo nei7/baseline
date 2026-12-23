@@ -208,7 +208,7 @@ export function recoveryOf(night: BodyNight, past: readonly BodyNight[], sleep: 
 
 // ---- stress through a day ---------------------------------------------------------------------
 
-/** The level goes from 0 to this. 1 is what is usual for the person; from 2 on both numbers are outside their usual range. */
+/** The level goes from 0 to this. 1 is what is usual for the person; 2 is the edge of their usual range, with the two numbers taken together. */
 export const STRESS_MOST = 3
 export const STRESS_BAND_FROM = { mid: 1, high: 2 } as const
 
@@ -225,7 +225,8 @@ export const LEAST_HALF_RANGE = { beats: 3, hrv: 5 } as const
  * How stirred up the body was in a piece of a day spent still, from 0 to 3, to one decimal place: how
  * far the pulse was above and its variability below the middle of what is usual for the person, each
  * counted in halves of their usual range. In the middle of both it is 1, at the edge of both 2, so
- * what arousedStretches of signals.ts marks is always a level above 2.
+ * what arousedStretches of signals.ts marks is a level above 2, unless the usual range is narrower
+ * than the least half below.
  *
  * It is the body, not the mind: coffee, heat, joy, a meal and an infection raise it like nerves do,
  * and no device can tell which (content/signal-sources.ts). The screen says so next to the number.
