@@ -7,12 +7,17 @@ import 'dart:io';
 import 'package:baseline/api/api_client.dart';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/alarms.dart';
+import 'package:baseline/app/app.dart';
 import 'package:baseline/app/health.dart';
 import 'package:baseline/app/session.dart';
+import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/nights.dart';
+import 'package:baseline/domain/notices.dart';
 import 'package:baseline/domain/signals.dart';
+import 'package:baseline/domain/ticks.dart';
+import 'package:baseline/features/kitchen/kitchen_timers.dart';
 import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
@@ -20,6 +25,8 @@ import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
 import 'package:baseline/widgets/night_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -171,6 +178,46 @@ Future<void> _untilNotice(WidgetTester tester, Object expected, {Duration within
     await tester.pump(const Duration(milliseconds: 500));
   }
   expect(await _nowNotice(), says);
+}
+
+/// The notification with this title on a channel of Android, as [PhoneAlarms.shown] says it; null when there is none.
+Future<Json?> _notice(String channel, [String? title]) async =>
+    (await PhoneAlarms().shown()).where((notice) => notice['channel'] == channel && (title == null || notice['title'] == title)).firstOrNull;
+
+/// Waits until Android shows it, or shows it no more. With [frames] off nothing is drawn meanwhile:
+/// an app that is off the screen draws nothing, and waiting for a frame there would never end.
+Future<Json?> _untilShown(
+  WidgetTester tester,
+  String channel, {
+  String? title,
+  bool gone = false,
+  bool frames = true,
+  Duration within = const Duration(seconds: 20),
+}) async {
+  final end = DateTime.now().add(within);
+  while (DateTime.now().isBefore(end)) {
+    final notice = await _notice(channel, title);
+    if ((notice == null) == gone) return notice;
+    await (frames ? tester.pump(const Duration(milliseconds: 300)) : Future<void>.delayed(const Duration(milliseconds: 300)));
+  }
+  final shown = [for (final notice in await PhoneAlarms().shown()) '${notice['channel']}: ${notice['title']} ${notice['buttons']}'];
+  throw TestFailure('${gone ? 'Still' : 'Not'} among the notifications after ${within.inSeconds} s: $channel ${title ?? ''}\nShown: ${shown.join(' | ')}');
+}
+
+/// Waits until the server says so.
+Future<void> _untilTrue(WidgetTester tester, Future<bool> Function() asked, String what, {Duration within = const Duration(seconds: 20)}) async {
+  final end = DateTime.now().add(within);
+  while (!await asked()) {
+    if (DateTime.now().isAfter(end)) throw TestFailure('Not so after ${within.inSeconds} s: $what');
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
+/// Tells the app what Android tells it when it leaves the screen or comes back.
+Future<void> _becomes(WidgetTester tester, List<AppLifecycleState> states) async {
+  for (final state in states) {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage('flutter/lifecycle', const StringCodec().encodeMessage('$state'), (_) {});
+  }
 }
 
 void main() {
@@ -390,6 +437,117 @@ void main() {
 
     await _tap(tester, row);
     await _untilNotice(tester, isNull);
+    await _kill(tester);
+  });
+
+  // The buttons are pressed by sending what Android would send for a finger on them (PhoneAlarms.press):
+  // a scenario runs inside the app and cannot reach into the notifications of Android. All that
+  // follows the finger is the real thing: the receiver, what it writes down, Dart taking it in.
+  testWidgets('what stands under a notification does what it says: a habit, an hour more, a mood, a timer', (tester) async {
+    _network.online = true;
+    final ala = await _ala();
+    final alarms = PhoneAlarms();
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets, alarms: alarms);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _tap(tester, find.byTooltip(t('nav.settings')));
+    final on = find.widgetWithText(Btn, t('reminders.switchOn'));
+    await tester.scrollUntilVisible(on, 400, scrollable: find.byType(Scrollable).hitTestable().first);
+
+    final content = await Content.load();
+    String word(NoticeAction action) => content.noticeButtons[action]!;
+    final today = ala.today(DateTime.now());
+    expect((await ala.api.listCheckins(from: today, to: today)).items, isEmpty);
+    // The next full minute that leaves the phone time to plan: Android shows nothing whose moment has passed.
+    final ahead = DateTime.now().add(const Duration(seconds: 25));
+    final moment = ahead.add(Duration(seconds: 60 - ahead.second));
+    final hour = clockIn(zoneNamed('Europe/Warsaw'), moment);
+    final walk = newId();
+    await ala.api.putPlannerItem(id: newId(), body: newPlanInput(PlannerKind.task, today, 'Oddać książki'));
+    await ala.api.putHabit(
+      id: walk,
+      body: HabitInput(
+        name: 'Spacer po obiedzie',
+        kind: HabitKind.boolean,
+        area: Area.mind,
+        unit: null,
+        target: null,
+        minimalTarget: null,
+        cue: null,
+        minimalLabel: null,
+        schedule: const HabitScheduleDaily(),
+        templateId: null,
+        time: hour,
+        effectiveFrom: today,
+      ),
+    );
+    await ala.api.putReminders(
+      body: ReminderSettings(plan: hour, workout: null, checkin: hour),
+    );
+    await ala.api.putHabitReminders(body: const HabitReminders(on: true, names: true));
+
+    await _tap(tester, on);
+    // Reminders do not come on the second: Android may keep one back for about as long as it was still ahead.
+    const late = Duration(seconds: 200);
+    final habit = (await _untilShown(tester, 'reminders', title: 'Spacer po obiedzie', within: late))!;
+    final plan = (await _untilShown(tester, 'reminders', title: content.reminders['plan']!.title, within: late))!;
+    final checkin = (await _untilShown(tester, 'reminders', title: content.reminders['checkin']!.title, within: late))!;
+    final hourLeft = laterAt(hour, 3) != null;
+    expect(habit['buttons'], [word(NoticeAction.done), if (hourLeft) word(NoticeAction.later), word(NoticeAction.skip)]);
+    expect(plan['buttons'], [if (hourLeft) word(NoticeAction.later), word(NoticeAction.quiet)]);
+    expect((plan['scale'], checkin['scale']), (false, true));
+
+    // The habit is kept from under its reminder.
+    expect(await alarms.press(habit['id']! as int, label: word(NoticeAction.done)), isTrue);
+    await _untilTrue(
+      tester,
+      () async => (await ala.api.getToday(date: today)).habits.any((item) => item.habit.id == walk && item.log?.status == HabitLogStatus.done),
+      'the habit is kept on the server',
+    );
+    await _untilShown(tester, 'reminders', title: 'Spacer po obiedzie', gone: true);
+    expect(await alarms.press(habit['id']! as int, label: word(NoticeAction.done)), isFalse, reason: 'the button went with the tap');
+
+    // The plan can wait an hour: it leaves the screen, and the others stay.
+    if (hourLeft) {
+      expect(await alarms.press(plan['id']! as int, label: word(NoticeAction.later)), isTrue);
+      await _untilShown(tester, 'reminders', title: content.reminders['plan']!.title, gone: true);
+      expect(await _notice('reminders', content.reminders['checkin']!.title), isNotNull);
+    }
+
+    // The mood from the scale: a check-in with nothing else in it, and a word that it is saved.
+    final steps = (checkin['buttons']! as List).length;
+    expect(await alarms.press(checkin['id']! as int, tick: MoodTick(today, 4).text, index: steps + 3), isTrue);
+    await _untilShown(tester, 'reminders', title: t('reminders.saved'));
+    await _untilTrue(tester, () async => (await ala.api.listCheckins(from: today, to: today)).items.isNotEmpty, 'the check-in is on the server');
+    final saved = (await ala.api.listCheckins(from: today, to: today)).items.single;
+    expect((saved.mood, saved.energy, saved.stress, saved.note), (4, null, null, null));
+    await _untilShown(tester, 'reminders', title: content.reminders['checkin']!.title, gone: true);
+    await _untilShown(tester, 'reminders', title: t('reminders.saved'), gone: true);
+
+    // A timer of the kitchen counts down in a notification once the app is off the screen, and is
+    // switched off from there.
+    final kitchen = ProviderScope.containerOf(tester.element(find.byType(BaselineApp))).read(kitchenTimersProvider);
+    await kitchen.start(label: 'Krok 2 · Ryż', path: '/nutrition', minutes: 5);
+    expect(await _notice('timers'), isNull, reason: 'on the screen the app counts down itself');
+    await _becomes(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    final timer = (await _untilShown(tester, 'timers', frames: false))!;
+    expect((timer['title'], timer['ongoing']), ('Krok 2 · Ryż', true));
+    expect(timer['buttons'], [t('recipes.timers.more'), t('recipes.timers.stop')]);
+    expect(await alarms.press(timer['id']! as int, label: t('recipes.timers.stop')), isTrue);
+    await _untilShown(tester, 'timers', gone: true, frames: false);
+    expect(kitchen.timers, isEmpty);
+    await _becomes(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Switched off, nothing of it stays planned or shown.
+    await _tap(tester, find.widgetWithText(Btn, t('reminders.switchOff')));
+    await _untilShown(tester, 'reminders', gone: true);
+    await ala.api.putHabitReminders(body: const HabitReminders(on: false, names: false));
     await _kill(tester);
   });
 
