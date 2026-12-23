@@ -4,6 +4,7 @@ import { config } from './config'
 import { closeDb } from './db/client'
 import { runMigrations } from './db/migrate'
 import { startWeekly } from './assistant/weekly'
+import { startCoding } from './coding/sync'
 import { endpoints } from './endpoints'
 import { countDaysBeforeCounts } from './habits/backfill'
 import { startLeaflets } from './leaflets/service'
@@ -46,6 +47,7 @@ const stopReminders = startReminders()
 const stopLeaflets = startLeaflets()
 const stopWeekly = startWeekly()
 const stopShopProducts = startShopProducts()
+const stopCoding = startCoding()
 
 // Let requests in flight finish and give the connections back before the container stops.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -54,6 +56,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopLeaflets()
     stopWeekly()
     stopShopProducts()
+    stopCoding()
     server.close(() => {
       void closeDb().finally(() => process.exit(0))
     })
