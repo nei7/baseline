@@ -1,5 +1,6 @@
 /// The page about sleep: one night on the clock with its pulse, its numbers next to what is usual for
-/// the person, and the nights before it as charts. Facts only: nothing here is a score.
+/// the person, the sleep score the server gave it, and the nights before it as charts. Nothing here
+/// is a mark of the person.
 library;
 
 import 'package:baseline/api/schema.g.dart';
@@ -10,7 +11,11 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/night_charts.dart';
 import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
+import 'package:baseline/domain/scores.dart';
 import 'package:baseline/features/nights/nights_store.dart';
+import 'package:baseline/features/progress/level_card.dart';
+import 'package:baseline/features/progress/progress_page.dart';
+import 'package:baseline/features/scores/sleep_score_card.dart';
 import 'package:baseline/i18n/day_names.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/widgets/basics.dart';
@@ -50,6 +55,9 @@ Json _stored(LocalDate date, {int asleepMin = 420, String tracker = _strap, Stri
     'updatedAt': NightServer.at,
   };
 }
+
+/// Words that would grade the person. No screen about sleep says them.
+const _marks = ['dług snu', 'Dług snu', 'za mało', 'Za mało', 'źle', 'Źle'];
 
 /// A timeline from its stretches, each a letter and its minutes.
 String _timeline(List<(String, int)> stretches) => [for (final (stage, minutes) in stretches) stage * (minutes * 60 ~/ stageSec)].join();
@@ -215,8 +223,8 @@ void main() {
       expect(find.text(t('nights.stageShares')), findsOneWidget);
       // The app of this strap worked the stages out, not this one.
       expect(find.text(t('nights.chart.own')), findsNothing);
-      // Nothing on the page is a mark: no score, no goal and no word for too little.
-      for (final word in ['Wynik', 'wynik', 'Cel', 'za mało', 'Za mało', 'optymal', 'Dług snu', 'dług snu']) {
+      // Nothing on the page is a mark of the person: no debt of sleep, and no word for too little or for badly.
+      for (final word in _marks) {
         expect(_inside(find.byType(PageBody), find.textContaining(word)), findsNothing, reason: word);
       }
       await close(tester, phone);
@@ -608,6 +616,149 @@ void main() {
       await tester.tapAt(tester.getTopRight(find.byType(NightBars).first) + const Offset(-15, 80));
       await tester.pump();
       expect(_said(t('chart.week', {'date': dayMonthYear(stages.bars.last.date)})), findsOneWidget);
+      await close(tester, phone);
+    });
+  });
+
+  group('the sleep score', () {
+    final card = find.byType(SleepScoreCard);
+    Finder inCard(Finder what) => find.descendant(of: card, matching: what);
+
+    SleepScore score({
+      int value = 82,
+      LevelBand band = LevelBand.mid,
+      int? regular = 74,
+      SleepNeedFrom from = SleepNeedFrom.default_,
+      int needMin = 480,
+      String tracker = _edge,
+    }) => SleepScore(score: value, band: band, hours: 88, regular: regular, steady: 67, asleepMin: 420, needMin: needMin, needFrom: from, tracker: tracker);
+    ScoreDay day(LocalDate date, SleepScore sleep) =>
+        ScoreDay(date: date, sleep: sleep, recovery: null, recoveryMissing: const [RecoveryMissing.nights], recoveryNights: 0, strain: null, stress: null);
+
+    testWidgets('of the night has its three parts, what the hours go by, the nights before, and says that the formula is ours', (tester) async {
+      final handle = tester.ensureSemantics();
+      // The server has scores and aims from the start: the screens before this one ask too.
+      final server = NightServer()
+        ..scores = {}
+        ..aims = [];
+      late LocalDate today;
+      final phone = await _open(tester, server, (day0) {
+        today = day0;
+        server.nights[_edge] = _nights(today, 12, 0, tracker: _edge);
+        server.scores = {
+          today: day(today, score()),
+          addDays(today, -1): day(addDays(today, -1), score(value: 64, band: LevelBand.low)),
+          addDays(today, -2): day(addDays(today, -2), score(value: 90, band: LevelBand.high)),
+        };
+      });
+      expect(server.scoresAsked.last, (scoresFrom(today), today));
+      for (final text in [
+        t('scores.sleep.title'),
+        t('scores.sleep.lead'),
+        '82',
+        t('scores.sleep.parts.hours'),
+        '88',
+        '7 h z 8 h',
+        t('scores.sleep.parts.regular'),
+        '74',
+        t('scores.sleep.regularNote'),
+        t('scores.sleep.parts.steady'),
+        '67',
+        // Seven hours asleep of the eight between falling asleep and getting up.
+        t('scores.sleep.steadyNote', {'share': '88%'}),
+        t('scores.sleep.needDefault'),
+        t('scores.sleep.setAim'),
+        t('scores.sleep.days.title'),
+      ]) {
+        expect(inCard(find.text(text)), findsOneWidget, reason: text);
+      }
+      expect(t('scores.sleep.lead'), contains('Wzór jest nasz'));
+      // The word for the number stands under it, and once more under the bars of the nights.
+      expect(inCard(find.text(t('scores.bands.sleep.mid'))), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Ocena snu: 82 na 100, średnia'), findsOneWidget);
+      expect(inCard(find.byType(Meter)), findsNWidgets(3));
+      // The card stands between the night and the nights before it.
+      expect(tester.getRect(card).top, greaterThan(tester.getRect(find.byType(NightStages)).bottom));
+      expect(tester.getRect(card).bottom, lessThan(tester.getRect(find.byType(LineChart)).top));
+
+      // Night by night, a bar each on the whole scale, in three steps of one hue.
+      final bars = tester.widget<NightBars>(inCard(find.byType(NightBars)));
+      expect((bars.axis.low, bars.axis.high), (0, 100));
+      expect(
+        [for (final bar in bars.bars) (bar.date, bar.cells.single)],
+        [(addDays(today, -2), '90, wysoka'), (addDays(today, -1), '64, niska'), (today, '82, średnia')],
+      );
+      expect(
+        find.bySemanticsLabel(
+          t('chart.summary', {
+            'label': t('scores.sleep.days.label', {'n': scoreDays}),
+            'from': dayMonthYear(scoresFrom(today)),
+            'to': dayMonthYear(today),
+          }),
+        ),
+        findsOneWidget,
+      );
+
+      await tap(tester, inCard(find.text(t('scores.sleep.evidence.title'))));
+      for (final part in ['own', 'hours', 'regular', 'steady', 'stages', 'words']) {
+        expect(inCard(find.text(t('scores.sleep.evidence.$part'))), findsOneWidget, reason: part);
+      }
+      final sources = content.scoreSources['sleep']!;
+      expect(sources, isNotEmpty);
+      for (final source in sources) {
+        expect(inCard(find.text(source.citation)), findsOneWidget, reason: source.url);
+      }
+      // With all of it open the page still grades nobody.
+      for (final word in _marks) {
+        expect(_inside(find.byType(PageBody), find.textContaining(word)), findsNothing, reason: word);
+      }
+
+      // The aim of sleep is set next to the goals.
+      await tap(tester, inCard(find.text(t('scores.sleep.setAim'))));
+      expect(find.byType(ProgressPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+      await close(tester, phone);
+    });
+
+    testWidgets('says when the regularity will be there, and that the hours go by the aim of the person', (tester) async {
+      final server = NightServer()..scores = {};
+      final phone = await _open(tester, server, (today) {
+        server.nights[_edge] = _nights(today, 2, 0, tracker: _edge);
+        server.scores = {today: day(today, score(regular: null, from: SleepNeedFrom.aim, needMin: 450))};
+      });
+      expect(inCard(find.text(t('scores.sleep.regularLater', {'n': regularMinNights}))), findsOneWidget);
+      expect(t('scores.sleep.regularLater', {'n': regularMinNights}), contains('co najmniej 3 noce'));
+      expect(inCard(find.text('7 h z 7 h 30 min')), findsOneWidget);
+      expect(inCard(find.text(t('scores.sleep.needAim', {'hours': '7 h 30 min'}))), findsOneWidget);
+      expect(inCard(find.text(t('scores.sleep.needDefault'))), findsNothing);
+      expect(inCard(find.text(t('scores.sleep.setAim'))), findsNothing);
+      // A part that cannot be told has no number and no bar.
+      expect(inCard(find.byType(Meter)), findsNWidgets(2));
+      await close(tester, phone);
+    });
+
+    testWidgets('is of the night that counts on its day: another night has no card', (tester) async {
+      final server = NightServer()..scores = {};
+      final phone = await _open(tester, server, (today) {
+        server.nights[_edge] = _nights(today, 2, 0, tracker: _edge);
+        server.scores = {today: day(today, score(tracker: _strap))};
+      });
+      expect(find.bySemanticsLabel(_figure('asleep', '7 h')), findsOneWidget);
+      expect(inCard(find.byType(AppCard)), findsNothing);
+      expect(find.text(t('scores.sleep.title')), findsNothing);
+      await close(tester, phone);
+    });
+
+    testWidgets('with a server from before there were scores the page is as it was, and that server is asked once', (tester) async {
+      final server = NightServer();
+      final phone = await _open(tester, server, (today) => server.nights[_edge] = _nights(today, 12, 0, tracker: _edge));
+      expect(find.bySemanticsLabel(_figure('asleep', '7 h', '7\u00A0h')), findsOneWidget);
+      expect(find.text(t('scores.sleep.title')), findsNothing);
+      expect(inCard(find.byType(AppCard)), findsNothing);
+      expect(find.byType(NightBars), findsNWidgets(2));
+      expect(server.scoresAsked, hasLength(1));
+      expect(tester.takeException(), isNull);
       await close(tester, phone);
     });
   });

@@ -17,6 +17,7 @@ import '../../domain/dates.dart';
 import '../../domain/night_charts.dart';
 import '../../domain/night_detail.dart';
 import '../../domain/nights.dart';
+import '../../domain/scores.dart';
 import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
@@ -28,6 +29,8 @@ import '../../widgets/night_bars.dart';
 import '../../widgets/night_chart.dart';
 import '../../widgets/night_stages.dart';
 import '../../widgets/overlays.dart';
+import '../scores/scores_store.dart';
+import '../scores/sleep_score_card.dart';
 import 'nights_card.dart';
 import 'nights_store.dart';
 import 'strap_card.dart';
@@ -35,8 +38,9 @@ import 'strap_diary.dart';
 import 'strap_store.dart';
 
 /// Nights measured by a strap or a watch: one night at a time, minute by minute where the tracker
-/// says so, next to what is usual for the same person, and the nights before it as charts. No score
-/// and no verdict: the devices are not that exact, and the page says how exact they are.
+/// says so, next to what is usual for the same person, the score the server gives it by a formula of
+/// our own, and the nights before it as charts. The page says how exact the devices are, and grades
+/// nobody: a low number is a number.
 class SleepPage extends ConsumerStatefulWidget {
   const SleepPage({super.key});
 
@@ -74,8 +78,9 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     _opened = true;
     await _store.load();
     await _widen();
-    // The pulse of a night may come later than the night itself, so it is asked for again as well.
-    if (again && mounted) await _loadDetail();
+    // The pulse of a night may come later than the night itself, so it is asked for again as well,
+    // and its score with it.
+    if (again && mounted) await (_loadDetail(), _loadScores()).wait;
   }
 
   /// The last months, unless there is hardly a night in them and there are more from before: a few
@@ -127,6 +132,12 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     if (mounted && _asking == date) setState(() => _asking = null);
   }
 
+  /// The scores of the thirty days that end on the night on the screen.
+  Future<void> _loadScores() async {
+    final date = _night?.date;
+    if (date != null) await ref.read(scoresProvider).load(scoresFrom(date), date);
+  }
+
   /// Another night came on the screen, or the server has it anew: then its timeline is asked for. A
   /// night this phone shows in place of the server's is not: the server is being asked for the nights
   /// just then, and has it under no other day.
@@ -137,7 +148,9 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
     _asked = shown;
     // Not during the build: the answer changes what the screen watches.
     scheduleMicrotask(() {
-      if (mounted) unawaited(_loadDetail());
+      if (!mounted) return;
+      unawaited(_loadDetail());
+      unawaited(_loadScores());
     });
   }
 
@@ -185,6 +198,7 @@ class _SleepPageState extends ConsumerState<SleepPage> with Reloading {
           )
         else ...[
           _one(store, night),
+          SleepScoreCard(night),
           _many(store, night),
           _evidence(own: nights.any((night) => countedHere(night.tracker))),
           if (store.syncedAt case final at?)
