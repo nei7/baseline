@@ -1,10 +1,11 @@
 /** The daily check-in, the mode of a day, and the "today" view that gathers a day in one answer. */
-import { type Checkin, type CheckinInput, type DayMode, type LocalDate, type Today } from '@baseline/shared'
+import { type Checkin, type CheckinInput, type DayMode, type LocalDate, type Today, addDays, dateRange } from '@baseline/shared'
 import { and, asc, eq, gte, lte } from 'drizzle-orm'
+import { SETTLED_BACK_DAYS } from '../aims/service'
 import { type Tx, db } from '../db/client'
 import { checkins, dayFlags } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { assertNotInFuture, getTodayHabits } from '../habits/service'
+import { assertNotInFuture, getTodayHabits, settleHabits } from '../habits/service'
 import { settleDay } from '../progress/settle'
 import { getProgress, recordActivity } from '../progress/service'
 
@@ -96,8 +97,12 @@ export async function setDayMode(userId: string, date: LocalDate, mode: DayMode)
 }
 
 /** Everything the first screen shows for a day. */
-export async function getToday(userId: string, date: LocalDate): Promise<Today> {
-  assertNotInFuture(date)
+export async function getToday(userId: string, date: LocalDate, now: Date = new Date()): Promise<Today> {
+  assertNotInFuture(date, now)
+  // What the rule of a habit says of a day changes with the clock as well: the day ends, and only
+  // then is "at most" kept. So the day and the six before it are counted when the day is read, like
+  // the aims: a night, steps or the rest of a day of the phone may come a few days late.
+  await db.transaction((tx) => settleHabits(userId, dateRange(addDays(date, -SETTLED_BACK_DAYS), date), tx, now))
   const [mode, habits, checkin, progress] = await Promise.all([getDayMode(userId, date), getTodayHabits(userId, date), getCheckin(userId, date), getProgress(userId)])
   return { date, mode, habits, checkin, progress }
 }

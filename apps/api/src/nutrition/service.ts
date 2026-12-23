@@ -21,11 +21,12 @@ import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type Tx, db } from '../db/client'
 import { diaryEntries, foodUsage, foods, nutritionTargets, recipes } from '../db/schema'
-import { assertNotInFuture } from '../habits/service'
+import { assertNotInFuture, settleHabits } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { forgetPictures } from '../pictures/service'
 import { settleAims } from '../aims/service'
 import { recordActivity, revokeActivity } from '../progress/service'
+import { settleDay } from '../progress/settle'
 import { SHOP_SOURCES } from './shop-foods'
 
 type FoodRow = typeof foods.$inferSelect
@@ -214,8 +215,11 @@ export async function saveTargets(userId: string, input: NutritionTargetsInput):
       .insert(nutritionTargets)
       .values({ userId, effectiveFrom: input.effectiveFrom, ...values })
       .onConflictDoUpdate({ target: [nutritionTargets.userId, nutritionTargets.effectiveFrom], set: values })
-    // Two of the aims go by these targets. The days already lived under the new ones are few: the week from their first.
-    await settleAims(userId, dateRange(input.effectiveFrom, addDays(input.effectiveFrom, 6)), tx)
+    // Two of the aims go by these targets, and so does a habit kept by the energy of a day. The days
+    // already lived under the new ones are few: the week from their first.
+    const lived = dateRange(input.effectiveFrom, addDays(input.effectiveFrom, 6))
+    await settleHabits(userId, lived, tx)
+    await settleAims(userId, lived, tx)
   })
   return { ...values, effectiveFrom: input.effectiveFrom }
 }
@@ -286,8 +290,9 @@ async function settleDiaryDay(userId: string, date: LocalDate, tx: Tx): Promise<
   let gained = 0
   if (any) gained = (await recordActivity(userId, { type: 'food_logged', subject: date, localDate: date }, tx)).xp
   else await revokeActivity(userId, 'food_logged', date, tx)
-  // The aims that go by the diary follow it too: protein, energy, and the days of a week with an entry.
-  return gained + (await settleAims(userId, [date], tx))
+  // What goes by the diary follows it too: the habits that count it, and the aims of protein, of
+  // energy and of the days of a week with an entry.
+  return gained + (await settleDay(userId, date, tx))
 }
 
 export interface SavedEntry {
