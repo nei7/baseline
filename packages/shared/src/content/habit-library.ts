@@ -20,11 +20,11 @@ export interface Localised {
 }
 
 /**
- * Library shelves, so habits for movement, nutrition, sleep, mental health, learning, skin care,
- * and daily organisation are easy to browse. Each habit still counts towards one of the four XP
- * areas (`area`).
+ * Library shelves, so habits for movement, nutrition, supplementation, sleep, mental health,
+ * learning, skin care, and daily organisation are easy to browse. Each habit still counts towards
+ * one of the four XP areas (`area`).
  */
-export const HABIT_TOPICS = ['movement', 'nutrition', 'sleep', 'mental', 'cognition', 'skin', 'work'] as const
+export const HABIT_TOPICS = ['movement', 'nutrition', 'supplements', 'sleep', 'mental', 'cognition', 'skin', 'work'] as const
 export type HabitTopic = (typeof HABIT_TOPICS)[number]
 
 /**
@@ -216,39 +216,6 @@ export const HABIT_LIBRARY: readonly HabitTemplate[] = [
       {
         citation: 'Konrad A. i in. (2024). Chronic effects of stretching on range of motion with consideration of potential moderating variables: a systematic review with meta-analysis. Journal of Sport and Health Science 13(2):186–194.',
         url: 'https://doi.org/10.1016/j.jshs.2023.06.002'
-      }
-    ]
-  },
-  {
-    id: 'creatine',
-    kind: 'boolean',
-    area: 'strength',
-    topic: 'movement',
-    unit: null,
-    target: null,
-    minimalTarget: null,
-    schedule: { type: 'daily' },
-    name: { pl: 'Kreatyna (3–5 g dziennie)' },
-    how: {
-      pl: 'Codziennie przyjmujesz 3–5 g monohydratu kreatyny w proszku lub kapsułkach, o dowolnej porze dnia, z wodą albo z posiłkiem. Liczy się regularność, a nie moment tuż przed treningiem.'
-    },
-    why: {
-      pl: 'W metaanalizie 23 badań z randomizacją u dorosłych poniżej 50. roku życia kreatyna łączona z treningiem siłowym zwiększała siłę maksymalną góry i dołu ciała wyraźniej niż placebo. Osobna metaanaliza 8 badań sprawdzała też jej wpływ na pamięć u zdrowych osób.'
-    },
-    caveat: {
-      pl: 'Większość badań siłowych dotyczyła mężczyzn, więc wynik u kobiet był mniej pewny. Poprawę pamięci wykazano tylko u osób w wieku 66–76 lat, a nie u młodszych, i tę metaanalizę krytykowano za metodykę. Przy chorobach nerek dawkę ustala lekarz.'
-    },
-    cueExample: { pl: 'Do porannej szklanki wody wsypuję płaską łyżeczkę kreatyny' },
-    minimalLabel: { pl: 'Porcja 3 g przy dowolnym posiłku' },
-    evidence: 'A',
-    sources: [
-      {
-        citation: 'Wang Z. i in. (2024). Effects of creatine supplementation and resistance training on muscle strength gains in adults <50 years of age: a systematic review and meta-analysis. Nutrients 16(21):3665.',
-        url: 'https://doi.org/10.3390/nu16213665'
-      },
-      {
-        citation: 'Prokopidis K. i in. (2023). Effects of creatine supplementation on memory in healthy individuals: a systematic review and meta-analysis of randomized controlled trials. Nutrition Reviews 81(4):416–427.',
-        url: 'https://doi.org/10.1093/nutrit/nuac064'
       }
     ]
   },
@@ -458,6 +425,264 @@ export const HABIT_LIBRARY: readonly HabitTemplate[] = [
       {
         citation: 'Akdeniz M. i in. (2018). Does dietary fluid intake affect skin hydration in healthy humans? A systematic literature review. Skin Research and Technology 24(3):459–465.',
         url: 'https://doi.org/10.1111/srt.12454'
+      }
+    ]
+  },
+
+  // ---- supplements -----------------------------------------------------------------------------
+  {
+    id: 'creatine',
+    kind: 'boolean',
+    area: 'strength',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'daily' },
+    name: { pl: 'Kreatyna (3–5 g dziennie)' },
+    how: {
+      pl: 'Codziennie przyjmujesz 3–5 g monohydratu kreatyny w proszku lub kapsułkach, o dowolnej porze dnia, z wodą albo z posiłkiem. Liczy się regularność, a nie moment tuż przed treningiem.'
+    },
+    why: {
+      pl: 'W metaanalizie 23 badań z randomizacją u dorosłych poniżej 50. roku życia kreatyna łączona z treningiem siłowym zwiększała siłę maksymalną góry i dołu ciała wyraźniej niż placebo. Osobna metaanaliza 8 badań sprawdzała też jej wpływ na pamięć u zdrowych osób.'
+    },
+    caveat: {
+      pl: 'Większość badań siłowych dotyczyła mężczyzn, więc wynik u kobiet był mniej pewny. Poprawę pamięci wykazano tylko u osób w wieku 66–76 lat, a nie u młodszych, i tę metaanalizę krytykowano za metodykę. Przy chorobach nerek dawkę ustala lekarz.'
+    },
+    cueExample: { pl: 'Do porannej szklanki wody wsypuję płaską łyżeczkę kreatyny' },
+    minimalLabel: { pl: 'Porcja 3 g przy dowolnym posiłku' },
+    evidence: 'A',
+    sources: [
+      {
+        citation: 'Wang Z. i in. (2024). Effects of creatine supplementation and resistance training on muscle strength gains in adults <50 years of age: a systematic review and meta-analysis. Nutrients 16(21):3665.',
+        url: 'https://doi.org/10.3390/nu16213665'
+      },
+      {
+        citation: 'Prokopidis K. i in. (2023). Effects of creatine supplementation on memory in healthy individuals: a systematic review and meta-analysis of randomized controlled trials. Nutrition Reviews 81(4):416–427.',
+        url: 'https://doi.org/10.1093/nutrit/nuac064'
+      }
+    ]
+  },
+  {
+    id: 'beta-alanine',
+    kind: 'boolean',
+    area: 'strength',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'daily' },
+    name: { pl: 'Beta-alanina (3–6 g dziennie)' },
+    how: {
+      pl: 'Codziennie przyjmujesz 3,2–6,4 g beta-alaniny, podzielone na 2–3 mniejsze porcje do posiłków, żeby ograniczyć krótkie mrowienie skóry. Działa dopiero po kilku tygodniach regularnego brania, kiedy rośnie poziom karnozyny w mięśniach.'
+    },
+    why: {
+      pl: 'W metaanalizie 40 badań z randomizacją (1461 zdrowych osób) codzienna suplementacja beta-alaniną poprawiała wydolność w intensywnych wysiłkach trwających od 30 sekund do 10 minut, szczególnie w próbach wytrzymałości do odmowy.'
+    },
+    caveat: {
+      pl: 'W wysiłkach krótszych niż 30 sekund oraz w długim, równomiernym biegu lub jeździe efekt był mały lub żaden, a w samych wyścigach na czas mniejszy niż w testach do odmowy. Częstym, nieszkodliwym skutkiem ubocznym jest krótkie mrowienie skóry (parestezja), słabsze przy mniejszych porcjach.'
+    },
+    cueExample: { pl: 'Po śniadaniu i po obiedzie biorę po pół dziennej porcji beta-alaniny' },
+    minimalLabel: { pl: 'Jedna mniejsza porcja beta-alaniny w ciągu dnia' },
+    evidence: 'A',
+    sources: [
+      {
+        citation: 'Saunders B. i in. (2017). β-alanine supplementation to improve exercise capacity and performance: a systematic review and meta-analysis. British Journal of Sports Medicine 51(8):658–669.',
+        url: 'https://doi.org/10.1136/bjsports-2016-096396'
+      }
+    ]
+  },
+  {
+    id: 'beetroot-nitrate',
+    kind: 'boolean',
+    area: 'strength',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'timesPerWeek', times: 2 },
+    name: { pl: 'Azotany przed wysiłkiem (sok z buraka)' },
+    how: {
+      pl: 'Na 2–3 godziny przed mocniejszym treningiem wydolnościowym wypijasz porcję koncentratu soku z buraka (ok. 300–500 mg azotanów, czyli 5–8 mmol). Unikaj w tym czasie płynu do płukania ust o działaniu bakteriobójczym, bo bakterie w jamie ustnej biorą udział w przemianie azotanów.'
+    },
+    why: {
+      pl: 'W metaanalizie 80 badań z randomizacją i placebo u zdrowych dorosłych azotany z diety (najczęściej sok z buraka) dawały niewielką, ale powtarzalną poprawę wyników wydolnościowych, średnio około 3%.'
+    },
+    caveat: {
+      pl: 'Sam efekt był niewielki, nie zaobserwowano go u bardzo mocno wytrenowanych sportowców wytrzymałościowych (VO2max od 65 ml/kg/min) ani przy małych dawkach lub wypiciu krócej niż 90 minut przed startem. W badaniach uczestniczyło zbyt mało kobiet, by ocenić efekt osobno dla nich.'
+    },
+    cueExample: { pl: 'W dniu treningu interwałowego wypijam shot z buraka po śniadaniu, dwie godziny przed wyjściem' },
+    minimalLabel: { pl: 'Porcja soku z buraka przed jednym mocniejszym treningiem w tygodniu' },
+    evidence: 'B',
+    sources: [
+      {
+        citation: 'Senefeld J.W. i in. (2020). Ergogenic effect of nitrate supplementation: a systematic review and meta-analysis. Medicine & Science in Sports & Exercise 52(10):2250–2261.',
+        url: 'https://doi.org/10.1249/MSS.0000000000002363'
+      }
+    ]
+  },
+  {
+    id: 'vitamin-d',
+    kind: 'boolean',
+    area: 'nutrition',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'daily' },
+    name: { pl: 'Witamina D (jesień–wiosna)' },
+    how: {
+      pl: 'Codziennie przyjmujesz porcję cholekalcyferolu (witaminy D3) do posiłku zawierającego tłuszcz. Polskie wytyczne dla zdrowych dorosłych w wieku 19–65 lat podają 1000–2000 j.m. dziennie od października do kwietnia (a cały rok przy małym kontakcie ze słońcem); przed wyższymi dawkami warto zbadać poziom 25(OH)D we krwi.'
+    },
+    why: {
+      pl: 'Na szerokości geograficznej Polski od jesieni do wiosny skóra nie wytwarza witaminy D ze słońca, a dieta rzadko pokrywa zapotrzebowanie. Regularna dawka profilaktyczna pomaga utrzymać prawidłowe stężenie 25(OH)D we krwi.'
+    },
+    caveat: {
+      pl: 'U osób bez niedoboru witamina D nie daje szerokiej ochrony przed infekcjami ani chorobami przewlekłymi. W metaanalizie 40 badań z randomizacją z 2025 roku (61 589 osób) różnica w ryzyku ostrych infekcji dróg oddechowych względem placebo nie była istotna statystycznie.'
+    },
+    cueExample: { pl: 'Do pierwszego posiłku z tłuszczem biorę kapsułkę witaminy D3' },
+    minimalLabel: { pl: 'Kapsułka witaminy D3 przy obiedzie' },
+    evidence: 'B',
+    sources: [
+      {
+        citation: 'Płudowski P. i in. (2023). Guidelines for preventing and treating vitamin D deficiency: a 2023 update in Poland. Nutrients 15(3):695.',
+        url: 'https://doi.org/10.3390/nu15030695'
+      },
+      {
+        citation: 'Jolliffe D.A. i in. (2025). Vitamin D supplementation to prevent acute respiratory infections: systematic review and meta-analysis of stratified aggregate data. The Lancet Diabetes & Endocrinology 13(4):307–320.',
+        url: 'https://doi.org/10.1016/S2213-8587(24)00348-6'
+      }
+    ]
+  },
+  {
+    id: 'omega-3',
+    kind: 'boolean',
+    area: 'nutrition',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'daily' },
+    name: { pl: 'Omega-3 (EPA i DHA)' },
+    how: {
+      pl: 'Przyjmujesz kapsułki z olejem rybim albo z mikroalg (w diecie roślinnej) do posiłku z tłuszczem, gdy nie jesz tłustych ryb dwa razy w tygodniu. Na etykiecie patrz na łączną ilość EPA i DHA, a nie samą masę oleju w kapsułce.'
+    },
+    why: {
+      pl: 'W metaanalizie 71 badań z randomizacją (4973 dorosłych) EPA i DHA obniżały skurczowe i rozkurczowe ciśnienie krwi (najwyraźniej przy 2–3 g dziennie: średnio o ok. 2,6 / 1,6 mm Hg). W przeglądzie Cochrane (86 badań, 162 796 osób) suplementacja obniżała też trójglicerydy.'
+    },
+    caveat: {
+      pl: 'Ten sam przegląd Cochrane pokazał z wysoką pewnością, że suplementy omega-3 mają znikomy lub żaden wpływ na ogólną śmiertelność, udary i łączną liczbę zdarzeń sercowo-naczyniowych w populacji ogólnej. Przy lekach przeciwkrzepliwych albo wysokich dawkach warto skonsultować suplement z lekarzem.'
+    },
+    cueExample: { pl: 'Do obiadu popijam kapsułkę z EPA i DHA' },
+    minimalLabel: { pl: 'Jedna kapsułka omega-3 do posiłku' },
+    evidence: 'B',
+    sources: [
+      {
+        citation: 'Abdelhamid A.S. i in. (2020). Omega-3 fatty acids for the primary and secondary prevention of cardiovascular disease. Cochrane Database of Systematic Reviews 2020(3):CD003177.',
+        url: 'https://doi.org/10.1002/14651858.CD003177.pub5'
+      },
+      {
+        citation: 'Zhang X. i in. (2022). Omega-3 polyunsaturated fatty acids intake and blood pressure: a dose-response meta-analysis of randomized controlled trials. Journal of the American Heart Association 11(11):e025071.',
+        url: 'https://doi.org/10.1161/JAHA.121.025071'
+      }
+    ]
+  },
+  {
+    id: 'magnesium',
+    kind: 'boolean',
+    area: 'nutrition',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'daily' },
+    name: { pl: 'Magnez' },
+    how: {
+      pl: 'Przyjmujesz dobrze przyswajalną sól magnezu (np. cytrynian, glicynian lub mleczan) w porcji 200–400 mg jonów magnezu dziennie, do posiłku albo wieczorem. Jeśli w diecie jest już dużo orzechów, pestek, strączków, kakao i pełnych zbóż, suplement bywa zbędny.'
+    },
+    why: {
+      pl: 'W metaanalizie 34 badań z randomizacją (2028 dorosłych) suplementacja magnezem (mediana 368 mg dziennie) nieznacznie obniżała ciśnienie krwi względem placebo (średnio o 2,0 / 1,8 mm Hg). W 3 małych badaniach u starszych dorosłych z bezsennością skracała czas zasypiania średnio o 17 minut.'
+    },
+    caveat: {
+      pl: 'Dowody na sen pochodzą z kilku małych badań niskiej jakości u osób starszych i nie wykazały istotnego wydłużenia samego snu; u młodych zdrowych osób bez niedoboru danych jest bardzo mało. Wyższe dawki mogą powodować luźne stolce, a przy chorobach nerek dawkę ustala lekarz.'
+    },
+    cueExample: { pl: 'Po kolacji popijam porcję cytrynianu magnezu szklanką wody' },
+    minimalLabel: { pl: 'Mniejsza porcja magnezu do kolacji' },
+    evidence: 'C',
+    sources: [
+      {
+        citation: 'Zhang X. i in. (2016). Effects of magnesium supplementation on blood pressure: a meta-analysis of randomized double-blind placebo-controlled trials. Hypertension 68(2):324–333.',
+        url: 'https://doi.org/10.1161/HYPERTENSIONAHA.116.07664'
+      },
+      {
+        citation: 'Mah J., Pitre T. (2021). Oral magnesium supplementation for insomnia in older adults: a systematic review & meta-analysis. BMC Complementary Medicine and Therapies 21:125.',
+        url: 'https://doi.org/10.1186/s12906-021-03297-z'
+      }
+    ]
+  },
+  {
+    id: 'l-theanine',
+    kind: 'boolean',
+    area: 'mind',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'daily' },
+    name: { pl: 'L-teanina (200 mg)' },
+    how: {
+      pl: 'Przyjmujesz 200 mg L-teaniny (aminokwasu obecnego w zielonej herbacie) w dni o większym napięciu albo wieczorem. Nie powoduje senności w ciągu dnia, ale najlepiej najpierw sprawdzić na sobie reakcję na pojedynczą dawkę.'
+    },
+    why: {
+      pl: 'W przeglądzie systematycznym 9 badań z randomizacją dawki 200–400 mg L-teaniny dziennie łagodziły subiektywną reakcję na stres w sytuacjach obciążających. W 4-tygodniowym badaniu u 30 zdrowych dorosłych 200 mg przed snem wiązało się z lepszymi wynikami części podskal snu i stresu.'
+    },
+    caveat: {
+      pl: 'Większość badań była krótka (często dotyczyła pojedynczej dawki), obejmowała małe grupy i różne preparaty. W badaniu 4-tygodniowym różnice w testach poznawczych między L-teaniną a placebo w całej grupie nie były istotne statystycznie; brakuje dużych, długich badań.'
+    },
+    cueExample: { pl: 'W stresujący poranek biorę kapsułkę 200 mg L-teaniny do kawy lub herbaty' },
+    minimalLabel: { pl: 'Dawka 200 mg w najbardziej napięte dni' },
+    evidence: 'C',
+    sources: [
+      {
+        citation: 'Williams J.L. i in. (2020). The effects of green tea amino acid L-theanine consumption on the ability to manage stress and anxiety levels: a systematic review. Plant Foods for Human Nutrition 75(1):12–23.',
+        url: 'https://doi.org/10.1007/s11130-019-00771-5'
+      },
+      {
+        citation: 'Hidese S. i in. (2019). Effects of L-theanine administration on stress-related symptoms and cognitive functions in healthy adults: a randomized controlled trial. Nutrients 11(10):2362.',
+        url: 'https://doi.org/10.3390/nu11102362'
+      }
+    ]
+  },
+  {
+    id: 'collagen-peptides',
+    kind: 'boolean',
+    area: 'nutrition',
+    topic: 'supplements',
+    unit: null,
+    target: null,
+    minimalTarget: null,
+    schedule: { type: 'daily' },
+    name: { pl: 'Peptydy kolagenowe (skóra)' },
+    how: {
+      pl: 'Codziennie rozpuszczasz 2,5–10 g hydrolizowanego kolagenu (peptydów kolagenowych) w wodzie, kawie, koktajlu albo jogurcie. W badaniach na skórze stosowano go regularnie przez co najmniej 8–12 tygodni.'
+    },
+    why: {
+      pl: 'W metaanalizie 26 badań z randomizacją (1721 osób) hydrolizowany kolagen poprawiał instrumentalne pomiary nawilżenia i elastyczności skóry względem placebo.'
+    },
+    caveat: {
+      pl: 'W nowszej metaanalizie 23 badań z 2025 roku (1474 osoby), po rozdzieleniu badań według źródła finansowania i jakości, w badaniach bez finansowania producentów oraz w badaniach wysokiej jakości efekt zniknął dla nawilżenia, elastyczności i zmarszczek. Nie zastępuje filtra SPF ani białka z diety.'
+    },
+    cueExample: { pl: 'Do porannej kawy albo owsianki dosypuję miarkę peptydów kolagenowych' },
+    minimalLabel: { pl: 'Mniejsza porcja kolagenu w dowolnym napoju' },
+    evidence: 'C',
+    sources: [
+      {
+        citation: 'Pu S.-Y. i in. (2023). Effects of oral collagen for skin anti-aging: a systematic review and meta-analysis. Nutrients 15(9):2080.',
+        url: 'https://doi.org/10.3390/nu15092080'
+      },
+      {
+        citation: 'Myung S.-K., Park Y. (2025). Effects of collagen supplements on skin aging: a systematic review and meta-analysis of randomized controlled trials. The American Journal of Medicine 138(9):1264–1277.',
+        url: 'https://doi.org/10.1016/j.amjmed.2025.04.034'
       }
     ]
   },
