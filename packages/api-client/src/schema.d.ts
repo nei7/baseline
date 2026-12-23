@@ -877,7 +877,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The pulse of one day, what is usual for the person, and when the body was stirred up
+         * The pulse of one day, what is usual for the person, and how stirred up the body was through it
          * @description A day without any measurement is answered the same way, with nothing in it.
          */
         get: operations["getHeart"];
@@ -898,10 +898,70 @@ export interface paths {
         };
         /**
          * The load of every day between two that has a pulse, and what is usual for the person
-         * @description Worked out from the pulse alone, when it is asked for. It is no score and has no target. At most 31 days at a time.
+         * @description Worked out from the pulse alone, when it is asked for, and put on a scale from 0 to 21 that is the app's own. It has no target and earns no points. At most 31 days at a time.
          */
         get: operations["listLoad"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scores of every day between two that has any: sleep, recovery, strain and stress
+         * @description The app's own scores, worked out when they are asked for and never kept. They are made of parts the answer names, their weights are choices of the app, and nobody has tested them against anything: they are not the numbers of WHOOP. A score earns no points and is no target. At most 31 days at a time.
+         */
+        get: operations["listScores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/aims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The aims of the person and where each stands on a day and in its week
+         * @description Whether an aim is met is read from what is recorded: nights, steps, workouts and the food diary. Reading also brings the points of the last days in line with it. An aim that is not met costs nothing.
+         */
+        get: operations["listAims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/aims/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an aim from a day on, change its number, or put it away
+         * @description Sent again it changes nothing. Days before the given one stay as they were, with the points they earned.
+         */
+        put: operations["putAim"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2767,6 +2827,10 @@ export interface components {
             usualDays: number;
             /** @description When the pulse was above and its variability below the usual although the body was still, in minutes since midnight */
             aroused: components["schemas"]["ArousedStretch"][];
+            /** @description How stirred up the body was in each piece spent awake and still, from 0 to 3: 1 is usual for the person, from 2 on both the pulse and its variability are outside their usual range. null: moving, asleep, not measured, or nothing is usual yet */
+            levels: (number | null)[];
+            /** @description The day from those levels. null: too few pieces have one */
+            stress: components["schemas"]["StressDay"] | null;
         };
         PulseRange: {
             low: number;
@@ -2775,6 +2839,20 @@ export interface components {
         ArousedStretch: {
             fromMin: number;
             toMin: number;
+        };
+        StressDay: {
+            /** @description The mean level of the pieces of the day spent awake and still, from 0 to 3. 1: usual for the person. It is the body, not the mind: coffee, heat and joy raise it too */
+            average: number;
+            /** @enum {string} */
+            band: "low" | "mid" | "high";
+            /** @description Minutes at a level below 1 */
+            lowMin: number;
+            /** @description From 1 to below 2 */
+            midMin: number;
+            /** @description From 2: the pulse above and its variability below what is usual */
+            highMin: number;
+            /** @description Minutes that have a level, at least 60. The rest of the day is not known, and not calm */
+            measuredMin: number;
         };
         LoadReport: {
             /** @description The days with a pulse, in order of day */
@@ -2796,6 +2874,13 @@ export interface components {
             date: string;
             /** @description It grows with time and with how near the pulse was to the highest one, has no unit and no upper end. null: what it is worked out from was not known on that day */
             load: number | null;
+            /** @description The same load on a scale from 0 to 21 that rises ever more slowly: what the screen shows. null when the load is */
+            strain: number | null;
+            /**
+             * @description The word for it. null when the load is
+             * @enum {string|null}
+             */
+            strainBand: "light" | "moderate" | "high" | "veryHigh" | null;
             /** @description null when the load is */
             zoneMin: components["schemas"]["ZoneMinutes"] | null;
             /** @description Minutes with a pulse outside the night */
@@ -2838,6 +2923,116 @@ export interface components {
             /** @description Of how many whole days */
             days: number;
         };
+        ScoreReport: {
+            /** @description The days that have any score, in order of day */
+            items: components["schemas"]["ScoreDay"][];
+        };
+        ScoreDay: {
+            /** @description The day. Its night is the one the person woke up from on it */
+            date: string;
+            /** @description null: no night was measured */
+            sleep: components["schemas"]["SleepScore"] | null;
+            /** @description null: no night, or something is missing */
+            recovery: components["schemas"]["Recovery"] | null;
+            /** @description Why a measured night has no recovery. hrv, resting: the night has no such number. nights: fewer than 10 of the nights of the 28 days before have both */
+            recoveryMissing: ("hrv" | "resting" | "nights")[];
+            /** @description How many of those nights have both */
+            recoveryNights: number;
+            /** @description null: no pulse that day, or what the load is worked out from is not known */
+            strain: components["schemas"]["Strain"] | null;
+            /** @description null: too little of the day was spent still with a tracker that can tell, or nothing is usual yet */
+            stress: components["schemas"]["StressDay"] | null;
+        };
+        SleepScore: {
+            /** @description The score of the night, the app's own: mostly how long sleep was next to what the person needs. Not the Sleep Performance of WHOOP */
+            score: number;
+            /** @enum {string} */
+            band: "low" | "mid" | "high";
+            /** @description How much of the sleep needed the night had, in per cent, 100 at the most */
+            hours: number;
+            /** @description How alike the night lay on the clock to those of the week before. null: fewer than three of them */
+            regular: number | null;
+            /** @description How much of the time between falling asleep and waking up was sleep, on a scale of its own */
+            steady: number;
+            asleepMin: number;
+            /** @description The sleep the hours are measured against */
+            needMin: number;
+            /**
+             * @description aim: the hours of sleep the person set for themselves. default: they set none, and it is eight hours
+             * @enum {string}
+             */
+            needFrom: "aim" | "default";
+            /** @description What measured the night */
+            tracker: string;
+        };
+        Recovery: {
+            /** @description Where the night stands among the nights of the same person in the four weeks before, on the same trackers. 50: like their usual night. The app's own, not the Recovery of WHOOP */
+            score: number;
+            /** @enum {string} */
+            band: "low" | "mid" | "high";
+            /** @description The part of the variability of the heart: the share of their nights it would lie above */
+            hrv: number;
+            /** @description The part of the resting pulse: the share of their nights it would lie below */
+            resting: number;
+            /** @description The score of the sleep of that night */
+            sleep: number;
+            /** @description RMSSD of the night, in milliseconds */
+            hrvMs: number;
+            /** @description The resting pulse of the night */
+            restingHr: number;
+            usualHrv: components["schemas"]["ScoreRange"];
+            usualResting: components["schemas"]["ScoreRange"];
+            /** @description From how many nights */
+            nights: number;
+        };
+        /** @description Between which values eight in ten of the nights before lay */
+        ScoreRange: {
+            low: number;
+            high: number;
+        };
+        Strain: {
+            /** @description The load of the day on a scale from 0 to 21 that rises ever more slowly. The app's own, not the Strain of WHOOP */
+            value: number;
+            /** @enum {string} */
+            band: "light" | "moderate" | "high" | "veryHigh";
+            /** @description Whether the pulse of the day was measured for at least 10 hours outside the night. A day measured for less has its number as it is */
+            whole: boolean;
+        };
+        Aims: {
+            date: string;
+            /** @description Every kind of aim, in a fixed order, whether the person set it or not */
+            items: components["schemas"]["Aim"][];
+        };
+        Aim: {
+            /** @enum {string} */
+            kind: "sleep_hours" | "bedtime" | "steps" | "workouts" | "protein" | "energy" | "food_days";
+            /**
+             * @description week: from Monday to Sunday
+             * @enum {string}
+             */
+            period: "day" | "week";
+            /** @enum {string} */
+            area: "strength" | "nutrition" | "mind" | "organisation";
+            active: boolean;
+            /** @description The number the person set. null: none, or the aim has none of its own */
+            amount: number | null;
+            /** @description How far it is on the day or in the week asked for, in the unit of the aim. For bedtime, minutes since noon. null: nothing to go by yet */
+            value: number | null;
+            /** @description What that is measured against, in the same unit. null: not set, or the food diary has no target for the day */
+            target: number | null;
+            /** @description Never true for an aim that is not active. Energy is met only once the day is over */
+            met: boolean;
+            /** @description What meeting it earns */
+            xp: number;
+        };
+        AimInput: {
+            /** @description The day of the person it holds from. Days before it stay as they were */
+            date: string;
+            /** @description false: the aim is put away from that day on. What it earned stays */
+            active: boolean;
+            /** @description Hours for sleep_hours, minutes since midnight for bedtime, steps, workouts or days of a week. null for protein and energy, which go by the target of the food diary */
+            amount: number | null;
+        };
         WorkoutHeart: {
             beats: (number | null)[];
             everySec: number;
@@ -2847,6 +3042,13 @@ export interface components {
             trackers: string[];
             /** @description The load of the workout, from these values. null: there are none, or what it is worked out from is not known */
             load: number | null;
+            /** @description The same load on the scale from 0 to 21. null when the load is */
+            strain: number | null;
+            /**
+             * @description null when the load is
+             * @enum {string|null}
+             */
+            strainBand: "light" | "moderate" | "high" | "veryHigh" | null;
             /** @description null when the load is */
             zoneMin: components["schemas"]["ZoneMinutes"] | null;
         };
@@ -7443,6 +7645,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoadReport"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listScores: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days with a score */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreReport"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAims: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every kind of aim, set or not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Aims"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putAim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sleep_hours" | "bedtime" | "steps" | "workouts" | "protein" | "energy" | "food_days";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AimInput"];
+            };
+        };
+        responses: {
+            /** @description The aims as they stand on that day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Aims"];
                 };
             };
             /** @description Not logged in */

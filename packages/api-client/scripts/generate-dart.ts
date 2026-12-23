@@ -110,7 +110,12 @@ const ENUM_NAMES: Record<string, string> = {
   'site|glovo|brand': 'ListedBy',
   'site|glovo': 'PricedBy',
   'produce|bakery|dairy|meat|fish|dry|canned|seasoning|sweets|drinks|frozen|other': 'ShopAisle',
-  'add|edit': 'ChangeKind'
+  'add|edit': 'ChangeKind',
+  'low|mid|high': 'LevelBand',
+  'light|moderate|high|veryHigh': 'StrainBand',
+  'aim|default': 'SleepNeedFrom',
+  'hrv|resting|nights': 'RecoveryMissing',
+  'sleep_hours|bedtime|steps|workouts|protein|energy|food_days': 'AimKind'
 }
 
 /** Objects written in place, by where they are first met. Equal ones elsewhere share the class. */

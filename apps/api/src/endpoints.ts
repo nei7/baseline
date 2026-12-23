@@ -6,6 +6,8 @@
 import type { RouteConfig, RouteHandler } from '@hono/zod-openapi'
 import { checkInviteRoute, createInviteRoute, deleteAccountRoute, exportAccountRoute, getMeRoute, listInvitesRoute, putProfileRoute, revokeInviteRoute } from './account/contract'
 import { checkInviteHandler, createInviteHandler, deleteAccountHandler, exportAccountHandler, getMeHandler, listInvitesHandler, putProfileHandler, revokeInviteHandler } from './account/handlers'
+import { listAimsRoute, putAimRoute } from './aims/contract'
+import { listAimsHandler, putAimHandler } from './aims/handlers'
 import {
   askAssistantRoute,
   decideActionRoute,
@@ -63,6 +65,8 @@ import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJou
 import { deleteJournalEntryHandler, getJournalEntryHandler, listJournalHandler, putJournalEntryHandler } from './mind/handlers'
 import { addTrackerRoute, chooseTrackerRoute, exportNightsRoute, getNightRoute, joinTrackerRoute, listNightsRoute, listTrackersRoute, removeTrackerRoute, renewTrackerKeyRoute, syncNightsRoute } from './nights/contract'
 import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, getNightHandler, joinTrackerHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
+import { listScoresRoute } from './scores/contract'
+import { listScoresHandler } from './scores/handlers'
 import { getHeartRoute, getWorkoutHeartRoute, listLoadRoute, listStepsRoute, putWorkoutHeartRoute, syncHeartRoute, syncStepsRoute } from './signals/contract'
 import { getHeartHandler, getWorkoutHeartHandler, listLoadHandler, listStepsHandler, putWorkoutHeartHandler, syncHeartHandler, syncStepsHandler } from './signals/handlers'
 import {
@@ -268,6 +272,9 @@ export const endpoints: Endpoint[] = [
   endpoint(syncHeartRoute, syncHeartHandler),
   endpoint(getHeartRoute, getHeartHandler),
   endpoint(listLoadRoute, listLoadHandler),
+  endpoint(listScoresRoute, listScoresHandler),
+  endpoint(listAimsRoute, listAimsHandler),
+  endpoint(putAimRoute, putAimHandler),
   endpoint(getWorkoutHeartRoute, getWorkoutHeartHandler),
   endpoint(putWorkoutHeartRoute, putWorkoutHeartHandler),
 

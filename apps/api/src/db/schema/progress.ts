@@ -1,4 +1,4 @@
-/** Challenges of the week, goals with a number, and reminders. Levels and achievements need no tables: they are read from the ledger. */
+/** Challenges of the week, goals with a number, aims of days and weeks, and reminders. Levels and achievements need no tables: they are read from the ledger. */
 import { boolean, date, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { users } from './auth'
 import { exercises } from './training'
@@ -46,6 +46,28 @@ export const goals = pgTable(
     updatedAt: updatedAt()
   },
   (table) => [index().on(table.userId)]
+)
+
+/**
+ * What a person set for their days and weeks (domain/aims.ts of the shared package). A row holds from
+ * its day until the next one of the same kind, so the days before a change stay as they were lived.
+ * Whether an aim was met is not kept: it is read from what is recorded, and its points are in the ledger.
+ */
+export const aims = pgTable(
+  'aims',
+  {
+    userId: owner(),
+    /** A key of AIM_RULES in @baseline/shared. */
+    kind: text().notNull(),
+    effectiveFrom: date({ mode: 'string' }).notNull(),
+    /** false: put away from that day on. */
+    active: boolean().notNull(),
+    /** The number of the aim, in its own unit. null for the two that go by the target of the food diary. */
+    amount: doublePrecision(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.kind, table.effectiveFrom] })]
 )
 
 /** `HH:MM` of the person's own day for each reminder, empty for none. */

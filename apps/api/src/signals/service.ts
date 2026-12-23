@@ -5,6 +5,8 @@
  */
 import {
   AFTER_WORKOUT_MIN,
+  type CalmPiece,
+  type DayStress,
   type HeartDay,
   type HeartInput,
   type LocalDate,
@@ -27,12 +29,17 @@ import {
   filledIn,
   heartSummary,
   mergedSteps,
+  strainBand,
+  strainOf,
+  stressDay,
+  stressLevels,
   usualCalm,
   workoutEffort
 } from '@baseline/shared'
 import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
 import { heartDays, stepDays, trackers, userProfiles, workoutHearts, workouts } from '../db/schema'
+import { settleAims } from '../aims/service'
 import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { countedNights, itsLeader, leaders, mainFirst } from '../nights/counted'
@@ -79,7 +86,7 @@ export async function syncSteps(userId: string, { tracker, days }: StepsInput, n
       .from(stepDays)
       .where(and(eq(stepDays.userId, userId), eq(stepDays.trackerId, trackerId), inArray(stepDays.localDate, dates)))
     const known = new Map(rows.map((row) => [row.localDate, row]))
-    let saved = 0
+    const changed: LocalDate[] = []
     for (const { date, ...sent } of days) {
       const before = known.get(date)
       const day = before ? mergedSteps(before, sent) : sent
@@ -88,9 +95,11 @@ export async function syncSteps(userId: string, { tracker, days }: StepsInput, n
         .insert(stepDays)
         .values({ userId, trackerId, localDate: date, ...day })
         .onConflictDoUpdate({ target: [stepDays.userId, stepDays.localDate, stepDays.trackerId], set: day })
-      saved++
+      changed.push(date)
     }
-    return { saved }
+    // Steps earn no points by themselves: they are those of an aim the day meets.
+    await settleAims(userId, changed, tx, now)
+    return { saved: changed.length }
   })
 }
 
@@ -158,48 +167,85 @@ async function leftOut(userId: string, from: LocalDate, to: LocalDate): Promise<
   return (date) => days.get(date) ?? new Set()
 }
 
-export async function getHeart(userId: string, date: LocalDate): Promise<HeartDay> {
-  const from = addDays(date, -USUAL_WINDOW_DAYS)
+/** A day with a pulse: what counted in each piece of it, whose it was, and the pieces spent awake and still. */
+interface CalmDay {
+  date: LocalDate
+  counted: ReturnType<typeof countedHeart>
+  lines: (string | null)[]
+  pieces: (CalmPiece | null)[]
+}
+
+/** Every day with a pulse from four weeks before one day up to another: what is usual on a day is told by the weeks before it. */
+async function calmDays(userId: string, from: LocalDate, to: LocalDate): Promise<CalmDay[]> {
+  const first = addDays(from, -USUAL_WINDOW_DAYS)
   const rows = await db
     .select({ localDate: heartDays.localDate, tracker: heartDays.trackerId, line: leaders.id, beats: heartDays.beats, stillBeats: heartDays.stillBeats, hrv: heartDays.hrv })
     .from(heartDays)
     .innerJoin(trackers, and(eq(trackers.userId, heartDays.userId), eq(trackers.id, heartDays.trackerId)))
     .innerJoin(leaders, itsLeader)
-    .where(and(eq(heartDays.userId, userId), gte(heartDays.localDate, from), lte(heartDays.localDate, date)))
+    .where(and(eq(heartDays.userId, userId), gte(heartDays.localDate, first), lte(heartDays.localDate, to)))
     .orderBy(asc(heartDays.localDate), ...mainFirst('heart'))
   const days = byDay(rows)
-  const today = countedHeart(days.get(date) ?? [])
-  const summary = heartSummary(today.beats)
-  const nothing = { date, ...today, average: summary?.average ?? null, highest: summary?.highest ?? null, usual: null, usualDays: 0, aroused: [] }
-  if (!summary) return nothing
-
-  const left = await leftOut(userId, from, date)
-  const calm = [...days].map(([day, sources]) => {
-    const counted = day === date ? today : countedHeart(sources)
+  if (![...days.keys()].some((date) => date >= from)) return []
+  const left = await leftOut(userId, first, to)
+  return [...days].map(([date, sources]) => {
+    const counted = countedHeart(sources)
     const whose = counted.trackers.map((id) => sources.find(({ tracker }) => tracker === id))
     const lines = whose.map((source) => source?.line ?? null)
     const pieces = calmPieces({
       lines,
       stillBeats: whose.map((source, piece) => source?.stillBeats[piece] ?? null),
       hrv: whose.map((source, piece) => source?.hrv[piece] ?? null),
-      left: left(day)
+      left: left(date)
     })
-    return { date: day, lines, pieces }
+    return { date, counted, lines, pieces }
   })
-  const its = calm.find((day) => day.date === date)!
+}
+
+/** What is usual on a day for each line, worked out once. */
+function usualOn(calm: readonly CalmDay[], date: LocalDate): (line: string) => { usual: UsualCalm | null, days: number } {
   const usuals = new Map<string, { usual: UsualCalm | null, days: number }>()
-  const usualOf = (line: string) => {
+  return (line) => {
     const known = usuals.get(line) ?? usualCalm(calm, { date, line })
     usuals.set(line, known)
     return known
   }
+}
+
+const NO_LEVELS: (number | null)[] = Array.from({ length: PIECES }, () => null)
+
+export async function getHeart(userId: string, date: LocalDate): Promise<HeartDay> {
+  const calm = await calmDays(userId, date, date)
+  const its = calm.find((day) => day.date === date)
+  const today = its?.counted ?? countedHeart([])
+  const summary = heartSummary(today.beats)
+  const nothing = { date, ...today, average: summary?.average ?? null, highest: summary?.highest ?? null, usual: null, usualDays: 0, aroused: [], levels: NO_LEVELS, stress: null }
+  if (!summary || !its) return nothing
+
+  const usualOf = usualOn(calm, date)
   const usual = usualOf(mostOf(its.lines))
+  const levels = stressLevels(its.pieces, (line) => usualOf(line).usual)
   return {
     ...nothing,
     usual: usual.usual?.beats ?? null,
     usualDays: usual.days,
-    aroused: arousedStretches(its.pieces, (line) => usualOf(line).usual).map((stretch) => ({ fromMin: stretch.from * PIECE_MIN, toMin: stretch.to * PIECE_MIN }))
+    aroused: arousedStretches(its.pieces, (line) => usualOf(line).usual).map((stretch) => ({ fromMin: stretch.from * PIECE_MIN, toMin: stretch.to * PIECE_MIN })),
+    levels,
+    stress: stressDay(levels)
   }
+}
+
+/** The stress of every day between two days that has one, each next to what was usual in the four weeks before it. */
+export async function stressThrough(userId: string, from: LocalDate, to: LocalDate): Promise<Map<LocalDate, DayStress>> {
+  const calm = await calmDays(userId, from, to)
+  const found = new Map<LocalDate, DayStress>()
+  for (const day of calm) {
+    if (day.date < from) continue
+    const usualOf = usualOn(calm, day.date)
+    const stress = stressDay(stressLevels(day.pieces, (line) => usualOf(line).usual))
+    if (stress) found.set(day.date, stress)
+  }
+  return found
 }
 
 /** The line that measured most of a day. The screen shows one usual range, and it is of this one. */
@@ -207,6 +253,12 @@ export function mostOf(lines: readonly (string | null)[]): string {
   const counts = new Map<string, number>()
   for (const line of lines) if (line !== null) counts.set(line, (counts.get(line) ?? 0) + 1)
   return [...counts].sort(([, a], [, b]) => b - a)[0]![0]
+}
+
+/** A load as the screen shows it: on the scale from 0 to 21, with the word for where on it that is. */
+export function onScale(load: number | null): { strain: number | null, strainBand: ReturnType<typeof strainBand> | null } {
+  const strain = strainOf(load)
+  return { strain, strainBand: strain === null ? null : strainBand(strain) }
 }
 
 // ---- the pulse of a workout -------------------------------------------------------------------
@@ -258,6 +310,7 @@ export async function getWorkoutHeart(userId: string, id: string, tx: Tx = db): 
     highest: summary?.highest ?? null,
     trackers: sources.map(({ tracker }) => tracker).filter((tracker) => counted.trackers.includes(tracker)),
     load: effort?.load ?? null,
+    ...onScale(effort?.load ?? null),
     zoneMin: effort?.zoneMin ?? null
   }
 }

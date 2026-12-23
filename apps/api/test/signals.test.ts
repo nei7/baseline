@@ -142,7 +142,7 @@ describe('the pulse of a day', () => {
     expect((await choose(person, EDGE.id, 'heart')).status).toBe(200)
     expect((await heartOf(person)).beats.slice(10, 13)).toEqual([60, 99, 100])
 
-    expect(await heartOf(person, day(1))).toEqual({ date: day(1), beats: nothing(PIECES), trackers: nothing(PIECES), average: null, highest: null, usual: null, usualDays: 0, aroused: [] })
+    expect(await heartOf(person, day(1))).toEqual({ date: day(1), beats: nothing(PIECES), trackers: nothing(PIECES), average: null, highest: null, usual: null, usualDays: 0, aroused: [], levels: nothing(PIECES), stress: null })
   })
 
   it('sent again changes nothing, and a part of it leaves the rest', async () => {
@@ -164,6 +164,18 @@ describe('the pulse of a day', () => {
 
     await sendHeart(person, STRAP, calm(day(-10), [9, 17]))
     expect(await heartOf(person)).toMatchObject({ usual: { low: 60, high: 64 }, usualDays: 10, aroused: [{ fromMin: 14 * 60, toMin: 14 * 60 + 20 }] })
+
+    // Every piece spent still has a level from 0 to 3, and the rest of the day has none: it is not known, and not calm.
+    const { levels, stress } = await heartOf(person)
+    expect(levels.slice(stirred.from, stirred.to)).toEqual([3, 3, 3, 3])
+    // The first ten minutes of sitting down the body is still settling.
+    expect(levels.slice(0, 9 * 12 + 2).concat(levels.slice(17 * 12))).toEqual(nothing(PIECES - 8 * 12 + 2))
+    // In the middle of what is usual the level is 1: here a pulse of 62 with a variability of 53.
+    // At the edge of both it is 1.6 and not 2, because a range this narrow counts as a wider one.
+    expect(levels.slice(119, 123)).toEqual([1.6, 0.9, 0.9, 1])
+    expect(stress).toEqual({ average: 1.1, band: 'mid', lowMin: 200, midMin: 250, highMin: 20, measuredMin: 470 })
+    // Before there was anything usual, the day had no level.
+    expect(await heartOf(person, day(-5))).toMatchObject({ levels: nothing(PIECES), stress: null })
 
     // The same at the end of a workout, at two in the afternoon where the person lives, is nothing to tell.
     const workout = newId()
@@ -201,14 +213,14 @@ describe('the pulse of a workout', () => {
   it('is counted from its beginning to its end', async () => {
     const person = await createPerson()
     const id = await trained(person)
-    const empty = { beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null }
+    const empty = { beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null, strain: null, strainBand: null }
     expect(await read(as(person).get(`/api/v1/workouts/${id}/heart`))).toEqual(empty)
     expect(await send(person, id, STRAP, START, [null, null])).toEqual(empty)
 
     // It came in two parts, and the second was the earlier one. What was after the workout is left out.
     await send(person, id, STRAP, at(15), [110, 120, 130, null, 150, 160, 170])
     const whole = await send(person, id, STRAP, at(-5), [80, 90, 100, null])
-    expect(whole).toEqual({ beats: [90, 100, null, 110, 120, 130, null, 150], everySec: 5, average: 117, highest: 150, trackers: [STRAP.id], load: null, zoneMin: null })
+    expect(whole).toEqual({ beats: [90, 100, null, 110, 120, 130, null, 150], everySec: 5, average: 117, highest: 150, trackers: [STRAP.id], load: null, zoneMin: null, strain: null, strainBand: null })
     expect(await send(person, id, STRAP, at(-5), [80, 90, 100, null])).toEqual(whole)
 
     // Another tracker fills in, whenever it began.

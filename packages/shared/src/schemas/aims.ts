@@ -4,7 +4,8 @@ import { AIM_KINDS, AIM_PERIODS } from '../domain/aims'
 import { LocalDateSchema } from './common'
 import { AreaSchema } from './progress'
 
-export const AimKindSchema = z.enum(AIM_KINDS).meta({ id: 'AimKind' })
+/** Not a named type: the generator of the phone's types takes only objects and unions by name. */
+export const AimKindSchema = z.enum(AIM_KINDS)
 
 /** What the number of each aim may be is checked by aimAmountProblem: it differs by kind, and the kind is in the address. */
 export const AimInputSchema = z

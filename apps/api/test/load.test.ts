@@ -38,7 +38,7 @@ describe('the load of a day', () => {
     // Asleep until half past seven, half an hour at 0.70 of the reserve, an hour at 0.45 and a quarter at 0.35.
     await sendHeart(person, STRAP, heartDay(DAY, { ...span(0, 90, 50), ...AWAKE, ...span(100, 6, 120), ...span(150, 3, 85), ...span(200, 12, 95) }))
     expect(await loadOf(person)).toEqual({
-      items: [{ date: DAY, load: 144.6, zoneMin: { light: 15, moderate: 60, vigorous: 30, nearMax: 0 }, measuredMin: 720, whole: true }],
+      items: [{ date: DAY, load: 144.6, strain: 11.2, strainBand: 'moderate', zoneMin: { light: 15, moderate: 60, vigorous: 30, nearMax: 0 }, measuredMin: 720, whole: true }],
       basis: { resting: 50, highest: 150, highestFrom: 'own', sex: 'male' },
       missing: [],
       usual: null,
@@ -56,13 +56,13 @@ describe('the load of a day', () => {
     const report = await loadOf(person)
     // Thirty-nine on that day: 211 − 0.64 × 39.
     expect(report.basis).toEqual({ resting: 50, highest: 186, highestFrom: 'age', sex: null })
-    expect(report.items).toEqual([{ date: DAY, load: 41.5, zoneMin: { ...NO_ZONE, light: 60, moderate: 30 }, measuredMin: 720, whole: true }])
+    expect(report.items).toEqual([{ date: DAY, load: 41.5, strain: 4.1, strainBand: 'light', zoneMin: { ...NO_ZONE, light: 60, moderate: 30 }, measuredMin: 720, whole: true }])
   })
 
   it('has no number while its basis is not known, and says what is missing', async () => {
     const person = await createPerson()
     await sendHeart(person, STRAP, heartDay(day(-2), AWAKE), heartDay(DAY, { ...AWAKE, ...span(100, 6, 120) }))
-    const unknown = { date: DAY, load: null, zoneMin: null, measuredMin: 720, whole: true }
+    const unknown = { date: DAY, load: null, strain: null, strainBand: null, zoneMin: null, measuredMin: 720, whole: true }
     expect(await loadOf(person)).toEqual({ items: [unknown], basis: null, missing: ['resting', 'highest'], usual: null, usualDays: 0, recent: null, before: null })
 
     await profiled(person)
@@ -75,7 +75,7 @@ describe('the load of a day', () => {
     // The resting pulse is that of each day: two days earlier there was one night, not three.
     await profiled(person)
     const report = await loadOf(person, day(-2), DAY)
-    expect(report.items).toEqual([{ ...unknown, date: day(-2) }, { ...unknown, load: 80.5, zoneMin: { ...NO_ZONE, vigorous: 30 } }])
+    expect(report.items).toEqual([{ ...unknown, date: day(-2) }, { ...unknown, load: 80.5, strain: 7.3, strainBand: 'light', zoneMin: { ...NO_ZONE, vigorous: 30 } }])
     expect(report.missing).toEqual([])
     expect(await loadOf(person, day(-2), day(-2))).toMatchObject({ basis: null, missing: ['resting'] })
   })
@@ -87,7 +87,7 @@ describe('the load of a day', () => {
     // The strap was on from midnight to five in the afternoon, and again late at night.
     await sendHeart(person, STRAP, heartDay(DAY, { ...span(0, 204, 60), ...span(100, 6, 120), ...span(280, 8, 60) }))
     // Nine and a half hours awake, and ten minutes before falling asleep again.
-    expect((await loadOf(person)).items).toEqual([{ date: DAY, load: 80.5, zoneMin: { ...NO_ZONE, vigorous: 30 }, measuredMin: 580, whole: false }])
+    expect((await loadOf(person)).items).toEqual([{ date: DAY, load: 80.5, strain: 7.3, strainBand: 'light', zoneMin: { ...NO_ZONE, vigorous: 30 }, measuredMin: 580, whole: false }])
   })
 
   it('takes at most a month at a time', async () => {
@@ -134,7 +134,8 @@ describe('the last seven days next to the three weeks before them', () => {
     // Of the last seven days one had no pulse, and on a hard one the strap was taken off after nine hours.
     const hard = heartDay(day(-1), { ...span(96, 108, 60), ...span(100, 12, 120) })
     await sendHeart(person, STRAP, active(DAY, 6), hard, active(day(-2), 2), active(day(-3), 4), active(day(-5), 6), active(day(-6), 2))
-    expect((await loadOf(person, day(-1))).items).toMatchObject([{ load: 161, whole: false }])
+    // An hour at 0.70 of the reserve is twelve on the scale.
+    expect((await loadOf(person, day(-1))).items).toMatchObject([{ load: 161, strain: 12, strainBand: 'moderate', whole: false }])
     // 80.5, 26.8, 53.7, 80.5 and 26.8: their sum would be 268.3.
     expect(await loadOf(person)).toMatchObject({ recent: { load: 53.7, days: 5 }, before: null })
 
@@ -178,7 +179,7 @@ describe('the load of a workout', () => {
     await profiled(person)
     await slept(person, -2)
     const heart = await read<WorkoutHeart>(as(person).get(`/api/v1/workouts/${id}/heart`))
-    expect(heart).toMatchObject({ average: 120, load: 32.2, zoneMin: { ...NO_ZONE, vigorous: 12 } })
+    expect(heart).toMatchObject({ average: 120, load: 32.2, strain: 3.3, strainBand: 'light', zoneMin: { ...NO_ZONE, vigorous: 12 } })
     expect(await send(person, id, HARD)).toEqual(heart)
 
     // A workout nothing measured has no load, and that is not a load of nothing.
@@ -192,13 +193,13 @@ describe('the load of a workout', () => {
     await slept(person, -2)
     // By the means of five minutes the evening was quiet, save for one piece before the workout.
     await sendHeart(person, STRAP, heartDay(DAY, { ...AWAKE, 215: 120 }))
-    const quiet = { date: DAY, load: 13.4, zoneMin: { ...NO_ZONE, vigorous: 5 }, measuredMin: 720, whole: true }
+    const quiet = { date: DAY, load: 13.4, strain: 1.4, strainBand: 'light', zoneMin: { ...NO_ZONE, vigorous: 5 }, measuredMin: 720, whole: true }
     expect((await loadOf(person)).items).toEqual([quiet])
 
     // From six in the evening: two pieces it covers, and two minutes of a third, which keeps its mean.
     const id = await trained(person)
     await send(person, id, HARD)
-    expect((await loadOf(person)).items).toEqual([{ ...quiet, load: 40.3, zoneMin: { ...NO_ZONE, vigorous: 15 } }])
+    expect((await loadOf(person)).items).toEqual([{ ...quiet, load: 40.3, strain: 4, zoneMin: { ...NO_ZONE, vigorous: 15 } }])
 
     await as(person).delete(`/api/v1/workouts/${id}`)
     expect((await loadOf(person)).items).toEqual([quiet])
@@ -209,6 +210,6 @@ describe('the load of a workout', () => {
     await profiled(person)
     await slept(person, -2)
     await send(person, await trained(person), HARD)
-    expect((await loadOf(person)).items).toEqual([{ date: DAY, load: 26.8, zoneMin: { ...NO_ZONE, vigorous: 10 }, measuredMin: 10, whole: false }])
+    expect((await loadOf(person)).items).toEqual([{ date: DAY, load: 26.8, strain: 2.8, strainBand: 'light', zoneMin: { ...NO_ZONE, vigorous: 10 }, measuredMin: 10, whole: false }])
   })
 })

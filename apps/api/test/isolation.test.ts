@@ -361,6 +361,48 @@ describe('steps and the pulse', () => {
   })
 })
 
+describe('scores and aims', () => {
+  const DAY = '2026-06-10'
+  type AimRow = { kind: string, active: boolean, amount: number | null, value: number | null, met: boolean }
+
+  it('are those of one person, from their own nights, steps and numbers', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const steps = { tracker: EDGE, days: [{ date: DAY, steps: Array.from({ length: 24 }, (_, hour) => (hour === 12 ? 9000 : null)), wornMin: Array<null>(24).fill(null) }] }
+    const aimsOf = async (who: Person) =>
+      ((await (await as(who).get(`/api/v1/aims?date=${DAY}`)).json()) as { items: AimRow[] }).items.filter(({ kind }) => kind === 'sleep_hours' || kind === 'steps').map(({ active, amount, value, met }) => [active, amount, value, met])
+    const needOf = async (who: Person) => ((await (await as(who).get(`/api/v1/scores?from=${DAY}&to=${DAY}`)).json()) as { items: { sleep: { needFrom: string, needMin: number } | null }[] }).items.map(({ sleep }) => [sleep?.needFrom, sleep?.needMin])
+    const xpOf = async (who: Person) => ((await (await as(who).get('/api/v1/progress')).json()) as { overall: { xp: number } }).overall.xp
+
+    expect((await as(a).put('/api/v1/aims/sleep_hours', { date: DAY, active: true, amount: 7 })).status).toBe(200)
+    expect((await as(a).put('/api/v1/aims/steps', { date: DAY, active: true, amount: 8000 })).status).toBe(200)
+    await sendNights(a, [nightOn(DAY)])
+    await as(a).put('/api/v1/steps', steps)
+    const ofA = [[true, 7, 7.2, true], [true, 8000, 9000, true]]
+    expect(await aimsOf(a)).toEqual(ofA)
+    expect(await aimsOf(b)).toEqual([[false, null, null, false], [false, null, null, false]])
+    expect([await needOf(a), await needOf(b)]).toEqual([[['aim', 420]], []])
+    expect([await xpOf(a), await xpOf(b)]).toEqual([30, 0])
+
+    // The same night and the same steps of B meet no aim of A, and are measured against no hours of A.
+    await sendNights(b, [nightOn(DAY)])
+    await as(b).put('/api/v1/steps', steps)
+    expect(await aimsOf(b)).toEqual([[false, null, 7.2, false], [false, null, 9000, false]])
+    expect(await needOf(b)).toEqual([['default', 480]])
+    expect(await xpOf(b)).toBe(0)
+
+    // An aim of B is no aim of A.
+    await as(b).put('/api/v1/aims/steps', { date: DAY, active: true, amount: 10_000 })
+    await as(b).put('/api/v1/aims/sleep_hours', { date: DAY, active: true, amount: 9 })
+    expect(await aimsOf(a)).toEqual(ofA)
+    expect([await needOf(a), await needOf(b)]).toEqual([[['aim', 420]], [['aim', 540]]])
+    expect([await xpOf(a), await xpOf(b)]).toEqual([30, 0])
+
+    for (const path of [`/api/v1/aims?date=${DAY}`, `/api/v1/scores?from=${DAY}&to=${DAY}`]) expect((await as(null).get(path)).status).toBe(401)
+    expect((await as(null).put('/api/v1/aims/steps', { date: DAY, active: true, amount: 8000 })).status).toBe(401)
+  })
+})
+
 describe('the journal', () => {
   const DAY = '2026-06-10'
 

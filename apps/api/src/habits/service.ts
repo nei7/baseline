@@ -130,7 +130,7 @@ async function loadHabit(tx: Tx, userId: string, id: string): Promise<LoadedHabi
 }
 
 /** What the other modules recorded on each day between two days. Days with nothing are left out. */
-async function loadDayFacts(tx: Tx, userId: string, from: LocalDate, to: LocalDate): Promise<Map<LocalDate, DayFacts>> {
+export async function loadDayFacts(tx: Tx, userId: string, from: LocalDate, to: LocalDate): Promise<Map<LocalDate, DayFacts>> {
   const facts = new Map<LocalDate, DayFacts>()
   const on = (date: LocalDate): DayFacts => {
     let day = facts.get(date)

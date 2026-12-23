@@ -44,7 +44,7 @@ export const getHeartRoute = createRoute({
   method: 'get',
   path: '/api/v1/heart/{date}',
   operationId: 'getHeart',
-  summary: 'The pulse of one day, what is usual for the person, and when the body was stirred up',
+  summary: 'The pulse of one day, what is usual for the person, and how stirred up the body was through it',
   description: 'A day without any measurement is answered the same way, with nothing in it.',
   request: { params: z.object({ date: LocalDateSchema }) },
   responses: { 200: json(HeartDaySchema, 'The day'), ...sessionProblems }
@@ -56,7 +56,7 @@ export const listLoadRoute = createRoute({
   path: '/api/v1/load',
   operationId: 'listLoad',
   summary: 'The load of every day between two that has a pulse, and what is usual for the person',
-  description: `Worked out from the pulse alone, when it is asked for. It is no score and has no target. At most ${MAX_SIGNAL_DAYS} days at a time.`,
+  description: `Worked out from the pulse alone, when it is asked for, and put on a scale from 0 to 21 that is the app's own. It has no target and earns no points. At most ${MAX_SIGNAL_DAYS} days at a time.`,
   request: { query: z.object({ from: LocalDateSchema, to: LocalDateSchema }) },
   responses: { 200: json(LoadReportSchema, 'The days with a pulse'), ...sessionProblems }
 })

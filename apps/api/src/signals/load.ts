@@ -10,7 +10,7 @@ import { ApiError } from '../http/errors'
 import { type NightRow, itsLeader, leaders, mainFirst } from '../nights/counted'
 import { knownFor } from './basis'
 import { clockOf } from './clock'
-import { byDay, mostOf, throughWorkout } from './service'
+import { byDay, mostOf, onScale, throughWorkout } from './service'
 
 type Clock = ReturnType<typeof clockOf>
 
@@ -106,7 +106,7 @@ export async function listLoad(userId: string, from: LocalDate, to: LocalDate): 
   const lately = last ? recentLoad(days, last) : { recent: null, before: null }
   const { basis, missing } = known.on(to)
   return {
-    items: days.filter((day) => day.date >= from).map(({ date, load, zoneMin, measuredMin, whole }) => ({ date, load, zoneMin, measuredMin, whole })),
+    items: days.filter((day) => day.date >= from).map(({ date, load, zoneMin, measuredMin, whole }) => ({ date, load, ...onScale(load), zoneMin, measuredMin, whole })),
     basis: basis && { ...basis, resting: Math.round(basis.resting * 10) / 10 },
     missing,
     usual: usual.usual,

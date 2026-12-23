@@ -196,6 +196,8 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'body', description: 'Body weight and circumferences' },
       { name: 'nights', description: 'Nights measured by straps and watches (sleep, resting heart rate, its variability, breathing), and the trackers that send them' },
       { name: 'signals', description: 'Steps and the pulse through the day and in a workout, put together from all the trackers that measured them' },
+      { name: 'scores', description: 'The scores of a day: of its night, of the recovery after it, of the load on a scale of 0 to 21 and of the stress of the body. Worked out when read, by formulas of this app' },
+      { name: 'aims', description: 'The aims a person sets for their days and weeks (sleep, steps, workouts, food), and the points of those that are met' },
       { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
       { name: 'pictures', description: "Photographs of the person's own exercises, dishes and steps of recipes" },

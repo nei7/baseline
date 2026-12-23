@@ -57,6 +57,14 @@
       "description": "Steps and the pulse through the day and in a workout, put together from all the trackers that measured them"
     },
     {
+      "name": "scores",
+      "description": "The scores of a day: of its night, of the recovery after it, of the load on a scale of 0 to 21 and of the stress of the body. Worked out when read, by formulas of this app"
+    },
+    {
+      "name": "aims",
+      "description": "The aims a person sets for their days and weeks (sleep, steps, workouts, food), and the points of those that are met"
+    },
+    {
       "name": "mind",
       "description": "The journal"
     },
@@ -4212,6 +4220,29 @@
               "$ref": "#/components/schemas/ArousedStretch"
             },
             "description": "When the pulse was above and its variability below the usual although the body was still, in minutes since midnight"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 3
+            },
+            "description": "How stirred up the body was in each piece spent awake and still, from 0 to 3: 1 is usual for the person, from 2 on both the pulse and its variability are outside their usual range. null: moving, asleep, not measured, or nothing is usual yet"
+          },
+          "stress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StressDay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day from those levels. null: too few pieces have one"
           }
         },
         "required": [
@@ -4222,7 +4253,9 @@
           "highest",
           "usual",
           "usualDays",
-          "aroused"
+          "aroused",
+          "levels",
+          "stress"
         ]
       },
       "PulseRange": {
@@ -4253,6 +4286,49 @@
         "required": [
           "fromMin",
           "toMin"
+        ]
+      },
+      "StressDay": {
+        "type": "object",
+        "properties": {
+          "average": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "The mean level of the pieces of the day spent awake and still, from 0 to 3. 1: usual for the person. It is the body, not the mind: coffee, heat and joy raise it too"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "low",
+              "mid",
+              "high"
+            ]
+          },
+          "lowMin": {
+            "type": "integer",
+            "description": "Minutes at a level below 1"
+          },
+          "midMin": {
+            "type": "integer",
+            "description": "From 1 to below 2"
+          },
+          "highMin": {
+            "type": "integer",
+            "description": "From 2: the pulse above and its variability below what is usual"
+          },
+          "measuredMin": {
+            "type": "integer",
+            "description": "Minutes that have a level, at least 60. The rest of the day is not known, and not calm"
+          }
+        },
+        "required": [
+          "average",
+          "band",
+          "lowMin",
+          "midMin",
+          "highMin",
+          "measuredMin"
         ]
       },
       "LoadReport": {
@@ -4349,6 +4425,29 @@
             ],
             "description": "It grows with time and with how near the pulse was to the highest one, has no unit and no upper end. null: what it is worked out from was not known on that day"
           },
+          "strain": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 21,
+            "description": "The same load on a scale from 0 to 21 that rises ever more slowly: what the screen shows. null when the load is"
+          },
+          "strainBand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "light",
+              "moderate",
+              "high",
+              "veryHigh",
+              null
+            ],
+            "description": "The word for it. null when the load is"
+          },
           "zoneMin": {
             "anyOf": [
               {
@@ -4372,6 +4471,8 @@
         "required": [
           "date",
           "load",
+          "strain",
+          "strainBand",
           "zoneMin",
           "measuredMin",
           "whole"
@@ -4474,6 +4575,406 @@
           "days"
         ]
       },
+      "ScoreReport": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreDay"
+            },
+            "description": "The days that have any score, in order of day"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ScoreDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day. Its night is the one the person woke up from on it"
+          },
+          "sleep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SleepScore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no night was measured"
+          },
+          "recovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recovery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no night, or something is missing"
+          },
+          "recoveryMissing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "hrv",
+                "resting",
+                "nights"
+              ]
+            },
+            "description": "Why a measured night has no recovery. hrv, resting: the night has no such number. nights: fewer than 10 of the nights of the 28 days before have both"
+          },
+          "recoveryNights": {
+            "type": "integer",
+            "description": "How many of those nights have both"
+          },
+          "strain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Strain"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no pulse that day, or what the load is worked out from is not known"
+          },
+          "stress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StressDay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: too little of the day was spent still with a tracker that can tell, or nothing is usual yet"
+          }
+        },
+        "required": [
+          "date",
+          "sleep",
+          "recovery",
+          "recoveryMissing",
+          "recoveryNights",
+          "strain",
+          "stress"
+        ]
+      },
+      "SleepScore": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The score of the night, the app's own: mostly how long sleep was next to what the person needs. Not the Sleep Performance of WHOOP"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "low",
+              "mid",
+              "high"
+            ]
+          },
+          "hours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How much of the sleep needed the night had, in per cent, 100 at the most"
+          },
+          "regular": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How alike the night lay on the clock to those of the week before. null: fewer than three of them"
+          },
+          "steady": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How much of the time between falling asleep and waking up was sleep, on a scale of its own"
+          },
+          "asleepMin": {
+            "type": "integer"
+          },
+          "needMin": {
+            "type": "integer",
+            "description": "The sleep the hours are measured against"
+          },
+          "needFrom": {
+            "type": "string",
+            "enum": [
+              "aim",
+              "default"
+            ],
+            "description": "aim: the hours of sleep the person set for themselves. default: they set none, and it is eight hours"
+          },
+          "tracker": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+            "description": "What measured the night"
+          }
+        },
+        "required": [
+          "score",
+          "band",
+          "hours",
+          "regular",
+          "steady",
+          "asleepMin",
+          "needMin",
+          "needFrom",
+          "tracker"
+        ]
+      },
+      "Recovery": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Where the night stands among the nights of the same person in the four weeks before, on the same trackers. 50: like their usual night. The app's own, not the Recovery of WHOOP"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "low",
+              "mid",
+              "high"
+            ]
+          },
+          "hrv": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The part of the variability of the heart: the share of their nights it would lie above"
+          },
+          "resting": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The part of the resting pulse: the share of their nights it would lie below"
+          },
+          "sleep": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The score of the sleep of that night"
+          },
+          "hrvMs": {
+            "type": "number",
+            "description": "RMSSD of the night, in milliseconds"
+          },
+          "restingHr": {
+            "type": "number",
+            "description": "The resting pulse of the night"
+          },
+          "usualHrv": {
+            "$ref": "#/components/schemas/ScoreRange"
+          },
+          "usualResting": {
+            "$ref": "#/components/schemas/ScoreRange"
+          },
+          "nights": {
+            "type": "integer",
+            "description": "From how many nights"
+          }
+        },
+        "required": [
+          "score",
+          "band",
+          "hrv",
+          "resting",
+          "sleep",
+          "hrvMs",
+          "restingHr",
+          "usualHrv",
+          "usualResting",
+          "nights"
+        ]
+      },
+      "ScoreRange": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "description": "Between which values eight in ten of the nights before lay"
+      },
+      "Strain": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 21,
+            "description": "The load of the day on a scale from 0 to 21 that rises ever more slowly. The app's own, not the Strain of WHOOP"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "light",
+              "moderate",
+              "high",
+              "veryHigh"
+            ]
+          },
+          "whole": {
+            "type": "boolean",
+            "description": "Whether the pulse of the day was measured for at least 10 hours outside the night. A day measured for less has its number as it is"
+          }
+        },
+        "required": [
+          "value",
+          "band",
+          "whole"
+        ]
+      },
+      "Aims": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Aim"
+            },
+            "description": "Every kind of aim, in a fixed order, whether the person set it or not"
+          }
+        },
+        "required": [
+          "date",
+          "items"
+        ]
+      },
+      "Aim": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sleep_hours",
+              "bedtime",
+              "steps",
+              "workouts",
+              "protein",
+              "energy",
+              "food_days"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week"
+            ],
+            "description": "week: from Monday to Sunday"
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "strength",
+              "nutrition",
+              "mind",
+              "organisation"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The number the person set. null: none, or the aim has none of its own"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "How far it is on the day or in the week asked for, in the unit of the aim. For bedtime, minutes since noon. null: nothing to go by yet"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "What that is measured against, in the same unit. null: not set, or the food diary has no target for the day"
+          },
+          "met": {
+            "type": "boolean",
+            "description": "Never true for an aim that is not active. Energy is met only once the day is over"
+          },
+          "xp": {
+            "type": "integer",
+            "description": "What meeting it earns"
+          }
+        },
+        "required": [
+          "kind",
+          "period",
+          "area",
+          "active",
+          "amount",
+          "value",
+          "target",
+          "met",
+          "xp"
+        ]
+      },
+      "AimInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day of the person it holds from. Days before it stay as they were"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "false: the aim is put away from that day on. What it earned stays"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Hours for sleep_hours, minutes since midnight for bedtime, steps, workouts or days of a week. null for protein and energy, which go by the target of the food diary"
+          }
+        },
+        "required": [
+          "date",
+          "active",
+          "amount"
+        ]
+      },
       "WorkoutHeart": {
         "type": "object",
         "properties": {
@@ -4517,6 +5018,29 @@
             ],
             "description": "The load of the workout, from these values. null: there are none, or what it is worked out from is not known"
           },
+          "strain": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 21,
+            "description": "The same load on the scale from 0 to 21. null when the load is"
+          },
+          "strainBand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "light",
+              "moderate",
+              "high",
+              "veryHigh",
+              null
+            ],
+            "description": "null when the load is"
+          },
           "zoneMin": {
             "anyOf": [
               {
@@ -4536,6 +5060,8 @@
           "highest",
           "trackers",
           "load",
+          "strain",
+          "strainBand",
           "zoneMin"
         ]
       },
@@ -16084,7 +16610,7 @@
           }
         ],
         "operationId": "getHeart",
-        "summary": "The pulse of one day, what is usual for the person, and when the body was stirred up",
+        "summary": "The pulse of one day, what is usual for the person, and how stirred up the body was through it",
         "description": "A day without any measurement is answered the same way, with nothing in it.",
         "parameters": [
           {
@@ -16156,7 +16682,7 @@
         ],
         "operationId": "listLoad",
         "summary": "The load of every day between two that has a pulse, and what is usual for the person",
-        "description": "Worked out from the pulse alone, when it is asked for. It is no score and has no target. At most 31 days at a time.",
+        "description": "Worked out from the pulse alone, when it is asked for, and put on a scale from 0 to 21 that is the app's own. It has no target and earns no points. At most 31 days at a time.",
         "parameters": [
           {
             "schema": {
@@ -16184,6 +16710,246 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoadReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scores": {
+      "get": {
+        "tags": [
+          "scores"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listScores",
+        "summary": "The scores of every day between two that has any: sleep, recovery, strain and stress",
+        "description": "The app's own scores, worked out when they are asked for and never kept. They are made of parts the answer names, their weights are choices of the app, and nobody has tested them against anything: they are not the numbers of WHOOP. A score earns no points and is no target. At most 31 days at a time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days with a score",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aims": {
+      "get": {
+        "tags": [
+          "aims"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listAims",
+        "summary": "The aims of the person and where each stands on a day and in its week",
+        "description": "Whether an aim is met is read from what is recorded: nights, steps, workouts and the food diary. Reading also brings the points of the last days in line with it. An aim that is not met costs nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every kind of aim, set or not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Aims"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aims/{kind}": {
+      "put": {
+        "tags": [
+          "aims"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putAim",
+        "summary": "Set an aim from a day on, change its number, or put it away",
+        "description": "Sent again it changes nothing. Days before the given one stay as they were, with the points they earned.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sleep_hours",
+                "bedtime",
+                "steps",
+                "workouts",
+                "protein",
+                "energy",
+                "food_days"
+              ]
+            },
+            "required": true,
+            "name": "kind",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AimInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The aims as they stand on that day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Aims"
                 }
               }
             }

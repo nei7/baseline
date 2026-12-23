@@ -7,11 +7,16 @@ import { PIECE_MIN } from '../domain/signals'
 import { LocalDateSchema, orNull } from './common'
 import { TrackerIdSchema } from './nights'
 
-export const LevelBandSchema = z.enum(LEVEL_BANDS).meta({ id: 'LevelBand' })
-export const StrainBandSchema = z.enum(STRAIN_BANDS).meta({ id: 'StrainBand' })
+/** Neither is a named type: the generator of the phone's types takes only objects and unions by name. */
+export const LevelBandSchema = z.enum(LEVEL_BANDS)
+export const StrainBandSchema = z.enum(STRAIN_BANDS)
 
 const part = z.number().int().min(0).max(100)
-export const ScoreRangeSchema = z.object({ low: z.number(), high: z.number() }).meta({ id: 'ScoreRange' })
+/** Used as it is, without a description of its own: a named schema that is described again is written out in place. */
+export const ScoreRangeSchema = z
+  .object({ low: z.number(), high: z.number() })
+  .describe('Between which values eight in ten of the nights before lay')
+  .meta({ id: 'ScoreRange' })
 
 /** What the hours of a night are measured against: the person's own aim, or the default of the app. */
 export const NEED_FROM = ['aim', 'default'] as const
@@ -40,7 +45,7 @@ export const RecoverySchema = z
     sleep: part.describe('The score of the sleep of that night'),
     hrvMs: z.number().describe('RMSSD of the night, in milliseconds'),
     restingHr: z.number().describe('The resting pulse of the night'),
-    usualHrv: ScoreRangeSchema.describe('Between which values eight in ten of those nights lay'),
+    usualHrv: ScoreRangeSchema,
     usualResting: ScoreRangeSchema,
     nights: z.number().int().describe('From how many nights')
   })

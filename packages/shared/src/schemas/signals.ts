@@ -104,7 +104,7 @@ export const LoadDaySchema = z
     date: LocalDateSchema,
     load: z.number().nullable().describe('It grows with time and with how near the pulse was to the highest one, has no unit and no upper end. null: what it is worked out from was not known on that day'),
     strain: z.number().min(0).max(STRAIN_MOST).nullable().describe(`The same load on a scale from 0 to ${STRAIN_MOST} that rises ever more slowly: what the screen shows. null when the load is`),
-    strainBand: orNull(StrainBandSchema).describe('The word for it. null when the load is'),
+    strainBand: StrainBandSchema.nullable().describe('The word for it. null when the load is'),
     zoneMin: orNull(ZoneMinutesSchema).describe('null when the load is'),
     measuredMin: z.number().describe('Minutes with a pulse outside the night'),
     whole: z.boolean().describe(`Whether that is at least ${WHOLE_DAY_MIN / 60} hours. A day measured for less has its number as it is, never scaled up, and is no part of what is usual`)
@@ -166,7 +166,7 @@ export const WorkoutHeartSchema = z
     trackers: z.array(TrackerIdSchema).describe('Whose values these are, the main one first'),
     load: z.number().nullable().describe('The load of the workout, from these values. null: there are none, or what it is worked out from is not known'),
     strain: z.number().min(0).max(STRAIN_MOST).nullable().describe(`The same load on the scale from 0 to ${STRAIN_MOST}. null when the load is`),
-    strainBand: orNull(StrainBandSchema).describe('null when the load is'),
+    strainBand: StrainBandSchema.nullable().describe('null when the load is'),
     zoneMin: orNull(ZoneMinutesSchema).describe('null when the load is')
   })
   .meta({ id: 'WorkoutHeart' })
