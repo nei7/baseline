@@ -213,12 +213,34 @@ const weekdayLabels = [1, 2, 3, 4, 5, 6, 7].map(day => weekdayShort(day))
               class="shrink-0"
             />
           </div>
-          <p class="mt-2 text-sm text-default">
+          <p class="mt-3 text-xs font-medium text-muted">
+            {{ t('library.whatItIs') }}
+          </p>
+          <p class="mt-1 text-sm text-default">
+            {{ template.how.pl }}
+          </p>
+          <p class="mt-3 text-xs font-medium text-muted">
+            {{ t('library.research') }}
+          </p>
+          <p class="mt-1 text-sm text-default">
             {{ template.why.pl }}
           </p>
           <p class="mt-2 text-sm text-muted">
             {{ template.caveat.pl }}
           </p>
+          <ul class="mt-3 grid gap-1 text-xs text-muted">
+            <li
+              v-for="source in template.sources"
+              :key="source.url"
+            >
+              <ULink
+                :to="source.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline underline-offset-2"
+              >{{ source.citation }}</ULink>
+            </li>
+          </ul>
         </UCard>
 
         <UCard>

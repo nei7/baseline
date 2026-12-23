@@ -38,7 +38,7 @@ const state = reactive({
   minimalLabel: source?.minimalLabel ?? template?.minimalLabel.pl ?? '',
   // Kept by what is recorded elsewhere in the app, so it is not ticked twice.
   autoType: ((source ? source.auto?.type : template?.auto?.type) ?? 'none') as 'none' | 'workout' | 'sleep' | 'journal',
-  sleepHours: formatDecimal(source?.auto?.type === 'sleep' ? source.auto.hours : 7)
+  sleepHours: formatDecimal((source ? source.auto : template?.auto)?.type === 'sleep' ? ((source ? source.auto : template?.auto) as { type: 'sleep', hours: number }).hours : 7)
 })
 
 const counted = computed(() => state.kind !== 'boolean')

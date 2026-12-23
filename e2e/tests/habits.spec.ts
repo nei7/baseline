@@ -22,14 +22,23 @@ test('a habit from the library shows what the research says and lands on today',
   await page.getByRole('link', { name: 'Wybierz z biblioteki' }).click()
   await expect(page).toHaveURL(/\/habits\/library$/)
 
-  // Every entry says how strong the evidence is and names its source.
+  // Every entry says how it works in practice, how strong the evidence is and names its source.
   const walk = page.getByRole('listitem').filter({ hasText: 'regularne chodzenie' })
+  await expect(walk.getByText('Na czym polega')).toBeVisible()
   await expect(walk.getByText('Dowody: mocne')).toBeVisible()
   await expect(walk.getByRole('link', { name: /Oja P\. i in\. \(2018\)/ })).toHaveAttribute('href', 'https://doi.org/10.1136/bjsports-2017-098558')
   await page.screenshot({ path: 'test-results/screens/library.png', fullPage: true })
 
+  // Filtering by topic narrows the list to that shelf and back.
+  await page.getByRole('button', { name: 'Skóra', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 3, name: 'Krem z filtrem SPF' })).toBeVisible()
+  await expect(walk).toBeHidden()
+  await page.getByRole('button', { name: 'Wszystkie', exact: true }).click()
+  await expect(walk).toBeVisible()
+
   await walk.getByRole('link', { name: 'Dodaj' }).click()
   await expect(page).toHaveURL(/\/habits\/new\?template=walk$/)
+  await expect(page.getByText('Na czym polega')).toBeVisible()
   await expect(page.getByLabel('Nazwa')).toHaveValue('Spacer')
   await expect(page.getByLabel('Cel na dzień')).toHaveValue('20')
   await page.getByLabel('Po czym i gdzie').fill('Po obiedzie, dookoła osiedla')

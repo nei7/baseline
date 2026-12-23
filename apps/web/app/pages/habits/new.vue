@@ -34,13 +34,23 @@ async function onSubmit(habit: Omit<HabitInput, 'effectiveFrom'>) {
       :title="t('habits.newTitle')"
       :description="template ? t('habits.newFromTemplate') : t('habits.newLead')"
     />
-    <UCard>
-      <HabitForm
-        :template="template"
-        :submit-label="t('habits.create')"
-        :loading="saving"
-        @submit="onSubmit"
-      />
-    </UCard>
+    <div class="grid gap-6">
+      <UCard v-if="template">
+        <p class="text-xs font-medium text-muted">
+          {{ t('library.whatItIs') }}
+        </p>
+        <p class="mt-1 text-sm text-default">
+          {{ template.how.pl }}
+        </p>
+      </UCard>
+      <UCard>
+        <HabitForm
+          :template="template"
+          :submit-label="t('habits.create')"
+          :loading="saving"
+          @submit="onSubmit"
+        />
+      </UCard>
+    </div>
   </div>
 </template>
