@@ -81,7 +81,7 @@ class SignalsStore extends PersonalStore {
       final (from, to) = (addDays(today, -stepDaysShown), addDays(today, 1));
       final all = (await api.listSteps(from: from, to: to)).items;
       final said = (await api.listCheckins(from: from, to: to)).items;
-      final asked = [for (final date in hearts.keys) await api.getHeart(date: date)];
+      final asked = [for (final date in hearts.keys) await _heartOf(date)];
       if (isGone) return;
       steps = all;
       checkins = said;
@@ -114,10 +114,26 @@ class SignalsStore extends PersonalStore {
     return problem;
   }
 
+  /// The pulse of a day as the server says it. One from before there were levels of stress leaves
+  /// them out of its answer: then the day has none, and the screen says nothing of them.
+  Future<HeartDay> _heartOf(LocalDate date) async {
+    final answer = await api.send('GET', ApiPath.getHeart(date: date)) as Json;
+    return HeartDay.fromJson({'levels': const <Object?>[], 'stress': null, ...answer});
+  }
+
+  /// The load of the days that end on one. A server from before the scale of the load has no place
+  /// on it in its means, and no day with one: the screen then shows the sums as they are, and never
+  /// the number put in here.
+  Future<LoadReport> _loadTo(LocalDate date) async {
+    final answer = await api.send('GET', ApiPath.listLoad(from: loadFrom(date), to: date)) as Json;
+    Object? mean(Object? value) => value is Json ? {'strain': 0, ...value} : value;
+    return LoadReport.fromJson({...answer, 'recent': mean(answer['recent']), 'before': mean(answer['before'])});
+  }
+
   /// The pulse of a day, asked for anew each time it is looked at. False when it is not there.
   Future<bool> loadHeart(LocalDate date) async {
     try {
-      final day = await api.getHeart(date: date);
+      final day = await _heartOf(date);
       if (isGone) return false;
       hearts[date] = day;
       changed();
@@ -131,7 +147,7 @@ class SignalsStore extends PersonalStore {
   /// out when it is read. False when it is not there.
   Future<bool> loadLoad(LocalDate date) async {
     try {
-      final report = await api.listLoad(from: loadFrom(date), to: date);
+      final report = await _loadTo(date);
       if (isGone) return false;
       loads[date] = report;
       knowsLoad = true;

@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/load.dart';
+import '../../domain/scores.dart';
 import '../../domain/signals.dart';
 import '../../domain/words.dart';
 import '../../i18n/texts.dart';
@@ -17,6 +18,7 @@ import '../../widgets/more.dart';
 import '../../widgets/zone_bar.dart';
 import '../nights/nights_store.dart';
 import '../nights/strap_store.dart';
+import '../scores/score_parts.dart';
 
 /// The pulse right now, from the strap of this phone, for as long as this is on the screen. Nothing is
 /// there without a strap. With one, a dash stands for a pulse that is not heard: an old number would
@@ -78,8 +80,9 @@ class _PulseNowState extends ConsumerState<PulseNow> with WidgetsBindingObserver
 }
 
 /// The pulse of a finished workout, with the moments its sets were ticked off, and the load worked out
-/// from that pulse. It comes from the memory of the strap and may arrive hours later, so a workout
-/// without it says nothing about it. The load knows nothing of sets and weights, and the card says so.
+/// from that pulse, on its scale of 0 to 21 with the word for where it lies there. It comes from the
+/// memory of the strap and may arrive hours later, so a workout without it says nothing about it. The
+/// load knows nothing of sets and weights, and the card says so.
 class WorkoutHeartCard extends ConsumerStatefulWidget {
   const WorkoutHeartCard(this.workout, {super.key});
   final Workout workout;
@@ -121,7 +124,7 @@ class _WorkoutHeartCardState extends ConsumerState<WorkoutHeartCard> with Reload
     final minutes = heart.beats.length * every;
     final nights = ref.watch(nightsProvider);
     final content = ref.watch(contentProvider);
-    final WorkoutHeart(:load, :zoneMin) = heart;
+    final WorkoutHeart(:load, :zoneMin, :strain, :strainBand) = heart;
     return AppCard(
       child: Gaps(12, [
         Heading(t('signals.workout.title'), hint: heart.trackers.map(nights.nameOf).join(', ')),
@@ -157,7 +160,22 @@ class _WorkoutHeartCardState extends ConsumerState<WorkoutHeartCard> with Reload
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(t('signals.load.workout.title'), style: context.smallMuted),
-                  Text(amountText(load), style: context.title.copyWith(fontFeatures: tabular)),
+                  // On the scale of 0 to 21, with the word for it. A server from before the scale says only the sum.
+                  if (strain == null)
+                    Text(amountText(load), style: context.title.copyWith(fontFeatures: tabular))
+                  else ...[
+                    Text(t('scores.outOf', {'value': formatDecimal(strain, 1), 'most': strainMost}), style: context.title.copyWith(fontFeatures: tabular)),
+                    if (strainBand != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          Dot(context.colors.strain(strainBand), size: 8),
+                          Text(strainWord(strainBand), style: context.small),
+                        ],
+                      ),
+                    Text(t('signals.load.raw', {'load': amountText(load)}), style: context.tiny),
+                  ],
                 ],
               ),
             ),

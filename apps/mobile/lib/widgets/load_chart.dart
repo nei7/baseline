@@ -8,6 +8,7 @@ import '../domain/chart.dart' as chart;
 import '../domain/chart.dart' show Axis;
 import '../domain/dates.dart';
 import '../domain/load.dart';
+import '../domain/scores.dart';
 import '../domain/words.dart';
 import '../i18n/day_names.dart';
 import '../i18n/texts.dart';
@@ -21,7 +22,13 @@ const _least = 3.0;
 /// The line of a bar that is only outlined.
 const _line = 1.5;
 
+/// A day with a bar: its number, the band of the scale it is in, when it is on the scale, and for how
+/// long its pulse was measured.
+typedef _Mark = ({LocalDate date, int index, double value, StrainBand? band, double measuredMin, bool whole});
+
 /// The load of each of some days as a bar, with what is usual for the person as a band behind them.
+/// On the scale of 0 to 21 a bar has the colour of its band, a step of one hue, and the word of the
+/// band stands next to its number wherever the number is written.
 /// A day measured for less than a whole one has a bar that is only outlined: its number is as it is,
 /// and may be lower than the day was. Colour only fills the marks, as in DayChart. A tap, or a finger
 /// drawn along the chart, shows the number of the nearest day and how long it was measured, and the
@@ -35,6 +42,7 @@ class LoadChart extends StatefulWidget {
     required this.usual,
     required this.color,
     required this.label,
+    this.scaled = false,
     this.height = 200,
   });
 
@@ -47,6 +55,10 @@ class LoadChart extends StatefulWidget {
 
   /// What the chart shows, for people who cannot see it.
   final String label;
+
+  /// Whether the days are shown on the scale of 0 to 21, and not as the sums the scale is made from.
+  /// Then [usual] is on that scale too.
+  final bool scaled;
   final double height;
 
   @override
@@ -59,14 +71,42 @@ class _LoadChartState extends State<LoadChart> {
 
   static String _measured(double minutes) => formatMinutes(minutes.round());
 
+  /// The scale never changes, so that a day looks the same whatever the days around it were.
+  static final _scale = Axis(0, strainMost.toDouble(), [for (var tick = 0; tick <= strainMost; tick += 7) tick.toDouble()]);
+
+  List<_Mark> _marks() {
+    final LoadChart(:days, :from, :to, :scaled) = widget;
+    if (!scaled) {
+      return [
+        for (final bar in loadBars(days, from, to))
+          (date: bar.date, index: bar.index, value: bar.load, band: null, measuredMin: bar.measuredMin, whole: bar.whole),
+      ];
+    }
+    return [
+      for (final LoadDay(:date, :strain, :strainBand, :measuredMin, :whole) in days)
+        if (strain != null && date >= from && date <= to)
+          (date: date, index: diffDays(from, date), value: strain, band: strainBand, measuredMin: measuredMin, whole: whole),
+    ];
+  }
+
+  /// A number of the chart in words: on the scale with one decimal place, and with the word of its band.
+  static String _valueText(double value, StrainBand? band, {required bool scaled}) =>
+      !scaled ? amountText(value) : [formatDecimal(value, 1), if (band != null) t('scores.bands.strain.${band.wire}')].join(', ');
+
   @override
   Widget build(BuildContext context) {
-    final LoadChart(:days, :from, :to, :usual, :color, :height) = widget;
-    final marks = loadBars(days, from, to);
+    final LoadChart(:from, :to, :usual, :color, :height, :scaled) = widget;
+    final marks = _marks();
     final count = diffDays(from, to) + 1;
-    final axis = chart.niceAxis(0, [1.0, usual?.high ?? 0.0, for (final mark in marks) mark.load].reduce(max), 5);
+    final axis = scaled ? _scale : chart.niceAxis(0, [1.0, usual?.high ?? 0.0, for (final mark in marks) mark.value].reduce(max), 5);
     final pointed = marks.where((mark) => mark.date == _pointed).firstOrNull;
     final partial = marks.any((mark) => !mark.whole);
+    final zones = context.colors.zones;
+    // The bands some day is in, in their order.
+    final bands = [
+      for (final band in StrainBand.values)
+        if (marks.any((mark) => mark.band == band)) band,
+    ];
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -109,6 +149,7 @@ class _LoadChartState extends State<LoadChart> {
                         to: to,
                         usual: usual,
                         color: color,
+                        zones: zones,
                         axis: axis,
                         x: x,
                         y: y,
@@ -125,16 +166,19 @@ class _LoadChartState extends State<LoadChart> {
                     left: (middleOf(pointed.index) - room / 2).clamp(_pad.left, max(_pad.left, width - _pad.right - room)),
                     width: room,
                     top: 0,
-                    child: IgnorePointer(child: Center(child: _Readout(pointed))),
+                    child: IgnorePointer(
+                      child: Center(child: _Readout(pointed, scaled: scaled)),
+                    ),
                   ),
               ],
             ),
             const SizedBox(height: 4),
-            if (usual != null || partial)
+            if (usual != null || partial || bands.isNotEmpty)
               Wrap(
                 spacing: 16,
                 runSpacing: 4,
                 children: [
+                  for (final band in bands) _Key(t('scores.bands.strain.${band.wire}'), fill: zones[band.index]),
                   if (usual != null) _Key(t('signals.load.usual'), fill: color.withValues(alpha: 0.3)),
                   if (partial) _Key(t('signals.load.days.partial', {'hours': wholeDayMin ~/ 60}), line: color),
                 ],
@@ -157,7 +201,7 @@ class _LoadChartState extends State<LoadChart> {
   }
 
   Widget _asTable(BuildContext context) {
-    final LoadChart(:days, :from, :to) = widget;
+    final LoadChart(:days, :from, :to, :scaled) = widget;
     Widget cell(String text, {bool end = false, TextStyle? style}) => Padding(
       padding: EdgeInsets.only(top: 6, bottom: 6, left: end ? 8 : 0),
       child: Text(
@@ -182,12 +226,15 @@ class _LoadChartState extends State<LoadChart> {
                 cell(t('signals.load.days.measured'), end: true, style: context.smallMuted),
               ],
             ),
-            for (final LoadDay(:date, :load, :measuredMin, :whole) in days.reversed)
+            for (final LoadDay(:date, :load, :strain, :strainBand, :measuredMin, :whole) in days.reversed)
               if (date >= from && date <= to)
                 TableRow(
                   children: [
                     cell(day(date)),
-                    cell(load == null ? '–' : amountText(load), end: true),
+                    cell(switch (scaled ? strain : load) {
+                      null => '–',
+                      final value => _valueText(value, strainBand, scaled: scaled),
+                    }, end: true),
                     cell(whole ? _measured(measuredMin) : t('signals.load.days.partialTime', {'time': _measured(measuredMin)}), end: true),
                   ],
                 ),
@@ -226,8 +273,9 @@ class _Key extends StatelessWidget {
 
 /// The day a finger is on: its load, and how long its pulse was measured.
 class _Readout extends StatelessWidget {
-  const _Readout(this.day);
-  final LoadBar day;
+  const _Readout(this.day, {required this.scaled});
+  final _Mark day;
+  final bool scaled;
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +298,7 @@ class _Readout extends StatelessWidget {
               style: context.tiny.copyWith(fontWeight: FontWeight.w500, color: c.highlighted),
             ),
             Text(
-              '${t('signals.load.title')}: ${amountText(day.load)}',
+              '${t('signals.load.title')}: ${_LoadChartState._valueText(day.value, day.band, scaled: scaled)}',
               style: context.tiny.copyWith(color: c.text, fontFeatures: tabular),
             ),
             Text('${t('signals.load.days.measured')}: ${_LoadChartState._measured(day.measuredMin)}', style: context.tiny.copyWith(fontFeatures: tabular)),
@@ -270,6 +318,7 @@ class _Painter extends CustomPainter {
     required this.to,
     required this.usual,
     required this.color,
+    required this.zones,
     required this.axis,
     required this.x,
     required this.y,
@@ -278,12 +327,15 @@ class _Painter extends CustomPainter {
     required this.text,
     required this.scaler,
   });
-  final List<LoadBar> marks;
+  final List<_Mark> marks;
   final int count;
   final LocalDate from;
   final LocalDate to;
   final LoadRange? usual;
   final Color color;
+
+  /// The colours of the bands of the scale, from the lightest load.
+  final List<Color> zones;
   final Axis axis;
   final double Function(double day) x;
   final double Function(double value) y;
@@ -334,9 +386,10 @@ class _Painter extends CustomPainter {
     // Two pixels of the surface between neighbours.
     final wide = min(28.0, max(2.0, x(1) - x(0) - 2));
     for (final mark in marks) {
-      final top = min(y(mark.load), bottom - _least);
+      final top = min(y(mark.value), bottom - _least);
       final left = middleOf(mark.index) - wide / 2;
-      final shown = pointed == null || pointed == mark.date ? color : color.withValues(alpha: 0.55);
+      final own = mark.band == null ? color : zones[mark.band!.index];
+      final shown = pointed == null || pointed == mark.date ? own : own.withValues(alpha: 0.55);
       if (mark.whole) {
         canvas.drawRRect(_bar(left, top, wide, bottom), Paint()..color = shown);
         continue;

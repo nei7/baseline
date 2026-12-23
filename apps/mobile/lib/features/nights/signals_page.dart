@@ -9,8 +9,9 @@ import '../../api/schema.g.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../domain/content.dart';
 import '../../domain/dates.dart';
-import '../../domain/nights.dart';
+import '../../domain/scores.dart';
 import '../../domain/signals.dart';
 import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
@@ -20,16 +21,19 @@ import '../../widgets/day_chart.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/line_chart.dart';
 import '../../widgets/more.dart';
+import '../scores/scores_store.dart';
 import 'load_card.dart';
 import 'nights_card.dart';
 import 'nights_store.dart';
 import 'signals_store.dart';
 import 'strap_card.dart';
 import 'strap_store.dart';
+import 'stress_card.dart';
 
 /// The pulse and the steps of one day, each piece of it from one device, the load worked out from that
-/// pulse, and the steps of the last weeks. When the body was stirred up is shown next to the stress the
-/// person gave themselves, and never as a score: no device can tell nerves from joy or coffee.
+/// pulse, the level of stress the server reads from the body, and the steps of the last weeks. That
+/// level stands next to the stress the person gave themselves and never changes it: no device can
+/// tell nerves from joy or coffee.
 class SignalsPage extends ConsumerStatefulWidget {
   const SignalsPage({super.key});
 
@@ -54,11 +58,12 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
     if (mounted) await _loadDay();
   }
 
-  /// The pulse of the chosen day and its load, each of which may fail by itself.
+  /// The pulse of the chosen day and its load, each of which may fail by itself, and the stress of the
+  /// days before it, which is there or not.
   Future<void> _loadDay() async {
     final store = ref.read(signalsProvider);
     final day = _dayOf(store);
-    final (heartThere, loadThere) = await (store.loadHeart(day), store.loadLoad(day)).wait;
+    final (heartThere, loadThere, _) = await (store.loadHeart(day), store.loadLoad(day), ref.read(scoresProvider).load(scoresFrom(day), day)).wait;
     // Another day was chosen meanwhile, and it has asked for its own.
     if (!mounted || day != _dayOf(store)) return;
     setState(() {
@@ -113,6 +118,9 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
             ],
           ),
           _heart(store, trackers, day),
+          // A server from before there were levels says none, and then nothing is said of them.
+          if (store.hearts[day] case final heart? when heart.average != null && heart.levels.isNotEmpty)
+            StressCard(date: day, heart: heart, said: store.stressOn(day)),
           // Before the server has said anything about the load, only that it could not be asked.
           if (store.knowsLoad ?? _loadFailed == day) LoadCard(date: day, report: store.loads[day], failed: _loadFailed == day),
           _steps(store, trackers, day),
@@ -129,11 +137,8 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
     if (heart == null) {
       return AppCard(child: Gaps(12, [Heading(title, hint: _failed == day ? t('signals.heart.failed') : null), if (_failed != day) const Waiting()]));
     }
-    final HeartDay(:average, :highest, :usual, :aroused) = heart;
+    final HeartDay(:average, :highest, :usual) = heart;
     if (average == null) return AppCard(child: Heading(title, hint: t('signals.heart.empty')));
-    final stress = store.stressOn(day);
-    // Only the strap the phone reads says when the body was still.
-    final tellsStill = heart.usualDays > 0 || heart.trackers.nonNulls.any(countedHere);
     return AppCard(
       child: Gaps(12, [
         Heading(title, hint: namesOf(trackers, heart.trackers).join(', ')),
@@ -157,27 +162,7 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
           timeText: minuteText,
           band: usual == null ? null : (low: usual.low, high: usual.high),
           bandLabel: t('signals.heart.usual'),
-          spans: [for (final ArousedStretch(:fromMin, :toMin) in aroused) (from: fromMin, to: toMin)],
-          spansLabel: t('signals.arousal.title'),
         ),
-        const Divider(),
-        Text(t('signals.arousal.title'), style: context.strong),
-        if (aroused.isNotEmpty)
-          Text(
-            [for (final ArousedStretch(:fromMin, :toMin) in aroused) '${minuteText(fromMin)}–${minuteText(toMin)}'].join(', '),
-            style: context.small.copyWith(fontFeatures: tabular),
-          )
-        else
-          Text(
-            usual != null
-                ? t('signals.arousal.none')
-                : tellsStill
-                ? t('signals.arousal.later', {'n': usualMinNights})
-                : t('signals.arousal.cannot'),
-            style: context.smallMuted,
-          ),
-        if (stress != null) Text(t('signals.arousal.stress', {'n': stress}), style: context.small),
-        if (usual != null) Text(t('signals.arousal.what'), style: context.smallMuted),
       ]),
     );
   }
@@ -245,9 +230,14 @@ class _SignalsPageState extends ConsumerState<SignalsPage> with Reloading {
         t('nights.evidence.title'),
         child: Gaps(8, [
           for (final part in ['one', 'usual', 'stress', 'laboratory', 'wrist', 'steps']) Text(t('signals.evidence.$part'), style: context.smallMuted),
-          Sources([
-            for (final key in ['siepe2025', 'vanDeVen2025', 'moghaddam2026', 'nunan2010']) content.source(key),
-          ]),
+          Sources(
+            Content.together([
+              [
+                for (final key in ['siepe2025', 'vanDeVen2025', 'moghaddam2026', 'nunan2010']) content.source(key),
+              ],
+              content.scoreSources['stress'] ?? const [],
+            ]),
+          ),
         ]),
       ),
     );

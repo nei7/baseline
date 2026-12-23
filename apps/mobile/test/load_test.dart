@@ -1,6 +1,6 @@
-/// The load of a day on the screen: each state of its card, a server from before there was a load,
-/// and the highest pulse in the profile. The load itself is worked out by the server, so every number
-/// here is one the fake server answers.
+/// The load of a day on the screen: each state of its card, a server from before there was a load and
+/// one from before its scale of 0 to 21, and the highest pulse in the profile. The load and its place
+/// on the scale are worked out by the server, so every number here is one the fake server answers.
 library;
 
 import 'dart:convert';
@@ -8,12 +8,15 @@ import 'dart:convert';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
+import 'package:baseline/domain/basics.dart';
+import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/load.dart';
 import 'package:baseline/domain/signals.dart';
 import 'package:baseline/features/nights/load_card.dart';
 import 'package:baseline/features/nights/signals_page.dart';
 import 'package:baseline/features/nights/sleep_page.dart';
+import 'package:baseline/features/nights/stress_card.dart';
 import 'package:baseline/features/settings/profile_form.dart';
 import 'package:baseline/features/settings/settings_page.dart';
 import 'package:baseline/i18n/day_names.dart';
@@ -67,6 +70,16 @@ const _loads = <double?>[
 ];
 const _partialAt = 13;
 
+/// Where the fake server puts a sum on the scale. The phone has no such rule: it shows what it is told.
+double _strainOf(double load) => jsRound(load / 11.5 * 10) / 10;
+StrainBand _bandOf(double strain) => strain >= 18
+    ? StrainBand.veryHigh
+    : strain >= 14
+    ? StrainBand.high
+    : strain >= 10
+    ? StrainBand.moderate
+    : StrainBand.light;
+
 const _zones = ZoneMinutes(light: 60, moderate: 60, vigorous: 10, nearMax: 5);
 const _own = LoadBasis(resting: 50.4, highest: 174, highestFrom: HighestPulseFrom.own, sex: null);
 
@@ -76,8 +89,15 @@ void main() {
   late NightServer server;
   late LocalDate today;
 
-  LoadDay day(LocalDate date, double? load, {double measuredMin = 840, ZoneMinutes zoneMin = _zones}) =>
-      LoadDay(date: date, load: load, zoneMin: load == null ? null : zoneMin, measuredMin: measuredMin, whole: measuredMin >= wholeDayMin);
+  LoadDay day(LocalDate date, double? load, {double measuredMin = 840, ZoneMinutes zoneMin = _zones}) => LoadDay(
+    date: date,
+    load: load,
+    strain: load == null ? null : _strainOf(load),
+    strainBand: load == null ? null : _bandOf(_strainOf(load)),
+    zoneMin: load == null ? null : zoneMin,
+    measuredMin: measuredMin,
+    whole: measuredMin >= wholeDayMin,
+  );
 
   /// Thirty days that end today, as the server would answer about them.
   LoadReport report({
@@ -86,9 +106,10 @@ void main() {
     LoadBasis? basis = _own,
     List<LoadMissing> missing = const [],
     LoadRange? usual = const LoadRange(low: 78, high: 191.6),
+    LoadRange? usualStrain = const LoadRange(low: 6.8, high: 16.66),
     int usualDays = 26,
-    LoadMean? recent = const LoadMean(load: 151.3, days: 7),
-    LoadMean? before = const LoadMean(load: 141, days: 19),
+    LoadMean? recent = const LoadMean(load: 151.3, strain: 13.2, days: 7),
+    LoadMean? before = const LoadMean(load: 141, strain: 12.26, days: 19),
   }) => LoadReport(
     items: [
       for (final (index, load) in _loads.indexed)
@@ -100,6 +121,7 @@ void main() {
     basis: basis,
     missing: missing,
     usual: usual,
+    usualStrain: usual == null ? null : usualStrain,
     usualDays: usualDays,
     recent: recent,
     before: before,
@@ -140,6 +162,8 @@ void main() {
         usual: null,
         usualDays: 0,
         aroused: const [],
+        levels: List.filled(piecesInDay, null),
+        stress: null,
       );
   });
 
@@ -167,17 +191,19 @@ void main() {
       expect(find.byType(SignalsPage), findsOneWidget);
       // Asked for together with the pulse: the thirty days that end on the chosen one.
       expect(server.loadsAsked, contains((addDays(today, -29), today)));
-      // Between the pulse and the steps.
+      // Between the pulse with the stress of the body, and the steps.
       final tops = [
-        for (final at in [cardOf(t('signals.heart.title')), card, cardOf(t('signals.steps.title'))]) tester.getTopLeft(at).dy,
+        for (final at in [cardOf(t('signals.heart.title')), find.byType(StressCard), card, cardOf(t('signals.steps.title'))]) tester.getTopLeft(at).dy,
       ];
       expect(tops, [...tops]..sort());
 
       for (final text in [
         t('signals.load.lead'),
         t('signals.load.day'),
-        '144',
-        '78–192',
+        // On the scale, with the word for it, and the sum the scale is made from in small letters.
+        '12,6 na 21',
+        t('signals.load.raw', {'load': '144'}),
+        '6,8–16,7',
         t('signals.load.zones.title'),
         t('signals.load.zones.light'),
         t('signals.load.zones.nearMax'),
@@ -185,7 +211,7 @@ void main() {
         '5 min',
         t('signals.load.days.title', {'n': 30}),
         t('signals.load.days.partial', {'hours': 10}),
-        'Ostatnie 7 dni: średnio 151 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi: średnio 141 na dzień, z 19 pełnych dni.',
+        'Ostatnie 7 dni: średnio 13,2 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi: średnio 12,3 na dzień, z 19 pełnych dni.',
         t('signals.load.basis.own', {'resting': '50,4', 'highest': 174}),
         t('signals.load.basis.sexUnknown'),
       ]) {
@@ -193,6 +219,12 @@ void main() {
       }
       // Above its number, and in the legend of the chart.
       expect(inCard(find.text(t('signals.load.usual'))), findsNWidgets(2));
+      // The word of the band under the number, and in the legend with the bands of the other days. No sum is the number of the day.
+      expect(inCard(find.text(t('scores.bands.strain.moderate'))), findsNWidgets(2));
+      for (final band in ['light', 'high', 'veryHigh']) {
+        expect(inCard(find.text(t('scores.bands.strain.$band'))), findsOneWidget, reason: band);
+      }
+      expect(inCard(find.text('144')), findsNothing);
       expect(inCard(find.text('60 min')), findsNWidgets(2));
       // Its own highest pulse is in the profile already, and a whole day needs no word about itself.
       expect(inCard(find.text(t('signals.load.profile'))), findsNothing);
@@ -211,12 +243,12 @@ void main() {
       final partial = addDays(today, _partialAt - 29);
       await tester.tapAt(barAt(tester, _partialAt));
       await settle(tester);
-      for (final text in [dayMonthYear(partial), 'Obciążenie: 114', 'Zmierzono poza nocą: 6 h', t('signals.load.days.partialShort')]) {
+      for (final text in [dayMonthYear(partial), 'Obciążenie: 9,9, lekkie', 'Zmierzono poza nocą: 6 h', t('signals.load.days.partialShort')]) {
         expect(inCard(find.text(text)), findsOneWidget, reason: text);
       }
       await tester.tapAt(barAt(tester, 29));
       await settle(tester);
-      expect(inCard(find.text('Obciążenie: 144')), findsOneWidget);
+      expect(inCard(find.text('Obciążenie: 12,6, umiarkowane')), findsOneWidget);
       expect(inCard(find.text('Zmierzono poza nocą: 14 h')), findsOneWidget);
       expect(inCard(find.text(t('signals.load.days.partialShort'))), findsNothing);
       // The day without a pulse has no bar: the nearest one answers for a touch there. Another touch puts the numbers away.
@@ -228,16 +260,19 @@ void main() {
       final table = inCard(find.byType(Table));
       Finder inTable(String text) => find.descendant(of: table, matching: find.text(text));
       expect(inTable(t('signals.load.days.measured')), findsOneWidget);
-      expect(inTable('144'), findsOneWidget);
+      expect(inTable('12,6, umiarkowane'), findsOneWidget);
+      expect(inTable('19, bardzo wysokie'), findsOneWidget);
       expect(inTable(t('signals.load.days.partialTime', {'time': '6 h'})), findsOneWidget);
       expect(tester.widget<Table>(table).children, hasLength(30), reason: 'the heading and the 29 days with a pulse');
 
       await tapInCard(tester, t('nights.evidence.title'));
-      for (final part in ['what', 'strength', 'movement', 'heat', 'burst', 'weight', 'zones', 'whole', 'usual', 'age']) {
+      for (final part in ['what', 'scale', 'strength', 'movement', 'heat', 'burst', 'weight', 'zones', 'whole', 'usual', 'age']) {
         expect(inCard(find.text(t('signals.load.evidence.$part'))), findsOneWidget, reason: part);
       }
-      expect(content.loadSources, hasLength(7));
-      for (final source in content.loadSources) {
+      // What stands behind the sum and what stands behind the scale, and nothing twice: two of the four are in both.
+      final sources = Content.together([content.loadSources, content.scoreSources['strain']!]);
+      expect((content.loadSources.length, content.scoreSources['strain']!.length, sources.length), (7, 4, 9));
+      for (final source in sources) {
         expect(inCard(find.text(source.citation)), findsOneWidget, reason: source.url);
       }
       expect(tester.takeException(), isNull);
@@ -250,15 +285,16 @@ void main() {
         basis: const LoadBasis(resting: 52, highest: 188, highestFrom: HighestPulseFrom.age, sex: Sex.female),
         usual: null,
         usualDays: 6,
-        recent: const LoadMean(load: 135.2, days: 5),
+        recent: const LoadMean(load: 135.2, strain: 11.8, days: 5),
         before: null,
       );
       final phone = await openAt(tester, '/mind/signals', server.answers);
       for (final text in [
-        '7,5',
+        '0,6 na 21',
+        t('signals.load.raw', {'load': '7,5'}),
         'Co jest u Ciebie zwykłe, pokażemy, gdy zbierze się 10 pełnych dni z 4 tygodni. Potrzeba jeszcze 4.',
         '9,5 min',
-        'Ostatnie 7 dni: średnio 135 na dzień, z 5 pełnych dni. Trzy tygodnie przed nimi pokażemy obok, gdy będzie w nich co najmniej 10 pełnych dni.',
+        'Ostatnie 7 dni: średnio 11,8 na dzień, z 5 pełnych dni. Trzy tygodnie przed nimi pokażemy obok, gdy będzie w nich co najmniej 10 pełnych dni.',
         t('signals.load.basis.age', {'resting': '52', 'highest': 188}),
       ]) {
         expect(inCard(find.text(text)), findsOneWidget, reason: text);
@@ -275,7 +311,8 @@ void main() {
     testWidgets('keeps its number on a day that is not a whole one, and says for how long it was measured', (tester) async {
       server.loads[today] = report(last: day(today, 114, measuredMin: 372.4), recent: null, before: null);
       final phone = await openAt(tester, '/mind/signals', server.answers);
-      expect(inCard(find.text('114')), findsOneWidget);
+      expect(inCard(find.text('9,9 na 21')), findsOneWidget);
+      expect(inCard(find.text(t('scores.bands.strain.light'))), findsWidgets);
       expect(
         inCard(find.text('Niepełny dzień: tętno było mierzone przez 6 h 12 min poza nocą, a pełny dzień liczymy od 10 godzin. Niczego nie doliczamy.')),
         findsOneWidget,
@@ -329,6 +366,7 @@ void main() {
         basis: null,
         missing: const [LoadMissing.highest],
         usual: null,
+        usualStrain: null,
         usualDays: 0,
         recent: null,
         before: null,
@@ -364,6 +402,46 @@ void main() {
       await close(tester, phone);
     });
 
+    testWidgets('shows the sums as they are with a server from before the scale, and nothing breaks', (tester) async {
+      // What such a server answers: no place on the scale for a day or a mean, and no levels of stress with the pulse.
+      Json without(Json answer, List<String> keys) => {...answer}..removeWhere((key, _) => keys.contains(key));
+      final said = report().toJson();
+      final phone = await openAt(tester, '/mind/signals', {
+        ...server.answers,
+        'GET /api/v1/load': {
+          ...without(said, ['usualStrain']),
+          'items': [
+            for (final item in said['items'] as List) without(item as Json, ['strain', 'strainBand']),
+          ],
+          'recent': without(said['recent'] as Json, ['strain']),
+          'before': without(said['before'] as Json, ['strain']),
+        },
+        'GET /api/v1/heart/*': without(server.pulse[today]!.toJson(), ['levels', 'stress']),
+      });
+      for (final text in [
+        '144',
+        '78–192',
+        'Ostatnie 7 dni: średnio 151 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi: średnio 141 na dzień, z 19 pełnych dni.',
+      ]) {
+        expect(inCard(find.text(text)), findsOneWidget, reason: text);
+      }
+      // Nothing of a scale the numbers are not on, and no stress of the body without its levels.
+      expect(inCard(find.textContaining('na 21')), findsNothing);
+      expect(inCard(find.text(t('signals.load.lead'))), findsNothing);
+      expect(inCard(find.textContaining('Suma z tętna')), findsNothing);
+      expect(find.byType(StressCard), findsNothing);
+      expect(find.text('72/min'), findsOneWidget);
+      await tester.tapAt(barAt(tester, _partialAt));
+      await settle(tester);
+      expect(inCard(find.text('Obciążenie: 114')), findsOneWidget);
+      await tapInCard(tester, t('chart.showTable'));
+      expect(find.descendant(of: inCard(find.byType(Table)), matching: find.text('144')), findsOneWidget);
+      await tapInCard(tester, t('nights.evidence.title'));
+      expect(inCard(find.text(t('signals.load.evidence.scale'))), findsNothing);
+      expect(tester.takeException(), isNull);
+      await close(tester, phone);
+    });
+
     testWidgets('is drawn on a dark screen too', (tester) async {
       server.loads[today] = report();
       final phone = await openAt(tester, '/mind', server.answers);
@@ -373,10 +451,10 @@ void main() {
       // The colours change over a moment.
       await tester.pump(const Duration(milliseconds: 400));
       expect(Theme.of(tester.element(card)).brightness, Brightness.dark);
-      expect(inCard(find.text('144')), findsOneWidget);
+      expect(inCard(find.text('12,6 na 21')), findsOneWidget);
       await tester.tapAt(barAt(tester, _partialAt));
       await settle(tester);
-      expect(inCard(find.text('Obciążenie: 114')), findsOneWidget);
+      expect(inCard(find.text('Obciążenie: 9,9, lekkie')), findsOneWidget);
       await tapInCard(tester, t('chart.showTable'));
       await tapInCard(tester, t('nights.evidence.title'));
       expect(tester.takeException(), isNull);
