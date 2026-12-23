@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
 import { checkins } from '../src/db/schema'
-import { type Person, as, createPerson, trackersOf } from './helpers'
+import { EDGE, type Person, as, createPerson, nightOn, sendNights, trackersOf } from './helpers'
 
 // Days that are surely in the past; nothing here depends on the clock.
 const DAY = '2026-06-10'
@@ -110,6 +110,17 @@ describe('a day of a phone', () => {
       [DAY, PHONE.id, 6000],
       [DAY, TABLET.id, 300],
       [day(1), PHONE.id, 6000]
+    ])
+  })
+
+  it('does not put its phone in front of what measures sleep', async () => {
+    const person = await createPerson()
+    // The phone was here first. It only says how long it was in use, so no night is expected of it.
+    await send(person, PHONE, dayOf(DAY))
+    await sendNights(person, [nightOn(DAY)])
+    expect((await trackersOf(person)).map(({ id, main, measures, mainFor }) => [id, main, measures, mainFor])).toEqual([
+      [EDGE.id, true, ['sleep'], ['sleep']],
+      [PHONE.id, false, [], []]
     ])
   })
 

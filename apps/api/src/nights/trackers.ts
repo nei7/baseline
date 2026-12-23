@@ -8,7 +8,7 @@ import { SIGNALS, type Signal, type Tracker, type TrackerInput, type TrackerKey 
 import { and, count, eq, max, or, sql } from 'drizzle-orm'
 import type { Sender } from '../context'
 import { type Tx, db } from '../db/client'
-import { heartDays, nights, stepDays, trackers, users, workoutHearts } from '../db/schema'
+import { heartDays, nights, screenDays, stepDays, trackers, users, workoutHearts } from '../db/schema'
 import { settleDay } from '../progress/settle'
 import { ApiError } from '../http/errors'
 import { CHOSEN, itsLeader, leaders, mainFirst } from './counted'
@@ -58,14 +58,14 @@ function mainFor(groups: readonly Group[], signal: Signal): string | undefined {
 
 /**
  * The main one first, and after it the others in the order in which they stand in for it: first those
- * joined to it. The order is that of sleep. A phone that only counts steps does not stand in front of
- * a strap because it was here before it.
+ * joined to it. The order is that of sleep. A phone that only counts steps, or only says how long it
+ * was in use, does not stand in front of a strap because it was here before it.
  */
 export async function listTrackers(userId: string, tx: Tx = db): Promise<Tracker[]> {
-  const has = (table: typeof stepDays | typeof heartDays | typeof workoutHearts) =>
+  const has = (table: typeof stepDays | typeof heartDays | typeof workoutHearts | typeof screenDays) =>
     sql<boolean>`exists(select 1 from ${table} where ${table.userId} = ${trackers.userId} and ${table.trackerId} = ${trackers.id})`
   const rows = await tx
-    .select({ tracker: trackers, leader: leaders, nights: count(nights.localDate), lastNight: max(nights.localDate), steps: has(stepDays), heartDay: has(heartDays), heartWorkout: has(workoutHearts) })
+    .select({ tracker: trackers, leader: leaders, nights: count(nights.localDate), lastNight: max(nights.localDate), steps: has(stepDays), heartDay: has(heartDays), heartWorkout: has(workoutHearts), screen: has(screenDays) })
     .from(trackers)
     .innerJoin(leaders, itsLeader)
     .leftJoin(nights, and(eq(nights.userId, trackers.userId), eq(nights.trackerId, trackers.id)))
@@ -74,15 +74,16 @@ export async function listTrackers(userId: string, tx: Tx = db): Promise<Tracker
     .orderBy(...mainFirst('sleep'))
   const items = rows.map(({ tracker, leader, ...found }) => {
     const measures = SIGNALS.filter((signal) => ({ sleep: found.nights > 0, steps: found.steps, heart: found.heartDay || found.heartWorkout })[signal])
-    return { tracker, leader, nights: found.nights, lastNight: found.lastNight, measures }
+    // The time a phone was in use is none of the signals, but the phone that sends it is not one that has sent nothing yet.
+    return { tracker, leader, nights: found.nights, lastNight: found.lastNight, measures, silent: measures.length === 0 && !found.screen }
   })
 
   const groups = new Map<string, Group>()
-  for (const { tracker, leader, measures } of items) {
+  for (const { tracker, leader, measures, silent } of items) {
     const group = groups.get(leader.id) ?? { leader, members: [] }
     groups.set(leader.id, group)
     // Only one that measures something else and no nights is left out. One with a key was added to send them, and one that was chosen is what the person said.
-    const sleeps = measures.length === 0 || measures.includes('sleep') || tracker.keyHash !== null || leader.chosenAt !== null
+    const sleeps = silent || measures.includes('sleep') || tracker.keyHash !== null || leader.chosenAt !== null
     group.members.push({ id: tracker.id, knows: SIGNALS.filter((signal) => (signal === 'sleep' ? sleeps : measures.includes(signal))) })
   }
   const all = [...groups.values()]
