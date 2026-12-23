@@ -420,7 +420,7 @@ const release = (conversationId: string) => db.update(assistantConversations).se
 // ---- decisions --------------------------------------------------------------------------------
 
 /** Puts an accepted proposal into the app. `part` gives the ids: the same ones every time. */
-async function carryOut(userId: string, proposal: AssistantAction['proposal'], part: (index: number | string) => string, today: LocalDate, now: Date): Promise<void> {
+export async function carryOut(userId: string, proposal: AssistantAction['proposal'], part: (index: number | string) => string, today: LocalDate, now: Date): Promise<void> {
   switch (proposal.kind) {
     case 'plan':
       for (const [index, item] of proposal.items.entries()) await savePlannerItem(userId, part(index), item, now)
