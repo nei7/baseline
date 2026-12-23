@@ -40,6 +40,7 @@ const prices = usePricesStore()
 const products = useProductsStore()
 const meals = useMealsStore()
 const assistant = useAssistantStore()
+const connections = useConnectionsStore()
 const progress = useProgressStore()
 /** Shown when changes are still waiting to be sent: logging out would lose them. */
 const confirmingSignOut = ref(false)
@@ -61,6 +62,7 @@ async function leaveNothing(userId: string | undefined) {
   products.reset()
   meals.reset()
   assistant.reset()
+  connections.reset()
   progress.reset()
   useRestTimer().stop()
   useKitchenTimers().stopAll()
@@ -141,6 +143,8 @@ const version = useRuntimeConfig().public.version
       <RemindersCard />
 
       <TrackersCard />
+
+      <ConnectionsCard />
 
       <InvitesCard />
 
