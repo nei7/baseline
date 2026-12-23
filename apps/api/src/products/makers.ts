@@ -1,13 +1,15 @@
 /**
  * The makers whose pages say what their products are made of, by the decision of the owner of this app. The
  * shops often do not say it: on 2026-12-22 no list was known of 901 of the 2139 things on the page "Produkty".
- * Each site was looked at on that day. Those that refuse programs, by their robots.txt or their answers, or ask
- * for a login or a key, are left out, and of the others only pages their robots.txt lets programs read are asked
- * for: the addresses that fit here are all there is, wherever a page links to. A maker is added here and nowhere else.
+ * Each site was looked at on that day. Those that refuse programs by their answers, or ask for a login or a key, are
+ * left out. What a robots.txt says does not decide since 2026-12-23, by the decision of the owner, as the data are for
+ * their own use only; the makers left out for that alone before were not looked at again, but for the two named below.
+ * The addresses that fit here are all there is, wherever a page links to, and no site is asked faster than its
+ * robots.txt asks for. A maker is added here and nowhere else.
  *
  * Left out as well: www.hochland.pl calls each of its cheeses by its kind only, www.przysnacki.pl by its flavour, and
- * www.merci.pl has the chocolates of one box one by one. e-herbapol.com.pl and oyakata.com.pl let programs in but
- * ask those of some makers of AI by name to stay out: the owner is to say about those two.
+ * www.merci.pl has the chocolates of one box one by one. oyakata.com.pl has no lists, and its values are those of the
+ * dish with the water in it. e-herbapol.com.pl was added on 2026-12-23.
  */
 import type { Hint } from './maker-pages'
 
@@ -55,6 +57,8 @@ const MAKERS: readonly Maker[] = [
   { name: 'Wawel', host: 'www.slodkiwawel.pl', brands: ['wawel'], lists: ['https://www.slodkiwawel.pl/pl_store_catalog_products_1_sitemap.xml'], page: /^\/produkt\/[^/]+,\d+$/ },
   { name: 'Toffifee', host: 'www.toffifee.pl', brands: ['toffifee'], lists: ['https://www.toffifee.pl/pl/start'], page: /^\/pl\/o-toffifee$/, hint: { name: /<title>O (Toffifee)/ } },
   { name: 'Żywiec Zdrój', host: 'www.zywiec-zdroj.pl', brands: ['zywiec zdroj'], lists: ['https://www.zywiec-zdroj.pl/produkty'], page: /^\/produkty\/zywiec-zdroj-[a-z-]+$/ },
+  // The values of its teas are those of the infusion, though most pages say "w 100 ml" only. A box of several teas has a list for each of them.
+  { name: 'Herbapol', host: 'e-herbapol.com.pl', brands: ['herbapol', 'big active', 'herbaciany ogrod', 'zielnik polski', 'ziola mnicha', 'owocowa spizarnia'], lists: ['https://e-herbapol.com.pl/product-sitemap.xml'], page: /^\/produkt\/(?:cukierki|herbaty|koncentraty-napojow|napoje|napoje-herbaciane|produkty-dzemowe|syropy-suplementy)\/(?:(?!oferta-specjalna|pompka)[a-z0-9_-]+\/)+$/, hint: { values: /class="row product type-product[^"]* product_cat-herbaty(?![\w-])()/ } },
   // ---- the rest
   { name: 'BezMięsny', host: 'bezmiesnymiesny.pl', brands: ['bezmiesn[yae]'], lists: ['https://bezmiesnymiesny.pl/console/integration/execute/name/GoogleSitemap/list/products/locale/pl_PL/page/1'], page: /^\/(?:pl\/p\/[^/]+\/\d+|bezmiesn[^/]+|boczek-roslinny)$/ },
   { name: 'Lisner', host: 'www.lisner.pl', brands: ['lisner', 'voila'], lists: ['https://www.lisner.pl/produkty'], page: /^\/produkty\/(?:ryby|salatki|pasty|dania-gotowe|smak-sezonu)\/[^/]+$/, hint: { name: /<h1 class="blue">([\s\S]*?<\/h2>)/, ingredients: /class="item-content active">([\s\S]*?)<\/div>/ } },
