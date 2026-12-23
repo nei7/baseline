@@ -223,7 +223,7 @@ describe('next to the products of the shops', () => {
     begin()
     lidl(BUTTER)
     const asked = await pictures()
-    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 6, pictures: 5, missed: ['Biedronka', 'Dino'] })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 6, pictures: 5, missed: ['Biedronka', 'Dino', 'Glovo'] })
     expect(keys()).toEqual([...ALL, 'lidl-11000001'].toSorted())
     expect(asked.toSorted()).toEqual([CHICKEN, PICKLES, NEWER_KEFIR, SKYR, BABY_FOOD].map((code) => pictureAddress(code, 'front_pl.5', 400)).toSorted())
     expect(shopProducts().byKey.get(`lidl-${SKYR}`)).toMatchObject({ listedBy: 'brand', photographedOn: '2025-03-10', readOn: TODAY, priceGr: null, picture: pictureAddress(SKYR, 'front_pl.5', 400) })
