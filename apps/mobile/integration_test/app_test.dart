@@ -436,6 +436,22 @@ void main() {
     await tester.scrollUntilVisible(row, 400, scrollable: find.byType(Scrollable).hitTestable().first);
     await _tap(tester, row);
     await _untilNotice(tester, '${t('now.open', {'n': 2})}\n${t('now.next', {'time': hour, 'name': 'Telefon do Ani'})}');
+
+    // Nothing is on yet, and the bread has no hour, so it never will be: the list has a button for each of them.
+    final listed = (await _notice('now'))!;
+    final bread = t('now.tick', {'name': 'Kupić chleb'});
+    expect(listed['buttons'], [
+      t('now.tick', {'name': 'Telefon do Ani'}),
+      bread,
+    ]);
+    expect(await alarms.press(listed['id']! as int, label: bread), isTrue);
+    final today = ala.today(DateTime.now());
+    await _untilTrue(
+      tester,
+      () async => (await ala.api.listPlanner(from: today, to: today)).items.any((item) => item.title == 'Kupić chleb' && item.doneDate == today),
+      'the task without an hour is done on the server',
+    );
+
     await _untilNotice(tester, startsWith(t('now.current', {'name': 'Telefon do Ani'})), within: const Duration(seconds: 130));
 
     await _tap(tester, row);
