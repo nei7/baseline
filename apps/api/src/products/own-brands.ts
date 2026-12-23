@@ -28,7 +28,8 @@ const BRANDS: Record<ShopSite, readonly string[]> = {
     'Ocean Sea', 'Piekarnia Lidla', 'Pikok', 'Pikok Pure', 'Pilos', 'Pilos Pure', 'Piratki', 'Primadonna', 'Regionalne Polskie Szlaki', 'Regionalne Szlaki', 'Ryneczek Lidla', 'Rzeźnik', 'Saguaro', 'Select & Go', 'Snack Day', 'Sol & Mar', 'Solevita', 'Sondey',
     'Sweet Corner', 'Targ Rybny Lidla', 'Tastino', 'Tiradell', 'Trattoria Alfredo', 'Vemondo', "Vita D'or", 'Vitasia', 'Złota Nioska'
   ],
-  Dino: ['Agro-Rydzyna', 'Bakaliowy Snack', 'Big Snack', 'Cukiernia Smaku', 'Deliss', 'Fire Up', 'Govita', 'Krasula', 'Kuchnia Smaku', 'Mroźny Ogród', 'ProUp', 'Suszone z Natury', 'Warzyw Moc', 'Wędzarnia Smaku']
+  // The site of Dino itself calls them its own, but for Agro-Rydzyna, which makes its meat.
+  Dino: ['Agro-Rydzyna', 'Bakaliowy Snack', 'Bakaliowy Targ', 'Big Snack', 'Bistro Smaku', 'Cukiernia Smaku', 'Deliss', 'Fabrico Gusto', 'Fire Up', 'Govita', 'Ice & Fun', 'Krasula', 'Kuchnia Smaku', 'Mroźny Ogród', 'ProUp', 'Rio de Brass', 'Suszone z Natury', 'Warzyw Moc', 'Wędzarnia Smaku']
 }
 
 const wordsOf = (text: string): string[] => normaliseText(text.replace(/&(?:amp|quot);/g, ' ')).replace(/['’`´]/g, '').match(/[\p{L}\p{N}]+/gu) ?? []
@@ -80,7 +81,7 @@ export const chainNamed = (text: string): ShopSite | null => CHAIN_NAMED.find(([
 
 /**
  * Whose number a barcode begins with. Of the 1035 with those of Lidl 818 say a brand of Lidl and of the 61
- * with those of Dino 44 one of Dino. The rest say the chain, one of its brands written wrong, or a smaller one; two say
+ * with those of Dino 46 one of Dino. The rest say the chain, one of its brands written wrong, or a smaller one; two say
  * another chain by a slip. Biedronka has no such numbers: its things carry those of whoever makes them. The short ones that
  * begin with 20 say nothing, as every chain may use them.
  */
