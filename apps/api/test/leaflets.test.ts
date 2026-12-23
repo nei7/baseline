@@ -283,10 +283,18 @@ describe('the sites of the chains', () => {
       expect(place('Orzech laskowy w łupinie', ['Warzywa i owoce', 'Owoce suszone'])).toEqual(['nuts_seeds', 'dry'])
       expect(place('Panier do ryb 300g', ['Artykuły spożywcze', 'Panierki'])).toEqual(['grains', 'dry'])
       expect(place('Pychotka 100g', ['Artykuły spożywcze', 'Nowości'])).toEqual(['sweets', 'sweets'])
+      // Shrimps are no fruit, though their shelf is called "fruits of the sea".
+      expect(place('Krewetki 700g', ['Lody i mrożonki', 'Owoce morza'])).toEqual(['fish', 'frozen'])
+      expect(place('Mieszanka 450g', ['Lody i mrożonki', 'Owoce mrożone'])).toEqual(['fruits', 'frozen'])
     })
 
     it('is weighed when its name says so, not when it has a size in kilograms', () => {
       expect(['Ryż biały 1,1 kg', 'Pomelo kg', 'Ser gouda luz 1kg'].map((name) => dinoSize(page(name)).loose)).toEqual([false, true, true])
+    })
+
+    it('has as many pieces as its name says, unless that is how many go to a pound', () => {
+      expect(dinoSize(page('Krewetki bez ogona 40-60szt 778/700g'))).toMatchObject({ amount: 700, unit: 'g' })
+      expect(dinoSize(page('Bułki mleczne 6szt'))).toMatchObject({ amount: 6, unit: 'piece' })
     })
   })
 

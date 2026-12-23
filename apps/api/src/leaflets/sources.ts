@@ -349,7 +349,7 @@ export function dinoProductOn(html: string): DinoProduct | null {
 const DINO_SHELVES: [RegExp, FoodCategory | null, Aisle?][] = [
   [/dzieci/, null],
   [/^lody i mrożonki > lody/, 'sweets', 'frozen'],
-  [/^lody i mrożonki > .*ryb/, 'fish', 'frozen'],
+  [/^lody i mrożonki > .*(ryb|owoce morza)/, 'fish', 'frozen'],
   [/^lody i mrożonki > .*warzyw/, 'vegetables', 'frozen'],
   [/^lody i mrożonki > .*owoc/, 'fruits', 'frozen'],
   [/^lody i mrożonki|> mrożone/, 'meals', 'frozen'],
@@ -450,7 +450,8 @@ export function dinoPlace(product: DinoProduct): { category: FoodCategory | null
 /** Its name without what is meant for the shop: codes of a season, "mix", "kg" of what is weighed. And how much the price is for. */
 export function dinoSize({ details: { name }, price }: DinoProduct): { title: string, amount: number | null, unit: OfferUnit | null, loose: boolean } {
   const title = name.replace(/(?<!\d)\s+(mix|(ZI|B[Nn]|WL|LA|JE)\d{2}|(zł\/)?kg|luz|szt)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
-  const size = packed(title)
+  // "40-60szt 778/700g": from how many to how many go to a pound, and not how many there are.
+  const size = packed(title.replace(/\d+\s*[-–\/]\s*\d+\s*szt\.?/gi, ''))
   // Without a size in its name it is weighed, and the price is that of a kilogram.
   if (size.amount === null && /^(kg|kilogram)/i.test(price?.unit ?? '')) return { title, amount: 1000, unit: 'g', loose: true }
   return { title, ...size, loose: /(?<!\d)\s(kg|luz)(\s|$)/.test(name) }
