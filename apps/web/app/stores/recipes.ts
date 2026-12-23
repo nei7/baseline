@@ -1,4 +1,4 @@
-import type { MealSlot, ReadyRecipe, Recipe, RecipeInput } from '@baseline/shared'
+import type { DishScore, DishToScore, MealSlot, ReadyRecipe, Recipe, RecipeInput } from '@baseline/shared'
 import { deleteCached, localDb, readCached, writeCached } from '~/offline/db'
 
 const OWN_KEY = 'recipes:own'
@@ -18,7 +18,7 @@ export const useRecipesStore = defineStore('recipes', () => {
   const ready = ref<ReadyRecipe[] | null>(null)
   const errorKey = ref<string | null>(null)
   /** How the ready-made ones were narrowed down, kept for coming back from one of them. */
-  const filters = reactive({ query: '', meal: null as MealSlot | null, quick: false, meatless: false, onOffer: false })
+  const filters = reactive({ query: '', meal: null as MealSlot | null, quick: false, meatless: false, onOffer: false, rated: false })
 
   /** Recipes being written and not saved yet, by the page they are written on. Only while the app is open: they are not health data to keep, nor worth finding a month later. */
   const drafts = new Map<string, RecipeDraft>()
@@ -78,6 +78,9 @@ export const useRecipesStore = defineStore('recipes', () => {
     return saved
   }
 
+  /** How a dish of these would score, before it is saved. Only the server can tell; nothing is kept. */
+  const score = async (ingredients: DishToScore['ingredients']): Promise<DishScore | null> => (await unwrap(api.POST('/api/v1/recipes/score', { body: { ingredients } }))).score
+
   /** The dish is a food of the person's own, and is removed as one. */
   async function remove(id: string) {
     await unwrap(api.DELETE('/api/v1/foods/{id}', { params: { path: { id } } }))
@@ -91,8 +94,8 @@ export const useRecipesStore = defineStore('recipes', () => {
     ready.value = null
     errorKey.value = null
     drafts.clear()
-    Object.assign(filters, { query: '', meal: null, quick: false, meatless: false, onOffer: false })
+    Object.assign(filters, { query: '', meal: null, quick: false, meatless: false, onOffer: false, rated: false })
   }
 
-  return { own, ready, errorKey, filters, drafts, load, open, save, remove, reset }
+  return { own, ready, errorKey, filters, drafts, load, open, save, score, remove, reset }
 })

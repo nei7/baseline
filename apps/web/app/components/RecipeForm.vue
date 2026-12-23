@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Food, type FoodInput, MEASURE_UNITS, type Measure, type Recipe, type RecipeInput, dishPer100, portionOf } from '@baseline/shared'
+import { type DishScore, type Food, type FoodInput, MEASURE_UNITS, type Measure, type Recipe, type RecipeInput, dishPer100, portionOf } from '@baseline/shared'
 
 /**
  * A recipe: what goes in, what to do with it, how many portions it makes, what the finished dish
@@ -155,6 +155,25 @@ const portion = computed(() => {
   if (!state.servings || weight <= 0 || state.rows.length === 0 || state.rows.some(row => !row.food || !row.grams)) return null
   return portionOf(dishPer100(state.rows.map(row => ({ per100: row.food!, grams: row.grams! })), weight), weight / state.servings)
 })
+
+// ---- how the dish scores ----------------------------------------------------------------------
+
+/** What goes in, as the server is asked about it; null while an amount is missing. */
+const lines = computed(() => (state.rows.length === 0 || state.rows.some(row => !row.grams || row.grams <= 0) ? null : state.rows.map(row => ({ foodId: row.foodId, grams: row.grams! }))))
+/** undefined while the server has not been asked, and where it cannot be reached: then there is nothing to show. */
+const score = ref<DishScore | null | undefined>(props.recipe && !kept ? props.recipe.score : undefined)
+let scored = 0
+const rate = useDebounceFn(async () => {
+  const mine = ++scored
+  const asking = lines.value
+  if (!asking) {
+    score.value = undefined
+    return
+  }
+  const answer = await recipes.score(asking).catch(() => undefined)
+  if (mine === scored) score.value = answer
+}, 600)
+watch(() => JSON.stringify(lines.value), () => void rate(), { immediate: kept !== undefined })
 
 function submit() {
   // Saved now, it would be saved without the photograph that is on its way.
@@ -386,6 +405,9 @@ function submit() {
     >
       {{ t('recipes.portion') }} {{ t('nutrition.add.portion', { kcal: formatDecimal(portion.kcal, 0), protein: formatDecimal(portion.proteinG, 1), fat: formatDecimal(portion.fatG, 1), carbs: formatDecimal(portion.carbsG, 1) }) }}
     </p>
+    <UCard v-if="score !== undefined">
+      <DishScore :score="score" />
+    </UCard>
     <UAlert
       v-if="problem"
       color="warning"

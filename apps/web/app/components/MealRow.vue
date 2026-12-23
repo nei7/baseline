@@ -27,6 +27,11 @@ const line = computed(() => {
       <span class="min-w-0">
         <span class="block font-medium text-highlighted">{{ recipe.name }}</span>
         <span class="block text-sm text-muted tabular-nums">{{ line }}</span>
+        <ScoreLine
+          v-if="recipe.score"
+          :score="recipe.score"
+          class="mt-0.5"
+        />
       </span>
       <UIcon
         name="i-lucide-chevron-right"

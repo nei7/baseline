@@ -745,7 +745,8 @@ test('recipes say what is on offer, and can be narrowed down to those', async ({
   await expect(rows.first()).toBeVisible()
   const all = await rows.count()
   await page.getByRole('button', { name: 'Z promocji' }).click()
-  await expect(rows.first()).toContainText(/w promocji$/)
+  // Under it stands the score of the dish.
+  await expect(rows.first()).toContainText(/\d+ składnik\S* w promocji/)
   expect(await rows.count()).toBeLessThan(all)
   expect(await rows.filter({ hasNotText: 'w promocji' }).count()).toBe(0)
   await page.screenshot({ path: 'test-results/screens/recipes-offers.png' })

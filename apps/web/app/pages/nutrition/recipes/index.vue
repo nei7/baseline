@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MEAL_SLOTS, type Recipe, TAP_WATER, kitchenName, normaliseText } from '@baseline/shared'
+import { BAND_FROM, type DishScore, MEAL_SLOTS, type Recipe, TAP_WATER, kitchenName, normaliseText } from '@baseline/shared'
 
 /** Recipes: the person's own, and the ready-made ones to choose from by meal, time and what is in the fridge. */
 const { t } = useI18n()
@@ -56,9 +56,10 @@ const perPortion = (recipe: Recipe) => {
   return t('recipes.line', { kcal: formatDecimal(recipe.food.kcal * share, 0), protein: formatDecimal(recipe.food.proteinG * share, 0), grams: formatDecimal(recipe.food.servingG, 0) })
 }
 
-function rowOf({ id, name, pictureId = null }: { id: string, name: string, pictureId?: string | null }, ingredients: string[], line: string) {
+/** A copy kept on the device before dishes had a score has none. */
+function rowOf({ id, name, pictureId = null, score = null }: { id: string, name: string, pictureId?: string | null, score?: DishScore | null }, ingredients: string[], line: string) {
   const count = onOffer(ingredients)
-  return { id, name, pictureId, offers: count, line: [line, ...offerText(count)].join(' · ') }
+  return { id, name, pictureId, score, offers: count, line: [line, ...offerText(count)].join(' · ') }
 }
 
 /** Both lists as the same rows. */
@@ -66,7 +67,7 @@ const rows = computed(() =>
   (tab.value === 'own'
     ? own.value.map(recipe => rowOf(recipe, recipe.ingredients.map(ingredient => ingredient.name), perPortion(recipe)))
     : ready.value.map(recipe => rowOf(recipe, recipe.ingredients, t('recipes.readyLine', { time: timeText(recipe.minutes), kcal: formatDecimal(recipe.kcal, 0), protein: formatDecimal(recipe.proteinG, 0) }))))
-    .filter(row => !filters.onOffer || row.offers > 0)
+    .filter(row => (!filters.onOffer || row.offers > 0) && (!filters.rated || (row.score !== null && row.score.value >= BAND_FROM.often)))
     // With the filter on, those with the most on offer come first; without it the order stays.
     .sort((a, b) => (filters.onOffer ? b.offers - a.offers : 0))
 )
@@ -80,6 +81,7 @@ const chips = computed(() => [
         { key: 'meatless', label: t('recipes.filter.meatless'), on: filters.meatless, toggle: () => (filters.meatless = !filters.meatless) }
       ]
     : []),
+  { key: 'rated', label: t('foodScore.filter', { n: BAND_FROM.often }), on: filters.rated, toggle: () => (filters.rated = !filters.rated) },
   // Without any offers it would only empty the list.
   ...(offers.current.length > 0 || filters.onOffer ? [{ key: 'onOffer', label: t('recipes.filter.onOffer'), on: filters.onOffer, toggle: () => (filters.onOffer = !filters.onOffer) }] : [])
 ])
@@ -172,6 +174,11 @@ const chips = computed(() => [
             <span class="min-w-0 flex-1">
               <span class="block truncate font-medium text-highlighted">{{ row.name }}</span>
               <span class="block text-sm text-muted tabular-nums">{{ row.line }}</span>
+              <ScoreLine
+                v-if="row.score"
+                :score="row.score"
+                class="mt-0.5"
+              />
             </span>
             <PhotoFrame
               v-if="row.pictureId"

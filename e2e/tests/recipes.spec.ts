@@ -181,3 +181,50 @@ test('products of the shops are eaten, also without a signal', async ({ page, co
   for (const { id, name } of entries) if (name.startsWith('Makaron')) await page.request.delete(`/api/v1/diary/${id}`)
   await page.request.delete(`/api/v1/offers/${offerId}`)
 })
+
+test('a dish says how good it is for health: in the list, on its page and while it is written', async ({ page }) => {
+  await logIn(page)
+  await page.goto('/nutrition/recipes?tab=ready')
+  const soup = page.getByRole('link', { name: /^Zupa z czerwonej soczewicy.*Ocena dla zdrowia: \d+ na 100 · na co dzień/ })
+  const pancakes = page.getByRole('link', { name: /^Naleśniki z dżemem.*Ocena dla zdrowia: \d+ na 100 · z umiarem/ })
+  await expect(soup).toBeVisible()
+  await expect(pancakes).toBeVisible()
+  await page.getByRole('button', { name: 'Ocena od 70' }).click()
+  await expect(pancakes).toHaveCount(0)
+  await expect(soup).toBeVisible()
+  await fitsTheScreen(page)
+  await page.screenshot({ path: 'test-results/screens/recipes-scored.png' })
+
+  // Why, by what is in it and by its ingredients.
+  await soup.click()
+  const score = page.getByRole('region', { name: 'Ocena dla zdrowia' })
+  await expect(score.getByText(/^Podnosi ocenę: .*mało przetworzone/)).toBeVisible()
+  await expect(score.getByText(/^Składniki, które ją obniżają: Sól kuchenna jodowana/)).toBeVisible()
+  await score.getByText('Jak liczymy ocenę').click()
+  await expect(score.getByText('Ocena mówi o jednym daniu, a nie o całym jedzeniu ani o Tobie.')).toBeVisible()
+  await fitsTheScreen(page)
+  await page.screenshot({ path: 'test-results/screens/recipe-score.png', fullPage: true })
+
+  // While it is written the score follows the ingredients, and nothing is saved.
+  await page.goto('/nutrition/recipes/new')
+  await expect(score).toHaveCount(0)
+  const add = async (query: string, name: string) => {
+    await page.getByLabel('Dodaj składnik').fill(query)
+    await page.getByRole('region', { name: 'Składniki' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  }
+  const value = async () => Number(/(\d+) na 100/.exec(await score.innerText())?.[1])
+  await add('ryż biały gotowany', 'Ryż biały, gotowany')
+  await expect(score.getByText(/\d+ na 100/)).toBeVisible()
+  const rice = await value()
+  await add('brokuły surowe', 'Brokuły, surowe')
+  await expect(score.getByText('Składniki, które ją podnoszą: Brokuły')).toBeVisible()
+  expect(await value()).toBeGreaterThan(rice)
+  await fitsTheScreen(page)
+  await page.screenshot({ path: 'test-results/screens/recipe-form-score.png', fullPage: true })
+
+  // Where the server cannot be reached there is no score to show, and the form goes on.
+  await page.context().setOffline(true)
+  await page.getByLabel('Ile gramów: Brokuły, surowe').fill('250')
+  await expect(score).toHaveCount(0)
+  await page.context().setOffline(false)
+})

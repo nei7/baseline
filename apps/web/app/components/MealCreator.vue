@@ -269,6 +269,11 @@ function buy(recipe: RecipeIdea) {
                 :recipe="idea.recipe"
                 :folded="!unfolded.includes(idea.id)"
               >
+                <ScoreLine
+                  v-if="idea.recipe.score"
+                  :score="idea.recipe.score"
+                  class="mt-1"
+                />
                 <MealUses
                   :uses="usesOf(idea.recipe)"
                   :needs="needsOf(idea.recipe)"

@@ -106,6 +106,11 @@ const logging = ref(false)
         </div>
       </header>
 
+      <!-- A copy kept on the device before dishes had a score has none to show. -->
+      <UCard v-if="recipe.score !== undefined">
+        <DishScore :score="recipe.score" />
+      </UCard>
+
       <UCard
         as="section"
         :aria-label="t('recipes.ingredients')"

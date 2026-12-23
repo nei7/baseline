@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { BARRETT_2024, FOOD_SCORE_EVIDENCE, MONTEIRO_2019 } from '@baseline/shared'
 import type { ShelfCard } from '~/utils/products'
 
 /**
@@ -11,15 +10,6 @@ const props = defineProps<{ card: ShelfCard }>()
 const { t } = useI18n()
 const { perText } = useProductText()
 const { amountText } = useOfferText()
-
-const reasons = computed(() =>
-  (['raises', 'lowers'] as const)
-    .map(sign => ({ sign, words: (props.card.score?.[sign] ?? []).map(reason => t(`foodScore.reasons.${reason}`)).join(', ') }))
-    .filter(({ words }) => words !== '')
-)
-
-/** The names come in small letters: an E number has a large one. */
-const industrial = computed(() => (props.card.score?.industrial ?? []).join(', ').replace(/\be(?= ?\d{3})/g, 'E'))
 
 const ROWS = ['kcal', 'fatG', 'satFatG', 'carbsG', 'sugarsG', 'fiberG', 'proteinG', 'saltG'] as const
 type Row = (typeof ROWS)[number]
@@ -47,8 +37,6 @@ const rows = computed(() => {
   })
 })
 
-const sources = [BARRETT_2024, MONTEIRO_2019]
-
 /** Of which product it is and where it is from. The name is said where the card has another one. */
 const said = (name: string | null | undefined, from: string | null) => [name ? t('productInside.of', { name }) : null, from].filter(Boolean).join(' ')
 const otherName = computed(() => otherNameOf(props.card))
@@ -73,22 +61,10 @@ const listSource = computed(() => {
           :score="card.score"
           class="mt-2"
         />
-        <div
-          v-if="reasons.length > 0 || card.score.industrial.length > 0"
-          class="mt-2 grid gap-1 text-sm"
-        >
-          <p
-            v-for="{ sign, words } in reasons"
-            :key="sign"
-          >
-            <span class="text-muted">{{ t(`foodScore.${sign}`) }}</span>
-            {{ words }}
-          </p>
-          <p v-if="card.score.industrial.length > 0">
-            <span class="text-muted">{{ t('foodScore.industrial') }}</span>
-            {{ industrial }}
-          </p>
-        </div>
+        <ScoreReasons
+          :score="card.score"
+          class="mt-2"
+        />
         <p
           v-if="card.score.basis !== 'counted'"
           class="mt-2 text-sm text-muted"
@@ -102,34 +78,7 @@ const listSource = computed(() => {
       >
         {{ t('foodScore.noneWhy') }}
       </p>
-      <details class="mt-2 text-sm text-muted">
-        <summary class="cursor-pointer">
-          {{ t('foodScore.how') }}
-        </summary>
-        <div class="mt-2 grid gap-2">
-          <p>{{ t('foodScore.howBody') }}</p>
-          <p>{{ t('foodScore.howBands') }}</p>
-          <p>{{ t('foodScore.howOurs') }}</p>
-          <p>
-            <EvidenceBadge :grade="FOOD_SCORE_EVIDENCE" />
-            {{ t('foodScore.howSure') }}
-          </p>
-          <p>{{ t('foodScore.howWhole') }}</p>
-          <ul class="grid gap-1">
-            <li
-              v-for="source in sources"
-              :key="source.url"
-            >
-              <a
-                :href="source.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="underline decoration-1 underline-offset-2"
-              >{{ source.citation }}</a>
-            </li>
-          </ul>
-        </div>
-      </details>
+      <ScoreHow class="mt-2" />
     </section>
 
     <section :aria-label="t('productInside.values')">

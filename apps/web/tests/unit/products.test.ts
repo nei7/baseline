@@ -536,10 +536,12 @@ describe('what stands around a product on its page', () => {
 
   it('shows a recipe of the person and one of the app in the same way, by the portion', () => {
     const own = { id: 'own', name: 'Zupa', minutes: null, ingredients: [{ name: 'Marchew, surowa' }], food: { ...values(50, 2), servingG: 400 } } as unknown as Recipe
-    const ready: ReadyRecipe = { id: 'ready', name: 'Hummus', minutes: 10, servings: 4, meals: ['snack'], meatless: true, ingredients: ['Ciecierzyca z puszki, odsączona'], portionG: 100, kcal: 220, proteinG: 8, fatG: 12, carbsG: 18 }
+    const score = { value: 90, raises: ['legumes' as const], lowers: [], industrial: [], basis: 'counted' as const, raisedBy: ['Ciecierzyca z puszki, odsączona'], loweredBy: [], leftOut: [] }
+    const ready: ReadyRecipe = { id: 'ready', name: 'Hummus', minutes: 10, servings: 4, meals: ['snack'], meatless: true, ingredients: ['Ciecierzyca z puszki, odsączona'], portionG: 100, kcal: 220, proteinG: 8, fatG: 12, carbsG: 18, score }
+    // The copy of a recipe kept on the device before dishes had a score has none: that is no score, not an error.
     expect(recipeRows([own], [ready])).toEqual([
-      { id: 'own', name: 'Zupa', minutes: null, own: true, ingredients: ['Marchew, surowa'], kcal: 200, proteinG: 8 },
-      { id: 'ready', name: 'Hummus', minutes: 10, own: false, ingredients: ['Ciecierzyca z puszki, odsączona'], kcal: 220, proteinG: 8 }
+      { id: 'own', name: 'Zupa', minutes: null, own: true, ingredients: ['Marchew, surowa'], kcal: 200, proteinG: 8, score: null },
+      { id: 'ready', name: 'Hummus', minutes: 10, own: false, ingredients: ['Ciecierzyca z puszki, odsączona'], kcal: 220, proteinG: 8, score }
     ])
     expect(recipeRows(null, null)).toEqual([])
   })
