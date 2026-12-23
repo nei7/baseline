@@ -270,12 +270,16 @@ class LinkRow extends StatelessWidget {
   );
 }
 
-/// One number with a word above it.
+/// One number with a word above it, and below it the word for where it lies on its scale, when it has one.
 class Figure extends StatelessWidget {
-  const Figure(this.label, this.value, {super.key, this.unit});
+  const Figure(this.label, this.value, {super.key, this.unit, this.note, this.noteColor});
   final String label;
   final String value;
   final String? unit;
+
+  /// A word under the number, with a dot in the colour that stands for the same.
+  final String? note;
+  final Color? noteColor;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -290,6 +294,17 @@ class Figure extends StatelessWidget {
           ),
           textAlign: TextAlign.center,
         ),
+        if (note != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              if (noteColor != null) Dot(noteColor!, size: 8),
+              Flexible(
+                child: Text(note!, style: context.small, textAlign: TextAlign.center),
+              ),
+            ],
+          ),
       ],
     ),
   );

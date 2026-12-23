@@ -41,6 +41,11 @@ class DayChart extends StatefulWidget {
     this.spansLabel = '',
     this.moments = const [],
     this.momentsLabel = '',
+    this.scale,
+    this.colorOf,
+    this.valueText,
+    this.keys = const [],
+    this.least = 0,
     this.height = 200,
   });
 
@@ -86,6 +91,21 @@ class DayChart extends StatefulWidget {
   /// Single moments to point out, in minutes.
   final List<double> moments;
   final String momentsLabel;
+
+  /// The axis of values, when it is a scale that is always the same and not one found from the values.
+  final Axis? scale;
+
+  /// The colour of a bar by its value, where bars are told apart by more than their height.
+  final Color Function(num value)? colorOf;
+
+  /// How a value is written where it is pointed at. Left out, it is the number and [unit].
+  final String Function(num value)? valueText;
+
+  /// What the colours of [colorOf] stand for.
+  final List<({String label, Color color})> keys;
+
+  /// A bar is never lower than this, so that a value of nothing is told from a piece without a value.
+  final double least;
   final double height;
 
   @override
@@ -113,11 +133,11 @@ class _DayChartState extends State<DayChart> {
       if (band != null) ...[band.low, band.high],
       if (mark == DayMark.bars) 0.0,
     ];
-    final found = chart.niceAxis(inAxis.reduce(min), inAxis.reduce(max));
+    final found = widget.scale ?? chart.niceAxis(inAxis.reduce(min), inAxis.reduce(max));
     // Whole numbers only, unless the values have fractions themselves: half a step is not a thing.
     final axis = chart.Axis(found.low, found.high, [
       for (final tick in found.ticks)
-        if (widget.digits > 0 || tick == tick.roundToDouble()) tick,
+        if (widget.scale != null || widget.digits > 0 || tick == tick.roundToDouble()) tick,
     ]);
 
     return LayoutBuilder(
@@ -169,7 +189,7 @@ class _DayChartState extends State<DayChart> {
                     left: (middleOf(pointed) - 110).clamp(0, max(0, width - 220)),
                     width: min(220, width),
                     top: 0,
-                    child: IgnorePointer(child: Center(child: _Readout(_timeOf(pointed), '${formatDecimal(values[pointed], widget.digits)} ${widget.unit}'))),
+                    child: IgnorePointer(child: Center(child: _Readout(_timeOf(pointed), _valueOf(values[pointed]!)))),
                   ),
               ],
             ),
@@ -181,6 +201,7 @@ class _DayChartState extends State<DayChart> {
                     spacing: 16,
                     runSpacing: 4,
                     children: [
+                      for (final key in widget.keys) _Key(key.label, color: key.color),
                       if (band != null) _Key(widget.bandLabel, color: widget.color.withValues(alpha: 0.3)),
                       if (widget.spans.isNotEmpty) _Key(widget.spansLabel, color: context.colors.accented),
                       if (widget.moments.isNotEmpty) _Key(widget.momentsLabel, color: context.colors.muted, width: 2),
@@ -202,6 +223,8 @@ class _DayChartState extends State<DayChart> {
       },
     );
   }
+
+  String _valueOf(num value) => widget.valueText?.call(value) ?? '${formatDecimal(value, widget.digits)} ${widget.unit}';
 
   /// A piece of a few seconds is a moment, and a day has a name.
   String _timeOf(int index) =>
@@ -375,14 +398,18 @@ class _Painter extends CustomPainter {
     }
 
     if (mark == DayMark.bars) {
-      // Two pixels of the surface between neighbours.
-      final wide = min(_maxBar, max(2, x(every) - x(0) - 2).toDouble());
+      // Two pixels of the surface between neighbours, where there is room for that: the pieces of a
+      // whole day are too many, and stand side by side.
+      final room = x(every) - x(0);
+      final wide = room >= 4 ? min(_maxBar, room - 2) : max(1.0, room);
       for (final (index, value) in values.indexed) {
-        if (value == null || value == 0) continue;
-        final corner = Radius.circular(min(3, bottom - y(value.toDouble())));
+        if (value == null || (value == 0 && chart.least == 0)) continue;
+        final top = min(y(value.toDouble()), bottom - chart.least);
+        final corner = Radius.circular(max(0, min(3, min(wide / 2, bottom - top))));
+        final shown = chart.colorOf?.call(value) ?? color;
         canvas.drawRRect(
-          RRect.fromLTRBAndCorners(middleOf(index) - wide / 2, y(value.toDouble()), middleOf(index) + wide / 2, bottom, topLeft: corner, topRight: corner),
-          Paint()..color = pointed == null || pointed == index ? color : color.withValues(alpha: 0.55),
+          RRect.fromLTRBAndCorners(middleOf(index) - wide / 2, top, middleOf(index) + wide / 2, bottom, topLeft: corner, topRight: corner),
+          Paint()..color = pointed == null || pointed == index ? shown : shown.withValues(alpha: 0.55),
         );
       }
       return;

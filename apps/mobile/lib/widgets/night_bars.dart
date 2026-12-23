@@ -40,6 +40,7 @@ class NightBars extends StatefulWidget {
     this.bands = const [],
     this.bandsLabel = '',
     this.bandColor,
+    this.keys = const [],
     this.height = 200,
   });
   final List<NightBar> bars;
@@ -62,6 +63,9 @@ class NightBars extends StatefulWidget {
   final List<({double low, double high})> bands;
   final String bandsLabel;
   final Color? bandColor;
+
+  /// What the colours of the bars stand for, where a colour is a step of a scale and not a column.
+  final List<({String label, Color color})> keys;
   final double height;
 
   @override
@@ -198,6 +202,7 @@ class _NightBarsState extends State<NightBars> {
               keys: [
                 if (keys.length > 1)
                   for (final key in keys) ChartKey(key.label, color: key.color!),
+                for (final key in widget.keys) ChartKey(key.label, color: key.color),
                 if (bands.isNotEmpty) ChartKey(widget.bandsLabel, color: bandColor.withValues(alpha: 0.3)),
               ],
               table: _table,
