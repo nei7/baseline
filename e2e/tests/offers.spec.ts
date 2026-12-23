@@ -839,6 +839,9 @@ test('what is picked becomes a meal: recipes that are there, and new ones when a
 })
 
 test('the server loads leaflets by itself once it is told to', async ({ page }) => {
+  // The longest story here: a round of leaflets, three widths of the screen and the filters. It takes
+  // some 25 seconds on a free machine, and ran out of the usual 30 at its last line on a busy one.
+  test.slow()
   await logIn(page)
   await page.goto('/nutrition/products')
   await page.getByRole('link', { name: 'Wczytuj same' }).click()
