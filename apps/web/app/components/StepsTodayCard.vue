@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The steps of today on the first screen, when something counts them. There is no goal, and nothing is said about how many there are. */
+/** The steps of today on the first screen, when something counts them. Nothing is said about how many there are: an aim the person set for them stands in AimsTodayCard. */
 const props = defineProps<{ date: string }>()
 
 const { t } = useI18n()

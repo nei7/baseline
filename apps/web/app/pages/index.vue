@@ -166,6 +166,8 @@ watch(
         @save="store.saveCheckin"
       />
 
+      <ScoresTodayCard :date="day.date" />
+
       <UCard>
         <div class="flex items-center justify-between gap-3">
           <h2 class="font-medium text-highlighted">
@@ -244,6 +246,8 @@ watch(
           </div>
         </div>
       </UCard>
+
+      <AimsTodayCard />
 
       <NightTodayCard :date="day.date" />
 
