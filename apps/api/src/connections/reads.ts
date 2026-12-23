@@ -127,7 +127,7 @@ const whole = (range: { low: number, high: number } | null) => (range ? { low: M
 const getSleepTool = tool({
   name: 'get_sleep',
   title: 'Sen z opaski',
-  description: `Nights measured by the person's strap or watch between two days, at most ${MAX_DAYS}, each under the day they woke up on: when they fell asleep and woke up, minutes asleep and in each stage, the resting pulse, its variability (RMSSD in ms) and breaths a minute. null: the tracker does not measure it. Stages are the tracker's estimate from pulse and movement. usual says between which values eight in ten nights of the same tracker lay in the four weeks before the last night listed, and is null while there are fewer than ${USUAL_MIN_NIGHTS} of them. Compare a night only with that range of the person's own, never with other people or a norm, and do not make a score of it.`,
+  description: `Nights measured by the person's strap or watch between two days, at most ${MAX_DAYS}, each under the day they woke up on: when they fell asleep and woke up, minutes asleep and in each stage, the resting pulse, its variability (RMSSD in ms) and breaths a minute. null: the tracker does not measure it. Stages are the tracker's estimate from pulse and movement. usual says between which values eight in ten nights of the same tracker lay in the four weeks before the last night listed, and is null while there are fewer than ${USUAL_MIN_NIGHTS} of them. Compare a night only with that range of the person's own, never with other people or a norm. The score the app gives a night is no part of this answer: do not make one up.`,
   schema: z.object({ from: day, to: day }),
   needs: 'sleep',
   does: 'read',
@@ -181,7 +181,7 @@ const HOURS = 24
 const getHeartTool = tool({
   name: 'get_heart',
   title: 'Tętno w ciągu dnia',
-  description: 'The pulse through one day, hour by hour (24 mean values from midnight, beats a minute; null: not measured), with the mean and the highest of the day. usual: between which values the pulse of this person mostly is when they are awake and still, from their own last four weeks; null while that is not known. These are measurements and nothing more: do not make a score of strain, recovery or readiness of them, and do not diagnose.',
+  description: 'The pulse through one day, hour by hour (24 mean values from midnight, beats a minute; null: not measured), with the mean and the highest of the day. usual: between which values the pulse of this person mostly is when they are awake and still, from their own last four weeks; null while that is not known. These are measurements and nothing more: the scores the app gives to the load, the recovery and the stress of the body are no part of this answer, so do not make up any, and do not diagnose.',
   schema: z.object({ date: day }),
   needs: 'signals',
   does: 'read',
