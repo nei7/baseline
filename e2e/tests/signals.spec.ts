@@ -104,9 +104,19 @@ test('steps and the pulse of a day come from one device at a time', async ({ pag
 
   const heart = page.getByRole('region', { name: 'Tętno', exact: true })
   await expect(heart.getByText('112/min')).toBeVisible()
-  await expect(heart.getByText('10:00–11:00')).toBeVisible()
-  await expect(heart.getByText('Twój stres w check-inie: 4 na 5')).toBeVisible()
   await expect(heart.getByText('Zwykle w spokoju').first()).toBeVisible()
+
+  // The hour before noon was spent still with the pulse up and its variability down: the highest level.
+  // What the person said of the day themselves stands next to it, and neither changes the other.
+  const body = page.getByRole('region', { name: 'Stres z ciała', exact: true })
+  const high = body.getByRole('listitem').filter({ hasText: 'Wysoki, od 2' })
+  await expect(body.getByText(/^Średnio \d,\d na 3$/)).toBeVisible()
+  await expect(high).toHaveText(/1 h$/)
+  await expect(body.getByText('Twój stres w check-inie: 4 na 5')).toBeVisible()
+  await expect(body.getByText('Jedno nie poprawia drugiego: to, co czujesz, i to, co zmierzyła opaska, często się różnią.')).toBeVisible()
+  await body.getByRole('button', { name: 'Pokaż jako tabelę' }).first().click()
+  await expect(body.getByRole('row', { name: /^10:00–11:00 3,0$/ })).toBeVisible()
+  await expect(body.getByRole('row', { name: /^17:00–18:00 / })).toBeHidden()
 
   const weeks = page.getByRole('region', { name: 'Kroki w ostatnich tygodniach' })
   await expect(weeks.getByText('Każde urządzenie ma swoją linię')).toBeVisible()
@@ -118,7 +128,9 @@ test('steps and the pulse of a day come from one device at a time', async ({ pag
 
   // An ordinary day, with nothing to point out.
   await page.getByRole('button', { name: 'Poprzedni dzień' }).click()
-  await expect(heart.getByText('Tego dnia nic nie odbiegało')).toBeVisible()
+  await expect(body.getByText('Twój stres w check-inie')).toBeHidden()
+  await expect(high).toHaveText(/0 min$/)
+  await expect(body.getByText('Twój stres w check-inie')).toBeHidden()
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.screenshot({ path: 'test-results/screens/signals-dark.png', fullPage: true })
 })
@@ -228,12 +240,13 @@ test('the load of a day stands next to what is usual for the person, once its ba
 
   // Yesterday: an hour stirred up, an hour of walking, ten minutes of running and five near the highest pulse.
   await openDay(ago(1))
-  await expect(load.getByText('144', { exact: true })).toBeVisible()
-  await expect(load.getByText('78–192', { exact: true })).toBeVisible()
+  await expect(load.getByText('Suma z tętna, zanim trafi na skalę: 144')).toBeVisible()
+  await expect(load.getByRole('img', { name: 'Tego dnia: 11,1 na 21, umiarkowane' })).toBeVisible()
+  await expect(load.getByText('7,1–13,4 na 21', { exact: true })).toBeVisible()
   await expect(load.getByRole('img', { name: /^Minuty w strefach wysiłku/ })).toHaveAccessibleName('Minuty w strefach wysiłku: Lekki 60 min, Umiarkowany 60 min, Intensywny 10 min, Blisko maksimum 5 min')
   await expect(load.getByRole('listitem').filter({ hasText: 'Blisko maksimum' })).toHaveText(/5 min$/)
   // Of the three weeks before the last seven days, one day has no pulse and one was cut short.
-  await expect(load.getByText('Ostatnie 7 dni: średnio 151 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi: średnio 141 na dzień, z 19 pełnych dni.')).toBeVisible()
+  await expect(load.getByText('Ostatnie 7 dni: średnio 11,4 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi: średnio 10,7 na dzień, z 19 pełnych dni.')).toBeVisible()
   await expect(load.getByText(/tętna spoczynkowego \(50\/min\) do najwyższego \(174\/min\)\. .* Najwyższe jest z Twojego profilu\./)).toBeVisible()
 
   // Thirty days as bars, the day cut short among them, and the same as a table.
@@ -241,28 +254,32 @@ test('the load of a day stands next to what is usual for the person, once its ba
   await expect(load.getByText('Niepełny dzień: mniej niż 10 godzin pomiaru poza nocą')).toBeVisible()
   await chart.hover()
   await expect(load.getByText(/^Zmierzono poza nocą: \d+ h/)).toBeVisible()
+  await expect(load.getByText(/^\d+,\d na 21$/)).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/load.png', fullPage: true })
   await load.getByRole('button', { name: 'Pokaż jako tabelę' }).click()
   await expect(load.getByRole('row')).toHaveCount(1 + days.length)
-  await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(1), ago(1))} 144 \\d+ h$`) })).toBeVisible()
-  await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(SHORT_DAY), ago(1))} 114 6 h, niepełny dzień$`) })).toBeVisible()
+  await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(1), ago(1))} 11,1 umiarkowane \\d+ h$`) })).toBeVisible()
+  await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(SHORT_DAY), ago(1))} 9,5 lekkie 6 h, niepełny dzień$`) })).toBeVisible()
   await expect(load.getByRole('row', { name: new RegExp(`^${dayText(ago(20), ago(1))} `) })).toBeHidden()
 
   await load.getByText('Na ile ufać tym liczbom').click()
   await expect(load.getByText(/Dowody dla liczby z całego dnia są słabe\.$/)).toBeVisible()
+  await expect(load.getByText(/^Skala 0–21 jest nasza\./)).toBeVisible()
   await expect(load.getByRole('link', { name: /Banister E\.W\./ })).toHaveAttribute('href', 'https://doi.org/10.2114/ahs1983.11.345')
   await expect(load.getByRole('link', { name: /Zhang Y\./ })).toHaveAttribute('href', 'https://doi.org/10.1080/02640414.2020.1767348')
 
   // A day cut short has its number as it is, and the card says how long it was measured.
   await openDay(ago(SHORT_DAY))
-  await expect(load.getByText('114', { exact: true })).toBeVisible()
+  await expect(load.getByText('Suma z tętna, zanim trafi na skalę: 114')).toBeVisible()
+  await expect(load.getByRole('img', { name: 'Tego dnia: 9,5 na 21, lekkie' })).toBeVisible()
   await expect(load.getByText('Niepełny dzień: tętno było mierzone przez 6 h poza nocą, a pełny dzień liczymy od 10 godzin. Niczego nie doliczamy.')).toBeVisible()
 
   // Six whole days before it are not enough to say what is usual, nor for the weeks before to stand next to its week.
   await openDay(ago(24))
-  await expect(load.getByText('78', { exact: true })).toBeVisible()
+  await expect(load.getByText('Suma z tętna, zanim trafi na skalę: 78')).toBeVisible()
+  await expect(load.getByRole('img', { name: 'Tego dnia: 7,1 na 21, lekkie' })).toBeVisible()
   await expect(load.getByText('Co jest u Ciebie zwykłe, pokażemy, gdy zbierze się 10 pełnych dni z 4 tygodni. Potrzeba jeszcze 4.')).toBeVisible()
-  await expect(load.getByText('Ostatnie 7 dni: średnio 135 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi pokażemy obok, gdy będzie w nich co najmniej 10 pełnych dni.')).toBeVisible()
+  await expect(load.getByText('Ostatnie 7 dni: średnio 10,4 na dzień, z 7 pełnych dni. Trzy tygodnie przed nimi pokażemy obok, gdy będzie w nich co najmniej 10 pełnych dni.')).toBeVisible()
 
   // Today nothing has measured the pulse, and the days before are still there.
   await openDay(today)
@@ -273,13 +290,14 @@ test('the load of a day stands next to what is usual for the person, once its ba
   await page.goto(`/training/workout/${workoutId}`)
   const heart = page.getByRole('region', { name: 'Tętno w treningu' })
   await expect(heart.getByText('Obciążenie treningu')).toBeVisible()
-  await expect(heart.getByText('67', { exact: true })).toBeVisible()
+  await expect(heart.getByText('Suma z tętna, zanim trafi na skalę: 67')).toBeVisible()
+  await expect(heart.getByText('6,2 na 21', { exact: true })).toBeVisible()
   await expect(heart.getByRole('img', { name: /^Minuty w strefach wysiłku/ })).toHaveAccessibleName('Minuty w strefach wysiłku: Lekki 0 min, Umiarkowany 25 min, Intensywny 14 min, Blisko maksimum 0 min')
   await expect(heart.getByRole('link', { name: 'Przegląd 44 badań' })).toHaveAttribute('href', 'https://doi.org/10.1080/02640414.2020.1767348')
   await page.screenshot({ path: 'test-results/screens/workout-load.png', fullPage: true })
 
   await page.emulateMedia({ colorScheme: 'dark' })
   await openDay(ago(1))
-  await expect(load.getByText('144', { exact: true })).toBeVisible()
+  await expect(load.getByText('Suma z tętna, zanim trafi na skalę: 144')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/load-dark.png', fullPage: true })
 })

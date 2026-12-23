@@ -41,7 +41,7 @@ test('the progress screen shows the week, the year and what was reached', async 
 test('a goal measures the way from today, and stops short of an unhealthy weight', async ({ page }) => {
   await logIn(page)
   await page.goto('/progress')
-  const goals = page.getByRole('region', { name: 'Cele' })
+  const goals = page.getByRole('region', { name: 'Cele', exact: true })
   await expect(goals.getByText(/^Ustaw cel wagi albo ciężaru/)).toBeVisible()
 
   await goals.getByRole('button', { name: 'Nowy cel' }).click()

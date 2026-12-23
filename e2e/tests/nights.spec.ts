@@ -422,7 +422,7 @@ test('a night is drawn from its timeline and its pulse, next to the nights befor
   await page.emulateMedia({ colorScheme: 'light' })
 
   await page.getByText('Na ile ufać tym liczbom').click()
-  await expect(page.getByText(/Co do faz snu zgoda była mniejsza albo nie było jej wcale, dlatego fazy nie mają tu żadnego celu\./)).toBeVisible()
+  await expect(page.getByText(/Co do faz snu zgoda była mniejsza albo nie było jej wcale, dlatego fazy nie mają tu celu i nie wchodzą do oceny snu\./)).toBeVisible()
   await expect(page.getByRole('link', { name: /Ohayon M\./ })).toHaveAttribute('href', 'https://doi.org/10.1016/j.sleh.2016.11.006')
   await expect(page.getByRole('link', { name: /Sletten T\.L\./ })).toHaveAttribute('href', 'https://doi.org/10.1016/j.sleh.2023.07.016')
   await expect(page.getByRole('link', { name: /Leota J\./ })).toHaveAttribute('href', 'https://doi.org/10.1093/sleep/zsag040')
