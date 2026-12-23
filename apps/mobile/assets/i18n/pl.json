@@ -1504,6 +1504,21 @@
     "howSure": "Wśród 47 099 dorosłych w USA osoby, których jedzenie miało wyższą ocenę, rzadziej umierały w czasie badania. To związek, a nie dowód, że zmiana oceny coś da.",
     "howWhole": "Ocena mówi o jednym produkcie, a nie o całym jedzeniu ani o Tobie."
   },
+  "dishScore": {
+    "reasons": {
+      "simple": "mało przetworzone",
+      "processed": "mocno przetworzone"
+    },
+    "raisedBy": "Składniki, które ją podnoszą:",
+    "loweredBy": "Składniki, które ją obniżają:",
+    "leftOut": "Bez tych składników, bo za mało o nich wiemy: {names}. Dlatego to szacunek.",
+    "estimated": "To szacunek: wartości części składników policzyliśmy ze składu albo z podobnych produktów.",
+    "none": "Bez oceny. Za mało wiemy o składnikach tego dania: oceniamy, gdy znane składniki dają co najmniej 80% jego energii.",
+    "howBody": "Ocena od 1 do 100 powstaje metodą Food Compass 2.0. Danie oceniamy tak jak produkt: sumujemy to, co wnoszą wszystkie składniki, i sprawdzamy, co daje 100 kcal całości. Liczą się witaminy, składniki mineralne, błonnik, białko, rodzaj tłuszczu, sól, cukier, dodatki i stopień przetworzenia, a także to, ile jest w daniu warzyw, owoców, pełnego ziarna, orzechów czy ryb. To nie jest średnia ocen składników.",
+    "howOurs": "Stopień przetworzenia dania liczymy tak jak autorzy metody: ze składników, według tego, ile energii dają. Reszta zasad jest nasza. Liczymy składniki surowe, bo nie wiemy, ile witamin ubywa przy gotowaniu. Smażenia w przepisie nie bierzemy pod uwagę: liczy się tylko składnik, który jest już usmażony. Ocenę pokazujemy, gdy znane składniki dają co najmniej 80% energii dania. Witaminy i składniki mineralne bierzemy z tabel amerykańskiego Departamentu Rolnictwa (USDA). Pomijamy flawonoidy.",
+    "howNames": "Dla każdego składnika liczymy też ocenę dania bez niego. Gdy bez składnika ocena jest niższa, to on ją podnosi. To nie jest ocena samego składnika: awokado obniża ocenę guacamole, bo reszta to same warzywa.",
+    "howWhole": "Ocena mówi o jednym daniu, a nie o całym jedzeniu ani o Tobie."
+  },
   "productInside": {
     "values": "Wartości odżywcze",
     "pack": "opakowanie {size}",

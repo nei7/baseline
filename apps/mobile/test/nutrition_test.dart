@@ -8,6 +8,7 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/features/kitchen/kitchen_text.dart';
 import 'package:baseline/features/kitchen/kitchen_timers.dart';
 import 'package:baseline/features/kitchen/recipe_form.dart';
+import 'package:baseline/features/kitchen/recipe_parts.dart';
 import 'package:baseline/features/kitchen/shopping_store.dart';
 import 'package:baseline/features/nutrition/nutrition_store.dart';
 import 'package:baseline/i18n/texts.dart';
@@ -74,6 +75,34 @@ final _dish = Recipe(
   servings: 2,
   pictureId: null,
   food: _rice.copyWith(id: 'dish', namePl: 'Ryż z jabłkiem', source: FoodSource.recipe, servingG: 400.0),
+  score: null,
+);
+
+const _score = DishScore(
+  value: 47,
+  raises: [ScoreReason.simple, ScoreReason.fruit],
+  lowers: [ScoreReason.refined],
+  industrial: ['lecytyny', 'e322'],
+  basis: ScoreBasis.estimated,
+  raisedBy: ['Jabłko'],
+  loweredBy: ['Ryż biały, suchy', 'Masło, świeże'],
+  leftOut: ['Sos ranch'],
+);
+
+const _hummus = ReadyRecipe(
+  id: 'hummus',
+  name: 'Hummus',
+  minutes: 10,
+  servings: 4,
+  meals: [MealSlot.snack],
+  meatless: true,
+  ingredients: ['Ciecierzyca z puszki, odsączona'],
+  portionG: 100,
+  kcal: 220,
+  proteinG: 8,
+  fatG: 12,
+  carbsG: 18,
+  score: DishScore(value: 90, raises: [ScoreReason.legumes], lowers: [], industrial: [], basis: ScoreBasis.counted, raisedBy: [], loweredBy: [], leftOut: []),
 );
 
 void main() {
@@ -128,6 +157,72 @@ void main() {
     await begin(tester, () => store.load(today()));
     expect(store.day!.entries.single.name, 'Ryż z jabłkiem');
     expect(store.day!.totals.kcal, 520);
+    await close(tester, phone);
+  });
+
+  testWidgets('a dish says how it scores and why, in a list and on its page', (tester) async {
+    final phone = await openAt(tester, '/nutrition/recipes', {
+      ...answers(),
+      'GET /api/v1/recipes': {
+        'items': [_dish.copyWith(score: _score).toJson()],
+      },
+      'GET /api/v1/recipes/ready': {
+        'items': [
+          _hummus.toJson(),
+          _hummus.copyWith(id: 'pancakes', name: 'Naleśniki', score: _score).toJson(),
+          _hummus.copyWith(id: 'secret', name: 'Zagadka', score: null).toJson(),
+        ],
+      },
+      'GET /api/v1/recipes/dish': _dish.copyWith(score: _score).toJson(),
+    });
+    String said(int value, String band, {bool about = false}) =>
+        '${t('foodScore.title')}: ${t(about ? 'foodScore.about' : 'foodScore.value', {'n': value})}, ${t('foodScore.bands.$band')}';
+    expect(find.bySemanticsLabel(RegExp(RegExp.escape(said(47, 'moderate', about: true)))), findsOneWidget);
+
+    await tap(tester, find.text(t('recipes.tabs.ready')));
+    expect(find.byType(ScoreLine), findsNWidgets(2), reason: 'a dish nobody can score has no bar');
+    expect(find.text('Zagadka'), findsOneWidget);
+    await tap(tester, find.text(t('foodScore.filter', {'n': 70})));
+    expect(find.text('Hummus'), findsOneWidget);
+    expect(find.text('Naleśniki'), findsNothing);
+    expect(find.text('Zagadka'), findsNothing);
+
+    await tap(tester, find.text(t('recipes.tabs.own')));
+    await tap(tester, find.text('Ryż z jabłkiem'));
+    String line(String label, String words) => '$label $words';
+    expect(find.text(line(t('foodScore.raises'), 'mało przetworzone, owoce'), findRichText: true), findsOneWidget);
+    expect(find.text(line(t('dishScore.raisedBy'), 'Jabłko'), findRichText: true), findsOneWidget);
+    expect(find.text(line(t('dishScore.loweredBy'), 'Ryż biały; Masło'), findRichText: true), findsOneWidget);
+    expect(find.text(line(t('foodScore.industrial'), 'lecytyny, E322'), findRichText: true), findsOneWidget);
+    expect(find.text(t('dishScore.leftOut', {'names': 'Sos ranch'})), findsOneWidget);
+    expect(find.text(t('dishScore.howWhole')), findsNothing);
+    await tap(tester, find.text(t('foodScore.how')));
+    expect(find.text(t('dishScore.howWhole')), findsOneWidget);
+    expect(find.textContaining('Food Compass 2.0 is an improved'), findsOneWidget);
+    await close(tester, phone);
+  });
+
+  testWidgets('a server that does not know the score of dishes leaves the recipes as they were', (tester) async {
+    Map<String, Object?> older(Map<String, dynamic> json) => {...json}..remove('score');
+    final phone = await openAt(tester, '/nutrition/recipes', {
+      ...answers(),
+      'GET /api/v1/recipes': {
+        'items': [older(_dish.toJson())],
+      },
+      'GET /api/v1/recipes/ready': {
+        'items': [older(_hummus.toJson())],
+      },
+      'GET /api/v1/recipes/dish': older(_dish.toJson()),
+    });
+    expect(find.text('Ryż z jabłkiem'), findsOneWidget);
+    expect(find.byType(ScoreLine), findsNothing);
+    await tap(tester, find.text(t('recipes.tabs.ready')));
+    expect(find.text('Hummus'), findsOneWidget);
+    expect(find.text(t('foodScore.filter', {'n': 70})), findsNothing, reason: 'it would only empty the list');
+    await tap(tester, find.text(t('recipes.tabs.own')));
+    await tap(tester, find.text('Ryż z jabłkiem'));
+    expect(find.text(t('recipes.toShopping')), findsOneWidget);
+    expect(find.text(t('foodScore.title')), findsNothing);
     await close(tester, phone);
   });
 

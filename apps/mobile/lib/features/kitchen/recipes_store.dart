@@ -32,6 +32,9 @@ class RecipesStore extends PersonalStore {
   bool quick = false;
   bool meatless = false;
 
+  /// Only those that score high for health.
+  bool rated = false;
+
   void narrow(void Function() change) {
     change();
     changed();

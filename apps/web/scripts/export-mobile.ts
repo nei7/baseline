@@ -40,6 +40,7 @@ const content = {
   reminders: { ...shared.REMINDER_TEXTS, habit: shared.HABIT_TEXT, week: shared.WEEK_TEXT, test: shared.TEST_TEXT },
   notices: { habitNamedBody: shared.HABIT_NAMED_BODY, buttons: shared.NOTICE_BUTTONS },
   loadSources: shared.LOAD_SOURCES,
+  foodScore: { evidence: shared.FOOD_SCORE_EVIDENCE, sources: [shared.BARRETT_2024, shared.MONTEIRO_2019] },
   sources: {
     bell2023: shared.BELL_2023,
     coleman2024: shared.COLEMAN_2024,
@@ -328,6 +329,7 @@ for (const name of ['Marchew, surowa', 'Ryż biały, suchy', 'Fasola czerwona z 
   ask('kitchenName', shared.kitchenName, name)
   for (const category of [null, 'vegetables', 'legumes', 'grains'] as const) ask('aisleOf', (item: { name: string, category: Food['category'] }) => shared.aisleOf(item), { name, category })
 }
+for (const value of [1, 2, 30, 31, 50, 69, 70, 71, 100]) ask('scoreBand', shared.scoreBand, value)
 for (const text of ['Krok 1: Pokrój cebulę.\nKrok 2:\n  Podsmaż.', '1. Zagotuj wodę\n2) Wrzuć makaron\r\n\r\n- Odcedź\n• Podaj', '2.5 dl mleka\n10 minut pod przykryciem', 'KROK 3 – Wymieszaj', '', '   ', '1.5 godziny', `${'ą'.repeat(1010)}`]) ask('splitSteps', shared.splitSteps, text)
 const shoppingItem = (foodId: string): ShoppingItem => ({ id: id(), name: 'Cebula', foodId, category: 'vegetables', grams: decimal(10, 500, 1), measure: orNull(0.4, () => ({ count: int(1, 4), unit: pick(['piece', 'tbsp'] as const) })), done: chance(0.3), createdAt: '2026-12-17T08:00:00.000Z' } as unknown as ShoppingItem)
 times(15, () => {
@@ -615,7 +617,8 @@ cases.constants = [{
     MOST_ACTIONS: shared.MOST_ACTIONS, LATER_MINUTES: shared.LATER_MINUTES, NOTICE_KINDS: shared.NOTICE_KINDS, NOTICE_ACTIONS: shared.NOTICE_ACTIONS, REMINDER_ANSWERS: shared.REMINDER_ANSWERS, HABIT_ANSWERS: shared.HABIT_ANSWERS,
     HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS,
     STAGE_SEC: shared.STAGE_SEC, STAGES: shared.STAGES, MAX_STAGES: shared.MAX_STAGES, AWAKENING_MIN: shared.AWAKENING_MIN,
-    LATELY_DAYS: shared.LATELY_DAYS, LATELY_MIN_NIGHTS: shared.LATELY_MIN_NIGHTS, BARS_DAYS
+    LATELY_DAYS: shared.LATELY_DAYS, LATELY_MIN_NIGHTS: shared.LATELY_MIN_NIGHTS, BARS_DAYS,
+    BAND_FROM: shared.BAND_FROM
   }
 }]
 

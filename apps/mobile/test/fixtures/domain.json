@@ -1826,6 +1826,17 @@
     {"args":[{"name":"Jajka","category":"legumes"}],"result":"dry"},
     {"args":[{"name":"Jajka","category":"grains"}],"result":"dry"}
   ],
+  "scoreBand": [
+    {"args":[1],"result":"seldom"},
+    {"args":[2],"result":"seldom"},
+    {"args":[30],"result":"seldom"},
+    {"args":[31],"result":"moderate"},
+    {"args":[50],"result":"moderate"},
+    {"args":[69],"result":"moderate"},
+    {"args":[70],"result":"often"},
+    {"args":[71],"result":"often"},
+    {"args":[100],"result":"often"}
+  ],
   "splitSteps": [
     {"args":["Krok 1: Pokrój cebulę.\nKrok 2:\n  Podsmaż."],"result":["Pokrój cebulę.","Podsmaż."]},
     {"args":["1. Zagotuj wodę\n2) Wrzuć makaron\r\n\r\n- Odcedź\n• Podaj"],"result":["Zagotuj wodę","Wrzuć makaron","Odcedź","Podaj"]},
@@ -4341,6 +4352,6 @@
     {"args":["2026-12-29T23:30:00Z","UTC",4,"23:30"],"result":"2026-12-21"}
   ],
   "constants": [
-    {"args":[],"result":{"PASSWORD_MIN_LENGTH":10,"LOW_SHARE":0.7,"FAIR_COVERAGE":0.7,"MAX_RATE_PERCENT":{"lose":1,"maintain":0,"gain":0.5},"PROTEIN_PER_KG":{"min":1.6,"max":2.2,"default":1.8},"MAX_STEPS":40,"MAX_STEP_LENGTH":1000,"DEFAULT_TARGET_RIR":2,"MAX_EXERCISE_STEPS":20,"MAX_PICTURE_LENGTH":3500000,"PICTURE_EDGE":1280,"STALL_DAYS":21,"STALL_SESSIONS":4,"SESSIONS_AT_HAND":12,"TAP_WATER":"Woda z kranu","AISLES":["produce","bakery","dairy","meat","fish","dry","canned","seasoning","sweets","drinks","frozen","other"],"DEFAULT_REST_SEC":120,"DEFAULT_ALLOW":{"plan":true,"habits":true,"training":true,"nutrition":true,"shopping":true,"mood":false,"journal":false,"body":false},"NIGHT_RANGES":{"restingHr":{"min":20,"max":200},"hrvMs":{"min":1,"max":400},"breathsPerMin":{"min":4,"max":60}},"MAX_NIGHT_MINUTES":1440,"USUAL_WINDOW_DAYS":28,"USUAL_MIN_NIGHTS":10,"COUNTED_HERE":"baseline.strap.","SHORTEST_NIGHT_MIN":180,"WEEKS_FROM_DAYS":120,"WEEK_MIN_NIGHTS":3,"WHOOP_EXPORT":"whoop.export","LOAD_DAYS":30,"WHOLE_DAY_MIN":600,"RESTING_MIN_NIGHTS":3,"RECENT_MIN_DAYS":5,"BEFORE_MIN_DAYS":10,"OWN_HIGHEST_RANGE":{"min":100,"max":230},"EFFORT_ZONES":["light","moderate","vigorous","nearMax"],"MOST_ACTIONS":3,"LATER_MINUTES":60,"NOTICE_KINDS":["plan","workout","checkin","habit","week"],"NOTICE_ACTIONS":["done","minimal","skip","later","quiet"],"REMINDER_ANSWERS":["later","quiet"],"HABIT_ANSWERS":["done","minimal","skip"],"HOURS":24,"PIECE_MIN":5,"WORKOUT_PIECE_SEC":5,"PULSE_RANGE":{"min":25,"max":230},"CALM_HRV_RANGE":{"min":1,"max":400},"MOST_STEPS_AN_HOUR":15000,"PHONE_STEPS":"baseline.phone.","STAGE_SEC":30,"STAGES":{"awake":"a","light":"l","deep":"d","rem":"r","asleep":"s","missing":"-"},"MAX_STAGES":2880,"AWAKENING_MIN":5,"LATELY_DAYS":7,"LATELY_MIN_NIGHTS":5,"BARS_DAYS":30}}
+    {"args":[],"result":{"PASSWORD_MIN_LENGTH":10,"LOW_SHARE":0.7,"FAIR_COVERAGE":0.7,"MAX_RATE_PERCENT":{"lose":1,"maintain":0,"gain":0.5},"PROTEIN_PER_KG":{"min":1.6,"max":2.2,"default":1.8},"MAX_STEPS":40,"MAX_STEP_LENGTH":1000,"DEFAULT_TARGET_RIR":2,"MAX_EXERCISE_STEPS":20,"MAX_PICTURE_LENGTH":3500000,"PICTURE_EDGE":1280,"STALL_DAYS":21,"STALL_SESSIONS":4,"SESSIONS_AT_HAND":12,"TAP_WATER":"Woda z kranu","AISLES":["produce","bakery","dairy","meat","fish","dry","canned","seasoning","sweets","drinks","frozen","other"],"DEFAULT_REST_SEC":120,"DEFAULT_ALLOW":{"plan":true,"habits":true,"training":true,"nutrition":true,"shopping":true,"mood":false,"journal":false,"body":false},"NIGHT_RANGES":{"restingHr":{"min":20,"max":200},"hrvMs":{"min":1,"max":400},"breathsPerMin":{"min":4,"max":60}},"MAX_NIGHT_MINUTES":1440,"USUAL_WINDOW_DAYS":28,"USUAL_MIN_NIGHTS":10,"COUNTED_HERE":"baseline.strap.","SHORTEST_NIGHT_MIN":180,"WEEKS_FROM_DAYS":120,"WEEK_MIN_NIGHTS":3,"WHOOP_EXPORT":"whoop.export","LOAD_DAYS":30,"WHOLE_DAY_MIN":600,"RESTING_MIN_NIGHTS":3,"RECENT_MIN_DAYS":5,"BEFORE_MIN_DAYS":10,"OWN_HIGHEST_RANGE":{"min":100,"max":230},"EFFORT_ZONES":["light","moderate","vigorous","nearMax"],"MOST_ACTIONS":3,"LATER_MINUTES":60,"NOTICE_KINDS":["plan","workout","checkin","habit","week"],"NOTICE_ACTIONS":["done","minimal","skip","later","quiet"],"REMINDER_ANSWERS":["later","quiet"],"HABIT_ANSWERS":["done","minimal","skip"],"HOURS":24,"PIECE_MIN":5,"WORKOUT_PIECE_SEC":5,"PULSE_RANGE":{"min":25,"max":230},"CALM_HRV_RANGE":{"min":1,"max":400},"MOST_STEPS_AN_HOUR":15000,"PHONE_STEPS":"baseline.phone.","STAGE_SEC":30,"STAGES":{"awake":"a","light":"l","deep":"d","rem":"r","asleep":"s","missing":"-"},"MAX_STAGES":2880,"AWAKENING_MIN":5,"LATELY_DAYS":7,"LATELY_MIN_NIGHTS":5,"BARS_DAYS":30,"BAND_FROM":{"often":70,"moderate":31,"seldom":1}}}
   ]
 }

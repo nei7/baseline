@@ -12,6 +12,7 @@ import 'package:baseline/domain/body.dart';
 import 'package:baseline/domain/chart.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/dates.dart';
+import 'package:baseline/domain/food_score.dart';
 import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
@@ -255,6 +256,7 @@ void main() {
       return {'grams': amount.grams, 'measure': amount.measure?.toJson()};
     },
     'kitchenName': (a) => kitchenName(a[0] as String),
+    'scoreBand': (a) => scoreBand(a[0] as int).name,
     'aisleOf': (a) => aisleOf((a[0] as Json)['name'] as String, (a[0] as Json)['category'] == null ? null : FoodCategory.of((a[0] as Json)['category'])).name,
     'splitSteps': (a) => splitSteps(a[0] as String),
     'addToShopping': (a) => [
@@ -366,6 +368,7 @@ void main() {
     'weekDue': (a) => weekDue(DateTime.parse(a[0] as String), timeZone: a[1] as String, dayStartHour: a[2] as int, time: a[3] as String),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
+      'BAND_FROM': {for (final band in ScoreBand.values) band.name: bandFrom[band]},
       'LOW_SHARE': lowShare,
       'FAIR_COVERAGE': fairCoverage,
       'MAX_RATE_PERCENT': maxRatePercent.map((key, value) => MapEntry(key.wire, value)),

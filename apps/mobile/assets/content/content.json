@@ -2706,6 +2706,19 @@
       "url": "https://doi.org/10.1111/j.1600-0838.2012.01445.x"
     }
   ],
+  "foodScore": {
+    "evidence": "C",
+    "sources": [
+      {
+        "citation": "Barrett E.M., Shi P., Blumberg J.B., O’Hearn M., Micha R., Mozaffarian D. (2024). Food Compass 2.0 is an improved nutrient profiling system to characterize healthfulness of foods and beverages. Nature Food 5(11):911–915.",
+        "url": "https://doi.org/10.1038/s43016-024-01053-3"
+      },
+      {
+        "citation": "Monteiro C.A. i in. (2019). Ultra-processed foods: what they are and how to identify them. Public Health Nutrition 22(5):936–941.",
+        "url": "https://doi.org/10.1017/S1368980018003762"
+      }
+    ]
+  },
   "sources": {
     "bell2023": {
       "citation": "Bell L., Strafford B.W., Coleman M., Androulakis Korakakis P., Nolan D. (2023). Integrating Deloading into Strength and Physique Sports Training Programmes: An International Delphi Consensus Approach. Sports Medicine - Open 9(1):87.",

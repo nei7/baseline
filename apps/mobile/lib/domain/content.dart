@@ -148,6 +148,8 @@ class Content {
       sources = (json['sources'] as Json).map((key, value) => MapEntry(key, Source.fromJson(value as Json))),
       loadSources = _list(json['loadSources'], Source.fromJson),
       ownNightSources = _list(json['ownNightSources'], Source.fromJson),
+      foodScoreEvidence = (json['foodScore'] as Json)['evidence'] as String,
+      foodScoreSources = _list((json['foodScore'] as Json)['sources'], Source.fromJson),
       nutrientUnits = (json['nutrientUnits'] as Json).cast<String, String>();
 
   static Future<Content> load([AssetBundle? bundle]) async =>
@@ -181,6 +183,10 @@ class Content {
 
   /// What stands behind the nights this app works out by itself.
   final List<Source> ownNightSources;
+
+  /// How strong the research behind the score of a food is, and where the score is from.
+  final String foodScoreEvidence;
+  final List<Source> foodScoreSources;
   final Map<String, String> nutrientUnits;
 
   Source source(String key) => sources[key]!;

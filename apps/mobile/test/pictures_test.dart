@@ -113,6 +113,7 @@ const _dish = Recipe(
   servings: 2,
   pictureId: 'photo-dish',
   food: _rice,
+  score: null,
 );
 
 Map<String, Object?> _kitchen() => {

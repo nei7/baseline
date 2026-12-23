@@ -8,14 +8,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../domain/food_score.dart';
 import '../../domain/kitchen.dart';
 import '../../domain/nutrition.dart';
 import '../../domain/words.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
+import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
 import '../nutrition/nutrition_store.dart';
 import 'kitchen_text.dart';
@@ -24,6 +27,127 @@ import 'shopping_store.dart';
 String _amountOf(RecipeIngredient ingredient, double factor) {
   final scaled = scaleAmount((grams: ingredient.grams, measure: ingredient.measure), factor);
   return amountText(scaled.grams, scaled.measure);
+}
+
+/// How good a dish is for health, as a bar and in words. One hue, that of nutrition: the bar shows
+/// how much, and never turns red.
+class ScoreLine extends StatelessWidget {
+  const ScoreLine(this.score, {super.key});
+  final DishScore score;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.colors.nutrition;
+    // "ok." where a part of the dish is an estimate.
+    final value = t(score.basis == ScoreBasis.counted ? 'foodScore.value' : 'foodScore.about', {'n': score.value});
+    final band = t('foodScore.bands.${scoreBand(score.value).name}');
+    return Semantics(
+      container: true,
+      label: '${t('foodScore.title')}: $value, $band',
+      child: ExcludeSemantics(
+        child: Row(
+          spacing: 8,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                width: 64,
+                height: 8,
+                child: ColoredBox(
+                  color: color.withValues(alpha: 0.22),
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: score.value / 100,
+                    child: ColoredBox(color: color),
+                  ),
+                ),
+              ),
+            ),
+            Flexible(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: value,
+                      style: TextStyle(fontWeight: FontWeight.w500, color: context.colors.highlighted),
+                    ),
+                    TextSpan(text: ' · $band'),
+                  ],
+                ),
+                style: context.smallMuted.copyWith(fontFeatures: tabular),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The score of a dish with what stands behind it: what raises and lowers it, which ingredients do,
+/// which were left out, and how it is counted. All of it is what the server said: the phone counts
+/// nothing here. It is of the dish, never of who eats it.
+class DishScoreCard extends ConsumerWidget {
+  const DishScoreCard(this.score, {super.key});
+  final DishScore score;
+
+  /// Said of a dish, these two end differently than of a product.
+  String _word(ScoreReason reason) => switch (reason) {
+    ScoreReason.simple || ScoreReason.processed => t('dishScore.reasons.${reason.wire}'),
+    _ => t('foodScore.reasons.${reason.wire}'),
+  };
+
+  /// Names of the catalogue have commas in them, so they go as a cook says them, with something else between.
+  String _names(List<String> all) => {for (final name in all) kitchenName(name)}.join('; ');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final content = ref.watch(contentProvider);
+    final lines = [
+      if (score.raises.isNotEmpty) (t('foodScore.raises'), score.raises.map(_word).join(', ')),
+      if (score.lowers.isNotEmpty) (t('foodScore.lowers'), score.lowers.map(_word).join(', ')),
+      if (score.raisedBy.isNotEmpty) (t('dishScore.raisedBy'), _names(score.raisedBy)),
+      if (score.loweredBy.isNotEmpty) (t('dishScore.loweredBy'), _names(score.loweredBy)),
+      // The names come in small letters: an E number has a large one.
+      if (score.industrial.isNotEmpty) (t('foodScore.industrial'), score.industrial.join(', ').replaceAllMapped(RegExp(r'\be(?= ?\d{3})'), (_) => 'E')),
+    ];
+    return AppCard(
+      child: Gaps(10, [
+        Heading(t('foodScore.title')),
+        ScoreLine(score),
+        if (lines.isNotEmpty)
+          Gaps(4, [
+            for (final (label, words) in lines)
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: '$label ', style: context.smallMuted),
+                    TextSpan(text: words),
+                  ],
+                ),
+                style: context.small,
+              ),
+          ]),
+        if (score.leftOut.isNotEmpty)
+          Text(t('dishScore.leftOut', {'names': _names(score.leftOut)}), style: context.smallMuted)
+        else if (score.basis != ScoreBasis.counted)
+          Text(t('dishScore.estimated'), style: context.smallMuted),
+        Fold(
+          t('foodScore.how'),
+          child: Gaps(8, [
+            for (final key in const ['dishScore.howBody', 'foodScore.howBands', 'dishScore.howOurs', 'dishScore.howNames'])
+              Text(t(key), style: context.smallMuted),
+            Align(alignment: Alignment.centerLeft, child: EvidenceBadge(content.foodScoreEvidence)),
+            Text(t('foodScore.howSure'), style: context.smallMuted),
+            Text(t('dishScore.howWhole'), style: context.smallMuted),
+            Sources(content.foodScoreSources),
+          ]),
+        ),
+      ]),
+    );
+  }
 }
 
 /// The ingredients for a number of portions; with [onCheck], to tick off while getting them out.

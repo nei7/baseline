@@ -9,6 +9,7 @@ import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../app/unsaved.dart';
 import '../../domain/basics.dart';
+import '../../domain/food_score.dart';
 import '../../domain/ids.dart';
 import '../../domain/nutrition.dart';
 import '../../domain/words.dart';
@@ -58,10 +59,12 @@ class _RecipesPageState extends ConsumerState<RecipesPage> with Reloading {
               if (matches(recipe.name, recipe.ingredients) &&
                   (store.meal == null || recipe.meals.contains(store.meal)) &&
                   (!store.quick || recipe.minutes <= _quickMinutes) &&
-                  (!store.meatless || recipe.meatless))
+                  (!store.meatless || recipe.meatless) &&
+                  (!store.rated || (recipe.score?.value ?? 0) >= bandFrom[ScoreBand.often]!))
                 (
                   id: recipe.id,
                   name: recipe.name,
+                  score: recipe.score,
                   line: t('recipes.readyLine', {
                     'time': timeText(recipe.minutes.toDouble()),
                     'kcal': formatDecimal(recipe.kcal, 0),
@@ -72,7 +75,7 @@ class _RecipesPageState extends ConsumerState<RecipesPage> with Reloading {
         : [
             for (final recipe in own ?? const <Recipe>[])
               if (matches(recipe.name, recipe.ingredients.map((ingredient) => ingredient.name)))
-                (id: recipe.id, name: recipe.name, line: _perPortion(recipe.food)),
+                (id: recipe.id, name: recipe.name, score: recipe.score, line: _perPortion(recipe.food)),
           ];
 
     return PageBody(
@@ -104,7 +107,14 @@ class _RecipesPageState extends ConsumerState<RecipesPage> with Reloading {
           if (rows.isNotEmpty)
             Rows([
               for (final row in rows)
-                LinkRow(key: ValueKey(row.id), title: row.name, subtitle: row.line, onTap: () => context.push('/nutrition/recipes/${row.id}')),
+                LinkRow(
+                  key: ValueKey(row.id),
+                  title: row.name,
+                  subtitle: row.line,
+                  // An older server says no score, and neither does a list kept before dishes had one: then there is no bar.
+                  below: row.score == null ? null : ScoreLine(row.score!),
+                  onTap: () => context.push('/nutrition/recipes/${row.id}'),
+                ),
             ], gap: 8)
           else if (!store.showReady && (own?.isEmpty ?? true)) ...[
             Text(t('recipes.empty'), style: context.smallMuted),
@@ -140,6 +150,9 @@ class _RecipesPageState extends ConsumerState<RecipesPage> with Reloading {
           Chip2(t('meals.${meal.wire}'), selected: store.meal == meal, onTap: () => store.narrow(() => store.meal = store.meal == meal ? null : meal)),
         Chip2(t('recipes.filter.quick'), selected: store.quick, onTap: () => store.narrow(() => store.quick = !store.quick)),
         Chip2(t('recipes.filter.meatless'), selected: store.meatless, onTap: () => store.narrow(() => store.meatless = !store.meatless)),
+        // Without any scores, as from an older server, it would only empty the list.
+        if (store.rated || (store.ready ?? const <ReadyRecipe>[]).any((recipe) => recipe.score != null))
+          Chip2(t('foodScore.filter', {'n': bandFrom[ScoreBand.often]}), selected: store.rated, onTap: () => store.narrow(() => store.rated = !store.rated)),
       ],
     ),
   );
@@ -239,6 +252,7 @@ class _RecipePageState extends ConsumerState<RecipePage> with OneRecipe, Reloadi
             ),
           ],
         ),
+        if (recipe.score case final score?) DishScoreCard(score),
         AppCard(
           child: Gaps(14, [
             Heading(t('recipes.ingredients'), trailing: PortionStepper(portions, onChanged: (value) => setState(() => _portions = value))),

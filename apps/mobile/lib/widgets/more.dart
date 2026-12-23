@@ -232,9 +232,12 @@ class Bullets extends StatelessWidget {
 
 /// A row that leads somewhere.
 class LinkRow extends StatelessWidget {
-  const LinkRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, required this.onTap});
+  const LinkRow({super.key, required this.title, this.subtitle, this.below, this.leading, this.trailing, required this.onTap});
   final String title;
   final String? subtitle;
+
+  /// One more line under the words, which is not words alone.
+  final Widget? below;
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback onTap;
@@ -256,6 +259,7 @@ class LinkRow extends StatelessWidget {
               children: [
                 Text(title, style: context.strong, maxLines: 2, overflow: TextOverflow.ellipsis),
                 if (subtitle != null && subtitle!.isNotEmpty) Text(subtitle!, style: context.smallMuted, maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (below case final below?) Padding(padding: const EdgeInsets.only(top: 3), child: below),
               ],
             ),
           ),
