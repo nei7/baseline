@@ -7,7 +7,11 @@
  *
  * The drawings are files in apps/web/public/exercises, made by apps/web/scripts/build-exercise-pictures.mjs.
  * An exercise without a drawing of exactly this exercise has none, rather than one of something similar.
+ *
+ * This file has the first guides, most of them with drawings. Those written later, in words only,
+ * are in exercise-guides-more.ts.
  */
+import { GUIDES_IN_WORDS } from './exercise-guides-more'
 
 export interface ExerciseGuide {
   /** Files in /exercises, without the extension: where it starts and where it ends, one for a hold, or none. */
@@ -30,7 +34,7 @@ const moves = (drawing: string, ...pl: string[]): ExerciseGuide => ({ pictures: 
 const holds = (drawing: string, ...pl: string[]): ExerciseGuide => ({ pictures: [`${drawing}-1`], steps: { pl } })
 const words = (...pl: string[]): ExerciseGuide => ({ pictures: [], steps: { pl } })
 
-export const EXERCISE_GUIDES: Record<string, ExerciseGuide> = {
+const FIRST_GUIDES: Record<string, ExerciseGuide> = {
   // ---- chest ----------------------------------------------------------------------------------
   'Barbell_Bench_Press_-_Medium_Grip': moves('bench-press',
     'Połóż się na ławce, stopy oprzyj płasko o podłogę. Chwyć sztangę trochę szerzej niż barki i ściągnij łopatki.',
@@ -663,6 +667,12 @@ export const EXERCISE_GUIDES: Record<string, ExerciseGuide> = {
     'Stań trochę szerzej niż biodra, z kettlebell przed sobą. Cofnij biodra i chwyć go jedną ręką.',
     'Zamachnij nim między nogami, a potem mocno wypchnij biodra w przód, aż doleci do wysokości klatki.',
     'Pozwól mu opaść i znów cofnij biodra. Ciężar napędzają biodra, nie ręka. Po serii zmień stronę.')
+}
+
+/** Every guide there is. An exercise is written once: a test checks that no key is in both files. */
+export const EXERCISE_GUIDES: Record<string, ExerciseGuide> = {
+  ...Object.fromEntries(Object.entries(GUIDES_IN_WORDS).map(([key, pl]) => [key, words(...pl)])),
+  ...FIRST_GUIDES
 }
 
 /** The guide of an exercise; none for the person's own and for those of the catalogue without one. */

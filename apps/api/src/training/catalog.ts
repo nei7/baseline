@@ -1,8 +1,11 @@
 /**
  * The exercise catalogue: data/exercise-catalog.json written to the `exercises` table. Runs with
  * the migrations, so every start of the server (and of the tests) has the catalogue of its own
- * version of the code. Rows are matched by id, which depends only on the exercise's key, so
- * running it again changes nothing, and a new version of the file updates what differs.
+ * version of the code. Rows are matched by id, which depends only on the exercise's source and
+ * key, so running it again changes nothing, and a new version of the file updates what differs.
+ *
+ * The file has two sources: the open list `free-exercise-db` and `baseline`, the exercises
+ * written for this app (scripts/build-exercise-catalog.ts).
  *
  * Nothing is ever deleted here: an exercise that disappears from the file stays, because plans
  * and workouts may point at it.
@@ -15,6 +18,8 @@ import { exercises } from '../db/schema'
 
 export interface CatalogExercise {
   id: string
+  /** `free-exercise-db` or `baseline`. */
+  source: string
   key: string
   name: string
   namePl: string | null
@@ -27,7 +32,7 @@ export interface CatalogExercise {
 }
 
 export interface ExerciseCatalog {
-  meta: { source: string, version: string, license: string, url: string }
+  meta: { sources: { source: string, version?: string, license?: string, url?: string, note?: string }[] }
   exercises: CatalogExercise[]
 }
 
@@ -41,12 +46,12 @@ export function exerciseCatalog(): ExerciseCatalog {
 const CHUNK = 250
 
 export async function seedExerciseCatalog(tx: Tx): Promise<void> {
-  const { meta, exercises: all } = exerciseCatalog()
+  const { exercises: all } = exerciseCatalog()
   for (let start = 0; start < all.length; start += CHUNK) {
     const rows = all.slice(start, start + CHUNK).map((exercise) => ({
       id: exercise.id,
       userId: null,
-      source: meta.source,
+      source: exercise.source,
       sourceKey: exercise.key,
       name: exercise.name,
       namePl: exercise.namePl,

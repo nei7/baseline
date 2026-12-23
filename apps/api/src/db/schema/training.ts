@@ -26,7 +26,7 @@ export const exercises = pgTable(
     /** Catalogue: derived from the key, so loading the catalogue again keeps it. Own: chosen by the client. */
     id: uuid().primaryKey(),
     userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
-    /** `free-exercise-db` or `custom`. */
+    /** Of the catalogue: `free-exercise-db` or `baseline` (written for this app). Of a person: `custom`. */
     source: text().notNull(),
     sourceKey: text(),
     /** English for catalogue rows, the person's own words for theirs. */

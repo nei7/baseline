@@ -116,6 +116,21 @@ describe('the exercise catalogue', () => {
     expect(Object.keys(EXERCISE_GUIDES).sort()).toEqual(named.sort())
   })
 
+  it('has exercises of our own next to the open list, each with a Polish name, and no name twice', async () => {
+    const own = catalog.exercises.filter((exercise) => exercise.source === 'baseline')
+    expect(own.length).toBeGreaterThan(100)
+    expect(catalog.exercises.filter((exercise) => exercise.source !== 'baseline' && exercise.source !== 'free-exercise-db')).toEqual([])
+    expect(own.filter((exercise) => exercise.namePl === null || !/^[a-z0-9]+(-[a-z0-9]+)+$/.test(exercise.key))).toEqual([])
+    const polish = catalog.exercises.flatMap((exercise) => (exercise.namePl === null ? [] : [exercise.namePl.toLowerCase()]))
+    expect(polish.filter((name, index) => polish.indexOf(name) !== index)).toEqual([])
+    expect(new Set(catalog.exercises.map((exercise) => exercise.key)).size).toBe(catalog.exercises.length)
+
+    const squat = own.find((exercise) => exercise.key === 'pendlay-row')!
+    const person = await createPerson()
+    const { items } = (await (await as(person).get('/api/v1/exercises')).json()) as { items: { id: string, sourceKey: string, namePl: string | null, custom: boolean }[] }
+    expect(items.find((item) => item.id === squat.id)).toMatchObject({ sourceKey: squat.key, namePl: squat.namePl, custom: false })
+  })
+
   it('has ids that are valid for the contract and do not repeat', () => {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     expect(catalog.exercises.filter((exercise) => !uuid.test(exercise.id))).toEqual([])

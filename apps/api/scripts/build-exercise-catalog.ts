@@ -1,24 +1,36 @@
 /**
- * Builds data/exercise-catalog.json, the exercises every person starts with, from the open
- * "free-exercise-db" list (https://github.com/yuhonas/free-exercise-db, The Unlicense).
+ * Builds data/exercise-catalog.json, the exercises every person starts with, from two sources:
+ *
+ *  - the open "free-exercise-db" list (https://github.com/yuhonas/free-exercise-db, The Unlicense)
+ *  - data/exercise-own.json, the exercises written for this app, which the open list lacks
+ *
+ *   pnpm --filter @baseline/api catalog:exercises
+ *
+ * rebuilds it from what is here: the rows of the open list are taken from the catalogue as it is,
+ * and only the Polish names and our own exercises are read again. To take the open list anew:
  *
  *   curl -L -o /tmp/exercises.json https://raw.githubusercontent.com/yuhonas/free-exercise-db/v1.1.0/dist/exercises.json
  *   pnpm --filter @baseline/api catalog:exercises /tmp/exercises.json
  *
- * Taken from the source: names, equipment, muscles and the kind of exercise. Left out: the
+ * Taken from the open list: names, equipment, muscles and the kind of exercise. Left out: the
  * pictures, whose origin is unclear, and the instructions, which are in English only.
  * Added here: Polish names for the common exercises (data/exercise-names-pl.json), how a set is
- * tracked, and an id that depends only on the key, so building again gives the same ids.
+ * tracked, an id that depends only on the source and the key, so building again gives the same ids,
+ * and a few corrections of rows that are plainly wrong (CORRECTIONS).
+ *
+ * Our own exercises say all of it themselves and always have a Polish name. Their keys are lowercase
+ * words joined by "-", which the open list never uses, so the two cannot meet.
  *
  * The result is committed. The server writes it to the database when it starts (src/training/catalog.ts).
  */
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory, MUSCLES, type Muscle, type Tracking } from '@baseline/shared'
+import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory, MUSCLES, type Muscle, TRACKING, type Tracking } from '@baseline/shared'
 
 const SOURCE = 'free-exercise-db'
 const VERSION = '1.1.0'
+const OWN = 'baseline'
 
 /** The namespace of catalogue ids. Changing it would change every id. */
 const NAMESPACE = '6f0c1e9a-5b7d-4c2e-9a41-3d8e2b7f1c50'
@@ -32,6 +44,20 @@ interface Upstream {
   category: string
   primaryMuscles: string[]
   secondaryMuscles: string[]
+}
+
+interface Entry {
+  id: string
+  source: string
+  key: string
+  name: string
+  namePl: string | null
+  category: ExerciseCategory
+  equipment: Equipment
+  mechanic: 'compound' | 'isolation' | null
+  tracking: Tracking
+  primaryMuscles: Muscle[]
+  secondaryMuscles: Muscle[]
 }
 
 /** UUID version 5 (RFC 9562): the SHA-1 of a namespace and a name. */
@@ -69,8 +95,8 @@ const CATEGORY_NAMES: Record<string, ExerciseCategory> = {
   cardio: 'cardio'
 }
 
-function known<T extends string>(value: string, allowed: readonly T[], what: string, key: string): T {
-  if (!(allowed as readonly string[]).includes(value)) throw new Error(`${key}: unknown ${what} "${value}"`)
+function known<T extends string>(value: unknown, allowed: readonly T[], what: string, key: string): T {
+  if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) throw new Error(`${key}: unknown ${what} "${String(value)}"`)
   return value as T
 }
 
@@ -82,34 +108,23 @@ function trackingOf(row: Upstream, category: ExerciseCategory, equipment: Equipm
   return equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps'
 }
 
-const input = process.argv[2]
-if (!input) {
-  console.error('usage: build-exercise-catalog.ts <path to dist/exercises.json of free-exercise-db>')
-  process.exit(2)
-}
-
 const data = resolve(import.meta.dirname, '../data')
-const upstream = JSON.parse(readFileSync(input, 'utf8')) as Upstream[]
-const namesPl = JSON.parse(readFileSync(resolve(data, 'exercise-names-pl.json'), 'utf8')) as Record<string, string>
+const read = <T>(file: string): T => JSON.parse(readFileSync(resolve(data, file), 'utf8')) as T
+const namesPl = read<Record<string, string>>('exercise-names-pl.json')
 
-const keys = new Set(upstream.map((row) => row.id))
-const strangers = Object.keys(namesPl).filter((key) => !keys.has(key))
-if (strangers.length > 0) throw new Error(`exercise-names-pl.json names exercises the source does not have: ${strangers.join(', ')}`)
-const polish = Object.values(namesPl)
-const repeated = polish.filter((name, index) => polish.indexOf(name) !== index)
-if (repeated.length > 0) throw new Error(`exercise-names-pl.json gives the same name to two exercises: ${repeated.join(', ')}`)
-
-const exercises = upstream
-  .map((row) => {
+/** The open list as its own file gives it. */
+function fromUpstream(path: string): Entry[] {
+  return (JSON.parse(readFileSync(path, 'utf8')) as Upstream[]).map((row) => {
     const category = CATEGORY_NAMES[row.category]
     const equipment = EQUIPMENT_NAMES[row.equipment ?? 'other']
     if (!category || !equipment) throw new Error(`${row.id}: unknown category "${row.category}" or equipment "${row.equipment}"`)
     const primaryMuscles = row.primaryMuscles.map((name) => muscle(name, row.id))
     return {
       id: uuidV5(`${SOURCE}:${row.id}`),
+      source: SOURCE,
       key: row.id,
       name: row.name.trim(),
-      namePl: namesPl[row.id] ?? null,
+      namePl: null,
       category: known(category, EXERCISE_CATEGORIES, 'category', row.id),
       equipment: known(equipment, EQUIPMENT, 'equipment', row.id),
       mechanic: row.mechanic === 'compound' || row.mechanic === 'isolation' ? row.mechanic : null,
@@ -118,15 +133,107 @@ const exercises = upstream
       secondaryMuscles: row.secondaryMuscles.map((name) => muscle(name, row.id)).filter((name) => !primaryMuscles.includes(name))
     }
   })
-  .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+}
 
+/** The open list as the catalogue already has it: between builds these rows change only in the Polish name and in what CORRECTIONS says. */
+function fromCatalogue(): Entry[] {
+  const rows = read<{ exercises: (Omit<Entry, 'source'> & { source?: string })[] }>('exercise-catalog.json').exercises
+  return rows
+    .filter((row) => (row.source ?? SOURCE) === SOURCE)
+    .map(({ id, key, name, category, equipment, mechanic, tracking, primaryMuscles, secondaryMuscles }) => ({ id, source: SOURCE, key, name, namePl: null, category, equipment, mechanic, tracking, primaryMuscles, secondaryMuscles }))
+}
+
+/** Our own exercises: each says everything itself. */
+function own(): Entry[] {
+  return read<Record<string, unknown>[]>('exercise-own.json').map((row) => {
+    const key = String(row.key)
+    if (!/^[a-z0-9]+(-[a-z0-9]+)+$/.test(key)) throw new Error(`exercise-own.json: the key "${key}" is not lowercase words joined by "-"`)
+    const text = (field: string): string => {
+      const value = row[field]
+      if (typeof value !== 'string' || value.trim() !== value || value === '') throw new Error(`${key}: "${field}" is missing or has spaces around it`)
+      return value
+    }
+    const muscles = (field: string): Muscle[] => {
+      const value = row[field]
+      if (!Array.isArray(value)) throw new Error(`${key}: "${field}" is not a list`)
+      return value.map((name) => known(name, MUSCLES, 'muscle', key))
+    }
+    const primaryMuscles = muscles('primaryMuscles')
+    const secondaryMuscles = muscles('secondaryMuscles')
+    if (primaryMuscles.length === 0) throw new Error(`${key}: no primary muscle`)
+    if (new Set([...primaryMuscles, ...secondaryMuscles]).size !== primaryMuscles.length + secondaryMuscles.length) throw new Error(`${key}: a muscle is listed twice`)
+    const equipment = known(row.equipment, EQUIPMENT, 'equipment', key)
+    const tracking = known(row.tracking, TRACKING, 'tracking', key)
+    if (equipment === 'bodyweight' && tracking === 'weight_reps') throw new Error(`${key}: an exercise done with the body is not logged with a load alone`)
+    return {
+      id: uuidV5(`${OWN}:${key}`),
+      source: OWN,
+      key,
+      name: text('name'),
+      namePl: text('namePl'),
+      category: known(row.category, EXERCISE_CATEGORIES, 'category', key),
+      equipment,
+      mechanic: row.mechanic === null ? null : known(row.mechanic, ['compound', 'isolation'] as const, 'mechanic', key),
+      tracking,
+      primaryMuscles,
+      secondaryMuscles
+    }
+  })
+}
+
+/**
+ * Rows of the open list that say something the exercise plainly is not. Only the equipment and the
+ * muscles: how a set is tracked stays as it was, because logged sets would lose their meaning.
+ */
+const CORRECTIONS: Record<string, Partial<Pick<Entry, 'equipment' | 'primaryMuscles' | 'secondaryMuscles'>>> = {
+  // The leg is pulled in against the cable. The list says quadriceps and has no adductors at all.
+  Cable_Hip_Adduction: { primaryMuscles: ['adductors'], secondaryMuscles: [] },
+  // A plate held in both hands, not a barbell.
+  Car_Drivers: { equipment: 'other' },
+  // The name says which bar.
+  'Close-Grip_EZ_Bar_Curl': { equipment: 'ez_bar' },
+  Decline_EZ_Bar_Triceps_Extension: { equipment: 'ez_bar' },
+  // A jump from both legs. The list puts the hamstrings first and the quadriceps among the helpers.
+  Front_Box_Jump: { primaryMuscles: ['quadriceps'], secondaryMuscles: ['abductors', 'adductors', 'calves', 'glutes', 'hamstrings'] },
+  // The list has the lats alone, for a throw that bends the whole trunk.
+  Overhead_Slam: { secondaryMuscles: ['abdominals', 'shoulders'] },
+  // A band around the ankles.
+  Seated_Band_Hamstring_Curl: { equipment: 'bands' }
+}
+
+const input = process.argv[2]
+const open = (input ? fromUpstream(input) : fromCatalogue()).map((row) => ({ ...row, ...CORRECTIONS[row.key], namePl: namesPl[row.key] ?? null }))
+
+const corrected = Object.keys(CORRECTIONS).filter((key) => !open.some((row) => row.key === key))
+if (corrected.length > 0) throw new Error(`a correction is for an exercise the source does not have: ${corrected.join(', ')}`)
+
+const keys = new Set(open.map((row) => row.key))
+const strangers = Object.keys(namesPl).filter((key) => !keys.has(key))
+if (strangers.length > 0) throw new Error(`exercise-names-pl.json names exercises the source does not have: ${strangers.join(', ')}`)
+
+const exercises = [...open, ...own()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+
+// A person picks an exercise by its name: two with one name could not be told apart.
+const fold = (name: string): string => name.toLowerCase().replace(/\s+/g, ' ')
+for (const field of ['name', 'namePl'] as const) {
+  const names = exercises.map((exercise) => exercise[field]).filter((name) => name !== null).map(fold)
+  const repeated = names.filter((name, index) => names.indexOf(name) !== index)
+  if (repeated.length > 0) throw new Error(`two exercises share the ${field === 'name' ? 'English' : 'Polish'} name: ${[...new Set(repeated)].join(', ')}`)
+}
+if (new Set(exercises.map((exercise) => exercise.key)).size !== exercises.length) throw new Error('two exercises got the same key')
 if (new Set(exercises.map((exercise) => exercise.id)).size !== exercises.length) throw new Error('two exercises got the same id')
 
-// One exercise per line: a change of the source shows up as a readable diff.
+// One exercise per line: a change of a source shows up as a readable diff.
 const lines = exercises.map((exercise) => `    ${JSON.stringify(exercise)}`).join(',\n')
-const header = { source: SOURCE, version: VERSION, license: 'Unlicense', url: 'https://github.com/yuhonas/free-exercise-db' }
+const header = {
+  sources: [
+    { source: SOURCE, version: VERSION, license: 'Unlicense', url: 'https://github.com/yuhonas/free-exercise-db' },
+    { source: OWN, note: 'Written for this app: data/exercise-own.json.' }
+  ]
+}
 writeFileSync(resolve(data, 'exercise-catalog.json'), `{\n  "meta": ${JSON.stringify(header)},\n  "exercises": [\n${lines}\n  ]\n}\n`)
 
 const tracked = (tracking: Tracking) => exercises.filter((exercise) => exercise.tracking === tracking).length
-console.log(`${exercises.length} exercises (${exercises.filter((exercise) => exercise.namePl).length} with a Polish name)`)
+const from = (source: string) => exercises.filter((exercise) => exercise.source === source).length
+console.log(`${exercises.length} exercises: ${from(SOURCE)} from the open list, ${from(OWN)} of our own (${exercises.filter((exercise) => exercise.namePl).length} with a Polish name)`)
 console.log(`with a load: ${tracked('weight_reps')}, with the body: ${tracked('bodyweight_reps')}, timed: ${tracked('duration')}`)
