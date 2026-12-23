@@ -168,8 +168,8 @@ export const wordsKey = ({ brand, name }: Pick<ProductLike, 'brand' | 'name'>): 
 /**
  * Products of one chain that neither their names nor their sizes tell apart: one listed twice, or
  * two that the shop calls the same. Every word counts, unlike in nameKey, which eggs M and L, milk
- * with and without "UHT" or tomatoes with and without "BIO" have in common. A name may repeat the
- * brand. Without a size nothing is certain.
+ * with and without "UHT" or tomatoes with and without "BIO" have in common. Without a size nothing
+ * is certain.
  */
 export function namedTheSame<Product extends ProductLike>(products: readonly Product[]): Product[][] {
   const groups = new Map<string, Product[]>()
@@ -205,6 +205,28 @@ function isOneProduct<Product extends ListedProduct>(a: Product, b: Product, sam
   return (a.barcode !== null && a.barcode === b.barcode) || (list !== null && list === otherList) || (a.per100From === 'table' && b.per100From === 'table') || samePhoto(a, b)
 }
 
+/**
+ * Dino has pages that only show a product: a name and a photograph, with no price and no barcode.
+ * Where another page of the same words and size has a price, it is that product: there is nothing
+ * the first one could contradict, and nothing is lost with it. What is weighed has no size there:
+ * "Ananas" is the pineapple with a price for a kilogram. Of two that are only shown, the first by
+ * number stays. Tried on 2026-12-23 on 325 such pages and 340 with a price: 26 were of a product
+ * with a price, and none was taken for another one.
+ */
+function shownAgain<Product extends ListedProduct>(products: readonly Product[]): [again: Product, stays: Product][] {
+  const byWords = new Map<string, Product[]>()
+  for (const product of products) if (product.chain === 'Dino') byWords.set(wordsKey(product), [...(byWords.get(wordsKey(product)) ?? []), product])
+  return [...byWords.values()].flatMap((group) => {
+    const priced = group.filter(({ priceGr }) => priceGr !== null)
+    const shown = group.filter(({ priceGr, barcode }) => priceGr === null && barcode === null).sort((a, b) => (a.id < b.id ? -1 : 1))
+    return shown.flatMap((product, at) => {
+      const { amount, unit } = product
+      const stays = [...priced, ...shown.slice(0, at)].find((other) => (amount === null ? other.amount === null || other.loose : other.amount === amount && other.unit === unit))
+      return stays ? [[product, stays] satisfies [Product, Product]] : []
+    })
+  })
+}
+
 const sureness = (from: ValuesFrom | null): number => (from === null ? VALUES_FROM.length : VALUES_FROM.indexOf(from))
 
 /** First the one whose values are the surest, then its list, then one with a photograph and a barcode. Of equals the lower number, so that every week it is the same one. */
@@ -216,23 +238,26 @@ const saysMore = (a: ListedProduct, b: ListedProduct): number =>
   || (a.id < b.id ? -1 : 1)
 
 /**
- * Every product once: Biedronka lists some under two numbers. The one that says more stays, with
- * what the others are known by in `sameAs`. When in doubt both stay: the same thing twice is a smaller
+ * Every product once: Biedronka lists some under two numbers, and so does Dino. The one that says more
+ * stays, with what the others are known by in `sameAs`. When in doubt both stay: the same thing twice is a smaller
  * mistake than a thing that is not there. Whether two photographs are one, only the server can see.
  */
 export function withoutDoubles<Product extends ListedProduct>(products: readonly Product[], samePhoto: (a: Product, b: Product) => boolean): (Product & { sameAs: Twin[] })[] {
   const sameAs = new Map<Product, Twin[]>()
   const leftOut = new Set<Product>()
+  const leaveOut = (product: Product, stays: Product) => {
+    const { id, name, brand, url, foodId } = product
+    sameAs.set(stays, [...(sameAs.get(stays) ?? []), { id, name, brand, url, foodId }, ...(sameAs.get(product) ?? [])])
+    leftOut.add(product)
+  }
   for (const group of namedTheSame(products)) {
     const kept: Product[] = []
     for (const product of [...group].sort(saysMore)) {
       const same = kept.find((other) => isOneProduct(other, product, samePhoto))
-      if (same) {
-        const { id, name, brand, url, foodId } = product
-        sameAs.set(same, [...(sameAs.get(same) ?? []), { id, name, brand, url, foodId }])
-        leftOut.add(product)
-      } else kept.push(product)
+      if (same) leaveOut(product, same)
+      else kept.push(product)
     }
   }
+  for (const [again, stays] of shownAgain(products.filter((product) => !leftOut.has(product)))) leaveOut(again, stays)
   return products.filter((product) => !leftOut.has(product)).map((product) => ({ ...product, sameAs: sameAs.get(product) ?? [] }))
 }

@@ -134,6 +134,23 @@ describe('withoutDoubles', () => {
     expect(both({ per100From: 'same', ingredients: 'mleko, ryż', ingredientsFrom: 'same' })).toEqual([['1'], ['2']])
   })
 
+  it('takes a page of Dino that only shows a product for the product of the same name with a price', () => {
+    const dino = (id: string, name: string, extra: Partial<ListedProduct> = {}) => listed(id, name, { chain: 'Dino', ...extra })
+    const [shown, sold] = [dino('1', 'Jogurt Łąka 200g'), dino('2', 'Jogurt Łąka 200g', { priceGr: 99, barcode: '5900000000015', hasPicture: false })]
+    expect(once([shown, sold])).toEqual([['2', '1']])
+    // What is weighed has no size on a page without a price.
+    const weighed = dino('3', 'Ananas', { priceGr: 699, amount: 1000, loose: true })
+    expect(once([dino('4', 'Ananas', { amount: null, unit: null }), weighed])).toEqual([['3', '4']])
+    // Two that are only shown, and what stood for one of them before goes along.
+    expect(once([dino('6', 'Kisiel 40g'), dino('5', 'Kisiel 40g')])).toEqual([['5', '6']])
+    expect(once([shown, dino('7', 'Jogurt Łąka 200g'), sold], true)).toEqual([['2', '1', '7']])
+    // Another size, another word, another barcode, or another shop.
+    expect(once([dino('1', 'Jogurt Łąka 400g', { amount: 400 }), sold])).toHaveLength(2)
+    expect(once([dino('1', 'Jogurt Łąka bez laktozy 200g'), sold])).toHaveLength(2)
+    expect(once([dino('1', 'Jogurt Łąka 200g', { barcode: '5900000000022' }), sold])).toHaveLength(2)
+    expect(once([listed('1', 'Jogurt Łąka 200g'), listed('2', 'Jogurt Łąka 200g', { priceGr: 99 })])).toHaveLength(2)
+  })
+
   it('keeps both where they contradict each other, even with one photograph', () => {
     const [one, other] = [listed('1', 'Mus jabłko banan', label('jabłka, banany')), listed('2', 'Mus banan jabłko', label('jabłka, banany'))]
     const apart = (a: Partial<ListedProduct>, b: Partial<ListedProduct>) => once([{ ...one, ...a }, { ...other, ...b }], true).length === 2
