@@ -179,7 +179,7 @@ function todayHabit(): TodayHabit {
   const target = kind === 'boolean' ? null : pick([2, 5, 8, 30, 150, 8000])
   const minimalTarget = kind === 'quantity' || kind === 'duration' ? orNull(0.4, () => target! / 2) : null
   const habitId = id()
-  const habit: Habit = { id: habitId, name: 'Woda', kind, area: pick(shared.AREAS), unit: kind === 'boolean' ? null : 'l', target, minimalTarget, cue: null, minimalLabel: null, schedule: schedule(), templateId: null, auto: null, time: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' }
+  const habit: Habit = { id: habitId, name: 'Woda', kind, area: pick(shared.AREAS), unit: kind === 'boolean' ? null : 'l', target, minimalTarget, cue: null, minimalLabel: null, schedule: schedule(), templateId: null, auto: null, rule: null, time: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' }
   const expected = int(0, 30)
   const kept = int(0, expected)
   const status = pick(['done', 'minimal', 'partial', 'missed', 'skipped'] as const)
@@ -187,6 +187,7 @@ function todayHabit(): TodayHabit {
     habit,
     due: true,
     log: orNull(0.5, () => ({ habitId, date: TODAY, status, value: kind === 'boolean' ? null : int(0, 9), auto: false, updatedAt: '2026-12-17T08:00:00.000Z' })),
+    counted: null,
     stats: { consistency: expected === 0 ? null : kept / expected, kept, expected, streak: int(0, 12), streakUnit: habit.schedule.type === 'timesPerWeek' ? 'weeks' : 'days', keptThisWeek: int(0, 6) }
   }
 }
