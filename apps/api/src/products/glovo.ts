@@ -229,8 +229,14 @@ export function tilesOn(html: string, part: string): Tile[] {
   )
 }
 
-/** The number of a product, the same in every shop of theirs: made of its words and its size. What is weighed is one thing, whatever the piece on the tile weighs. */
-const numberOf = (tile: Tile): string => `g${createHash('sha256').update([wordsKey(tile), tile.loose ? 'loose' : tile.amount, tile.unit].join(' ')).digest('hex').slice(0, 12)}`
+/**
+ * The number of a product, the same in every shop of theirs: made of its words and its size. What is weighed is one thing,
+ * whatever the piece on the tile weighs. It has 16 digits, more than a barcode or any number of the shops.
+ */
+function numberOf(tile: Tile): string {
+  const made = createHash('sha256').update([wordsKey(tile), tile.loose ? 'loose' : tile.amount, tile.unit].join(' ')).digest('hex')
+  return `9${String(parseInt(made.slice(0, 12), 16)).padStart(15, '0')}`
+}
 const costOf = ({ priceGr, amount, loose }: Tile) => (priceGr !== null && loose && amount !== null ? Math.round((priceGr * 1000) / amount) : priceGr)
 
 /**

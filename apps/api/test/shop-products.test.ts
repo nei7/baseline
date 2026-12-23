@@ -101,7 +101,7 @@ const BIEDRONKA_PARTS = [...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski'
 const SNACKS = 'przekaski-sc.1/slone-przekaski-c.2'
 const ROLLS_AT_GLOVO = { id: '4600000000000000001', name: '7 Days Bake Rolls Pizza 150 g', price: 7.99, eans: '05900000000107' }
 /** What its rolls go by here: made of the name and the size, for its own numbers are others in each of its shops. */
-const ROLLS_NUMBER = 'g07d5e0a2c144'
+const ROLLS_NUMBER = '9008615178191172'
 const glovo = (...tiles: GlovoTile[]) => ({ [GLOVO]: glovoFront(SNACKS), [glovoPageOf(SNACKS)]: glovoPage(SNACKS, 'krakersy-s.3', ROLLS_AT_GLOVO, ...tiles) })
 
 /** The three shops: rolls, milk and bananas in one, butter and carrots in another, curd and sausage on offer in the third, whose map names them as well, and what is not wanted. */
@@ -524,7 +524,7 @@ describe('the shop of Biedronka at Glovo', () => {
   const CURDS = 'mleka-nabialy-jaja-sc.10/sery-c.11'
   const [GREENS, SWEETS, BABY] = ['warzywa-i-owoce-sc.20/warzywa-c.21', 'slodycze-sc.30/cukierki-na-wage-c.31', 'produkty-dla-dzieci-sc.40/jedzenie-dla-dzieci-c.41']
   const curd = (more: Partial<GlovoTile> = {}): GlovoTile => ({ id: '4600000000000000002', name: 'Mleczna Dolina Twaróg półtłusty 250 g', price: 4.49, eans: '05900000000046', ...more })
-  const [CURD, NOODLES, BANANA, BIO_BANANA] = ['g40432ce71af2', 'gefbcd0b33b26', 'g7f79f9caff1a', 'gc804020290cd']
+  const [CURD, NOODLES, BANANA, BIO_BANANA] = ['9070657260329714', '9263594234297126', '9140161858600730', '9219919539146957']
   const CURD_KEY = `biedronka-${CURD}`
   const of = (key: string) => shopProducts().byKey.get(key)
   const biedronka = () => [...shopProducts().byKey.keys()].filter((key) => key.startsWith('biedronka')).sort()
@@ -620,6 +620,7 @@ describe('the shop of Biedronka at Glovo', () => {
     expect(of(CURD_KEY)).toMatchObject({ listedBy: 'glovo', url: glovoPageOf(SNACKS), brand: 'Mleczna Dolina', name: 'Twaróg półtłusty 250 g', priceGr: 449, readOn: TODAY, picture: glovoPhoto('4600000000000000002'), glovo: { id: CURD, pricedOn: TODAY } })
     expect(existsSync(join(folder, 'shop-pictures', `${CURD_KEY}.webp`))).toBe(true)
     expect(site.asked).not.toContain(glovoPhoto('4600000000000000003'))
+    expect((await as(await createPerson()).get(`/api/v1/shop-products/${CURD_KEY}/picture`)).status).toBe(200)
     // The app is told who has the price, and who the product.
     const { items } = await listShopProducts()
     expect(items.find(({ id }) => id === 'biedronka-1')).toMatchObject({ listedBy: 'site', pricedBy: 'glovo', pricedOn: TODAY })
