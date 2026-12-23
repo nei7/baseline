@@ -40,7 +40,10 @@
     "denied": "Telefon nie pozwala na powiadomienia",
     "deniedBody": "Możesz to zmienić w ustawieniach telefonu, w powiadomieniach aplikacji Baseline.",
     "onPhone": "Planuje je sam telefon. Zmiany z przeglądarki uwzględni, gdy otworzysz tu aplikację, a po tygodniu bez otwierania przypomnienia milkną.",
-    "saved": "Zapisano"
+    "buttons": "Pod przypomnieniem są przyciski, na przykład „Za godzinę” i „Nie dziś”, a przy check-inie skala nastroju. Jeśli ich nie widać, rozwiń powiadomienie: pociągnij je w dół albo dotknij strzałki.",
+    "sample": "Przyciski są pod spodem. Jeśli ich nie widać, rozwiń powiadomienie. Tutaj niczego nie zmieniają.",
+    "saved": "Zapisano",
+    "tried": "Przycisk działa"
   },
   "now": {
     "title": "Teraz",

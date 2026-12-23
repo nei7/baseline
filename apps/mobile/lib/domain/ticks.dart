@@ -16,6 +16,7 @@
 ///     rest:<end>:<date>:skip                   it is over
 ///     kitchen:<timer>@<end>:<date>:more        the kitchen timer that ends at <end> lasts longer
 ///     kitchen:<timer>@<end>:<date>:stop        it is switched off
+///     sample:<later|quiet>:<date>              a button of the notification sent to try them out
 ///
 /// The date is the day the notification was about, so a late tap belongs to that day. A timer is
 /// named together with the moment it ends at, in milliseconds: the same tap taken in twice finds
@@ -78,6 +79,9 @@ sealed class Tick {
         final at = id.lastIndexOf('@');
         final (end, how) = (at < 1 ? null : _moment(id.substring(at + 1)), _timerWay(way, over: 'stop'));
         return end == null || how == null ? null : KitchenTick(id.substring(0, at), end, date, how);
+      case 'sample':
+        final answer = reminderAnswers.where((one) => one.name == id).firstOrNull;
+        return way != null || answer == null ? null : SampleTick(answer, date);
       default:
         return null;
     }
@@ -141,6 +145,16 @@ final class AnswerTick extends Tick {
 
   @override
   String get text => row.startsWith('habit:') ? '$row:$date:${answer.name}' : 'reminder:$row:$date:${answer.name}';
+}
+
+/// A button of the notification the person sent to see what reminders look like. Nothing in the
+/// app changes by it: the tap is only answered, so that the button is seen to work.
+final class SampleTick extends Tick {
+  const SampleTick(this.answer, super.date);
+  final NoticeAction answer;
+
+  @override
+  String get text => 'sample:${answer.name}:$date';
 }
 
 /// The rest between sets that ends at [endsAt].

@@ -20,6 +20,7 @@ void main() {
       for (final kind in ReminderKind.values)
         for (final answer in reminderAnswers) AnswerTick(kind.name, _day, answer),
       for (final way in TimerWay.values) ...[RestTick(_end, _day, way), KitchenTick('0191f5f0-2222-7000-8000-00000000000b', _end, _day, way)],
+      for (final answer in reminderAnswers) SampleTick(answer, _day),
     ];
     for (final tick in ticks) {
       final read = Tick.parse(tick.text);
@@ -42,6 +43,8 @@ void main() {
     expect(RestTick(_end, _day, TimerWay.over).text, 'rest:1797600000000:$_day:skip');
     expect(KitchenTick('pot', _end, _day, TimerWay.more).text, 'kitchen:pot@1797600000000:$_day:more');
     expect(KitchenTick('pot', _end, _day, TimerWay.over).text, 'kitchen:pot@1797600000000:$_day:stop');
+    expect(const SampleTick(NoticeAction.later, _day).text, 'sample:later:$_day');
+    expect(const SampleTick(NoticeAction.quiet, _day).text, 'sample:quiet:$_day');
   });
 
   test('a line written by the version before, which had no ways, means what it meant', () {
@@ -62,6 +65,8 @@ void main() {
     expect((rest.endsAt, rest.way), (_end, TimerWay.over));
     final kitchen = Tick.parse('kitchen:a@b@1797600000000:$_day:more')! as KitchenTick;
     expect((kitchen.timerId, kitchen.endsAt, kitchen.way), ('a@b', _end, TimerWay.more), reason: 'the end is what follows the last @');
+    final sample = Tick.parse('sample:quiet:$_day')! as SampleTick;
+    expect((sample.answer, sample.date), (NoticeAction.quiet, _day));
   });
 
   test('a line this app does not understand is nothing: it is dropped, never guessed', () {
@@ -97,6 +102,9 @@ void main() {
       'kitchen:@1797600000000:$_day:stop',
       'kitchen:pot@later:$_day:stop',
       'kitchen:pot@1797600000000:$_day:skip',
+      'sample:done:$_day',
+      'sample:week:$_day',
+      'sample:later:$_day:quiet',
       'Habit:spacer:$_day',
     ]) {
       expect(Tick.parse(line), isNull, reason: line);

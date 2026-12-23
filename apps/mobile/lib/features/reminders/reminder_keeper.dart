@@ -35,16 +35,16 @@ const _firstId = 10;
 const _daysApart = 8;
 const _idCount = 3 * _daysApart;
 
-/// The one that shows what a reminder looks like, and the one that says a tap was saved.
+/// The one that shows what a reminder looks like, and the one that answers a tap with a word.
 const _testId = _firstId + _idCount;
-const _savedId = _testId + 1;
+const _saidId = _testId + 1;
 
 /// A habit at its hour has a number worked out from the habit and the day, far from all the others.
 const _firstHabitId = 1000;
 const _habitIds = 100000000;
 
-/// How long the word that a tap was saved stays.
-const _savedFor = Duration(seconds: 4);
+/// How long the word that answers a tap stays.
+const _saidFor = Duration(seconds: 4);
 
 int _idOf(Reminder reminder) => switch (reminder.habit) {
   null => _firstId + ReminderKind.values.byName(reminder.kind.name).index * _daysApart + diffDays('2020-01-01', reminder.date) % _daysApart,
@@ -231,7 +231,9 @@ class ReminderKeeper extends PersonalStore {
       case TaskTick(:final taskId, :final date):
         await _ref.read(plannerProvider).tickOff(taskId, date);
       case MoodTick(:final date, :final mood):
-        if (await _ref.read(todayProvider).saveMood(date, mood)) await _saySaved();
+        if (await _ref.read(todayProvider).saveMood(date, mood)) await _say(t('reminders.saved'));
+      case SampleTick():
+        await _say(t('reminders.tried'));
       case AnswerTick():
         await _answer(tick);
       case RestTick():
@@ -252,17 +254,29 @@ class ReminderKeeper extends PersonalStore {
     await keep(_answersKey, after.toJson());
   }
 
-  /// For a moment, in place of the reminder that was answered: the tap did not go nowhere.
-  Future<void> _saySaved() {
+  /// For a moment, in place of the notification that was answered: the tap did not go nowhere.
+  Future<void> _say(String word) {
     final now = DateTime.now();
-    return _alarms.show(
-      PhoneNotice(id: _savedId, at: now, channel: NoticeChannel.reminders, title: t('reminders.saved'), path: '/', quiet: true, until: now.add(_savedFor)),
-    );
+    return _alarms.show(PhoneNotice(id: _saidId, at: now, channel: NoticeChannel.reminders, title: word, path: '/', quiet: true, until: now.add(_saidFor)));
   }
 
+  /// What a reminder looks like, with the buttons the reminders of the day have. Android shows
+  /// buttons only in an open notification, so the words say where they are. Here they change
+  /// nothing, and a tap is answered with a word.
   Future<void> tryOut() async {
     final text = _content.reminders['test']!;
-    await _alarms.show(PhoneNotice(id: _testId, at: DateTime.now(), channel: NoticeChannel.reminders, title: text.title, body: text.body, path: text.url));
+    final date = currentDate;
+    await _alarms.show(
+      PhoneNotice(
+        id: _testId,
+        at: DateTime.now(),
+        channel: NoticeChannel.reminders,
+        title: text.title,
+        body: t('reminders.sample'),
+        path: text.url,
+        buttons: [for (final answer in reminderAnswers) (label: _content.noticeButtons[answer]!, tick: SampleTick(answer, date).text)],
+      ),
+    );
   }
 
   /// Several changes often come one after another; they are planned together.

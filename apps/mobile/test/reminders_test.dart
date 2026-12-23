@@ -343,7 +343,7 @@ void main() {
       expect(find.text(t('reminders.habits.when')), findsOneWidget);
       expect(find.text(t('reminders.habits.names')), findsNothing, reason: 'nothing to name while habits are quiet');
       expect(find.text(t('reminders.habits.namesWarning')), findsNothing);
-      expect(find.text(t('reminders.buttons')), findsNothing, reason: 'that sentence is about browsers');
+      expect(find.text(t('reminders.buttons')), findsNothing, reason: 'this phone shows no reminders yet');
 
       await flip('reminders.habits.name');
       expect(sent, [
@@ -376,6 +376,24 @@ void main() {
       expect(keeper.habits, isNull);
       await begin(tester, keeper.load);
       expect(keeper.habits?.toJson(), {'on': true, 'names': true});
+      await close(tester, phone);
+    });
+
+    testWidgets('a phone that shows reminders says where their buttons are, and sends one to try them out', (tester) async {
+      const account = Reminders(publicKey: null, settings: _off, habits: HabitReminders(on: false, names: false), devices: 0, mail: null);
+      final phone = await openAt(tester, '/settings', {'GET /api/v1/reminders': account.toJson()});
+      expect(find.text(t('reminders.buttons')), findsNothing);
+
+      await tester.ensureVisible(find.text(t('reminders.switchOn')));
+      await tap(tester, find.text(t('reminders.switchOn')));
+      expect(find.text(t('reminders.here')), findsOneWidget);
+      expect(find.text(t('reminders.buttons')), findsOneWidget, reason: 'Android shows them only in an open notification');
+
+      await tester.ensureVisible(find.text(t('reminders.test')));
+      await tap(tester, find.text(t('reminders.test')));
+      final sample = phone.alarms.shown.single;
+      expect(sample.buttons.map((button) => button.label), [content.noticeButtons[NoticeAction.later], content.noticeButtons[NoticeAction.quiet]]);
+      expect(sample.body, t('reminders.sample'));
       await close(tester, phone);
     });
 

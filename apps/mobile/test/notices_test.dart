@@ -10,6 +10,7 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/notices.dart';
 import 'package:baseline/domain/reminders.dart';
+import 'package:baseline/domain/ticks.dart';
 import 'package:baseline/features/kitchen/kitchen_timers.dart';
 import 'package:baseline/features/reminders/reminder_keeper.dart';
 import 'package:baseline/features/today/today_page.dart';
@@ -300,6 +301,45 @@ void main() {
       phone.server.online = true;
       await phone.container.read(outboxProvider).retryNow();
       expect(sent(), isEmpty);
+    });
+  });
+
+  group('the notification sent to try them out', () {
+    test('has the buttons of a reminder, and says where they are', () async {
+      await start(checkin: _noon);
+      await keeper().switchOn();
+      await keeper().tryOut();
+      final sample = phone.alarms.shown.single;
+      expect(sample.title, content.reminders['test']!.title);
+      expect(labels(sample), [word(NoticeAction.later), word(NoticeAction.quiet)]);
+      expect(sample.body, t('reminders.sample'), reason: 'Android shows buttons only in an open notification');
+      expect(sample.scale, isNull);
+      expect(sample.quiet, isFalse, reason: 'it sounds like a reminder does');
+      expect([for (final button in sample.buttons) Tick.parse(button.tick)], [SampleTick(NoticeAction.later, today), SampleTick(NoticeAction.quiet, today)]);
+    });
+
+    test('answers a tap with a word, and changes nothing', () async {
+      await start(checkin: _noon);
+      await keeper().switchOn();
+      final before = [for (final notice in phone.alarms.reminders) notice.toString()];
+      await keeper().tryOut();
+      for (final button in phone.alarms.shown.single.buttons) {
+        phone.alarms.shown.clear();
+        phone.alarms.ticked.add(button.tick);
+        await keeper().takeTicks();
+        expect(phone.alarms.ticked, isEmpty);
+        final said = phone.alarms.shown.single;
+        expect((said.title, said.body, said.quiet), (t('reminders.tried'), null, true));
+        expect(said.buttons, isEmpty);
+        expect(said.until!.difference(said.at).inSeconds, lessThan(10), reason: 'it goes by itself');
+      }
+      expect(sent(), isEmpty);
+      expect([for (final notice in phone.alarms.reminders) notice.toString()], before, reason: 'no reminder was put off or silenced');
+
+      // The answers are kept on the phone: after a restart there is still none.
+      await phone.restart();
+      await keeper().plan();
+      expect([for (final notice in phone.alarms.reminders) notice.toString()], before);
     });
   });
 

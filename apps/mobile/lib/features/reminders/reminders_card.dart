@@ -99,6 +99,7 @@ class _RemindersCardState extends ConsumerState<RemindersCard> with Reloading {
           if (keeper.here) ...[
             Text(t('reminders.here'), style: context.small),
             Text(t('reminders.onPhone'), style: context.smallMuted),
+            Text(t('reminders.buttons'), style: context.smallMuted),
             Wrap(
               spacing: 8,
               runSpacing: 8,
