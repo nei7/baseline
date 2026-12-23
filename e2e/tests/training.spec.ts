@@ -32,8 +32,8 @@ async function addToPlan(page: Page, day: number, words: string, name: string) {
   await page.getByRole('button', { name: 'Dodaj ćwiczenie' }).nth(day).click()
   const picker = page.getByRole('dialog', { name: 'Wybierz ćwiczenie' })
   await picker.getByLabel('Szukaj ćwiczenia').fill(words)
-  // From its beginning: a squat on the back can be a deep one too.
-  await picker.getByRole('button', { name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}`) }).click()
+  // By its whole name: a squat on the back can be a deep one too, and a deadlift can be one with dumbbells.
+  await picker.getByRole('button').filter({ has: page.getByText(name, { exact: true }) }).click()
   await expect(picker).toBeHidden()
 }
 
