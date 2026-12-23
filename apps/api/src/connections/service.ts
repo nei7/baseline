@@ -20,10 +20,16 @@ const NOTHING = Object.fromEntries(CONNECTION_DATA.map((part) => [part, false]))
 const allowOf = (row: Row): ConnectionAllow => ({ ...NOTHING, ...row.allow })
 
 /**
- * What a connection may read, as it is kept. Measurements of the body went by the switch of sleep
- * and steps once, so a page from then, which does not send theirs, still says both with the one it has.
+ * What a connection may read, as it is kept. A page from before a switch existed does not send it:
+ * the switch stays where it was, and on a new connection it is off. Measurements of the body went
+ * by the switch of sleep and steps then, so such a page still says both with the one it has.
  */
-const allowed = (sent: ConnectionInput['allow']): ConnectionAllow => ({ ...sent, measurements: sent.measurements ?? sent.body })
+const allowed = (sent: ConnectionInput['allow'], before: ConnectionAllow = NOTHING): ConnectionAllow => ({
+  ...sent,
+  measurements: sent.measurements ?? sent.body,
+  screen: sent.screen ?? before.screen,
+  coding: sent.coding ?? before.coding
+})
 
 const toConnection = (row: Row): Connection => ({
   id: row.id,
@@ -55,9 +61,10 @@ export async function addConnection(userId: string, { id, name, allow, mayWrite,
 
 /** Changes what a connection is called and what it may do. Its key stays. */
 export async function saveConnection(userId: string, id: string, { name, allow, mayWrite, mayEdit }: ConnectionInput): Promise<Connection> {
+  const before = await ownConnection(userId, id)
   const [row] = await db
     .update(assistantConnections)
-    .set({ name, allow: allowed(allow), mayWrite, mayEdit })
+    .set({ name, allow: allowed(allow, before.allow), mayWrite, mayEdit })
     .where(own(userId, id))
     .returning()
   if (!row) throw new ApiError(404, 'not_found', 'No connection with this id.')

@@ -7,7 +7,7 @@ import { ApiError } from '../http/errors'
 import { claude } from './claude'
 import { assertBudget } from './usage'
 
-const NOTHING: AssistantAllow = { plan: false, habits: false, training: false, nutrition: false, shopping: false, mood: false, journal: false, body: false }
+const NOTHING: AssistantAllow = { plan: false, habits: false, training: false, nutrition: false, shopping: false, mood: false, journal: false, body: false, screen: false, coding: false }
 
 export type SettingsRow = typeof assistantSettings.$inferSelect
 

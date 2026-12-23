@@ -79,7 +79,8 @@ export async function getState(userId: string, now: Date = new Date()): Promise<
 export async function saveSettings(userId: string, input: AssistantSettingsInput): Promise<AssistantState> {
   // An app from before a switch existed does not send it: the switch stays where it was.
   const before = (await getSettings(userId)).row?.allow
-  const values = { enabled: input.enabled, allow: { ...input.allow, body: input.allow.body ?? before?.body ?? false } }
+  const kept = (part: 'body' | 'screen' | 'coding'): boolean => input.allow[part] ?? before?.[part] ?? false
+  const values = { enabled: input.enabled, allow: { ...input.allow, body: kept('body'), screen: kept('screen'), coding: kept('coding') } }
   await db.insert(assistantSettings).values({ userId, ...values }).onConflictDoUpdate({ target: assistantSettings.userId, set: values })
   return getState(userId)
 }

@@ -11,7 +11,18 @@ import 'support/app.dart';
 
 const _stamp = '2026-12-17T18:00:00.000Z';
 // What the devices measured is on already, switched on in a browser: the phone must not take it back.
-const _allow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: false, journal: false, body: true);
+const _allow = AssistantAllow(
+  plan: true,
+  habits: true,
+  training: true,
+  nutrition: true,
+  shopping: true,
+  mood: false,
+  journal: false,
+  body: true,
+  screen: false,
+  coding: false,
+);
 
 AssistantState _state({bool enabled = true}) => AssistantState(
   available: true,

@@ -614,7 +614,7 @@ describe('tasks, events and what the calendar shows', () => {
 
 describe('the assistant', () => {
   const DAY = '2026-06-10'
-  const allow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true }
+  const allow = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true, screen: true, coding: true }
 
   it('finds and proposes only what its person may use', async () => {
     const a = await createPerson('A')

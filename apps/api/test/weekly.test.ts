@@ -19,7 +19,7 @@ const WEDNESDAY = '2026-06-10'
 const NEXT_MONDAY = new Date('2026-06-15T06:05:00Z')
 const HOUR = 3_600_000
 
-const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true }
+const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true, screen: true, coding: true }
 const PHONE = { id: 'baseline.phone.7f', name: 'Telefon' }
 
 let requests: SentRequest[] = []

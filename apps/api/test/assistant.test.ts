@@ -14,7 +14,7 @@ import { type Person, as, createPerson } from './helpers'
 import { type Block, type Reply, type SentRequest, call, respond, strangeWords, text, thinking } from './setup/claude'
 
 const DAY = '2026-06-10'
-const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true }
+const EVERYTHING = { plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: true, body: true, screen: true, coding: true }
 
 /** What the model was sent, and what it will say next. */
 let requests: SentRequest[] = []

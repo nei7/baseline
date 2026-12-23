@@ -19,7 +19,18 @@ import 'package:http/http.dart' as http;
 import 'support/app.dart';
 import 'support/fake_server.dart';
 
-const _allow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: true, journal: false, body: true);
+const _allow = AssistantAllow(
+  plan: true,
+  habits: true,
+  training: true,
+  nutrition: true,
+  shopping: true,
+  mood: true,
+  journal: false,
+  body: true,
+  screen: false,
+  coding: false,
+);
 
 AssistantState _state({bool enabled = true, bool weekly = false, String time = '08:00'}) => AssistantState(
   available: true,

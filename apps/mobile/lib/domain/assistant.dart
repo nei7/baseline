@@ -6,13 +6,34 @@ import 'basics.dart';
 
 /// Where the switches stand on the screen that asks: mood, the journal and what the devices of the
 /// person measured wait for a decision of their own.
-const defaultAllow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: false, journal: false, body: false);
+const defaultAllow = AssistantAllow(
+  plan: true,
+  habits: true,
+  training: true,
+  nutrition: true,
+  shopping: true,
+  mood: false,
+  journal: false,
+  body: false,
+  screen: false,
+  coding: false,
+);
 
 extension AllowSent on AssistantAllow {
   /// As it is sent: with every switch this app shows. One left out would stay as the server has it,
   /// which is meant for an app that does not know the switch.
-  AssistantAllowInput get sent =>
-      AssistantAllowInput(plan: plan, habits: habits, training: training, nutrition: nutrition, shopping: shopping, mood: mood, journal: journal, body: body);
+  AssistantAllowInput get sent => AssistantAllowInput(
+    plan: plan,
+    habits: habits,
+    training: training,
+    nutrition: nutrition,
+    shopping: shopping,
+    mood: mood,
+    journal: journal,
+    body: body,
+    screen: screen,
+    coding: coding,
+  );
 }
 
 final _spaces = RegExp(r'\s+');

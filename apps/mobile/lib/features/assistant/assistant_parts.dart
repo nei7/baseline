@@ -53,6 +53,8 @@ class _AssistantSettingsFormState extends State<AssistantSettingsForm> {
       'mood': (_allow.mood, (on) => _allow.copyWith(mood: on)),
       'journal': (_allow.journal, (on) => _allow.copyWith(journal: on)),
       'body': (_allow.body, (on) => _allow.copyWith(body: on)),
+      'screen': (_allow.screen, (on) => _allow.copyWith(screen: on)),
+      'coding': (_allow.coding, (on) => _allow.copyWith(coding: on)),
     };
     return Gaps(20, [
       Gaps(8, [

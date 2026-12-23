@@ -1834,6 +1834,14 @@
       "body": {
         "name": "Sen i kroki z urządzeń",
         "what": "Noce i kroki zmierzone przez opaskę, zegarek albo telefon."
+      },
+      "screen": {
+        "name": "Czas przed ekranem telefonu",
+        "what": "Ile czasu telefon był odblokowany, o których godzinach i w jakich aplikacjach."
+      },
+      "coding": {
+        "name": "Kodowanie",
+        "what": "Czas kodowania z WakaTime: godziny, projekty i języki."
       }
     },
     "composer": {

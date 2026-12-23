@@ -102,6 +102,8 @@ const refuse = (content: string): ToolAnswer => ({ content, isError: true })
 
 const day = z.string().describe('A day as YYYY-MM-DD')
 const MAX_DAYS = 35
+/** Parts no tool that shows one day ever reads: not having them there is not something the person kept back. */
+const NOT_OF_A_DAY: readonly AssistantData[] = ['journal', 'body', 'screen', 'coding']
 const MAX_JOURNAL_DAYS = 14
 const MAX_JOURNAL_CHARS = 1500
 
@@ -154,7 +156,7 @@ const getDayTool = tool({
           }
         : undefined,
       // What a day never shows is not something the person kept from it.
-      notShared: (Object.keys(allow) as AssistantData[]).filter((part) => !allow[part] && part !== 'journal' && part !== 'body')
+      notShared: (Object.keys(allow) as AssistantData[]).filter((part) => !allow[part] && !NOT_OF_A_DAY.includes(part))
     })
   }
 })
@@ -752,7 +754,9 @@ const NOT_SHARED: Record<AssistantData, string> = {
   shopping: 'the offers of their shops and their shopping list',
   mood: 'their mood',
   journal: 'their journal',
-  body: 'what their devices measured'
+  body: 'what their devices measured',
+  screen: 'the time on their phone',
+  coding: 'the time they spend coding'
 }
 
 /** Runs a tool the model asked for. Whatever goes wrong comes back as words, so the model can go on. */
