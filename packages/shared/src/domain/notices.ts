@@ -2,7 +2,7 @@
  * What a notification lets a person do without opening the app. The server goes by these rules
  * when it sends one to a browser, the phone when it shows its own: it has them again in Dart.
  */
-import type { Habit, TodayHabit } from '../schemas/habits'
+import type { Habit, HabitLogInput, TodayHabit } from '../schemas/habits'
 import { minutesOf } from './planner'
 
 /**
@@ -26,6 +26,11 @@ export type NoticeAction = (typeof NOTICE_ACTIONS)[number]
 /** What a reminder can be answered with where nothing in the app changes by it. */
 export const REMINDER_ANSWERS = ['later', 'quiet'] as const
 export type ReminderAnswer = (typeof REMINDER_ANSWERS)[number]
+
+/** The buttons that write something into the day of a habit. */
+export const HABIT_ANSWERS = ['done', 'minimal', 'skip'] as const
+export type HabitAnswer = (typeof HABIT_ANSWERS)[number]
+export const isHabitAnswer = (action: NoticeAction): action is HabitAnswer => (HABIT_ANSWERS as readonly string[]).includes(action)
 
 /** Android shows this many buttons under a notification. Browsers show the first two, some none. */
 export const MOST_ACTIONS = 3
@@ -54,6 +59,22 @@ export function habitWaits(item: Pick<TodayHabit, 'due' | 'log' | 'stats'> & { h
   if (item.log !== null && item.log.status !== 'partial') return false
   const { schedule } = item.habit
   return schedule.type !== 'timesPerWeek' || item.stats.keptThisWeek < schedule.times
+}
+
+/**
+ * What a button under a notification writes into the day of a habit; null when it writes nothing.
+ * A notification can be hours old, and a button must never undo or lower what the person wrote in
+ * the app since. So it works only on a habit that still waits, the smaller version only where
+ * there is one, and a day off never takes away an amount logged in part.
+ */
+export function buttonLog(
+  item: Pick<TodayHabit, 'due' | 'log' | 'stats'> & { habit: Pick<Habit, 'schedule' | 'archivedAt' | 'kind' | 'minimalTarget' | 'minimalLabel'> },
+  answer: HabitAnswer
+): HabitLogInput | null {
+  if (!habitWaits(item)) return null
+  if (answer === 'skip') return item.log === null ? { status: 'skipped' } : null
+  if (answer === 'minimal') return hasMinimal(item.habit) ? { status: 'minimal' } : null
+  return { status: 'done' }
 }
 
 /** A reminder put off comes back after this long. */
