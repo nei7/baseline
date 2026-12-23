@@ -1,4 +1,4 @@
-import { HabitHistorySchema, HabitListSchema, HabitSchema } from '@baseline/shared'
+import { HabitHistorySchema, HabitListSchema, HabitSchema, HabitTrySchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -11,14 +11,18 @@ import {
   type getHabitHistoryRoute,
   type listHabitsRoute,
   type putHabitLogRoute,
-  type putHabitRoute
+  type putHabitRoute,
+  type tryHabitRuleRoute
 } from './contract'
 import { clearHabitLog, getHabitHistory, listHabits, logHabit, removeHabit, saveHabit } from './service'
+import { tryHabitRule } from './try'
 
 export const listHabitsHandler: RouteHandler<typeof listHabitsRoute, AppEnv> = async (c) => ok(c, HabitListSchema, { items: await listHabits(c.get('user').id) })
 
 export const putHabitHandler: RouteHandler<typeof putHabitRoute, AppEnv> = async (c) =>
   ok(c, HabitSchema, await saveHabit(c.get('user').id, c.req.valid('param').id, c.req.valid('json')))
+
+export const tryHabitRuleHandler: RouteHandler<typeof tryHabitRuleRoute, AppEnv> = async (c) => ok(c, HabitTrySchema, await tryHabitRule(c.get('user').id, c.req.valid('json')))
 
 export const deleteHabitHandler: RouteHandler<typeof deleteHabitRoute, AppEnv> = async (c) => {
   const { id } = c.req.valid('param')

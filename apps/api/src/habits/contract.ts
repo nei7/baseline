@@ -5,9 +5,12 @@ import {
   HabitListSchema,
   HabitLogInputSchema,
   HabitSchema,
+  HabitTryInputSchema,
+  HabitTrySchema,
   IdSchema,
   LocalDateSchema,
   ProgressSchema,
+  TRY_DAYS,
   TodayHabitSchema
 } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
@@ -44,6 +47,17 @@ export const putHabitRoute = createRoute({
     409: problem('The habit was deleted, or the request tries to change its kind'),
     ...sessionProblems
   }
+})
+
+export const tryHabitRuleRoute = createRoute({
+  ...guarded,
+  method: 'post',
+  path: '/api/v1/habits/try',
+  operationId: 'tryHabitRule',
+  summary: 'What a rule would have counted on the days that have just passed',
+  description: `For the form of a habit, before anything is saved: the number of each of the last ${TRY_DAYS} days, on how many of them the habit would have been kept, and between which values the number mostly lay. Nothing is written.`,
+  request: { body: jsonBody(HabitTryInputSchema) },
+  responses: { 200: json(HabitTrySchema, 'The days, the oldest first'), ...sessionProblems }
 })
 
 export const HabitRemovedSchema = z.object({ id: IdSchema }).meta({ id: 'HabitRemoved' })

@@ -198,6 +198,7 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'signals', description: 'Steps and the pulse through the day and in a workout, put together from all the trackers that measured them' },
       { name: 'scores', description: 'The scores of a day: of its night, of the recovery after it, of the load on a scale of 0 to 21 and of the stress of the body. Worked out when read, by formulas of this app' },
       { name: 'aims', description: 'The aims a person sets for their days and weeks (sleep, steps, workouts, food), and the points of those that are met' },
+      { name: 'time', description: 'How a day was spent: the time a phone was in use, coding as WakaTime counts it, and both on one clock with sleep, workouts, the plan and steps' },
       { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
       { name: 'pictures', description: "Photographs of the person's own exercises, dishes and steps of recipes" },

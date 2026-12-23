@@ -9,8 +9,8 @@ import { db } from '../db/client'
 import * as schema from '../db/schema'
 import { ApiError } from '../http/errors'
 
-/** Not the person's data but the means of logging in and of reaching their devices, and pictures that belong to shops. */
-const LEFT_OUT = new Set<PgTable>([schema.users, schema.sessions, schema.accounts, schema.verifications, schema.pushDevices, schema.offerPictures])
+/** Not the person's data but the means of logging in, of reaching their devices and of reading their WakaTime account, and pictures that belong to shops. */
+const LEFT_OUT = new Set<PgTable>([schema.users, schema.sessions, schema.accounts, schema.verifications, schema.pushDevices, schema.offerPictures, schema.codingLinks])
 
 /** Every table that has rows of one person. A table added later is here by itself. */
 export const personalTables = (): (PgTable & { userId: PgColumn })[] =>

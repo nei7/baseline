@@ -56,9 +56,11 @@ import {
 } from './connections/handlers'
 import { deleteMeasurementRoute, listMeasurementsRoute, putMeasurementRoute } from './body/contract'
 import { deleteMeasurementHandler, listMeasurementsHandler, putMeasurementHandler } from './body/handlers'
+import { getCodingLinkRoute, putCodingLinkRoute, refreshCodingRoute, removeCodingLinkRoute } from './coding/contract'
+import { getCodingLinkHandler, putCodingLinkHandler, refreshCodingHandler, removeCodingLinkHandler } from './coding/handlers'
 import type { AppEnv } from './context'
-import { deleteHabitLogRoute, deleteHabitRoute, getHabitHistoryRoute, listHabitsRoute, putHabitLogRoute, putHabitRoute } from './habits/contract'
-import { deleteHabitHandler, deleteHabitLogHandler, getHabitHistoryHandler, listHabitsHandler, putHabitHandler, putHabitLogHandler } from './habits/handlers'
+import { deleteHabitLogRoute, deleteHabitRoute, getHabitHistoryRoute, listHabitsRoute, putHabitLogRoute, putHabitRoute, tryHabitRuleRoute } from './habits/contract'
+import { deleteHabitHandler, deleteHabitLogHandler, getHabitHistoryHandler, listHabitsHandler, putHabitHandler, putHabitLogHandler, tryHabitRuleHandler } from './habits/handlers'
 import { healthRoute } from './meta/contract'
 import { healthHandler } from './meta/handlers'
 import { deleteJournalEntryRoute, getJournalEntryRoute, listJournalRoute, putJournalEntryRoute } from './mind/contract'
@@ -67,6 +69,8 @@ import { addTrackerRoute, chooseTrackerRoute, exportNightsRoute, getNightRoute, 
 import { addTrackerHandler, chooseTrackerHandler, exportNightsHandler, getNightHandler, joinTrackerHandler, listNightsHandler, listTrackersHandler, removeTrackerHandler, renewTrackerKeyHandler, syncNightsHandler } from './nights/handlers'
 import { listScoresRoute } from './scores/contract'
 import { listScoresHandler } from './scores/handlers'
+import { forgetScreenRoute, syncScreenRoute } from './screen/contract'
+import { forgetScreenHandler, syncScreenHandler } from './screen/handlers'
 import { getHeartRoute, getWorkoutHeartRoute, listLoadRoute, listStepsRoute, putWorkoutHeartRoute, syncHeartRoute, syncStepsRoute } from './signals/contract'
 import { getHeartHandler, getWorkoutHeartHandler, listLoadHandler, listStepsHandler, putWorkoutHeartHandler, syncHeartHandler, syncStepsHandler } from './signals/handlers'
 import {
@@ -151,6 +155,8 @@ import { getPictureRoute, putPictureRoute } from './pictures/contract'
 import { getPictureHandler, putPictureHandler } from './pictures/handlers'
 import { deleteShopRoute, findPlacesRoute, findShopsRoute, listShopsRoute, putShopRoute } from './shops/contract'
 import { deleteShopHandler, findPlacesHandler, findShopsHandler, listShopsHandler, putShopHandler } from './shops/handlers'
+import { getTimeDayRoute, listTimeRoute } from './time/contract'
+import { getTimeDayHandler, listTimeHandler } from './time/handlers'
 import { getTodayRoute, listCheckinsRoute, putCheckinRoute, putDayModeRoute } from './today/contract'
 import { getTodayHandler, listCheckinsHandler, putCheckinHandler, putDayModeHandler } from './today/handlers'
 import {
@@ -231,6 +237,7 @@ export const endpoints: Endpoint[] = [
   endpoint(listCheckinsRoute, listCheckinsHandler),
 
   endpoint(listHabitsRoute, listHabitsHandler),
+  endpoint(tryHabitRuleRoute, tryHabitRuleHandler),
   endpoint(putHabitRoute, putHabitHandler),
   endpoint(deleteHabitRoute, deleteHabitHandler),
   endpoint(getHabitHistoryRoute, getHabitHistoryHandler),
@@ -277,6 +284,15 @@ export const endpoints: Endpoint[] = [
   endpoint(putAimRoute, putAimHandler),
   endpoint(getWorkoutHeartRoute, getWorkoutHeartHandler),
   endpoint(putWorkoutHeartRoute, putWorkoutHeartHandler),
+
+  endpoint(syncScreenRoute, syncScreenHandler),
+  endpoint(forgetScreenRoute, forgetScreenHandler),
+  endpoint(getCodingLinkRoute, getCodingLinkHandler),
+  endpoint(putCodingLinkRoute, putCodingLinkHandler),
+  endpoint(removeCodingLinkRoute, removeCodingLinkHandler),
+  endpoint(refreshCodingRoute, refreshCodingHandler),
+  endpoint(listTimeRoute, listTimeHandler),
+  endpoint(getTimeDayRoute, getTimeDayHandler),
 
   endpoint(listJournalRoute, listJournalHandler),
   endpoint(getJournalEntryRoute, getJournalEntryHandler),
