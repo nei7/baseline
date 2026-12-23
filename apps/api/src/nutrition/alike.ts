@@ -162,11 +162,27 @@ const weightOf = (recipe: number, name: number) => recipe ** 3 * (0.3 + name) **
 /** What 100 g of two products differ in, in steps that matter. Where one does not say, it is taken to differ a little. */
 const STEPS: [at: number, field: keyof LabelValues, step: number][] = [[4, 'kcal', 100], [5, 'proteinG', 5], [6, 'fatG', 8], [8, 'fiberG', 3], [9, 'sugarsG', 10], [10, 'satFatG', 4], [11, 'saltG', 0.7]]
 const NOT_SAID = 0.3
-const closeness = (per100: LabelValues, row: ProductRow): number =>
-  Math.exp(-STEPS.reduce((sum, [at, field, step]) => {
-    const [mine, its] = [per100[field], row[at] as number | null]
-    return sum + (mine === null || its === null ? NOT_SAID : Math.abs(mine - its) / step)
-  }, 0))
+
+let said: { of: Recipe[], values: Float64Array } | null = null
+/** What the labels of all the recipes say, one after another in the order of STEPS; NaN where they do not. In one row, for all of it is gone through for every product. */
+function saidBy(all: Recipe[]): Float64Array {
+  if (said?.of !== all) said = { of: all, values: Float64Array.from(all.flatMap(({ row }) => STEPS.map(([at]) => (row[at] as number | null) ?? NaN))) }
+  return said.values
+}
+
+/** How far each recipe is from these values, in steps. */
+function distances(per100: LabelValues, all: Recipe[]): Float64Array {
+  const values = saidBy(all)
+  const far = new Float64Array(all.length)
+  for (const [nth, [, field, step]] of STEPS.entries()) {
+    const mine = per100[field] ?? NaN
+    for (let at = 0; at < far.length; at++) {
+      const apart = Math.abs(mine - values[at * STEPS.length + nth]!) / step
+      far[at]! += Number.isNaN(apart) ? NOT_SAID : apart
+    }
+  }
+  return far
+}
 
 const mostFirst = (found: Like[]): Like[] => found.sort((a, b) => b.weight - a.weight || a.row[0].localeCompare(b.row[0]))
 
@@ -178,12 +194,16 @@ const NEAREST = 200
 /** Those with a list whose 100 g have about the same, called alike or not, the most alike first. */
 function alikeInValues(product: Wanted, per100: LabelValues): Like[] {
   const words = allWordsOf(product)
-  const near = allRecipes().all.map((recipe) => ({ recipe, close: closeness(per100, recipe.row) }))
+  const { all } = allRecipes()
+  const far = distances(per100, all)
+  // Sorting only the numbers takes a tenth of the time: thousands of recipes, for each of thousands of products.
+  const furthest = far.toSorted()[NEAREST - 1] ?? Infinity
+  const near = all.flatMap((recipe, at) => (far[at]! <= furthest ? [{ recipe, far: far[at]! }] : []))
   return mostFirst(
     near
-      .sort((a, b) => b.close - a.close)
+      .sort((a, b) => a.far - b.far)
       .slice(0, NEAREST)
-      .map(({ recipe: { row, list, words: its }, close }) => ({ row, list, weight: close * weightOf(1, alikeInWords(words, its)) }))
+      .map(({ recipe: { row, list, words: its }, far }) => ({ row, list, weight: Math.exp(-far) * weightOf(1, alikeInWords(words, its)) }))
   )
 }
 
