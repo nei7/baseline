@@ -150,6 +150,7 @@ class Content {
       ownNightSources = _list(json['ownNightSources'], Source.fromJson),
       foodScoreEvidence = (json['foodScore'] as Json)['evidence'] as String,
       foodScoreSources = _list((json['foodScore'] as Json)['sources'], Source.fromJson),
+      scoreSources = (json['scoreSources'] as Json).map((key, value) => MapEntry(key, _list(value, Source.fromJson))),
       nutrientUnits = (json['nutrientUnits'] as Json).cast<String, String>();
 
   static Future<Content> load([AssetBundle? bundle]) async =>
@@ -187,7 +188,20 @@ class Content {
   /// How strong the research behind the score of a food is, and where the score is from.
   final String foodScoreEvidence;
   final List<Source> foodScoreSources;
+
+  /// What stands behind each of the scores: `sleep`, `recovery`, `strain` and `stress`.
+  final Map<String, List<Source>> scoreSources;
   final Map<String, String> nutrientUnits;
 
   Source source(String key) => sources[key]!;
+
+  /// Several lists of sources as one, in their order, with nothing said twice.
+  static List<Source> together(Iterable<Iterable<Source>> lists) {
+    final seen = <String>{};
+    return [
+      for (final list in lists)
+        for (final source in list)
+          if (seen.add(source.url)) source,
+    ];
+  }
 }

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:baseline/api/schema.g.dart';
+import 'package:baseline/domain/aims.dart';
 import 'package:baseline/domain/assistant.dart';
 import 'package:baseline/domain/barcode.dart';
 import 'package:baseline/domain/body.dart';
@@ -25,6 +26,7 @@ import 'package:baseline/domain/nutrition.dart';
 import 'package:baseline/domain/pictures.dart';
 import 'package:baseline/domain/planner.dart';
 import 'package:baseline/domain/progress.dart';
+import 'package:baseline/domain/scores.dart';
 import 'package:baseline/domain/signals.dart';
 import 'package:baseline/domain/training.dart';
 import 'package:baseline/domain/weeks.dart';
@@ -305,6 +307,33 @@ void main() {
       for (final (:date, :index, :load, :measuredMin, :whole) in loadBars(list(a[0], LoadDay.fromJson), a[1] as String, a[2] as String))
         {'date': date, 'index': index, 'load': load, 'measuredMin': measuredMin, 'whole': whole},
     ],
+    'scoresFrom': (a) => scoresFrom(a[0] as String),
+    'ringShare': (a) => ringShare(a[0] as num?, a[1] as num),
+    'dayClockText': (a) => dayClockText(a[0] as num),
+    'stressBand': (a) => stressBand(a[0] as num).wire,
+    'stressParts': (a) {
+      final day = a[0] as Json;
+      return [
+        for (final (:band, :minutes, :share) in stressParts(lowMin: day['lowMin'] as int, midMin: day['midMin'] as int, highMin: day['highMin'] as int))
+          {'band': band.wire, 'minutes': minutes, 'share': share},
+      ];
+    },
+    'levelBars': (a) => [
+      for (final (:piece, :level, :band) in levelBars([for (final level in a[0] as List) number(level)])) {'piece': piece, 'level': level, 'band': band.wire},
+    ],
+    'scoreBars': (a) => [
+      for (final (:date, :index, :value, :band) in scoreBars(
+        list(a[0], ScoreDay.fromJson),
+        ScoreKind.values.byName(a[1] as String),
+        a[2] as String,
+        a[3] as String,
+      ))
+        {'date': date, 'index': index, 'value': value, 'band': band},
+    ],
+    'aimShare': (a) {
+      final aim = a[0] as Json;
+      return aimShare(kind: AimKind.of(aim['kind']), value: number(aim['value']), target: number(aim['target']));
+    },
     'choicesFor': (a) => [for (final tracker in choicesFor(list(a[0], Tracker.fromJson), Signal.of(a[1]))) tracker.id],
     'stepLines': (a) => [
       for (final (:tracker, :points) in stepLines(list(a[0], StepDay.fromJson), list(a[1], Tracker.fromJson)))
@@ -422,6 +451,24 @@ void main() {
       'LATELY_DAYS': latelyDays,
       'LATELY_MIN_NIGHTS': latelyMinNights,
       'BARS_DAYS': barsDays,
+      'SCORE_DAYS': scoreDays,
+      'STRAIN_MOST': strainMost,
+      'STRESS_MOST': stressMost,
+      'REGULAR_MIN_NIGHTS': regularMinNights,
+      'LEVEL_BANDS': [for (final band in LevelBand.values) band.wire],
+      'STRAIN_BANDS': [for (final band in StrainBand.values) band.wire],
+      'AIM_KINDS': [for (final kind in AimKind.values) kind.wire],
+      'AIM_RULES': {
+        for (final MapEntry(key: kind, value: rule) in aimRules.entries)
+          kind.wire: {
+            'period': rule.period.wire,
+            'area': rule.area.wire,
+            'amount': switch (rule.amount) {
+              null => null,
+              (:final min, :final max, :final step, :final start) => {'min': min, 'max': max, 'step': step, 'start': start},
+            },
+          },
+      },
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
   };

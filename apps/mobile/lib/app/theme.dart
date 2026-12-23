@@ -29,6 +29,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.organisation,
     required this.stages,
     required this.zones,
+    required this.levels,
   });
 
   final Color background;
@@ -65,6 +66,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final List<Color> stages;
   final List<Color> zones;
 
+  // A low, a usual and a high score or level: one hue in three steps of lightness, in an order, and
+  // never a red. The word next to the number says the same, so the colour is the second sign.
+  final List<Color> levels;
+
   Color area(Area area) => switch (area) {
     Area.strength => strength,
     Area.nutrition => nutrition,
@@ -93,6 +98,7 @@ class AppColors extends ThemeExtension<AppColors> {
     organisation: Color(0xFFF2A600),
     stages: [Color(0xFF84B9F3), Color(0xFF338CED), Color(0xFF1B64BE), Color(0xFF0E3D7E)],
     zones: [Color(0xFFFE9A6D), Color(0xFFEE6C29), Color(0xFFBD4C02), Color(0xFF893500)],
+    levels: [Color(0xFF84B9F3), Color(0xFF338CED), Color(0xFF0E3D7E)],
   );
 
   static const dark = AppColors(
@@ -116,6 +122,7 @@ class AppColors extends ThemeExtension<AppColors> {
     organisation: Color(0xFFD28E05),
     stages: [Color(0xFF1757AC), Color(0xFF257DE0), Color(0xFF6AABF1), Color(0xFFB6D5F8)],
     zones: [Color(0xFF8E3500), Color(0xFFC34D01), Color(0xFFF16F30), Color(0xFFFFAE8B)],
+    levels: [Color(0xFF1757AC), Color(0xFF338CED), Color(0xFFB6D5F8)],
   );
 
   @override

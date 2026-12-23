@@ -64,6 +64,19 @@ class NightServer {
   /// Between which days the load was asked for, each time.
   final List<(LocalDate, LocalDate)> loadsAsked = [];
 
+  /// The scores it has, by day. null: a server from before there were scores, which knows no such address.
+  Map<LocalDate, ScoreDay>? scores;
+
+  /// Between which days the scores were asked for, each time.
+  final List<(LocalDate, LocalDate)> scoresAsked = [];
+
+  /// The aims of a person. null: a server from before there were aims.
+  List<Aim>? aims;
+
+  /// For which day the aims were asked for, each time, and what was set, by the kind in the address.
+  final List<LocalDate> aimsAsked = [];
+  final List<(String, AimInput)> aimsSet = [];
+
   static const at = '2026-12-18T08:00:00.000Z';
 
   /// What the real one takes for the timeline of a night: its letters, a day of them at most, and
@@ -192,7 +205,19 @@ class NightServer {
     'GET /api/v1/heart/*': (http.Request request) {
       final date = request.url.pathSegments.last;
       const none = <int?>[];
-      return (pulse[date] ?? HeartDay(date: date, beats: none, trackers: const [], average: null, highest: null, usual: null, usualDays: 0, aroused: const []))
+      return (pulse[date] ??
+              HeartDay(
+                date: date,
+                beats: none,
+                trackers: const [],
+                average: null,
+                highest: null,
+                usual: null,
+                usualDays: 0,
+                aroused: const [],
+                levels: const [],
+                stress: null,
+              ))
           .toJson();
     },
     'GET /api/v1/load': (http.Request request) {
@@ -200,7 +225,7 @@ class NightServer {
       loadsAsked.add((from, to));
       LoadDay unknown(HeartDay day) {
         final measured = day.beats.nonNulls.length * pieceMin.toDouble();
-        return LoadDay(date: day.date, load: null, zoneMin: null, measuredMin: measured, whole: measured >= wholeDayMin);
+        return LoadDay(date: day.date, load: null, strain: null, strainBand: null, zoneMin: null, measuredMin: measured, whole: measured >= wholeDayMin);
       }
 
       final report =
@@ -213,11 +238,45 @@ class NightServer {
             basis: null,
             missing: const [LoadMissing.resting, LoadMissing.highest],
             usual: null,
+            usualStrain: null,
             usualDays: 0,
             recent: null,
             before: null,
           );
       return report.toJson();
+    },
+    'GET /api/v1/scores': (http.Request request) {
+      final {'from': from, 'to': to} = request.url.queryParameters;
+      scoresAsked.add((from, to));
+      final days = scores;
+      if (days == null) return FakeServer.problem(404, 'not_found');
+      return ScoreReport(
+        items: [
+          for (final date in days.keys.toList()..sort())
+            if (date >= from && date <= to) days[date]!,
+        ],
+      ).toJson();
+    },
+    'GET /api/v1/aims': (http.Request request) {
+      final date = request.url.queryParameters['date']!;
+      aimsAsked.add(date);
+      final items = aims;
+      return items == null ? FakeServer.problem(404, 'not_found') : Aims(date: date, items: items).toJson();
+    },
+    // Like the real one, it keeps the switch and the number and says the rest again.
+    'PUT /api/v1/aims/*': (http.Request request) {
+      final kind = request.url.pathSegments.last;
+      final input = AimInput.fromJson(jsonDecode(request.body) as Json);
+      aimsSet.add((kind, input));
+      final items = aims;
+      if (items == null) return FakeServer.problem(404, 'not_found');
+      aims = [
+        for (final aim in items)
+          aim.kind.wire == kind
+              ? aim.copyWith(active: input.active, amount: input.amount, value: input.active ? aim.value : null, met: input.active && aim.met)
+              : aim,
+      ];
+      return Aims(date: input.date, items: aims!).toJson();
     },
     'GET /api/v1/workouts': (http.Request request) {
       final {'from': from, 'to': to} = request.url.queryParameters;
@@ -225,7 +284,17 @@ class NightServer {
     },
     'PUT /api/v1/workouts/*': (http.Request request) {
       workoutHearts.add((request.url.pathSegments[3], WorkoutHeartInput.fromJson(jsonDecode(request.body) as Json)));
-      return const WorkoutHeart(beats: [], everySec: 5, average: null, highest: null, trackers: [], load: null, zoneMin: null).toJson();
+      return const WorkoutHeart(
+        beats: [],
+        everySec: 5,
+        average: null,
+        highest: null,
+        trackers: [],
+        load: null,
+        strain: null,
+        strainBand: null,
+        zoneMin: null,
+      ).toJson();
     },
     'GET /api/v1/journal': {'items': <Object>[]},
     'GET /api/v1/checkins': {'items': <Object>[]},
