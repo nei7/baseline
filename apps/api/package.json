@@ -31,6 +31,7 @@
     "@baseline/shared": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "@hono/zod-openapi": "^1.6.4",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@scalar/hono-api-reference": "^0.12.32",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
@@ -43,6 +44,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "@types/web-push": "^3.6.4",

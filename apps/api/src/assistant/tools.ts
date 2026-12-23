@@ -65,6 +65,11 @@ export interface ToolContext {
   /** The person's today. */
   today: LocalDate
   allow: AssistantAllow
+  /**
+   * Whether habits, tasks and events are named with their ids as well. Only for an assistant that
+   * can tick them off or change them, which the one of the app cannot: it is told nothing it has no use for.
+   */
+  ids?: boolean
 }
 
 export interface ToolAnswer {
@@ -76,7 +81,7 @@ export interface ToolAnswer {
   crisis?: boolean
 }
 
-interface Tool<S extends z.ZodType = z.ZodType> {
+export interface Tool<S extends z.ZodType = z.ZodType> {
   name: string
   description: string
   schema: S
@@ -116,7 +121,7 @@ const getDayTool = tool({
   schema: z.object({ date: day }),
   strict: true,
   needs: null,
-  run: async ({ userId, today, allow }, { date }) => {
+  run: async ({ userId, today, allow, ids }, { date }) => {
     if (!isLocalDate(date)) return refuse('Days are written as YYYY-MM-DD.')
     const overview = allow.habits || allow.mood ? await getToday(userId, date) : null
     const plan = allow.plan ? await listPlanner(userId, date, date, false) : null
@@ -127,6 +132,7 @@ const getDayTool = tool({
       hardDay: overview ? overview.mode === 'hard' : undefined,
       habits: allow.habits
         ? overview?.habits.map(({ habit, due, log, stats }) => ({
+            habitId: ids ? habit.id : undefined,
             name: habit.name,
             due,
             status: log?.status ?? null,
@@ -138,7 +144,7 @@ const getDayTool = tool({
           }))
         : undefined,
       checkin: allow.mood && overview ? (overview.checkin ?? 'none yet') : undefined,
-      plan: plan?.map(({ kind, title, time, durationMin, priority, energy, doneDate }) => ({ kind, title, time, durationMin, priority, energy, done: doneDate !== null })),
+      plan: plan?.map(({ id, kind, title, time, durationMin, priority, energy, doneDate }) => ({ itemId: ids ? id : undefined, kind, title, time, durationMin, priority, energy, done: doneDate !== null })),
       workouts: layers?.workouts.map(({ name, done }) => ({ name, done })),
       food: food
         ? {
@@ -225,13 +231,13 @@ const getPlanTool = tool({
   schema: z.object({ from: day, to: day }),
   strict: true,
   needs: 'plan',
-  run: async ({ userId, today, allow }, { from, to }) => {
+  run: async ({ userId, today, allow, ids }, { from, to }) => {
     const problem = rangeProblem(from, to, MAX_DAYS)
     if (problem) return refuse(problem)
     const items = await listPlanner(userId, from, to, true)
     const layers = allow.training ? await getPlannerLayers(userId, from, to, today) : null
     return say({
-      items: items.map(({ kind, title, notes, date, time, durationMin, priority, energy, repeat, doneDate }) => ({ kind, title, notes: notes || undefined, date, time, durationMin, priority, energy, repeat, doneDate })),
+      items: items.map(({ id, kind, title, notes, date, time, durationMin, priority, energy, repeat, doneDate }) => ({ itemId: ids ? id : undefined, kind, title, notes: notes || undefined, date, time, durationMin, priority, energy, repeat, doneDate })),
       workouts: layers?.workouts.map(({ date, name, done }) => ({ date, name, done }))
     })
   }
@@ -243,11 +249,11 @@ const getHabitsTool = tool({
   schema: z.object({}),
   strict: true,
   needs: 'habits',
-  run: async ({ userId }) =>
+  run: async ({ userId, ids }) =>
     say(
       (await listHabits(userId))
         .filter((habit) => habit.archivedAt === null)
-        .map(({ name, kind, area, unit, target, minimalTarget, cue, minimalLabel, schedule, auto }) => ({ name, kind, area, unit, target, minimalTarget, cue, minimalLabel, schedule, keptBy: auto?.type ?? 'hand' }))
+        .map(({ id, name, kind, area, unit, target, minimalTarget, cue, minimalLabel, schedule, auto }) => ({ habitId: ids ? id : undefined, name, kind, area, unit, target, minimalTarget, cue, minimalLabel, schedule, keptBy: auto?.type ?? 'hand' }))
     )
 })
 
@@ -690,7 +696,11 @@ const proposeProgramTool = tool({
   }
 })
 
-const TOOLS: readonly Tool[] = [
+/**
+ * In this order they go to the model of the app. Another assistant, connected by the person, is
+ * given the same ones under words of its own (src/connections): nothing here changes for it.
+ */
+export const TOOLS: readonly Tool[] = [
   getDayTool,
   getPeriodTool,
   getTrainingTool,
