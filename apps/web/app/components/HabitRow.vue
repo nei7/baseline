@@ -10,6 +10,8 @@ const props = defineProps<{
   item: TodayHabit
   /** A hard day: the tap records the minimal version, and the row shows what that is. */
   hard?: boolean
+  /** A notification about this habit led here: the row comes into view and stands out for a moment. */
+  marked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -18,6 +20,9 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const row = useTemplateRef<HTMLElement>('row')
+watch(() => props.marked, marked => marked && row.value?.scrollIntoView({ block: 'center' }), { flush: 'post' })
 
 const habit = computed(() => props.item.habit)
 const log = computed(() => props.item.log)
@@ -81,7 +86,12 @@ const toggleLabel = computed(() => {
 </script>
 
 <template>
-  <li class="flex items-center gap-3 py-3">
+  <li
+    ref="row"
+    class="flex items-center gap-3 py-3 outline-offset-4 outline-primary/60"
+    :class="{ 'rounded-lg outline-2': marked }"
+    :aria-current="marked ? 'true' : undefined"
+  >
     <button
       type="button"
       :aria-label="toggleLabel"

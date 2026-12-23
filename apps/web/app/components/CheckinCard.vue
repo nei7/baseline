@@ -56,6 +56,19 @@ function openDetails() {
   editing.value = true
 }
 
+const heading = useTemplateRef<HTMLElement>('heading')
+
+/**
+ * Brings the check-in into view, for a person a reminder led here. The faces are all of it until
+ * one is chosen; with a mood already there, the rest opens.
+ */
+function show() {
+  if (props.checkin && !editing.value) openDetails()
+  void nextTick(() => heading.value?.scrollIntoView({ block: 'center' }))
+}
+
+defineExpose({ show })
+
 // The night may come from the server while the details are already open.
 watch(() => props.measuredSleep, (hours) => {
   if (editing.value && form.sleepHours === '' && (props.checkin?.sleepHours ?? null) === null) form.sleepHours = formatDecimal(hours)
@@ -87,7 +100,10 @@ const sleepInvalid = computed(() => {
 
 <template>
   <UCard>
-    <div class="flex items-center justify-between gap-3">
+    <div
+      ref="heading"
+      class="flex items-center justify-between gap-3"
+    >
       <h2 class="font-medium text-highlighted">
         {{ checkin ? t('checkin.done') : t('checkin.question') }}
       </h2>

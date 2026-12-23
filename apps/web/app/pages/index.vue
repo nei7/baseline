@@ -3,6 +3,8 @@ import { isKept, sleepHoursOf } from '@baseline/shared'
 
 const { t, d } = useI18n()
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
 const session = useSessionStore()
 const store = useTodayStore()
 const nights = useNightsStore()
@@ -47,6 +49,33 @@ useEventListener(document, 'visibilitychange', () => {
   void nights.load()
   void signals.load()
 })
+
+// A button under a notification ticked a habit while this screen was open (public/push-sw.js).
+useEventListener('serviceWorker' in navigator ? navigator.serviceWorker : null, 'message', (event: MessageEvent) => {
+  if ((event.data as { type?: unknown } | null)?.type === 'day-changed') void store.load()
+})
+
+const checkinCard = useTemplateRef('checkinCard')
+/** The habit a notification was about. */
+const marked = ref<string | null>(null)
+const { start: unmarkSoon } = useTimeoutFn(() => (marked.value = null), 4000, { immediate: false })
+
+/**
+ * Where a notification leads on this screen: `?checkin=1` to the check-in, `?habit=<id>` to one
+ * habit. Followed once, when the day is there, and then gone from the address: coming back to
+ * this screen later should not jump anywhere. A habit that is not on the list changes nothing.
+ */
+async function followLink() {
+  const { checkin, habit, ...rest } = route.query
+  if (!day.value || (checkin === undefined && habit === undefined)) return
+  await router.replace({ query: rest })
+  if (checkin !== undefined) return checkinCard.value?.show()
+  if (!day.value.habits.some(item => item.habit.id === habit)) return
+  marked.value = habit as string
+  unmarkSoon()
+}
+onMounted(followLink)
+watch([() => day.value !== null, () => route.query.checkin, () => route.query.habit], followLink, { flush: 'post' })
 
 /** What a strap measured last night, to fill in the check-in with. */
 const measuredSleep = computed(() => {
@@ -131,6 +160,7 @@ watch(
 
     <template v-if="day">
       <CheckinCard
+        ref="checkinCard"
         :checkin="day.checkin"
         :measured-sleep="measuredSleep"
         @save="store.saveCheckin"
@@ -158,6 +188,7 @@ watch(
             :key="item.habit.id"
             :item="item"
             :hard="hard"
+            :marked="marked === item.habit.id"
             @log="store.logHabit(item.habit.id, $event)"
             @clear="store.clearHabitLog(item.habit.id)"
           />
@@ -173,6 +204,7 @@ watch(
               :key="item.habit.id"
               :item="item"
               :hard="hard"
+              :marked="marked === item.habit.id"
               @log="store.logHabit(item.habit.id, $event)"
               @clear="store.clearHabitLog(item.habit.id)"
             />
