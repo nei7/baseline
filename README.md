@@ -223,17 +223,17 @@ Godziny przypomnień są wspólne z przeglądarką, ale włącza się je osobno 
 - Zmiany zrobione w przeglądarce telefon uwzględni dopiero po otwarciu aplikacji.
 - Po tygodniu bez otwierania aplikacji przypomnienia milkną.
 
-Pod przypomnieniem są przyciski, a każdy działa bez otwierania aplikacji i bez zasięgu: zmiana czeka wtedy w kolejce, jak każda inna.
+Przypomnienie wysuwa się u góry ekranu razem z przyciskami, a każdy działa bez otwierania aplikacji i bez zasięgu: zmiana czeka wtedy w kolejce, jak każda inna. Na liście powiadomień Android pokazuje przyciski dopiero po rozwinięciu. „Wyślij próbne” w Ustawieniach pokazuje przypomnienie z przyciskami, które niczego nie zmieniają.
 
 - Plan, trening i check-in: „Za godzinę” i „Nie dziś”. Odłożone przypomnienie wraca raz, po godzinie, jeśli dalej jest o czym przypominać i dzień jeszcze trwa. Oba zostają na telefonie.
-- Check-in po rozwinięciu pokazuje skalę nastroju od 1 do 5. Dotknięcie zapisuje check-in z samym nastrojem i tylko wtedy, gdy tego dnia jeszcze go nie ma.
+- Check-in ma skalę nastroju od 1 do 5, przy wysunięciu i po rozwinięciu. Dotknięcie zapisuje check-in z samym nastrojem i tylko wtedy, gdy tego dnia jeszcze go nie ma.
 - Nawyk o swojej godzinie (przełącznik wspólny z przeglądarką, domyślnie wyłączony): „Zrobione”, „Wersja mini”, gdy nawyk ją ma, „Za godzinę” albo „Pomiń dziś”. Nazwę nawyku widać dopiero po włączeniu „Pokazuj nazwy nawyków”. Na zablokowanym ekranie Android pokazuje wtedy wersję bez nazwy, jeśli w telefonie włączono ukrywanie poufnych treści.
 
 Powiadomienie może mieć kilka godzin, więc jego przycisk zapisuje nawyk tylko, dopóki ten czeka: nie nadpisze ilości wpisanej później w aplikacji ani dnia już zaliczonego czy pominiętego.
 
 Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza. Gdy aplikacja schodzi z ekranu, minutnik pokazuje ciche odliczanie z przyciskami: przerwa „+30 s” i „Pomiń”, minutnik kuchenny „+1 min” i „Wyłącz”, także gdy już dzwoni.
 
-Powiadomienia pokazuje sam Android o zaplanowanej chwili, kodem aplikacji, bez wtyczki. Po aktualizacji z wersji 0.3.0 aplikacja kasuje przypomnienia zaplanowane przez dawną wtyczkę i planuje je od nowa. Na emulatorze sprawdziliśmy odhaczenie nawyku, odłożenie planu, nastrój ze skali i wyłączenie minutnika. Na prawdziwym telefonie jeszcze nie: dźwięku i wibracji, wersji na zablokowany ekran, aktualizacji z 0.3.0 ani dotknięcia przy zamkniętej aplikacji.
+Powiadomienia pokazuje sam Android o zaplanowanej chwili, kodem aplikacji, bez wtyczki. Po aktualizacji z wersji 0.3.0 aplikacja kasuje przypomnienia zaplanowane przez dawną wtyczkę i planuje je od nowa. Przypomnienia mają drugi kanał powiadomień, bo pierwszy (do wersji 0.4.0) nie mógł wysuwać się na ekran, a Android nie pozwala tego zmienić w istniejącym. Pierwszy znika po aktualizacji, przy najbliższym przypomnieniu, razem z dźwiękiem, który ktoś dla niego wybrał, a przypomnienia wyłączone w ustawieniach telefonu zostają wyłączone. Dźwięk i wysuwanie ustawia się w telefonie, w powiadomieniach aplikacji. Na emulatorze (Android 16) sprawdziliśmy odhaczenie nawyku, odłożenie planu, nastrój ze skali i wyłączenie minutnika, a na zrzutach ekranu to, że przypomnienie wysuwa się z przyciskami i ze skalą, że słowo po dotknięciu się nie wysuwa i że aktualizacja z 0.4.0 usuwa dawny kanał. Na prawdziwym telefonie jeszcze nie: dźwięku i wibracji, wysuwania się na telefonie innej marki, wersji na zablokowany ekran, aktualizacji z 0.3.0 ani dotknięcia przy zamkniętej aplikacji.
 
 ### Powiadomienie „Teraz”
 
