@@ -73,6 +73,15 @@ export async function listPlanner(userId: string, from: LocalDate, to: LocalDate
   return rows.map(toItem)
 }
 
+/** One task or event of the person's, or null when there is none: a removed one is none. */
+export async function getPlannerItem(userId: string, id: string): Promise<PlannerItem | null> {
+  const [row] = await db
+    .select()
+    .from(plannerItems)
+    .where(and(own(userId), eq(plannerItems.id, id)))
+  return row ? toItem(row) : null
+}
+
 // ---- rounds of a repeating task ---------------------------------------------------------------
 
 /** The rule in one spelling, so two rules can be compared. */
