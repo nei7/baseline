@@ -101,8 +101,9 @@ replaceOpenPrices(OPEN_PRICES)
 
 // A few made-up products of the shops, looked through today: the weekly look does not begin.
 const { writePicture, writeShopProducts } = await import('../src/products/file')
+const lookedOn = new Date().toISOString().slice(0, 10)
 const pack = await drawn(300, 300, '<rect x="90" y="40" width="120" height="220" rx="16" fill="#d08a3c"/><rect x="106" y="110" width="88" height="70" fill="#fff"/>').webp().toBuffer()
-writeShopProducts({ asOf: new Date().toISOString().slice(0, 10), busyUntil: null, products: SHELF })
+writeShopProducts({ asOf: lookedOn, glovoAsOf: lookedOn, busyUntil: null, products: SHELF })
 for (const product of SHELF) if (product.picture) writePicture(product, pack)
 
 // One chain has a leaflet of three pages, of which the last names its product; no site of a shop is ever asked.

@@ -16,12 +16,13 @@ import { type ProductRow, pictureAddress, replaceProductCatalog } from '../src/n
 import { SHOP_SOURCES, seedShopFoods, shopFoodId } from '../src/nutrition/shop-foods'
 import { type ShopProduct, keyOf, shopProducts, useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
 import { knownOf, workedOut } from '../src/products/known'
-import { refreshShopProducts } from '../src/products/refresh'
+import { listedAtGlovo } from '../src/products/glovo'
+import { refreshShopProducts, sitesDue } from '../src/products/refresh'
 import { listShopProducts } from '../src/products/service'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NO_PHOTO, BIEDRONKA_NOT_FOOD, DINO, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NO_PHOTO, BIEDRONKA_NOT_FOOD, DINO, GLOVO, type GlovoTile, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, glovoFront, glovoPage, glovoPageOf, glovoPhoto, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { openFoodFacts } from './setup/open-food-facts'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
@@ -96,6 +97,11 @@ const SAUSAGE = { id: 22, name: 'Kiełbasa biała parzona kg BN26' }
 /** The parts the map of Biedronka names: those with food, smaller parts of some, and a smaller part of one without food. */
 const BIEDRONKA_PARTS = [...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slone-przekaski/krakersy', 'artykuly-spozywcze/slodycze', 'mrozone/lody', 'dla-domu/chemia']
 
+/** What Glovo has of Biedronka: the rolls, with a price and a barcode the shop itself does not give, and more where a test says so. */
+const SNACKS = 'przekaski-sc.1/slone-przekaski-c.2'
+const ROLLS_AT_GLOVO = { id: '4600000000000000001', name: '7 Days Bake Rolls Pizza 150 g', price: 7.99, eans: '05900000000107' }
+const glovo = (...tiles: GlovoTile[]) => ({ [GLOVO]: glovoFront(SNACKS), [glovoPageOf(SNACKS)]: glovoPage(SNACKS, 'krakersy-s.3', ROLLS_AT_GLOVO, ...tiles) })
+
 /** The three shops: rolls, milk and bananas in one, butter and carrots in another, curd and sausage on offer in the third, and what is not wanted. */
 async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
   const picture = await drawn()
@@ -121,6 +127,7 @@ async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
     [dinoPageOf(21)]: dinoProductPage(21, CURD.name, { shelf: ['Nabiał', 'Sery białe'], codes: ['5900000000046'], price: '3.99', oldPrice: '5.49' }),
     [dinoPageOf(22)]: dinoProductPage(22, SAUSAGE.name, { shelf: ['Mięso i wędliny', 'Kiełbasy'], codes: ['270604'], price: '19.99', unit: 'Kilogramy' }),
     ...Object.fromEntries([21, 22].map((id) => [dinoPhoto(id), picture])),
+    ...glovo(),
     ...more
   })
   replaceLeafletSites(site)
@@ -131,12 +138,12 @@ describe('a look at the shops', () => {
   it('finds the food, with what each of them says of it', async () => {
     const site = await shops()
     expect(await refreshShopProducts(TODAY)).toEqual({ products: 7, read: 9, pictures: 7, missed: [] })
-    expect(shopProducts()).toMatchObject({ asOf: TODAY, busyUntil: null })
+    expect(shopProducts()).toMatchObject({ asOf: TODAY, glovoAsOf: TODAY, busyUntil: null })
     const found = Object.fromEntries(shopProducts().products.map(({ chain, id, url: _, photo: __, picture: ___, readOn: ____, prices: _____, ...rest }) => [`${chain} ${id}`, rest]))
     const nothing = { barcode: null, priceGr: null, per100: null, ingredients: null }
     expect(found).toEqual({
-      // The brand stands apart, and the smaller part of the shop says more than the larger one.
-      'Biedronka 1': { ...nothing, name: 'Bake Rolls Pizza 150 g', brand: '7 days', category: 'snacks', aisle: 'sweets', amount: 150, unit: 'g', loose: false, per100: ROLLS_PER_100, ingredients: 'mąka pszenna (72 %), olej słonecznikowy, sól, drożdże' },
+      // The brand stands apart, and the smaller part of the shop says more than the larger one. The price and the barcode are from Glovo.
+      'Biedronka 1': { ...nothing, barcode: '5900000000107', priceGr: 799, glovo: { id: ROLLS_AT_GLOVO.id, pricedOn: TODAY }, name: 'Bake Rolls Pizza 150 g', brand: '7 days', category: 'snacks', aisle: 'sweets', amount: 150, unit: 'g', loose: false, per100: ROLLS_PER_100, ingredients: 'mąka pszenna (72 %), olej słonecznikowy, sól, drożdże' },
       'Biedronka 2': { ...nothing, name: 'Mleko 3,2% (6 x 1 l) 6 l', brand: 'Mleczna Dolina', category: 'dairy_eggs', aisle: 'dairy', amount: 6000, unit: 'ml', loose: false },
       'Biedronka 3': { ...nothing, name: 'Banan', brand: null, category: 'fruits', aisle: 'produce', amount: 1300, unit: 'g', loose: true },
       // What it costs without the offer.
@@ -398,11 +405,11 @@ describe('a look at the shops', () => {
   it('goes on from where it was stopped, and leaves a shop that does not answer as it was', async () => {
     const down = Object.fromEntries(['1', '2', '3'].map((id) => [biedronkaPageOf(id), () => new Response('', { status: 500 })]))
     await shops(down)
-    // Two of the five do not come, but not five in a row.
-    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 4, missed: [] })
+    // Two of the five do not come, but not five in a row. What Glovo has of Biedronka is there without them.
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 5, missed: [] })
     writeShopProducts({ ...shopProducts(), asOf: '2026-12-14' })
     const site = await shops({ [BIEDRONKA_MAP]: () => new Response('', { status: 500 }) })
-    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 4, read: 2, missed: ['Biedronka'] })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 5, read: 2, missed: ['Biedronka'] })
     expect(shopProducts().asOf).toBe('2026-12-14')
     // Read today already.
     expect(site.asked).not.toContain(lidlPageOf('11000001'))
@@ -420,6 +427,225 @@ describe('a look at the shops', () => {
     await refreshShopProducts(TODAY)
     await shops({ [biedronkaPart('nabial')]: '<html>', [biedronkaPart('owoce')]: '<html>' })
     expect(await refreshShopProducts('2026-12-28')).toMatchObject({ products: 7, missed: ['Biedronka'] })
+  })
+})
+
+describe('the shop of Biedronka at Glovo', () => {
+  const CURDS = 'mleka-nabialy-jaja-sc.10/sery-c.11'
+  const [GREENS, SWEETS, BABY] = ['warzywa-i-owoce-sc.20/warzywa-c.21', 'slodycze-sc.30/cukierki-na-wage-c.31', 'produkty-dla-dzieci-sc.40/jedzenie-dla-dzieci-c.41']
+  const curd = (more: Partial<GlovoTile> = {}): GlovoTile => ({ id: '4600000000000000002', name: 'Mleczna Dolina Twaróg półtłusty 250 g', price: 4.49, eans: '05900000000046', ...more })
+  const CURD_KEY = 'biedronka-4600000000000000002'
+  const of = (key: string) => shopProducts().byKey.get(key)
+  const biedronka = () => [...shopProducts().byKey.keys()].filter((key) => key.startsWith('biedronka')).sort()
+  const historyOf = (key: string) => of(key)?.prices?.map(({ priceGr, from, to, by }) => [priceGr, from, to, by])
+
+  it('is read part by part, only where there is food', async () => {
+    const site = leafletSites({
+      [GLOVO]: glovoFront('czas-na-swieta-sc.5/karp-c.6', CURDS, CURDS, GREENS, SWEETS, BABY, 'dla-domu-sc.8/chemia-c.9', 'alkohole-sc.50/piwa-c.51', 'napoje-sc.60/soki-c.61'),
+      [glovoPageOf(CURDS)]: glovoPage(
+        CURDS,
+        'sery-biale-s.12',
+        // Of a brand the shop has as well, and of one that only Open Food Facts knows, by the barcode.
+        curd(),
+        { id: '101', name: 'Łąka Masło ekstra 200 g', price: 8.99, eans: '05900000000015' },
+        { id: '102', name: 'ŁĄKA MASŁO ORZECHOWE 350G', price: 12.99, eans: '' },
+        // On offer, with a photograph from elsewhere.
+        { id: '103', name: 'Serek wiejski 2 x 150 g (300 g)', price: 5.99, reduced: 3.99, photo: 'https://images.example.com/103.jpg' }
+      ),
+      [glovoPageOf(GREENS)]: glovoPage(
+        GREENS,
+        'pomidory-s.22',
+        // Weighed: the price is for about that much. The barcode is one Biedronka gave it.
+        { id: '201', name: 'Pomidory malinowe, opak. ok. 500 g', price: 7.5, eans: '00000020569303' },
+        { id: '202', name: 'Papryka czerwona 1 szt.', price: 3.2 },
+        // Seen above already.
+        curd()
+      ),
+      [glovoPageOf(SWEETS)]: glovoPage(
+        SWEETS,
+        'cukierki-na-wage-s.32',
+        { id: '301', name: 'Krówki - mleczne kg', price: 3.99 },
+        // Twice, under two numbers.
+        { id: '303', name: 'Galaretki owocowe ok. 200 g', price: 4.99 },
+        { id: '302', name: 'Galaretki owocowe ok. 200 g', price: 4.99 }
+      ),
+      [glovoPageOf(BABY)]: glovoPage(BABY, 'musy-s.42', { id: '401', name: 'Sadek Mus jabłko 100 g', price: 2.99 }),
+      // What is no part any more leads to the front page.
+      [glovoPageOf('napoje-sc.60/soki-c.61')]: glovoFront(CURDS)
+    })
+    replaceLeafletSites(site)
+    const listed = Object.fromEntries((await listedAtGlovo(['Mleczna Dolina'])).map(({ id, listedBy, per100, ingredients, ...rest }) => [id, rest]))
+    const pack = { brand: null, loose: false, forChildren: undefined, barcode: null }
+    const curds = { ...pack, url: glovoPageOf(CURDS), category: 'dairy_eggs', aisle: 'dairy' }
+    expect(listed).toEqual({
+      '4600000000000000002': { ...curds, name: 'Twaróg półtłusty 250 g', brand: 'Mleczna Dolina', photo: glovoPhoto('4600000000000000002'), amount: 250, unit: 'g', barcode: '5900000000046', priceGr: 449 },
+      '101': { ...curds, name: 'Masło ekstra 200 g', brand: 'Łąka', photo: glovoPhoto('101'), amount: 200, unit: 'g', barcode: '5900000000015', priceGr: 899 },
+      '102': { ...curds, name: 'Masło orzechowe 350g', brand: 'Łąka', photo: glovoPhoto('102'), amount: 350, unit: 'g', priceGr: 1299 },
+      '103': { ...curds, name: 'Serek wiejski 2 x 150 g (300 g)', photo: null, amount: 300, unit: 'g', priceGr: null },
+      '201': { ...pack, url: glovoPageOf(GREENS), name: 'Pomidory malinowe', category: 'vegetables', aisle: 'produce', photo: glovoPhoto('201'), amount: 500, unit: 'g', loose: true, priceGr: 750 },
+      '202': { ...pack, url: glovoPageOf(GREENS), name: 'Papryka czerwona 1 szt.', category: 'vegetables', aisle: 'produce', photo: glovoPhoto('202'), amount: 1, unit: 'piece', priceGr: 320 },
+      '301': { ...pack, url: glovoPageOf(SWEETS), name: 'Krówki mleczne', category: 'sweets', aisle: 'sweets', photo: glovoPhoto('301'), amount: null, unit: null, loose: true, priceGr: 399 },
+      '302': { ...pack, url: glovoPageOf(SWEETS), name: 'Galaretki owocowe', category: 'sweets', aisle: 'sweets', photo: glovoPhoto('302'), amount: 200, unit: 'g', loose: true, priceGr: 499 },
+      '401': { ...pack, url: glovoPageOf(BABY), name: 'Sadek Mus jabłko 100 g', category: null, aisle: 'other', photo: glovoPhoto('401'), amount: 100, unit: 'g', forChildren: true, priceGr: 299 }
+    })
+    // Not the parts of a season, of cleaning or with beer, and never the address where the further groups come from.
+    expect(site.asked).toEqual([GLOVO, ...[CURDS, GREENS, SWEETS, BABY, 'napoje-sc.60/soki-c.61'].map(glovoPageOf)])
+  })
+
+  it('gives a barcode only where it is clear which one it is', async () => {
+    const barcodeOf = async (name: string, eans: string) => {
+      replaceLeafletSites(leafletSites(glovo({ id: '9', name, price: 1, eans })))
+      return (await listedAtGlovo([])).find(({ id }) => id === '9')!.barcode
+    }
+    // One of a small pack has 8 digits.
+    expect(await barcodeOf('Guma miętowa 14 g', '00000090375408')).toBe('90375408')
+    // Of several the one Open Food Facts has under these words, and none where it knows none of them.
+    expect(await barcodeOf('Twaróg półtłusty 250 g', '05900000000053,05900000000046')).toBe('5900000000046')
+    expect(await barcodeOf('Warzywa na patelnię 450 g', '05900000000114,05900000000121')).toBeNull()
+    // It has a wrong digit.
+    expect(await barcodeOf('Chrupki 100 g', '05900000000108')).toBeNull()
+    // Under this one people have written down apple juice, in whatever language.
+    expect(await barcodeOf('Sok 1 l', '05900000000060')).toBe('5900000000060')
+    expect(await barcodeOf('Sok jabłkowo-miętowy 1 l', '05900000000060')).toBe('5900000000060')
+    expect(await barcodeOf('Sok wiśniowy 1 l', '05900000000060')).toBeNull()
+    // With a list of ingredients there, a word besides the brand has to be the same.
+    expect(await barcodeOf('Orzeszek Krem orzechowy 350 g', '05900000000039')).toBe('5900000000039')
+    expect(await barcodeOf('Orzeszek Baton daktylowy 40 g', '05900000000039')).toBeNull()
+  })
+
+  it('adds a price, a barcode and a photograph to a product of the shop, and what the shop does not list', async () => {
+    const picture = await drawn()
+    const site = await shops({
+      ...glovo(curd(), { id: '4600000000000000003', name: 'Banan ok. 200 g', price: 1.4 }),
+      // The shop has no photograph of the rolls.
+      [biedronkaPhoto('1')]: () => new Response('', { status: 404 }),
+      ...Object.fromEntries([ROLLS_AT_GLOVO.id, '4600000000000000002', '4600000000000000003'].map((id) => [glovoPhoto(id), picture]))
+    })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 8, missed: [] })
+    // What the shop says of it stays, and what is weighed costs as much by the kilogram as at Glovo.
+    expect(of('biedronka-1')).toMatchObject({ url: biedronkaPageOf('1'), photo: biedronkaPhoto('1'), picture: glovoPhoto(ROLLS_AT_GLOVO.id), per100: ROLLS_PER_100, barcode: '5900000000107', priceGr: 799 })
+    expect(of('biedronka-3')).toMatchObject({ name: 'Banan', amount: 1300, priceGr: 910, picture: biedronkaPhoto('3'), glovo: { id: '4600000000000000003', pricedOn: TODAY } })
+    expect(of('biedronka-2')).not.toHaveProperty('glovo')
+    expect(of(CURD_KEY)).toMatchObject({ listedBy: 'glovo', url: glovoPageOf(SNACKS), brand: 'Mleczna Dolina', name: 'Twaróg półtłusty 250 g', priceGr: 449, readOn: TODAY, picture: glovoPhoto('4600000000000000002'), glovo: { id: '4600000000000000002', pricedOn: TODAY } })
+    expect(existsSync(join(folder, 'shop-pictures', `${CURD_KEY}.webp`))).toBe(true)
+    expect(site.asked).not.toContain(glovoPhoto('4600000000000000003'))
+    // The app is told who has the price, and who the product.
+    const { items } = await listShopProducts()
+    expect(items.find(({ id }) => id === 'biedronka-1')).toMatchObject({ listedBy: 'site', pricedBy: 'glovo', pricedOn: TODAY })
+    // Its barcode says what is in it.
+    expect(items.find(({ id }) => id === CURD_KEY)).toMatchObject({ listedBy: 'glovo', per100: { kcal: 115 }, per100From: 'barcode', ingredientsFrom: 'barcode' })
+  })
+
+  it('gives nothing to products that go by one name, and is not another one next to them', async () => {
+    const twins = ['0000000021', '0000000022']
+    const noodles = 'Makaron ryżowy 200 g'
+    await shops({
+      ...glovo({ id: '4600000000000000004', name: noodles, price: 5.99 }, { id: '4600000000000000005', name: 'Banan Bio ok. 200 g', price: 3 }),
+      [biedronkaPart('dania-gotowe')]: biedronkaTiles(...twins.map((id) => ({ id, name: noodles, pack: '0.2kg' }))),
+      ...Object.fromEntries(twins.map((id) => [biedronkaPageOf(id), biedronkaPage('Biedronka')]))
+    })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
+    expect(twins.map((id) => of(`biedronka-${id}`)?.priceGr)).toEqual([null, null])
+    expect(of('biedronka-4600000000000000004')).toBeUndefined()
+    // One word more is another thing.
+    expect(of('biedronka-3')?.priceGr).toBeNull()
+    expect(of('biedronka-4600000000000000005')).toMatchObject({ name: 'Banan Bio', priceGr: 300 })
+  })
+
+  it('has prices that go on or change, but none from an offer', async () => {
+    const rolls = { ...ROLLS_AT_GLOVO }
+    const week = async (day: string, tile: Partial<GlovoTile>) => {
+      await shops({ [GLOVO]: glovoFront(SNACKS), [glovoPageOf(SNACKS)]: glovoPage(SNACKS, 'krakersy-s.3', { ...rolls, ...tile }) })
+      expect(await refreshShopProducts(day)).toMatchObject({ missed: [] })
+    }
+    await week(TODAY, {})
+    await week('2026-12-28', {})
+    expect(historyOf('biedronka-1')).toEqual([[799, TODAY, '2026-12-28', 'glovo']])
+    // The price of the tile is then the one before the offer, but nobody says it comes back.
+    await week('2027-01-04', { price: 8.99, reduced: 5.99 })
+    expect(of('biedronka-1')).toMatchObject({ priceGr: 799, glovo: { pricedOn: '2026-12-28' } })
+    await week('2027-01-11', { price: 8.49, eans: '' })
+    expect(historyOf('biedronka-1')).toEqual([[799, TODAY, '2026-12-28', 'glovo'], [849, '2027-01-11', '2027-01-11', 'glovo']])
+    expect(of('biedronka-1')).toMatchObject({ priceGr: 849, barcode: '5900000000107' })
+  })
+
+  it('that does not answer leaves all as it was, and is asked again the next day, alone', async () => {
+    await shops(glovo(curd()))
+    await refreshShopProducts(TODAY)
+    const known = () => ['biedronka-1', CURD_KEY].map((key) => of(key))
+    const before = known()
+    const down = { [GLOVO]: () => new Response('', { status: 500 }) }
+    // The page of the rolls is read again after so long, and says nothing of what Glovo said.
+    await shops(down)
+    expect(await refreshShopProducts('2027-03-29')).toMatchObject({ missed: ['Glovo'] })
+    expect(shopProducts()).toMatchObject({ asOf: '2027-03-29', glovoAsOf: TODAY })
+    expect(known()).toEqual([{ ...before[0], readOn: '2027-03-29' }, before[1]])
+    expect(historyOf('biedronka-1')).toEqual([[799, TODAY, TODAY, 'glovo']])
+    expect(sitesDue('2027-03-29')).toEqual([])
+
+    const site = await shops(glovo(curd({ price: 4.79 })))
+    expect(await refreshShopProducts('2027-03-30', undefined, sitesDue('2027-03-30')!)).toMatchObject({ read: 0, missed: [] })
+    expect(site.asked.filter((url) => !url.startsWith('https://glovo'))).toEqual([])
+    expect(shopProducts()).toMatchObject({ asOf: '2027-03-29', glovoAsOf: '2027-03-30' })
+    expect(historyOf(CURD_KEY)).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2027-03-30', '2027-03-30', 'glovo']])
+    expect([sitesDue('2027-03-31'), sitesDue('2027-04-05')?.length]).toEqual([null, 3])
+  })
+
+  it('that has far less than before is not believed', async () => {
+    const more = Array.from({ length: 4 }, (_, at) => ({ id: `460000000000000010${at}`, name: `Krakersy ${at + 1} zboża 100 g`, price: 3 }))
+    await shops(glovo(...more))
+    await refreshShopProducts(TODAY)
+    await shops(glovo())
+    expect(await refreshShopProducts('2026-12-28')).toMatchObject({ products: 11, missed: ['Glovo'] })
+  })
+
+  it('may not show a product for some weeks, but not for ever', async () => {
+    await shops(glovo(curd()))
+    await refreshShopProducts(TODAY)
+    await shops()
+    await refreshShopProducts('2026-12-28')
+    expect(of(CURD_KEY)).toMatchObject({ priceGr: 449, readOn: TODAY, glovo: { pricedOn: TODAY } })
+    await shops()
+    await refreshShopProducts('2027-03-22')
+    expect(biedronka()).toEqual(['biedronka-1', 'biedronka-2', 'biedronka-3'])
+    // It comes back with what it cost before.
+    await shops(glovo(curd({ price: 4.79 })))
+    await refreshShopProducts('2027-03-29')
+    expect(historyOf(CURD_KEY)).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2027-03-29', '2027-03-29', 'glovo']])
+    expect(shopProducts().past).toEqual({})
+  })
+
+  it('gives way to the shop when that lists the product, and takes it over again, with what it has cost', async () => {
+    const listed = { [biedronkaPart('nabial')]: biedronkaTiles({ id: '7', name: 'Mleczna Dolina Twaróg półtłusty 250 g', pack: '0.25kg' }), [biedronkaPageOf('7')]: biedronkaPage('Mleczna Dolina', biedronkaTable(ROLLS)) }
+    await shops(glovo(curd()))
+    await refreshShopProducts(TODAY)
+    // Glovo has none of it that week, and still the shop's is the only one.
+    await shops(listed)
+    await refreshShopProducts('2026-12-28')
+    expect(biedronka()).toEqual(['biedronka-1', 'biedronka-3', 'biedronka-7'])
+    expect(of('biedronka-7')).toMatchObject({ url: biedronkaPageOf('7'), per100: ROLLS_PER_100, priceGr: 449, barcode: '5900000000046', glovo: { id: '4600000000000000002', pricedOn: TODAY } })
+    expect(of('biedronka-7')).not.toHaveProperty('listedBy')
+    await shops({ ...listed, ...glovo(curd({ price: 4.79 })) })
+    await refreshShopProducts('2027-01-04')
+    expect(historyOf('biedronka-7')).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2027-01-04', '2027-01-04', 'glovo']])
+
+    await shops(glovo(curd({ price: 4.79 })))
+    await refreshShopProducts('2027-01-11')
+    expect(biedronka()).toEqual(['biedronka-1', 'biedronka-2', 'biedronka-3', CURD_KEY])
+    expect(historyOf(CURD_KEY)).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2027-01-04', '2027-01-11', 'glovo']])
+    // Back in the shop, it has each price once.
+    await shops({ ...listed, ...glovo(curd({ price: 4.79 })) })
+    await refreshShopProducts('2027-01-18')
+    expect(historyOf('biedronka-7')).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2027-01-04', '2027-01-18', 'glovo']])
+  })
+
+  it('says nothing of a product that is another one now', async () => {
+    await shops()
+    await refreshShopProducts(TODAY)
+    await shops({ [biedronkaPart('artykuly-spozywcze')]: biedronkaTiles({ id: '1', name: '7 Days Bake Rolls Pizza 70 g', pack: '0.07kg' }), [biedronkaPart('artykuly-spozywcze/slone-przekaski')]: '<html>', [GLOVO]: () => new Response('', { status: 500 }) })
+    await refreshShopProducts('2026-12-28')
+    expect(of('biedronka-1')).toMatchObject({ amount: 70, priceGr: null, barcode: null })
+    expect(of('biedronka-1')).not.toHaveProperty('glovo')
   })
 })
 
