@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { MOGHADDAM_2026, type Workout, type WorkoutHeart, ZHANG_2020 } from '@baseline/shared'
+import { MOGHADDAM_2026, STRAIN_MOST, type Workout, type WorkoutHeart, ZHANG_2020 } from '@baseline/shared'
 
 /**
  * The pulse of a finished workout, with the moments its sets were ticked off, and the load worked out
- * from that pulse. It comes from the memory of the device and may arrive hours later, so a workout
- * without it says nothing about it. The load knows nothing of sets and weights, and the card says so.
+ * from that pulse, on the same scale from 0 to 21 as the load of a day and with the same words. It
+ * comes from the memory of the device and may arrive hours later, so a workout without it says
+ * nothing about it. The load knows nothing of sets and weights, and the card says so.
  */
 const props = defineProps<{ workout: Workout }>()
 
@@ -98,14 +99,24 @@ const timeText = (minute: number) => (Number.isInteger(minute) ? `${minute} min`
       <h3 class="text-sm text-muted">
         {{ t('signals.load.workout.title') }}
       </h3>
-      <template v-if="heart.load !== null && heart.zoneMin">
-        <p class="text-2xl font-semibold text-highlighted tabular-nums">
-          {{ amountText(heart.load) }}
+      <template v-if="heart.load !== null && heart.strain !== null && heart.strainBand && heart.zoneMin">
+        <p class="flex flex-wrap items-baseline gap-x-2">
+          <span class="text-2xl font-semibold text-highlighted tabular-nums">{{ t('scores.outOf', { value: scoreText('strain', heart.strain), most: STRAIN_MOST }) }}</span>
+          <span class="flex items-center gap-1.5 text-sm text-muted">
+            <span
+              class="size-2.5 shrink-0 self-center rounded-sm"
+              :style="{ background: strainColor(heart.strainBand) }"
+            />
+            {{ t(`scores.bands.strain.${heart.strainBand}`) }}
+          </span>
         </p>
         <ZoneBar
           :zone-min="heart.zoneMin"
           class="mt-3"
         />
+        <p class="mt-3 text-xs text-muted tabular-nums">
+          {{ t('signals.load.raw', { load: amountText(heart.load) }) }}
+        </p>
         <p class="mt-3 text-sm text-muted">
           {{ t('signals.load.workout.note') }}
           <a

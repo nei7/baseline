@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { HOURS, MOGHADDAM_2026, NUNAN_2010, PIECE_MIN, SIEPE_2025, USUAL_MIN_NIGHTS, VAN_DE_VEN_2025, addDays, countedHere } from '@baseline/shared'
+import { HOURS, MOGHADDAM_2026, PIECE_MIN, STRESS_LEVEL_SOURCES, USUAL_MIN_NIGHTS, addDays, countedHere } from '@baseline/shared'
 
 /**
  * The pulse and the steps of one day, each piece of it from one device, the load worked out from that
- * pulse, and the steps of the last weeks. When the body was stirred up is shown next to the stress the
- * person gave themselves, and never as a score: no device can tell nerves from joy or coffee.
+ * pulse, and the steps of the last weeks. How stirred up the body was while it was still has a level,
+ * the app's own, through the day and day by day. It stands next to the stress the person gave
+ * themselves and never changes it: no device can tell nerves from joy or coffee, and the page says so.
  */
 const { t, d } = useI18n()
 const today = useTodayStore()
 const store = useSignalsStore()
+const scores = useScoresStore()
 const nights = useNightsStore()
 
 useHead({ title: () => `${t('signals.title')} · ${t('app.name')}` })
@@ -33,10 +35,10 @@ async function load() {
   await Promise.all([store.load(), nights.load()])
   await loadDay()
 }
-/** The pulse of the chosen day and its load, each of which may fail by itself. */
+/** The pulse of the chosen day and its load, each of which may fail by itself. Without the scores of the days before, their bars are left out. */
 async function loadDay() {
   const date = day.value
-  const [heartThere, loadThere] = await Promise.all([store.loadHeart(date), store.loadLoad(date)])
+  const [heartThere, loadThere] = await Promise.all([store.loadHeart(date), store.loadLoad(date), scores.loadUpTo(date)])
   if (date !== day.value) return
   heartFailed.value = !heartThere
   reportFailed.value = !loadThere
@@ -64,8 +66,12 @@ const usual = computed(() => heart.value?.usual ?? null)
 const usualLabel = computed(() => (usual.value ? `${Math.round(usual.value.low)}–${Math.round(usual.value.high)}/min` : ''))
 /** Only the strap the phone reads says when the body was still. */
 const tellsStill = computed(() => heart.value !== null && (heart.value.usualDays > 0 || heart.value.trackers.some(id => id !== null && countedHere(id))))
-const aroused = computed(() => (heart.value?.aroused ?? []).map(({ fromMin, toMin }) => ({ from: fromMin, to: toMin })))
+/** The level of the day, from the levels of its pieces. null: fewer than an hour of them has one. */
+const body = computed(() => heart.value?.stress ?? null)
+/** What the person said of the day themselves. It stands next to the level and neither changes the other. */
 const stress = computed(() => store.stressOf(day.value))
+const from = computed(() => scoresFrom(day.value))
+const bodyDays = computed(() => scoreBars(scores.between(from.value, day.value), 'stress', from.value, day.value))
 
 const steps = computed(() => store.stepsOf(day.value))
 const stepsFrom = computed(() => namesOf(trackers.value, steps.value?.trackers ?? []).join(', '))
@@ -75,7 +81,7 @@ const stepsFrom = computed(() => namesOf(trackers.value, steps.value?.trackers ?
 /** Without today: a day that is not over would pass for one with hardly a step. */
 const whole = computed(() => store.steps.filter(({ date }) => date < last.value))
 const lines = computed(() => stepLines(whole.value, trackers.value))
-const sources = [SIEPE_2025, VAN_DE_VEN_2025, MOGHADDAM_2026, NUNAN_2010]
+const sources = sourcesOnce(STRESS_LEVEL_SOURCES, [MOGHADDAM_2026])
 </script>
 
 <template>
@@ -218,41 +224,83 @@ const sources = [SIEPE_2025, VAN_DE_VEN_2025, MOGHADDAM_2026, NUNAN_2010]
             :label="`${t('signals.heart.title')}, ${dayLabel}`"
             :unit="t('signals.heart.unit')"
             :band="usual && { low: usual.low, high: usual.high, label: t('signals.heart.usual') }"
-            :spans="aroused"
-            :spans-label="t('signals.arousal.title')"
             class="mt-3"
           />
+        </template>
+      </UCard>
 
-          <div class="mt-4 border-t border-default pt-4 text-sm">
-            <h4 class="font-medium text-highlighted">
-              {{ t('signals.arousal.title') }}
-            </h4>
-            <p
-              v-if="aroused.length > 0"
-              class="mt-1 text-default tabular-nums"
-            >
-              {{ aroused.map(({ from, to }) => `${minuteText(from)}–${minuteText(to)}`).join(', ') }}
+      <UCard
+        v-if="(heart && measured) || bodyDays.length > 0"
+        as="section"
+        :aria-label="t('signals.arousal.title')"
+      >
+        <h3 class="font-medium text-highlighted">
+          {{ t('signals.arousal.title') }}
+        </h3>
+        <template v-if="heart && measured">
+          <template v-if="body">
+            <p class="mt-3 flex flex-wrap items-baseline gap-x-2">
+              <span class="text-2xl font-semibold text-highlighted tabular-nums">{{ t('signals.arousal.average', { level: scoreText('stress', body.average) }) }}</span>
+              <span class="text-sm text-muted">{{ t(`scores.bands.stress.${body.band}`) }}</span>
             </p>
-            <p
-              v-else
-              class="mt-1 text-muted"
-            >
-              {{ usual ? t('signals.arousal.none') : tellsStill ? t('signals.arousal.later', { n: USUAL_MIN_NIGHTS }) : t('signals.arousal.cannot') }}
+            <LevelChart
+              :levels="heart.levels"
+              :label="`${t('signals.arousal.chart')}, ${dayLabel}`"
+              class="mt-3"
+            />
+            <LevelBar
+              :stress="body"
+              legend
+              class="mt-2"
+            />
+            <p class="mt-3 text-sm text-muted">
+              {{ t('signals.arousal.gap') }}
+              {{ t('signals.arousal.measured', { time: formatMinutes(body.measuredMin) }) }}
             </p>
-            <p
-              v-if="stress !== null"
-              class="mt-1 text-default"
-            >
+            <p class="mt-2 text-sm text-muted">
+              {{ t('signals.arousal.what') }}
+            </p>
+          </template>
+          <p
+            v-else
+            class="mt-1 text-sm text-muted"
+          >
+            {{ usual ? t('signals.arousal.none') : tellsStill ? t('signals.arousal.later', { n: USUAL_MIN_NIGHTS }) : t('signals.arousal.cannot') }}
+          </p>
+
+          <div
+            v-if="stress !== null"
+            class="mt-4 border-t border-default pt-4 text-sm"
+          >
+            <p class="text-default">
               {{ t('signals.arousal.stress', { n: stress }) }}
             </p>
             <p
-              v-if="usual"
+              v-if="body"
               class="mt-1 text-muted"
             >
-              {{ t('signals.arousal.what') }}
+              {{ t('signals.arousal.both') }}
             </p>
           </div>
         </template>
+
+        <div
+          v-if="bodyDays.length > 0"
+          class="mt-4 border-t border-default pt-4"
+        >
+          <h4 class="text-sm font-medium text-highlighted">
+            {{ t('signals.arousal.days.title') }}
+          </h4>
+          <ScoreBars
+            kind="stress"
+            :bars="bodyDays"
+            :from="from"
+            :to="day"
+            :name="t('signals.arousal.title')"
+            :label="t('signals.arousal.days.label', { n: SCORE_DAYS })"
+            class="mt-3"
+          />
+        </div>
       </UCard>
 
       <LoadCard

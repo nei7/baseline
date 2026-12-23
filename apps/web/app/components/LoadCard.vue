@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { BEFORE_MIN_DAYS, LOAD_SOURCES, type LoadReport, RECENT_MIN_DAYS, RESTING_MIN_NIGHTS, USUAL_MIN_NIGHTS, WHOLE_DAY_MIN } from '@baseline/shared'
+import { BEFORE_MIN_DAYS, LOAD_SOURCES, type LoadReport, RECENT_MIN_DAYS, RESTING_MIN_NIGHTS, STRAIN_MOST, STRAIN_SOURCES, USUAL_MIN_NIGHTS, WHOLE_DAY_MIN } from '@baseline/shared'
 
 /**
- * The load of one day: a number worked out from the pulse alone, next to what is usual for the same
- * person, the minutes in the zones of effort, and the days before. It is no score and has no goal,
- * so nothing here says that more or less of it would be better. The server works it out; this only
- * shows it, and says what it stands on.
+ * The load of one day: a number worked out from the pulse alone and put on a scale from 0 to 21,
+ * with the word for where on it that is, next to what is usual for the same person, the minutes in
+ * the zones of effort, and the days before. The scale is the app's own and the card says so. It has
+ * no goal and earns no points, so nothing here says that more or less of it would be better. The
+ * server works it out; this only shows it, and says what it stands on.
  */
 const props = defineProps<{
   /** The chosen day, the last of those in the report. */
@@ -21,16 +22,19 @@ const { t } = useI18n()
 const day = computed(() => props.report?.items.find(({ date }) => date === props.date) ?? null)
 const basis = computed(() => props.report?.basis ?? null)
 const from = computed(() => loadFrom(props.date))
-const charted = computed(() => (props.report ? loadBars(props.report.items, from.value, props.date).length > 0 : false))
+const charted = computed(() => (props.report ? strainBars(props.report.items, from.value, props.date).length > 0 : false))
 
-const range = (usual: { low: number, high: number }) => (amountText(usual.low) === amountText(usual.high) ? amountText(usual.low) : `${amountText(usual.low)}–${amountText(usual.high)}`)
+const strainText = (strain: number) => scoreText('strain', strain)
+const range = (usual: { low: number, high: number }) => (strainText(usual.low) === strainText(usual.high) ? strainText(usual.low) : `${strainText(usual.low)}–${strainText(usual.high)}`)
+/** What the scale stands on comes after what the sum does, each source once. */
+const sources = sourcesOnce(LOAD_SOURCES, STRAIN_SOURCES)
 
 const lately = computed(() => {
   const report = props.report
   if (!report?.recent) return t('signals.load.recent.later', { needed: RECENT_MIN_DAYS })
-  const recent = { recent: amountText(report.recent.load), recentDays: report.recent.days }
+  const recent = { recent: strainText(report.recent.strain), recentDays: report.recent.days }
   return report.before
-    ? t('signals.load.recent.both', { ...recent, before: amountText(report.before.load), beforeDays: report.before.days })
+    ? t('signals.load.recent.both', { ...recent, before: strainText(report.before.strain), beforeDays: report.before.days })
     : t('signals.load.recent.alone', { ...recent, needed: BEFORE_MIN_DAYS })
 })
 
@@ -72,7 +76,7 @@ const print = computed(() => {
         {{ t('signals.heart.empty') }}
       </p>
       <div
-        v-else-if="!basis || day.load === null || !day.zoneMin"
+        v-else-if="!basis || day.load === null || day.strain === null || !day.strainBand || !day.zoneMin"
         class="mt-3 grid gap-2 text-sm"
       >
         <p class="font-medium text-highlighted">
@@ -100,30 +104,31 @@ const print = computed(() => {
         </p>
       </div>
       <template v-else>
-        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-          <div>
-            <dt class="text-sm text-muted">
-              {{ t('signals.load.day') }}
-            </dt>
-            <dd class="text-2xl font-semibold text-highlighted tabular-nums">
-              {{ amountText(day.load) }}
-            </dd>
-          </div>
-          <div v-if="report.usual">
+        <div class="mt-3 grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-5">
+          <ScoreRing
+            size="lg"
+            :name="t('signals.load.day')"
+            :value="day.strain"
+            :most="STRAIN_MOST"
+            :digits="1"
+            :band="t(`scores.bands.strain.${day.strainBand}`)"
+            :color="strainColor(day.strainBand)"
+          />
+          <dl v-if="report.usualStrain">
             <dt class="text-sm text-muted">
               {{ t('signals.load.usual') }}
             </dt>
             <dd class="text-2xl font-semibold text-highlighted tabular-nums">
-              {{ range(report.usual) }}
+              {{ t('scores.outOf', { value: range(report.usualStrain), most: STRAIN_MOST }) }}
             </dd>
-          </div>
-        </dl>
-        <p
-          v-if="!report.usual"
-          class="mt-2 text-sm text-muted"
-        >
-          {{ t('signals.load.usualLater', { needed: USUAL_MIN_NIGHTS, n: USUAL_MIN_NIGHTS - report.usualDays }) }}
-        </p>
+          </dl>
+          <p
+            v-else
+            class="text-sm text-muted"
+          >
+            {{ t('signals.load.usualLater', { needed: USUAL_MIN_NIGHTS, n: USUAL_MIN_NIGHTS - report.usualDays }) }}
+          </p>
+        </div>
         <!-- Next to the number, because it says how to read it. -->
         <p
           v-if="!day.whole"
@@ -136,6 +141,9 @@ const print = computed(() => {
           :zone-min="day.zoneMin"
           class="mt-4"
         />
+        <p class="mt-3 text-xs text-muted tabular-nums">
+          {{ t('signals.load.raw', { load: amountText(day.load) }) }}
+        </p>
       </template>
 
       <div
@@ -149,8 +157,7 @@ const print = computed(() => {
           :days="report.items"
           :from="from"
           :to="date"
-          :usual="report.usual"
-          :color="areaColor('strength')"
+          :usual="report.usualStrain"
           :label="t('signals.load.days.label')"
           class="mt-3"
         />
@@ -185,6 +192,7 @@ const print = computed(() => {
         </summary>
         <div class="mt-3 grid gap-2">
           <p>{{ t('signals.load.evidence.what') }}</p>
+          <p>{{ t('signals.load.evidence.scale') }}</p>
           <p>{{ t('signals.load.evidence.strength') }}</p>
           <p>{{ t('signals.load.evidence.movement') }}</p>
           <p>{{ t('signals.load.evidence.heat') }}</p>
@@ -196,7 +204,7 @@ const print = computed(() => {
           <p>{{ t('signals.load.evidence.age') }}</p>
           <ul class="grid gap-1">
             <li
-              v-for="source in LOAD_SOURCES"
+              v-for="source in sources"
               :key="source.url"
             >
               <a

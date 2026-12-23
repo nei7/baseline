@@ -2155,6 +2155,7 @@
         "high": "Wysoki, od 2"
       },
       "chart": "Poziom stresu z ciała w ciągu dnia",
+      "level": "Poziom",
       "gap": "Przerwy na wykresie to ruch, sen, trening albo brak pomiaru.",
       "both": "Jedno nie poprawia drugiego: to, co czujesz, i to, co zmierzyła opaska, często się różnią.",
       "days": {
