@@ -746,7 +746,7 @@ describe('connections of other assistants', () => {
     await as(a).put(`/api/v1/foods/${foodId}`, { name: 'Tajny produkt', brand: null, kcal: 100, proteinG: 1, fatG: 1, carbsG: 1, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })
     await as(a).put(`/api/v1/exercises/${exerciseId}`, { name: 'Tajne ćwiczenie', equipment: 'other', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: [] })
     const entry = { exerciseId, supersetGroup: null, note: null, sets: 3, repMin: 5, repMax: 8, targetRir: null, restSec: null, progression: { type: 'double', incrementKg: 2.5 } }
-    await as(a).put(`/api/v1/programs/${programId}`, { name: 'Plan A', note: null, active: true, templateKey: null, days: [{ id: dayId, name: 'Dzień', weekdays: [], exercises: [{ id: newId(), ...entry }] }] })
+    await as(a).put(`/api/v1/programs/${programId}`, { name: 'Plan A', note: null, active: true, days: [{ id: dayId, name: 'Dzień', weekdays: [], exercises: [{ id: newId(), ...entry }] }] })
     await as(a).put(`/api/v1/recipes/${recipeId}`, { name: 'Danie tylko A', ingredients: [{ foodId, grams: 100, measure: null }], steps: [{ text: 'Tajny krok', timerMin: null }], minutes: null, cookedG: null, servings: 1 })
     const state = async () => JSON.stringify(await Promise.all([`/api/v1/today?date=${DAY}`, `/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`, '/api/v1/programs', `/api/v1/recipes/${recipeId}`, '/api/v1/exercises', `/api/v1/nutrition/days/${DAY}`].map(async (path) => (await as(a).get(path)).json())))
     const before = await state()

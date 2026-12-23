@@ -178,7 +178,7 @@ describe('what a connection did', () => {
     const [squat, press] = ((await call('search_exercises', { name: 'squat', muscle: 'any', equipment: 'barbell' })).data.exercises as { exerciseId: string }[]).map((found) => found.exerciseId)
     const [programId, otherProgramId, recipeId, exerciseId] = [newId(), newId(), newId(), newId()]
     const days = [{ id: newId(), name: 'Nogi', weekdays: [1], exercises: [{ id: newId(), exerciseId: squat!, supersetGroup: null, note: null, sets: 3, repMin: 5, repMax: 8, targetRir: 2, restSec: 180, progression: { type: 'double', incrementKg: 5 } }] }]
-    await as(person).put(`/api/v1/programs/${programId}`, { name: 'Siła', note: null, active: true, templateKey: null, days })
+    await as(person).put(`/api/v1/programs/${programId}`, { name: 'Siła', note: null, active: true, days })
     const egg = await foodNamed(person, 'jajko')
     const recipe = { name: 'Jajecznica', ingredients: [{ foodId: egg, grams: 180, measure: { count: 3, unit: 'piece' } }], steps: [{ text: 'Rozbij jajka.', timerMin: null }, { text: 'Smaż.', timerMin: 3 }], minutes: 10, cookedG: 160, servings: 1 }
     await as(person).put(`/api/v1/recipes/${recipeId}`, recipe)
@@ -191,7 +191,7 @@ describe('what a connection did', () => {
     expect(await programOf(person, programId)).toMatchObject({ name: 'Siła 2', days: [{ name: 'Nowy' }] })
     expect(await recipeOf(person, recipeId)).toMatchObject({ name: 'Inna', cookedG: null, servings: 4 })
     // Which plan the person trains by is theirs to say, before a change and after.
-    await as(person).put(`/api/v1/programs/${otherProgramId}`, { name: 'Drugi', note: null, active: true, templateKey: null, days: [{ ...days[0]!, id: newId(), exercises: [] }] })
+    await as(person).put(`/api/v1/programs/${otherProgramId}`, { name: 'Drugi', note: null, active: true, days: [{ ...days[0]!, id: newId(), exercises: [] }] })
 
     const changes = await changesOf(person, connection.id)
     expect(changes.map(({ tool, label, canRestore }) => [tool, label, canRestore])).toEqual([['edit_exercise', 'Inne', true], ['edit_recipe', 'Inna', true], ['edit_training_plan', 'Siła 2', true]])

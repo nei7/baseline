@@ -131,7 +131,7 @@ const PROGRAM: Target<ProgramValue> = {
   write: async (userId, id, value) => {
     const found = await programOf(userId, id)
     if (!found) throw new ApiError(404, 'not_found', 'No plan with this id.')
-    await saveProgram(userId, id, ProgramInputSchema.parse({ ...value, active: found.active, templateKey: found.templateKey }))
+    await saveProgram(userId, id, ProgramInputSchema.parse({ ...value, active: found.active }))
   },
   label: (value) => value.name
 }
@@ -252,7 +252,7 @@ const editTrainingPlanTool = tool({
     const before: ProgramValue = { name: found.name, note: found.note, days: found.days }
     const wanted = days === undefined ? found.days : nextDays(found.id, found.days, days, new Map((await listExercises(userId)).map((exercise) => [exercise.id, exercise])))
     if (typeof wanted === 'string') return refuse(`Nothing was changed. ${wanted}`)
-    const checked = ProgramInputSchema.safeParse({ name: name ?? found.name, note: note === undefined ? found.note : note, days: wanted, active: found.active, templateKey: found.templateKey })
+    const checked = ProgramInputSchema.safeParse({ name: name ?? found.name, note: note === undefined ? found.note : note, days: wanted, active: found.active })
     if (!checked.success) return misfit(checked.error)
     const next: ProgramValue = { name: checked.data.name, note: checked.data.note, days: checked.data.days }
     if ((await change(call, 'edit_training_plan', PROGRAM, found.id, before, next)) === 'same') return say(SAME)

@@ -270,7 +270,7 @@ describe('reading', () => {
     const { call } = await connected({}, person)
     const [exerciseId, programId, dayId, recipeId] = [newId(), newId(), newId(), newId()]
     await as(person).put(`/api/v1/exercises/${exerciseId}`, { name: 'Wiosłowanie linką', equipment: 'cable', tracking: 'weight_reps', primaryMuscles: ['lats'], secondaryMuscles: ['biceps'] })
-    await as(person).put(`/api/v1/programs/${programId}`, { name: 'Góra', note: 'spokojnie', active: true, templateKey: null, days: [{ id: dayId, name: 'A', weekdays: [1], exercises: [{ id: newId(), exerciseId, supersetGroup: null, note: 'łokcie nisko', sets: 3, repMin: 8, repMax: 12, targetRir: 2, restSec: 90, progression: { type: 'double', incrementKg: 2.5 } }] }] })
+    await as(person).put(`/api/v1/programs/${programId}`, { name: 'Góra', note: 'spokojnie', active: true, days: [{ id: dayId, name: 'A', weekdays: [1], exercises: [{ id: newId(), exerciseId, supersetGroup: null, note: 'łokcie nisko', sets: 3, repMin: 8, repMax: 12, targetRir: 2, restSec: 90, progression: { type: 'double', incrementKg: 2.5 } }] }] })
     const egg = await foodNamed(person, 'jajko')
     await as(person).put(`/api/v1/recipes/${recipeId}`, { name: 'Jajecznica', ingredients: [{ foodId: egg.id, grams: 180, measure: { count: 3, unit: 'piece' } }], steps: [{ text: 'Rozbij jajka.', timerMin: null }, { text: 'Smaż, mieszając.', timerMin: 3 }], minutes: 10, cookedG: 160, servings: 1 })
 
@@ -485,8 +485,8 @@ describe('changing', () => {
     const [activeId, waitingId, dayA, dayB, entryA] = [newId(), newId(), newId(), newId(), newId()]
     const entry = { supersetGroup: null, note: 'wolno w dół', sets: 3, repMin: 5, repMax: 8, targetRir: 2, restSec: 180, progression: { type: 'double', incrementKg: 5 } }
     const days = [{ id: dayA, name: 'Nogi', weekdays: [1], exercises: [{ id: entryA, exerciseId: squat!, ...entry }] }, { id: dayB, name: 'Lekki', weekdays: [4], exercises: [{ id: newId(), exerciseId: squat!, ...entry, sets: 2 }] }]
-    await as(person).put(`/api/v1/programs/${activeId}`, { name: 'Mój plan', note: null, active: true, templateKey: null, days: [{ ...days[0]!, id: newId(), exercises: [] }] })
-    await as(person).put(`/api/v1/programs/${waitingId}`, { name: 'Na później', note: 'od stycznia', active: false, templateKey: null, days })
+    await as(person).put(`/api/v1/programs/${activeId}`, { name: 'Mój plan', note: null, active: true, days: [{ ...days[0]!, id: newId(), exercises: [] }] })
+    await as(person).put(`/api/v1/programs/${waitingId}`, { name: 'Na później', note: 'od stycznia', active: false, days })
     const waiting = async () => (await programsOf(person)).find((program) => program.id === waitingId)!
 
     // Only the name: the days are not touched.
