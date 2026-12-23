@@ -5,6 +5,7 @@ import { closeDb } from './db/client'
 import { runMigrations } from './db/migrate'
 import { startWeekly } from './assistant/weekly'
 import { endpoints } from './endpoints'
+import { countDaysBeforeCounts } from './habits/backfill'
 import { startLeaflets } from './leaflets/service'
 import { startShopProducts } from './products/refresh'
 import { startReminders } from './reminders/service'
@@ -22,6 +23,9 @@ try {
   if (!config.production) console.error(error instanceof Error ? error.message : error)
   process.exit(1)
 }
+
+// Once, for habits that kept themselves before the days of habits were counted.
+await countDaysBeforeCounts()
 
 const app = createApp()
 

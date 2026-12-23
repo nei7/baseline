@@ -293,24 +293,23 @@ const COUNTS_AT_ONCE = 1000
  * With `points`, the ledger follows: a day the rule calls kept earns its points and any other day
  * gives them back, unless the person logged that day by hand, which has the last word.
  *
- * Resolves to the points newly earned and to the habits it looked at.
+ * Resolves to the points newly earned.
  */
-async function countDays(userId: string, tx: Tx, now: Date, asked: Asked): Promise<{ xp: number, habitIds: string[] }> {
+async function countDays(userId: string, tx: Tx, now: Date, asked: Asked): Promise<number> {
   // Most people have no such habit, and they wait for nobody.
   const [any] = await tx
     .select({ id: habits.id })
     .from(habits)
     .where(and(eq(habits.userId, userId), isNull(habits.deletedAt), asked.habits))
     .limit(1)
-  if (!any) return { xp: 0, habitIds: [] }
+  if (!any) return 0
   await oneAtATime(tx, userId)
   const loaded = await loadHabits(tx, userId, asked.habits)
-  const habitIds = loaded.map((habit) => habit.row.id)
   const clock = await clockOf(tx, userId, now)
   const wanted = loaded.map((habit) => ({ habit, days: daysToCount(habit, asked.changed(habit, clock), clock.today) })).filter(({ days }) => days.length > 0)
   const all = wanted.flatMap(({ days }) => days).sort()
   const [first, last] = [all[0], all.at(-1)]
-  if (first === undefined || last === undefined) return { xp: 0, habitIds }
+  if (first === undefined || last === undefined) return 0
 
   const dayOf = await ruleDays(tx, userId, clock, first, last)
   const ids = wanted.map(({ habit }) => habit.row.id)
@@ -346,7 +345,7 @@ async function countDays(userId: string, tx: Tx, now: Date, asked: Asked): Promi
         set: { status: sql`excluded.status`, value: sql`excluded.value`, final: sql`excluded.final`, parts: sql`excluded.parts` }
       })
   }
-  if (!asked.points) return { xp: 0, habitIds }
+  if (!asked.points) return 0
 
   const logged = await tx
     .select({ habitId: habitLogs.habitId, date: habitLogs.localDate })
@@ -369,7 +368,7 @@ async function countDays(userId: string, tx: Tx, now: Date, asked: Asked): Promi
       else if (!keeps && earned.has(subject)) await revokeActivity(userId, 'habit_kept', subject, tx)
     }
   }
-  return { xp, habitIds }
+  return xp
 }
 
 /**
@@ -383,7 +382,7 @@ async function countDays(userId: string, tx: Tx, now: Date, asked: Asked): Promi
  */
 export async function settleHabits(userId: string, dates: readonly LocalDate[], tx: Tx, now: Date = new Date()): Promise<number> {
   if (dates.length === 0) return 0
-  return (await countDays(userId, tx, now, { habits: and(isNull(habits.archivedAt), withRule), changed: () => dates, points: true })).xp
+  return countDays(userId, tx, now, { habits: and(isNull(habits.archivedAt), withRule), changed: () => dates, points: true })
 }
 
 /** The same for one day. */
@@ -396,21 +395,23 @@ export async function settleAutoHabits(userId: string, date: LocalDate, tx: Tx, 
  * rule has just been taken away, which takes the counts of those days and their points with it.
  */
 async function settleHabit(userId: string, habitId: string, changed: Asked['changed'], tx: Tx, now: Date): Promise<number> {
-  return (await countDays(userId, tx, now, { habits: eq(habits.id, habitId), changed, points: true })).xp
+  return countDays(userId, tx, now, { habits: eq(habits.id, habitId), changed, points: true })
 }
 
 /**
  * Counts the days lived before habits had counts, for the habits of a person that were never
- * counted (backfill.ts): until then a habit that kept itself had its days worked out on every read.
- * The ledger stays as it is, because the points of those days were settled when they were lived.
+ * counted (backfill.ts), the archived ones too: one that comes back has its history. Until then a
+ * habit that kept itself had its days worked out on every read. The ledger stays as it is, because
+ * the points of those days were settled when they were lived. A habit without a rule has nothing to
+ * count, and is done with as well.
  */
 export async function countDaysLived(userId: string, tx: Tx, now: Date = new Date()): Promise<void> {
-  const { habitIds } = await countDays(userId, tx, now, {
-    habits: and(isNull(habits.countedAt), withRule),
-    changed: (habit, clock) => dateRange(habit.row.startDate, clock.today),
-    points: false
-  })
-  if (habitIds.length > 0) await tx.update(habits).set({ countedAt: now }).where(and(eq(habits.userId, userId), inArray(habits.id, habitIds)))
+  const never = isNull(habits.countedAt)
+  await countDays(userId, tx, now, { habits: and(never, withRule), changed: (habit, clock) => dateRange(habit.row.startDate, clock.today), points: false })
+  await tx
+    .update(habits)
+    .set({ countedAt: now })
+    .where(and(eq(habits.userId, userId), never, isNull(habits.deletedAt)))
 }
 
 function todayItem(habit: LoadedHabit, days: HabitDays, date: LocalDate): TodayHabit {
