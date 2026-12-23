@@ -162,6 +162,9 @@ export interface ListedProduct extends ProductLike {
 /** The words and numbers of a text as they stand, endings and all; only "200g" is "200 g", and "2,7 %" is "2.7%". */
 const wordsAsWritten = (text: string): string[] => (normaliseText(text).match(/\p{L}+|\d+(?:[.,]\d+)?/gu) ?? []).map((word) => (/^\d/.test(word) ? plainNumber(word) : word))
 
+/** All the words and numbers of a name and its brand, in any order: the same for two names only where they say just the same. */
+export const wordsKey = ({ brand, name }: Pick<ProductLike, 'brand' | 'name'>): string => [...new Set(wordsAsWritten(`${brand ?? ''} ${name}`))].sort().join(' ')
+
 /**
  * Products of one chain that neither their names nor their sizes tell apart: one listed twice, or
  * two that the shop calls the same. Every word counts, unlike in nameKey, which eggs M and L, milk
@@ -171,9 +174,9 @@ const wordsAsWritten = (text: string): string[] => (normaliseText(text).match(/\
 export function namedTheSame<Product extends ProductLike>(products: readonly Product[]): Product[][] {
   const groups = new Map<string, Product[]>()
   for (const product of products) {
-    const { chain, brand, name, amount, unit, loose } = product
+    const { chain, amount, unit, loose } = product
     if (amount === null) continue
-    const key = [chain, [...new Set(wordsAsWritten(`${brand ?? ''} ${name}`))].sort().join(' '), amount, unit, loose].join('\u0000')
+    const key = [chain, wordsKey(product), amount, unit, loose].join('\u0000')
     groups.set(key, [...(groups.get(key) ?? []), product])
   }
   return [...groups.values()].filter(({ length }) => length > 1)

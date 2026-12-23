@@ -60,6 +60,9 @@ function restOf(text: string, brands: RegExp[]): string {
   return [nameKey(bare) ?? '', ...new Set(tellingIn(bare)), ...new Set(numbered.match(LETTERS) ?? [])].sort().join(' ').trim()
 }
 
+/** Whether two names say the same thing, whatever the order and the endings of their words and the size: "Banan Bio" is not "Banan", nor are eggs M eggs L. */
+export const saysTheSame = (name: string, other: string): boolean => restOf(normaliseText(name), []) === restOf(normaliseText(other), [])
+
 /**
  * Of several things, or of any of several: "różne rodzaje", "2 rodzaje", "Borówka, żurawina cała". The barcode at
  * such a product is of one of them. After a comma there may also be what the one thing is like: "w plastrach", "XXL".

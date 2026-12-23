@@ -44,7 +44,8 @@ interface Site {
   passing?: true
 }
 
-const squeezed = (text: string) => normaliseText(text).replace(/[^\p{L}\p{N}]/gu, '')
+/** Without spaces, dots and accents, as brands are written in many ways. */
+export const squeezed = (text: string) => normaliseText(text).replace(/[^\p{L}\p{N}]/gu, '')
 
 /**
  * The shops write the brand before the name, now and then in another way ("Gusto Bello Sos" of
@@ -127,7 +128,7 @@ function placeOf(path: string): Pick<ProductFacts, 'category' | 'aisle' | 'forCh
 }
 
 /** "… 6 x 100 g) 600 g": the size at the end of a name is of the whole pack. The size under the name is less exact: a pack of tea has "20szt." there. */
-function sizeOf(name: string, printed: string): Pick<ProductFacts, 'amount' | 'unit' | 'loose'> {
+export function sizeOf(name: string, printed: string): Pick<ProductFacts, 'amount' | 'unit' | 'loose'> {
   const atEnd = /(?<!x\s*|[\d.,])\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|szt\.?)$/i.exec(name)?.[0]
   return { ...packed(atEnd ?? printed), loose: /^ok\./i.test(printed) }
 }
