@@ -495,6 +495,19 @@ void main() {
     await ala.api.putHabitReminders(body: const HabitReminders(on: true, names: true));
 
     await _tap(tester, on);
+
+    // The one sent to try them out has the buttons of a reminder, and a tap on one is answered with a word.
+    final tryOut = find.widgetWithText(Btn, t('reminders.test'));
+    await tester.scrollUntilVisible(tryOut, 200, scrollable: find.byType(Scrollable).hitTestable().first);
+    await _tap(tester, tryOut);
+    final sample = (await _untilShown(tester, 'reminders', title: content.reminders['test']!.title))!;
+    expect(sample['buttons'], [word(NoticeAction.later), word(NoticeAction.quiet)]);
+    expect((sample['text'], sample['scale']), (t('reminders.sample'), false));
+    expect(await alarms.press(sample['id']! as int, label: word(NoticeAction.quiet)), isTrue);
+    await _untilShown(tester, 'reminders', title: content.reminders['test']!.title, gone: true);
+    await _untilShown(tester, 'reminders', title: t('reminders.tried'));
+    await _untilShown(tester, 'reminders', title: t('reminders.tried'), gone: true);
+
     // Reminders do not come on the second: Android may keep one back for about as long as it was still ahead.
     const late = Duration(seconds: 200);
     final habit = (await _untilShown(tester, 'reminders', title: 'Spacer po obiedzie', within: late))!;
