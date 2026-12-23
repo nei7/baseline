@@ -62,6 +62,7 @@ TodayHabit habit(
     cue: null,
     templateId: null,
     auto: auto,
+    rule: null,
     time: time,
     startDate: '2026-12-01',
     position: 0,
@@ -70,6 +71,7 @@ TodayHabit habit(
   ),
   log: log == null ? null : HabitLog(habitId: id, date: '', status: log, value: null, auto: false, updatedAt: _stamp),
   due: due,
+  counted: null,
   stats: HabitStats(consistency: null, kept: 0, expected: 0, streak: 0, streakUnit: StreakUnit.days, keptThisWeek: keptThisWeek),
 );
 

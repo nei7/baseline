@@ -421,6 +421,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/habits/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a rule would have counted on the days that have just passed
+         * @description For the form of a habit, before anything is saved: the number of each of the last 28 days, on how many of them the habit would have been kept, and between which values the number mostly lay. Nothing is written.
+         */
+        post: operations["tryHabitRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/habits/{id}": {
         parameters: {
             query?: never;
@@ -983,6 +1003,115 @@ export interface paths {
          * @description Sent again it changes nothing. What is left out stays as it was.
          */
         put: operations["putWorkoutHeart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send what one phone recorded of its own use
+         * @description Sent again it changes nothing. A day that is there is replaced only by a reading that goes at least as far into it, so a later look at an old day, of which the phone remembers less, takes nothing away. What several phones recorded is added up when it is read. At most 31 days at a time.
+         */
+        put: operations["syncScreen"];
+        post?: never;
+        /**
+         * Remove everything the phones of the person sent of their use
+         * @description Answers the same whether or not there was anything. Habits kept by it are counted again without it.
+         */
+        delete: operations["forgetScreen"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coding/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the person linked WakaTime, how the last reading went, and how many days there are */
+        get: operations["getCodingLink"];
+        /**
+         * Link WakaTime with a token of the person, or replace the token
+         * @description The server asks WakaTime about today with the token before it keeps it. A token WakaTime does not take is not kept: the answer then has `linked` false and says why in `problem`. A token that may read the totals of days but not their hours is kept, with `hours` false. The first days are read at once, older ones afterwards, a week at a time.
+         */
+        put: operations["putCodingLink"];
+        post?: never;
+        /**
+         * Forget the token, and with `days=true` the days read with it as well
+         * @description Answers the same whether or not there was a link. Without `days` the days that were read stay.
+         */
+        delete: operations["removeCodingLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coding/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read today and yesterday from WakaTime now instead of at the next hour
+         * @description Without a link it answers with `linked` false and reads nothing.
+         */
+        post: operations["refreshCoding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The totals of every day between two, what is usual for the person, and where the time mostly went
+         * @description The phone, coding, focus, workouts, sleep and steps of each day, side by side. Worked out when it is asked for. Nothing here is a score or has a target. At most 92 days at a time.
+         */
+        get: operations["listTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/time/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One day on the clock: sleep, workouts, the plan, coding, the phone and steps
+         * @description A day with nothing recorded is answered the same way, with nothing in it.
+         */
+        get: operations["getTimeDay"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2214,6 +2343,7 @@ export interface components {
             due: boolean;
             log: components["schemas"]["HabitLog"] | null;
             stats: components["schemas"]["HabitStats"];
+            counted: components["schemas"]["HabitCounted"] | null;
         };
         Habit: {
             id: string;
@@ -2242,6 +2372,7 @@ export interface components {
                 /** @enum {string|null} */
                 kind: "free" | "morning" | "evening" | "three_good_things" | "thought_record" | "weekly_review" | "woop" | null;
             } | null;
+            rule: components["schemas"]["HabitRule"] | null;
             time: string | null;
             startDate: string;
             position: number;
@@ -2260,6 +2391,28 @@ export interface components {
             type: "timesPerWeek";
             times: number;
         };
+        HabitRule: {
+            weekly: boolean;
+            all: components["schemas"]["HabitCondition"][];
+        };
+        HabitCondition: {
+            /** @description What is counted: one of HABIT_SOURCES, such as screen_minutes, coding_minutes, workouts, steps */
+            of: string;
+            /** @description Only what lies between two hours of the day counts: from this hour. With `to`. A beginning later than the end goes over midnight and belongs to the day it ends in */
+            from?: number;
+            /** @description To this hour; 24 is the end of the day */
+            to?: number;
+            /** @description Only these count: ids of apps, names of projects, or kinds of journal entries, by the source */
+            only?: string[];
+            /** @description Next to sleep instead of between hours: bedtime (the minutes before falling asleep) or waking (the minutes after waking up). With `within` */
+            near?: string;
+            /** @description How many minutes next to sleep */
+            within?: number;
+            /** @description At least this much, in the unit of the source. Only in a yes/no habit; a habit with an amount has its target */
+            least?: number;
+            /** @description At most this much. Said only once the day, or the hours asked about, are over */
+            most?: number;
+        };
         HabitLog: {
             habitId: string;
             date: string;
@@ -2277,6 +2430,19 @@ export interface components {
             /** @enum {string} */
             streakUnit: "days" | "weeks";
             keptThisWeek: number;
+        };
+        HabitCounted: {
+            /** @description The number of the habit: what its one condition counted. null with several conditions, or with nothing to go by */
+            value: number | null;
+            final: boolean;
+            /** @description One for each condition of the rule, in its order. Over a week: the sum from Monday */
+            parts: components["schemas"]["HabitCount"][];
+        };
+        HabitCount: {
+            /** @description null: nothing to go by, such as a day the phone was not read */
+            value: number | null;
+            /** @description The number will not change any more. Until then "at most" is not said */
+            final: boolean;
         };
         Checkin: {
             date: string;
@@ -2318,6 +2484,42 @@ export interface components {
         HabitList: {
             items: components["schemas"]["Habit"][];
         };
+        HabitTry: {
+            /** @description Oldest first */
+            days: components["schemas"]["HabitTryDay"][];
+            /** @description Days it would have been kept on. For a rule over a week: weeks */
+            kept: number;
+            /** @description Days with something to go by for every condition */
+            known: number;
+            /** @description Between which values the number of one condition mostly lay on those days. null: several conditions, or too few days */
+            usual: components["schemas"]["HabitTryRange"] | null;
+        };
+        HabitTryDay: {
+            date: string;
+            /** @description What the one condition counted that day. null with several conditions, or with nothing to go by */
+            value: number | null;
+            parts: components["schemas"]["HabitCount"][];
+            /**
+             * @description What the day would have got. null: nothing
+             * @enum {string|null}
+             */
+            status: "done" | "minimal" | "partial" | "missed" | "skipped" | null;
+            /** @description Every condition had something to go by */
+            known: boolean;
+        };
+        HabitTryRange: {
+            low: number;
+            high: number;
+        };
+        HabitTryInput: {
+            /** @enum {string} */
+            kind: "boolean" | "quantity" | "duration" | "limit";
+            rule: components["schemas"]["HabitRule"];
+            target: number | null;
+            minimalTarget: number | null;
+            schedule: components["schemas"]["HabitSchedule"];
+            date: string;
+        };
         HabitInput: {
             name: string;
             /** @enum {string} */
@@ -2345,6 +2547,7 @@ export interface components {
                 /** @enum {string|null} */
                 kind: "free" | "morning" | "evening" | "three_good_things" | "thought_record" | "weekly_review" | "woop" | null;
             } | null;
+            rule?: components["schemas"]["HabitRule"] | null;
             /** @default null */
             time: string | null;
             /** @default false */
@@ -3062,6 +3265,236 @@ export interface components {
             startedAt: string;
             /** @description The mean pulse in every 5 seconds. null: not measured */
             beats: (number | null)[];
+        };
+        ScreenInput: {
+            tracker: components["schemas"]["TrackerInput"];
+            days: components["schemas"]["ScreenDayInput"][];
+        };
+        ScreenDayInput: {
+            /** @description A day by the calendar of the person, from midnight */
+            date: string;
+            /** @description How far into the day the reading goes, in seconds since midnight: 86400 for a day that is over */
+            until: number;
+            /** @description How many times the phone was unlocked in each hour */
+            unlocks: number[];
+            /** @description When the phone was unlocked, in order, none over another and none past `until`. An hour that came twice, when the clocks went back, is one */
+            sessions: components["schemas"]["Stretch"][];
+            /** @description Each app that was in front, once. The home screen is not one of them */
+            apps: components["schemas"]["ScreenAppInput"][];
+        };
+        Stretch: {
+            /** @description Seconds since the midnight of the day, on the clock of the person */
+            at: number;
+            seconds: number;
+        };
+        ScreenAppInput: {
+            /** @description What the phone calls the app, such as its package name. Never shown */
+            id: string;
+            /** @description What the person sees under its icon */
+            name: string;
+            /** @description Seconds in front in each hour on the clock of the person */
+            seconds: number[];
+        };
+        ScreenForgotten: {
+            /** @description How many days were removed */
+            days: number;
+        };
+        CodingLink: {
+            /** @description A token is kept and days are read with it */
+            linked: boolean;
+            /** @description The token lets the hours of a day be read. false: only the total of each day, so nothing can be said of when */
+            hours: boolean;
+            /** @description Why the last reading did not work: one of CODING_PROBLEMS. null: it worked, or nothing was read yet */
+            problem: string | null;
+            /** @description When days were last read. null: never */
+            lastAt: string | null;
+            /** @description How many days there is anything for */
+            days: number;
+            firstDay: string | null;
+            lastDay: string | null;
+        };
+        CodingLinkInput: {
+            /** @description A token of the WakaTime account of the person. Kept sealed; never shown again */
+            token: string;
+        };
+        TimeReport: {
+            from: string;
+            to: string;
+            /** @description Every day between the two that has anything, in order */
+            days: components["schemas"]["TimeTotals"][];
+            usual: components["schemas"]["TimeUsual"];
+            /** @description The apps most in front on these days, most first, at most 30 */
+            apps: components["schemas"]["TimeAppTotal"][];
+            /** @description The same for projects */
+            projects: components["schemas"]["NamedSeconds"][];
+            languages: components["schemas"]["NamedSeconds"][];
+            /** @description The mean seconds of the phone in each hour of the day, over the days read to their end. null: no such day */
+            screenByHour: number[] | null;
+            /** @description The same for coding, over the days whose hours are known */
+            codingByHour: number[] | null;
+            /** @description The mean seconds of the phone on each weekday, Monday first. null: no such day */
+            screenByWeekday: (number | null)[];
+            codingByWeekday: (number | null)[];
+            training: components["schemas"]["TimeTraining"];
+        };
+        TimeTotals: {
+            date: string;
+            /** @description null: no phone was read that day */
+            screenSec: number | null;
+            unlocks: number | null;
+            /** @description The reading of the phone goes to the end of the day */
+            screenWhole: boolean;
+            /** @description null: the day was not read from WakaTime */
+            codingSec: number | null;
+            /** @description null: not known without both the phone and the hours of coding */
+            focusSec: number | null;
+            workouts: number;
+            /** @description From the beginning of each finished workout to its end */
+            workoutSec: number;
+            sleepHours: number | null;
+            steps: number | null;
+        };
+        TimeUsual: {
+            screenSec: components["schemas"]["TimeRange"] | null;
+            unlocks: components["schemas"]["TimeRange"] | null;
+            codingSec: components["schemas"]["TimeRange"] | null;
+            focusSec: components["schemas"]["TimeRange"] | null;
+        };
+        TimeRange: {
+            low: number;
+            high: number;
+        };
+        TimeAppTotal: {
+            id: string;
+            name: string;
+            seconds: number;
+            /** @description On how many of the days it was in front */
+            days: number;
+        };
+        NamedSeconds: {
+            name: string;
+            seconds: number;
+        };
+        TimeTraining: {
+            screenSec: components["schemas"]["TimeSides"] | null;
+            codingSec: components["schemas"]["TimeSides"] | null;
+            focusSec: components["schemas"]["TimeSides"] | null;
+            sleepHours: components["schemas"]["TimeSides"] | null;
+        };
+        TimeSides: {
+            trained: components["schemas"]["TimeSide"];
+            rest: components["schemas"]["TimeSide"];
+        };
+        TimeSide: {
+            days: number;
+            mean: number;
+        };
+        TimeDay: {
+            date: string;
+            /** @description The night that ended on this day and counts. null: none was measured */
+            sleep: components["schemas"]["TimeSleep"] | null;
+            /** @description Finished workouts with at least one set done */
+            workouts: components["schemas"]["TimeWorkout"][];
+            /** @description Tasks and events of the day that have an hour */
+            plan: components["schemas"]["TimePlanItem"][];
+            /** @description null: the day was not read from WakaTime */
+            coding: components["schemas"]["TimeCoding"] | null;
+            /** @description null: no phone was read that day */
+            screen: components["schemas"]["TimeScreen"] | null;
+            /** @description Steps in each hour, each from one tracker. null: nothing counted them */
+            steps: (number | null)[] | null;
+            /** @description null: not known without both the phone and the hours of coding */
+            focus: components["schemas"]["TimeFocus"] | null;
+            /** @description null: no night, or no phone */
+            aroundSleep: components["schemas"]["AroundSleep"] | null;
+        };
+        TimeSleep: {
+            /** @description When sleep began, in seconds since the midnight of the day. Below zero: the evening before */
+            from: number;
+            /** @description When it ended */
+            to: number;
+            /** @description Hours asleep */
+            hours: number;
+        };
+        TimeWorkout: {
+            id: string;
+            name: string;
+            /** @description When it began, in seconds since the midnight of its day */
+            at: number;
+            /** @description From its beginning to its end */
+            seconds: number;
+        };
+        TimePlanItem: {
+            id: string;
+            title: string;
+            /** @description An event; false: a task */
+            event: boolean;
+            /** @description The hour it has in the plan, in seconds since midnight */
+            at: number;
+            /** @description How long it was planned to take. null: not said */
+            seconds: number | null;
+            done: boolean;
+        };
+        TimeCoding: {
+            /** @description How far into the day the reading goes, in seconds since midnight */
+            until: number;
+            /** @description The coding of the day, as WakaTime counts it */
+            seconds: number;
+            /** @description Seconds in each hour. null: the token cannot read the hours of a day */
+            hours: number[] | null;
+            /** @description When it was, project by project, in order. null: as above */
+            spans: components["schemas"]["CodingSpan"][] | null;
+            /** @description Most first */
+            projects: components["schemas"]["NamedSeconds"][];
+            languages: components["schemas"]["NamedSeconds"][];
+            editors: components["schemas"]["NamedSeconds"][];
+            categories: components["schemas"]["NamedSeconds"][];
+        };
+        CodingSpan: {
+            at: number;
+            seconds: number;
+            project: string;
+        };
+        TimeScreen: {
+            /** @description How far into the day the reading goes, in seconds since midnight */
+            until: number;
+            /** @description Seconds the phone was unlocked, the home screen included: a little more than the apps add up to */
+            seconds: number;
+            /** @description How many times it was unlocked */
+            unlocks: number;
+            hours: number[];
+            unlocksByHour: number[];
+            /** @description When it was unlocked, in order. What two phones did at once is one stretch here */
+            sessions: components["schemas"]["Stretch"][];
+            /** @description Most used first */
+            apps: components["schemas"]["TimeApp"][];
+            /** @description How many phones this is from. Their times are added up */
+            phones: number;
+        };
+        TimeApp: {
+            id: string;
+            name: string;
+            seconds: number;
+            hours: number[];
+        };
+        TimeFocus: {
+            seconds: number;
+            /** @description Stretches of coding of at least 25 minutes in which the phone was not unlocked for longer than 30 seconds */
+            blocks: components["schemas"]["Stretch"][];
+        };
+        AroundSleep: {
+            /** @description Seconds of the phone in the 60 minutes before falling asleep. null: no reading of that time */
+            beforeSec: number | null;
+            /** @description Seconds of the phone between falling asleep and waking up */
+            duringSec: number | null;
+            /** @description How many times it was unlocked then */
+            duringTimes: number | null;
+            /** @description Seconds of the phone in the 30 minutes after waking up */
+            afterSec: number | null;
+            /** @description Minutes between putting the phone down for the last time and falling asleep. 0: it was in the hand */
+            putDownMin: number | null;
+            /** @description Minutes between waking up and unlocking the phone for the first time. null: not unlocked yet, or not known */
+            pickedUpMin: number | null;
         };
         JournalEntryList: {
             items: components["schemas"]["JournalEntry"][];
@@ -3833,6 +4266,8 @@ export interface components {
             mood: boolean;
             journal: boolean;
             body: boolean;
+            screen: boolean;
+            coding: boolean;
         };
         AssistantWeekly: {
             on: boolean;
@@ -3851,6 +4286,8 @@ export interface components {
             mood: boolean;
             journal: boolean;
             body?: boolean;
+            screen?: boolean;
+            coding?: boolean;
         };
         ConversationList: {
             items: components["schemas"]["Conversation"][];
@@ -4104,6 +4541,7 @@ export interface components {
             good: string[];
             noticed: string[];
             suggestions: string[];
+            time?: string | null;
             facts: components["schemas"]["WeekFacts"];
             crisis: boolean;
             createdAt: string;
@@ -4187,6 +4625,7 @@ export interface components {
                 entries: number;
             } | null;
             before: components["schemas"]["PeriodFacts"] | null;
+            time?: components["schemas"]["WeekTime"] | null;
         };
         WeekHabit: {
             id: string;
@@ -4196,6 +4635,43 @@ export interface components {
             kept: number;
             expected: number;
             days: ("done" | "minimal" | "partial" | "missed" | "skipped" | "off" | "open")[];
+        };
+        WeekTime: {
+            days: components["schemas"]["WeekTimeDay"][];
+            screen: components["schemas"]["WeekScreen"] | null;
+            coding: components["schemas"]["WeekCoding"] | null;
+        };
+        WeekTimeDay: {
+            date: string;
+            screenMin: number | null;
+            unlocks: number | null;
+            codingMin: number | null;
+            focusMin: number | null;
+        };
+        WeekScreen: {
+            days: number;
+            perDayMin: number;
+            unlocksPerDay: number;
+            usual: components["schemas"]["WeekTimeRange"] | null;
+            beforePerDayMin: number | null;
+            apps: components["schemas"]["WeekTimeName"][];
+        };
+        WeekTimeRange: {
+            low: number;
+            high: number;
+        };
+        WeekTimeName: {
+            name: string;
+            minutes: number;
+        };
+        WeekCoding: {
+            days: number;
+            minutes: number;
+            perDayMin: number;
+            usual: components["schemas"]["WeekTimeRange"] | null;
+            beforePerDayMin: number | null;
+            projects: components["schemas"]["WeekTimeName"][];
+            focusMin: number | null;
         };
         ConnectionList: {
             items: components["schemas"]["Connection"][];
@@ -4225,6 +4701,8 @@ export interface components {
             signals: boolean;
             body: boolean;
             measurements: boolean;
+            screen: boolean;
+            coding: boolean;
         };
         ConnectionKey: {
             connection: components["schemas"]["Connection"];
@@ -4253,6 +4731,8 @@ export interface components {
             signals: boolean;
             body: boolean;
             measurements?: boolean;
+            screen?: boolean;
+            coding?: boolean;
         };
         ConnectionInput: {
             /** @description What the person calls it, such as "Claude on the phone" */
@@ -5685,6 +6165,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HabitList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    tryHabitRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitTryInput"];
+            };
+        };
+        responses: {
+            /** @description The days, the oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitTry"];
                 };
             };
             /** @description Not logged in */
@@ -7939,6 +8470,406 @@ export interface operations {
             };
             /** @description No such workout */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    syncScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreenInput"];
+            };
+        };
+        responses: {
+            /** @description How many days changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalsSaved"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forgetScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenForgotten"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCodingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link as it stands; `linked` is false when there is none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodingLink"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putCodingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodingLinkInput"];
+            };
+        };
+        responses: {
+            /** @description The link as it stands now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodingLink"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeCodingLink: {
+        parameters: {
+            query?: {
+                days?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link as it stands now: none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodingLink"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    refreshCoding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link after the reading */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodingLink"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Asked for again too soon */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTime: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days that have anything, and what they add up to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeReport"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTimeDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeDay"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

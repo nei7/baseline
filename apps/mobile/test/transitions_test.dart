@@ -31,6 +31,7 @@ const _habit = TodayHabit(
     cue: null,
     templateId: null,
     auto: null,
+    rule: null,
     time: null,
     startDate: '2026-12-01',
     position: 0,
@@ -39,6 +40,7 @@ const _habit = TodayHabit(
   ),
   log: null,
   due: true,
+  counted: null,
   stats: HabitStats(consistency: null, kept: 0, expected: 0, streak: 0, streakUnit: StreakUnit.days, keptThisWeek: 0),
 );
 

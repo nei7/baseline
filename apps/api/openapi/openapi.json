@@ -65,6 +65,10 @@
       "description": "The aims a person sets for their days and weeks (sleep, steps, workouts, food), and the points of those that are met"
     },
     {
+      "name": "time",
+      "description": "How a day was spent: the time a phone was in use, coding as WakaTime counts it, and both on one clock with sleep, workouts, the plan and steps"
+    },
+    {
       "name": "mind",
       "description": "The journal"
     },
@@ -1183,13 +1187,24 @@
           },
           "stats": {
             "$ref": "#/components/schemas/HabitStats"
+          },
+          "counted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitCounted"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "habit",
           "due",
           "log",
-          "stats"
+          "stats",
+          "counted"
         ]
       },
       "Habit": {
@@ -1344,6 +1359,16 @@
               }
             ]
           },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "time": {
             "type": [
               "string",
@@ -1383,6 +1408,7 @@
           "schedule",
           "templateId",
           "auto",
+          "rule",
           "time",
           "startDate",
           "position",
@@ -1451,6 +1477,87 @@
               "times"
             ]
           }
+        ]
+      },
+      "HabitRule": {
+        "type": "object",
+        "properties": {
+          "weekly": {
+            "type": "boolean"
+          },
+          "all": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HabitCondition"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "weekly",
+          "all"
+        ]
+      },
+      "HabitCondition": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "What is counted: one of HABIT_SOURCES, such as screen_minutes, coding_minutes, workouts, steps"
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "Only what lies between two hours of the day counts: from this hour. With `to`. A beginning later than the end goes over midnight and belongs to the day it ends in"
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "description": "To this hour; 24 is the end of the day"
+          },
+          "only": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "minItems": 1,
+            "maxItems": 30,
+            "description": "Only these count: ids of apps, names of projects, or kinds of journal entries, by the source"
+          },
+          "near": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "Next to sleep instead of between hours: bedtime (the minutes before falling asleep) or waking (the minutes after waking up). With `within`"
+          },
+          "within": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "description": "How many minutes next to sleep"
+          },
+          "least": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "At least this much, in the unit of the source. Only in a yes/no habit; a habit with an amount has its target"
+          },
+          "most": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "At most this much. Said only once the day, or the hours asked about, are over"
+          }
+        },
+        "required": [
+          "of"
         ]
       },
       "HabitLog": {
@@ -1533,6 +1640,53 @@
           "streak",
           "streakUnit",
           "keptThisWeek"
+        ]
+      },
+      "HabitCounted": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The number of the habit: what its one condition counted. null with several conditions, or with nothing to go by"
+          },
+          "final": {
+            "type": "boolean"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HabitCount"
+            },
+            "description": "One for each condition of the rule, in its order. Over a week: the sum from Monday"
+          }
+        },
+        "required": [
+          "value",
+          "final",
+          "parts"
+        ]
+      },
+      "HabitCount": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "null: nothing to go by, such as a day the phone was not read"
+          },
+          "final": {
+            "type": "boolean",
+            "description": "The number will not change any more. Until then \"at most\" is not said"
+          }
+        },
+        "required": [
+          "value",
+          "final"
         ]
       },
       "Checkin": {
@@ -1763,6 +1917,154 @@
           "items"
         ]
       },
+      "HabitTry": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HabitTryDay"
+            },
+            "description": "Oldest first"
+          },
+          "kept": {
+            "type": "integer",
+            "description": "Days it would have been kept on. For a rule over a week: weeks"
+          },
+          "known": {
+            "type": "integer",
+            "description": "Days with something to go by for every condition"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitTryRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Between which values the number of one condition mostly lay on those days. null: several conditions, or too few days"
+          }
+        },
+        "required": [
+          "days",
+          "kept",
+          "known",
+          "usual"
+        ]
+      },
+      "HabitTryDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "What the one condition counted that day. null with several conditions, or with nothing to go by"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HabitCount"
+            }
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "done",
+              "minimal",
+              "partial",
+              "missed",
+              "skipped",
+              null
+            ],
+            "description": "What the day would have got. null: nothing"
+          },
+          "known": {
+            "type": "boolean",
+            "description": "Every condition had something to go by"
+          }
+        },
+        "required": [
+          "date",
+          "value",
+          "parts",
+          "status",
+          "known"
+        ]
+      },
+      "HabitTryRange": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
+      "HabitTryInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "boolean",
+              "quantity",
+              "duration",
+              "limit"
+            ]
+          },
+          "rule": {
+            "$ref": "#/components/schemas/HabitRule"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "minimalTarget": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/HabitSchedule"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "kind",
+          "rule",
+          "target",
+          "minimalTarget",
+          "schedule",
+          "date"
+        ]
+      },
       "HabitInput": {
         "type": "object",
         "properties": {
@@ -1911,6 +2213,16 @@
               }
             ],
             "default": null
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HabitRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "time": {
             "type": [
@@ -5112,6 +5424,1015 @@
           "tracker",
           "startedAt",
           "beats"
+        ]
+      },
+      "ScreenInput": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerInput"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenDayInput"
+            },
+            "maxItems": 31
+          }
+        },
+        "required": [
+          "tracker",
+          "days"
+        ]
+      },
+      "ScreenDayInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A day by the calendar of the person, from midnight"
+          },
+          "until": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "description": "How far into the day the reading goes, in seconds since midnight: 86400 for a day that is over"
+          },
+          "unlocks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3600
+            },
+            "description": "How many times the phone was unlocked in each hour"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stretch"
+            },
+            "maxItems": 3000,
+            "description": "When the phone was unlocked, in order, none over another and none past `until`. An hour that came twice, when the clocks went back, is one"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenAppInput"
+            },
+            "maxItems": 300,
+            "description": "Each app that was in front, once. The home screen is not one of them"
+          }
+        },
+        "required": [
+          "date",
+          "until",
+          "unlocks",
+          "sessions",
+          "apps"
+        ]
+      },
+      "Stretch": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86399,
+            "description": "Seconds since the midnight of the day, on the clock of the person"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          }
+        },
+        "required": [
+          "at",
+          "seconds"
+        ]
+      },
+      "ScreenAppInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "What the phone calls the app, such as its package name. Never shown"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "What the person sees under its icon"
+          },
+          "seconds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3600
+            },
+            "description": "Seconds in front in each hour on the clock of the person"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "seconds"
+        ]
+      },
+      "ScreenForgotten": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "description": "How many days were removed"
+          }
+        },
+        "required": [
+          "days"
+        ]
+      },
+      "CodingLink": {
+        "type": "object",
+        "properties": {
+          "linked": {
+            "type": "boolean",
+            "description": "A token is kept and days are read with it"
+          },
+          "hours": {
+            "type": "boolean",
+            "description": "The token lets the hours of a day be read. false: only the total of each day, so nothing can be said of when"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the last reading did not work: one of CODING_PROBLEMS. null: it worked, or nothing was read yet"
+          },
+          "lastAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When days were last read. null: never"
+          },
+          "days": {
+            "type": "integer",
+            "description": "How many days there is anything for"
+          },
+          "firstDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "lastDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "linked",
+          "hours",
+          "problem",
+          "lastAt",
+          "days",
+          "firstDay",
+          "lastDay"
+        ]
+      },
+      "CodingLinkInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 300,
+            "pattern": "^[\\x21-\\x7e]+$",
+            "description": "A token of the WakaTime account of the person. Kept sealed; never shown again"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "TimeReport": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeTotals"
+            },
+            "description": "Every day between the two that has anything, in order"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/TimeUsual"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeAppTotal"
+            },
+            "description": "The apps most in front on these days, most first, at most 30"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedSeconds"
+            },
+            "description": "The same for projects"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedSeconds"
+            }
+          },
+          "screenByHour": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            },
+            "description": "The mean seconds of the phone in each hour of the day, over the days read to their end. null: no such day"
+          },
+          "codingByHour": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            },
+            "description": "The same for coding, over the days whose hours are known"
+          },
+          "screenByWeekday": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "description": "The mean seconds of the phone on each weekday, Monday first. null: no such day"
+          },
+          "codingByWeekday": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "training": {
+            "$ref": "#/components/schemas/TimeTraining"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "usual",
+          "apps",
+          "projects",
+          "languages",
+          "screenByHour",
+          "codingByHour",
+          "screenByWeekday",
+          "codingByWeekday",
+          "training"
+        ]
+      },
+      "TimeTotals": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "screenSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null: no phone was read that day"
+          },
+          "unlocks": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "screenWhole": {
+            "type": "boolean",
+            "description": "The reading of the phone goes to the end of the day"
+          },
+          "codingSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null: the day was not read from WakaTime"
+          },
+          "focusSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null: not known without both the phone and the hours of coding"
+          },
+          "workouts": {
+            "type": "integer"
+          },
+          "workoutSec": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From the beginning of each finished workout to its end"
+          },
+          "sleepHours": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "screenSec",
+          "unlocks",
+          "screenWhole",
+          "codingSec",
+          "focusSec",
+          "workouts",
+          "workoutSec",
+          "sleepHours",
+          "steps"
+        ]
+      },
+      "TimeUsual": {
+        "type": "object",
+        "properties": {
+          "screenSec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unlocks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "codingSec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "focusSec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "screenSec",
+          "unlocks",
+          "codingSec",
+          "focusSec"
+        ]
+      },
+      "TimeRange": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
+      "TimeAppTotal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "days": {
+            "type": "integer",
+            "description": "On how many of the days it was in front"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "seconds",
+          "days"
+        ]
+      },
+      "NamedSeconds": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "seconds"
+        ]
+      },
+      "TimeTraining": {
+        "type": "object",
+        "properties": {
+          "screenSec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSides"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "codingSec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSides"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "focusSec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSides"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sleepHours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSides"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "screenSec",
+          "codingSec",
+          "focusSec",
+          "sleepHours"
+        ]
+      },
+      "TimeSides": {
+        "type": "object",
+        "properties": {
+          "trained": {
+            "$ref": "#/components/schemas/TimeSide"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/TimeSide"
+          }
+        },
+        "required": [
+          "trained",
+          "rest"
+        ]
+      },
+      "TimeSide": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "mean": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "days",
+          "mean"
+        ]
+      },
+      "TimeDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "sleep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSleep"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The night that ended on this day and counts. null: none was measured"
+          },
+          "workouts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeWorkout"
+            },
+            "description": "Finished workouts with at least one set done"
+          },
+          "plan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimePlanItem"
+            },
+            "description": "Tasks and events of the day that have an hour"
+          },
+          "coding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeCoding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the day was not read from WakaTime"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeScreen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no phone was read that day"
+          },
+          "steps": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "description": "Steps in each hour, each from one tracker. null: nothing counted them"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeFocus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known without both the phone and the hours of coding"
+          },
+          "aroundSleep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AroundSleep"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no night, or no phone"
+          }
+        },
+        "required": [
+          "date",
+          "sleep",
+          "workouts",
+          "plan",
+          "coding",
+          "screen",
+          "steps",
+          "focus",
+          "aroundSleep"
+        ]
+      },
+      "TimeSleep": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "description": "When sleep began, in seconds since the midnight of the day. Below zero: the evening before"
+          },
+          "to": {
+            "type": "integer",
+            "description": "When it ended"
+          },
+          "hours": {
+            "type": "number",
+            "description": "Hours asleep"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "hours"
+        ]
+      },
+      "TimeWorkout": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "integer",
+            "description": "When it began, in seconds since the midnight of its day"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "From its beginning to its end"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "at",
+          "seconds"
+        ]
+      },
+      "TimePlanItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "event": {
+            "type": "boolean",
+            "description": "An event; false: a task"
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The hour it has in the plan, in seconds since midnight"
+          },
+          "seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "How long it was planned to take. null: not said"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "event",
+          "at",
+          "seconds",
+          "done"
+        ]
+      },
+      "TimeCoding": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "integer",
+            "description": "How far into the day the reading goes, in seconds since midnight"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The coding of the day, as WakaTime counts it"
+          },
+          "hours": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Seconds in each hour. null: the token cannot read the hours of a day"
+          },
+          "spans": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CodingSpan"
+            },
+            "description": "When it was, project by project, in order. null: as above"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedSeconds"
+            },
+            "description": "Most first"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedSeconds"
+            }
+          },
+          "editors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedSeconds"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedSeconds"
+            }
+          }
+        },
+        "required": [
+          "until",
+          "seconds",
+          "hours",
+          "spans",
+          "projects",
+          "languages",
+          "editors",
+          "categories"
+        ]
+      },
+      "CodingSpan": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "seconds",
+          "project"
+        ]
+      },
+      "TimeScreen": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "integer",
+            "description": "How far into the day the reading goes, in seconds since midnight"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seconds the phone was unlocked, the home screen included: a little more than the apps add up to"
+          },
+          "unlocks": {
+            "type": "integer",
+            "description": "How many times it was unlocked"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "unlocksByHour": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stretch"
+            },
+            "description": "When it was unlocked, in order. What two phones did at once is one stretch here"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeApp"
+            },
+            "description": "Most used first"
+          },
+          "phones": {
+            "type": "integer",
+            "description": "How many phones this is from. Their times are added up"
+          }
+        },
+        "required": [
+          "until",
+          "seconds",
+          "unlocks",
+          "hours",
+          "unlocksByHour",
+          "sessions",
+          "apps",
+          "phones"
+        ]
+      },
+      "TimeApp": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "seconds",
+          "hours"
+        ]
+      },
+      "TimeFocus": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stretch"
+            },
+            "description": "Stretches of coding of at least 25 minutes in which the phone was not unlocked for longer than 30 seconds"
+          }
+        },
+        "required": [
+          "seconds",
+          "blocks"
+        ]
+      },
+      "AroundSleep": {
+        "type": "object",
+        "properties": {
+          "beforeSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Seconds of the phone in the 60 minutes before falling asleep. null: no reading of that time"
+          },
+          "duringSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Seconds of the phone between falling asleep and waking up"
+          },
+          "duringTimes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How many times it was unlocked then"
+          },
+          "afterSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Seconds of the phone in the 30 minutes after waking up"
+          },
+          "putDownMin": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Minutes between putting the phone down for the last time and falling asleep. 0: it was in the hand"
+          },
+          "pickedUpMin": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Minutes between waking up and unlocking the phone for the first time. null: not unlocked yet, or not known"
+          }
+        },
+        "required": [
+          "beforeSec",
+          "duringSec",
+          "duringTimes",
+          "afterSec",
+          "putDownMin",
+          "pickedUpMin"
         ]
       },
       "JournalEntryList": {
@@ -9730,6 +11051,12 @@
           },
           "body": {
             "type": "boolean"
+          },
+          "screen": {
+            "type": "boolean"
+          },
+          "coding": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -9740,7 +11067,9 @@
           "shopping",
           "mood",
           "journal",
-          "body"
+          "body",
+          "screen",
+          "coding"
         ]
       },
       "AssistantWeekly": {
@@ -9799,6 +11128,12 @@
             "type": "boolean"
           },
           "body": {
+            "type": "boolean"
+          },
+          "screen": {
+            "type": "boolean"
+          },
+          "coding": {
             "type": "boolean"
           }
         },
@@ -11179,6 +12514,12 @@
               "type": "string"
             }
           },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "facts": {
             "$ref": "#/components/schemas/WeekFacts"
           },
@@ -11648,6 +12989,16 @@
                 "type": "null"
               }
             ]
+          },
+          "time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -11714,6 +13065,207 @@
           "kept",
           "expected",
           "days"
+        ]
+      },
+      "WeekTime": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekTimeDay"
+            }
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekScreen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekCoding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "screen",
+          "coding"
+        ]
+      },
+      "WeekTimeDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "screenMin": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unlocks": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "codingMin": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "focusMin": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "screenMin",
+          "unlocks",
+          "codingMin",
+          "focusMin"
+        ]
+      },
+      "WeekScreen": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "perDayMin": {
+            "type": "integer"
+          },
+          "unlocksPerDay": {
+            "type": "integer"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekTimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "beforePerDayMin": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekTimeName"
+            }
+          }
+        },
+        "required": [
+          "days",
+          "perDayMin",
+          "unlocksPerDay",
+          "usual",
+          "beforePerDayMin",
+          "apps"
+        ]
+      },
+      "WeekTimeRange": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
+      "WeekTimeName": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "minutes"
+        ]
+      },
+      "WeekCoding": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "perDayMin": {
+            "type": "integer"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekTimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "beforePerDayMin": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekTimeName"
+            }
+          },
+          "focusMin": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "minutes",
+          "perDayMin",
+          "usual",
+          "beforePerDayMin",
+          "projects",
+          "focusMin"
         ]
       },
       "ConnectionList": {
@@ -11812,6 +13364,12 @@
           },
           "measurements": {
             "type": "boolean"
+          },
+          "screen": {
+            "type": "boolean"
+          },
+          "coding": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11825,7 +13383,9 @@
           "sleep",
           "signals",
           "body",
-          "measurements"
+          "measurements",
+          "screen",
+          "coding"
         ]
       },
       "ConnectionKey": {
@@ -11911,6 +13471,12 @@
             "type": "boolean"
           },
           "measurements": {
+            "type": "boolean"
+          },
+          "screen": {
+            "type": "boolean"
+          },
+          "coding": {
             "type": "boolean"
           }
         },
@@ -13900,6 +15466,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HabitList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/habits/try": {
+      "post": {
+        "tags": [
+          "habits"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "tryHabitRule",
+        "summary": "What a rule would have counted on the days that have just passed",
+        "description": "For the form of a habit, before anything is saved: the number of each of the last 28 days, on how many of them the habit would have been kept, and between which values the number mostly lay. Nothing is written.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HabitTryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The days, the oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HabitTry"
                 }
               }
             }
@@ -17196,6 +18832,554 @@
           },
           "404": {
             "description": "No such workout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screen": {
+      "put": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "syncScreen",
+        "summary": "Send what one phone recorded of its own use",
+        "description": "Sent again it changes nothing. A day that is there is replaced only by a reading that goes at least as far into it, so a later look at an old day, of which the phone remembers less, takes nothing away. What several phones recorded is added up when it is read. At most 31 days at a time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many days changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalsSaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "forgetScreen",
+        "summary": "Remove everything the phones of the person sent of their use",
+        "description": "Answers the same whether or not there was anything. Habits kept by it are counted again without it.",
+        "responses": {
+          "200": {
+            "description": "It is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenForgotten"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/coding/link": {
+      "get": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getCodingLink",
+        "summary": "Whether the person linked WakaTime, how the last reading went, and how many days there are",
+        "responses": {
+          "200": {
+            "description": "The link as it stands; `linked` is false when there is none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodingLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putCodingLink",
+        "summary": "Link WakaTime with a token of the person, or replace the token",
+        "description": "The server asks WakaTime about today with the token before it keeps it. A token WakaTime does not take is not kept: the answer then has `linked` false and says why in `problem`. A token that may read the totals of days but not their hours is kept, with `hours` false. The first days are read at once, older ones afterwards, a week at a time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodingLinkInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The link as it stands now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodingLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "removeCodingLink",
+        "summary": "Forget the token, and with `days=true` the days read with it as well",
+        "description": "Answers the same whether or not there was a link. Without `days` the days that were read stay.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link as it stands now: none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodingLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/coding/refresh": {
+      "post": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "refreshCoding",
+        "summary": "Read today and yesterday from WakaTime now instead of at the next hour",
+        "description": "Without a link it answers with `linked` false and reads nothing.",
+        "responses": {
+          "200": {
+            "description": "The link after the reading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodingLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Asked for again too soon",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time": {
+      "get": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listTime",
+        "summary": "The totals of every day between two, what is usual for the person, and where the time mostly went",
+        "description": "The phone, coding, focus, workouts, sleep and steps of each day, side by side. Worked out when it is asked for. Nothing here is a score or has a target. At most 92 days at a time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days that have anything, and what they add up to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time/{date}": {
+      "get": {
+        "tags": [
+          "time"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getTimeDay",
+        "summary": "One day on the clock: sleep, workouts, the plan, coding, the phone and steps",
+        "description": "A day with nothing recorded is answered the same way, with nothing in it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeDay"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
             "content": {
               "application/problem+json": {
                 "schema": {
