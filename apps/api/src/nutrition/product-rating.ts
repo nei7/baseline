@@ -4,7 +4,7 @@
  */
 import { type ListedIngredient, normaliseText, readIngredients } from '@baseline/shared'
 import { type Composition, COMPOSITION_KEYS, type Known, knownAs } from './composition'
-import { additivesIn, hasNitrites, processingOf } from './food-processing'
+import { additiveKinds, hasNitrites, processingOf } from './food-processing'
 import { type CountedScore, MIN_KCAL, type Processing, foodScore } from './food-score'
 import { type LabelValues, type Share, sharesOf } from './ingredient-shares'
 import type { FoodGroups } from './ingredient-table'
@@ -16,6 +16,23 @@ export interface Described {
   per100: LabelValues | null
 }
 
+/**
+ * What 100 g of a food bring into a dish it goes in (dish-score.ts): all that its own score is
+ * counted from, before anything is rounded to a yes or a no.
+ */
+export interface Brought {
+  composition: Composition
+  groups: FoodGroups
+  processing: Processing
+  /** Which of the kinds of additives the score takes a point for are in it (food-processing.ts). */
+  additives: number[]
+  /** Shares of its energy, 0 to 1: from milk and what is made of it, from what is fermented, and from meat cured with nitrites. */
+  milk: number
+  fermented: number
+  nitrites: number
+  fried: boolean
+}
+
 export interface Examined {
   /** How far it has been processed. */
   processing: Processing
@@ -23,6 +40,8 @@ export interface Examined {
   composition: Composition
   /** null for what is not rated: water, drinks without energy, spices. */
   score: CountedScore | null
+  /** Also of what is not rated by itself: the salt of a stock cube counts in the soup. */
+  brings: Brought
 }
 
 /** Per 100 g of the product, each ingredient by its share. */
@@ -71,7 +90,7 @@ function ofPowder(label: LabelValues, shares: Share[]): LabelValues {
 /** A label of zeros where the ingredients have energy is one nobody filled in. */
 const isFilledIn = (label: LabelValues, shares: Share[]) => label.kcal > 0 || sumOf(shares, ({ composition: { kcal } }) => kcal) < 10 * MIN_KCAL
 
-const GROUP_KEYS = ['fruit', 'driedFruit', 'vegetable', 'driedVegetable', 'legume', 'wholeGrain', 'refinedGrain', 'nuts', 'seafood', 'yoghurt', 'plantOil', 'redMeat', 'curedMeat', 'poultry', 'addedSugar'] as const satisfies (keyof FoodGroups)[]
+export const GROUP_KEYS = ['fruit', 'driedFruit', 'vegetable', 'driedVegetable', 'legume', 'wholeGrain', 'refinedGrain', 'nuts', 'seafood', 'yoghurt', 'plantOil', 'redMeat', 'curedMeat', 'poultry', 'addedSugar'] as const satisfies (keyof FoodGroups)[]
 
 /** Yoghurt, whose list says milk and cultures, and foods fermented as a whole. */
 const YOGHURT = /jogurt|kefir|skyr|zsiadl/
@@ -111,7 +130,6 @@ export function examine({ name, ingredients, per100 }: Described): Examined | nu
 
   const composition = compositionOf(shares, label)
   const processing = processingOf(list)
-  if (isSeasoning(shares, label) || (per100 && label && per100.kcal < MIN_KCAL)) return { composition, processing, score: null }
 
   const groups: FoodGroups = Object.fromEntries(GROUP_KEYS.map((key) => [key, sumOf(shares, ({ groups: its }) => its[key] ?? 0)]))
   if (label?.sugarsG != null) groups.addedSugar = Math.min(groups.addedSugar ?? 0, label.sugarsG)
@@ -125,15 +143,17 @@ export function examine({ name, ingredients, per100 }: Described): Examined | nu
   if (nitrites) groups.curedMeat = (groups.curedMeat ?? 0) + (groups.poultry ?? 0)
   const isMeat = ({ groups: { redMeat, poultry, curedMeat } }: Known) => (redMeat ?? 0) + (poultry ?? 0) + (curedMeat ?? 0) > 0
 
-  const score = foodScore({
-    per100: composition,
+  const brings: Brought = {
+    composition,
     groups,
     processing,
-    additives: additivesIn(list),
-    dairy: milk >= 0.5,
-    fried: FRIED.test(plain),
+    additives: additiveKinds(list),
+    milk,
     fermented: FERMENTED.test(plain) ? 1 : isYoghurt ? milk : shareOf(({ groups: { cheese, yoghurt } }) => (cheese ?? 0) + (yoghurt ?? 0) > 0),
-    nitrites: shareOf(nitrites ? isMeat : ({ groups: { curedMeat } }) => (curedMeat ?? 0) > 0)
-  })
-  return { composition, processing, score }
+    nitrites: shareOf(nitrites ? isMeat : ({ groups: { curedMeat } }) => (curedMeat ?? 0) > 0),
+    fried: FRIED.test(plain)
+  }
+  if (isSeasoning(shares, label) || (per100 && label && per100.kcal < MIN_KCAL)) return { composition, processing, score: null, brings }
+  const score = foodScore({ per100: composition, groups, processing, additives: brings.additives.length, dairy: milk >= 0.5, fried: brings.fried, fermented: brings.fermented, nitrites: brings.nitrites })
+  return { composition, processing, score, brings }
 }

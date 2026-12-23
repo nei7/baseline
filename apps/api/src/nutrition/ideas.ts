@@ -18,6 +18,7 @@ import { foods } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { type GenericFood, genericFoods } from '../offers/products'
 import { proposedPortion } from './dish'
+import { scoreOfFoods } from './dish-score'
 
 type FoodRow = typeof foods.$inferSelect
 
@@ -111,7 +112,8 @@ function ideaOf(read: ReadRecipe, { products, servings }: RecipeIdeasInput, list
     steps,
     minutes: orNothing(RecipeInputSchema.shape.minutes, read.minutes === null ? null : Math.round(read.minutes)),
     servings,
-    portion: proposedPortion(ingredients, servings)
+    portion: proposedPortion(ingredients, servings),
+    score: scoreOfFoods(ingredients)
   })
 }
 

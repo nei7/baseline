@@ -270,6 +270,8 @@ describe('what it may read', () => {
     expect(JSON.stringify(requests[1])).not.toContain('Ryż długoziarnisty')
     // Recipes are food, and come without what is on offer.
     expect(JSON.parse(results[2]!).recipes[0]).not.toHaveProperty('ingredientsOnOffer')
+    // Nor with the score of the dish: the model would have to be told what it means, and that closes the conversations.
+    expect(results[2]).not.toContain('"score"')
   })
 
   it('reads offers by words, aisle and label claims, and recipes with what of them is on offer', async () => {

@@ -79,6 +79,14 @@ export function knownAs(name: string): Known | null {
   return known
 }
 
+/** The row of the table that stands for a food of USDA, as it is there: for a food of the catalogue that has no Polish name to go by. */
+export function knownByNumber(ndb: number): Known | null {
+  const row = Number.isInteger(ndb) ? INGREDIENTS.findIndex(([, kind]) => kind.ndb === ndb) : -1
+  if (row < 0) return null
+  const plain = inState(INGREDIENTS[row]![1], '')
+  return { thing: `${row}:${Math.round(plain.composition.water)}`, ...plain }
+}
+
 function inState(kind: Kind, name: string): Omit<Known, 'thing'> {
   const { groups, most, industrial, culinary, whole } = kind
   const composition = compositionOf(kind)

@@ -438,6 +438,9 @@ describe('recipes and the shopping list', () => {
 
     // B cannot change either, take over an id, or point at A's dish; removing it does nothing.
     expect((await as(b).put(`/api/v1/recipes/${recipeId}`, { ...recipe, name: 'Przejęte' })).status).toBe(404)
+    // Nor ask what a dish of A's dish would score: to B it is a food that is not there.
+    expect((await as(a).post('/api/v1/recipes/score', { ingredients: [{ foodId: recipeId, grams: 100 }] })).status).toBe(200)
+    expect((await as(b).post('/api/v1/recipes/score', { ingredients: [{ foodId: recipeId, grams: 100 }] })).status).toBe(422)
     expect((await as(b).put(`/api/v1/shopping/items/${itemId}`, { ...item, foodId: null, name: 'Przejęte' })).status).toBe(404)
     expect((await as(b).put(`/api/v1/shopping/items/${newId()}`, item)).status).toBe(422)
     expect((await as(b).delete(`/api/v1/shopping/items/${itemId}`)).status).toBe(200)

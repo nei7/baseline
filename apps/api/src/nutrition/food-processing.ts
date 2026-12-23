@@ -72,9 +72,11 @@ const COUNTED = [
   /syrop (glukozowo[- ]*fruktoz|fruktozowo|fruktozow)|izogluk/,
   /glutaminian|\be ?62\d/
 ]
-export const additivesIn = (list: ListedIngredient[]): number => {
+/** Which of the five are in a list, by their place among them: a dish has each of them once, whichever of its ingredients it is in. */
+export const additiveKinds = (list: ListedIngredient[]): number[] => {
   const names = everyIngredient(list).map(({ name }) => name)
-  return COUNTED.filter((kind) => names.some((name) => kind.test(name))).length
+  return COUNTED.flatMap((kind, at) => (names.some((name) => kind.test(name)) ? [at] : []))
 }
+export const additivesIn = (list: ListedIngredient[]): number => additiveKinds(list).length
 
 export const hasNitrites = (list: ListedIngredient[]): boolean => everyIngredient(list).some(({ name }) => /azot(yn|an)/.test(name) || numbersIn(name).some((number) => number >= 249 && number <= 252))

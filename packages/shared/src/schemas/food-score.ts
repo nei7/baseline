@@ -15,3 +15,16 @@ export const FoodScoreSchema = z
   })
   .meta({ id: 'FoodScore' })
 export type FoodScore = z.infer<typeof FoodScoreSchema>
+
+/**
+ * The score of a dish, counted from what goes into it (apps/api/src/nutrition/dish-score.ts). It is
+ * that of the dish as a whole, not the middle of the scores of its ingredients.
+ */
+export const DishScoreSchema = FoodScoreSchema.extend({
+  /** The ingredients without which it would score lower, and those without which it would score higher: the strongest first, by their names in the recipe. */
+  raisedBy: z.array(z.string()),
+  loweredBy: z.array(z.string()),
+  /** Ingredients it was counted without, because too little is known of them. Then `basis` is `estimated`. */
+  leftOut: z.array(z.string())
+}).meta({ id: 'DishScore' })
+export type DishScore = z.infer<typeof DishScoreSchema>

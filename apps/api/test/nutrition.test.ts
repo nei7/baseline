@@ -455,6 +455,86 @@ describe('ready-made recipes', () => {
   })
 })
 
+describe('the score of a dish', () => {
+  type Score = { value: number, basis: string, raises: string[], lowers: string[], industrial: string[], raisedBy: string[], loweredBy: string[], leftOut: string[] }
+  type Scored = { id: string, score: Score | null }
+  const BROCCOLI = inCatalog('11090')
+  const LINES = [{ foodId: RICE.id, grams: 300 }, { foodId: CHICKEN.id, grams: 200 }, { foodId: BROCCOLI.id, grams: 300 }]
+  const recipe = (name: string, ingredients: { foodId: string, grams: number }[], cookedG: number | null = null) => ({ name, ingredients: ingredients.map((line) => ({ ...line, measure: null })), steps: [], minutes: null, cookedG, servings: 2 })
+  const save = async (who: Person, body: ReturnType<typeof recipe>, id = newId()) => (await (await as(who).put(`/api/v1/recipes/${id}`, body)).json()) as Scored
+  const ask = (who: Person | null, ingredients: unknown) => as(who).post('/api/v1/recipes/score', { ingredients })
+  const asked = async (who: Person, ingredients: unknown) => ((await (await ask(who, ingredients)).json()) as { score: Score | null }).score
+
+  it('comes with a recipe wherever it is read, and is the same before the recipe is saved', async () => {
+    const person = await createPerson()
+    const saved = await save(person, recipe('Ryż z kurczakiem i brokułami', LINES))
+    expect(saved.score).toMatchObject({ basis: 'counted', industrial: [], leftOut: [], raisedBy: ['Brokuły, surowe', 'Pierś z kurczaka bez skóry, surowa'], loweredBy: ['Ryż biały, gotowany'] })
+    expect(saved.score!.value).toBeGreaterThan(50)
+    expect(saved.score!.value).toBeLessThan(100)
+    expect(((await (await as(person).get(`/api/v1/recipes/${saved.id}`)).json()) as Scored).score).toEqual(saved.score)
+    expect(((await (await as(person).get('/api/v1/recipes')).json()) as { items: Scored[] }).items.map(({ score }) => score)).toEqual([saved.score])
+
+    // The form asks as the ingredients are picked. Asking saves nothing.
+    expect(await asked(person, LINES)).toEqual(saved.score)
+    expect(((await (await as(person).get('/api/v1/recipes')).json()) as { items: Scored[] }).items).toHaveLength(1)
+    // More rice, and it is another dish.
+    expect((await asked(person, [{ ...LINES[0], grams: 900 }, ...LINES.slice(1)]))!.value).toBeLessThan(saved.score!.value)
+  })
+
+  it('reads a dish that goes into a dish as what that one is made of', async () => {
+    const person = await createPerson()
+    const base = await save(person, recipe('Ryż z kurczakiem', LINES.slice(0, 2)))
+    const inOne = await save(person, recipe('Obiad od zera', LINES))
+    // All of it, and half of it with half of the rest.
+    const whole = await save(person, recipe('Obiad', [{ foodId: base.id, grams: 500 }, LINES[2]!]))
+    expect(whole.score).toMatchObject({ value: inOne.score!.value, raises: inOne.score!.raises, lowers: inOne.score!.lowers, loweredBy: ['Ryż z kurczakiem'] })
+    expect((await asked(person, [{ foodId: base.id, grams: 250 }, { ...LINES[2], grams: 150 }]))!.value).toBe(inOne.score!.value)
+    // Weighed after cooking, 400 g of it is all of it.
+    await save(person, recipe('Ryż z kurczakiem', LINES.slice(0, 2), 400), base.id)
+    expect((await asked(person, [{ foodId: base.id, grams: 400 }, LINES[2]]))!.value).toBe(inOne.score!.value)
+  })
+
+  it('leaves out a product nobody knows enough of and says which, or has no score', async () => {
+    const person = await createPerson()
+    const bar = newId()
+    expect((await as(person).put(`/api/v1/foods/${bar}`, ownFood({ name: 'Baton Mocy', brand: null, kcal: 450, proteinG: 20, fatG: 18, carbsG: 50, sugarsG: 30 }))).status).toBe(200)
+    const whole = await asked(person, LINES)
+    expect(await asked(person, [...LINES, { foodId: bar, grams: 30 }])).toMatchObject({ value: whole!.value, basis: 'estimated', leftOut: ['Baton Mocy'] })
+    expect(await asked(person, [...LINES, { foodId: bar, grams: 300 }])).toBeNull()
+    expect(await asked(person, [{ foodId: bar, grams: 60 }])).toBeNull()
+    const saved = await save(person, recipe('Batony', [{ foodId: bar, grams: 60 }]))
+    expect(saved.score).toBeNull()
+    // A product that is all its name says is known by it.
+    const lentils = newId()
+    await as(person).put(`/api/v1/foods/${lentils}`, ownFood({ name: 'Soczewica czerwona', brand: null, kcal: 350, proteinG: 24, fatG: 1.5, carbsG: 50, fiberG: 11, sugarsG: 1 }))
+    expect(await asked(person, [{ foodId: lentils, grams: 100 }])).toMatchObject({ basis: 'counted', leftOut: [] })
+  })
+
+  it('is not counted for a food that is not there, a dish of nothing, or without a session', async () => {
+    const person = await createPerson()
+    expect((await ask(person, [...LINES, { foodId: newId(), grams: 100 }])).status).toBe(422)
+    expect((await ask(person, [])).status).toBe(422)
+    expect((await ask(person, [{ foodId: RICE.id, grams: 0 }])).status).toBe(422)
+    expect((await ask(null, LINES)).status).toBe(401)
+  })
+
+  it('is there for every ready-made recipe, counted from all that goes into it', async () => {
+    const person = await createPerson()
+    const { items } = (await (await as(person).get('/api/v1/recipes/ready')).json()) as { items: (Scored & { name: string })[] }
+    for (const { name, score } of items) {
+      expect(score, name).toMatchObject({ basis: 'counted', leftOut: [], industrial: [] })
+      expect(score!.value, name).toBeGreaterThanOrEqual(1)
+      expect(score!.value, name).toBeLessThanOrEqual(100)
+    }
+    // They are not all alike, and a second reading gives the same.
+    const values = items.map(({ score }) => score!.value)
+    expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(40)
+    expect(((await (await as(person).get('/api/v1/recipes/ready')).json()) as { items: Scored[] }).items).toEqual(items)
+    const curry = items.find(({ name }) => name === 'Curry z kurczakiem i ryżem')!
+    expect(((await (await as(person).get(`/api/v1/recipes/${curry.id}`)).json()) as Scored).score).toEqual(curry.score)
+  })
+})
+
 describe('the energy a person really uses', () => {
   it('comes from four weeks of the diary and the scale, up to yesterday', async () => {
     const person = await createPerson()

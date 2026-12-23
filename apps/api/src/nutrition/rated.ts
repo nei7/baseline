@@ -19,15 +19,19 @@ import { examine } from './product-rating'
 const WORTH_NAMING = 2
 const MOST_NAMED = 3
 
-function shown({ value, points }: CountedScore, industrial: string[], basis: ScoreBasis): FoodScore {
-  const named = (sign: 1 | -1): ScoreReason[] =>
-    (Object.entries(points) as [ScoreReason, number][])
+/** Of things that each give or take points: those that raise the most and those that lower the most, the strongest first. */
+export function strongest<Thing>(points: readonly (readonly [Thing, number])[]): { raises: Thing[], lowers: Thing[] } {
+  const named = (sign: 1 | -1): Thing[] =>
+    points
       .filter(([, given]) => given * sign >= WORTH_NAMING)
-      .sort(([, a], [, b]) => (b - a) * sign)
+      .toSorted(([, a], [, b]) => (b - a) * sign)
       .slice(0, MOST_NAMED)
-      .map(([reason]) => reason)
-  return { value, raises: named(1), lowers: named(-1), industrial, basis }
+      .map(([thing]) => thing)
+  return { raises: named(1), lowers: named(-1) }
 }
+
+/** A counted score as it is shown. */
+export const shown = ({ value, points }: CountedScore, industrial: string[], basis: ScoreBasis): FoodScore => ({ value, ...strongest(Object.entries(points) as [ScoreReason, number][]), industrial, basis })
 
 let rated: { of: Map<string, string>, scores: Map<string, number | null> } | null = null
 

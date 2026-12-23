@@ -5,6 +5,7 @@ import { REFERENCE_KEYS } from '../domain/nutrients'
 import { ACTIVITY_LEVELS, FOOD_CATEGORIES, GOALS, MEAL_SLOTS } from '../domain/nutrition'
 import { MAX_STEPS, MAX_STEP_LENGTH, MEASURE_UNITS } from '../domain/recipes'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
+import { DishScoreSchema } from './food-score'
 import { ProgressSchema } from './progress'
 
 const amount = (max: number) => z.number().min(0).max(max)
@@ -307,7 +308,9 @@ export const RecipeSchema = z
     /** The person's photograph of the finished dish: GET /pictures/{id}. */
     pictureId: IdSchema.nullable(),
     /** The dish as a food of its own, found in the search like any other; its serving is one portion. */
-    food: FoodSchema
+    food: FoodSchema,
+    /** How good the dish is for health, from its ingredients as they are now; null where too little is known of them. */
+    score: orNull(DishScoreSchema)
   })
   .meta({ id: 'Recipe' })
 export type Recipe = z.infer<typeof RecipeSchema>
@@ -330,7 +333,8 @@ export const ReadyRecipeSchema = z
     kcal: z.number(),
     proteinG: z.number(),
     fatG: z.number(),
-    carbsG: z.number()
+    carbsG: z.number(),
+    score: orNull(DishScoreSchema)
   })
   .meta({ id: 'ReadyRecipe' })
 export type ReadyRecipe = z.infer<typeof ReadyRecipeSchema>
@@ -339,6 +343,16 @@ export const ReadyRecipeListSchema = z.object({ items: z.array(ReadyRecipeSchema
 
 /** What one portion of a proposed dish has, worked out by the app from its ingredients. */
 export const ProposedPortionSchema = z.object({ kcal: z.number(), proteinG: z.number(), fatG: z.number(), carbsG: z.number() }).meta({ id: 'ProposedPortion' })
+
+// ---- the score of a dish that is being written ------------------------------------------------
+
+/** What goes into a dish nobody has saved yet, to learn how it would score. */
+export const DishToScoreSchema = z
+  .object({ ingredients: z.array(z.object({ foodId: IdSchema, grams: z.number().min(0.1).max(20_000) })).min(1).max(60) })
+  .meta({ id: 'DishToScore' })
+export type DishToScore = z.infer<typeof DishToScoreSchema>
+
+export const DishScoredSchema = z.object({ score: orNull(DishScoreSchema) }).meta({ id: 'DishScored' })
 
 // ---- new recipes out of picked products -------------------------------------------------------
 
@@ -384,7 +398,8 @@ export const RecipeIdeaSchema = z
     steps: RecipeInputSchema.shape.steps,
     minutes: RecipeInputSchema.shape.minutes,
     servings: RecipeInputSchema.shape.servings,
-    portion: ProposedPortionSchema
+    portion: ProposedPortionSchema,
+    score: orNull(DishScoreSchema)
   })
   .meta({ id: 'RecipeIdea' })
 export type RecipeIdea = z.infer<typeof RecipeIdeaSchema>

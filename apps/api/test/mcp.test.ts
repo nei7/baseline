@@ -285,6 +285,8 @@ describe('reading', () => {
     const recipe = (await call('get_recipe', { recipeId })).data
     expect(recipe).toMatchObject({ recipeId, own: true, name: 'Jajecznica', servings: 1, minutes: 10, cookedG: 160, ingredients: [{ foodId: egg.id, grams: 180, measure: { count: 3, unit: 'piece' } }], steps: [{ number: 1, text: 'Rozbij jajka.' }, { number: 2, text: 'Smaż, mieszając.', timerMin: 3 }] })
     expect(recipe.perServing.kcal).toBeGreaterThan(0)
+    // The score of a dish is for the screens of the app. Giving it to another assistant is a decision.
+    expect(JSON.stringify([recipe, (await call('find_recipes', { query: '' })).data])).not.toContain('"score"')
     expect((await call('get_recipe', { recipeId: newId() })).isError).toBe(true)
   })
 })

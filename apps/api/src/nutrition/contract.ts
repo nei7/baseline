@@ -3,6 +3,8 @@ import {
   BarcodeLookupSchema,
   DiaryEntryInputSchema,
   DiaryEntrySavedSchema,
+  DishScoredSchema,
+  DishToScoreSchema,
   FoodInputSchema,
   FoodListSchema,
   FoodSchema,
@@ -171,6 +173,16 @@ export const composeRecipesRoute = createRoute({
     503: problem('This server has no key to the model, or the model did not compose any'),
     ...sessionProblems
   }
+})
+
+export const scoreDishRoute = createRoute({
+  ...guarded,
+  method: 'post',
+  path: '/api/v1/recipes/score',
+  operationId: 'scoreDish',
+  summary: 'How good for health a dish of these ingredients would be; nothing is saved',
+  request: { body: jsonBody(DishToScoreSchema) },
+  responses: { 200: json(DishScoredSchema, 'The score, or null where too little is known of the ingredients'), ...sessionProblems }
 })
 
 export const getRecipeRoute = createRoute({

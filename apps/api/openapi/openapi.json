@@ -5659,6 +5659,16 @@
           },
           "food": {
             "$ref": "#/components/schemas/Food"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DishScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5671,7 +5681,8 @@
           "cookedG",
           "servings",
           "pictureId",
-          "food"
+          "food",
+          "score"
         ]
       },
       "RecipeIngredient": {
@@ -5795,6 +5806,126 @@
           "timerMin"
         ]
       },
+      "DishScore": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "raises": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "fibre",
+                "protein",
+                "vitamins",
+                "minerals",
+                "unsaturated",
+                "omega3",
+                "fermented",
+                "simple",
+                "fruit",
+                "vegetables",
+                "legumes",
+                "wholeGrain",
+                "nuts",
+                "seafood",
+                "yoghurt",
+                "plantOil",
+                "saturated",
+                "fewFibre",
+                "salt",
+                "sugar",
+                "refined",
+                "meat",
+                "nitrites",
+                "additives",
+                "processed",
+                "fried"
+              ]
+            }
+          },
+          "lowers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "fibre",
+                "protein",
+                "vitamins",
+                "minerals",
+                "unsaturated",
+                "omega3",
+                "fermented",
+                "simple",
+                "fruit",
+                "vegetables",
+                "legumes",
+                "wholeGrain",
+                "nuts",
+                "seafood",
+                "yoghurt",
+                "plantOil",
+                "saturated",
+                "fewFibre",
+                "salt",
+                "sugar",
+                "refined",
+                "meat",
+                "nitrites",
+                "additives",
+                "processed",
+                "fried"
+              ]
+            }
+          },
+          "industrial": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "counted",
+              "estimated",
+              "alike"
+            ]
+          },
+          "raisedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "loweredBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "value",
+          "raises",
+          "lowers",
+          "industrial",
+          "basis",
+          "raisedBy",
+          "loweredBy",
+          "leftOut"
+        ]
+      },
       "ReadyRecipeList": {
         "type": "object",
         "properties": {
@@ -5860,6 +5991,16 @@
           },
           "carbsG": {
             "type": "number"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DishScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5874,7 +6015,8 @@
           "kcal",
           "proteinG",
           "fatG",
-          "carbsG"
+          "carbsG",
+          "score"
         ]
       },
       "RecipeIdeaList": {
@@ -5929,6 +6071,16 @@
           },
           "portion": {
             "$ref": "#/components/schemas/ProposedPortion"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DishScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5937,7 +6089,8 @@
           "steps",
           "minutes",
           "servings",
-          "portion"
+          "portion",
+          "score"
         ]
       },
       "RecipeIdeaIngredient": {
@@ -6082,6 +6235,55 @@
         "required": [
           "name",
           "foodId"
+        ]
+      },
+      "DishScored": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DishScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "score"
+        ]
+      },
+      "DishToScore": {
+        "type": "object",
+        "properties": {
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "foodId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "grams": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 20000
+                }
+              },
+              "required": [
+                "foodId",
+                "grams"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 60
+          }
+        },
+        "required": [
+          "ingredients"
         ]
       },
       "RecipeInput": {
@@ -17329,6 +17531,75 @@
           },
           "503": {
             "description": "This server has no key to the model, or the model did not compose any",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/score": {
+      "post": {
+        "tags": [
+          "nutrition"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "scoreDish",
+        "summary": "How good for health a dish of these ingredients would be; nothing is saved",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DishToScore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The score, or null where too little is known of the ingredients",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishScored"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
             "content": {
               "application/problem+json": {
                 "schema": {

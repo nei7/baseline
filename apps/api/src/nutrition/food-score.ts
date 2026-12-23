@@ -29,8 +29,18 @@ export interface ScoredFood {
   nitrites: number
 }
 
+/** A dish: what its ingredients have together (dish-score.ts). What a food is or is not, a dish is in part. */
+export interface ScoredMix extends Omit<ScoredFood, 'processing' | 'fried'> {
+  /** The group of NOVA of its ingredients, by their energy: 1 to 4, and seldom a whole number. */
+  nova: number
+  /** Share of the energy from what is fried, 0 to 1. */
+  fried: number
+}
+
 export interface CountedScore {
   value: number
+  /** The same before it is rounded: to tell what a dish would score without one of its ingredients. */
+  exact: number
   /** Points of the score each thing gave or took. */
   points: Partial<Record<ScoreReason, number>>
 }
@@ -69,10 +79,27 @@ const GRAMS_IN_OUNCE = 28.35
 
 /** Percent of the energy from added sugar where the next point goes. */
 const SUGAR_STEPS = [2.5, 5, 10, 15, 20, 30, 40, 50, 60]
+/** The points of each group of NOVA. */
 const PROCESSING: Record<Processing, number> = { 1: 10, 2: 7.5, 3: 5, 4: -10 }
+const FRIED = -2.5
+
+/**
+ * Between two groups, the points on the line between theirs. This is how the authors score a mixed
+ * dish: "an energy-weighted score of the constituent ingredients' NOVA classification, leading to
+ * non-integer NOVA classification values", with the points "linearly scaled between the integer
+ * NOVA classes 1-4" (supplementary table 10 of the paper, read on 2026-12-23).
+ */
+function processingPoints(nova: number): number {
+  const group = between(nova, 1, 4)
+  const below = Math.min(3, Math.floor(group)) as 1 | 2 | 3
+  return PROCESSING[below] + (group - below) * (PROCESSING[(below + 1) as Processing] - PROCESSING[below])
+}
 
 /** null for what has hardly any energy. */
-export function foodScore({ per100, groups, processing, additives, dairy, fried, fermented, nitrites }: ScoredFood): CountedScore | null {
+export const foodScore = ({ processing, fried, ...food }: ScoredFood): CountedScore | null => mixScore({ ...food, nova: processing, fried: fried ? 1 : 0 })
+
+/** The same for what is made of several foods. */
+export function mixScore({ per100, groups, nova, additives, dairy, fried, fermented, nitrites }: ScoredMix): CountedScore | null {
   if (per100.kcal < MIN_KCAL) return null
   const per = 100 / per100.kcal
   const inside = (key: keyof Composition) => per100[key] * per
@@ -113,14 +140,15 @@ export function foodScore({ per100, groups, processing, additives, dairy, fried,
   if (sugar > 0) add('sugar', -0.5 * (1 + SUGAR_STEPS.filter((step) => sugar * 4 >= step).length))
   add('nitrites', -0.5 * up(nitrites, 0.25))
   add('additives', -0.5 * Math.min(TOP, additives))
-  addEither('simple', 'processed', 0.5 * PROCESSING[processing])
+  addEither('simple', 'processed', 0.5 * processingPoints(nova))
   add('fermented', 0.25 * up(fermented, 0.5))
-  if (fried) add('fried', -2.5)
+  if (fried > 0) add('fried', FRIED * fried)
 
   add('omega3', 0.5 * up(inside('omega3'), 62.5))
   add('fibre', (2 / 3) * up(inside('fibre'), 9.5))
   add('protein', (1 / 3) * up(inside('protein'), 14))
   add('vitamins', 0.25 * up(inside('carotenoids'), 8747))
 
-  return { value: Math.round(between(100 - ((BEST - sum) / RANGE) * 99, 1, 100)), points }
+  const exact = between(100 - ((BEST - sum) / RANGE) * 99, 1, 100)
+  return { value: Math.round(exact), exact, points }
 }

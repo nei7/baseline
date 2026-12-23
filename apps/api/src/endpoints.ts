@@ -83,6 +83,7 @@ import {
   putNutritionTargetsRoute,
   lookUpBarcodeRoute,
   productPictureRoute,
+  scoreDishRoute,
   searchFoodsRoute
 } from './nutrition/contract'
 import {
@@ -103,6 +104,7 @@ import {
   putNutritionTargetsHandler,
   lookUpBarcodeHandler,
   productPictureHandler,
+  scoreDishHandler,
   searchFoodsHandler
 } from './nutrition/handlers'
 import { getLeafletsRoute, putLeafletsRoute } from './leaflets/contract'
@@ -285,6 +287,7 @@ export const endpoints: Endpoint[] = [
   // Registered before /api/v1/recipes/{id}, which would otherwise read "ready" as an id.
   endpoint(listReadyRecipesRoute, listReadyRecipesHandler),
   endpoint(composeRecipesRoute, composeRecipesHandler),
+  endpoint(scoreDishRoute, scoreDishHandler),
   endpoint(getRecipeRoute, getRecipeHandler),
   endpoint(putRecipeRoute, putRecipeHandler),
   endpoint(getExpenditureRoute, getExpenditureHandler),

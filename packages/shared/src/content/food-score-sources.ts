@@ -14,6 +14,9 @@ export const FOOD_SCORE_EVIDENCE: EvidenceGrade = 'C'
  * food from 70 points up encouraged, from 31 to 69 eaten in moderation, and up to 30 kept small. Of
  * 47,099 adults in the United States those whose diet scored 10.8 points higher (one standard
  * deviation) had a lower risk of dying of any cause (hazard ratio 0.92, 0.88 to 0.95).
+ *
+ * It rates mixed dishes too. How it takes them, by the energy of their ingredients, is in table 10 of
+ * its supplement, read on 2026-12-23; what of that the app does is in dish-score.ts of the API.
  */
 export const BARRETT_2024: Source = {
   citation: 'Barrett E.M., Shi P., Blumberg J.B., O’Hearn M., Micha R., Mozaffarian D. (2024). Food Compass 2.0 is an improved nutrient profiling system to characterize healthfulness of foods and beverages. Nature Food 5(11):911–915.',

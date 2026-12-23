@@ -127,6 +127,7 @@ const OBJECT_NAMES: Record<string, string> = {
   'NutrientReport.nutrients[].from[]': 'NutrientFrom',
   'NutrientReport.nutrients[].richIn[]': 'NutrientRichIn',
   'RecipeInput.ingredients[]': 'RecipeIngredientInput',
+  'DishToScore.ingredients[]': 'DishToScoreLine',
   'PlannerLayers.workouts[]': 'PlannedWorkout',
   'PeriodFacts.habits': 'HabitFacts',
   'PeriodFacts.tasks': 'TaskFacts',

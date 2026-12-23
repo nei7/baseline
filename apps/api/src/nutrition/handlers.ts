@@ -1,4 +1,4 @@
-import { BarcodeLookupSchema, ExpenditureSchema, NutrientReportSchema, ReadyRecipeListSchema, RecipeIdeaListSchema, RecipeListSchema, RecipeSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
+import { BarcodeLookupSchema, DishScoredSchema, ExpenditureSchema, NutrientReportSchema, ReadyRecipeListSchema, RecipeIdeaListSchema, RecipeListSchema, RecipeSchema, DiaryEntrySavedSchema, FoodListSchema, FoodSchema, NutritionDaySchema, NutritionTargetsSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
@@ -23,12 +23,13 @@ import {
   type listRecipesRoute,
   type putNutritionTargetsRoute,
   type putRecipeRoute,
+  type scoreDishRoute,
   type searchFoodsRoute
 } from './contract'
 import { lookUpBarcode, pictureOfProduct } from './barcodes'
 import { composeRecipes } from './ideas'
 import { getNutrientReport } from './nutrients'
-import { getExpenditure, getRecipe, listReadyRecipes, listRecipes, saveRecipe } from './recipes'
+import { getExpenditure, getRecipe, listReadyRecipes, listRecipes, saveRecipe, scoreDish } from './recipes'
 import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
 
 export const searchFoodsHandler: RouteHandler<typeof searchFoodsRoute, AppEnv> = async (c) =>
@@ -83,6 +84,8 @@ export const listReadyRecipesHandler: RouteHandler<typeof listReadyRecipesRoute,
 
 export const composeRecipesHandler: RouteHandler<typeof composeRecipesRoute, AppEnv> = async (c) =>
   ok(c, RecipeIdeaListSchema, { items: await composeRecipes(c.get('user').id, c.req.valid('json')) })
+
+export const scoreDishHandler: RouteHandler<typeof scoreDishRoute, AppEnv> = async (c) => ok(c, DishScoredSchema, { score: await scoreDish(c.get('user').id, c.req.valid('json')) })
 
 export const getRecipeHandler: RouteHandler<typeof getRecipeRoute, AppEnv> = async (c) => ok(c, RecipeSchema, await getRecipe(c.get('user').id, c.req.valid('param').id))
 

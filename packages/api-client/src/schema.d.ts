@@ -1121,6 +1121,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How good for health a dish of these ingredients would be; nothing is saved */
+        post: operations["scoreDish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes/{id}": {
         parameters: {
             query?: never;
@@ -3031,6 +3048,7 @@ export interface components {
             servings: number;
             pictureId: string | null;
             food: components["schemas"]["Food"];
+            score: components["schemas"]["DishScore"] | null;
         };
         RecipeIngredient: {
             foodId: string;
@@ -3050,6 +3068,17 @@ export interface components {
             timerMin: number | null;
             pictureId?: string | null;
         };
+        DishScore: {
+            value: number;
+            raises: ("fibre" | "protein" | "vitamins" | "minerals" | "unsaturated" | "omega3" | "fermented" | "simple" | "fruit" | "vegetables" | "legumes" | "wholeGrain" | "nuts" | "seafood" | "yoghurt" | "plantOil" | "saturated" | "fewFibre" | "salt" | "sugar" | "refined" | "meat" | "nitrites" | "additives" | "processed" | "fried")[];
+            lowers: ("fibre" | "protein" | "vitamins" | "minerals" | "unsaturated" | "omega3" | "fermented" | "simple" | "fruit" | "vegetables" | "legumes" | "wholeGrain" | "nuts" | "seafood" | "yoghurt" | "plantOil" | "saturated" | "fewFibre" | "salt" | "sugar" | "refined" | "meat" | "nitrites" | "additives" | "processed" | "fried")[];
+            industrial: string[];
+            /** @enum {string} */
+            basis: "counted" | "estimated" | "alike";
+            raisedBy: string[];
+            loweredBy: string[];
+            leftOut: string[];
+        };
         ReadyRecipeList: {
             items: components["schemas"]["ReadyRecipe"][];
         };
@@ -3066,6 +3095,7 @@ export interface components {
             proteinG: number;
             fatG: number;
             carbsG: number;
+            score: components["schemas"]["DishScore"] | null;
         };
         RecipeIdeaList: {
             items: components["schemas"]["RecipeIdea"][];
@@ -3077,6 +3107,7 @@ export interface components {
             minutes: number | null;
             servings: number;
             portion: components["schemas"]["ProposedPortion"];
+            score: components["schemas"]["DishScore"] | null;
         };
         RecipeIdeaIngredient: {
             foodId: string;
@@ -3101,6 +3132,15 @@ export interface components {
         PickedProduct: {
             name: string;
             foodId: string | null;
+        };
+        DishScored: {
+            score: components["schemas"]["DishScore"] | null;
+        };
+        DishToScore: {
+            ingredients: {
+                foodId: string;
+                grams: number;
+            }[];
         };
         RecipeInput: {
             name: string;
@@ -8369,6 +8409,57 @@ export interface operations {
             };
             /** @description This server has no key to the model, or the model did not compose any */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scoreDish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DishToScore"];
+            };
+        };
+        responses: {
+            /** @description The score, or null where too little is known of the ingredients */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DishScored"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
