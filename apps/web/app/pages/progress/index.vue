@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Progress: the level and its areas, the week, goals, the year at a glance and achievements. */
+/** Progress: the level and its areas, the week, goals, the aims of days and weeks, the year at a glance and achievements. */
 const { t } = useI18n()
 const store = useProgressStore()
 const today = useTodayStore()
@@ -54,6 +54,8 @@ useEventListener(document, 'visibilitychange', () => {
       </UCard>
 
       <GoalsCard :goals="store.overview.goals" />
+
+      <AimsForm />
 
       <UCard
         as="section"
