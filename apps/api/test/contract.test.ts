@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildOpenApiDocument } from '../src/app'
 import { endpointId, endpoints, needsSession } from '../src/endpoints'
-import { app } from './helpers'
+import { app, connectionOf, createPerson } from './helpers'
 
 const generated = JSON.parse(JSON.stringify(buildOpenApiDocument(app)))
 
@@ -68,6 +68,16 @@ describe('sessions', () => {
     const open = endpoints.filter((endpoint) => endpoint.route.path.startsWith('/api/v1/') && !needsSession(endpoint)).map(endpointId)
     // Adding a route to this list is a decision: it will answer anybody on the internet.
     expect(open).toEqual(['checkInvite'])
+  })
+
+  it('lets the key of a connection into no route of the contract: it opens the MCP server and nothing else', async () => {
+    const { key } = await connectionOf(await createPerson(), { mayWrite: true, mayEdit: true })
+    const guarded = endpoints.filter((endpoint) => needsSession(endpoint) || endpoint.route.security?.some((scheme) => 'trackerKey' in scheme))
+    expect(guarded.length).toBeGreaterThan(100)
+    for (const endpoint of guarded) {
+      const response = await app.request(concretePath(endpoint.route.path), { method: endpoint.route.method.toUpperCase(), headers: { Authorization: `Bearer ${key}` } })
+      expect(response.status, endpointId(endpoint)).toBe(401)
+    }
   })
 
   it('answers 401 with a problem document when the session is missing', async () => {

@@ -34,6 +34,24 @@ import {
   putAssistantWeeklyHandler,
   putSummaryHandler
 } from './assistant/handlers'
+import {
+  addConnectionRoute,
+  listConnectionChangesRoute,
+  listConnectionsRoute,
+  removeConnectionRoute,
+  renewConnectionKeyRoute,
+  restoreConnectionChangeRoute,
+  saveConnectionRoute
+} from './connections/contract'
+import {
+  addConnectionHandler,
+  listConnectionChangesHandler,
+  listConnectionsHandler,
+  removeConnectionHandler,
+  renewConnectionKeyHandler,
+  restoreConnectionChangeHandler,
+  saveConnectionHandler
+} from './connections/handlers'
 import { deleteMeasurementRoute, listMeasurementsRoute, putMeasurementRoute } from './body/contract'
 import { deleteMeasurementHandler, listMeasurementsHandler, putMeasurementHandler } from './body/handlers'
 import type { AppEnv } from './context'
@@ -322,5 +340,13 @@ export const endpoints: Endpoint[] = [
   endpoint(getSummariesRoute, getSummariesHandler),
   endpoint(putSummaryRoute, putSummaryHandler),
   endpoint(listWeeksRoute, listWeeksHandler),
-  endpoint(getWeekRoute, getWeekHandler)
+  endpoint(getWeekRoute, getWeekHandler),
+
+  endpoint(listConnectionsRoute, listConnectionsHandler),
+  endpoint(addConnectionRoute, addConnectionHandler),
+  endpoint(saveConnectionRoute, saveConnectionHandler),
+  endpoint(renewConnectionKeyRoute, renewConnectionKeyHandler),
+  endpoint(removeConnectionRoute, removeConnectionHandler),
+  endpoint(listConnectionChangesRoute, listConnectionChangesHandler),
+  endpoint(restoreConnectionChangeRoute, restoreConnectionChangeHandler)
 ]

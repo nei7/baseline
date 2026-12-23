@@ -3,7 +3,7 @@
   "info": {
     "title": "Baseline API",
     "version": "0.3.0",
-    "description": "The backend of Baseline: habits, strength training, nutrition, journal, planner and an AI assistant.\n\nEverything under `/api/v1` needs a session unless its description says otherwise. Sessions are created by\nBetter Auth under `/api/auth` (`POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`,\n`GET /api/auth/get-session`); those routes are not part of this document.\n\nRows are created with ids chosen by the client (UUIDv7), so a request repeated after a lost connection\nwrites the same row again instead of a second one. Days are `YYYY-MM-DD` in the time zone of the person.\nErrors are RFC 9457 problem documents; `code` is the stable, machine-readable reason."
+    "description": "The backend of Baseline: habits, strength training, nutrition, journal, planner and an AI assistant.\n\nEverything under `/api/v1` needs a session unless its description says otherwise. Sessions are created by\nBetter Auth under `/api/auth` (`POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`,\n`GET /api/auth/get-session`); those routes are not part of this document.\n\nRows are created with ids chosen by the client (UUIDv7), so a request repeated after a lost connection\nwrites the same row again instead of a second one. Days are `YYYY-MM-DD` in the time zone of the person.\nErrors are RFC 9457 problem documents; `code` is the stable, machine-readable reason.\n\nAn assistant the person connected talks to the MCP server at `/api/mcp`, with the key of its connection as\n`Authorization: Bearer baseline_mcp_…`. That route speaks JSON-RPC and is not part of this document either."
   },
   "servers": [
     {
@@ -95,6 +95,10 @@
     {
       "name": "assistant",
       "description": "Conversations with the model, what it proposes, and the summaries it writes"
+    },
+    {
+      "name": "connections",
+      "description": "Other assistants the person connected over MCP: what each may read, add and change, its key, and what it did"
     }
   ],
   "components": {
@@ -10963,6 +10967,266 @@
           "expected",
           "days"
         ]
+      },
+      "ConnectionList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Connection"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What the person calls it, such as \"Claude on the phone\""
+          },
+          "allow": {
+            "$ref": "#/components/schemas/ConnectionAllow"
+          },
+          "mayWrite": {
+            "type": "boolean",
+            "description": "It may add new things and tick off habits and tasks, in the parts it may read"
+          },
+          "mayEdit": {
+            "type": "boolean",
+            "description": "It may change tasks and events, training plans, recipes and own exercises, in the parts it may read"
+          },
+          "usedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When an assistant last came with its key. null: never"
+          },
+          "createdAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "allow",
+          "mayWrite",
+          "mayEdit",
+          "usedAt",
+          "createdAt"
+        ]
+      },
+      "ConnectionAllow": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "boolean"
+          },
+          "habits": {
+            "type": "boolean"
+          },
+          "training": {
+            "type": "boolean"
+          },
+          "nutrition": {
+            "type": "boolean"
+          },
+          "shopping": {
+            "type": "boolean"
+          },
+          "mood": {
+            "type": "boolean"
+          },
+          "journal": {
+            "type": "boolean"
+          },
+          "sleep": {
+            "type": "boolean"
+          },
+          "signals": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "habits",
+          "training",
+          "nutrition",
+          "shopping",
+          "mood",
+          "journal",
+          "sleep",
+          "signals",
+          "body"
+        ]
+      },
+      "ConnectionKey": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/Connection"
+          },
+          "key": {
+            "type": "string",
+            "description": "Sent as `Authorization: Bearer <key>` to /api/mcp. Shown only now"
+          }
+        },
+        "required": [
+          "connection",
+          "key"
+        ]
+      },
+      "NewConnection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What the person calls it, such as \"Claude on the phone\""
+          },
+          "allow": {
+            "$ref": "#/components/schemas/ConnectionAllow"
+          },
+          "mayWrite": {
+            "type": "boolean",
+            "description": "It may add new things and tick off habits and tasks, in the parts it may read"
+          },
+          "mayEdit": {
+            "type": "boolean",
+            "description": "It may change tasks and events, training plans, recipes and own exercises, in the parts it may read"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "allow",
+          "mayWrite",
+          "mayEdit"
+        ]
+      },
+      "ConnectionInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What the person calls it, such as \"Claude on the phone\""
+          },
+          "allow": {
+            "$ref": "#/components/schemas/ConnectionAllow"
+          },
+          "mayWrite": {
+            "type": "boolean",
+            "description": "It may add new things and tick off habits and tasks, in the parts it may read"
+          },
+          "mayEdit": {
+            "type": "boolean",
+            "description": "It may change tasks and events, training plans, recipes and own exercises, in the parts it may read"
+          }
+        },
+        "required": [
+          "name",
+          "allow",
+          "mayWrite",
+          "mayEdit"
+        ]
+      },
+      "ConnectionRemoved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "ConnectionChangeList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionChange"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ConnectionChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "add",
+              "edit"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "description": "The tool the assistant called, such as add_meal"
+          },
+          "label": {
+            "type": "string",
+            "description": "What it was about: the name of the thing, or of the things"
+          },
+          "createdAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "restoredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "When the person put back what was there before. null: never"
+          },
+          "canRestore": {
+            "type": "boolean",
+            "description": "Whether what was there before can be put back: only the latest change of a thing, and only while the thing is as that change left it"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "tool",
+          "label",
+          "createdAt",
+          "restoredAt",
+          "canRestore"
+        ]
       }
     },
     "parameters": {}
@@ -20973,6 +21237,562 @@
           },
           "404": {
             "description": "No review of this week",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listConnections",
+        "summary": "The assistants the person connected, in the order they were added",
+        "responses": {
+          "200": {
+            "description": "The connections, without their keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "addConnection",
+        "summary": "Connect another assistant; its key is in this answer only",
+        "description": "The key lets an assistant into the MCP server at `/api/mcp` and into nothing else. What it reads there leaves this server for the assistant the person connected,\nso every part has a switch. Adding and changing have one each, and are off unless the person says otherwise.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewConnection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection and its key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A connection with this id exists already",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/{id}": {
+      "put": {
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "saveConnection",
+        "summary": "Change what a connection is called and what it may read, add and change; its key stays",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such connection",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "removeConnection",
+        "summary": "Remove a connection with its key and the list of what it did; answers the same whether or not there was one",
+        "description": "What the assistant added and changed stays in the app as it is. What was there before its changes can no longer be put back.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionRemoved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/{id}/key": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "renewConnectionKey",
+        "summary": "Give a connection a new key; the one before it stops working at once",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection and its new key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such connection",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/{id}/changes": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listConnectionChanges",
+        "summary": "What a connection added and changed, the latest first, at most a hundred",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The additions and the changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionChangeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such connection",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/{id}/changes/{changeId}/restore": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "restoreConnectionChange",
+        "summary": "Put back what was there before a change",
+        "description": "Only the last change of a thing, and only while the thing is as that change left it: what happened to it later is never written over. Asked twice, it is done once.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "changeId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The change, now put back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionChange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such connection or change",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The thing was changed since or is gone, or this was an addition",
             "content": {
               "application/problem+json": {
                 "schema": {

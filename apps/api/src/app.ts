@@ -10,6 +10,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { CLIENT_IP_HEADER, SESSION_TOKEN_HEADER, auth } from './auth/auth'
 import { slowDownGuessing } from './auth/guessing'
 import { config } from './config'
+import { MCP_PATH, serveMcp } from './connections/mcp'
 import { LEAFLET_PATH } from './offers/contract'
 import { PICTURES_PATH } from './pictures/contract'
 import type { AppEnv } from './context'
@@ -83,6 +84,10 @@ export function createApp() {
     kept.delete(SESSION_TOKEN_HEADER)
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers: kept })
   })
+
+  // Another assistant the person connected talks to the app here, in JSON-RPC, which is why this is
+  // not a route of the contract. The key of a connection is the only thing that opens it.
+  app.all(MCP_PATH, serveMcp)
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
     type: 'apiKey',
@@ -172,7 +177,10 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
         '',
         'Rows are created with ids chosen by the client (UUIDv7), so a request repeated after a lost connection',
         'writes the same row again instead of a second one. Days are `YYYY-MM-DD` in the time zone of the person.',
-        'Errors are RFC 9457 problem documents; `code` is the stable, machine-readable reason.'
+        'Errors are RFC 9457 problem documents; `code` is the stable, machine-readable reason.',
+        '',
+        'An assistant the person connected talks to the MCP server at `/api/mcp`, with the key of its connection as',
+        '`Authorization: Bearer baseline_mcp_…`. That route speaks JSON-RPC and is not part of this document either.'
       ].join('\n')
     },
     servers: [{ url: '/', description: 'This server' }],
@@ -197,7 +205,8 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'shop products', description: 'What Biedronka and Lidl sell, on offer or not, from their own sites' },
       { name: 'prices', description: 'Prices outside offers: those paid, those on the site of a chain, those before an offer, and a copy of Open Prices' },
       { name: 'planner', description: 'Tasks and events, and what else falls on the days of a calendar' },
-      { name: 'assistant', description: 'Conversations with the model, what it proposes, and the summaries it writes' }
+      { name: 'assistant', description: 'Conversations with the model, what it proposes, and the summaries it writes' },
+      { name: 'connections', description: 'Other assistants the person connected over MCP: what each may read, add and change, its key, and what it did' }
     ]
   })
 }

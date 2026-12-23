@@ -4,16 +4,16 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { addDays, newId } from '@baseline/shared'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
-import { leafletSettings, leaflets, offerPictures, remindersSent } from '../src/db/schema'
+import { connectionActions, leafletSettings, leaflets, offerPictures, remindersSent } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceMailer } from '../src/reminders/mail'
-import { EDGE, type Person, as, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
+import { EDGE, EVERYTHING, type Person, as, connected, connectionOf, createInviteAs, createPerson, nightOn, nightsOf, sendNights, signUpWithInvite, trackersOf, uniqueEmail, validProfile } from './helpers'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
 import { PRODUCTS } from './setup/products'
@@ -702,5 +702,86 @@ describe('photographs', () => {
     const recipe = { name: 'Danie', ingredients: [{ foodId, grams: 100, measure: null }], steps: [{ text: 'Gotuj.', timerMin: null, pictureId: id }], minutes: null, cookedG: null, servings: 1, pictureId: id }
     expect(await (await as(b).put(`/api/v1/recipes/${newId()}`, recipe)).json()).toMatchObject({ pictureId: null, steps: [{ pictureId: null }] })
     expect((await as(a).get(`/api/v1/pictures/${id}`)).status).toBe(200)
+  })
+})
+
+describe('connections of other assistants', () => {
+  const DAY = '2026-06-10'
+  const settings = { name: 'Przejęte', allow: EVERYTHING, mayWrite: true, mayEdit: true }
+
+  it('belong to the person who made them, with the list of what they did', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const itemId = newId()
+    await as(a).put(`/api/v1/planner/items/${itemId}`, { kind: 'task', title: 'tylko moje', notes: '', date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null })
+    const mine = await connected({ mayEdit: true }, a)
+    expect((await mine.call('edit_plan_item', { itemId, title: 'zmienione przez asystenta A' })).isError).toBe(false)
+    const { id } = mine.connection
+    const [change] = ((await (await as(a).get(`/api/v1/connections/${id}/changes`)).json()) as { items: { id: string }[] }).items
+
+    // B sees no connection, and cannot switch it, take its key, read its list, put anything back or take over its id.
+    expect(await (await as(b).get('/api/v1/connections')).json()).toEqual({ items: [] })
+    expect((await as(b).put(`/api/v1/connections/${id}`, settings)).status).toBe(404)
+    expect((await as(b).post(`/api/v1/connections/${id}/key`)).status).toBe(404)
+    expect((await as(b).get(`/api/v1/connections/${id}/changes`)).status).toBe(404)
+    expect((await as(b).post(`/api/v1/connections/${id}/changes/${change!.id}/restore`)).status).toBe(404)
+    expect((await as(b).post('/api/v1/connections', { id, ...settings })).status).toBe(409)
+    expect((await as(b).delete(`/api/v1/connections/${id}`)).status).toBe(200)
+    // Nor through a connection of their own: a change is put back only by the one whose it is.
+    const theirs = await connectionOf(b)
+    expect((await as(b).post(`/api/v1/connections/${theirs.id}/changes/${change!.id}/restore`)).status).toBe(404)
+    expect((await as(a).post(`/api/v1/connections/${theirs.id}/changes/${change!.id}/restore`)).status).toBe(404)
+
+    expect(await (await as(a).get('/api/v1/connections')).json()).toMatchObject({ items: [{ id, name: 'Claude', mayWrite: false, mayEdit: true }] })
+    expect((await mine.call('get_now')).isError).toBe(false)
+    expect(await (await as(a).get(`/api/v1/connections/${id}/changes`)).json()).toMatchObject({ items: [{ id: change!.id, restoredAt: null, canRestore: true }] })
+  })
+
+  it('reach only what belongs to their person, whatever id an assistant sends', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const [habitId, itemId, foodId, exerciseId, programId, dayId, recipeId] = [newId(), newId(), newId(), newId(), newId(), newId(), newId()]
+    await as(a).put(`/api/v1/habits/${habitId}`, { name: 'Tylko A', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, effectiveFrom: DAY })
+    await as(a).put(`/api/v1/planner/items/${itemId}`, { kind: 'task', title: 'tylko moje', notes: '', date: DAY, time: null, durationMin: null, priority: 'normal', energy: null, repeat: null, doneDate: null, activity: null })
+    await as(a).put(`/api/v1/foods/${foodId}`, { name: 'Tajny produkt', brand: null, kcal: 100, proteinG: 1, fatG: 1, carbsG: 1, fiberG: null, sugarsG: null, satFatG: null, saltG: null, servingLabel: null, servingG: null })
+    await as(a).put(`/api/v1/exercises/${exerciseId}`, { name: 'Tajne ćwiczenie', equipment: 'other', tracking: 'weight_reps', primaryMuscles: ['chest'], secondaryMuscles: [] })
+    const entry = { exerciseId, supersetGroup: null, note: null, sets: 3, repMin: 5, repMax: 8, targetRir: null, restSec: null, progression: { type: 'double', incrementKg: 2.5 } }
+    await as(a).put(`/api/v1/programs/${programId}`, { name: 'Plan A', note: null, active: true, templateKey: null, days: [{ id: dayId, name: 'Dzień', weekdays: [], exercises: [{ id: newId(), ...entry }] }] })
+    await as(a).put(`/api/v1/recipes/${recipeId}`, { name: 'Danie tylko A', ingredients: [{ foodId, grams: 100, measure: null }], steps: [{ text: 'Tajny krok', timerMin: null }], minutes: null, cookedG: null, servings: 1 })
+    const state = async () => JSON.stringify(await Promise.all([`/api/v1/today?date=${DAY}`, `/api/v1/planner/items?from=${DAY}&to=${DAY}&open=true`, '/api/v1/programs', `/api/v1/recipes/${recipeId}`, '/api/v1/exercises', `/api/v1/nutrition/days/${DAY}`].map(async (path) => (await as(a).get(path)).json())))
+    const before = await state()
+
+    // B's assistant may read, add and change everything of B's, and gets nowhere with what is A's.
+    const { call, connection } = await connected({ mayWrite: true, mayEdit: true }, b)
+    const today: string = (await call('get_now')).data.date
+    const attempts: [string, Record<string, unknown>][] = [
+      ['get_recipe', { recipeId }],
+      ['tick_habit', { habitId }],
+      ['complete_task', { itemId }],
+      ['add_meal', { date: today, meal: 'lunch', foods: [{ foodId, name: 'Zgadywany', grams: 100 }] }],
+      ['add_recipe', { name: 'Z cudzego', ingredients: [{ foodId, grams: 100 }], steps: [], servings: 1 }],
+      ['add_shopping_items', { items: [{ name: 'Zgadywany', foodId, grams: 100, pieces: 0 }] }],
+      ['add_training_plan', { name: 'Z cudzym', days: [{ name: 'A', weekdays: [], exercises: [{ exerciseId, sets: 3, repMin: 5, repMax: 8 }] }] }],
+      ['edit_plan_item', { itemId, title: 'przejęte' }],
+      ['edit_training_plan', { programId, name: 'przejęty' }],
+      ['edit_recipe', { recipeId, name: 'przejęte' }],
+      ['edit_exercise', { exerciseId, name: 'przejęte' }]
+    ]
+    // The names are the assistant's own guesses: a refusal may repeat them, and nothing of A's.
+    for (const [name, input] of attempts) {
+      const answer = await call(name, input)
+      expect(answer.isError, name).toBe(true)
+      expect(answer.text, name).not.toMatch(/tajn|tylko/i)
+    }
+    // An exercise that is somebody else's is no exercise: it reads like one that was never there.
+    expect((await call('get_exercise', { exerciseId })).isError).toBe(true)
+    expect((await call('search_exercises', { name: 'tajne', muscle: 'any', equipment: 'any' })).data.exercises).toEqual([])
+    expect((await call('search_foods', { name: 'tajny' })).data).toEqual([])
+    expect((await call('find_recipes', { query: 'tylko' })).data.recipes).toEqual([])
+    expect((await call('get_training_plans')).data.plans).toEqual([])
+
+    expect(await state()).toBe(before)
+    expect(await db.select().from(connectionActions).where(eq(connectionActions.connectionId, connection.id))).toEqual([])
+    for (const path of ['/api/v1/programs', '/api/v1/recipes', '/api/v1/shopping/items']) expect(await (await as(b).get(path)).json(), path).toEqual({ items: [] })
   })
 })
