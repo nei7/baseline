@@ -189,7 +189,9 @@ const ingredientsOn = (page: Element, byId: Map<string, Element>): Said<string> 
 const PER_100 = /100 ?(?:g|gram\p{L}*|ml)(?!\p{L})/iu
 const PORTION = /porcj|sztuk|baton|kostk|saszet|szklank|opakowan|(?<!\p{L})(?:rws|dzs|gda)(?!\p{L})/iu
 /** Of what comes out of the packet, not of what is in it. */
-const PREPARED = /po (?:przyrz[aą]dz|przygotow|ugotow|rozpuszcz|zaparz)|przyrz[aą]dzon|przygotowan(?:ego|ej) (?:produkt|nap|zup|dani|galaret|budyn)|gotowego (?:do spoż|nap|dani|produkt)/iu
+const PREPARED = /po (?:przyrz[aą]dz|przygotow|ugotow|rozpuszcz|zaparz)|przyrz[aą]dzon|przygotowan(?:ego|ej) (?:produkt|nap|zup|dani|galaret|budyn|zgodnie|według|wg)|gotowego (?:do spoż|nap|dani|produkt)/iu
+/** The same said of a whole table, in the first cell of its first row. "Gotowego do spożycia" may be said there of what is only ready to eat. */
+const COOKED = /po (?:przyrz[aą]dz|przygotow|ugotow|rozpuszcz|zaparz)/iu
 const ENERGY = /energ|kcal|kalor/iu
 /** Next to those of the dish, a column of what is in the packet. */
 const OF_POWDER = /100 ?g (?:such\p{L}* |produktu w )?(?:proszk|mieszank|produktu suchego)/iu
@@ -213,7 +215,7 @@ function columnOf100(table: Element, isPer100: boolean): string | null {
   if (!head && !(isPer100 && rows.every(({ length }) => length <= 2))) return null
   const powder = head?.findIndex((cell) => OF_POWDER.test(cell.join(' '))) ?? -1
   const at = powder > 0 ? powder : (head?.findIndex((cell, index) => index > 0 && isPer(cell)) ?? 1)
-  if (head && PREPARED.test(head[at]!.join(' '))) return null
+  if (head && (PREPARED.test(head[at]!.join(' ')) || (powder <= 0 && COOKED.test(head[0]!.join(' '))))) return null
   return rows
     .filter((cells) => cells !== head || /\d ?kcal/i.test(cells[at]!.join(' ')))
     // Two names in one cell, and next to them their two numbers.
@@ -339,7 +341,9 @@ function productOn(html: string, name: string, brand: string | null, hint: Hint)
 /** The products a page tells of, mostly one. None where it does not say which. */
 export function readMakerPage(html: string, hint: Hint = {}): MakerFacts[] {
   const linked = linkedData(html)
-  const brand = (linked && brandNamed(linked)) ?? null
+  const called = (linked && brandNamed(linked)) ?? null
+  // "-20% z kodem": a shop may keep what it promotes in the place of its brands.
+  const brand = called?.includes('%') ? null : called
   const body = hint.carried ? carriedIn(html) : html.slice(Math.max(0, html.search(/<body\b/i)))
   if (hint.each) {
     const starts = [...body.matchAll(hint.each)]

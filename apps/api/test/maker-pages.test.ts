@@ -17,6 +17,8 @@ describe('the page of a product of a maker', () => {
     const data = { '@graph': [{ '@type': 'WebPage', name: 'Sklep' }, { '@type': ['Product'], name: 'Ser Gouda 150 g', brand: { name: 'Mleczarnia' }, gtin13: '5902057001748' }] }
     expect(readMakerPage(page(`<h2>Składniki</h2><p>${LIST}</p>`, linked(data)))).toEqual([{ name: 'Ser Gouda 150 g', brand: 'Mleczarnia', amount: 150, unit: 'g', barcodes: ['5902057001748'], ingredients: LIST, per100: null }])
     expect(readMakerPage(page(`<h1>Ser Gouda</h1><ul><li>Masa netto: 150 g</li><li>Kod EAN: 5902057001748</li></ul><h2>Składniki</h2><p>${LIST}</p>`))).toEqual([{ name: 'Ser Gouda', brand: null, amount: 150, unit: 'g', barcodes: ['5902057001748'], ingredients: LIST, per100: null }])
+    // What a shop promotes, in the place of its brand.
+    expect(readMakerPage(page('', linked({ '@type': 'Product', name: 'Ser Gouda', brand: { name: '-20% z kodem: ZIMA' } })))[0]).toMatchObject({ name: 'Ser Gouda', brand: null })
     // A number that is no barcode, as its last digit is wrong.
     expect(readMakerPage(page('<h1>Ser Gouda</h1><p>EAN: 5902057001749</p>'))[0]!.barcodes).toEqual([])
   })
@@ -55,6 +57,8 @@ describe('the page of a product of a maker', () => {
     expect(valuesOf(table(['', 'w porcji 30 g', 'w 100 g'], ([, all, portion]) => [portion, all]))).toEqual(PER_100)
     expect(valuesOf(table(['', 'w porcji 30 g'], ([, , portion]) => [portion]))).toBeNull()
     expect(valuesOf(`<p>Wartości po przygotowaniu</p>${table(['', 'w 100 g'], ([, all]) => [all])}`)).toBeNull()
+    expect(valuesOf(table(['Wartości odżywcze produktu po przygotowaniu:', 'w 100 g', 'w 1 porcji (180 g)'], ([, all, portion]) => [all, portion]))).toBeNull()
+    expect(valuesOf(`<p>Wartość odżywcza w 100 ml napoju przygotowanego zgodnie z instrukcją:</p><p>${ROWS.map(([name, all]) => `${name} ${all}`).join(', ')}</p>`)).toBeNull()
     // The powder and the dish next to each other.
     expect(valuesOf(table(['', 'w 100 g produktu', 'w 1 porcji (235 g)', 'w 100 g proszku'], ([, all, portion]) => [portion, portion, all]))).toEqual(PER_100)
     // Nothing says of how much it is, unless the maker is known to mean 100 g.
