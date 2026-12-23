@@ -2626,6 +2626,24 @@
       },
       "url": "/?checkin=1"
     },
+    "habit": {
+      "title": {
+        "pl": "Pora na nawyk"
+      },
+      "body": {
+        "pl": "Dotknij, żeby go odhaczyć."
+      },
+      "url": "/"
+    },
+    "week": {
+      "title": {
+        "pl": "Podsumowanie tygodnia"
+      },
+      "body": {
+        "pl": "Jest gotowe. Zobacz, jak minął tydzień."
+      },
+      "url": "/assistant/week"
+    },
     "test": {
       "title": {
         "pl": "Powiadomienia działają"
@@ -2634,6 +2652,28 @@
         "pl": "Tak będą wyglądać przypomnienia."
       },
       "url": "/settings"
+    }
+  },
+  "notices": {
+    "habitNamedBody": {
+      "pl": "Pora na ten nawyk."
+    },
+    "buttons": {
+      "done": {
+        "pl": "Zrobione"
+      },
+      "minimal": {
+        "pl": "Wersja mini"
+      },
+      "skip": {
+        "pl": "Pomiń dziś"
+      },
+      "later": {
+        "pl": "Za godzinę"
+      },
+      "quiet": {
+        "pl": "Nie dziś"
+      }
     }
   },
   "loadSources": [

@@ -19,6 +19,7 @@ import 'package:baseline/domain/load.dart';
 import 'package:baseline/domain/night_charts.dart';
 import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
+import 'package:baseline/domain/notices.dart';
 import 'package:baseline/domain/nutrition.dart';
 import 'package:baseline/domain/pictures.dart';
 import 'package:baseline/domain/planner.dart';
@@ -344,6 +345,12 @@ void main() {
     ],
     'clockAxis': (a) => axisOf(clockAxis(number(a[0])!, number(a[1])!)),
     'hoursAxis': (a) => axisOf(hoursAxis(number(a[0])!)),
+    'noticeActions': (a) => [for (final action in noticeActions(NoticeKind.values.byName(a[0] as String), minimal: a[1] as bool)) action.name],
+    'hasMinimal': (a) => hasMinimal(Habit.fromJson(a[0] as Json)),
+    'habitWaits': (a) => habitWaits(TodayHabit.fromJson(a[0] as Json)),
+    'laterAt': (a) => laterAt(a[0] as String, a[1] as int),
+    'intoDay': (a) => intoDay(a[0] as String, a[1] as int),
+    'buttonLog': (a) => buttonLog(TodayHabit.fromJson(a[0] as Json), NoticeAction.values.byName(a[1] as String))?.toJson(),
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'LOW_SHARE': lowShare,
@@ -379,6 +386,12 @@ void main() {
       'BEFORE_MIN_DAYS': beforeMinDays,
       'OWN_HIGHEST_RANGE': {'min': ownHighestRange.$1, 'max': ownHighestRange.$2},
       'EFFORT_ZONES': [for (final zone in EffortZone.values) zone.name],
+      'MOST_ACTIONS': mostActions,
+      'LATER_MINUTES': laterMinutes,
+      'NOTICE_KINDS': [for (final kind in NoticeKind.values) kind.name],
+      'NOTICE_ACTIONS': [for (final action in NoticeAction.values) action.name],
+      'REMINDER_ANSWERS': [for (final answer in reminderAnswers) answer.name],
+      'HABIT_ANSWERS': [for (final answer in habitAnswers) answer.name],
       'HOURS': hoursInDay,
       'PIECE_MIN': pieceMin,
       'WORKOUT_PIECE_SEC': workoutPieceSec,

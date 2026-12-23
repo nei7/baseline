@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../api/schema.g.dart';
 import 'dates.dart';
+import 'notices.dart';
 
 class Source {
   const Source(this.citation, this.url);
@@ -142,6 +143,8 @@ class Content {
       ],
       journal = {for (final item in _list(json['journal'], JournalTemplate.fromJson)) item.kind: item},
       reminders = (json['reminders'] as Json).map((key, value) => MapEntry(key, ReminderText.fromJson(value as Json))),
+      habitNamedBody = _pl((json['notices'] as Json)['habitNamedBody']),
+      noticeButtons = {for (final action in NoticeAction.values) action: _pl(((json['notices'] as Json)['buttons'] as Json)[action.name])},
       sources = (json['sources'] as Json).map((key, value) => MapEntry(key, Source.fromJson(value as Json))),
       loadSources = _list(json['loadSources'], Source.fromJson),
       ownNightSources = _list(json['ownNightSources'], Source.fromJson),
@@ -165,6 +168,12 @@ class Content {
   final List<Credit> exerciseDrawings;
   final Map<JournalKind, JournalTemplate> journal;
   final Map<String, ReminderText> reminders;
+
+  /// Under the name of a habit, for a person who asked for names in notifications.
+  final String habitNamedBody;
+
+  /// What the buttons under a notification say.
+  final Map<NoticeAction, String> noticeButtons;
   final Map<String, Source> sources;
 
   /// What stands behind the load, in the order the screen speaks of them.

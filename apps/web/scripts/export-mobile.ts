@@ -37,7 +37,8 @@ const content = {
   exercises: { drawings: shared.EXERCISE_DRAWINGS, guides: shared.EXERCISE_GUIDES },
   muscleSides: shared.MUSCLE_SIDES,
   journal: shared.JOURNAL_TEMPLATES,
-  reminders: { ...shared.REMINDER_TEXTS, test: shared.TEST_TEXT },
+  reminders: { ...shared.REMINDER_TEXTS, habit: shared.HABIT_TEXT, week: shared.WEEK_TEXT, test: shared.TEST_TEXT },
+  notices: { habitNamedBody: shared.HABIT_NAMED_BODY, buttons: shared.NOTICE_BUTTONS },
   loadSources: shared.LOAD_SOURCES,
   sources: {
     bell2023: shared.BELL_2023,
@@ -507,6 +508,49 @@ ask('hoursBars', hoursBars, [measured('2026-12-17T03:00:00.000Z', '2026-12-17T12
 for (const [min, max] of [[640, 1160], [690, 870], [700, 700], [600, 1530], [0, 1440], [650, 1100]] as const) ask('clockAxis', clockAxis, min, max)
 for (const most of [7.6, 4.2, 11, 0, 5, 10, 10.5]) ask('hoursAxis', hoursAxis, most)
 
+// What a notification can be answered with. Asked after everything else, like the nights.
+for (const kind of shared.NOTICE_KINDS) for (const minimal of [false, true]) ask('noticeActions', (of: shared.NoticeKind, smaller: boolean) => shared.noticeActions(of, { minimal: smaller }), kind, minimal)
+for (const kind of ['boolean', 'quantity', 'duration', 'limit'] as const) {
+  for (const minimalTarget of [null, 2]) for (const minimalLabel of [null, 'Trzy skłony']) ask('hasMinimal', shared.hasMinimal, { ...todayHabit().habit, kind, minimalTarget, minimalLabel })
+}
+times(80, () => {
+  const item = todayHabit()
+  ask('habitWaits', shared.habitWaits, { ...item, due: chance(0.85), habit: { ...item.habit, archivedAt: chance(0.1) ? '2026-12-10T08:00:00.000Z' : null } })
+})
+for (const start of [0, 3, 4, 6]) {
+  // Around midnight, around the hour the day starts at, and an hour before it: past that the day is over.
+  for (const time of ['00:00', '00:01', '00:59', '01:00', '02:00', '02:59', '03:00', '03:01', '04:59', '05:00', '05:01', '12:00', '22:59', '23:00', '23:01', '23:59', ...times(6, clock)]) {
+    ask('laterAt', shared.laterAt, time, start)
+    ask('intoDay', shared.intoDay, time, start)
+  }
+}
+// What a button may write into the day of a habit. A notification can be hours old, so the day is
+// asked about as it may stand by then: nothing logged, an amount in part, the smaller version, a
+// day that is done or off, a habit without a smaller version, one not due, and one that is gone.
+{
+  const base = todayHabit()
+  const habit: Habit = { ...base.habit, kind: 'duration', unit: 'min', target: 20, minimalTarget: 15, minimalLabel: null, schedule: { type: 'daily' }, archivedAt: null }
+  const logged = (status: NonNullable<TodayHabit['log']>['status'], value: number | null): TodayHabit['log'] => ({ habitId: habit.id, date: TODAY, status, value, auto: false, updatedAt: '2026-12-17T08:00:00.000Z' })
+  const days: TodayHabit[] = [
+    { ...base, habit, due: true, log: null },
+    { ...base, habit, due: true, log: logged('partial', 5) },
+    { ...base, habit, due: true, log: logged('minimal', 16) },
+    { ...base, habit, due: true, log: logged('done', 25) },
+    { ...base, habit, due: true, log: logged('skipped', null) },
+    { ...base, habit, due: true, log: logged('missed', 0) },
+    { ...base, habit: { ...habit, minimalTarget: null }, due: true, log: null },
+    { ...base, habit: { ...habit, minimalTarget: null }, due: true, log: logged('partial', 5) },
+    { ...base, habit: { ...habit, kind: 'boolean', unit: null, target: null, minimalTarget: null, minimalLabel: 'Trzy skłony' }, due: true, log: null },
+    { ...base, habit: { ...habit, kind: 'limit', target: 2, minimalTarget: 1 }, due: true, log: null },
+    { ...base, habit, due: false, log: null },
+    { ...base, habit: { ...habit, archivedAt: '2026-12-10T08:00:00.000Z' }, due: true, log: null },
+    { ...base, habit: { ...habit, schedule: { type: 'timesPerWeek', times: 2 } }, due: true, log: null, stats: { ...base.stats, keptThisWeek: 1 } },
+    { ...base, habit: { ...habit, schedule: { type: 'timesPerWeek', times: 2 } }, due: true, log: null, stats: { ...base.stats, keptThisWeek: 2 } }
+  ]
+  for (const item of days) for (const answer of shared.HABIT_ANSWERS) ask('buttonLog', shared.buttonLog, item, answer)
+  times(60, () => ask('buttonLog', shared.buttonLog, { ...todayHabit(), due: chance(0.9) }, pick(shared.HABIT_ANSWERS)))
+}
+
 /** Numbers the app works with, held in the Dart code and compared here. */
 cases.constants = [{
   args: [],
@@ -516,6 +560,7 @@ cases.constants = [{
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
     SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
     LOAD_DAYS, WHOLE_DAY_MIN: shared.WHOLE_DAY_MIN, RESTING_MIN_NIGHTS: shared.RESTING_MIN_NIGHTS, RECENT_MIN_DAYS: shared.RECENT_MIN_DAYS, BEFORE_MIN_DAYS: shared.BEFORE_MIN_DAYS, OWN_HIGHEST_RANGE: shared.OWN_HIGHEST_RANGE, EFFORT_ZONES: shared.EFFORT_ZONES,
+    MOST_ACTIONS: shared.MOST_ACTIONS, LATER_MINUTES: shared.LATER_MINUTES, NOTICE_KINDS: shared.NOTICE_KINDS, NOTICE_ACTIONS: shared.NOTICE_ACTIONS, REMINDER_ANSWERS: shared.REMINDER_ANSWERS, HABIT_ANSWERS: shared.HABIT_ANSWERS,
     HOURS: shared.HOURS, PIECE_MIN: shared.PIECE_MIN, WORKOUT_PIECE_SEC: shared.WORKOUT_PIECE_SEC, PULSE_RANGE: shared.PULSE_RANGE, CALM_HRV_RANGE: shared.CALM_HRV_RANGE, MOST_STEPS_AN_HOUR: shared.MOST_STEPS_AN_HOUR, PHONE_STEPS: shared.PHONE_STEPS,
     STAGE_SEC: shared.STAGE_SEC, STAGES: shared.STAGES, MAX_STAGES: shared.MAX_STAGES, AWAKENING_MIN: shared.AWAKENING_MIN,
     LATELY_DAYS: shared.LATELY_DAYS, LATELY_MIN_NIGHTS: shared.LATELY_MIN_NIGHTS, BARS_DAYS
