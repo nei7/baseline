@@ -170,6 +170,9 @@ enum ReminderAnswerKind implements Wire {
 }
 
 enum ReminderAnswer implements Wire {
+  done('done'),
+  minimal('minimal'),
+  skip('skip'),
   later('later'),
   quiet('quiet');
 
@@ -4494,7 +4497,7 @@ abstract class ApiCalls {
   Future<Reminders> putReminderMail({required ReminderMailInput body}) async => Reminders.fromJson(await send('PUT', ApiPath.putReminderMail(), body.toJson()) as Json);
   /// Remind of habits at their own hours, with or without their names, or stop.
   Future<Reminders> putHabitReminders({required HabitReminders body}) async => Reminders.fromJson(await send('PUT', ApiPath.putHabitReminders(), body.toJson()) as Json);
-  /// Put a reminder off for an hour, or say that it is not for today.
+  /// Answer a reminder from its buttons: tick the habit off, put it off for an hour, or say that it is not for today.
   Future<ReminderAnswered> answerReminder({required ReminderAnswerInput body}) async => ReminderAnswered.fromJson(await send('POST', ApiPath.answerReminder(), body.toJson()) as Json);
   /// Send an e-mail right away, to see that it works.
   Future<SentNotifications> testReminderMail() async => SentNotifications.fromJson(await send('POST', ApiPath.testReminderMail()) as Json);

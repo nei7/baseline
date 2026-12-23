@@ -254,7 +254,7 @@
       "times": "Ile razy w tygodniu",
       "timesOption": "{n} raz w tygodniu | {n} razy w tygodniu | {n} razy w tygodniu",
       "time": "Przypomnij o",
-      "timeHelp": "O tej godzinie nawyk pojawi się w powiadomieniu „Teraz” w aplikacji na Androida. Bez godziny jest tam tylko na liście do odhaczenia.",
+      "timeHelp": "O tej godzinie przyjdzie przypomnienie o nawyku, jeśli włączysz je w Ustawieniach. W aplikacji na Androida nawyk pojawi się wtedy także w powiadomieniu „Teraz”, a bez godziny jest tam tylko na liście do odhaczenia.",
       "plan": "Plan",
       "planHint": "Nawyk przyjmuje się łatwiej, gdy wiadomo, po czym i gdzie się dzieje, i gdy ma wersję na słabszy dzień.",
       "cue": "Po czym i gdzie",
@@ -2453,7 +2453,7 @@
   },
   "reminders": {
     "title": "Przypomnienia",
-    "lead": "Przychodzą najwyżej raz dziennie i tylko wtedy, gdy jest o czym przypomnieć. Nie ma w nich niczego z Twoich danych.",
+    "lead": "Każde przychodzi najwyżej raz dziennie i tylko wtedy, gdy jest o czym przypomnieć. Nie mówią nic o tym, co masz w aplikacji, chyba że na to pozwolisz.",
     "noServer": "Ten serwer nie ma kluczy do powiadomień, więc przypomnienia są wyłączone.",
     "kinds": {
       "plan": {
@@ -2469,7 +2469,14 @@
         "when": "Gdy dziś jeszcze go nie było."
       }
     },
+    "habits": {
+      "name": "Nawyki o swojej godzinie",
+      "when": "O godzinie z pola „Przypomnij o”, gdy nawyk jest jeszcze do zrobienia. Tylko jako powiadomienia, na urządzeniach, które je dostają. Nigdy na maila.",
+      "names": "Pokazuj nazwy nawyków",
+      "namesWarning": "Nazwę nawyku widać wtedy także na zablokowanym ekranie. Przeczyta ją każdy, kto na niego spojrzy."
+    },
     "hour": "Godzina: {name}",
+    "buttons": "Przyciski pod powiadomieniem działają w Chrome i Edge. W innych przeglądarkach dotknij powiadomienia, a otworzy się właściwe miejsce.",
     "here": "To urządzenie dostaje powiadomienia.",
     "notHere": "To urządzenie nie dostaje jeszcze powiadomień.",
     "switchOn": "Włącz tutaj",
