@@ -18,6 +18,7 @@ import { PRODUCTS } from '../test/setup/products'
 import { SHELF } from '../test/setup/shop-products'
 import { SHOPS } from '../test/setup/shops'
 import { OPEN_PRICES } from '../test/setup/open-prices'
+import { WAKA_ACCOUNT, WAKA_TOKEN, wakaTime } from '../test/setup/wakatime'
 import { startClaude } from './e2e-claude'
 
 const port = process.env.E2E_PORT ?? '8799'
@@ -121,6 +122,10 @@ replaceLeafletSites(
     [dinoPhoto(CURD.id)]: pack
   })
 )
+
+// WakaTime takes one token and has two days of coding for it, whatever day it is; the real one is never asked.
+const { replaceWakaTime } = await import('../src/coding/wakatime')
+replaceWakaTime(wakaTime({ [WAKA_TOKEN]: WAKA_ACCOUNT }))
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()
