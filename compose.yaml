@@ -47,7 +47,10 @@ services:
       - '8787'
     volumes:
       - data:/data
-    mem_limit: 512m
+    # With the products of the shops on the volume the server keeps them in memory: 4775 of them took
+    # 350 MB at the start, 190 MB of it heap, and Node gives itself a heap of half this limit. Half a
+    # gigabyte left 70 MB of heap for the weekly look at the shops, which nobody has measured.
+    mem_limit: 1g
     logging:
       driver: json-file
       options:
