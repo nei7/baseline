@@ -1,5 +1,21 @@
 import { isProblem } from '@baseline/api-client'
-import { type AssistantAction, type AssistantEvent, type AssistantMessage, type AssistantSettingsInput, type AssistantState, type AssistantSummary, type Conversation, type ConversationView, type SummaryKind, mentionsSelfHarm, newId } from '@baseline/shared'
+import {
+  type AssistantAction,
+  type AssistantEvent,
+  type AssistantMessage,
+  type AssistantSettingsInput,
+  type AssistantState,
+  type AssistantSummary,
+  type Conversation,
+  type ConversationView,
+  type LocalDate,
+  type SummaryKind,
+  type WeekList,
+  type WeekReview,
+  mentionsSelfHarm,
+  newId,
+  startOfIsoWeek
+} from '@baseline/shared'
 
 /** The answer being written: what has arrived of it so far. */
 export interface Writing {
@@ -25,6 +41,8 @@ export const useAssistantStore = defineStore('assistant', () => {
   const state = ref<AssistantState | null>(null)
   const conversations = ref<Conversation[]>([])
   const summaries = ref<Record<SummaryKind, AssistantSummary | null>>({ day: null, week: null })
+  /** The weeks that have a review, newest first. */
+  const weeks = ref<WeekList['items']>([])
 
   const conversation = ref<Conversation | null>(null)
   const messages = ref<AssistantMessage[]>([])
@@ -52,15 +70,43 @@ export const useAssistantStore = defineStore('assistant', () => {
     state.value = await unwrap(api.PUT('/api/v1/assistant/settings', { body: input }))
   }
 
-  /** The front page: earlier conversations and the summaries of today and this week. */
+  /** The front page: earlier conversations, the summaries of today and this week, and the weeks reviewed before. */
   async function loadFront() {
     const [list, written] = await Promise.all([
       unwrap(api.GET('/api/v1/assistant/conversations')),
       unwrap(api.GET('/api/v1/assistant/summaries', { params: { query: { date: today.currentDate() } } })),
+      loadWeeks(),
       loadState()
     ])
     conversations.value = list.items
     summaries.value = written
+  }
+
+  async function loadWeeks() {
+    weeks.value = (await unwrap(api.GET('/api/v1/assistant/weeks'))).items
+  }
+
+  /** The review of the week a day belongs to; null when nobody wrote one. */
+  async function loadWeek(date: LocalDate): Promise<WeekReview | null> {
+    try {
+      return await unwrap(api.GET('/api/v1/assistant/weeks/{date}', { params: { path: { date } } }))
+    } catch (error) {
+      if (error instanceof ApiProblem && error.code === 'not_found') return null
+      throw error
+    }
+  }
+
+  /**
+   * Has the review of a week written, in place of an earlier one, and answers with it. `to` is the
+   * last day it counts: today in the week that goes on, the Sunday of one that is over.
+   */
+  async function writeWeek(to: LocalDate): Promise<WeekReview | null> {
+    const short = await unwrap(api.PUT('/api/v1/assistant/summaries/{kind}/{date}', { params: { path: { kind: 'week', date: to } } }))
+    // The card of this week on the front page is the short form of the same review.
+    if (startOfIsoWeek(to) === startOfIsoWeek(today.currentDate())) summaries.value.week = short
+    void loadState()
+    void loadWeeks().catch(() => undefined)
+    return loadWeek(to)
   }
 
   function show(view: ConversationView) {
@@ -197,6 +243,7 @@ export const useAssistantStore = defineStore('assistant', () => {
   async function writeSummary(kind: SummaryKind) {
     summaries.value[kind] = await unwrap(api.PUT('/api/v1/assistant/summaries/{kind}/{date}', { params: { path: { kind, date: today.currentDate() } } }))
     void loadState()
+    if (kind === 'week') void loadWeeks().catch(() => undefined)
   }
 
   function reset() {
@@ -204,7 +251,34 @@ export const useAssistantStore = defineStore('assistant', () => {
     state.value = null
     conversations.value = []
     summaries.value = { day: null, week: null }
+    weeks.value = []
   }
 
-  return { state, ready, conversations, summaries, conversation, messages, writing, failure, unanswered, loadState, saveSettings, loadFront, open, leave, begin, ask, retry, decide, removeConversation, writeSummary, reset }
+  return {
+    state,
+    ready,
+    conversations,
+    summaries,
+    weeks,
+    conversation,
+    messages,
+    writing,
+    failure,
+    unanswered,
+    loadState,
+    saveSettings,
+    loadFront,
+    loadWeeks,
+    loadWeek,
+    writeWeek,
+    open,
+    leave,
+    begin,
+    ask,
+    retry,
+    decide,
+    removeConversation,
+    writeSummary,
+    reset
+  }
 })

@@ -3,7 +3,8 @@ import type { AssistantSummary, SummaryKind } from '@baseline/shared'
 
 /**
  * The summary of a day or a week. The numbers are the app's own count; only the sentences are the
- * model's, and the card says so.
+ * model's, and the card says so. That of a week is the short form of its review, which has a page
+ * of its own.
  */
 const props = defineProps<{
   kind: SummaryKind
@@ -42,7 +43,18 @@ const tiles = computed(() => {
   }
   if (facts.mood) list.push({ key: 'mood', value: `${formatDecimal(facts.mood.mood, 1)} / 5` })
   if (facts.mood?.sleepHours) list.push({ key: 'sleep', value: `${formatDecimal(facts.mood.sleepHours, 1)} h` })
+  // What the person's devices measured: missing from summaries written before the app read it, and without the consent to it.
+  if (facts.sleep) list.push({ key: props.kind === 'week' ? 'nightsAverage' : 'night', value: `${formatDecimal(facts.sleep.hours, 1)} h` })
+  if (facts.steps) list.push({ key: props.kind === 'week' ? 'stepsAverage' : 'steps', value: formatDecimal(facts.steps.perDay, 0) })
   return list
+})
+
+/** Where the whole week is: the one of the card, or else the latest one that was reviewed. */
+const whole = computed(() => {
+  if (props.kind !== 'week') return null
+  if (props.summary) return { to: `/assistant/week/${props.summary.facts.from}`, label: t('assistant.week.open') }
+  const latest = store.weeks[0]
+  return latest ? { to: `/assistant/week/${latest.monday}`, label: t('assistant.week.latest') } : null
 })
 
 const groups = ['good', 'noticed', 'suggestions'] as const
@@ -120,5 +132,15 @@ const groups = ['good', 'noticed', 'suggestions'] as const
         {{ t('assistant.summary.note') }}
       </p>
     </template>
+    <UButton
+      v-if="whole"
+      :to="whole.to"
+      :label="whole.label"
+      trailing-icon="i-lucide-chevron-right"
+      color="neutral"
+      variant="outline"
+      size="sm"
+      class="mt-4"
+    />
   </UCard>
 </template>
