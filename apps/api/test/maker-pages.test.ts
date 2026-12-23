@@ -94,5 +94,8 @@ describe('the page of a product of a maker', () => {
 
   it('is read where its maker is known to put things, when the words do not lead there', () => {
     expect(readMakerPage(page(`<h1>Oferta</h1><div class="nazwa">Ser <b>Gouda</b></div><div class="co">${LIST}</div>`), { name: /class="nazwa">([\s\S]*?)<\/div>/, ingredients: /class="co">([\s\S]*?)<\/div>/ })[0]).toMatchObject({ name: 'Ser Gouda', ingredients: LIST })
+    // Nothing where the maker is known to give the values of something else: of the infusion on the pages of its teas, and only on those.
+    const of = (shelf: string) => readMakerPage(page(`<div class="${shelf}"><h1>Malina</h1>${table(['', 'w 100 ml'], ([, all]) => [all])}</div>`), { values: /class="herbaty"()/ })[0]!.per100
+    expect([of('herbaty'), of('syropy')]).toEqual([null, PER_100])
   })
 })
