@@ -1081,6 +1081,11 @@ describe('what is known of a product', () => {
     expect(known({ name: 'Kawa mielona', category: 'beverages', amount: 250, unit: 'g', per100: label, ingredients: 'kawa palona mielona 100 %' })).toMatchObject({ kcal: 300, from: 'label', basis: null })
     // The table has it fresh, and in a small pack it is dried.
     expect(known({ name: 'Bazylia', category: 'spices', amount: 8, unit: 'g' })).toMatchObject(nothing)
+    // Stock cubes, whatever they are called, and not the soup.
+    const list = 'sól, olej palmowy, skrobia ziemniaczana, aromaty'
+    expect(known({ name: 'Rosół z kury w kostkach', category: 'soups_sauces', amount: 120, unit: 'g', ingredients: list })).toMatchObject({ kcal: null, basis: null })
+    expect(known({ name: 'Rosół drobiowy (15 sztuk)', category: 'soups_sauces', amount: 135, unit: 'g', per100: label, ingredients: list })).toMatchObject({ kcal: 300, from: 'label', basis: null })
+    expect(known({ name: 'Rosół z kury', category: 'soups_sauces', amount: 450, unit: 'g', per100: { ...per100, kcal: 30 }, ingredients: 'woda, mięso z kury, marchew, sól' }).basis).not.toBeNull()
     // By the litre it is ready to drink.
     expect(known({ name: 'Kawa mrożona z mlekiem', category: 'beverages', amount: 250, unit: 'ml', per100: { ...per100, kcal: 60 }, ingredients: 'mleko, woda, cukier, ekstrakt kawy' })).toMatchObject({ kcal: 60, basis: 'counted' })
   })

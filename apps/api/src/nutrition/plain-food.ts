@@ -52,12 +52,20 @@ const ON_MADE_SHELVES = /^(cukier|miod|orzechy|migdaly|pestki|slonecznik|daktyle
 
 /** Coffee, tea and stock cubes: 100 g of them as they are sold is nothing anybody eats, and the names alike are of the drink as often as of the leaves. */
 const BY_THE_SPOON = /(^| )(kaw[ay]|herbat[ay]|herbatk[ai]|yerba|napar|bulion|kostk[ai] rosol\S*)( |$)/
+/** The same cubes as a "rosół w kostkach" or a "Rosół drobiowy 135 g (15 sztuk)". Soup that is ready to eat stands among the meals, and there is more of it. */
+const STOCK = /(^| )rosol( |$)/
+/** In grams. */
+const LARGEST_OF_STOCK = 200
 /** In grams. In packs up to this size herbs and spices are dried, and what tables have of them is about fresh ones. */
 const LARGEST_OF_SPICE = 50
 
 /** Whether nobody eats 100 g of a thing as it is sold. What is sold by the litre is ready to drink, whatever its name says. */
-export const isBySpoon = ({ name, what = '', category, amount = null, unit = null }: { name: string, what?: string | undefined, category: string | null, amount?: number | null | undefined, unit?: OfferUnit | null | undefined }): boolean =>
-  unit !== 'ml' && (BY_THE_SPOON.test(normaliseText(`${name} ${what}`)) || (category === 'spices' && unit === 'g' && amount !== null && amount <= LARGEST_OF_SPICE))
+export function isBySpoon({ name, what = '', category, amount = null, unit = null }: { name: string, what?: string | undefined, category: string | null, amount?: number | null | undefined, unit?: OfferUnit | null | undefined }): boolean {
+  if (unit === 'ml') return false
+  const words = normaliseText(`${name} ${what}`)
+  const upTo = (most: number) => unit === 'g' && amount !== null && amount <= most
+  return BY_THE_SPOON.test(words) || (category === 'spices' && upTo(LARGEST_OF_SPICE)) || (category === 'soups_sauces' && STOCK.test(words) && upTo(LARGEST_OF_STOCK))
+}
 
 const MAY_BE_NOTHING: ReadonlySet<string | null> = new Set<FoodCategory>(['beverages', 'spices'])
 /** All carbohydrate, and no energy. */
