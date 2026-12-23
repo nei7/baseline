@@ -197,6 +197,13 @@
       "when": 1797982108549,
       "tag": "0027_notices_and_weeks",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797983379158,
+      "tag": "0028_connections",
+      "breakpoints": true
     }
   ]
 }
