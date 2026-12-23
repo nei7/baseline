@@ -94,7 +94,7 @@ const ENUM_NAMES: Record<string, string> = {
   'done|minimal|partial|missed|skipped|off|open': 'WeekDayMark',
   'habits|plan|training|nutrition|sleep|movement|mood': 'WeekArea',
   'plan|workout|checkin|habit': 'ReminderAnswerKind',
-  'later|quiet': 'ReminderAnswer',
+  'done|minimal|skip|later|quiet': 'ReminderAnswer',
   'supermarket|convenience': 'ShopKind',
   'g|ml|piece': 'OfferUnit',
   'Biedronka|Dino|Netto|Stokrotka|Aldi|POLOmarket|Lidl': 'LeafletChain',

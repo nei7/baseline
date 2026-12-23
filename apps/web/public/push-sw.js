@@ -31,20 +31,25 @@ function aboutOf(data) {
   return isText(habitId) && ID.test(habitId) ? { kind, date, habitId } : null
 }
 
-/** Ticks the habit, like the row on "Dziś" does. */
-const logged = (status) => (about) =>
-  about.kind === 'habit' ? { method: 'PUT', path: `/api/v1/habits/${about.habitId}/logs/${about.date}`, body: { status }, changes: true } : null
+/** One route takes every answer. */
+const asks = (about, answer, changes) => ({ method: 'POST', path: '/api/v1/reminders/answer', body: { ...about, answer }, changes })
+
+/**
+ * Ticks the habit. The server writes it only while the habit still waits on that day: a
+ * notification can be hours old, and its button must not undo what was written in the app since.
+ */
+const ticked = (name) => (about) => (about.kind === 'habit' ? asks(about, name, true) : null)
 
 /** Puts the reminder off for an hour, or for the day. Nothing in the app changes by it. */
-const answered = (answer) => (about) => ({ method: 'POST', path: '/api/v1/reminders/answer', body: { ...about, answer }, changes: false })
+const putOff = (name) => (about) => asks(about, name, false)
 
 /** Every button there is, and the one request it makes. The server names buttons, never addresses. */
 const BUTTONS = new Map([
-  ['done', logged('done')],
-  ['minimal', logged('minimal')],
-  ['skip', logged('skipped')],
-  ['later', answered('later')],
-  ['quiet', answered('quiet')]
+  ['done', ticked('done')],
+  ['minimal', ticked('minimal')],
+  ['skip', ticked('skip')],
+  ['later', putOff('later')],
+  ['quiet', putOff('quiet')]
 ])
 
 /** Where a tap leads: a path of this app, or its first screen when the payload names anything else. */

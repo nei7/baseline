@@ -76,8 +76,8 @@ export const answerReminderRoute = createRoute({
   method: 'post',
   path: '/api/v1/reminders/answer',
   operationId: 'answerReminder',
-  summary: 'Put a reminder off for an hour, or say that it is not for today',
-  description: 'What the buttons under a notification send. Answering twice changes nothing. A habit ticked off in a notification is logged like anywhere else, with `PUT /api/v1/habits/{id}/logs/{date}`.',
+  summary: 'Answer a reminder from its buttons: tick the habit off, put it off for an hour, or say that it is not for today',
+  description: 'What the buttons under a notification send. Answering twice changes nothing. A habit is ticked off here only while it still waits on that day: a button of an old notification never undoes what was written in the app since. Inside the app a habit is logged with `PUT /api/v1/habits/{id}/logs/{date}`.',
   request: { body: jsonBody(ReminderAnswerInputSchema) },
   responses: { 200: json(ReminderAnsweredSchema, 'When it comes back, if it does'), 404: problem('No habit with this id'), ...sessionProblems }
 })

@@ -1,5 +1,8 @@
 import { newId } from '@baseline/shared'
+import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { db } from '../src/db/client'
+import { habitLogs, remindersSent } from '../src/db/schema'
 import { type Outcome, isPushService, replaceSender } from '../src/reminders/push'
 import { type Letter, replaceMailer } from '../src/reminders/mail'
 import { answerReminder, sendDueReminders } from '../src/reminders/service'
@@ -228,7 +231,7 @@ describe('reminders of habits', () => {
       {
         endpoint: on.endpoint,
         title: 'Pora na nawyk',
-        body: 'Odhacz go tutaj albo zajrzyj do aplikacji.',
+        body: 'Dotknij, żeby go odhaczyć.',
         url: `/?habit=${waiting}`,
         tag: `habit:${waiting}`,
         actions: [{ action: 'done', title: 'Zrobione' }, { action: 'later', title: 'Za godzinę' }, { action: 'skip', title: 'Pomiń dziś' }],
@@ -246,6 +249,50 @@ describe('reminders of habits', () => {
     const id = await habitWith(person, { name: 'Woda', kind: 'quantity', unit: 'l', target: 2, minimalTarget: 1 })
     await sendDueReminders(MORNING)
     expect(mine()).toMatchObject([{ title: 'Woda', body: 'Pora na ten nawyk.', url: `/?habit=${id}`, actions: [{ action: 'done' }, { action: 'minimal', title: 'Wersja mini' }, { action: 'later' }] }])
+  })
+
+  it('are ticked off by a button while they still wait, and no button undoes what was written since', async () => {
+    const { person } = await personWith({})
+    const button = (habitId: string, answer: string) => as(person).post('/api/v1/reminders/answer', { kind: 'habit', date: DAY, habitId, answer })
+    const logOf = async (habitId: string) => (await db.select({ status: habitLogs.status, value: habitLogs.value }).from(habitLogs).where(and(eq(habitLogs.habitId, habitId), eq(habitLogs.localDate, DAY))))[0] ?? null
+    const write = (habitId: string, value: number) => as(person).put(`/api/v1/habits/${habitId}/logs/${DAY}`, { value })
+
+    const plain = await habitWith(person)
+    expect(await (await button(plain, 'done')).json()).toEqual({ againAt: null })
+    expect(await logOf(plain)).toEqual({ status: 'done', value: null })
+    // The button of an old notification, pressed after the day was written otherwise.
+    await button(plain, 'skip')
+    expect(await logOf(plain)).toEqual({ status: 'done', value: null })
+
+    const off = await habitWith(person)
+    await button(off, 'skip')
+    await button(off, 'done')
+    expect(await logOf(off)).toEqual({ status: 'skipped', value: null })
+
+    const water = await habitWith(person, { kind: 'quantity', unit: 'l', target: 2, minimalTarget: 1 })
+    await write(water, 1.5)
+    for (const answer of ['minimal', 'done', 'skip']) await button(water, answer)
+    expect(await logOf(water)).toEqual({ status: 'minimal', value: 1.5 })
+
+    // An amount logged in part still waits: a button raises it, and a day off does not take it away.
+    const walk = await habitWith(person, { kind: 'duration', unit: 'min', target: 20, minimalTarget: 15 })
+    await write(walk, 5)
+    await button(walk, 'skip')
+    expect(await logOf(walk)).toEqual({ status: 'partial', value: 5 })
+    await button(walk, 'minimal')
+    expect(await logOf(walk)).toEqual({ status: 'minimal', value: 15 })
+
+    // No smaller version to record, and nothing but a habit to tick off.
+    const whole = await habitWith(person)
+    await button(whole, 'minimal')
+    expect(await logOf(whole)).toBeNull()
+    expect((await as(person).post('/api/v1/reminders/answer', { kind: 'plan', date: DAY, habitId: null, answer: 'done' })).status).toBe(422)
+
+    // A habit put off and then ticked does not come back.
+    expect(await answerReminder(person.id, { kind: 'habit', date: DAY, habitId: whole, answer: 'later' }, after(2))).toEqual(after(62))
+    expect(await answerReminder(person.id, { kind: 'habit', date: DAY, habitId: whole, answer: 'done' }, after(3))).toBeNull()
+    expect(await db.select({ againAt: remindersSent.againAt }).from(remindersSent).where(and(eq(remindersSent.userId, person.id), eq(remindersSent.kind, `habit:${whole}`)))).toEqual([{ againAt: null }])
+    expect(await logOf(whole)).toEqual({ status: 'done', value: null })
   })
 
   it('come back when put off, unless the habit is kept by then, and never by e-mail', async () => {

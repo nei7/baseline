@@ -1,7 +1,7 @@
 /** Reminders: which, when, and the devices they go to. */
 import { z } from 'zod'
 import { REMINDERS } from '../content/reminders'
-import { REMINDER_ANSWERS } from '../domain/notices'
+import { NOTICE_ACTIONS, isHabitAnswer } from '../domain/notices'
 import { IdSchema, LocalDateSchema, orNull } from './common'
 import { TimeOfDaySchema } from './planner'
 
@@ -37,8 +37,10 @@ export type HabitReminders = z.infer<typeof HabitRemindersSchema>
 
 /**
  * What the person answered a reminder with, from its buttons. `later`: it comes back in an hour,
- * unless the day of the person is over by then. `quiet`: nothing more of it today. Answering twice
- * changes nothing.
+ * unless the day of the person is over by then. `quiet`: nothing more of it today. `done`,
+ * `minimal` and `skip` are for a habit alone and write its day, but only while it still waits:
+ * a notification can be hours old, and its button never undoes what was written in the app since.
+ * Answering twice changes nothing.
  */
 export const ReminderAnswerInputSchema = z
   .object({
@@ -47,9 +49,10 @@ export const ReminderAnswerInputSchema = z
     date: LocalDateSchema,
     /** Which habit; only for `habit`. */
     habitId: IdSchema.nullable().default(null),
-    answer: z.enum(REMINDER_ANSWERS)
+    answer: z.enum(NOTICE_ACTIONS)
   })
   .refine((input) => (input.kind === 'habit') === (input.habitId !== null), { path: ['habitId'], message: 'A habit needs its id, and nothing else has one' })
+  .refine((input) => input.kind === 'habit' || !isHabitAnswer(input.answer), { path: ['answer'], message: 'Only a habit can be ticked off' })
   .meta({ id: 'ReminderAnswerInput' })
 export type ReminderAnswerInput = z.infer<typeof ReminderAnswerInputSchema>
 

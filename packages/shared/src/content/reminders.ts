@@ -28,7 +28,7 @@ export const REMINDER_TEXTS: Record<ReminderKind, ReminderText> = {
 }
 
 /** A habit at its own hour. Which habit, the notification does not say: the screen it opens does. */
-export const HABIT_TEXT: ReminderText = { title: { pl: 'Pora na nawyk' }, body: { pl: 'Odhacz go tutaj albo zajrzyj do aplikacji.' }, url: '/' }
+export const HABIT_TEXT: ReminderText = { title: { pl: 'Pora na nawyk' }, body: { pl: 'Dotknij, żeby go odhaczyć.' }, url: '/' }
 
 /**
  * Under the name of the habit, for a person who asked for names in notifications. The name is

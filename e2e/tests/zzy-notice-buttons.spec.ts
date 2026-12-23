@@ -44,7 +44,7 @@ test('"Zrobione" under a notification ticks the habit, and the open app shows it
   // The push as the server writes it (payloadOf in apps/api/src/reminders/push.ts), handed to the worker by the browser.
   const message = {
     title: 'Pora na nawyk',
-    body: 'Odhacz go tutaj albo zajrzyj do aplikacji.',
+    body: 'Dotknij, żeby go odhaczyć.',
     url: `/?habit=${id}`,
     tag: `habit:${id}`,
     actions: [{ action: 'done', title: 'Zrobione' }, { action: 'later', title: 'Za godzinę' }, { action: 'skip', title: 'Pomiń dziś' }],
@@ -70,7 +70,7 @@ test('"Zrobione" under a notification ticks the habit, and the open app shows it
 
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
   // The request is the worker's own, with the session of the person: the page does not see it, the browser does.
-  const ticked = context.waitForEvent('response', response => response.request().method() === 'PUT' && response.url().endsWith(`/api/v1/habits/${id}/logs/${message.data.date}`))
+  const ticked = context.waitForEvent('response', response => response.request().method() === 'POST' && response.url().endsWith('/api/v1/reminders/answer'))
   await worker.evaluate(async () => {
     // The world of a worker is not among the types of this project: only what is used is named.
     const scope = globalThis as unknown as { registration: ServiceWorkerRegistration, NotificationEvent: new (type: string, init: object) => Event, dispatchEvent: (event: Event) => boolean }
@@ -81,7 +81,7 @@ test('"Zrobione" under a notification ticks the habit, and the open app shows it
   })
   const response = await ticked
   expect(response.status()).toBe(200)
-  expect(response.request().postDataJSON()).toEqual({ status: 'done' })
+  expect(response.request().postDataJSON()).toEqual({ ...message.data, answer: 'done' })
 
   // The open screen was told, and read the day again. The notification is gone.
   await expect(page.getByRole('button', { name: `Cofnij: ${NAME}` })).toHaveAttribute('aria-pressed', 'true')

@@ -15,9 +15,11 @@ import {
   type Reminders,
   TEST_TEXT,
   WEEK_TEXT,
+  buttonLog,
   dayPlan,
   habitWaits,
   hasMinimal,
+  isHabitAnswer,
   isOpenTask,
   laterAt,
   localDateAt,
@@ -27,7 +29,7 @@ import {
 import { and, eq, exists, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { habits, pushDevices, reminderSettings, remindersSent, userProfiles, users } from '../db/schema'
-import { assertNotInFuture, getTodayHabits } from '../habits/service'
+import { assertNotInFuture, getTodayHabits, logHabit } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { throttle } from '../http/throttle'
 import { getPlannerLayers, listPlanner } from '../planner/service'
@@ -257,7 +259,9 @@ export async function sendDueReminders(now: Date = new Date()): Promise<number> 
 /**
  * Takes the answer from a button of a reminder. `later`: it comes back in an hour, when the day it
  * was of is still going on then; an answer given twice keeps the first hour. `quiet`: nothing more
- * of it today. Answers with the moment it comes back at, or null.
+ * of it today. `done`, `minimal`, `skip`: the day of the habit is written, by the same service as
+ * anywhere else, unless it has moved on since the notification came (`buttonLog`). Answers with
+ * the moment the reminder comes back at, or null.
  */
 export async function answerReminder(userId: string, input: ReminderAnswerInput, now: Date = new Date()): Promise<Date | null> {
   assertNotInFuture(input.date, now)
@@ -269,6 +273,17 @@ export async function answerReminder(userId: string, input: ReminderAnswerInput,
     if (!own) throw new ApiError(404, 'not_found', 'No habit with this id.')
   }
   const kind = input.habitId === null ? input.kind : habitRow(input.habitId)
+  if (input.habitId !== null && isHabitAnswer(input.answer)) {
+    const item = (await getTodayHabits(userId, input.date)).find(({ habit }) => habit.id === input.habitId)
+    const log = item ? buttonLog(item, input.answer) : null
+    if (log) await logHabit(userId, input.habitId, input.date, log)
+    // Dealt with, or already written otherwise: either way it does not come back.
+    await db
+      .update(remindersSent)
+      .set({ againAt: null })
+      .where(and(eq(remindersSent.userId, userId), eq(remindersSent.kind, kind), eq(remindersSent.localDate, input.date)))
+    return null
+  }
   let againAt: Date | null = null
   if (input.answer === 'later') {
     const [profile] = await db.select({ timeZone: userProfiles.timeZone, dayStartHour: userProfiles.dayStartHour }).from(userProfiles).where(eq(userProfiles.userId, userId))

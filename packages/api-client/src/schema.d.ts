@@ -309,8 +309,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put a reminder off for an hour, or say that it is not for today
-         * @description What the buttons under a notification send. Answering twice changes nothing. A habit ticked off in a notification is logged like anywhere else, with `PUT /api/v1/habits/{id}/logs/{date}`.
+         * Answer a reminder from its buttons: tick the habit off, put it off for an hour, or say that it is not for today
+         * @description What the buttons under a notification send. Answering twice changes nothing. A habit is ticked off here only while it still waits on that day: a button of an old notification never undoes what was written in the app since. Inside the app a habit is logged with `PUT /api/v1/habits/{id}/logs/{date}`.
          */
         post: operations["answerReminder"];
         delete?: never;
@@ -2122,7 +2122,7 @@ export interface components {
             /** @default null */
             habitId: string | null;
             /** @enum {string} */
-            answer: "later" | "quiet";
+            answer: "done" | "minimal" | "skip" | "later" | "quiet";
         };
         Today: {
             date: string;

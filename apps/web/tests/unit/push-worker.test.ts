@@ -111,7 +111,7 @@ function worker({ maxActions, answer = () => new Response('{}'), windows = [] }:
 }
 
 /** What the server sends, in its own words (payloadOf in apps/api/src/reminders/push.ts). */
-const payload = (actions: readonly NoticeAction[], data: unknown, url = '/') => ({ title: 'Pora na nawyk', body: 'Odhacz go tutaj albo zajrzyj do aplikacji.', url, tag: 'habit', actions: actions.map(action => ({ action, title: NOTICE_BUTTONS[action].pl })), data })
+const payload = (actions: readonly NoticeAction[], data: unknown, url = '/') => ({ title: 'Pora na nawyk', body: 'Dotknij, żeby go odhaczyć.', url, tag: 'habit', actions: actions.map(action => ({ action, title: NOTICE_BUTTONS[action].pl })), data })
 
 const habitNotice = (actions: readonly NoticeAction[] = noticeActions('habit', { minimal: true }), about: object = {}) => payload(actions, { kind: 'habit', date: DAY, habitId: HABIT, ...about }, `/?habit=${HABIT}`)
 const checkinNotice = (about: object = {}) => payload(noticeActions('checkin'), { kind: 'checkin', date: DAY, ...about }, '/?checkin=1')
@@ -123,7 +123,7 @@ describe('a push', () => {
     expect(shown).toEqual([
       expect.objectContaining({
         title: 'Pora na nawyk',
-        body: 'Odhacz go tutaj albo zajrzyj do aplikacji.',
+        body: 'Dotknij, żeby go odhaczyć.',
         tag: 'habit',
         data: { url: `/?habit=${HABIT}`, about: { kind: 'habit', date: DAY, habitId: HABIT } }
       })
@@ -164,9 +164,9 @@ describe('a push', () => {
 describe('a button under a notification', () => {
   it('ticks the habit or answers the reminder, each through its one route', async () => {
     const cases: [NoticeAction, object, Asked][] = [
-      ['done', habitNotice(), { method: 'PUT', path: `/api/v1/habits/${HABIT}/logs/${DAY}`, body: { status: 'done' } }],
-      ['minimal', habitNotice(), { method: 'PUT', path: `/api/v1/habits/${HABIT}/logs/${DAY}`, body: { status: 'minimal' } }],
-      ['skip', habitNotice(noticeActions('habit')), { method: 'PUT', path: `/api/v1/habits/${HABIT}/logs/${DAY}`, body: { status: 'skipped' } }],
+      ['done', habitNotice(), { method: 'POST', path: '/api/v1/reminders/answer', body: { kind: 'habit', date: DAY, habitId: HABIT, answer: 'done' } }],
+      ['minimal', habitNotice(), { method: 'POST', path: '/api/v1/reminders/answer', body: { kind: 'habit', date: DAY, habitId: HABIT, answer: 'minimal' } }],
+      ['skip', habitNotice(noticeActions('habit')), { method: 'POST', path: '/api/v1/reminders/answer', body: { kind: 'habit', date: DAY, habitId: HABIT, answer: 'skip' } }],
       ['later', habitNotice(), { method: 'POST', path: '/api/v1/reminders/answer', body: { kind: 'habit', date: DAY, habitId: HABIT, answer: 'later' } }],
       ['quiet', checkinNotice(), { method: 'POST', path: '/api/v1/reminders/answer', body: { kind: 'checkin', date: DAY, habitId: null, answer: 'quiet' } }],
       ['later', payload(noticeActions('plan'), { kind: 'plan', date: DAY }, '/plan'), { method: 'POST', path: '/api/v1/reminders/answer', body: { kind: 'plan', date: DAY, habitId: null, answer: 'later' } }],
