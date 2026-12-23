@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/problem.dart';
@@ -25,11 +26,14 @@ import 'assistant_store.dart';
 /// Consent, part by part: what the assistant may read, where it goes, and what it is not. Used for
 /// the first yes and for changing one's mind later.
 class AssistantSettingsForm extends StatefulWidget {
-  const AssistantSettingsForm({super.key, required this.state, required this.submitLabel, required this.onSubmit, this.loading = false});
+  const AssistantSettingsForm({super.key, required this.state, required this.submitLabel, required this.onSubmit, this.loading = false, this.onChangeWeekly});
   final AssistantState state;
   final String submitLabel;
   final bool loading;
   final ValueChanged<AssistantAllow> onSubmit;
+
+  /// Leads to the switch of the review written on Monday, from a screen that does not have it.
+  final VoidCallback? onChangeWeekly;
 
   @override
   State<AssistantSettingsForm> createState() => _AssistantSettingsFormState();
@@ -53,6 +57,15 @@ class _AssistantSettingsFormState extends State<AssistantSettingsForm> {
     return Gaps(20, [
       Gaps(8, [
         Text(t('assistant.consent.where'), style: context.small),
+        // Left on from before the assistant was switched off: a yes here starts it again, so it is said here.
+        if (!widget.state.enabled && widget.state.weekly.on) ...[
+          Text(t('assistant.week.auto.stillOn', {'time': widget.state.weekly.time}), style: context.small),
+          if (widget.onChangeWeekly case final change?)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Btn(t('assistant.week.auto.change'), look: Look.link, tone: Tone.neutral, small: true, onPressed: change),
+            ),
+        ],
         Text(t('assistant.consent.provider'), style: context.small),
         Align(
           alignment: Alignment.centerLeft,
@@ -309,7 +322,8 @@ class _ActionCardState extends ConsumerState<ActionCard> {
 }
 
 /// The summary of a day or a week. The numbers are the app's own count; only the sentences are
-/// the model's, and the card says so.
+/// the model's, and the card says so. That of a week is the short form of its review, which has a
+/// page of its own.
 class SummaryCard extends ConsumerStatefulWidget {
   const SummaryCard(this.kind, {super.key});
   final SummaryKind kind;
@@ -354,7 +368,19 @@ class _SummaryCardState extends ConsumerState<SummaryCard> {
       ],
       if (facts?.mood case final mood?) ('mood', '${formatDecimal(mood.mood, 1)} / 5'),
       if (facts?.mood?.sleepHours case final sleep?) ('sleep', '${formatDecimal(sleep, 1)} h'),
+      // What the person's devices measured: missing from summaries written before the app read it, and without the consent to it.
+      if (facts?.sleep case final sleep?) (week ? 'nightsAverage' : 'night', '${formatDecimal(sleep.hours, 1)} h'),
+      if (facts?.steps case final steps?) (week ? 'stepsAverage' : 'steps', formatDecimal(steps.perDay, 0)),
     ];
+    // Where the whole week is: the one of the card, or else the latest one that was reviewed.
+    final latest = ref.watch(assistantProvider.select((store) => store.weeks.firstOrNull));
+    final whole = !week
+        ? null
+        : summary != null
+        ? (to: '/assistant/week/${summary.facts.from}', label: t('assistant.week.open'))
+        : latest != null
+        ? (to: '/assistant/week/${latest.monday}', label: t('assistant.week.latest'))
+        : null;
     return AppCard(
       label: t('assistant.summary.title.$kind'),
       child: Gaps(14, [
@@ -408,6 +434,18 @@ class _SummaryCardState extends ConsumerState<SummaryCard> {
               ]),
           Text(t('assistant.summary.note'), style: context.tiny),
         ],
+        if (whole != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Btn(
+              whole.label,
+              trailing: LucideIcons.chevronRight,
+              look: Look.outline,
+              tone: Tone.neutral,
+              small: true,
+              onPressed: () => context.push(whole.to),
+            ),
+          ),
       ]),
     );
   }

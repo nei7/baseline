@@ -9,6 +9,7 @@ import '../features/nights/nights_store.dart';
 import '../features/nights/signals_store.dart';
 import '../features/nights/strap_store.dart';
 import '../features/reminders/reminder_keeper.dart';
+import '../features/reminders/week_ready.dart';
 import '../widgets/overlays.dart';
 import 'alarms.dart';
 import 'health.dart';
@@ -42,7 +43,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     unawaited(Future(_askWhoIsIn));
     ref.listenManual(userIdProvider, (before, now) {
       if (now != null) unawaited(Future(_refreshReminders));
-      if (now != null) unawaited(Future(() => mounted ? ref.read(assistantProvider).loadState() : null));
+      if (now != null) unawaited(Future(_askOfAssistant));
       if (now != null) unawaited(Future(_visitStrap));
       if (before != null && now == null) {
         unawaited(ref.read(alarmsProvider).forget());
@@ -54,6 +55,14 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
   /// Nothing to do for a person who is not logged in: what was tapped went with the notifications.
   Future<void> _takeTicks() async {
     if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).takeTicks();
+    // Android asks at the moments the review of the week may be written, too.
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(weekReadyProvider).refresh();
+  }
+
+  /// Whether the server has an assistant, and whether the review it writes by itself on Monday is there.
+  Future<void> _askOfAssistant() async {
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(assistantProvider).loadState();
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(weekReadyProvider).refresh();
   }
 
   /// Opening the app is when somebody wants to see how they slept, and how much they walked.
@@ -93,6 +102,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     unawaited(_askWhoIsIn());
     unawaited(ref.read(outboxProvider).retryNow());
     unawaited(_refreshReminders());
+    unawaited(_askOfAssistant());
     unawaited(_visitStrap());
     ref.read(resumedProvider.notifier).state++;
   }

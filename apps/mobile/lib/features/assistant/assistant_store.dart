@@ -7,12 +7,14 @@ import '../../api/problem.dart';
 import '../../api/schema.g.dart';
 import '../../app/personal_store.dart';
 import '../../domain/assistant.dart';
+import '../../domain/dates.dart';
 import '../../domain/ids.dart';
 import '../habits/habits_data.dart';
 import '../kitchen/recipes_store.dart';
 import '../kitchen/shopping_store.dart';
 import '../nutrition/nutrition_store.dart';
 import '../plan/planner_store.dart';
+import '../reminders/week_ready.dart';
 import '../today/today_store.dart';
 import '../training/training_store.dart';
 import 'event_stream.dart';
@@ -43,6 +45,9 @@ class AssistantStore extends PersonalStore {
   List<Conversation> conversations = const [];
   AssistantSummaries summaries = const AssistantSummaries(day: null, week: null);
 
+  /// The weeks that have a review, the latest first. The reviews themselves are read when asked for.
+  List<WeekListed> weeks = const [];
+
   Conversation? conversation;
   List<AssistantMessage> messages = const [];
   Writing? writing;
@@ -62,26 +67,62 @@ class AssistantStore extends PersonalStore {
   /// The last question is still without an answer, and nobody is writing one.
   bool get unanswered => writing == null && messages.lastOrNull?.role == MessageRole.user;
 
+  /// What the server says of the assistant. The phone that tells of a written review learns from it
+  /// whether one is written by itself.
+  void _took(AssistantState fresh) {
+    state = fresh;
+    changed();
+    unawaited(_ref.read(weekReadyProvider).took(fresh));
+  }
+
   Future<void> loadState() async {
     try {
-      state = await api.getAssistant();
-      changed();
+      _took(await api.getAssistant());
     } on Object {
       // What was known stays; the screens of the assistant say themselves when there is no connection.
     }
   }
 
-  Future<void> saveSettings(AssistantSettingsInput input) async {
-    state = await api.putAssistantSettings(body: input);
+  Future<void> saveSettings(AssistantSettingsInput input) async => _took(await api.putAssistantSettings(body: input));
+
+  /// Whether the review of the week is written by itself on Monday, and from which hour.
+  Future<void> saveWeekly(AssistantWeekly weekly) async => _took(await api.putAssistantWeekly(body: weekly));
+
+  /// The front page: earlier conversations, the summaries of today and this week, and the weeks reviewed before.
+  Future<void> loadFront() async {
+    final (list, written) = (api.listConversations(), api.getAssistantSummaries(date: currentDate));
+    // Together: the first to fail says why, in its own words.
+    await Future.wait<void>([list, written, loadWeeks(), loadState()]);
+    conversations = (await list).items;
+    summaries = await written;
     changed();
   }
 
-  /// The front page: earlier conversations and the summaries of today and this week.
-  Future<void> loadFront() async {
-    final (list, written, _) = await (api.listConversations(), api.getAssistantSummaries(date: currentDate), loadState()).wait;
-    conversations = list.items;
-    summaries = written;
+  Future<void> loadWeeks() async {
+    weeks = (await api.listAssistantWeeks()).items;
     changed();
+  }
+
+  /// The review of the week a day belongs to; null when nobody wrote one.
+  Future<WeekReview?> loadWeek(LocalDate date) async {
+    try {
+      return await api.getAssistantWeek(date: date);
+    } on ApiProblem catch (error) {
+      if (error.code == 'not_found') return null;
+      rethrow;
+    }
+  }
+
+  /// Has the review of a week written, in place of an earlier one, and answers with it. [to] is the
+  /// last day it counts: today in the week that goes on, the Sunday of one that is over.
+  Future<WeekReview?> writeWeek(LocalDate to) async {
+    final short = await api.putAssistantSummary(kind: SummaryKind.week, date: to);
+    // The card of this week on the front page is the short form of the same review.
+    if (startOfIsoWeek(to) == startOfIsoWeek(currentDate)) summaries = summaries.copyWith(week: short);
+    changed();
+    unawaited(loadState());
+    unawaited(loadWeeks().catchError((Object _) {}));
+    return loadWeek(to);
   }
 
   void _show(ConversationView view) {
@@ -259,6 +300,7 @@ class AssistantStore extends PersonalStore {
     summaries = kind == SummaryKind.day ? summaries.copyWith(day: written) : summaries.copyWith(week: written);
     changed();
     unawaited(loadState());
+    if (kind == SummaryKind.week) unawaited(loadWeeks().catchError((Object _) {}));
   }
 
   @override

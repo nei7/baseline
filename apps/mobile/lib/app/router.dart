@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/weeks.dart';
 import '../features/assistant/assistant_pages.dart';
+import '../features/assistant/week_page.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/onboarding_page.dart';
 import '../features/auth/register_page.dart';
@@ -141,6 +143,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/mind/journal/:id', onExit: (context, _) => mayLeave(context), builder: (_, state) => JournalEntryPage(state.pathParameters['id']!)),
           GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
           GoRoute(path: '/assistant/settings', builder: (_, _) => const AssistantSettingsPage()),
+          // Any day leads to the Monday of its week, and a week that has not begun to the one that is going on.
+          GoRoute(path: '/assistant/week', builder: (_, _) => WeekPage(weekAt(null, session.today()))),
+          GoRoute(path: '/assistant/week/:date', builder: (_, state) => WeekPage(weekAt(state.pathParameters['date'], session.today()))),
           GoRoute(path: '/assistant/:id', builder: (_, state) => ConversationPage(state.pathParameters['id']!)),
           GoRoute(path: '/progress', builder: (_, _) => const ProgressPage()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),

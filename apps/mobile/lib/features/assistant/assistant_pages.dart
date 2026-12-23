@@ -15,6 +15,7 @@ import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
+import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
 import '../help/crisis_lines.dart';
@@ -103,7 +104,13 @@ class _AssistantPageState extends ConsumerState<AssistantPage> with Reloading {
           AppCard(
             child: Gaps(12, [
               Semantics(header: true, child: Text(t('assistant.consent.title'), style: context.strong.copyWith(fontSize: 18))),
-              AssistantSettingsForm(state: state, submitLabel: t('assistant.consent.agree'), loading: _saving, onSubmit: _agree),
+              AssistantSettingsForm(
+                state: state,
+                submitLabel: t('assistant.consent.agree'),
+                loading: _saving,
+                onSubmit: _agree,
+                onChangeWeekly: () => context.push('/assistant/settings'),
+              ),
             ]),
           )
         else ...[
@@ -357,7 +364,8 @@ class _Words extends StatelessWidget {
   }
 }
 
-/// What the assistant may read, what it cost this month, and the way to switch it off.
+/// What the assistant may read, whether it writes the review of the week by itself, what it cost
+/// this month, and the way to switch it off.
 class AssistantSettingsPage extends ConsumerStatefulWidget {
   const AssistantSettingsPage({super.key});
 
@@ -367,9 +375,22 @@ class AssistantSettingsPage extends ConsumerStatefulWidget {
 
 class _AssistantSettingsPageState extends ConsumerState<AssistantSettingsPage> with Reloading {
   bool _saving = false;
+  bool _savingWeekly = false;
 
   @override
   Future<void> load() => ref.read(assistantProvider).loadState();
+
+  /// Kept at once, like a reminder: there is no button to forget.
+  Future<void> _saveWeekly(AssistantWeekly weekly) async {
+    setState(() => _savingWeekly = true);
+    try {
+      await ref.read(assistantProvider).saveWeekly(weekly);
+    } on Object catch (error) {
+      toastProblem(error);
+    } finally {
+      if (mounted) setState(() => _savingWeekly = false);
+    }
+  }
 
   Future<void> _save(AssistantAllow allow, {bool enabled = true}) async {
     setState(() => _saving = true);
@@ -396,6 +417,33 @@ class _AssistantSettingsPageState extends ConsumerState<AssistantSettingsPage> w
           AppCard(
             child: AssistantSettingsForm(state: state, submitLabel: t('common.save'), loading: _saving, onSubmit: _save),
           ),
+          // Also with the assistant off, when this was left on: it would start again with the next yes.
+          if (state.enabled || state.weekly.on)
+            AppCard(
+              label: t('assistant.week.title'),
+              child: Gaps(12, [
+                Heading(t('assistant.week.title')),
+                SwitchRow(
+                  t('assistant.week.auto.switch'),
+                  description: t('assistant.week.auto.when'),
+                  value: state.weekly.on,
+                  onChanged: _savingWeekly ? null : (on) => _saveWeekly(AssistantWeekly(on: on, time: state.weekly.time)),
+                ),
+                if (state.weekly.on)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 140,
+                      child: TimeBox(
+                        value: state.weekly.time,
+                        label: t('assistant.week.auto.hour'),
+                        onChanged: (time) => _saveWeekly(AssistantWeekly(on: true, time: time ?? state.weekly.time)),
+                      ),
+                    ),
+                  ),
+                Text(t('assistant.week.auto.note'), style: context.smallMuted),
+              ]),
+            ),
           AppCard(
             child: Gaps(6, [
               Heading(t('assistant.settings.cost')),

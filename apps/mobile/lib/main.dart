@@ -15,9 +15,11 @@ import 'app/providers.dart';
 import 'app/session.dart';
 import 'app/strap.dart';
 import 'domain/content.dart';
+import 'features/assistant/assistant_store.dart';
 import 'features/kitchen/kitchen_timers.dart';
 import 'features/nights/night_sync.dart';
 import 'features/reminders/reminder_keeper.dart';
+import 'features/reminders/week_ready.dart';
 import 'i18n/texts.dart';
 import 'offline/local_db.dart';
 
@@ -39,10 +41,11 @@ Future<void> main() async {
   );
 }
 
-/// Runs without a screen, when a button of a notification was tapped and the app is closed, and
-/// when the app was replaced by a newer one (NowReceiver.kt). It has a few seconds: the change goes
-/// into the outbox first, then to the server, and what changed elsewhere is taken in on the way.
-/// The notifications are planned anew.
+/// Runs without a screen, when a button of a notification was tapped and the app is closed, at
+/// the moments the review of the week may be written, and when the app was replaced by a newer one
+/// (NowReceiver.kt). It has a few seconds: a change goes into the outbox first, then to the server,
+/// then the review is looked for, and what changed elsewhere is taken in on the way. The
+/// notifications are planned anew.
 @pragma('vm:entry-point')
 Future<void> tickedOff() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,7 +70,12 @@ Future<void> tickedOff() async {
         );
     try {
       final container = running = await starting!;
+      // What was tapped first, then what Android may have woken Dart for: the rest can run out of time.
+      if (container.read(userIdProvider) != null) await container.read(reminderKeeperProvider).takeTicks();
+      if (container.read(userIdProvider) != null) await container.read(weekReadyProvider).refresh();
       if (container.read(userIdProvider) != null) await container.read(reminderKeeperProvider).refresh();
+      // Whether the review is still written by itself may have changed in a browser.
+      if (container.read(userIdProvider) != null) await container.read(assistantProvider).loadState();
       // The timers too are told to Android again: a version before this one asked another way.
       if (container.read(userIdProvider) != null) await container.read(kitchenTimersProvider).restored;
       // The session may have ended meanwhile: nothing of the person stays in sight.

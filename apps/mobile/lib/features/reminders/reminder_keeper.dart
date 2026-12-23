@@ -21,6 +21,7 @@ import '../today/today_store.dart';
 import '../training/rest_timer.dart';
 import '../training/training_store.dart';
 import 'now_text.dart';
+import 'week_ready.dart';
 
 final reminderKeeperProvider = personalStore(ReminderKeeper.new);
 
@@ -166,6 +167,7 @@ class ReminderKeeper extends PersonalStore {
     here = true;
     changed();
     await refresh();
+    await _ref.read(weekReadyProvider).refresh();
     return true;
   }
 
@@ -174,6 +176,7 @@ class ReminderKeeper extends PersonalStore {
     here = false;
     changed();
     await _alarms.keep(remindersGroup, const []);
+    await _ref.read(weekReadyProvider).plan();
   }
 
   Future<bool> switchNowOn() async {

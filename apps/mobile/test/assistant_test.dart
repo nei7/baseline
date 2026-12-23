@@ -56,6 +56,7 @@ Map<String, Object?> _answers({bool enabled = true, Object? reply}) => {
   'GET /api/v1/assistant': _state(enabled: enabled).toJson(),
   'GET /api/v1/assistant/conversations': const ConversationList(items: []).toJson(),
   'GET /api/v1/assistant/summaries': const AssistantSummaries(day: null, week: null).toJson(),
+  'GET /api/v1/assistant/weeks': const WeekList(items: []).toJson(),
   'POST /api/v1/assistant/conversations/*': ?reply,
 };
 
