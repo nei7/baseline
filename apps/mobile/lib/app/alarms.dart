@@ -148,6 +148,11 @@ abstract interface class Alarms {
   /// One at once, apart from every group.
   Future<void> show(PhoneNotice notice);
 
+  /// Moments of one [group] at which nothing is shown: Android wakes Dart instead, the open app or
+  /// one without a screen, and `onTicked` of [start] is called. For what only the person's server
+  /// can tell. What is to be done then is not said here: whoever asked knows by the clock.
+  Future<void> wakeAt(String group, List<DateTime> moments);
+
   /// The quiet notification that says what is on now: what it says from which moment, for days
   /// ahead. Android changes it on time by itself. An empty list takes all of it off the phone.
   Future<void> keepNow(List<NowFrame> frames);
@@ -164,6 +169,10 @@ abstract interface class Alarms {
 const remindersGroup = 'reminders';
 const restGroup = 'rest';
 const kitchenGroup = 'kitchen';
+const weekGroup = 'week';
+
+/// The places of the moments of [Alarms.wakeAt]. Nothing is ever shown in them.
+const _wakeIds = 37;
 
 class PhoneAlarms implements Alarms {
   static const _android = MethodChannel('baseline/now');
@@ -207,6 +216,19 @@ class PhoneAlarms implements Alarms {
 
   @override
   Future<void> show(PhoneNotice notice) => _android.invokeMethod<void>('showNotice', jsonEncode({'channels': _channels, 'notice': notice.toJson()}));
+
+  @override
+  Future<void> wakeAt(String group, List<DateTime> moments) => _android.invokeMethod<void>(
+    'keepNotices',
+    jsonEncode({
+      'group': group,
+      'channels': _channels,
+      'notices': [
+        for (final (index, at) in moments.indexed) {'id': _wakeIds + index, 'at': at.millisecondsSinceEpoch, 'asks': true},
+      ],
+      'stay': const <int>[],
+    }),
+  );
 
   @override
   Future<void> keepNow(List<NowFrame> frames) => _android.invokeMethod<void>(
@@ -267,6 +289,8 @@ class NoAlarms implements Alarms {
   Future<void> keep(String group, List<PhoneNotice> notices, {Set<int> stay = const {}}) async {}
   @override
   Future<void> show(PhoneNotice notice) async {}
+  @override
+  Future<void> wakeAt(String group, List<DateTime> moments) async {}
   @override
   Future<void> keepNow(List<NowFrame> frames) async {}
   @override

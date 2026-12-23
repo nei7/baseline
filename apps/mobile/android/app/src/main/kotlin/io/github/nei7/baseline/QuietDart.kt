@@ -108,9 +108,9 @@ class QuietDart private constructor(private val channelName: String, private val
 
     companion object {
         /**
-         * Takes in what was tapped on the buttons of notifications, and plans the notifications anew.
-         * Android stops a receiver that takes ten seconds; a tap that was not taken in by then waits
-         * for the app to open.
+         * Takes in what was tapped on the buttons of notifications, looks up what Dart asked to be
+         * woken for, and plans the notifications anew. Android stops a receiver that takes ten
+         * seconds; a tap that was not taken in by then waits for the app to open.
          */
         val ticks = QuietDart(NowNotice.CHANNEL, "tickedOff", "ticked", 9_000L)
 

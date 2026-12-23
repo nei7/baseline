@@ -87,6 +87,11 @@ class SpyAlarms extends NoAlarms {
   @override
   Future<void> show(PhoneNotice notice) async => shown.add(notice);
 
+  /// The moments Dart asked to be woken at, by group, as last given.
+  final Map<String, List<DateTime>> wakes = {};
+  @override
+  Future<void> wakeAt(String group, List<DateTime> moments) async => wakes[group] = moments;
+
   /// What the notification "now" was given, and the lines of the buttons that were tapped.
   List<NowFrame> now = const [];
   final List<String> ticked = [];
@@ -100,6 +105,7 @@ class SpyAlarms extends NoAlarms {
   Future<void> forget() async {
     _plans.clear();
     _staying.clear();
+    wakes.clear();
     now = const [];
     ticked.clear();
   }

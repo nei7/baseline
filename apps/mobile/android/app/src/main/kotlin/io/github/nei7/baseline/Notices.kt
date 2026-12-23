@@ -27,6 +27,9 @@ import org.json.JSONObject
  * group; here each is shown at its moment, also after the phone was restarted, so nothing of the app
  * has to run for it. There are no rules here and no words. A tap on a button is written down by
  * [NowNotice] and taken in by Dart, like one in the notification "now".
+ *
+ * A moment that "asks" has nothing to show: Dart is woken for it instead (NowReceiver), and knows by
+ * the clock what to look up.
  */
 object Notices {
     /** The moment of one notification has come. */
@@ -135,44 +138,59 @@ object Notices {
         return PendingIntent.getBroadcast(context, id, intent, FLAGS)
     }
 
-    /** Asks to be woken for what is still to come, and shows what came due while nobody was woken. */
-    private fun arm(context: Context, group: String, plan: Plan) {
+    /**
+     * Asks to be woken for what is still to come, and shows what came due while nobody was woken.
+     * True when something that came due asks for Dart.
+     */
+    private fun arm(context: Context, group: String, plan: Plan): Boolean {
         val alarms = context.getSystemService(AlarmManager::class.java)
         val exactly = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
+        var asks = false
         for (notice in plan.notices) {
             val at = notice.getLong("at")
             if (at <= System.currentTimeMillis()) {
-                due(context, group, notice)
+                if (due(context, group, notice)) asks = true
             } else if (notice.optBoolean("exact") && exactly) {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(context, group, notice))
             } else {
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(context, group, notice))
             }
         }
+        return asks
     }
 
-    /** The phone has started, or the app was replaced: Android forgot what it was asked to wake the app for. */
-    fun again(context: Context) {
+    /**
+     * The phone has started, or the app was replaced: Android forgot what it was asked to wake the app
+     * for. True when a moment that asks for Dart passed meanwhile.
+     */
+    fun again(context: Context): Boolean {
         forgetPlugin(context)
-        for (group in groups(context)) arm(context, group, plan(context, group))
+        return groups(context).map { arm(context, it, plan(context, it)) }.any { it }
     }
 
-    /** Android woke the app for one notification. A plan that changed meanwhile may not have it any more. */
-    fun wokenFor(context: Context, intent: Intent) {
-        val parts = intent.data?.pathSegments ?: return
-        if (parts.size != 3) return
+    /**
+     * Android woke the app for one moment. A plan that changed meanwhile may not have it any more.
+     * True when the moment asks for Dart.
+     */
+    fun wokenFor(context: Context, intent: Intent): Boolean {
+        val parts = intent.data?.pathSegments ?: return false
+        if (parts.size != 3) return false
         val (group, id, at) = Triple(parts[0], parts[1].toIntOrNull(), parts[2].toLongOrNull())
-        plan(context, group).notices.firstOrNull { it.getInt("id") == id && it.getLong("at") == at }?.let { due(context, group, it) }
+        val notice = plan(context, group).notices.firstOrNull { it.getInt("id") == id && it.getLong("at") == at } ?: return false
+        return due(context, group, notice)
     }
 
-    private fun due(context: Context, group: String, notice: JSONObject) {
+    /** Shows what is due, once. True when there is nothing to show and Dart is to be asked instead, once too. */
+    private fun due(context: Context, group: String, notice: JSONObject): Boolean {
         val (id, at) = notice.getInt("id") to notice.getLong("at")
-        if (!notice.isNull("until") && System.currentTimeMillis() >= notice.getLong("until")) return
+        if (!notice.isNull("until") && System.currentTimeMillis() >= notice.getLong("until")) return false
         val drawn = drawn(context, group)
-        if ((drawn[id] ?: 0) >= at) return
-        draw(context, group, notice)
+        if ((drawn[id] ?: 0) >= at) return false
+        val asks = notice.optBoolean("asks")
+        if (!asks) draw(context, group, notice)
         drawn[id] = at
         keepDrawn(context, group, drawn)
+        return asks
     }
 
     // ---- on the screen ----
