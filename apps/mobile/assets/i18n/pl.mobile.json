@@ -48,13 +48,14 @@
   "now": {
     "title": "Teraz",
     "card": "Powiadomienie „Teraz”",
-    "lead": "Ciche powiadomienie, które przez cały dzień pokazuje, co jest teraz, co potem i co zostało do odhaczenia.",
+    "lead": "Ciche powiadomienie, które przez cały dzień pokazuje, co jest teraz, co potem i co zostało do odhaczenia. Zadania i nawyki odhaczysz przyciskami pod nim. Jeśli ich nie widać, rozwiń powiadomienie.",
     "here": "Pokazuj na tym telefonie",
     "names": "Widać w nim nazwy Twoich zadań i nawyków. Na zablokowanym ekranie Android je ukrywa, jeśli masz to włączone w ustawieniach telefonu.",
     "onPhone": "Zmiany z przeglądarki uwzględni, gdy otworzysz tu aplikację.",
     "current": "Teraz: {name}",
     "next": "Potem, {time}: {name}",
     "open": "Do odhaczenia dziś: {n}",
+    "tick": "✓ {name}",
     "workout": "Trening: {name}",
     "locked": "Odblokuj telefon, żeby zobaczyć, co teraz."
   },

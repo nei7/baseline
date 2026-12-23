@@ -596,6 +596,31 @@ void main() {
       expect(phone.alarms.now.lastWhere((frame) => !frame.at.isAfter(DateTime.now())).title, isNot(contains('Joga')), reason: 'it moves on');
     });
 
+    test('ticks off what has no hour from the button the list has for it: a habit, then a task', () async {
+      await start(has: [_called(habit('spacer'), 'Spacer')]);
+      await keeper().switchNowOn();
+      NowFrame frame() => phone.alarms.now.lastWhere((frame) => !frame.at.isAfter(DateTime.now()));
+      String named(String name) => t('now.tick', {'name': name});
+      // Nothing is "on": neither has an hour.
+      expect(frame().title, t('now.open', {'n': 2}));
+      expect(frame().buttons.map((button) => button.label), [named('faktura'), named('Spacer')]);
+
+      phone.alarms.press(named('Spacer'));
+      expect(phone.alarms.ticked, ['habit:spacer:$today']);
+      await keeper().takeTicks();
+      expect(phone.alarms.ticked, isEmpty);
+      expect(todays().day!.habits.single.log?.status, HabitLogStatus.done);
+      expect(body('/api/v1/habits/spacer/logs/$today'), {'status': 'done'});
+      expect(frame().buttons.map((button) => button.label), [named('faktura')], reason: 'the list moves on');
+
+      phone.alarms.press(named('faktura'));
+      expect(phone.alarms.ticked, ['task:faktura:$today']);
+      await keeper().takeTicks();
+      expect(phone.alarms.ticked, isEmpty);
+      expect(frame().title, isNot(t('now.open', {'n': 1})), reason: 'nothing of today is left');
+      expect(frame().buttons, isEmpty);
+    });
+
     test('lets a habit have a day off', () async {
       await start(has: [habit('spacer', time: _passed)]);
       await keeper().switchNowOn();

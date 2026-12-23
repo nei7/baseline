@@ -23,8 +23,39 @@ String _seen(KnownDays known, String time, {LocalDate date = _today, int dayStar
   return [frame.title, ...frame.lines, for (final (:label, :tick) in frame.buttons) '[$label: $tick]'].join(' | ');
 }
 
+/// The buttons of the list in the first test: a task with an hour, a habit with one, a task without.
+const _firstThree = '[✓ invoice: task:invoice:$_today] | [✓ stretch: habit:stretch:$_today] | [✓ call: task:call:$_today]';
+
 void main() {
   setUpAll(prepare);
+
+  test('what has no hour can be ticked off too: the list has a button for each of its first three, by name', () {
+    // The day of somebody who gave no habit an hour: nothing is ever "on".
+    final plain = KnownDays(today: day(_today, [habit('Spacer'), habit('Trening siłowy', auto: const HabitAutoWorkout())]));
+    expect(
+      _seen(plain, '12:00'),
+      'Do odhaczenia dziś: 2 | • Spacer | • Trening siłowy | [✓ Spacer: habit:Spacer:$_today] | [✓ Trening siłowy: habit:Trening siłowy:$_today]',
+    );
+
+    // Android shows three buttons, a workout is not done by a touch, and a long name is cut on the button only.
+    final full = KnownDays(
+      items: [task('Zadzwonić do ubezpieczyciela', date: _today)],
+      program: program([5]),
+      today: day(_today, [habit('a'), habit('b'), habit('c')]),
+    );
+    expect(
+      _seen(full, '12:00'),
+      'Do odhaczenia dziś: 5 | • Zadzwonić do ubezpieczyciela | • Trening: Dzień A | • a | • b | • c | '
+      '[✓ Zadzwonić do ubez…: task:Zadzwonić do ubezpieczyciela:$_today] | [✓ a: habit:a:$_today] | [✓ b: habit:b:$_today]',
+    );
+
+    // What is on keeps its own buttons: the list has none then.
+    final on = KnownDays(today: day(_today, [habit('stretch', time: '08:00'), habit('vitamin')]));
+    expect(
+      _seen(on, '12:00'),
+      'Teraz: stretch | Do odhaczenia dziś: 2 | • vitamin | [Zrobione: habit:stretch:$_today] | [Pomiń dziś: habit:stretch:$_today:skipped]',
+    );
+  });
 
   test('through a day: what started last is on, what is ticked off by itself is not, and the list stays', () {
     final known = KnownDays(
@@ -37,12 +68,14 @@ void main() {
       ],
       today: day(_today, [habit('stretch', time: '18:30'), habit('vitamin')]),
     );
-    expect(_seen(known, '04:00'), 'Do odhaczenia dziś: 4 | Potem, 09:00: invoice | • invoice | • stretch | • call | • vitamin');
+    // Nothing is on yet: the first three of the list have a button each, also the two without an hour.
+    expect(_seen(known, '04:00'), 'Do odhaczenia dziś: 4 | Potem, 09:00: invoice | • invoice | • stretch | • call | • vitamin | $_firstThree');
     expect(
       _seen(known, '09:00'),
       'Teraz: invoice | Potem, 10:00: meeting | Do odhaczenia dziś: 4 | • stretch | • call | • vitamin | [Zrobione: task:invoice:$_today]',
     );
-    expect(_seen(known, '10:44'), 'Teraz: meeting | Potem, 18:30: stretch | Do odhaczenia dziś: 4 | • invoice | • stretch | • call | • vitamin');
+    // A meeting has no button of its own, so the list keeps its buttons.
+    expect(_seen(known, '10:44'), 'Teraz: meeting | Potem, 18:30: stretch | Do odhaczenia dziś: 4 | • invoice | • stretch | • call | • vitamin | $_firstThree');
     // The meeting is over by itself; the invoice still waits.
     expect(_seen(known, '10:45'), startsWith('Teraz: invoice | Potem, 18:30: stretch'));
     expect(
@@ -109,8 +142,12 @@ void main() {
         habit('weekend', schedule: const HabitScheduleWeekdays(days: [6, 7]), due: false),
       ]),
     );
-    expect(_seen(known, '12:00'), 'Do odhaczenia dziś: 1 | • partly');
-    expect(_seen(known, '12:00', date: '2026-12-19'), 'Do odhaczenia dziś: 5 | • kept | • skipped | • over | • partly | • weekend');
+    expect(_seen(known, '12:00'), 'Do odhaczenia dziś: 1 | • partly | [✓ partly: habit:partly:$_today]');
+    expect(
+      _seen(known, '12:00', date: '2026-12-19'),
+      'Do odhaczenia dziś: 5 | • kept | • skipped | • over | • partly | • weekend | '
+      '[✓ kept: habit:kept:2026-12-19] | [✓ skipped: habit:skipped:2026-12-19] | [✓ over: habit:over:2026-12-19]',
+    );
   });
 
   test('a habit with an amount logged in part is not offered a day off: the button could not take the amount away', () {
@@ -129,7 +166,7 @@ void main() {
     final known = KnownDays(today: day(_today, [habit('run', schedule: const HabitScheduleTimesPerWeek(times: 2), keptThisWeek: 2)]));
     expect(_seen(known, '12:00'), '');
     expect(_seen(known, '12:00', date: '2026-12-20'), '');
-    expect(_seen(known, '12:00', date: '2026-12-21'), 'Do odhaczenia dziś: 1 | • run');
+    expect(_seen(known, '12:00', date: '2026-12-21'), 'Do odhaczenia dziś: 1 | • run | [✓ run: habit:run:2026-12-21]');
   });
 
   test('a planned workout stands at the hour of its reminder, unless a habit stands for it or it is done', () {
@@ -141,14 +178,18 @@ void main() {
       program: program([5]),
       today: day(_today, [habit('gym', auto: const HabitAutoWorkout())]),
     );
-    expect(_seen(withHabit, '12:00'), 'Do odhaczenia dziś: 1 | • gym');
+    expect(
+      _seen(withHabit, '12:00'),
+      'Do odhaczenia dziś: 1 | • gym | [✓ gym: habit:gym:$_today]',
+      reason: 'like its row in the app, it can be ticked by hand',
+    );
   });
 
   test('an hour after midnight belongs to the day that is still going on', () {
     final known = KnownDays(
       items: [task('sleep', date: _today, time: '00:30')],
     );
-    expect(_seen(known, '23:00'), 'Do odhaczenia dziś: 1 | Potem, 00:30: sleep | • sleep');
+    expect(_seen(known, '23:00'), 'Do odhaczenia dziś: 1 | Potem, 00:30: sleep | • sleep | [✓ sleep: task:sleep:$_today]');
     expect(_seen(known, '00:30', date: '2026-12-19'), 'Teraz: sleep | Do odhaczenia dziś: 1 | [Zrobione: task:sleep:$_today]');
     expect(_seen(known, '03:00', date: '2026-12-19'), '');
   });
