@@ -34,7 +34,7 @@ const MOBILE = resolve(import.meta.dirname, '../../mobile')
 
 const content = {
   crisis: shared.CRISIS_RESOURCES_PL,
-  habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
+  habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, topics: shared.HABIT_TOPICS, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
   exercises: { drawings: shared.EXERCISE_DRAWINGS, guides: shared.EXERCISE_GUIDES },
   muscleSides: shared.MUSCLE_SIDES,
   journal: shared.JOURNAL_TEMPLATES,

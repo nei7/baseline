@@ -276,11 +276,23 @@
   },
   "library": {
     "title": "Biblioteka nawyków",
-    "lead": "Nawyki, za którymi stoją badania. Przy każdym piszemy też, czego badania nie pokazują.",
+    "lead": "Nawyki, za którymi stoją badania. Przy każdym piszemy, na czym polega i czego badania nie pokazują.",
     "howTitle": "Jak przyjmuje się nawyk",
     "how1": "Nawyk automatyzuje się przez powtarzanie w tych samych okolicznościach. W badaniu trwało to od kilku tygodni do wielu miesięcy, zależnie od osoby i czynności.",
     "how2": "Jeden opuszczony dzień nie cofał tego procesu. Dlatego liczymy spójność z 30 dni, a nie tylko serię.",
     "how3": "Widok zerwanej serii zniechęca do dalszych prób. Stąd wersja minimum, zaplanowane przerwy i seria, której nie przerywa pojedynczy dzień.",
+    "allTopics": "Wszystkie",
+    "topics": {
+      "movement": "Siła i wydolność",
+      "nutrition": "Żywienie",
+      "sleep": "Sen",
+      "mental": "Zdrowie psychiczne",
+      "cognition": "Pamięć i uczenie się",
+      "skin": "Skóra",
+      "work": "Organizacja"
+    },
+    "whatItIs": "Na czym polega",
+    "research": "Co mówią badania",
     "add": "Dodaj",
     "taken": "Masz już ten nawyk",
     "verified": "Źródła sprawdzone {date}. Biblioteka nie zastępuje porady lekarza ani terapeuty."

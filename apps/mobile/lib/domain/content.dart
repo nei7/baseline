@@ -49,12 +49,14 @@ class HabitTemplate {
     : id = json['id'] as String,
       kind = HabitKind.of(json['kind']),
       area = Area.of(json['area']),
+      topic = json['topic'] as String,
       unit = json['unit'] == null ? null : _pl(json['unit']),
       target = _double(json['target']),
       minimalTarget = _double(json['minimalTarget']),
       schedule = HabitSchedule.fromJson(json['schedule'] as Json),
       auto = json['auto'] == null ? null : HabitAuto.fromJson(json['auto'] as Json),
       name = _pl(json['name']),
+      how = _pl(json['how']),
       why = _pl(json['why']),
       caveat = json['caveat'] == null ? null : _pl(json['caveat']),
       cueExample = json['cueExample'] == null ? null : _pl(json['cueExample']),
@@ -64,12 +66,14 @@ class HabitTemplate {
   final String id;
   final HabitKind kind;
   final Area area;
+  final String topic;
   final String? unit;
   final double? target;
   final double? minimalTarget;
   final HabitSchedule schedule;
   final HabitAuto? auto;
   final String name;
+  final String how;
   final String why;
   final String? caveat;
   final String? cueExample;
@@ -130,6 +134,7 @@ class Content {
   Content.fromJson(Json json)
     : crisis = Crisis.fromJson(json['crisis'] as Json),
       habitsVerifiedOn = (json['habits'] as Json)['verifiedOn'] as String,
+      habitTopics = ((json['habits'] as Json)['topics'] as List).cast<String>(),
       formationSources = _list((json['habits'] as Json)['formationSources'], Source.fromJson),
       habitLibrary = _list((json['habits'] as Json)['library'], HabitTemplate.fromJson),
       exerciseGuides = ((json['exercises'] as Json)['guides'] as Json).map((key, value) => MapEntry(key, ExerciseGuide.fromJson(value as Json))),
@@ -158,6 +163,7 @@ class Content {
 
   final Crisis crisis;
   final LocalDate habitsVerifiedOn;
+  final List<String> habitTopics;
   final List<Source> formationSources;
   final List<HabitTemplate> habitLibrary;
 

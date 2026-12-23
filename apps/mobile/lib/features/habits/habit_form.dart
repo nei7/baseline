@@ -68,7 +68,7 @@ class _HabitFormState extends State<HabitForm> {
     HabitAutoSleep() => _Auto.sleep,
     HabitAutoJournal() => _Auto.journal,
   };
-  late double? _sleepHours = switch (_source?.auto) {
+  late double? _sleepHours = switch (_givenAuto) {
     HabitAutoSleep(:final hours) => hours,
     _ => 7,
   };

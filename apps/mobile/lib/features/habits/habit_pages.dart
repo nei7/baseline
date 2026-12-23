@@ -7,6 +7,7 @@ import '../../api/schema.g.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../domain/content.dart';
 import '../../domain/dates.dart';
 import '../../domain/ids.dart';
 import '../../domain/words.dart';
@@ -69,14 +70,29 @@ class HabitsPage extends ConsumerWidget {
   }
 }
 
-/// Habits to start from, each with what the research found, what it did not, and where to read it.
-class HabitLibraryPage extends ConsumerWidget {
+/// Habits to start from, each with how it works in practice, what the research found, what it did not, and where to read it.
+class HabitLibraryPage extends ConsumerStatefulWidget {
   const HabitLibraryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HabitLibraryPage> createState() => _HabitLibraryPageState();
+}
+
+class _HabitLibraryPageState extends ConsumerState<HabitLibraryPage> {
+  String? _activeTopic;
+
+  String _templateMeta(HabitTemplate template) => [
+    scheduleLabel(template.schedule),
+    if (template.target != null && template.unit != null) '${formatDecimal(template.target)} ${template.unit}',
+    areaName(template.area),
+  ].join(' · ');
+
+  @override
+  Widget build(BuildContext context) {
     final content = ref.watch(contentProvider);
     final taken = {for (final habit in ref.watch(habitsProvider).valueOrNull ?? const <Habit>[]) habit.templateId};
+    final visibleTopics = _activeTopic == null ? content.habitTopics : [_activeTopic!];
+    final labelStyle = context.tiny.copyWith(fontWeight: FontWeight.w500, color: context.colors.muted);
     return PageBody(
       title: t('library.title'),
       description: t('library.lead'),
@@ -91,30 +107,90 @@ class HabitLibraryPage extends ConsumerWidget {
             Sources(content.formationSources),
           ]),
         ),
-        for (final area in areaOrder)
-          if (content.habitLibrary.where((template) => template.area == area).toList() case final templates when templates.isNotEmpty)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Btn(
+              t('library.allTopics'),
+              small: true,
+              look: _activeTopic == null ? Look.soft : Look.outline,
+              tone: _activeTopic == null ? Tone.primary : Tone.neutral,
+              onPressed: () => setState(() => _activeTopic = null),
+            ),
+            for (final topic in content.habitTopics)
+              Btn(
+                t('library.topics.$topic'),
+                small: true,
+                look: _activeTopic == topic ? Look.soft : Look.outline,
+                tone: _activeTopic == topic ? Tone.primary : Tone.neutral,
+                onPressed: () => setState(() => _activeTopic = _activeTopic == topic ? null : topic),
+              ),
+          ],
+        ),
+        for (final topic in visibleTopics)
+          if (content.habitLibrary.where((template) => template.topic == topic).toList() case final templates when templates.isNotEmpty)
             Gaps(12, [
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Dot(context.colors.area(area)),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        areaName(area),
-                        style: context.small.copyWith(fontWeight: FontWeight.w500, color: context.colors.highlighted),
-                      ),
-                    ),
-                  ],
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    t('library.topics.$topic'),
+                    style: context.small.copyWith(fontWeight: FontWeight.w500, color: context.colors.highlighted),
+                  ),
                 ),
               ),
               for (final template in templates)
                 AppCard(
                   child: Gaps(8, [
-                    Heading(template.name, trailing: EvidenceBadge(template.evidence)),
-                    Text(template.why, style: context.small),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Row(
+                                spacing: 8,
+                                children: [
+                                  Dot(context.colors.area(template.area)),
+                                  Expanded(
+                                    child: Semantics(header: true, child: Text(template.name, style: context.strong)),
+                                  ),
+                                ],
+                              ),
+                              Text(_templateMeta(template), style: context.tiny),
+                            ],
+                          ),
+                        ),
+                        EvidenceBadge(template.evidence),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          Text(t('library.whatItIs'), style: labelStyle),
+                          Text(template.how, style: context.small),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          Text(t('library.research'), style: labelStyle),
+                          Text(template.why, style: context.small),
+                        ],
+                      ),
+                    ),
                     if (template.caveat != null) Text(template.caveat!, style: context.smallMuted),
                     Sources(template.sources),
                     Padding(
@@ -174,10 +250,22 @@ class _NewHabitPageState extends ConsumerState<NewHabitPage> {
   @override
   Widget build(BuildContext context) {
     final template = ref.read(contentProvider).habitLibrary.where((template) => template.id == widget.templateId).firstOrNull;
+    final labelStyle = context.tiny.copyWith(fontWeight: FontWeight.w500, color: context.colors.muted);
     return PageBody(
       title: t('habits.newTitle'),
       description: t(template == null ? 'habits.newLead' : 'habits.newFromTemplate'),
       children: [
+        if (template != null)
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(t('library.whatItIs'), style: labelStyle),
+                Text(template.how, style: context.small),
+              ],
+            ),
+          ),
         AppCard(
           child: HabitForm(template: template, submitLabel: t('habits.create'), loading: _saving, onSubmit: _save),
         ),
@@ -291,8 +379,33 @@ class _HabitPageState extends ConsumerState<HabitPage> {
         AppCard(
           child: Gaps(8, [
             Heading(t('habits.why'), trailing: EvidenceBadge(template.evidence)),
-            Text(template.why, style: context.small),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(
+                  t('library.whatItIs'),
+                  style: context.tiny.copyWith(fontWeight: FontWeight.w500, color: context.colors.muted),
+                ),
+                Text(template.how, style: context.small),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(
+                    t('library.research'),
+                    style: context.tiny.copyWith(fontWeight: FontWeight.w500, color: context.colors.muted),
+                  ),
+                  Text(template.why, style: context.small),
+                ],
+              ),
+            ),
             if (template.caveat != null) Text(template.caveat!, style: context.smallMuted),
+            Sources(template.sources),
           ]),
         ),
       AppCard(
