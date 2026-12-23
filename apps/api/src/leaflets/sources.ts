@@ -9,10 +9,10 @@
  * terms of its site ask for consent before anything is copied from it.
  *
  * The sites of Lidl and Dino also show the food on offer with its price, days and photograph, so no
- * model is needed for it. The robots.txt of Lidl keeps programs from the further parts of a list, so
- * only the plain pages are read; that of Dino from its search and from the lists people keep there.
- * The pages of Dino carry a key its own site asks its server with: it is not ours to use. What else
- * the shops have is in products/sites.ts.
+ * model is needed for it. By the owner's decision of 2026-12-23 their robots.txt does not decide what
+ * is read of them, as the data are for their own use: the further parts of the lists of Lidl are read
+ * as well. What keeps programs out does decide. The pages of Dino carry a key its own site asks its
+ * server with: it is not ours to use. What else the shops have is in products/sites.ts.
  */
 import { request } from 'node:https'
 import { Readable } from 'node:stream'
@@ -616,6 +616,24 @@ export const LIDL_FOOD = [
   ...['owoce-i-warzywa/h10071012', 'mieso-i-drob/h10095752', 'sery-nabial-i-jaja/h10095761', 'ryby-i-owoce-morza/h10071050', 'mrozonki-mrozona-zywnosc/h10071049', 'napoje/h10071022', 'piekarnia/h10096086', 'spizarnia/h10096095', 'slodycze-i-przekaski/h10096205', 'dania-gotowe/h10071020', 'kawa-herbata-i-kakao/h10071683'].map((page) => `h/${page}`)
 ]
 
+/**
+ * A page with a list of Lidl, and the further parts of the list, one after another. The first page
+ * says how many products there are in all; without that, or where it has them all, nothing more is
+ * asked for. In December 2026 only the list of all food had parts: 100 products, 12 in each.
+ */
+export async function* lidlParts(get: Get, page: string): AsyncGenerator<string> {
+  let [seen, all] = [0, 0]
+  do {
+    const html = await get(`https://www.lidl.pl/${page}${seen === 0 ? '' : `?offset=${seen}`}`).catch(unlessGone)
+    const found = html.split('data-grid-data="').length - 1
+    const flat = found === 0 ? null : nuxtData(html)
+    const at = flat ? placeWith(flat, 'numFound') : -1
+    all = at < 0 ? 0 : Number(whole(flat!, (flat![at] as { numFound: number }).numFound))
+    seen += found
+    yield html
+  } while (seen < all)
+}
+
 interface LidlPrice {
   price?: number
   oldPrice?: number
@@ -750,12 +768,13 @@ const lidl: Source = {
   async *offers(get) {
     const found = new Set<string>()
     for (const page of LIDL_FOOD) {
-      const html = await get(`https://www.lidl.pl/${page}`).catch(unlessGone)
-      for (const [, data] of html.matchAll(/data-grid-data="([^"]*)"/g)) {
-        const offer = lidlOffer(JSON.parse(plain(data!)) as LidlProduct)
-        if (!offer || found.has(offer.key)) continue
-        found.add(offer.key)
-        yield offer
+      for await (const html of lidlParts(get, page)) {
+        for (const [, data] of html.matchAll(/data-grid-data="([^"]*)"/g)) {
+          const offer = lidlOffer(JSON.parse(plain(data!)) as LidlProduct)
+          if (!offer || found.has(offer.key)) continue
+          found.add(offer.key)
+          yield offer
+        }
       }
     }
     if (found.size === 0) throw new Error('no offers found on the site')

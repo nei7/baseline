@@ -22,7 +22,7 @@ import { listShopProducts } from '../src/products/service'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, BIEDRONKA_NO_PHOTO, DINO, DINO_MAP, GLOVO, type GlovoTile, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoMap, dinoPageOf, dinoPhoto, dinoProductPage, glovoFront, glovoPage, glovoPageOf, glovoPhoto, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, BIEDRONKA_NO_PHOTO, DINO, DINO_MAP, GLOVO, type GlovoTile, LIDL_FOOD, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoMap, dinoPageOf, dinoPhoto, dinoProductPage, glovoFront, glovoPage, glovoPageOf, glovoPhoto, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPart, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { openFoodFacts } from './setup/open-food-facts'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
@@ -411,6 +411,19 @@ describe('a look at the shops', () => {
       expect(shopProducts().byKey.get('dino-24')).not.toHaveProperty('forChildren')
       expect(shopProducts().byKey.get('dino-26')).toMatchObject({ forChildren: true, category: null })
     })
+  })
+
+  it('reads the further parts of a list of Lidl', async () => {
+    const [butter, honey] = [lidlProduct('11000001', 'Masło ekstra'), lidlProduct('11000009', 'Miód wielokwiatowy', { category: 'Spiżarnia/Miód' })]
+    const link = (id: string) => lidlLinks(`x/p${id}`)
+    const site = await shops({
+      [LIDL_FOOD]: lidlPart(2, butter) + link('11000001'),
+      [`${LIDL_FOOD}?offset=1`]: lidlPart(2, honey) + link('11000009'),
+      [lidlPageOf('11000009')]: lidlProductPage(honey)
+    })
+    await refreshShopProducts(TODAY)
+    expect(shopProducts().byKey.get('lidl-11000009')).toMatchObject({ name: 'Miód wielokwiatowy' })
+    expect(site.asked.filter((url) => url.includes('?offset'))).toEqual([`${LIDL_FOOD}?offset=1`])
   })
 
   it('keeps what a product cost before, and since when it costs what it does', async () => {

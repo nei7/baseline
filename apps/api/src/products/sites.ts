@@ -18,7 +18,7 @@
  * owner's decision of 2026-12-23: the data are for their own use. What keeps programs out does.
  */
 import { type Aisle, type FoodCategory, type LocalDate, aisleOf, localDateAt, normaliseText, soldLoose } from '@baseline/shared'
-import { type DinoProduct, LIDL_FOOD, type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isDinoForChildren, isLidlFood, lidlCategory, lidlName, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
+import { type DinoProduct, LIDL_FOOD, type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isDinoForChildren, isLidlFood, lidlCategory, lidlName, lidlParts, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
 import { productOf } from '../nutrition/product-catalog'
 import { showsOnly, showsRather } from './captions'
 import type { ProductFacts, ShopSite, ShopValues } from './file'
@@ -487,15 +487,17 @@ const lidl: Site = {
     // What the shops sell has a number of 8 digits; what is only sent home, of 9.
     for (const [, url, id] of map.matchAll(/<loc>(https:\/\/www\.lidl\.pl\/p\/[^<]+\/p(\d{8}))<\/loc>/g)) add(url!, id!)
     // The map does not name all of it: the pages of its food and of its brands link to more.
+    const lists = new Map<string, string>()
+    for (const page of new Set([...LIDL_FOOD, ...LIDL_BRANDS.map(([path]) => path)])) {
+      for await (const html of lidlParts((url) => pageOf('Lidl', url), page)) lists.set(page, (lists.get(page) ?? '') + html)
+    }
+    for (const html of lists.values()) for (const [, slug, id] of html.matchAll(/\/p\/([a-z0-9-]+)\/p(\d{8})(?!\d)/g)) add(`${LIDL}p/${slug}/p${id}`, id!)
     // A page may show one product twice, and two pages the same card.
     const cards = new Map<string, Listed>()
     const shown = new Set<string>()
-    for (const page of new Set([...LIDL_FOOD, ...LIDL_BRANDS.map(([path]) => path)])) {
-      const url = `${LIDL}${page}`
-      const html = await pageOf('Lidl', url).catch(unlessGone)
-      for (const [, slug, id] of html.matchAll(/\/p\/([a-z0-9-]+)\/p(\d{8})(?!\d)/g)) add(`${LIDL}p/${slug}/p${id}`, id!)
-      const brand = LIDL_BRANDS.find(([path]) => path === page)
-      for (const card of brand ? lidlCards(html, url, brand) : []) {
+    for (const brand of LIDL_BRANDS) {
+      const url = `${LIDL}${brand[0]}`
+      for (const card of lidlCards(lists.get(brand[0]) ?? '', url, brand)) {
         const same = [normaliseText(`${card.brand ?? ''} ${card.name}`), card.amount, card.unit].join(' ')
         if (cards.has(card.id) || shown.has(same)) continue
         cards.set(card.id, { id: card.id, url, facts: null, whole: card })

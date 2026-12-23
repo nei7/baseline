@@ -118,6 +118,9 @@ export const lidlProduct = (id: string, title: string, { brand = '', category = 
 }
 export const lidlPage = (...products: object[]) => products.map((product) => `<div data-grid-data="${quoted(JSON.stringify(product))}"></div>`).join('')
 
+/** One part of a longer list, which says how many products there are in all, as Nuxt writes a number that may change. */
+export const lidlPart = (all: number, ...products: object[]) => `${lidlPage(...products)}<script type="application/json" id="__NUXT_DATA__">${JSON.stringify([{ numFound: 1, products: 3 }, ['Ref', 2], all, []])}</script>`
+
 /** The map of its site: what the shops sell, and one thing that is only sent home. */
 export const LIDL_MAP = 'https://www.lidl.pl/p/export/PL/pl/product_sitemap.xml.gz'
 export const lidlMap = (...ids: string[]) => gzipSync(`<urlset>${[...ids.map((id) => `x/p${id}`), 'wiertarka/p100014881', 'mila-s-world-karma/p11000099'].map((path) => `<url>\n<loc>https://www.lidl.pl/p/${path}</loc>\n</url>`).join('')}</urlset>`)

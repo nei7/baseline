@@ -22,7 +22,7 @@ import { useShopProductsIn, writePicture, writeShopProducts } from '../src/produ
 import { foods, offers } from '../src/db/schema'
 import { type Person, as, createPerson, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
-import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, dinoList, dinoPage, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlPage, lidlPhoto, lidlProduct } from './setup/leaflets'
+import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, dinoList, dinoPage, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlPage, lidlPart, lidlPhoto, lidlProduct } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
 
@@ -227,10 +227,25 @@ describe('the sites of the chains', () => {
       { name: 'Coca-Cola', product: 'coca-cola', category: 'beverages', amount: 6000, unit: 'ml', priceGr: 2396, regularPriceGr: null, condition: null, ...days }
     ])
     expect(found[0]).toMatchObject({ key: '1:2026-12-23', url: 'https://www.lidl.pl/p/x/p1', photo: lidlPhoto('1') })
-    // What its robots.txt keeps programs from.
+    // Nothing says that there is more in any of the lists.
     for (const url of site.asked) expect(url).not.toMatch(/[?]/)
     replaceLeafletSites(leafletSites({ [LIDL_FOOD]: '<html>Nowa strona</html>' }))
     await expect(offersOn(siteOffersOf('Lidl', TODAY))).rejects.toThrow('no offers')
+  })
+
+  it('Lidl: a longer list part by part, until all of it is read or a part is empty', async () => {
+    const [butter, tea, honey] = ['Masło', 'Herbata', 'Miód'].map((title, at) => lidlProduct(String(at + 1), title))
+    const second = `${LIDL_FOOD}?offset=2`
+    const lists = async (parts: Record<string, string>) => {
+      const site = leafletSites(parts)
+      replaceLeafletSites(site)
+      const found = await offersOn(siteOffersOf('Lidl', TODAY))
+      return [found.map(({ draft }) => draft.name), site.asked.filter((url) => url.startsWith(LIDL_FOOD))]
+    }
+    expect(await lists({ [LIDL_FOOD]: lidlPart(3, butter!, tea!), [second]: lidlPart(3, honey!) })).toEqual([['Masło', 'Herbata', 'Miód'], [LIDL_FOOD, second]])
+    // One went off the list in the meantime.
+    expect(await lists({ [LIDL_FOOD]: lidlPart(3, butter!, tea!), [second]: '<html>' })).toEqual([['Masło', 'Herbata'], [LIDL_FOOD, second]])
+    expect(await lists({ [LIDL_FOOD]: lidlPart(2, butter!, tea!) })).toEqual([['Masło', 'Herbata'], [LIDL_FOOD]])
   })
 
   describe('Dino: a product', () => {
