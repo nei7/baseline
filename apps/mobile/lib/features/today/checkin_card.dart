@@ -13,8 +13,11 @@ const moodFaces = [LucideIcons.frown, LucideIcons.annoyed, LucideIcons.meh, Luci
 /// The daily check-in. One tap on a face saves the mood and that is enough; the rest is optional
 /// and opens underneath.
 class CheckinCard extends StatefulWidget {
-  const CheckinCard({super.key, required this.checkin, required this.measuredSleep, required this.onSave});
+  const CheckinCard({super.key, required this.checkin, required this.measuredSleep, required this.onSave, this.open = false});
   final Checkin? checkin;
+
+  /// Asked for from a notification: the details stand open once there is a check-in to add them to.
+  final bool open;
 
   /// Hours of sleep measured by a strap last night, offered until the person writes their own.
   final double? measuredSleep;
@@ -26,6 +29,7 @@ class CheckinCard extends StatefulWidget {
 
 class _CheckinCardState extends State<CheckinCard> {
   bool _editing = false;
+  bool _openedOnce = false;
   int? _energy;
   int? _stress;
   double? _sleepHours;
@@ -45,6 +49,20 @@ class _CheckinCardState extends State<CheckinCard> {
     _fill();
     _editing = true;
   });
+
+  /// What [CheckinCard.open] asks for, once: closed by the person, the details stay closed.
+  void _openIfAsked() {
+    if (!widget.open || _openedOnce || widget.checkin == null) return;
+    _openedOnce = true;
+    _fill();
+    _editing = true;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _openIfAsked();
+  }
 
   /// A face is the mood and nothing more: what stands in the form below waits for its own button.
   void _pick(int mood) {
@@ -85,6 +103,8 @@ class _CheckinCardState extends State<CheckinCard> {
   @override
   void didUpdateWidget(CheckinCard old) {
     super.didUpdateWidget(old);
+    if (!old.open) _openedOnce = false;
+    _openIfAsked();
     // The night may come while the details are already open.
     if (_editing && widget.measuredSleep != old.measuredSleep && widget.checkin?.sleepHours == null) _sleepHours ??= widget.measuredSleep;
   }

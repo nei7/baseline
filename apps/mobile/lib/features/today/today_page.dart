@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,15 +28,41 @@ import 'sync_notice.dart';
 import 'today_store.dart';
 
 class TodayPage extends ConsumerStatefulWidget {
-  const TodayPage({super.key});
+  const TodayPage({super.key, this.habit, this.checkin = false});
+
+  /// The habit a notification was about: the page opens at its row.
+  final String? habit;
+
+  /// A notification asked about the day: the check-in opens with its details.
+  final bool checkin;
 
   @override
   ConsumerState<TodayPage> createState() => _TodayPageState();
 }
 
 class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
+  final _habitRow = GlobalKey();
+  bool _atHabit = false;
+
   @override
   Future<void> load() => (ref.read(todayProvider).load(), ref.read(nightsProvider).load(), ref.read(signalsProvider).load()).wait;
+
+  @override
+  void didUpdateWidget(TodayPage old) {
+    super.didUpdateWidget(old);
+    if (widget.habit != old.habit) _atHabit = false;
+  }
+
+  /// Once, when the row is there: the day may come after the page.
+  void _goToHabit() {
+    if (_atHabit || widget.habit == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _habitRow.currentContext;
+      if (row == null || _atHabit) return;
+      _atHabit = true;
+      unawaited(Scrollable.ensureVisible(row, alignment: 0.2, duration: const Duration(milliseconds: 250)));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +70,7 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
     final session = ref.watch(sessionProvider);
     final day = store.day;
     final night = day == null ? null : ref.watch(nightsProvider).nightOf(day.date);
+    if (day != null) _goToHabit();
     final hard = day?.mode == DayMode.hard;
     final hour = DateTime.now().hour;
     final greeting = hour < 5
@@ -84,8 +113,13 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
         if (hard) Notice(t('today.hardTitle'), body: t('today.hardBody'), icon: LucideIcons.feather, tone: Tone.primary),
         const SyncNotice(),
         if (day != null) ...[
-          CheckinCard(checkin: day.checkin, measuredSleep: night == null ? null : sleepHoursOf(night.asleepMin), onSave: store.saveCheckin),
-          _HabitsCard(day, hard: hard),
+          CheckinCard(
+            checkin: day.checkin,
+            measuredSleep: night == null ? null : sleepHoursOf(night.asleepMin),
+            onSave: store.saveCheckin,
+            open: widget.checkin,
+          ),
+          _HabitsCard(day, hard: hard, shown: widget.habit, shownKey: _habitRow),
           NightTodayCard(day.date),
           StepsTodayCard(day.date),
           PlanTodayCard(hard: hard),
@@ -100,9 +134,13 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
 }
 
 class _HabitsCard extends ConsumerWidget {
-  const _HabitsCard(this.day, {required this.hard});
+  const _HabitsCard(this.day, {required this.hard, required this.shown, required this.shownKey});
   final Today day;
   final bool hard;
+
+  /// The habit the page was opened for, and the key its row gets so that it can be scrolled to.
+  final String? shown;
+  final Key shownKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -113,7 +151,7 @@ class _HabitsCard extends ConsumerWidget {
       for (final item in items)
         HabitRow(
           item,
-          key: ValueKey(item.habit.id),
+          key: item.habit.id == shown ? shownKey : ValueKey(item.habit.id),
           hard: hard,
           onLog: (input) => store.logHabit(item.habit.id, input),
           onClear: () => store.clearHabitLog(item.habit.id),

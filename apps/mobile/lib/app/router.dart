@@ -44,7 +44,8 @@ void openPath(String path) {
   final router = _router;
   // Already there: the person tapped the notification to come back to what they were doing.
   if (router == null || router.state.uri == Uri.parse(path)) return;
-  if (isTab(path)) {
+  // A tab may be asked for with something to show in it: `/?habit=…`.
+  if (isTab(Uri.parse(path).path)) {
     router.go(path);
   } else if (router.state.uri.path == Uri.parse(path).path) {
     // Another step of the same dish: turn the page instead of opening the dish once more.
@@ -69,7 +70,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/',
-            pageBuilder: (_, _) => const NoTransitionPage(child: ScreenGround(child: TodayPage())),
+            pageBuilder: (_, state) => NoTransitionPage(
+              child: ScreenGround(
+                child: TodayPage(habit: state.uri.queryParameters['habit'], checkin: state.uri.queryParameters.containsKey('checkin')),
+              ),
+            ),
           ),
           GoRoute(path: '/habits', builder: (_, _) => const HabitsPage()),
           GoRoute(path: '/habits/library', builder: (_, _) => const HabitLibraryPage()),
