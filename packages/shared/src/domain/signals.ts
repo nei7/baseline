@@ -115,8 +115,9 @@ export function heartSummary(beats: Measured): { average: number, highest: numbe
 /**
  * A quicker pulse with less variability while somebody sits still is the body being stirred up: by
  * nerves as well as by joy, coffee, heat, a meal or an illness. No device can tell which. So it is
- * compared only with what is usual for the same person on the same device, it is called what it is, and
- * it gets no score. What it is worth is told by the sources in content/signal-sources.ts.
+ * compared only with what is usual for the same person on the same device, and it is called what it is.
+ * Since 2026-12-23, by the owner's decision, it also has a level from 0 to 3 (scores.ts): how far from
+ * the usual the body was, never why. What it is worth is told by the sources in content/signal-sources.ts.
  */
 
 /** After moving, the pulse needs a while to settle: this many pieces before one have to be still too. */
@@ -151,6 +152,8 @@ export function calmPieces(day: { lines: readonly (string | null)[], stillBeats:
 export interface UsualCalm {
   beats: UsualRange
   hrv: UsualRange
+  /** The middle of each: half of the calm pieces lay below it. What a level of stress is counted from (scores.ts). */
+  mid: { beats: number, hrv: number }
 }
 
 /**
@@ -161,11 +164,12 @@ export function usualCalm(past: readonly { date: LocalDate, pieces: readonly (Ca
   const from = addDays(date, -USUAL_WINDOW_DAYS)
   const days = past.filter((day) => day.date >= from && day.date < date).map((day) => day.pieces.filter((piece): piece is CalmPiece => piece?.line === line)).filter((pieces) => pieces.length > 0)
   if (days.length < USUAL_MIN_NIGHTS) return { usual: null, days: days.length }
-  const range = (value: (piece: CalmPiece) => number): UsualRange => {
+  const range = (value: (piece: CalmPiece) => number): UsualRange & { mid: number } => {
     const sorted = days.flat().map(value).sort((a, b) => a - b)
-    return { low: quantile(sorted, 0.1), high: quantile(sorted, 0.9) }
+    return { low: quantile(sorted, 0.1), high: quantile(sorted, 0.9), mid: quantile(sorted, 0.5) }
   }
-  return { usual: { beats: range((piece) => piece.beats), hrv: range((piece) => piece.hrv) }, days: days.length }
+  const [{ mid: beatsMid, ...beats }, { mid: hrvMid, ...hrv }] = [range((piece) => piece.beats), range((piece) => piece.hrv)]
+  return { usual: { beats, hrv, mid: { beats: beatsMid, hrv: hrvMid } }, days: days.length }
 }
 
 /** Where the pulse was above and its variability below the usual for long enough: from a piece, up to another (not included). */

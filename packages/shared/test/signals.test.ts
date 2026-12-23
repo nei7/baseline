@@ -82,7 +82,7 @@ describe('being stirred up', () => {
   const TODAY = '2026-12-18'
   const lines = (line = 'strap') => Array.from({ length: PIECES }, () => line)
   const calm = (beats: number, hrv: number, line = 'strap'): CalmPiece => ({ line, beats, hrv })
-  const usual = { beats: { low: 58, high: 70 }, hrv: { low: 35, high: 80 } }
+  const usual = { beats: { low: 58, high: 70 }, hrv: { low: 35, high: 80 }, mid: { beats: 64, hrv: 55 } }
   const stretchesOf = (day: (CalmPiece | null)[]) => arousedStretches(day, (line) => (line === 'strap' ? usual : null))
 
   it('is looked for only after a while of sitting still, awake and not after a workout', () => {
@@ -110,7 +110,7 @@ describe('being stirred up', () => {
     const past = (count: number, line = 'strap') => Array.from({ length: count }, (_, index) => ({ date: addDays(TODAY, -1 - index), pieces: [calm(60, 50, line), calm(64, 40, line), null] }))
     const about = { date: TODAY, line: 'strap' }
     expect(usualCalm(past(USUAL_MIN_NIGHTS - 1), about)).toEqual({ usual: null, days: USUAL_MIN_NIGHTS - 1 })
-    expect(usualCalm(past(USUAL_MIN_NIGHTS), about).usual).toEqual({ beats: { low: 60, high: 64 }, hrv: { low: 40, high: 50 } })
+    expect(usualCalm(past(USUAL_MIN_NIGHTS), about).usual).toEqual({ beats: { low: 60, high: 64 }, hrv: { low: 40, high: 50 }, mid: { beats: 62, hrv: 45 } })
     expect(usualCalm(past(20, 'watch'), about)).toEqual({ usual: null, days: 0 })
     // Neither the day itself nor what is older than the window.
     expect(usualCalm([...past(60), { date: TODAY, pieces: [calm(200, 1)] }], about)).toMatchObject({ days: 28, usual: { beats: { high: 64 } } })

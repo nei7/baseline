@@ -56,10 +56,14 @@ const achievement = (key: AchievementKey, dates: readonly LocalDate[]): Achievem
   tiers: ACHIEVEMENT_RULES[key].tiers.map((count) => ({ count, reachedOn: dates[count - 1] ?? null }))
 })
 
+/** What is in the ledger without being a day of doing something. */
+const NOT_SHOWING_UP: ReadonlySet<string> = new Set<ActivityType>(['profile_completed', 'challenge_done', 'aim_day', 'aim_week'])
+
 /** Every achievement with how far it is. `entries` in any order. */
 export function achievementsOf(entries: readonly LedgerEntry[]): Achievement[] {
-  // Filling in the profile and reaching a challenge are not days of doing something.
-  const facts = entries.filter((entry) => entry.type !== 'profile_completed' && entry.type !== 'challenge_done').sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  // Filling in the profile and reaching a challenge are not days of doing something. Nor is an aim that
+  // was met: a night a strap measured may meet one on a day the person never opened the app.
+  const facts = entries.filter((entry) => !NOT_SHOWING_UP.has(entry.type)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   const of = (type: ActivityType) => facts.filter((fact) => fact.type === type).map((fact) => fact.date)
   const active = [...new Set(facts.map((fact) => fact.date))]
   const comebacks = active.filter((date, index) => index > 0 && diffDays(active[index - 1]!, date) >= COMEBACK_GAP_DAYS)

@@ -9,6 +9,9 @@ import {
   RECENT_MIN_DAYS,
   RESTING_MIN_NIGHTS,
   RESTING_WINDOW_DAYS,
+  STRAIN_BANDS,
+  STRAIN_FROM,
+  STRAIN_MOST,
   USUAL_MIN_NIGHTS,
   USUAL_WINDOW_DAYS,
   WHOLE_DAY_MIN,
@@ -20,6 +23,8 @@ import {
   recentLoad,
   reserveShare,
   restingPulse,
+  strainBand,
+  strainOf,
   usualLoad,
   workoutEffort,
   zoneOf
@@ -233,5 +238,31 @@ describe('the last days next to the weeks before them', () => {
     expect(recentLoad(all, ABOUT)).toEqual({ recent: { load: 40, days: RECENT_DAYS }, before: { load: 60, days: BEFORE_DAYS } })
     // A day later, each lets one day go and takes the next.
     expect(recentLoad(all, { ...ABOUT, date: addDays(TODAY, 1) })).toEqual({ recent: { load: tenth(40 + 860 / 7), days: RECENT_DAYS }, before: { load: tenth(60 - 20 / 21), days: BEFORE_DAYS } })
+  })
+})
+
+describe('the load on its scale', () => {
+  it('reads 12 for an hour at seven tenths of the reserve', () => {
+    expect(strainOf(loadOf(60, 0.7, 'male'))).toBe(12)
+  })
+
+  it('begins at nothing, rises ever more slowly and never passes the top', () => {
+    const scale = [0, 50, 100, 200, 400, 800, 100_000].map((load) => strainOf(load))
+    expect(scale[0]).toBe(0)
+    expect(scale.at(-1)).toBe(STRAIN_MOST)
+    for (let index = 1; index < scale.length; index++) expect(scale[index]!).toBeGreaterThanOrEqual(scale[index - 1]!)
+    // Twice the load is never twice the number.
+    expect(strainOf(400)).toBeLessThan(2 * strainOf(200))
+    expect(strainOf(200) - strainOf(100)).toBeLessThan(strainOf(100) - strainOf(0))
+    expect(strainOf(-5)).toBe(0)
+  })
+
+  it('has no place for a load that could not be worked out', () => {
+    expect(strainOf(null)).toBeNull()
+  })
+
+  it('has a word for every part of it', () => {
+    expect([0, 9.9, 10, 13.9, 14, 17.9, 18, 21].map(strainBand)).toEqual(['light', 'light', 'moderate', 'moderate', 'high', 'high', 'veryHigh', 'veryHigh'])
+    expect(STRAIN_BANDS.map((band) => strainBand(STRAIN_FROM[band]))).toEqual([...STRAIN_BANDS])
   })
 })

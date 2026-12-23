@@ -1,10 +1,12 @@
 /** Steps and the pulse as devices send them, and as they are read back: one number for each piece of a day. */
 import { z } from 'zod'
-import { BEFORE_DAYS, BEFORE_MIN_DAYS, HIGHEST_FROM, LOAD_MISSING, RECENT_DAYS, RECENT_MIN_DAYS, WHOLE_DAY_MIN } from '../domain/load'
+import { BEFORE_DAYS, BEFORE_MIN_DAYS, HIGHEST_FROM, LOAD_MISSING, RECENT_DAYS, RECENT_MIN_DAYS, STRAIN_MOST, WHOLE_DAY_MIN } from '../domain/load'
+import { STRESS_MOST } from '../domain/scores'
 import { CALM_HRV_RANGE, HOURS, MOST_STEPS_AN_HOUR, PIECES, PIECE_MIN, PULSE_RANGE, WORKOUT_PIECE_SEC } from '../domain/signals'
 import { SexSchema } from './account'
 import { InstantSchema, LocalDateSchema, orNull } from './common'
 import { TrackerIdSchema, TrackerInputSchema } from './nights'
+import { StrainBandSchema, StressDaySchema } from './scores'
 
 /** The most days in one request. A phone sees no more than 30 back. */
 export const MAX_SIGNAL_DAYS = 31
@@ -77,7 +79,11 @@ export const HeartDaySchema = z
     usualDays: z.number().int().describe('From how many days of the last four weeks that is known'),
     aroused: z
       .array(z.object({ fromMin: z.number().int(), toMin: z.number().int() }).meta({ id: 'ArousedStretch' }))
-      .describe('When the pulse was above and its variability below the usual although the body was still, in minutes since midnight')
+      .describe('When the pulse was above and its variability below the usual although the body was still, in minutes since midnight'),
+    levels: pieces(z.number().min(0).max(STRESS_MOST).nullable()).describe(
+      `How stirred up the body was in each piece spent awake and still, from 0 to ${STRESS_MOST}: 1 is usual for the person, from 2 on both the pulse and its variability are outside their usual range. null: moving, asleep, not measured, or nothing is usual yet`
+    ),
+    stress: orNull(StressDaySchema).describe('The day from those levels. null: too few pieces have one')
   })
   .meta({ id: 'HeartDay' })
 export type HeartDay = z.infer<typeof HeartDaySchema>
@@ -97,6 +103,8 @@ export const LoadDaySchema = z
   .object({
     date: LocalDateSchema,
     load: z.number().nullable().describe('It grows with time and with how near the pulse was to the highest one, has no unit and no upper end. null: what it is worked out from was not known on that day'),
+    strain: z.number().min(0).max(STRAIN_MOST).nullable().describe(`The same load on a scale from 0 to ${STRAIN_MOST} that rises ever more slowly: what the screen shows. null when the load is`),
+    strainBand: orNull(StrainBandSchema).describe('The word for it. null when the load is'),
     zoneMin: orNull(ZoneMinutesSchema).describe('null when the load is'),
     measuredMin: z.number().describe('Minutes with a pulse outside the night'),
     whole: z.boolean().describe(`Whether that is at least ${WHOLE_DAY_MIN / 60} hours. A day measured for less has its number as it is, never scaled up, and is no part of what is usual`)
@@ -157,6 +165,8 @@ export const WorkoutHeartSchema = z
     highest: z.number().int().nullable(),
     trackers: z.array(TrackerIdSchema).describe('Whose values these are, the main one first'),
     load: z.number().nullable().describe('The load of the workout, from these values. null: there are none, or what it is worked out from is not known'),
+    strain: z.number().min(0).max(STRAIN_MOST).nullable().describe(`The same load on the scale from 0 to ${STRAIN_MOST}. null when the load is`),
+    strainBand: orNull(StrainBandSchema).describe('null when the load is'),
     zoneMin: orNull(ZoneMinutesSchema).describe('null when the load is')
   })
   .meta({ id: 'WorkoutHeart' })

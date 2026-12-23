@@ -2,6 +2,10 @@
  * Experience points. XP rewards showing up, not results: finishing a workout earns the same
  * whether it was a record day or a bad one. Each module adds its events to ACTIVITY_RULES as it
  * is built; the ledger (activity_events) and the level curve stay the same.
+ *
+ * The one exception, by the owner's decision of 2026-12-23: an aim the person set for themselves
+ * (aims.ts) earns points when it is met. It is still about what they do, never about a body weight
+ * or a score of the body, and an aim that is not met costs nothing.
  */
 
 export const AREAS = ['strength', 'nutrition', 'mind', 'organisation'] as const
@@ -37,7 +41,14 @@ export const ACTIVITY_RULES = {
   /** A task ticked off, big or small. The cap keeps splitting a chore into ten from being a way to farm points. */
   task_done: { area: 'organisation', xp: 5, dailyCap: 6 },
   /** A challenge of the week reached. A week without one costs nothing. */
-  challenge_done: { area: null, xp: 25, dailyCap: null }
+  challenge_done: { area: null, xp: 25, dailyCap: null },
+  /**
+   * An aim of the day met, and one of the week: more than a habit and more than a challenge, since
+   * the person asked for meeting their own aims to count for more. No cap: there are seven aims at
+   * the most, and each is settled once for a day or a week.
+   */
+  aim_day: { area: null, xp: 15, dailyCap: null },
+  aim_week: { area: null, xp: 40, dailyCap: null }
 } as const satisfies Record<string, ActivityRule>
 
 export type ActivityType = keyof typeof ACTIVITY_RULES

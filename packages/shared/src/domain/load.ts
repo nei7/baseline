@@ -1,9 +1,10 @@
 /**
  * The load of a day and of a workout, from the pulse alone: one number that grows with time and with
  * how near the pulse came to the highest one, and the minutes in each zone of effort. It counts
- * whatever raised the pulse and cannot tell what did. It has no unit, no upper end and no target, and
- * it is no score: it is shown only next to what is usual for the same person. Only the server works
- * it out, when it is read, so nothing of it is kept.
+ * whatever raised the pulse and cannot tell what did. By itself it has no unit and no upper end, so
+ * since 2026-12-23 the screen shows it on a scale from 0 to 21 (strainOf below), next to what is usual
+ * for the same person. It has no target and earns no points. Only the server works it out, when it is
+ * read, so nothing of it is kept.
  *
  * Where the numbers are from:
  *  - What a minute weighs, x·e^(b·x), where x is the share of the heart-rate reserve and b is 1.92 for
@@ -136,6 +137,33 @@ function effortIn(stretches: readonly Stretch[], basis: LoadBasis): Effort {
   }
   return { load: tenth(load), zoneMin: { light: tenth(sec.light / 60), moderate: tenth(sec.moderate / 60), vigorous: tenth(sec.vigorous / 60), nearMax: tenth(sec.nearMax / 60) } }
 }
+
+// ---- the scale --------------------------------------------------------------------------------
+
+/**
+ * The load on a scale that has an end, since a bare number told the owner nothing. It rises fast at
+ * first and ever more slowly after, so that the top is never quite reached: 21 × (1 − e^(−load / k)).
+ *
+ * All of it is a choice of this app and no finding: the ends of the scale are those people know from
+ * the Strain of WHOOP, whose own formula is not published, so the numbers are not WHOOP's and the
+ * screen says so. k is set so that an hour at 70% of the reserve of a man (a load of 161) reads 12.
+ */
+export const STRAIN_MOST = 21
+export const STRAIN_SCALE = 190
+
+/** To one decimal place. A load that could not be worked out has no place on the scale either. */
+export function strainOf(load: number): number
+export function strainOf(load: number | null): number | null
+export function strainOf(load: number | null): number | null {
+  return load === null ? null : tenth(STRAIN_MOST * (1 - Math.exp(-Math.max(0, load) / STRAIN_SCALE)))
+}
+
+/** The words that stand next to the number, and where on the scale each begins. A choice of ours too. */
+export const STRAIN_BANDS = ['light', 'moderate', 'high', 'veryHigh'] as const
+export type StrainBand = (typeof STRAIN_BANDS)[number]
+export const STRAIN_FROM: Record<StrainBand, number> = { light: 0, moderate: 10, high: 14, veryHigh: 18 }
+
+export const strainBand = (strain: number): StrainBand => STRAIN_BANDS.findLast((band) => strain >= STRAIN_FROM[band]) ?? 'light'
 
 const measured = (beats: Measured, sec: number): Stretch[] => beats.flatMap((value) => (value === null ? [] : [{ beats: value, sec }]))
 

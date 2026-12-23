@@ -17,6 +17,14 @@ describe('achievementsOf', () => {
     expect(get(entries, 'active_days').value).toBe(3)
   })
 
+  it('does not take an aim that was met for a day of showing up', () => {
+    // A night a strap measured may meet an aim on a day the person never opened the app.
+    const entries = [...days('checkin_done', '2026-10-01', 2), ...days('aim_day', '2026-10-03', 10), ...days('aim_week', '2026-10-20', 1), ...days('checkin_done', '2026-10-05', 1)]
+    expect(get(entries, 'active_days').value).toBe(3)
+    expect(get(entries, 'comeback').value).toBe(0)
+    expect(get([...entries, ...days('checkin_done', '2026-10-25', 1)], 'comeback').value).toBe(1)
+  })
+
   it('welcomes back after a week away, not after a few days', () => {
     expect(get([...days('checkin_done', '2026-10-01', 2), ...days('checkin_done', '2026-10-09', 1)], 'comeback').value).toBe(0)
     const back = get([...days('checkin_done', '2026-10-01', 2), ...days('checkin_done', '2026-10-10', 1), ...days('checkin_done', '2026-11-01', 1)], 'comeback')
