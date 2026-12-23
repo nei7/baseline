@@ -9,6 +9,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
+import { replaceWakaTime } from '../src/coding/wakatime'
 import { db } from '../src/db/client'
 import { codingDays, connectionActions, leafletSettings, leaflets, offerPictures, remindersSent } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
@@ -18,6 +19,7 @@ import { replaceShopCatalog } from '../src/shops/catalog'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
 import { PRODUCTS } from './setup/products'
 import { SHOPS } from './setup/shops'
+import { wakaTime } from './setup/wakatime'
 
 describe('profiles and progress', () => {
   it('belong to the person who is logged in', async () => {
@@ -495,6 +497,36 @@ describe('scores and aims', () => {
 
     for (const path of [`/api/v1/aims?date=${DAY}`, `/api/v1/scores?from=${DAY}&to=${DAY}`]) expect((await as(null).get(path)).status).toBe(401)
     expect((await as(null).put('/api/v1/aims/steps', { date: DAY, active: true, amount: 8000 })).status).toBe(401)
+  })
+})
+
+describe('the link with WakaTime and the days of coding', () => {
+  it('are those of one person, and nobody else reads or removes them', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const none = { linked: false, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null }
+    // The one account has coded on whatever day it is.
+    replaceWakaTime(wakaTime({ waka_tok_of_a: { days: (today) => ({ [today]: { spans: [[60, 600, 'only of A']] } }) } }))
+    try {
+      expect(await (await as(a).put('/api/v1/coding/link', { token: 'waka_tok_of_a' })).json()).toMatchObject({ linked: true, problem: null, days: 1 })
+      expect(await (await as(b).get('/api/v1/coding/link')).json()).toMatchObject(none)
+
+      // A reading B asks for and a removal with the days are about B, who has neither.
+      expect(await (await as(b).post('/api/v1/coding/refresh')).json()).toMatchObject(none)
+      expect(await (await as(b).delete('/api/v1/coding/link?days=true')).json()).toMatchObject(none)
+      expect(await (await as(a).get('/api/v1/coding/link')).json()).toMatchObject({ linked: true, problem: null, days: 1 })
+      expect(await (await as(a).post('/api/v1/coding/refresh')).json()).toMatchObject({ linked: true, problem: null, days: 1 })
+
+      // The copy of an account has the days of that account only.
+      expect(await (await as(a).get('/api/v1/me/export')).text()).toContain('only of A')
+      expect(await (await as(b).get('/api/v1/me/export')).text()).not.toContain('only of A')
+
+      for (const path of ['/api/v1/coding/link', '/api/v1/coding/link?days=true']) expect((await as(null).delete(path)).status).toBe(401)
+      expect((await as(null).post('/api/v1/coding/refresh')).status).toBe(401)
+      expect(await (await as(a).delete('/api/v1/coding/link?days=true')).json()).toMatchObject(none)
+    } finally {
+      replaceWakaTime(null)
+    }
   })
 })
 
