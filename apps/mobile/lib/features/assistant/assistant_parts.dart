@@ -48,6 +48,7 @@ class _AssistantSettingsFormState extends State<AssistantSettingsForm> {
       'shopping': (_allow.shopping, (on) => _allow.copyWith(shopping: on)),
       'mood': (_allow.mood, (on) => _allow.copyWith(mood: on)),
       'journal': (_allow.journal, (on) => _allow.copyWith(journal: on)),
+      'body': (_allow.body, (on) => _allow.copyWith(body: on)),
     };
     return Gaps(20, [
       Gaps(8, [

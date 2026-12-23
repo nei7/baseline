@@ -10,6 +10,7 @@ import '../../api/schema.g.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../domain/assistant.dart';
 import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
 import '../../i18n/texts.dart';
@@ -57,7 +58,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> with Reloading {
   Future<void> _agree(AssistantAllow allow) async {
     setState(() => _saving = true);
     try {
-      await ref.read(assistantProvider).saveSettings(AssistantSettingsInput(enabled: true, allow: allow));
+      await ref.read(assistantProvider).saveSettings(AssistantSettingsInput(enabled: true, allow: allow.sent));
     } on Object catch (error) {
       toastProblem(error);
     } finally {
@@ -373,7 +374,7 @@ class _AssistantSettingsPageState extends ConsumerState<AssistantSettingsPage> w
   Future<void> _save(AssistantAllow allow, {bool enabled = true}) async {
     setState(() => _saving = true);
     try {
-      await ref.read(assistantProvider).saveSettings(AssistantSettingsInput(enabled: enabled, allow: allow));
+      await ref.read(assistantProvider).saveSettings(AssistantSettingsInput(enabled: enabled, allow: allow.sent));
       toast(t(enabled ? 'assistant.settings.saved' : 'assistant.settings.switchedOff'), icon: LucideIcons.check);
       if (mounted) context.pop();
     } on Object catch (error) {

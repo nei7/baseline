@@ -10,10 +10,18 @@ import 'package:http/http.dart' as http;
 import 'support/app.dart';
 
 const _stamp = '2026-12-17T18:00:00.000Z';
-const _allow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: false, journal: false);
+// What the devices measured is on already, switched on in a browser: the phone must not take it back.
+const _allow = AssistantAllow(plan: true, habits: true, training: true, nutrition: true, shopping: true, mood: false, journal: false, body: true);
 
-AssistantState _state({bool enabled = true}) =>
-    AssistantState(available: true, enabled: enabled, allow: _allow, model: 'claude-test', spentUsd: 0.12, budgetUsd: 5);
+AssistantState _state({bool enabled = true}) => AssistantState(
+  available: true,
+  enabled: enabled,
+  allow: _allow,
+  model: 'claude-test',
+  spentUsd: 0.12,
+  budgetUsd: 5,
+  weekly: const AssistantWeekly(on: false, time: '08:00'),
+);
 
 String _events(List<AssistantEvent> events) => [': ping\n\n', for (final event in events) 'data: ${jsonEncode(event.toJson())}\n\n'].join();
 
@@ -70,6 +78,7 @@ void main() {
     final phone = await openAt(tester, '/assistant', _answers(enabled: false));
     expect(find.byTooltip(t('nav.assistant')), findsOneWidget, reason: 'the server has a model');
     expect(find.text(t('assistant.consent.title')), findsOneWidget);
+    expect(find.text(t('assistant.data.body.name')), findsOneWidget, reason: 'every part has its switch');
     phone.server.answers['PUT /api/v1/assistant/settings'] = (http.Request request) {
       expect(jsonDecode(request.body), {
         'enabled': true,

@@ -111,6 +111,7 @@ void main() {
         'GET /api/v1/reminders': Reminders(
           publicKey: null,
           settings: _off.copyWith(plan: '08:00', checkin: '20:30'),
+          habits: const HabitReminders(on: false, names: false),
           devices: 0,
           mail: null,
         ).toJson(),
@@ -137,7 +138,7 @@ void main() {
       expect(keeper.here, isTrue);
       final planned = phone.alarms.reminders.values;
       expect(planned.where((ring) => ring.path == '/plan'), hasLength(1));
-      expect(planned.where((ring) => ring.path == '/').length, greaterThanOrEqualTo(6));
+      expect(planned.where((ring) => ring.path == '/?checkin=1').length, greaterThanOrEqualTo(6));
       // A locked screen is read by others too.
       expect(planned.map((ring) => '${ring.title} ${ring.body}').join(), isNot(contains('lekarz')));
 

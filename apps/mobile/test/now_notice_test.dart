@@ -35,6 +35,7 @@ void main() {
       'GET /api/v1/reminders': const Reminders(
         publicKey: null,
         settings: ReminderSettings(plan: null, workout: null, checkin: null),
+        habits: HabitReminders(on: false, names: false),
         devices: 0,
         mail: null,
       ).toJson(),
