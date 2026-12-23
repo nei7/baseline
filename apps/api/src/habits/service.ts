@@ -8,6 +8,7 @@ import {
   type HabitLog,
   type HabitLogInput,
   type HabitLogStatus,
+  type HabitRule,
   type HabitSchedule,
   type LocalDate,
   NO_FACTS,
@@ -15,13 +16,18 @@ import {
   type TodayHabit,
   type WeekDayMark,
   addDays,
+  autoOfRule,
   dateRange,
   habitStats,
   isDueOn,
   isKept,
   keptByFacts,
   newId,
+  normalRule,
   resolveLog,
+  ruleOfAuto,
+  ruleProblem,
+  sameRule,
   sleepHoursOf,
   statsWindowStart,
   versionOn
@@ -51,9 +57,14 @@ type SavedHabit = z.output<typeof HabitInputSchema>
 /** Later than any real day: "the version in force now". */
 const FAR_FUTURE = '9999-12-31'
 
+/** A version of the schedule, with what kept the habit by itself from that day on. */
+interface RuledVersion extends ScheduleVersion {
+  rule: HabitRule | null
+}
+
 interface LoadedHabit {
   row: HabitRow
-  versions: ScheduleVersion[]
+  versions: RuledVersion[]
 }
 
 /** The same schedule always reads the same, so two saves of it compare equal. */
@@ -61,8 +72,24 @@ function normalised(schedule: HabitSchedule): HabitSchedule {
   return schedule.type === 'weekdays' ? { type: 'weekdays', days: [...schedule.days].sort((a, b) => a - b) } : schedule
 }
 
-function sameRules(version: ScheduleVersion, input: Pick<SavedHabit, 'schedule' | 'target' | 'minimalTarget'>): boolean {
-  return JSON.stringify(normalised(version.schedule)) === JSON.stringify(normalised(input.schedule)) && version.target === input.target && version.minimalTarget === input.minimalTarget
+function sameRules(version: RuledVersion, input: Pick<RuledVersion, 'schedule' | 'target' | 'minimalTarget' | 'rule'>): boolean {
+  return (
+    JSON.stringify(normalised(version.schedule)) === JSON.stringify(normalised(input.schedule)) &&
+    version.target === input.target &&
+    version.minimalTarget === input.minimalTarget &&
+    sameRule(version.rule, input.rule)
+  )
+}
+
+/**
+ * What keeps the habit by itself from now on. `rule` in the request decides. An app from before
+ * rules leaves it out and has only `auto` to say it with: the rule stays as it was, unless `auto`
+ * says something else than the rule did when that app read it.
+ */
+function ruleToKeep(input: SavedHabit, before: HabitRule | null): HabitRule | null {
+  if (input.rule !== undefined) return input.rule ? normalRule(input.rule) : null
+  const sent = input.kind === 'boolean' ? ruleOfAuto(input.auto) : null
+  return sameRule(ruleOfAuto(autoOfRule(input.kind, before)), sent) ? before : sent
 }
 
 function toHabit({ row, versions }: LoadedHabit): Habit {
@@ -80,7 +107,9 @@ function toHabit({ row, versions }: LoadedHabit): Habit {
     minimalLabel: row.minimalLabel,
     schedule: current.schedule,
     templateId: row.templateId,
-    auto: row.auto,
+    // What an app from before rules can read of the rule; the column of the same name only mirrors it.
+    auto: autoOfRule(row.kind as HabitKind, current.rule),
+    rule: current.rule,
     time: row.time,
     startDate: row.startDate,
     position: row.position,
@@ -93,8 +122,8 @@ function toLog(row: LogRow): HabitLog {
   return { habitId: row.habitId, date: row.localDate, status: row.status as HabitLogStatus, value: row.value, auto: row.auto, updatedAt: row.updatedAt.toISOString() }
 }
 
-async function loadVersions(tx: Tx, userId: string, habitIds: string[]): Promise<Map<string, ScheduleVersion[]>> {
-  const byHabit = new Map<string, ScheduleVersion[]>(habitIds.map((id) => [id, []]))
+async function loadVersions(tx: Tx, userId: string, habitIds: string[]): Promise<Map<string, RuledVersion[]>> {
+  const byHabit = new Map<string, RuledVersion[]>(habitIds.map((id) => [id, []]))
   if (habitIds.length === 0) return byHabit
   const rows = await tx
     .select()
@@ -102,7 +131,7 @@ async function loadVersions(tx: Tx, userId: string, habitIds: string[]): Promise
     .where(and(eq(habitSchedules.userId, userId), inArray(habitSchedules.habitId, habitIds)))
     .orderBy(asc(habitSchedules.effectiveFrom))
   for (const row of rows) {
-    byHabit.get(row.habitId)?.push({ effectiveFrom: row.effectiveFrom, schedule: row.schedule, target: row.target, minimalTarget: row.minimalTarget })
+    byHabit.get(row.habitId)?.push({ effectiveFrom: row.effectiveFrom, schedule: row.schedule, target: row.target, minimalTarget: row.minimalTarget, rule: row.rule })
   }
   return byHabit
 }
@@ -260,6 +289,7 @@ function todayItem(habit: LoadedHabit, logs: Map<LocalDate, LogRow>, date: Local
     habit: toHabit(habit),
     due: isDueOn(versionOn(habit.versions, date).schedule, date),
     log: log ? toLog(log) : null,
+    counted: null,
     stats: habitStats({ versions: habit.versions, startDate: habit.row.startDate, logs: statuses }, date)
   }
 }
@@ -285,6 +315,14 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
     if (existing?.deletedAt) throw new ApiError(409, 'conflict', 'This habit was deleted.')
     if (existing && existing.kind !== input.kind) throw new ApiError(409, 'conflict', 'The kind of a habit cannot change; create a new habit instead.')
 
+    const versions = (await loadVersions(tx, userId, [id])).get(id) ?? []
+    const latest = versions.length > 0 ? versionOn(versions, FAR_FUTURE) : null
+    const rule = ruleToKeep(input, latest?.rule ?? null)
+    // The request was checked with the rule it carried. This one may have been kept from before, by
+    // an app that does not know rules and has changed the schedule under it.
+    const problem = ruleProblem({ kind: input.kind, rule, schedule: input.schedule, minimalTarget: input.minimalTarget })
+    if (problem) throw new ApiError(422, 'validation_error', 'The rule that keeps this habit does not go with the rest of it.', [problem])
+
     const fields = {
       name: input.name,
       area: input.area,
@@ -292,7 +330,8 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
       cue: input.cue,
       minimalLabel: input.minimalLabel,
       templateId: input.templateId,
-      auto: input.kind === 'boolean' ? input.auto : null,
+      // Kept in step with the rule, so that a server from before rules would still find what it knew.
+      auto: autoOfRule(input.kind, rule),
       time: input.time
     }
 
@@ -316,17 +355,17 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
         kind: input.kind,
         ...fields,
         startDate: input.effectiveFrom,
+        // It has no days from before rules were counted.
+        countedAt: now,
         position: input.position ?? (last?.position ?? -1) + 1,
         archivedAt: input.archived ? now : null
       })
     }
 
-    const versions = (await loadVersions(tx, userId, [id])).get(id) ?? []
-    const latest = versions.length > 0 ? versionOn(versions, FAR_FUTURE) : null
-    if (!latest || !sameRules(latest, input)) {
+    const rules = { schedule: normalised(input.schedule), target: input.target, minimalTarget: input.minimalTarget, rule }
+    if (!latest || !sameRules(latest, rules)) {
       // A change dated before the latest version would be hidden behind it; it takes its place instead.
       const effectiveFrom = latest && latest.effectiveFrom > input.effectiveFrom ? latest.effectiveFrom : input.effectiveFrom
-      const rules = { schedule: normalised(input.schedule), target: input.target, minimalTarget: input.minimalTarget }
       await tx
         .insert(habitSchedules)
         .values({ id: newId(), userId, habitId: id, effectiveFrom, ...rules })
