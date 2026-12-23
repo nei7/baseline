@@ -127,7 +127,7 @@ test('another assistant is connected with a key, and what it changed can be put 
   })
   expect(own.status()).toBe(200)
   await back.click()
-  await expect(page.getByText('Tę rzecz zmieniono później. Nie da się jej już przywrócić.')).toBeVisible()
+  await expect(page.getByText('Tę rzecz zmieniono później. Nie da się jej już przywrócić.', { exact: true })).toBeVisible()
   await expect(dialog.getByText('Zmieniono później, więc nie da się już przywrócić.')).toBeVisible()
   await expect(dialog.getByRole('button', { name: /^Przywróć/ })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Zamknij' }).last().click()
