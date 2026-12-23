@@ -8,7 +8,12 @@
  * the API of Glovo, which on 2026-12-23 refused a plain question, so they are not read. A name has
  * the brand first and the size last, a price is in złoty, and the barcodes stand only in what the page
  * tells about being looked at. That day 57 parts had 1187 products of food, 917 of them with a barcode that is of use.
+ *
+ * Behind that one address are several shops in Warsaw, and Glovo shows whichever it likes: twelve hours later it was
+ * one with 694 products. Each has numbers of its own for its parts and for every product, not one of them the same. The names,
+ * the barcodes and the photographs are, and so are the prices: 356 of 357. So a product goes by its name here.
  */
+import { createHash } from 'node:crypto'
 import { type Aisle, type FoodCategory, type LocalDate, addDays, aisleOf, nameStems, namesakeFinder, normaliseText, wordsKey } from '@baseline/shared'
 import { barcodesOf, jsonAt, packed, pageOf } from '../leaflets/sources'
 import { ingredientsOf, productOf } from '../nutrition/product-catalog'
@@ -224,16 +229,26 @@ export function tilesOn(html: string, part: string): Tile[] {
   )
 }
 
-/** Glovo lists some things twice, under two barcodes: of one name, size and price they are one, that with the lower number. At two prices they are two, though nothing says which is which. */
+/** The number of a product, the same in every shop of theirs: made of its words and its size. What is weighed is one thing, whatever the piece on the tile weighs. */
+const numberOf = (tile: Tile): string => `g${createHash('sha256').update([wordsKey(tile), tile.loose ? 'loose' : tile.amount, tile.unit].join(' ')).digest('hex').slice(0, 12)}`
+const costOf = ({ priceGr, amount, loose }: Tile) => (priceGr !== null && loose && amount !== null ? Math.round((priceGr * 1000) / amount) : priceGr)
+
+/**
+ * Every product once. Glovo lists some twice, under two barcodes: 15 of 1125, and 3 of those at two prices ("Coca-Cola
+ * Napój gazowany 330 ml"). Nothing tells such two apart, so they are one without a price and a barcode.
+ */
 function once(tiles: readonly Tile[]): Tile[] {
-  const found = new Map<string, Tile>()
-  for (const tile of [...tiles].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    const key = [wordsKey(tile), tile.amount, tile.unit, tile.priceGr].join('\u0000')
-    const same = found.get(key)
-    if (same) same.codes.push(...tile.codes)
-    else found.set(key, { ...tile, codes: [...tile.codes] })
+  const found = new Map<string, Tile[]>()
+  for (const tile of tiles) {
+    const id = numberOf(tile)
+    found.set(id, [...(found.get(id) ?? []), tile])
   }
-  return [...found.values()]
+  return [...found].map(([id, same]) => {
+    // By the photograph, for its address is the same in every shop.
+    const [first] = same.toSorted((a, b) => ((a.photo ?? '~') < (b.photo ?? '~') ? -1 : 1))
+    const isOnePrice = new Set(same.map(costOf)).size === 1
+    return { ...first!, id, priceGr: isOnePrice ? first!.priceGr : null, codes: isOnePrice ? same.flatMap(({ codes }) => codes) : [] }
+  })
 }
 
 /**
@@ -326,7 +341,7 @@ export function priceFor(product: Named, { priceGr, amount, unit, loose }: Produ
 
 // ---- the products with what Glovo says of them --------------------------------------------------
 
-/** What is not seen at Glovo may only be sold out, or stand in another group now: a product is kept this long without being seen. */
+/** What is not seen at Glovo may only be sold out, stand in another group now, or be in another shop of theirs: a product is kept this long without being seen. */
 const KEPT_DAYS = 90
 
 /**
@@ -407,7 +422,7 @@ export function withGlovo({ products, before, past }: Known, tiles: readonly Pro
     const prices = last ? last.prices : past.get(key)
     put(keepingGlovo({ chain: 'Biedronka', ...tile, priceGr: null, readOn: today, picture: last?.picture ?? null, ...(prices && { prices }) }, last), tile)
   }
-  // What is not at Glovo today: the shop has it now, or Glovo has it under another number, or it is not to be seen.
+  // What is not at Glovo today: the shop has it now, or Glovo calls it another name, or it is not to be seen.
   const seen = new Set(tiles.map(({ id }) => id))
   const unseen = joinedWith([...all.values()], [...theirs.values()].filter(({ id }) => !seen.has(id)))
   for (const [product, { id }] of unseen.pairs) all.set(keyOf(product), heir(product, theirs.get(id)!))

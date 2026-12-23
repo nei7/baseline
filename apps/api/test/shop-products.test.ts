@@ -100,6 +100,8 @@ const BIEDRONKA_PARTS = [...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski'
 /** What Glovo has of Biedronka: the rolls, with a price and a barcode the shop itself does not give, and more where a test says so. */
 const SNACKS = 'przekaski-sc.1/slone-przekaski-c.2'
 const ROLLS_AT_GLOVO = { id: '4600000000000000001', name: '7 Days Bake Rolls Pizza 150 g', price: 7.99, eans: '05900000000107' }
+/** What its rolls go by here: made of the name and the size, for its own numbers are others in each of its shops. */
+const ROLLS_NUMBER = 'g07d5e0a2c144'
 const glovo = (...tiles: GlovoTile[]) => ({ [GLOVO]: glovoFront(SNACKS), [glovoPageOf(SNACKS)]: glovoPage(SNACKS, 'krakersy-s.3', ROLLS_AT_GLOVO, ...tiles) })
 
 /** The three shops: rolls, milk and bananas in one, butter and carrots in another, curd and sausage on offer in the third, whose map names them as well, and what is not wanted. */
@@ -144,7 +146,7 @@ describe('a look at the shops', () => {
     const nothing = { barcode: null, priceGr: null, per100: null, ingredients: null }
     expect(found).toEqual({
       // The brand stands apart, and the smaller part of the shop says more than the larger one. The price and the barcode are from Glovo.
-      'Biedronka 1': { ...nothing, barcode: '5900000000107', priceGr: 799, glovo: { id: ROLLS_AT_GLOVO.id, pricedOn: TODAY }, name: 'Bake Rolls Pizza 150 g', brand: '7 days', category: 'snacks', aisle: 'sweets', amount: 150, unit: 'g', loose: false, per100: ROLLS_PER_100, ingredients: 'mąka pszenna (72 %), olej słonecznikowy, sól, drożdże' },
+      'Biedronka 1': { ...nothing, barcode: '5900000000107', priceGr: 799, glovo: { id: ROLLS_NUMBER, pricedOn: TODAY }, name: 'Bake Rolls Pizza 150 g', brand: '7 days', category: 'snacks', aisle: 'sweets', amount: 150, unit: 'g', loose: false, per100: ROLLS_PER_100, ingredients: 'mąka pszenna (72 %), olej słonecznikowy, sól, drożdże' },
       'Biedronka 2': { ...nothing, name: 'Mleko 3,2% (6 x 1 l) 6 l', brand: 'Mleczna Dolina', category: 'dairy_eggs', aisle: 'dairy', amount: 6000, unit: 'ml', loose: false },
       'Biedronka 3': { ...nothing, name: 'Banan', brand: null, category: 'fruits', aisle: 'produce', amount: 1300, unit: 'g', loose: true },
       // What it costs without the offer.
@@ -522,7 +524,8 @@ describe('the shop of Biedronka at Glovo', () => {
   const CURDS = 'mleka-nabialy-jaja-sc.10/sery-c.11'
   const [GREENS, SWEETS, BABY] = ['warzywa-i-owoce-sc.20/warzywa-c.21', 'slodycze-sc.30/cukierki-na-wage-c.31', 'produkty-dla-dzieci-sc.40/jedzenie-dla-dzieci-c.41']
   const curd = (more: Partial<GlovoTile> = {}): GlovoTile => ({ id: '4600000000000000002', name: 'Mleczna Dolina Twaróg półtłusty 250 g', price: 4.49, eans: '05900000000046', ...more })
-  const CURD_KEY = 'biedronka-4600000000000000002'
+  const [CURD, NOODLES, BANANA, BIO_BANANA] = ['g40432ce71af2', 'gefbcd0b33b26', 'g7f79f9caff1a', 'gc804020290cd']
+  const CURD_KEY = `biedronka-${CURD}`
   const of = (key: string) => shopProducts().byKey.get(key)
   const biedronka = () => [...shopProducts().byKey.keys()].filter((key) => key.startsWith('biedronka')).sort()
   const historyOf = (key: string) => of(key)?.prices?.map(({ priceGr, from, to, by }) => [priceGr, from, to, by])
@@ -562,20 +565,20 @@ describe('the shop of Biedronka at Glovo', () => {
       [glovoPageOf('napoje-sc.60/soki-c.61')]: glovoFront(CURDS)
     })
     replaceLeafletSites(site)
-    const listed = Object.fromEntries((await listedAtGlovo(['Mleczna Dolina'])).map(({ id, listedBy, per100, ingredients, ...rest }) => [id, rest]))
+    const listed = (await listedAtGlovo(['Mleczna Dolina'])).map(({ id, listedBy, per100, ingredients, ...rest }) => rest)
     const pack = { brand: null, loose: false, forChildren: undefined, barcode: null }
     const curds = { ...pack, url: glovoPageOf(CURDS), category: 'dairy_eggs', aisle: 'dairy' }
-    expect(listed).toEqual({
-      '4600000000000000002': { ...curds, name: 'Twaróg półtłusty 250 g', brand: 'Mleczna Dolina', photo: glovoPhoto('4600000000000000002'), amount: 250, unit: 'g', barcode: '5900000000046', priceGr: 449 },
-      '101': { ...curds, name: 'Masło ekstra 200 g', brand: 'Łąka', photo: glovoPhoto('101'), amount: 200, unit: 'g', barcode: '5900000000015', priceGr: 899 },
-      '102': { ...curds, name: 'Masło orzechowe 350g', brand: 'Łąka', photo: glovoPhoto('102'), amount: 350, unit: 'g', priceGr: 1299 },
-      '103': { ...curds, name: 'Serek wiejski 2 x 150 g (300 g)', photo: null, amount: 300, unit: 'g', priceGr: null },
-      '201': { ...pack, url: glovoPageOf(GREENS), name: 'Pomidory malinowe', category: 'vegetables', aisle: 'produce', photo: glovoPhoto('201'), amount: 500, unit: 'g', loose: true, priceGr: 750 },
-      '202': { ...pack, url: glovoPageOf(GREENS), name: 'Papryka czerwona 1 szt.', category: 'vegetables', aisle: 'produce', photo: glovoPhoto('202'), amount: 1, unit: 'piece', priceGr: 320 },
-      '301': { ...pack, url: glovoPageOf(SWEETS), name: 'Krówki mleczne', category: 'sweets', aisle: 'sweets', photo: glovoPhoto('301'), amount: null, unit: null, loose: true, priceGr: 399 },
-      '302': { ...pack, url: glovoPageOf(SWEETS), name: 'Galaretki owocowe', category: 'sweets', aisle: 'sweets', photo: glovoPhoto('302'), amount: 200, unit: 'g', loose: true, priceGr: 499 },
-      '401': { ...pack, url: glovoPageOf(BABY), name: 'Sadek Mus jabłko 100 g', category: null, aisle: 'other', photo: glovoPhoto('401'), amount: 100, unit: 'g', forChildren: true, priceGr: 299 }
-    })
+    expect(listed).toEqual([
+      { ...curds, name: 'Twaróg półtłusty 250 g', brand: 'Mleczna Dolina', photo: glovoPhoto('4600000000000000002'), amount: 250, unit: 'g', barcode: '5900000000046', priceGr: 449 },
+      { ...curds, name: 'Masło ekstra 200 g', brand: 'Łąka', photo: glovoPhoto('101'), amount: 200, unit: 'g', barcode: '5900000000015', priceGr: 899 },
+      { ...curds, name: 'Masło orzechowe 350g', brand: 'Łąka', photo: glovoPhoto('102'), amount: 350, unit: 'g', priceGr: 1299 },
+      { ...curds, name: 'Serek wiejski 2 x 150 g (300 g)', photo: null, amount: 300, unit: 'g', priceGr: null },
+      { ...pack, url: glovoPageOf(GREENS), name: 'Pomidory malinowe', category: 'vegetables', aisle: 'produce', photo: glovoPhoto('201'), amount: 500, unit: 'g', loose: true, priceGr: 750 },
+      { ...pack, url: glovoPageOf(GREENS), name: 'Papryka czerwona 1 szt.', category: 'vegetables', aisle: 'produce', photo: glovoPhoto('202'), amount: 1, unit: 'piece', priceGr: 320 },
+      { ...pack, url: glovoPageOf(SWEETS), name: 'Krówki mleczne', category: 'sweets', aisle: 'sweets', photo: glovoPhoto('301'), amount: null, unit: null, loose: true, priceGr: 399 },
+      { ...pack, url: glovoPageOf(SWEETS), name: 'Galaretki owocowe', category: 'sweets', aisle: 'sweets', photo: glovoPhoto('302'), amount: 200, unit: 'g', loose: true, priceGr: 499 },
+      { ...pack, url: glovoPageOf(BABY), name: 'Sadek Mus jabłko 100 g', category: null, aisle: 'other', photo: glovoPhoto('401'), amount: 100, unit: 'g', forChildren: true, priceGr: 299 }
+    ])
     // Not the parts of a season, of cleaning or with beer, and never the address where the further groups come from.
     expect(site.asked).toEqual([GLOVO, ...[CURDS, GREENS, SWEETS, BABY, 'napoje-sc.60/soki-c.61'].map(glovoPageOf)])
   })
@@ -583,7 +586,7 @@ describe('the shop of Biedronka at Glovo', () => {
   it('gives a barcode only where it is clear which one it is', async () => {
     const barcodeOf = async (name: string, eans: string) => {
       replaceLeafletSites(leafletSites(glovo({ id: '9', name, price: 1, eans })))
-      return (await listedAtGlovo([])).find(({ id }) => id === '9')!.barcode
+      return (await listedAtGlovo([])).find(({ photo }) => photo === glovoPhoto('9'))!.barcode
     }
     // One of a small pack has 8 digits.
     expect(await barcodeOf('Guma miętowa 14 g', '00000090375408')).toBe('90375408')
@@ -612,9 +615,9 @@ describe('the shop of Biedronka at Glovo', () => {
     expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 8, missed: [] })
     // What the shop says of it stays, and what is weighed costs as much by the kilogram as at Glovo.
     expect(of('biedronka-1')).toMatchObject({ url: biedronkaPageOf('1'), photo: biedronkaPhoto('1'), picture: glovoPhoto(ROLLS_AT_GLOVO.id), per100: ROLLS_PER_100, barcode: '5900000000107', priceGr: 799 })
-    expect(of('biedronka-3')).toMatchObject({ name: 'Banan', amount: 1300, priceGr: 910, picture: biedronkaPhoto('3'), glovo: { id: '4600000000000000003', pricedOn: TODAY } })
+    expect(of('biedronka-3')).toMatchObject({ name: 'Banan', amount: 1300, priceGr: 910, picture: biedronkaPhoto('3'), glovo: { id: BANANA, pricedOn: TODAY } })
     expect(of('biedronka-2')).not.toHaveProperty('glovo')
-    expect(of(CURD_KEY)).toMatchObject({ listedBy: 'glovo', url: glovoPageOf(SNACKS), brand: 'Mleczna Dolina', name: 'Twaróg półtłusty 250 g', priceGr: 449, readOn: TODAY, picture: glovoPhoto('4600000000000000002'), glovo: { id: '4600000000000000002', pricedOn: TODAY } })
+    expect(of(CURD_KEY)).toMatchObject({ listedBy: 'glovo', url: glovoPageOf(SNACKS), brand: 'Mleczna Dolina', name: 'Twaróg półtłusty 250 g', priceGr: 449, readOn: TODAY, picture: glovoPhoto('4600000000000000002'), glovo: { id: CURD, pricedOn: TODAY } })
     expect(existsSync(join(folder, 'shop-pictures', `${CURD_KEY}.webp`))).toBe(true)
     expect(site.asked).not.toContain(glovoPhoto('4600000000000000003'))
     // The app is told who has the price, and who the product.
@@ -634,10 +637,10 @@ describe('the shop of Biedronka at Glovo', () => {
     })
     expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
     expect(twins.map((id) => of(`biedronka-${id}`)?.priceGr)).toEqual([null, null])
-    expect(of('biedronka-4600000000000000004')).toBeUndefined()
+    expect(of(`biedronka-${NOODLES}`)).toBeUndefined()
     // One word more is another thing.
     expect(of('biedronka-3')?.priceGr).toBeNull()
-    expect(of('biedronka-4600000000000000005')).toMatchObject({ name: 'Banan Bio', priceGr: 300 })
+    expect(of(`biedronka-${BIO_BANANA}`)).toMatchObject({ name: 'Banan Bio', priceGr: 300 })
   })
 
   it('has prices that go on or change, but none from an offer', async () => {
@@ -655,6 +658,28 @@ describe('the shop of Biedronka at Glovo', () => {
     await week('2027-01-11', { price: 8.49, eans: '' })
     expect(historyOf('biedronka-1')).toEqual([[799, TODAY, '2026-12-28', 'glovo'], [849, '2027-01-11', '2027-01-11', 'glovo']])
     expect(of('biedronka-1')).toMatchObject({ priceGr: 849, barcode: '5900000000107' })
+  })
+
+  it('may be another shop the next time, with other numbers for all it has', async () => {
+    const photo = glovoPhoto('4600000000000000002')
+    await shops({ ...glovo(curd()), [photo]: await drawn() })
+    await refreshShopProducts(TODAY)
+    const there = [...shopProducts().byKey.keys()]
+    const [OTHER, front] = [SNACKS.replaceAll(/\d+/g, (number) => `${number}7`), { ...ROLLS_AT_GLOVO, id: '4600000000000000071' }]
+    const site = await shops({ [GLOVO]: glovoFront(OTHER), [glovoPageOf(OTHER)]: glovoPage(OTHER, 'krakersy-s.37', front, curd({ id: '4600000000000000072', price: 4.79, photo })) })
+    expect(await refreshShopProducts('2026-12-28')).toMatchObject({ missed: [] })
+    expect([...shopProducts().byKey.keys()]).toEqual(there)
+    expect(historyOf('biedronka-1')).toEqual([[799, TODAY, '2026-12-28', 'glovo']])
+    expect(historyOf(CURD_KEY)).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2026-12-28', '2026-12-28', 'glovo']])
+    // The photograph is the same one.
+    expect(of(CURD_KEY)?.picture).toBe(photo)
+    expect(site.asked).not.toContain(photo)
+  })
+
+  it('that has one name for two things at two prices says nothing of either', async () => {
+    replaceLeafletSites(leafletSites(glovo({ id: '9', name: 'Napój gazowany 330 ml', price: 4.99, eans: '05900000000046' }, { id: '8', name: 'Napój gazowany 330 ml', price: 4.49, eans: '' })))
+    const drinks = (await listedAtGlovo([])).filter(({ name }) => name.startsWith('Napój'))
+    expect(drinks).toMatchObject([{ priceGr: null, barcode: null, photo: glovoPhoto('8') }])
   })
 
   it('that does not answer leaves all as it was, and is asked again the next day, alone', async () => {
@@ -711,7 +736,7 @@ describe('the shop of Biedronka at Glovo', () => {
     await shops(listed)
     await refreshShopProducts('2026-12-28')
     expect(biedronka()).toEqual(['biedronka-1', 'biedronka-3', 'biedronka-7'])
-    expect(of('biedronka-7')).toMatchObject({ url: biedronkaPageOf('7'), per100: ROLLS_PER_100, priceGr: 449, barcode: '5900000000046', glovo: { id: '4600000000000000002', pricedOn: TODAY } })
+    expect(of('biedronka-7')).toMatchObject({ url: biedronkaPageOf('7'), per100: ROLLS_PER_100, priceGr: 449, barcode: '5900000000046', glovo: { id: CURD, pricedOn: TODAY } })
     expect(of('biedronka-7')).not.toHaveProperty('listedBy')
     await shops({ ...listed, ...glovo(curd({ price: 4.79 })) })
     await refreshShopProducts('2027-01-04')
