@@ -109,7 +109,8 @@ const ENUM_NAMES: Record<string, string> = {
   'paid|site|glovo|leaflet|open_prices': 'PriceSource',
   'site|glovo|brand': 'ListedBy',
   'site|glovo': 'PricedBy',
-  'produce|bakery|dairy|meat|fish|dry|canned|seasoning|sweets|drinks|frozen|other': 'ShopAisle'
+  'produce|bakery|dairy|meat|fish|dry|canned|seasoning|sweets|drinks|frozen|other': 'ShopAisle',
+  'add|edit': 'ChangeKind'
 }
 
 /** Objects written in place, by where they are first met. Equal ones elsewhere share the class. */

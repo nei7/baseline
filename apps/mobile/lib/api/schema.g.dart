@@ -881,6 +881,16 @@ enum WeekDayMark implements Wire {
   static WeekDayMark of(Object? value) => _enumOf(values, value, 'WeekDayMark');
 }
 
+enum ChangeKind implements Wire {
+  add('add'),
+  edit('edit');
+
+  const ChangeKind(this.wire);
+  @override
+  final String wire;
+  static ChangeKind of(Object? value) => _enumOf(values, value, 'ChangeKind');
+}
+
 // ---- what several types have in common ---------------------------------------------------------
 
 abstract interface class SetValues {
@@ -4192,6 +4202,107 @@ final class WeekHabit {
   WeekHabit copyWith({String? id, String? name, Area? area, int? kept, int? expected, List<WeekDayMark>? days}) => WeekHabit(id: id ?? this.id, name: name ?? this.name, area: area ?? this.area, kept: kept ?? this.kept, expected: expected ?? this.expected, days: days ?? this.days);
 }
 
+final class ConnectionList {
+  const ConnectionList({required this.items});
+  factory ConnectionList.fromJson(Json json) => ConnectionList(items: [for (final item in json['items'] as List) Connection.fromJson(item as Json)]);
+  final List<Connection> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  ConnectionList copyWith({List<Connection>? items}) => ConnectionList(items: items ?? this.items);
+}
+
+final class Connection {
+  const Connection({required this.id, required this.name, required this.allow, required this.mayWrite, required this.mayEdit, required this.usedAt, required this.createdAt});
+  factory Connection.fromJson(Json json) => Connection(id: json['id'] as String, name: json['name'] as String, allow: ConnectionAllow.fromJson(json['allow'] as Json), mayWrite: json['mayWrite'] as bool, mayEdit: json['mayEdit'] as bool, usedAt: json['usedAt'] == null ? null : json['usedAt'] as String, createdAt: json['createdAt'] as String);
+  final String id;
+  final String name;
+  final ConnectionAllow allow;
+  final bool mayWrite;
+  final bool mayEdit;
+  final String? usedAt;
+  final String createdAt;
+  Json toJson() => {'id': id, 'name': name, 'allow': allow.toJson(), 'mayWrite': mayWrite, 'mayEdit': mayEdit, 'usedAt': usedAt, 'createdAt': createdAt};
+  Connection copyWith({String? id, String? name, ConnectionAllow? allow, bool? mayWrite, bool? mayEdit, Object? usedAt = _keep, String? createdAt}) => Connection(id: id ?? this.id, name: name ?? this.name, allow: allow ?? this.allow, mayWrite: mayWrite ?? this.mayWrite, mayEdit: mayEdit ?? this.mayEdit, usedAt: identical(usedAt, _keep) ? this.usedAt : usedAt as String?, createdAt: createdAt ?? this.createdAt);
+}
+
+final class ConnectionAllow {
+  const ConnectionAllow({required this.plan, required this.habits, required this.training, required this.nutrition, required this.shopping, required this.mood, required this.journal, required this.sleep, required this.signals, required this.body});
+  factory ConnectionAllow.fromJson(Json json) => ConnectionAllow(plan: json['plan'] as bool, habits: json['habits'] as bool, training: json['training'] as bool, nutrition: json['nutrition'] as bool, shopping: json['shopping'] as bool, mood: json['mood'] as bool, journal: json['journal'] as bool, sleep: json['sleep'] as bool, signals: json['signals'] as bool, body: json['body'] as bool);
+  final bool plan;
+  final bool habits;
+  final bool training;
+  final bool nutrition;
+  final bool shopping;
+  final bool mood;
+  final bool journal;
+  final bool sleep;
+  final bool signals;
+  final bool body;
+  Json toJson() => {'plan': plan, 'habits': habits, 'training': training, 'nutrition': nutrition, 'shopping': shopping, 'mood': mood, 'journal': journal, 'sleep': sleep, 'signals': signals, 'body': body};
+  ConnectionAllow copyWith({bool? plan, bool? habits, bool? training, bool? nutrition, bool? shopping, bool? mood, bool? journal, bool? sleep, bool? signals, bool? body}) => ConnectionAllow(plan: plan ?? this.plan, habits: habits ?? this.habits, training: training ?? this.training, nutrition: nutrition ?? this.nutrition, shopping: shopping ?? this.shopping, mood: mood ?? this.mood, journal: journal ?? this.journal, sleep: sleep ?? this.sleep, signals: signals ?? this.signals, body: body ?? this.body);
+}
+
+final class ConnectionKey {
+  const ConnectionKey({required this.connection, required this.key});
+  factory ConnectionKey.fromJson(Json json) => ConnectionKey(connection: Connection.fromJson(json['connection'] as Json), key: json['key'] as String);
+  final Connection connection;
+  final String key;
+  Json toJson() => {'connection': connection.toJson(), 'key': key};
+  ConnectionKey copyWith({Connection? connection, String? key}) => ConnectionKey(connection: connection ?? this.connection, key: key ?? this.key);
+}
+
+final class NewConnection {
+  const NewConnection({required this.id, required this.name, required this.allow, required this.mayWrite, required this.mayEdit});
+  factory NewConnection.fromJson(Json json) => NewConnection(id: json['id'] as String, name: json['name'] as String, allow: ConnectionAllow.fromJson(json['allow'] as Json), mayWrite: json['mayWrite'] as bool, mayEdit: json['mayEdit'] as bool);
+  final String id;
+  final String name;
+  final ConnectionAllow allow;
+  final bool mayWrite;
+  final bool mayEdit;
+  Json toJson() => {'id': id, 'name': name, 'allow': allow.toJson(), 'mayWrite': mayWrite, 'mayEdit': mayEdit};
+  NewConnection copyWith({String? id, String? name, ConnectionAllow? allow, bool? mayWrite, bool? mayEdit}) => NewConnection(id: id ?? this.id, name: name ?? this.name, allow: allow ?? this.allow, mayWrite: mayWrite ?? this.mayWrite, mayEdit: mayEdit ?? this.mayEdit);
+}
+
+final class ConnectionInput {
+  const ConnectionInput({required this.name, required this.allow, required this.mayWrite, required this.mayEdit});
+  factory ConnectionInput.fromJson(Json json) => ConnectionInput(name: json['name'] as String, allow: ConnectionAllow.fromJson(json['allow'] as Json), mayWrite: json['mayWrite'] as bool, mayEdit: json['mayEdit'] as bool);
+  final String name;
+  final ConnectionAllow allow;
+  final bool mayWrite;
+  final bool mayEdit;
+  Json toJson() => {'name': name, 'allow': allow.toJson(), 'mayWrite': mayWrite, 'mayEdit': mayEdit};
+  ConnectionInput copyWith({String? name, ConnectionAllow? allow, bool? mayWrite, bool? mayEdit}) => ConnectionInput(name: name ?? this.name, allow: allow ?? this.allow, mayWrite: mayWrite ?? this.mayWrite, mayEdit: mayEdit ?? this.mayEdit);
+}
+
+final class ConnectionRemoved {
+  const ConnectionRemoved({required this.id});
+  factory ConnectionRemoved.fromJson(Json json) => ConnectionRemoved(id: json['id'] as String);
+  final String id;
+  Json toJson() => {'id': id};
+  ConnectionRemoved copyWith({String? id}) => ConnectionRemoved(id: id ?? this.id);
+}
+
+final class ConnectionChangeList {
+  const ConnectionChangeList({required this.items});
+  factory ConnectionChangeList.fromJson(Json json) => ConnectionChangeList(items: [for (final item in json['items'] as List) ConnectionChange.fromJson(item as Json)]);
+  final List<ConnectionChange> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  ConnectionChangeList copyWith({List<ConnectionChange>? items}) => ConnectionChangeList(items: items ?? this.items);
+}
+
+final class ConnectionChange {
+  const ConnectionChange({required this.id, required this.kind, required this.tool, required this.label, required this.createdAt, required this.restoredAt, required this.canRestore});
+  factory ConnectionChange.fromJson(Json json) => ConnectionChange(id: json['id'] as String, kind: ChangeKind.of(json['kind']), tool: json['tool'] as String, label: json['label'] as String, createdAt: json['createdAt'] as String, restoredAt: json['restoredAt'] == null ? null : json['restoredAt'] as String, canRestore: json['canRestore'] as bool);
+  final String id;
+  final ChangeKind kind;
+  final String tool;
+  final String label;
+  final String createdAt;
+  final String? restoredAt;
+  final bool canRestore;
+  Json toJson() => {'id': id, 'kind': kind.wire, 'tool': tool, 'label': label, 'createdAt': createdAt, 'restoredAt': restoredAt, 'canRestore': canRestore};
+  ConnectionChange copyWith({String? id, ChangeKind? kind, String? tool, String? label, String? createdAt, Object? restoredAt = _keep, bool? canRestore}) => ConnectionChange(id: id ?? this.id, kind: kind ?? this.kind, tool: tool ?? this.tool, label: label ?? this.label, createdAt: createdAt ?? this.createdAt, restoredAt: identical(restoredAt, _keep) ? this.restoredAt : restoredAt as String?, canRestore: canRestore ?? this.canRestore);
+}
+
 // ---- the address of every call -----------------------------------------------------------------
 
 abstract final class ApiPath {
@@ -4325,6 +4436,13 @@ abstract final class ApiPath {
   static String putAssistantSummary({required SummaryKind kind, required String date}) => '/api/v1/assistant/summaries/${kind.wire}/${_segment(date)}';
   static String listAssistantWeeks() => '/api/v1/assistant/weeks';
   static String getAssistantWeek({required String date}) => '/api/v1/assistant/weeks/${_segment(date)}';
+  static String listConnections() => '/api/v1/connections';
+  static String addConnection() => '/api/v1/connections';
+  static String saveConnection({required String id}) => '/api/v1/connections/${_segment(id)}';
+  static String removeConnection({required String id}) => '/api/v1/connections/${_segment(id)}';
+  static String renewConnectionKey({required String id}) => '/api/v1/connections/${_segment(id)}/key';
+  static String listConnectionChanges({required String id}) => '/api/v1/connections/${_segment(id)}/changes';
+  static String restoreConnectionChange({required String id, required String changeId}) => '/api/v1/connections/${_segment(id)}/changes/${_segment(changeId)}/restore';
 }
 
 // ---- every call --------------------------------------------------------------------------------
@@ -4584,4 +4702,18 @@ abstract class ApiCalls {
   Future<WeekList> listAssistantWeeks() async => WeekList.fromJson(await send('GET', ApiPath.listAssistantWeeks()) as Json);
   /// The review of the week a day belongs to, with the numbers it was written from.
   Future<WeekReview> getAssistantWeek({required String date}) async => WeekReview.fromJson(await send('GET', ApiPath.getAssistantWeek(date: date)) as Json);
+  /// The assistants the person connected, in the order they were added.
+  Future<ConnectionList> listConnections() async => ConnectionList.fromJson(await send('GET', ApiPath.listConnections()) as Json);
+  /// Connect another assistant; its key is in this answer only.
+  Future<ConnectionKey> addConnection({required NewConnection body}) async => ConnectionKey.fromJson(await send('POST', ApiPath.addConnection(), body.toJson()) as Json);
+  /// Change what a connection is called and what it may read, add and change; its key stays.
+  Future<Connection> saveConnection({required String id, required ConnectionInput body}) async => Connection.fromJson(await send('PUT', ApiPath.saveConnection(id: id), body.toJson()) as Json);
+  /// Remove a connection with its key and the list of what it did; answers the same whether or not there was one.
+  Future<ConnectionRemoved> removeConnection({required String id}) async => ConnectionRemoved.fromJson(await send('DELETE', ApiPath.removeConnection(id: id)) as Json);
+  /// Give a connection a new key; the one before it stops working at once.
+  Future<ConnectionKey> renewConnectionKey({required String id}) async => ConnectionKey.fromJson(await send('POST', ApiPath.renewConnectionKey(id: id)) as Json);
+  /// What a connection added and changed, the latest first, at most a hundred.
+  Future<ConnectionChangeList> listConnectionChanges({required String id}) async => ConnectionChangeList.fromJson(await send('GET', ApiPath.listConnectionChanges(id: id)) as Json);
+  /// Put back what was there before a change.
+  Future<ConnectionChange> restoreConnectionChange({required String id, required String changeId}) async => ConnectionChange.fromJson(await send('POST', ApiPath.restoreConnectionChange(id: id, changeId: changeId)) as Json);
 }
