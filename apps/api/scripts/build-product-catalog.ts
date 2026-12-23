@@ -1,6 +1,7 @@
 /**
- * Builds data/products-pl.json, the products sold in Poland that Open Food Facts knows, and
- * data/product-ingredients-pl.json, what they are made of, from its daily export (1.6 GB):
+ * Builds data/products-pl.json, the products sold in Poland that Open Food Facts knows,
+ * data/product-ingredients-pl.json, what they are made of, and data/own-brand-products.json, those of
+ * the own brands of Biedronka, Lidl and Dino, from its daily export (1.6 GB):
  *
  *   https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
  *
@@ -26,7 +27,9 @@
  * picture of the front is kept where there is one. On 2026-12-20 the copy without the barcodes
  * and with pictures only knew 65 of the 229 barcodes of food in a leaflet of Dino. A list of
  * ingredients is kept when at least half of it is in the table of ingredients of this app: those
- * are the ones in Polish that somebody has typed in with care.
+ * are the ones in Polish that somebody has typed in with care. Which products of the own brands are kept,
+ * out of those in the first file, stands in src/products/own-brand-sieve.ts: about 1600 on 2026-12-23. A change of
+ * those rules needs the export again, and with the same export the other two files come out as they were.
  *
  * The result is committed. The server reads it into memory when somebody looks at an offer or at
  * the products of the shops (src/nutrition/product-catalog.ts).
@@ -39,6 +42,8 @@ import { barcodeOf } from '@baseline/shared'
 import { toProduct } from '../src/nutrition/open-food-facts'
 import { listIn } from '../src/nutrition/printed-list'
 import { type IngredientListFile, type ProductFile, type ProductRow, pictureNamed } from '../src/nutrition/product-catalog'
+import type { OwnBrandRow } from '../src/products/own-brand-products'
+import { type ExportedProduct, ownBrandRows } from '../src/products/own-brand-sieve'
 
 const [given, givenLists] = process.argv.slice(2)
 if (!given) {
@@ -47,7 +52,7 @@ if (!given) {
 }
 const path = resolve(process.env.INIT_CWD ?? '.', given)
 
-const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'countries_tags', 'image_url', 'last_modified_datetime', 'ingredients_text', 'energy-kcal_100g', 'energy-kj_100g', 'proteins_100g', 'fat_100g', 'carbohydrates_100g', 'fiber_100g', 'sugars_100g', 'saturated-fat_100g', 'salt_100g'] as const
+const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'stores', 'categories_tags', 'countries_tags', 'image_url', 'last_image_datetime', 'last_modified_datetime', 'ingredients_text', 'energy-kcal_100g', 'energy-kj_100g', 'proteins_100g', 'fat_100g', 'carbohydrates_100g', 'fiber_100g', 'sugars_100g', 'saturated-fat_100g', 'salt_100g'] as const
 type Column = (typeof COLUMNS)[number]
 
 /** What stands in the field for Polish, by barcode. */
@@ -61,7 +66,7 @@ if (givenLists) {
   }
 }
 
-const rows = new Map<string, ProductRow>()
+const rows = new Map<string, ExportedProduct>()
 const lists = new Map<string, string>()
 /** noPicture are kept, without one. */
 const left = { noBarcode: 0, noName: 0, noValues: 0, noPicture: 0 }
@@ -104,7 +109,8 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
   const list = listIn(polishTexts.get(barcode) ?? '', barcode) ?? listIn(cell('ingredients_text'), barcode)
   if (list) lists.set(barcode, list)
   else lists.delete(barcode)
-  rows.set(barcode, [barcode, product.name, product.brand, quantity === '' || quantity.length > 24 ? null : quantity, kcal, proteinG, fatG, carbsG, product.fiberG, product.sugarsG, product.satFatG, product.saltG, picture])
+  const row: ProductRow = [barcode, product.name, product.brand, quantity === '' || quantity.length > 24 ? null : quantity, kcal, proteinG, fatG, carbsG, product.fiberG, product.sugarsG, product.satFatG, product.saltG, picture]
+  rows.set(barcode, { row, brands: cell('brands'), stores: cell('stores'), tags: cell('categories_tags'), photographedOn: cell('last_image_datetime').slice(0, 10) || null })
 }
 
 const file: Omit<ProductFile, 'products'> = {
@@ -112,11 +118,14 @@ const file: Omit<ProductFile, 'products'> = {
 }
 
 /** A product on a line and in order, so that a later version of the file can be compared with this one. */
-function write(name: string, head: string, items: Iterable<ProductRow | IngredientListFile['lists'][number]>): string {
+function write(name: string, head: string, items: Iterable<ProductRow | IngredientListFile['lists'][number] | OwnBrandRow>): string {
   const out = resolve(import.meta.dirname, '../data', name)
   const lines = [...items].sort((a, b) => a[0].localeCompare(b[0])).map((item) => JSON.stringify(item))
   writeFileSync(out, `${JSON.stringify(file).slice(0, -1)},"${head}":[\n${lines.join(',\n')}\n]}\n`)
   return `${(statSync(out).size / 1_000_000).toFixed(1)} MB`
 }
-console.log(`${rows.size} products as of ${file.meta.asOf}, ${write('products-pl.json', 'products', rows.values())}; left out: ${JSON.stringify(left)}`)
+const all = [...rows.values()]
+console.log(`${rows.size} products as of ${file.meta.asOf}, ${write('products-pl.json', 'products', all.map(({ row }) => row))}; left out: ${JSON.stringify(left)}`)
 console.log(`${lists.size} lists of ingredients, ${write('product-ingredients-pl.json', 'lists', lists)}`)
+const own = ownBrandRows(all)
+console.log(`${own.length} products of own brands, ${write('own-brand-products.json', 'products', own)}`)
