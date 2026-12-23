@@ -9,11 +9,16 @@
  * page of a product has the rest: often a price and a barcode, the kinds it is sold in, and in the
  * description of its bread and snacks the ingredients or the values. The pages of its brands also
  * show products without a page of their own, with a name, a size and a photograph but no price.
- * The parts of its lists its robots.txt keeps programs from are not asked for. Dino names
- * only what is in its leaflets now, with a price and mostly a barcode, but nothing of what is in it.
+ * Dino names what is in its leaflets now, and in the map of its site as many products again, but
+ * nothing of what is in them. Its pages are of two kinds. Those out of its tills have a price, a
+ * barcode and mostly a shelf. The others only show what Dino has under its own names, and its meat,
+ * fruit and vegetables: a name and a photograph, never a price (109 of 563 pages in December 2026).
+ *
+ * What the robots.txt and the terms of these sites say no longer decides what is read, by the
+ * owner's decision of 2026-12-23: the data are for their own use. What keeps programs out does.
  */
 import { type Aisle, type FoodCategory, type LocalDate, aisleOf, localDateAt, normaliseText, soldLoose } from '@baseline/shared'
-import { LIDL_FOOD, type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isLidlFood, lidlCategory, lidlName, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
+import { type DinoProduct, LIDL_FOOD, type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isDinoForChildren, isLidlFood, lidlCategory, lidlName, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
 import { productOf } from '../nutrition/product-catalog'
 import { showsOnly, showsRather } from './captions'
 import type { ProductFacts, ShopSite, ShopValues } from './file'
@@ -24,6 +29,7 @@ import { type LinkedData, brandNamed, first, linkedData } from './linked-data'
 type ListedFacts = Pick<ProductFacts, 'name' | 'photo' | 'category' | 'aisle' | 'amount' | 'unit' | 'loose' | 'forChildren'>
 
 export interface Listed {
+  /** Its number. Where the list has only addresses, and nobody has read the page, the end of the address. */
   id: string
   url: string
   /** null where the list has only addresses. */
@@ -33,14 +39,17 @@ export interface Listed {
 }
 
 interface Site {
-  list(): Promise<Listed[]>
+  /** @param known what the file has of this shop, for a list that has no numbers. */
+  list(known: readonly ProductFacts[]): Promise<Listed[]>
   /** null for what is not food. */
   read(html: string, listed: Listed): ProductFacts | null
   /** The other products on the page of one, with numbers of their own. */
   kinds?(html: string, product: ProductFacts): ProductFacts[]
-  /** Its pages have prices, so they are read every time. */
-  priced: boolean
-  /** It names only what is on offer now: what it does not name may still be sold. */
+  /** Whether the page of a product has a price, so that it is read every time. */
+  priced(product: ProductFacts): boolean
+  /** Whether a page without food is remembered, not to be asked for every week. */
+  remembers(isGone: boolean): boolean
+  /** It names what it wants to show now: what it does not name may still be sold. */
   passing?: true
 }
 
@@ -166,7 +175,8 @@ function onItsPage(html: string, id: string, linked: LinkedData | null): ListedF
 }
 
 const biedronka: Site = {
-  priced: false,
+  priced: () => false,
+  remembers: () => true,
   async list() {
     const map = await pageOf('Biedronka', `${BIEDRONKA}sitemap.xml`)
     const paths = [...map.matchAll(/<loc>https:\/\/zakupy\.biedronka\.pl\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)\/<\/loc>/g)].map(([, path]) => path!)
@@ -465,7 +475,9 @@ function lidlCards(html: string, url: string, [, brand, usual, shelf]: (typeof L
 }
 
 const lidl: Site = {
-  priced: true,
+  priced: () => true,
+  // Not of a shop whose pages are read every week anyway.
+  remembers: () => false,
   async list() {
     const pages = new Map<string, Listed>()
     const add = (url: string, id: string) => {
@@ -523,19 +535,40 @@ const lidl: Site = {
 
 // ---- Dino -------------------------------------------------------------------------------------
 
+/**
+ * What it costs outside an offer. The pages give no days for a price, but it is that of today: when
+ * a leaflet ended on 22 December 2026, the pages of 260 of its 280 foods were gone the same night,
+ * and those that stayed had their regular price again. One that asks for two and does not say what
+ * one costs says nothing about that.
+ */
+function dinoRegular(product: DinoProduct): number | null {
+  const price = dinoPrice(product)
+  return price && (price.regularPriceGr ?? (price.condition === null ? price.priceGr : null))
+}
+
+/**
+ * Passing, although the map names more than the leaflets do: both are renewed with every leaflet, and
+ * what leaves them is still sold. So a product stays while either names it, and for 90 days after
+ * its page was last read.
+ */
 const dino: Site = {
-  priced: true,
+  // The pages that only show a product never have a price: it is enough to read them now and then.
+  priced: ({ priceGr, barcode }) => priceGr !== null || barcode !== null,
+  // One that is gone may come back with the next leaflet.
+  remembers: (isGone) => !isGone,
   passing: true,
-  async list() {
-    return (await dinoListed((url) => pageOf('Dino', url))).map((listed) => ({ ...listed, facts: null }))
+  async list(known) {
+    const numbers = new Map(known.map(({ url, id }) => [url, id]))
+    return (await dinoListed((url) => pageOf('Dino', url))).map(({ slug, url }) => ({ id: numbers.get(url) ?? slug, url, facts: null }))
   },
-  read(html, { id, url }) {
+  read(html, { url }) {
     const product = dinoProductOn(html)
-    if (!product || !isDinoFood(product)) return null
+    // Not a page without food, which would not be asked for again for months.
+    if (!product) throw new Error('no product on the page')
+    if (!isDinoFood(product)) return null
     const { title, ...size } = dinoSize(product)
-    const price = dinoPrice(product)
     // The brand stands somewhere in the name, and nothing tells where.
-    return { id, ...apart(title, null), url, photo: dinoPhoto(product), ...dinoPlace(product), ...size, barcode: barcodeAmong(dinoBarcodes(product)), priceGr: price && (price.regularPriceGr ?? price.priceGr), per100: null, ingredients: null }
+    return { id: String(product.id), ...apart(title, null), url, photo: dinoPhoto(product), ...dinoPlace(product), ...size, barcode: barcodeAmong(dinoBarcodes(product)), priceGr: dinoRegular(product), per100: null, ingredients: null, ...(isDinoForChildren(product) && { forChildren: true }) }
   }
 }
 
@@ -543,20 +576,22 @@ const dino: Site = {
 
 const SITES: Record<ShopSite, Site> = { Biedronka: biedronka, Lidl: lidl, Dino: dino }
 
-export const isPriced = (chain: ShopSite): boolean => SITES[chain].priced
+export const isPriced = (chain: ShopSite, product: ProductFacts): boolean => SITES[chain].priced(product)
+export const isRemembered = (chain: ShopSite, isGone: boolean): boolean => SITES[chain].remembers(isGone)
 export const isPassing = (chain: ShopSite): boolean => SITES[chain].passing === true
 
 /** Everything the shop lists. Throws when there is nothing to be seen: then the site has changed. */
-export async function listedAt(chain: ShopSite): Promise<Listed[]> {
-  const all = await SITES[chain].list()
+export async function listedAt(chain: ShopSite, known: readonly ProductFacts[]): Promise<Listed[]> {
+  const all = await SITES[chain].list(known)
   if (all.length === 0) throw new Error(`no products found at ${chain}`)
   return all
 }
 
-/** What the page of a product says, of it and of its kinds. None when it is gone, or is not food. */
-export async function productAt(chain: ShopSite, listed: Listed): Promise<ProductFacts[]> {
+/** What the page of a product says, of it and of its kinds. None when it is not food, and null when it is gone. */
+export async function productAt(chain: ShopSite, listed: Listed): Promise<ProductFacts[] | null> {
   const html = await pageOf(chain, listed.url).catch(unlessGone)
+  if (html === '') return null
   const site = SITES[chain]
-  const product = html === '' ? null : site.read(html, listed)
+  const product = site.read(html, listed)
   return product === null ? [] : [product, ...(site.kinds?.(html, product) ?? [])]
 }

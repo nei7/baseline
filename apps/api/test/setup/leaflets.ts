@@ -73,17 +73,20 @@ export function dinoList(...leaflets: DinoLeaflet[]): string {
 }
 
 export const dinoPageOf = (id: number) => `https://marketdino.pl/produkt/x-${id}`
+/** The map of its site: the pages of these products, and one that is of none. */
+export const DINO_MAP = 'https://marketdino.pl/sitemap.xml'
+export const dinoMap = (...ids: number[]) => `<urlset>${['https://marketdino.pl/o-nas', ...ids.map(dinoPageOf)].map((url) => `<url><loc>${url}</loc></url>`).join('')}</urlset>`
 export const dinoPhoto = (id: number) => `https://api.marketdino.pl/media/products/${id}.webp`
-/** The page of a product: its price today, the shelf it stands on, and its barcodes, those of the scales of the shop among them. */
-export function dinoProductPage(id: number, name: string, { shelf = ['Nabiał', 'Masło'], codes = [], alcohol = false, ...price }: { shelf?: [string, string], codes?: string[], alcohol?: boolean, price?: string, oldPrice?: string, specialPriceConditions?: string, xyPromo?: string, unit?: string } = {}): string {
+/** The page of a product: its price today, the shelf it stands on, and its barcodes, those of the scales of the shop among them. One that only shows it has neither a price nor a shelf (null). */
+export function dinoProductPage(id: number, name: string, { shelf = ['Nabiał', 'Masło'], codes = [], alcohol = false, ...price }: { shelf?: [string, string] | null, codes?: string[], alcohol?: boolean, price?: string | null, oldPrice?: string, specialPriceConditions?: string, xyPromo?: string, unit?: string } = {}): string {
   const product = {
     id,
     details: { name, isAlcohol: alcohol },
     photos: [{ main: false, file: { url: 'https://api.marketdino.pl/media/products/back.webp' } }, { main: true, file: { url: dinoPhoto(id) } }],
-    price: { price: '4.99', oldPrice: null, specialPriceConditions: null, xyPromo: null, unit: 'szt.', ...price },
+    price: price.price === null ? null : { price: '4.99', oldPrice: null, specialPriceConditions: null, xyPromo: null, unit: 'szt.', ...price },
     slug: `x-${id}`,
     barcodes: codes.map((value) => ({ value, type: 'EAN' })),
-    category: { name: shelf[1].toUpperCase(), parentName: shelf[0] },
+    category: shelf && { name: shelf[1].toUpperCase(), parentName: shelf[0] },
     categoryPath: []
   }
   return `<html><script type="application/json" id="__NUXT_DATA__">${flat({ data: { product } })}</script></html>`

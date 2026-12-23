@@ -4,12 +4,13 @@
  * one a second. After that the server looks once a week, by itself, and only for what is new:
  * the lists, the pages of products it does not know, those that carry a price, and the
  * photographs that are missing. Where a shop has none, that of the same product in Open Food Facts
- * is kept (pictures.ts). A page found to have no food on it is known as well, where pages have no
- * prices. Where nobody ran the script the server asks nobody. Dino names only what is on offer, so
- * its products gather week by week, and one not seen for long is forgotten. After the site of Biedronka
- * its shop at Glovo is looked at (glovo.ts), for prices, barcodes and what the site does not list. Products
- * of the own brands of the chains that none of them lists come from a file (own-brand-products.ts), anew
- * every time. After the shops the makers are looked at (maker-refresh.ts), where that was begun by hand as well.
+ * is kept (pictures.ts). A page found to have no food on it is known as well, but for those of
+ * Lidl. Where nobody ran the script the server asks nobody. What Dino names comes and goes with its
+ * leaflets, so its products gather week by week, and one not seen for long is forgotten. After the site
+ * of Biedronka its shop at Glovo is looked at (glovo.ts), for prices, barcodes and what the site does not
+ * list. Products of the own brands of the chains that none of them lists come from a file
+ * (own-brand-products.ts), anew every time. After the shops the makers are looked at (maker-refresh.ts),
+ * where that was begun by hand as well.
  */
 import { type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
 import { fetchPhoto } from '../leaflets/sources'
@@ -21,10 +22,10 @@ import { ownBrandProducts } from './own-brand-products'
 import { patience, reason } from './patience'
 import { pictureElsewhere } from './pictures'
 import { listShopProducts } from './service'
-import { type Listed, apart, isPassing, isPriced, listedAt, productAt } from './sites'
+import { type Listed, apart, isPassing, isPriced, isRemembered, listedAt, productAt } from './sites'
 
 const EVERY_DAYS = 7
-/** What 100 g of a product has seldom changes: its page is read again after this long. One that is not named any more, by a shop that names only offers, is kept as long. */
+/** What 100 g of a product has seldom changes: its page is read again after this long. One that is not named any more, by a shop that names what comes and goes, is kept as long. */
 const REREAD_DAYS = 90
 /** The file is written this often, so that a stop in between loses little. */
 const SAVED_EVERY = 25
@@ -88,8 +89,9 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
 
   const look = async (chain: ShopSite) => {
     const attempt = patience(chain)
-    const all = await listedAt(chain)
-    if (!isPassing(chain) && all.length * 2 < before.filter(isOnSiteOf(chain)).length) throw new Error('it lists far less than before')
+    const had = before.filter(isOnSiteOf(chain))
+    const all = await listedAt(chain, had)
+    if (!isPassing(chain) && all.length * 2 < had.length) throw new Error('it lists far less than before')
     tell(`${chain}: ${all.length} products listed`)
     const seen = new Set<string>()
     // The kinds of a product stand on its page: they stay and go with it.
@@ -104,7 +106,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       const known = now.get(key)
       // One read before the ingredients were of any use is read once more.
       const whole = known !== undefined && known.ingredients !== undefined
-      if (whole && !isPriced(chain) && known.readOn > longAgo) {
+      if (whole && !isPriced(chain, known) && known.readOn > longAgo) {
         now.set(key, keepingGlovo(withList(known, listed), known))
         keep(listed.id)
         continue
@@ -117,11 +119,12 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
         keep(listed.id)
         continue
       }
-      const found = await attempt(listed.url, () => productAt(chain, listed))
-      if (found === undefined) {
+      const page = await attempt(listed.url, () => productAt(chain, listed))
+      if (page === undefined) {
         keep(listed.id)
         continue
       }
+      const found = page ?? []
       done.read++
       notFood.delete(key)
       const fresh = new Set(found.map(({ id }) => keyOf({ chain, id })))
@@ -130,7 +133,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
         seen.add(keyOf({ chain, id: facts.id }))
         put(chain, facts)
       }
-      if (found.length === 0 && !isPriced(chain)) notFood.set(key, { chain, id: listed.id, readOn: today })
+      if (found.length === 0 && isRemembered(chain, page === null)) notFood.set(key, { chain, id: listed.id, readOn: today })
       if (++since % SAVED_EVERY === 0) save()
       if ((at + 1) % 100 === 0) tell(`${chain}: ${at + 1} of ${all.length} looked at`)
     }
@@ -143,9 +146,9 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     }
     // What the shop does not list any more is gone.
     for (const [key, product] of now) if (isOnSiteOf(chain)(product) && !seen.has(key) && (!isPassing(chain) || product.readOn <= longAgo)) leave(key)
-    // A page without food that the shop does not list any more is forgotten.
+    // A page without food that the shop does not list any more is forgotten, unless it comes and goes.
     const listedNow = new Set(all.map(({ id }) => keyOf({ chain, id })))
-    for (const [key, page] of notFood) if (page.chain === chain && !listedNow.has(key)) notFood.delete(key)
+    for (const [key, page] of notFood) if (page.chain === chain && !listedNow.has(key) && (!isPassing(chain) || page.readOn <= longAgo)) notFood.delete(key)
     save()
 
     for (const [key, { photo, picture }] of [...now].filter(([, product]) => isOnSiteOf(chain)(product))) {

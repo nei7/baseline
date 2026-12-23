@@ -245,11 +245,36 @@ const biedronka: Source = {
 }
 
 /**
- * Goods that are not food, by the first words of the names Dino gives them. A page with nothing
- * but these is not read: as of 2026-12-20 that was a quarter of its leaflet. A name missing here
- * costs only the reading of a page; food named here would be lost, so the list is of whole kinds.
+ * Goods that are not food, by the first words of the names Dino gives them, where nothing else tells:
+ * in its leaflets, and on the pages that name no part of the shop. A name missing here costs the
+ * reading of a page, or shows a thing that is no food; food named here would be lost, so the list is
+ * of whole kinds, and dishes come with what they are made of. "Figurka", "Zestaw" and "Choinka" alone
+ * are not among them: those are chocolates, honeys and gingerbread as well. Tried on 2026-12-23 on
+ * the 30 600 names of food in the copy of Open Food Facts: it takes none of them for something else.
  */
-const NOT_FOOD = /^(zabawk|kwiat|drzewko|jodła|świerk|choink[ai] sztuczn|lampki|girlanda|bombka choinkow|długopis|kolorowank|naklejki|ozdoby do włosów|dekoracja (ceramiczn|z filcu)|czapka|świec|latarenk|czubek na choink|rękawiczki|termofor|bateri|zimne ognie|petard|rzymskie ognie|bieżnik|ręcznik|rajstopy|skarpet|uchwyt|torba|znicz|wkład|płyn|proszek do prania|kapsułki do (prania|zmyw)|żel do (prania|mycia)|mydło|szampon|pasta do zębów|papier|serwetki|worki|zmywak|gąbk|pierogownica|rękaw do pieczenia|folia|karma|żwirek|przekąska dla (psa|kota)|pieluch|chusteczki|wkładki|podpaski|maszynk|dezodorant|krem do (rąk|twarzy)|balsam)/i
+const NOT_FOOD = [
+  // Toys, school and clothes
+  /^(zabawk|superthings|gra (?!nat)|(\d+ )?kolorowan|książ(k|ecz)|naklejki|długopis|ołówek|kredki|marker|flamastry|zakreślacz|korektor|temperówk|pastele|gumka do|nożyczki|taśma)/i,
+  /^(czapka|rękawiczki|rajstopy|skarpet|nauszniki|ozdoby do włosów)/i,
+  // Holidays and flowers
+  /^(choink[ai] (sztuczn|żyw|led)|łańcuch choink|gwiazda papier|haczyki|szopka|susz dekor|bukiet gwiazd|drzewko|jodła|świerk|lampki|girlanda|kurtyna świetln|bombk[ai] choinkow|komplet (bomb|ścier|świąteczn)|czubek na choink|zawieszk[ai] (?!.*czekolad)|dekoracja (ceram|z filcu|led|świąt)|celofan)/i,
+  /^(zimne ognie|petarda lont|rzymskie ognie|znicz|wkład|świec|podgrzewacz|latarenk|kwiaty? (?!lipy|bzu|hibisk))/i,
+  /^zestaw (akcesori|bombek|kreatywn|do pakowania|kokard)/i,
+  // For the kitchen and the house
+  /^(kub(ek|ki)|filiżank[ai]|talerze?|tack[ai]|miseczk[ai]|foremk[ai]|słomki|obrus) (papier|porcel|szkl|ceram|alumin|plastik|jednoraz|wieloraz|ze spodk)/i,
+  /^(nóż|noże|łyżki|łyżeczki|widelce) (stal|transp|drewn|plastik)/i,
+  /wielokrot\S* użytku|^(akcesoria|deska drewn|przyprawnik|salaterka|obrączki|mata (na|do)|torba|papier (?!.*ryżow)|pojemnik|szczypce|szpikulce|szczotk|poszewk|bieżnik|ręcznik|uchwyt|termofor|bateri|pierogownica|rękaw do pieczenia|folia|serwetki|worki|zmywak|gąbk)/i,
+  /^(grill piknikow|brykiet|węgiel drzewny|podpałk|odświeżacz|spray do|woda demineraliz)/i,
+  // For washing, care and animals
+  /^(płyn |proszek do prania|kapsułki do (prania|zmyw)|koncentrat do płukania|żel (do|pod) |emulsja do|kula do kąpieli|mydło|(suchy )?szampon|pasta do zębów)/i,
+  /^(patyczki|płatki kosmetyczne|chusteczki|wkładki|podpaski|tampony|pieluch|maszynk|masz\. do golenia|maseczka|dezodorant|antyperspirant|krem do (rąk|twarzy)|balsam )/i,
+  /^(karma dla|żwirek|pokarm dla|nasion[ao] .*dla pt|przekąska dla (psa|kota))/i
+]
+
+/** What Dino has made under names of its own that are never on food. */
+const NOT_FOOD_BRANDS = /(?<!\p{L})(gryzmaki|grill ?& ?chill|neo style|liff|lensil|famea|zoomigo)(?!\p{L})/iu
+
+const isNamedFood = (name: string): boolean => !NOT_FOOD.some((kind) => kind.test(name)) && !NOT_FOOD_BRANDS.test(name)
 
 interface DinoSpot {
   isAlcohol?: boolean
@@ -266,6 +291,7 @@ interface DinoLeaflet {
 
 const DINO = 'https://marketdino.pl/'
 const DINO_LIST = `${DINO}gazetki/lista/standard`
+const DINO_MAP = `${DINO}sitemap.xml`
 
 /** Every leaflet of Dino names the products on its pages. That of alcohol is not for this app. */
 function dinoLeaflets(html: string): DinoLeaflet[] {
@@ -278,6 +304,7 @@ function dinoLeaflets(html: string): DinoLeaflet[] {
 
 /** What the page of a product of Dino says of it. */
 export interface DinoProduct {
+  id: number
   details: { name: string, isAlcohol?: boolean }
   photos?: { main?: boolean, file?: { url?: string } }[]
   barcodes?: { value: string, type: string }[]
@@ -287,17 +314,27 @@ export interface DinoProduct {
 
 const dinoPage = (slug: string): string => `${DINO}produkt/${slug}`
 
-/** The products of a leaflet, once each, without those a name tells are not food. */
-const dinoFood = ({ pages }: DinoLeaflet): { id: string, slug: string }[] => {
-  const spots = pages.filter(({ isAlcohol }) => !isAlcohol).flatMap(({ hotspots = [] }) => hotspots)
-  const food = spots.flatMap(({ isAlcohol, product }) => (product?.slug && /^[\w-]+$/.test(product.slug) && !isAlcohol && !NOT_FOOD.test(product.name ?? '') ? [{ id: String(product.id), slug: product.slug }] : []))
-  return [...new Map(food.map((product) => [product.id, product])).values()]
+/** The products of a leaflet, once each, and whether what is said of them there leaves them among food. */
+const dinoNamed = ({ pages }: DinoLeaflet): { id: string, slug: string, isFood: boolean }[] => {
+  const spots = pages.flatMap(({ isAlcohol: allOfIt, hotspots = [] }) => hotspots.map((spot) => ({ ...spot, isAlcohol: allOfIt || spot.isAlcohol })))
+  const named = spots.flatMap(({ isAlcohol, product }) => (product?.slug && /^[\w-]+$/.test(product.slug) ? [{ id: String(product.id), slug: product.slug, isFood: !isAlcohol && isNamedFood(product.name ?? '') }] : []))
+  return [...new Map(named.map((product) => [product.id, product])).values()]
 }
+const dinoFood = (leaflet: DinoLeaflet) => dinoNamed(leaflet).filter(({ isFood }) => isFood)
 
-/** The products of all leaflets of Dino, once each: it names no others. */
-export async function dinoListed(get: Get): Promise<{ id: string, url: string }[]> {
-  const food = dinoLeaflets(await get(DINO_LIST)).flatMap(dinoFood)
-  return [...new Map(food.map(({ id, slug }) => [id, { id, url: dinoPage(slug) }])).values()]
+/**
+ * The pages of every product Dino names, once each: those in its leaflets, and then the rest of the
+ * map of its site. The map is as passing as the leaflets are: from 21 to 23 December 2026, when one
+ * leaflet gave way to the next, 370 of its 1568 pages left it and 396 came. What a leaflet has
+ * already told is not food is not asked about.
+ */
+export async function dinoListed(get: Get): Promise<{ slug: string, url: string }[]> {
+  const named = dinoLeaflets(await get(DINO_LIST)).flatMap(dinoNamed)
+  const map = [...(await get(DINO_MAP)).matchAll(/<loc>https:\/\/marketdino\.pl\/produkt\/([\w-]+)<\/loc>/g)].map(([, slug]) => slug!)
+  if (map.length === 0) throw new Error('no products in the map of the site')
+  const other = new Set(named.filter(({ isFood }) => !isFood).map(({ slug }) => slug))
+  const food = [...named.filter(({ isFood }) => isFood).map(({ slug }) => slug), ...map].filter((slug) => !other.has(slug))
+  return unique(food).map((slug) => ({ slug, url: dinoPage(slug) }))
 }
 
 export function dinoProductOn(html: string): DinoProduct | null {
@@ -339,27 +376,82 @@ const DINO_SHELVES: [RegExp, FoodCategory | null, Aisle?][] = [
   [/> (mąk|makaron|ryż|kasz|płatk|bułka tarta)/, 'grains'],
   [/> (olej|oliw)/, 'fats_oils'],
   [/> (przypraw|sól|dodatki do ciast)/, 'spices'],
-  [/> (bakalie)/, 'fruits', 'dry'],
-  [/> /, 'sweets']
+  [/> (bakalie)/, 'fruits', 'dry']
 ]
-const NOT_FOOD_SHELVES = /przemysłowe|chemia|kosmetyk|szkolne|samochod|choink|fajerwerk|zabawk|zwierz|kwiat/
+
+/**
+ * By the first words of the name, where the page names no shelf or one that is not among the above;
+ * the first that fits. The pages without a price name none, and those are what Dino has made under
+ * its own names, and meat, fruit and vegetables: a thing without a category counts as no food.
+ */
+const DINO_NAMED: [RegExp, FoodCategory, Aisle?][] = [
+  [/^(malin|truskaw|wiśni|jagod|borówk).*(mrożon|mroźny)/i, 'fruits', 'frozen'],
+  [/^(frytki|łódeczki|pizza|hot ?dog)/i, 'meals', 'frozen'],
+  [/mroźny ogród|^(warzywa na patelnię|mieszanka (włosk|chińsk))/i, 'vegetables', 'frozen'],
+  [/^lody/i, 'sweets', 'frozen'],
+  [/^(pierogi|uszka|knedle|kopytka|kluski|pyzy|krokiet|łazanki|lazani|flaki|gołąbki|sajgonki|danie|sałatk[ai] (jarzyn|jajecz))/i, 'meals'],
+  [/^(orzeszki|orzechy|migdały|rodzynki|śliwk[ai]) (.* )?w (biał\S* |mlecz\S* )?czekolad/i, 'sweets'],
+  [/^(filety?|płaty|polędwice) (.*(śledzi|mintaj|płoci|karpi|dorsz|mirun|łosos)|śledzi)|^(śledź|śledzik|łosoś|krewetki|paprykarz|tuńczyk|makrela|szprot|ryba)/i, 'fish'],
+  [/^(kiełbas|kabanos|parówk|frankfurt|serdel|salami|salceson|kaszank|metka|mortadel|mielonk|pasztet(?!\p{Ll}*ik)|baleron|wędzonk|szynka(?!.* (z|bez) kości)|polędwica(?!.* wołow)|schab piecz|kości wędz|boczek (parz|sur|wędz)|prosciutto|filet maślany)/iu, 'sausages'],
+  [/^(kurczak|kaczka|porcja rosoł|ćwiartka|podudzi|skrzydł|udziec z ind|szyja z ind|wątróbka z k|żołądki|serca drob|filet z (piersi|kurcz|indyk))/i, 'poultry'],
+  [/^(ketchup|majonez|musztard|sos |chrzan|ocet|rosół|bulion|mleczko kokos)/i, 'soups_sauces'],
+  [/wołow|cielęc/i, 'beef'],
+  [/wieprz|^(golonka|karkówka|schab|łopatka|żeberka|boczek|słonina|kości|mięso)/i, 'pork'],
+  [/^(margaryn|smalec)/i, 'fats_oils', 'dairy'],
+  [/^(olej|oliwa)/i, 'fats_oils'],
+  [/^(bułka tarta|panier|kasza|makaron|mąka|płatki|ryż|granola|musli)/i, 'grains'],
+  [/^(bułka|bułeczki|bagiet|bajgl|chleb|croissant|rogal|ciasto|babka|makowiec|rolada|drożdżówk|pasztecik|spód do pizzy|tortill)/i, 'baked'],
+  [/^(mleko|jogurt|kefir|maślank|śmietan|ser(?!\p{L})|serek|twaróg|masło|jaja|napój mleczn|deser)/iu, 'dairy_eggs'],
+  [/^(zupa|barszcz)/i, 'meals', 'dry'],
+  [/^(przypraw|majeranek|oregano|cynamon|bazylia|sól|soda|proszek do piecz|drożdże|żelatyna|\S+ (granulowan|mielon)\S* appetita)|appetita/i, 'spices'],
+  [/^(herbat|kawa|kakao|napój|napar|nektar(?!yn)|sok |syrop|woda|koncentrat napoju|piwo)/i, 'beverages'],
+  [/^(chips|chrupk|krakers|paluszki|popcorn|prażynk|precel|nacho)/i, 'snacks'],
+  [/^(orzech|orzeszk|migdał|nerkow|pistacj|fistasz|pestki|słonecznik|nasiona|mak |wiórki|mieszanka (orzech|studen|nerkow))/i, 'nuts_seeds', 'dry'],
+  [/^(rodzynk|daktyl|figi|morele|żurawin|skórka|egzotyczna mieszanka|(mieszanka|owoce|\S+( owoc)?) (.* )?(suszon|susz\. ))/i, 'fruits', 'dry'],
+  [/^(ananas|brzoskwin|mandaryn|gruszk|wiśni).*(syrop|w soku|\d\/\d)/i, 'fruits', 'canned'],
+  [/^(ananas|arbuz|awokado|banan|borówk|brzoskwin|cytryn|granat|grapefr|grejpf|gruszk|jabłk|kaki|kiwi|limonk|malin|mandaryn|mango|marakuj|melon|nektaryn|pomara|pomelo|śliwk|truskawk|winogron)/i, 'fruits'],
+  [/^(fasola|groch|ciecierzyc|soczewic).*\d\/\d/i, 'legumes', 'canned'],
+  [/^(fasola|groch|ciecierzyc|soczewic)/i, 'legumes'],
+  [/warzyw moc|konserwow|\d\/\d|^(korniszon|przecier|koncentrat pomid)/i, 'vegetables', 'canned'],
+  [/^(batat|bob|brokuł|burak|buraczki|cebul|cukini|czosnek|imbir|kalafior|kapust|koper|kukurydz|marche|natka|ogór|papryk|pieczark|pietruszk|pomidor|por(?!\p{L})|rukol|rzodkiew|sałat|seler|szczypior|szpinak|włoszczyzn|ziemniak|borowik|podgrzyb)/iu, 'vegetables'],
+  [/^(baton|biszkop|bombonier|budyń|ciastk|cukier|czekolad|draż|drops|dżem|figurk|galaretk|guma|herbatnik|jajk[ao]|kajmak|kisiel|krem|lizak|masa|miód|mleczne|pian|piernik|pralin|ptasie|rurki|wafe?l|żelki)/i, 'sweets']
+]
+/** Nuts and spices lie there next to dried fruit. */
+const MIXED_SHELVES = /suszone/
+/** The parts of the shop with nothing but food. The page of a product with a price mostly names one, and that is surer than its name. */
+const FOOD_PARTS = /^(artykuły (spożywcze|garmażeryjne)|warzywa i owoce|nabiał|mięso|ryby|lody i mrożonki|pieczywo|przekąski|wody, napoje|\P{L}*bezalkoholowe)/u
+/** Where only the shelf is named, that tells. A shelf that is not known here is left to the name. */
+const NOT_FOOD_SHELVES = /przemysłowe|chemia|kosm|farmac|szkolne|samochod|papiernicz|książk|odzież|worki|czyszcz|rośliny doniczk|choink|fajerwerk|zabawk|zwierz|kwiat|cydr/
 
 const shelfOf = ({ category }: DinoProduct) => `${category?.parentName ?? ''} > ${category?.name ?? ''}`.toLowerCase().replace(/^ > $/, '').trim()
 
-export const isDinoFood = (product: DinoProduct): boolean => product.details.isAlcohol !== true && !NOT_FOOD.test(product.details.name) && !NOT_FOOD_SHELVES.test(shelfOf(product))
+export function isDinoFood(product: DinoProduct): boolean {
+  if (product.details.isAlcohol === true) return false
+  const shelf = shelfOf(product)
+  return FOOD_PARTS.test(shelf) || (isNamedFood(product.details.name) && !NOT_FOOD_SHELVES.test(shelf))
+}
+
+/** What stands on the shelves for small children. */
+export const isDinoForChildren = (product: DinoProduct): boolean => /dzieci/.test(shelfOf(product))
 
 export function dinoPlace(product: DinoProduct): { category: FoodCategory | null, aisle: Aisle } {
-  const [, category, aisle] = DINO_SHELVES.find(([shelf]) => shelf.test(shelfOf(product))) ?? [null, null]
-  return { category, aisle: aisle ?? aisleOf({ name: product.details.name, category }) }
+  const { name } = product.details
+  const shelf = shelfOf(product)
+  const byShelf = DINO_SHELVES.find(([words]) => words.test(shelf))
+  const byName = DINO_NAMED.find(([words]) => words.test(name))
+  // What is left of the shelves of dry food is sweet.
+  const rest = shelf.startsWith('artykuły spożywcze') ? ([null, 'sweets'] as const) : null
+  const [, category = null, aisle] = (MIXED_SHELVES.test(shelf) ? (byName ?? byShelf) : (byShelf ?? byName)) ?? rest ?? []
+  return { category, aisle: aisle ?? aisleOf({ name, category }) }
 }
 
 /** Its name without what is meant for the shop: codes of a season, "mix", "kg" of what is weighed. And how much the price is for. */
 export function dinoSize({ details: { name }, price }: DinoProduct): { title: string, amount: number | null, unit: OfferUnit | null, loose: boolean } {
-  const title = name.replace(/(?<!\d)\s+(mix|(ZI|BN|WL|LA|JE)\d{2}|(zł\/)?kg|luz|szt)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
+  const title = name.replace(/(?<!\d)\s+(mix|(ZI|B[Nn]|WL|LA|JE)\d{2}|(zł\/)?kg|luz|szt)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
   const size = packed(title)
   // Without a size in its name it is weighed, and the price is that of a kilogram.
   if (size.amount === null && /^(kg|kilogram)/i.test(price?.unit ?? '')) return { title, amount: 1000, unit: 'g', loose: true }
-  return { title, ...size, loose: /\s(kg|luz)(\s|$)/.test(name) }
+  return { title, ...size, loose: /(?<!\d)\s(kg|luz)(\s|$)/.test(name) }
 }
 
 /** What it costs now, what it did before, and what has to be done for that. null without a price. */

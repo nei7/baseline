@@ -22,7 +22,7 @@ import { listShopProducts } from '../src/products/service'
 import { apart, spoken, valuesOf } from '../src/products/sites'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NO_PHOTO, BIEDRONKA_NOT_FOOD, DINO, GLOVO, type GlovoTile, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoPageOf, dinoPhoto, dinoProductPage, glovoFront, glovoPage, glovoPageOf, glovoPhoto, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, BIEDRONKA_NO_PHOTO, DINO, DINO_MAP, GLOVO, type GlovoTile, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoMap, dinoPageOf, dinoPhoto, dinoProductPage, glovoFront, glovoPage, glovoPageOf, glovoPhoto, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { openFoodFacts } from './setup/open-food-facts'
 import { PRODUCTS } from './setup/products'
 import { shopProduct } from './setup/shop-products'
@@ -102,7 +102,7 @@ const SNACKS = 'przekaski-sc.1/slone-przekaski-c.2'
 const ROLLS_AT_GLOVO = { id: '4600000000000000001', name: '7 Days Bake Rolls Pizza 150 g', price: 7.99, eans: '05900000000107' }
 const glovo = (...tiles: GlovoTile[]) => ({ [GLOVO]: glovoFront(SNACKS), [glovoPageOf(SNACKS)]: glovoPage(SNACKS, 'krakersy-s.3', ROLLS_AT_GLOVO, ...tiles) })
 
-/** The three shops: rolls, milk and bananas in one, butter and carrots in another, curd and sausage on offer in the third, and what is not wanted. */
+/** The three shops: rolls, milk and bananas in one, butter and carrots in another, curd and sausage on offer in the third, whose map names them as well, and what is not wanted. */
 async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
   const picture = await drawn()
   const rolls = { id: '1', name: '7 Days Bake Rolls Pizza 150 g', pack: '0.15kg' }
@@ -124,6 +124,7 @@ async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
     [lidlPageOf('11000003')]: lidlProductPage(lidlProduct('11000003', 'Zestaw kluczy', { keyfacts: { title: 'Zestaw kluczy', wonCategoryPrimary: 'Światy potrzeb/Warsztat i auto/Narzędzia' } })),
     ...Object.fromEntries(['11000001', '11000002'].map((id) => [lidlPhoto(id), picture])),
     [DINO]: dinoWeek('2026-12-17', '2026-12-23', CURD, SAUSAGE, { id: 23, name: 'Płyn do szyb 1l' }),
+    [DINO_MAP]: dinoMap(23, 22, 21),
     [dinoPageOf(21)]: dinoProductPage(21, CURD.name, { shelf: ['Nabiał', 'Sery białe'], codes: ['5900000000046'], price: '3.99', oldPrice: '5.49' }),
     [dinoPageOf(22)]: dinoProductPage(22, SAUSAGE.name, { shelf: ['Mięso i wędliny', 'Kiełbasy'], codes: ['270604'], price: '19.99', unit: 'Kilogramy' }),
     ...Object.fromEntries([21, 22].map((id) => [dinoPhoto(id), picture])),
@@ -158,7 +159,7 @@ describe('a look at the shops', () => {
     const asked = (chain: string) => site.asked.filter((url) => url.startsWith(chain) && !url.includes('/dw/') && !url.includes('/assets/'))
     expect(asked('https://zakupy.biedronka.pl')).toEqual([BIEDRONKA_MAP, ...[...BIEDRONKA_FOOD, 'artykuly-spozywcze/slone-przekaski', 'artykuly-spozywcze/slodycze', 'mrozone/lody', ...BIEDRONKA_NOT_FOOD].map(biedronkaPart), ...['1', '2', '3'].map(biedronkaPageOf)])
     expect(asked('https://www.lidl.pl')).toEqual([LIDL_MAP, ...LIDL_LISTS, ...['11000001', '11000002', '11000003', '11000004'].map(lidlPageOf)])
-    expect(asked('https://marketdino.pl')).toEqual([DINO, dinoPageOf(21), dinoPageOf(22)])
+    expect(asked('https://marketdino.pl')).toEqual([DINO, DINO_MAP, dinoPageOf(21), dinoPageOf(22)])
   })
 
   it('goes on where photographs are not there, and asks for none where the shop has only a drawing', async () => {
@@ -321,7 +322,8 @@ describe('a look at the shops', () => {
       [biedronkaPhoto('4')]: await drawn(),
       [biedronkaPart('nabial')]: biedronkaTiles({ id: '2', name: 'Mleczna Dolina Mleko 3,2% 1 l', pack: '1l' }),
       [LIDL_MAP]: lidlMap('11000001', '11000002'),
-      [DINO]: dinoWeek('2026-12-24', '2026-12-30', SAUSAGE)
+      [DINO]: dinoWeek('2026-12-24', '2026-12-30', SAUSAGE),
+      [DINO_MAP]: dinoMap(22)
     })
     expect(await refreshShopProducts('2026-12-28')).toEqual({ products: 7, read: 4, pictures: 1, missed: [] })
     expect(site.asked.filter((url) => url.endsWith('.html'))).toEqual([biedronkaPageOf('4')])
@@ -330,12 +332,85 @@ describe('a look at the shops', () => {
     expect(shopProducts().byKey.has('biedronka-3')).toBe(false)
     expect(existsSync(join(pictures, 'biedronka-3.webp'))).toBe(false)
     expect(existsSync(join(pictures, 'biedronka-4.webp'))).toBe(true)
-    // Dino names only what is on offer: what it named last week is still sold, until it has not been seen for long.
+    // What Dino named last week is still sold, until it has not been seen for long.
     expect(shopProducts().byKey.get('dino-21')).toMatchObject({ priceGr: 549, readOn: TODAY })
     expect(shopProducts().byKey.get('dino-22')).toMatchObject({ readOn: '2026-12-28' })
-    await shops({ [DINO]: dinoWeek('2027-03-25', '2027-03-31', SAUSAGE) })
+    await shops({ [DINO]: dinoWeek('2027-03-25', '2027-03-31', SAUSAGE), [DINO_MAP]: dinoMap(22) })
     await refreshShopProducts('2027-03-29')
     expect([...shopProducts().byKey.keys()].filter((key) => key.startsWith('dino'))).toEqual(['dino-22'])
+  })
+
+  describe('at Dino', () => {
+    const KEFIR = 'Kefir naturalny 400g'
+    /** A leaflet with sausage, and a map with a kefir and scissors that are only shown, bread with a price, and one page that is not there. */
+    const dino = async (more: Parameters<typeof leafletSites>[0] = {}) => {
+      const site = await shops({
+        [DINO]: dinoWeek('2026-12-17', '2026-12-23', SAUSAGE),
+        [DINO_MAP]: dinoMap(22, 24, 25, 26, 27),
+        [dinoPageOf(24)]: dinoProductPage(24, KEFIR, { price: null, shelf: null }),
+        [dinoPageOf(25)]: dinoProductPage(25, 'Nożyczki szkolne', { price: null, shelf: null }),
+        [dinoPageOf(26)]: dinoProductPage(26, 'Chleb żytni 500g', { price: '5.49', shelf: ['Pieczywo', 'Chleb zwykły piec'] }),
+        ...more
+      })
+      return () => site.asked.splice(0).filter((url) => url.startsWith('https://marketdino.pl'))
+    }
+    const known = () => shopProducts().products.flatMap(({ chain, id, readOn }) => (chain === 'Dino' ? [[id, readOn]] : []))
+
+    it('reads what the map names besides the leaflets, by the number on the page, and asks again only where there is a reason to', async () => {
+      const asked = await dino()
+      expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: [] })
+      expect(asked()).toEqual([DINO, DINO_MAP, ...[22, 24, 25, 26, 27].map(dinoPageOf)])
+      expect(known()).toEqual([['22', TODAY], ['24', TODAY], ['26', TODAY]])
+      // A page that only shows a product has a name and a photograph: the rest is by its name.
+      expect(shopProducts().byKey.get('dino-24')).toMatchObject({ name: KEFIR, url: dinoPageOf(24), category: 'dairy_eggs', aisle: 'dairy', amount: 400, unit: 'g', barcode: null, priceGr: null })
+      expect(shopProducts().byKey.get('dino-26')).toMatchObject({ category: 'baked', priceGr: 549 })
+
+      // The bread is in the leaflet now, and is one product still. Neither the kefir nor the scissors have a price to look for. The page that was gone may be back.
+      const week = '2026-12-28'
+      const later = await dino({ [DINO]: dinoWeek('2026-12-24', '2026-12-30', { id: 26, name: 'Chleb żytni 500g' }), [dinoPageOf(27)]: dinoProductPage(27, 'Miód 250g') })
+      await refreshShopProducts(week)
+      expect(later()).toEqual([DINO, DINO_MAP, ...[26, 22, 27].map(dinoPageOf)])
+      expect(known()).toEqual([['22', week], ['24', TODAY], ['26', week], ['27', week]])
+
+      // After three months both are looked at once more.
+      const last = await dino({ [DINO_MAP]: dinoMap(24, 25) })
+      await refreshShopProducts('2027-03-29')
+      expect(last()).toEqual([DINO, DINO_MAP, ...[22, 24, 25].map(dinoPageOf)])
+    })
+
+    it('remembers a page without food while the map does not name it, as it comes and goes', async () => {
+      await dino()
+      await refreshShopProducts(TODAY)
+      await dino({ [DINO_MAP]: dinoMap(24) })
+      await refreshShopProducts('2026-12-28')
+      const asked = await dino({ [DINO_MAP]: dinoMap(24, 25) })
+      await refreshShopProducts('2027-01-04')
+      expect(asked()).toEqual([DINO, DINO_MAP, dinoPageOf(22)])
+    })
+
+    it('keeps what it has when the map is empty, or a page is of another make', async () => {
+      await dino()
+      await refreshShopProducts(TODAY)
+      await dino({ [DINO_MAP]: '<urlset></urlset>' })
+      expect(await refreshShopProducts('2026-12-28')).toMatchObject({ missed: ['Dino'] })
+      // Not a page without food: that would be left alone for months.
+      const asked = await dino({ [dinoPageOf(26)]: '<html>Nowa strona</html>' })
+      expect(await refreshShopProducts('2027-01-04')).toMatchObject({ missed: [] })
+      expect(known()).toEqual([['22', '2027-01-04'], ['24', TODAY], ['26', TODAY]])
+      expect(asked()).toContain(dinoPageOf(26))
+      expect(shopProducts().notFood).toEqual([{ chain: 'Dino', id: 'x-25', readOn: TODAY }])
+    })
+
+    it('says no price where the page gives only that of two, and tells food for children', async () => {
+      await dino({
+        [dinoPageOf(24)]: dinoProductPage(24, 'Czekolada 100g', { price: '3.99', oldPrice: '3.99', specialPriceConditions: 'PRZY ZAKUPIE 2 SZTUK', codes: ['5900000000053'], shelf: ['Artykuły spożywcze', 'Czekolady mleczne'] }),
+        [dinoPageOf(26)]: dinoProductPage(26, 'Deser z jabłkiem 130g', { shelf: ['Artykuły spożywcze', 'Desery dla dzieci'] })
+      })
+      await refreshShopProducts(TODAY)
+      expect(shopProducts().byKey.get('dino-24')).toMatchObject({ priceGr: null, category: 'sweets' })
+      expect(shopProducts().byKey.get('dino-24')).not.toHaveProperty('forChildren')
+      expect(shopProducts().byKey.get('dino-26')).toMatchObject({ forChildren: true, category: null })
+    })
   })
 
   it('keeps what a product cost before, and since when it costs what it does', async () => {

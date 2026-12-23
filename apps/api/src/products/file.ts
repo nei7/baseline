@@ -115,6 +115,7 @@ export function pricesWith(before: readonly SeenPrice[], facts: PriceFacts, toda
 /** A page of a product that had no food on it, or was not there any more. */
 export interface PageWithout {
   chain: ShopSite
+  /** Of a page only its address is known of, the end of that. */
   id: string
   readOn: LocalDate
 }
@@ -127,7 +128,7 @@ export interface ShopProductFile {
   products: ShopProduct[]
   /** The day Glovo was last looked through. Missing where it was not yet, and in a file of an earlier version. */
   glovoAsOf?: LocalDate
-  /** Of a shop whose pages have no prices, so that they are not asked for again every week. Missing in a file of an earlier version. */
+  /** So that they are not asked for again every week. Not of Lidl. Missing in a file of an earlier version. */
   notFood?: PageWithout[]
   /** What products that are not listed any more have cost, by their keys: many of them come back. Missing in a file of an earlier version. */
   past?: Record<string, SeenPrice[]>

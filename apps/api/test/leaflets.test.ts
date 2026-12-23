@@ -14,7 +14,7 @@ import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
 import { sameInPrint, sameOffer } from '../src/leaflets/site'
-import { type SiteOffer, dayOfWeek, fetchPage, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
+import { type SiteOffer, dayOfWeek, dinoPlace, dinoProductOn, dinoSize, fetchPage, isDinoFood, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
 import { pictureAddress, replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceGenericFoods } from '../src/offers/products'
 import { SEEN_DAYS } from '../src/offers/service'
@@ -231,6 +231,48 @@ describe('the sites of the chains', () => {
     for (const url of site.asked) expect(url).not.toMatch(/[?]/)
     replaceLeafletSites(leafletSites({ [LIDL_FOOD]: '<html>Nowa strona</html>' }))
     await expect(offersOn(siteOffersOf('Lidl', TODAY))).rejects.toThrow('no offers')
+  })
+
+  describe('Dino: a product', () => {
+    const page = (name: string, shelf: [string, string] | null = null, alcohol = false) => dinoProductOn(dinoProductPage(1, name, { shelf, alcohol }))!
+    const isFood = (name: string, shelf: [string, string] | null = null, alcohol = false) => isDinoFood(page(name, shelf, alcohol))
+
+    it('is food by the part of the shop, where the page names one', () => {
+      expect(isFood('Zawieszka z piernika', ['Artykuły spożywcze', 'Pierniki'])).toBe(true)
+      // The shop writes one of its parts with a sign nobody sees.
+      expect(isFood('Napój chmielowy 0%', ['Bezalkoholowe\u200B', 'Piwa 0%'])).toBe(true)
+      expect(isFood('Miś 35cm', ['Artykuły przemysłowe', 'AGD drewniane'])).toBe(false)
+      expect(isFood('Tonik na serce 1l', ['Chemia i kosmetki', 'Farmaceutyki pozostałe'])).toBe(false)
+      expect(isFood('Bajka o misiu', ['', 'Książki'])).toBe(false)
+      expect(isFood('Bagietka z masłem', ['', 'Bagietki piec'])).toBe(true)
+      expect(isFood('Napój 0,5l', ['Wody, Napoje, Soki', 'Napoje'], true)).toBe(false)
+    })
+
+    it('is food by its name, where the page names no part', () => {
+      const food = ['Płynne białka jaj', 'Karmazyn filet', 'Papier ryżowy 200g', 'Kubki waflowe', 'Kwiat lipy 50g', 'Bukiet warzyw', 'Deska serów 200g', 'Figurka mikołaj 60g', 'Zestaw miodów 4x40g', 'Granat', 'Nasiona chia 200g', 'Napój energetyczny 250ml']
+      const other = ['Płyn do szyb 1l', 'Karma dla psa 1kg', 'Papier toalet. 8szt', 'Kubki papierowe 10szt', 'Kwiat storczyk szt', 'Masz. do golenia 5szt', 'Deska drewniana 35cm', 'Zestaw kokard', 'Łyżki wielokrotnego użytku', 'Gra planszowa', 'Nasiona słonecznika dla ptaków 1kg', 'Korektor Gryzmaki 5mm']
+      expect(food.filter((name) => !isFood(name))).toEqual([])
+      expect(other.filter((name) => isFood(name))).toEqual([])
+    })
+
+    it('has a category by its shelf, and by its name where that says nothing', () => {
+      const place = (name: string, shelf: [string, string] | null = null) => Object.values(dinoPlace(page(name, shelf)))
+      expect(place('Kiełbasa zwyczajna')).toEqual(['sausages', 'meat'])
+      expect(place('Szynka wieprzowa z kością')).toEqual(['pork', 'meat'])
+      expect(place('Maliny mrożone 500g')).toEqual(['fruits', 'frozen'])
+      expect(place('Nektarynka')).toEqual(['fruits', 'produce'])
+      expect(place('Bulion wołowy 120g')).toEqual(['soups_sauces', 'seasoning'])
+      expect(place('Makaron świderki 500g')).toEqual(['grains', 'dry'])
+      expect(place('Cokolwiek 100g')).toEqual([null, 'other'])
+      // Nuts lie with dried fruit, and a shelf nobody has seen yet is most likely of sweets.
+      expect(place('Orzech laskowy w łupinie', ['Warzywa i owoce', 'Owoce suszone'])).toEqual(['nuts_seeds', 'dry'])
+      expect(place('Panier do ryb 300g', ['Artykuły spożywcze', 'Panierki'])).toEqual(['grains', 'dry'])
+      expect(place('Pychotka 100g', ['Artykuły spożywcze', 'Nowości'])).toEqual(['sweets', 'sweets'])
+    })
+
+    it('is weighed when its name says so, not when it has a size in kilograms', () => {
+      expect(['Ryż biały 1,1 kg', 'Pomelo kg', 'Ser gouda luz 1kg'].map((name) => dinoSize(page(name)).loose)).toEqual([false, true, true])
+    })
   })
 
   it('are reported when nothing is found on them', async () => {
