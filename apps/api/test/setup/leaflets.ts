@@ -209,3 +209,48 @@ export function biedronkaProductPage(id: string, name: string, { trail, brand = 
     table
   ].join('\n')
 }
+
+// ---- the shop of Biedronka at Glovo ---------------------------------------------------------------
+
+export const GLOVO = 'https://glovoapp.com/pl/pl/warszawa/stores/biedronka-waw'
+export const glovoPageOf = (part: string) => `${GLOVO}?content=${encodeURIComponent(part)}`
+export const glovoPhoto = (id: string) => `https://glovo.dhmedia.io/image/${id}.jpg`
+
+export interface GlovoTile {
+  id: string
+  name: string
+  /** In złoty. */
+  price?: number
+  /** The price after a reduction; the one above is then the price before it. */
+  reduced?: number
+  eans?: string
+  photo?: string
+}
+
+/** What the page builds itself from is carried in scripts, a text cut in pieces anywhere. */
+const carried = (text: string) => `<html><body>${(text.match(/[^]{1,300}/g) ?? []).map((piece) => `<script>self.__next_f.push([1,${JSON.stringify(piece)}])</script>`).join('')}</body></html>`
+const contentOf = (data: object) => carried(`7:["$","$L1f",null,${JSON.stringify({ initialCategoryUnavailable: false, initialStoreContent: { data } })}]`)
+
+/** Its front page, which leads to its parts: "sery-c.12" of "nabial-sc.1". */
+export const glovoFront = (...parts: string[]) =>
+  contentOf({ activeElementSlug: 'top', body: parts.map((part) => ({ type: 'CAROUSEL', data: { slug: part.split('/').at(-1), action: { data: { path: `/v4/stores/1/addresses/2/content/main?nodeType=DEEP_LINK&link=${part}` } }, elements: [] } })) })
+
+/** The page of a part: the products of its first group, and a place for another one, which comes only as somebody scrolls. The barcodes stand in what is told about a tile being looked at. */
+export const glovoPage = (part: string, group: string, ...tiles: GlovoTile[]) =>
+  contentOf({
+    activeElementSlug: part.split('/').at(-1),
+    body: [
+      {
+        type: 'GRID',
+        data: {
+          slug: group,
+          elements: tiles.map(({ id, name, price, reduced, eans, photo = glovoPhoto(id) }) => ({
+            type: 'PRODUCT_TILE',
+            data: { id, name, price, imageUrl: photo, promotions: reduced === undefined ? [] : [{ type: 'PERCENTAGE_DISCOUNT', price: reduced }] },
+            actions: [{ trigger: 'onImpression', data: { events: [{ name: 'product_impressions.loaded', data: { productSKU: id, ...(eans !== undefined && { eans }) } }] } }]
+          }))
+        }
+      },
+      { type: 'CONTENT_PLACEHOLDER', data: { slug: 'inne-s.99', contentUri: 'https://api.glovoapp.com/v4/stores/1/addresses/2/content/partial?id=99' } }
+    ]
+  })

@@ -201,7 +201,7 @@ export function whole(flat: unknown[], at: unknown, depth = 0): unknown {
 export const placeWith = (flat: unknown[], ...fields: string[]): number => flat.findIndex((entry) => typeof entry === 'object' && entry !== null && fields.every((field) => field in entry))
 
 /** The array or object that starts at `at`, out of a longer text. */
-function jsonAt(text: string, at: number): unknown {
+export function jsonAt(text: string, at: number): unknown {
   let depth = 0
   let quoted = false
   for (let i = at; i < text.length; i++) {
@@ -226,7 +226,8 @@ function biedronkaTitle(html: string, slug: string): string {
 }
 
 const biedronka: Source = {
-  hosts: ['www.biedronka.pl', 'leaflet-api.prod.biedronka.cloud', 'images.biedronka.cloud', 'zakupy.biedronka.pl'],
+  // The last two are of Glovo, which delivers from its shops (products/glovo.ts).
+  hosts: ['www.biedronka.pl', 'leaflet-api.prod.biedronka.cloud', 'images.biedronka.cloud', 'zakupy.biedronka.pl', 'glovoapp.com', 'glovo.dhmedia.io'],
   async list(get, today) {
     const links = unescaped(await get('https://www.biedronka.pl/pl/gazetki')).matchAll(/https:\/\/www\.biedronka\.pl\/pl\/press,id,([a-z0-9]+),title,([a-z0-9-]*oferta-od-(\d{1,2})-(\d{1,2}))/g)
     const found = new Map([...links].map((link) => [link[1]!, link]))

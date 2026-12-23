@@ -89,14 +89,14 @@ export interface ShopProduct extends ProductFacts {
 /** How long a price stays in the history of a product. */
 const PRICES_DAYS = 730
 
-type PriceFacts = Pick<ProductFacts, 'priceGr' | 'amount' | 'unit' | 'priceFrom' | 'priceTo'>
+type PriceFacts = Pick<ProductFacts, 'priceGr' | 'amount' | 'unit' | 'priceFrom' | 'priceTo'> & Pick<SeenPrice, 'by'>
 
 /** What a page read on a day says of the price: seen on that day or, where it names the days, holding on those. */
-const seenOn = ({ priceGr, amount, unit, priceFrom, priceTo }: PriceFacts, day: LocalDate): SeenPrice | null =>
-  priceGr === null ? null : priceTo === undefined ? { priceGr, amount, unit, from: day, to: day } : { priceGr, amount, unit, from: priceFrom ?? day, to: priceTo, onOffer: true }
+const seenOn = ({ priceGr, amount, unit, priceFrom, priceTo, by }: PriceFacts, day: LocalDate): SeenPrice | null =>
+  priceGr === null ? null : priceTo === undefined ? { priceGr, amount, unit, from: day, to: day, ...(by && { by }) } : { priceGr, amount, unit, from: priceFrom ?? day, to: priceTo, onOffer: true }
 
-/** The prices the site had for a product, as far as the file knows. */
-export const sitePrices = (product: ShopProduct): SeenPrice[] => product.prices ?? [seenOn(product, product.readOn)].filter((price) => price !== null)
+/** The prices the site, or Glovo, had for a product, as far as the file knows. A price of Glovo is not from the day the page was read. */
+export const sitePrices = (product: ShopProduct): SeenPrice[] => product.prices ?? [product.glovo ? null : seenOn(product, product.readOn)].filter((price) => price !== null)
 
 /** Those not older than anybody would ask about. */
 export const keptPrices = (prices: readonly SeenPrice[], today: LocalDate): SeenPrice[] => prices.filter(({ to }) => to > addDays(today, -PRICES_DAYS))
@@ -107,7 +107,7 @@ export function pricesWith(before: readonly SeenPrice[], facts: PriceFacts, toda
   // On offer the site may say only what it costs now, which is no price of the product.
   const next = seenOn(facts, today)
   const last = prices.at(-1)
-  if (next && last && last.priceGr === next.priceGr && last.amount === next.amount && last.unit === next.unit && last.onOffer === next.onOffer && (!next.onOffer || next.from <= last.to)) prices[prices.length - 1] = { ...last, to: next.to }
+  if (next && last && last.priceGr === next.priceGr && last.amount === next.amount && last.unit === next.unit && last.by === next.by && last.onOffer === next.onOffer && (!next.onOffer || next.from <= last.to)) prices[prices.length - 1] = { ...last, to: next.to }
   else if (next) prices.push(next)
   return prices.length > 0 ? { prices } : {}
 }
@@ -125,6 +125,8 @@ export interface ShopProductFile {
   /** Somebody is looking through them, as far as anybody knows, until then: an instant. */
   busyUntil: string | null
   products: ShopProduct[]
+  /** The day Glovo was last looked through. Missing where it was not yet, and in a file of an earlier version. */
+  glovoAsOf?: LocalDate
   /** Of a shop whose pages have no prices, so that they are not asked for again every week. Missing in a file of an earlier version. */
   notFood?: PageWithout[]
   /** What products that are not listed any more have cost, by their keys: many of them come back. Missing in a file of an earlier version. */
