@@ -22,6 +22,7 @@ import 'package:baseline/features/kitchen/kitchen_timers.dart';
 import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/features/reminders/reminder_keeper.dart';
 import 'package:baseline/features/reminders/week_ready.dart';
+import 'package:baseline/features/scores/today_cards.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
 import 'package:baseline/offline/local_db.dart';
@@ -397,6 +398,15 @@ void main() {
     await _until(tester, find.text('${t('nights.last')}: 7 h'));
     await tester.pump(const Duration(seconds: 2));
     expect((await saved()).single.updatedAt, night.updatedAt);
+    // The server gave the night a sleep score, and the first screen shows that number in a ring. A recovery
+    // takes more nights than one, and nothing measured a pulse: those two rings say why they are empty.
+    final scored = (await ala.api.listScores(from: today, to: today)).items.single;
+    final rings = find.byType(ScoresTodayCard);
+    await _until(tester, find.descendant(of: rings, matching: find.text('${scored.sleep!.score}')));
+    expect(find.descendant(of: rings, matching: find.text(t('scores.bands.sleep.${scored.sleep!.band.wire}'))), findsOneWidget);
+    expect((scored.recovery, scored.strain, scored.stress), (null, null, null));
+    expect(find.descendant(of: rings, matching: find.text(t('scores.today.noRecovery'))), findsOneWidget);
+    expect(find.descendant(of: rings, matching: find.text(t('scores.today.noStrain'))), findsOneWidget);
     // The page about sleep draws the timeline of the night, which only the server keeps.
     await _tap(tester, find.widgetWithText(Btn, t('nights.open')));
     await _until(tester, find.byType(NightChart));
