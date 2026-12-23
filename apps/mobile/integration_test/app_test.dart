@@ -17,8 +17,11 @@ import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/notices.dart';
 import 'package:baseline/domain/signals.dart';
 import 'package:baseline/domain/ticks.dart';
+import 'package:baseline/features/assistant/week_text.dart';
 import 'package:baseline/features/kitchen/kitchen_timers.dart';
 import 'package:baseline/features/plan/planner_store.dart';
+import 'package:baseline/features/reminders/reminder_keeper.dart';
+import 'package:baseline/features/reminders/week_ready.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
 import 'package:baseline/offline/local_db.dart';
@@ -548,6 +551,95 @@ void main() {
     await _tap(tester, find.widgetWithText(Btn, t('reminders.switchOff')));
     await _untilShown(tester, 'reminders', gone: true);
     await ala.api.putHabitReminders(body: const HabitReminders(on: false, names: false));
+    await _kill(tester);
+  });
+
+  testWidgets('a week is written and read on its page, and the phone says that the Monday review is there', (tester) async {
+    _network.online = true;
+    final ala = await _ala();
+    final alarms = PhoneAlarms();
+    final content = await Content.load();
+    final today = ala.today(DateTime.now());
+    final monday = startOfIsoWeek(today);
+    // Something to write about, this week and in one that is long over.
+    final earlier = addDays(monday, -14);
+    PlannerItemInput done(String title, LocalDate date) => newPlanInput(PlannerKind.task, date, title).copyWith(doneDate: date);
+    await ala.api.putPlannerItem(id: newId(), body: done('Podlać kwiaty', today));
+    await ala.api.putPlannerItem(id: newId(), body: done('Umyć okna', addDays(earlier, 2)));
+
+    await _open(tester, _MemorySecrets(), alarms: alarms);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+
+    // The assistant reads nothing before a yes.
+    await _tap(tester, find.byTooltip(t('nav.assistant')));
+    await _tap(tester, find.widgetWithText(Btn, t('assistant.consent.agree')));
+    final card = find.widgetWithText(AppCard, t('assistant.summary.title.week'));
+    await _tap(tester, find.descendant(of: card, matching: find.widgetWithText(Btn, t('assistant.summary.write'))));
+    const headline = 'Tydzień z kilkoma zrobionymi rzeczami.';
+    await _until(tester, find.text(headline));
+
+    // The whole week: the sentences of the model next to what the app counted.
+    await _tap(tester, find.widgetWithText(Btn, t('assistant.week.open')));
+    await _until(tester, find.text('To był spokojny tydzień. Najwięcej działo się w jego środku.'));
+    expect(find.text(weekText(monday, today)), findsWidgets);
+    final review = await ala.api.getAssistantWeek(date: monday);
+    expect((review.facts.over, review.facts.to), (false, today));
+    final plan = find.byKey(ValueKey('$monday:plan'));
+    expect(find.descendant(of: plan, matching: find.text('Zadania z planu znikały jedno po drugim.')), findsOneWidget);
+    for (final number in weekNumbers(review.facts, WeekArea.plan)) {
+      expect(
+        find.descendant(of: plan, matching: find.text(number.value)),
+        findsWidgets,
+        reason: 'the number of the app: ${number.key}',
+      );
+    }
+    expect(find.text('Kroków było podobnie jak zwykle.'), findsNothing, reason: 'no paragraph without numbers: nobody counted steps');
+    expect(tester.takeException(), isNull);
+
+    // The server is asked to write on Mondays by itself.
+    await _tap(tester, find.byTooltip(t('common.back')));
+    await _tap(tester, find.byTooltip(t('assistant.settings.title')));
+    await _tap(tester, find.text(t('assistant.week.auto.switch')));
+    await _untilTrue(tester, () async => (await ala.api.getAssistant()).weekly.on, 'the server writes the week on Mondays');
+    await _until(tester, find.text((await ala.api.getAssistant()).weekly.time));
+
+    // Nobody sends the phone a word: Android wakes Dart at the moments the server may be done, and
+    // Dart asks. The clock here is turned back to a Monday with a review that was due, because the
+    // rule goes by the day of the week; the moment itself is a real one, kept by Android.
+    final container = ProviderScope.containerOf(tester.element(find.byType(BaselineApp)));
+    final zone = zoneNamed('Europe/Warsaw');
+    final ready = container.read(weekReadyProvider)..clock = () => momentOf(addDays(earlier, 9), '12:00', zone);
+    expect(await container.read(reminderKeeperProvider).switchOn(), isTrue);
+    await ala.api.putAssistantSummary(kind: SummaryKind.week, date: addDays(earlier, 6));
+    final word = content.reminders['week']!;
+    expect(await _notice('reminders', word.title), isNull, reason: 'on a Wednesday nothing is due');
+    ready.clock = () => momentOf(addDays(earlier, 7), '09:00', zone);
+    await alarms.wakeAt(weekGroup, [DateTime.now().add(const Duration(seconds: 8))]);
+    final told = (await _untilShown(tester, 'reminders', title: word.title, within: const Duration(seconds: 200)))!;
+    expect((told['id'], told['text'], told['scale']), (weekReadyId, word.body, false));
+    expect(told['buttons'], isEmpty);
+
+    // A tap on it, as Android hands it over, opens that week.
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'baseline/now',
+      const StandardMethodCodec().encodeMethodCall(MethodCall('open', '${word.url}/$earlier')),
+      (_) {},
+    );
+    await _until(tester, find.text(weekText(earlier, today)));
+    await _until(tester, find.text(headline));
+    expect((await ala.api.getAssistantWeek(date: earlier)).facts.over, isTrue);
+
+    // Logging out takes all of it off the phone.
+    await ala.api.putAssistantWeekly(body: AssistantWeekly(on: false, time: (await ala.api.getAssistant()).weekly.time));
+    await _tap(tester, find.byTooltip(t('nav.settings')));
+    await _tap(tester, find.widgetWithText(Btn, t('nav.signOut')));
+    await _until(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _untilShown(tester, 'reminders', gone: true);
     await _kill(tester);
   });
 
