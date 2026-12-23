@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { AssistantAllow } from '@baseline/shared'
+import { type AssistantAllow, type AssistantWeekly, WEEKLY_TIME } from '@baseline/shared'
 
-/** What the assistant may read, what it cost this month, and the way to switch it off. */
+/** What the assistant may read, whether it writes the review of the week by itself, what it cost this month, and the way to switch it off. */
 const { t } = useI18n()
 const toast = useToast()
 const store = useAssistantStore()
@@ -22,6 +22,20 @@ async function save(enabled: boolean, allow: AssistantAllow) {
     toast.add({ title: t(problemMessageKey(error)), color: 'error' })
   } finally {
     saving.value = false
+  }
+}
+
+const savingWeekly = ref(false)
+
+/** Kept at once, like a reminder: there is no button to forget. */
+async function saveWeekly(weekly: AssistantWeekly) {
+  savingWeekly.value = true
+  try {
+    await store.saveWeekly(weekly)
+  } catch (error) {
+    toast.add({ title: t(problemMessageKey(error)), color: 'error' })
+  } finally {
+    savingWeekly.value = false
   }
 }
 </script>
@@ -53,6 +67,41 @@ async function save(enabled: boolean, allow: AssistantAllow) {
           :loading="saving"
           @submit="save(true, $event)"
         />
+      </UCard>
+
+      <!-- Also with the assistant off, when this was left on: it would start again with the next yes. -->
+      <UCard
+        v-if="store.state.enabled || store.state.weekly.on"
+        as="section"
+        :aria-label="t('assistant.week.title')"
+      >
+        <h2 class="font-medium text-highlighted">
+          {{ t('assistant.week.title') }}
+        </h2>
+        <USwitch
+          :model-value="store.state.weekly.on"
+          :label="t('assistant.week.auto.switch')"
+          :description="t('assistant.week.auto.when')"
+          :disabled="savingWeekly"
+          class="mt-3"
+          @update:model-value="saveWeekly({ on: $event, time: store.state.weekly.time })"
+        />
+        <UFormField
+          v-if="store.state.weekly.on"
+          :label="t('assistant.week.auto.hour')"
+          class="mt-4"
+        >
+          <UInput
+            type="time"
+            :model-value="store.state.weekly.time"
+            :disabled="savingWeekly"
+            class="w-32"
+            @change="saveWeekly({ on: true, time: ($event.target as HTMLInputElement).value.slice(0, 5) || WEEKLY_TIME })"
+          />
+        </UFormField>
+        <p class="mt-4 text-sm text-muted">
+          {{ t('assistant.week.auto.note') }}
+        </p>
       </UCard>
 
       <UCard>

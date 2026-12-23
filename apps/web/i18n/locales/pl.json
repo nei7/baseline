@@ -1766,7 +1766,7 @@
     },
     "consent": {
       "title": "Zanim zaczniesz",
-      "where": "Asystent to model AI (Claude). Żeby odpowiedzieć, serwer wysyła do niego Twoje pytanie i te dane, na które się zgodzisz. Tylko wtedy, gdy o coś pytasz albo prosisz o podsumowanie.",
+      "where": "Asystent to model AI (Claude). Żeby odpowiedzieć, serwer wysyła do niego Twoje pytanie i te dane, na które się zgodzisz. Tylko wtedy, gdy o coś pytasz albo prosisz o podsumowanie. Jeśli włączysz podsumowanie tygodnia pisane w poniedziałek, serwer wyśle te dane także sam, raz w tygodniu.",
       "provider": "Model prowadzi firma Anthropic i przetwarza to, co dostanie, według własnych zasad.",
       "privacy": "Polityka prywatności Anthropic",
       "kept": "Rozmowy zapisują się na serwerze tej aplikacji. Możesz usunąć każdą z nich.",
@@ -1969,7 +1969,15 @@
         "day": "{day}: {mark}"
       },
       "muscles": "Ciężkie serie na partię mięśni",
-      "weeks": "Podsumowane tygodnie"
+      "weeks": "Podsumowane tygodnie",
+      "auto": {
+        "switch": "Pisz podsumowanie w każdy poniedziałek",
+        "when": "Serwer napisze je sam, o tygodniu, który się skończył.",
+        "hour": "Od godziny",
+        "note": "Raz w tygodniu serwer sam wysyła do modelu AI dane z zakończonego tygodnia: tylko te, na które się zgadzasz. Koszt idzie z miesięcznego budżetu asystenta. Gdy podsumowanie będzie gotowe, przyjdzie powiadomienie, jeśli masz je włączone.",
+        "stillOn": "Podsumowanie tygodnia pisane w poniedziałek jest włączone (od {time}). Po Twojej zgodzie serwer znów będzie wysyłać dane sam, raz w tygodniu.",
+        "change": "Zmień to w ustawieniach asystenta"
+      }
     },
     "settings": {
       "title": "Ustawienia asystenta",

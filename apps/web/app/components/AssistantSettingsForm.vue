@@ -25,6 +25,14 @@ const allow = reactive<AssistantAllow>({ ...props.state.allow })
   >
     <div class="grid gap-2 text-sm text-default">
       <p>{{ t('assistant.consent.where') }}</p>
+      <!-- Left on from before the assistant was switched off: a yes here starts it again, so it is said here. -->
+      <p v-if="!state.enabled && state.weekly.on">
+        {{ t('assistant.week.auto.stillOn', { time: state.weekly.time }) }}
+        <NuxtLink
+          to="/assistant/settings"
+          class="underline decoration-1 underline-offset-2"
+        >{{ t('assistant.week.auto.change') }}</NuxtLink>
+      </p>
       <p>
         {{ t('assistant.consent.provider') }}
         <a

@@ -6,6 +6,7 @@ import {
   type AssistantSettingsInput,
   type AssistantState,
   type AssistantSummary,
+  type AssistantWeekly,
   type Conversation,
   type ConversationView,
   type LocalDate,
@@ -68,6 +69,11 @@ export const useAssistantStore = defineStore('assistant', () => {
 
   async function saveSettings(input: AssistantSettingsInput) {
     state.value = await unwrap(api.PUT('/api/v1/assistant/settings', { body: input }))
+  }
+
+  /** Whether the review of the week is written by itself on Monday, and from which hour. */
+  async function saveWeekly(weekly: AssistantWeekly) {
+    state.value = await unwrap(api.PUT('/api/v1/assistant/weekly', { body: weekly }))
   }
 
   /** The front page: earlier conversations, the summaries of today and this week, and the weeks reviewed before. */
@@ -267,6 +273,7 @@ export const useAssistantStore = defineStore('assistant', () => {
     unanswered,
     loadState,
     saveSettings,
+    saveWeekly,
     loadFront,
     loadWeeks,
     loadWeek,
