@@ -4,8 +4,9 @@
  * the same two things a browser would. Nothing here is an official API, so any of it can stop
  * working when a chain changes its site. Then that chain is reported, and the others go on.
  *
- * Left out on purpose: Kaufland, which refuses programs, and Carrefour, whose robots.txt excludes
- * AI. Looked at on 2026-12-20. Lidl is here by the decision of the owner of this app, although the
+ * Left out on purpose: Kaufland, which refuses programs, and Carrefour. That one was left out on
+ * 2026-12-20 for its robots.txt, which no longer decides (see below), but nobody has asked for it since: one
+ * more chain is the owner's decision. Lidl is here by the decision of the owner of this app, although the
  * terms of its site ask for consent before anything is copied from it.
  *
  * The sites of Lidl and Dino also show the food on offer with its price, days and photograph, so no
