@@ -150,6 +150,27 @@ void main() {
     );
   });
 
+  test('a habit kept by staying under something is nothing to do: it is not on at its hour and not on the list', () {
+    TodayHabit ruled(String id, HabitCondition condition, {String? time}) {
+      final item = habit(id, time: time);
+      return item.copyWith(
+        habit: item.habit.copyWith(
+          rule: HabitRule(weekly: false, all: [condition]),
+        ),
+      );
+    }
+
+    final known = KnownDays(
+      today: day(_today, [
+        ruled('phone', const HabitCondition(of: 'screen_minutes', most: 120), time: '08:00'),
+        ruled('steps', const HabitCondition(of: 'steps', least: 8000)),
+      ]),
+    );
+    expect(_seen(known, '12:00'), 'Do odhaczenia dziś: 1 | • steps | [✓ steps: habit:steps:$_today]');
+    // The same on a day the phone works out by itself.
+    expect(_seen(known, '12:00', date: '2026-12-19'), 'Do odhaczenia dziś: 1 | • steps | [✓ steps: habit:steps:2026-12-19]');
+  });
+
   test('a habit with an amount logged in part is not offered a day off: the button could not take the amount away', () {
     final known = KnownDays(
       today: day(_today, [habit('partly', time: '08:00', log: HabitLogStatus.partial, minimalLabel: 'Trzy skłony')]),

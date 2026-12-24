@@ -5,6 +5,7 @@ library;
 import '../api/schema.g.dart';
 import 'basics.dart';
 import 'dates.dart';
+import 'habit_rules.dart';
 import 'habits.dart';
 import 'notices.dart';
 import 'planner.dart';
@@ -117,7 +118,8 @@ List<NowThing> _thingsOf(KnownDays known, LocalDate date, DateTime? Function(Str
     if (workout != null && !hard && !habits.any((item) => item.habit.auto is HabitAutoWorkout))
       NowThing(ThingKind.workout, workout.id, workout.name, date, at: moment(workoutTime)),
     for (final item in habits)
-      if (_isOpen(item, today!.date, date))
+      // A habit kept by staying under something is not a thing to do: the day says by itself how it went.
+      if (!isAtMost(kind: item.habit.kind, rule: item.habit.rule) && _isOpen(item, today!.date, date))
         NowThing(
           ThingKind.habit,
           item.habit.id,

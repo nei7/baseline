@@ -4,6 +4,7 @@
 library;
 
 import '../api/schema.g.dart';
+import 'habit_rules.dart';
 import 'planner.dart';
 
 /// plan, workout, checkin  the reminders of the day, each at the hour the person chose
@@ -41,8 +42,10 @@ bool hasMinimal(Habit habit) => habit.kind != HabitKind.limit && (habit.minimalT
 
 /// Whether a habit still waits on the day its item is of: it is expected, nothing final is logged,
 /// and a habit of some times a week has not had its times yet. An amount logged in part still waits.
+/// A habit whose rule asks for at most so much never waits: it is not done by doing something, and
+/// the day says by itself how it went.
 bool habitWaits(TodayHabit item) {
-  if (item.habit.archivedAt != null || !item.due) return false;
+  if (item.habit.archivedAt != null || !item.due || isAtMost(kind: item.habit.kind, rule: item.habit.rule)) return false;
   if (item.log != null && item.log!.status != HabitLogStatus.partial) return false;
   return switch (item.habit.schedule) {
     HabitScheduleTimesPerWeek(:final times) => item.stats.keptThisWeek < times,
