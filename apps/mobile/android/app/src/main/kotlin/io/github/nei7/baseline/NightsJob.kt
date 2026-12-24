@@ -9,8 +9,9 @@ import android.content.Context
 
 /**
  * About every hour, also when the app is closed: what a strap wrote down since is fetched from it,
- * and its nights go to the server, like those other straps and watches left in Health Connect. What
- * is a night and what is sent is up to Dart (nightsWhileClosed in main.dart); this only wakes it up.
+ * and its nights go to the server, like those other straps and watches left in Health Connect, and
+ * like the time the phone itself was in use. What is a night and what is sent is up to Dart
+ * (nightsWhileClosed in main.dart); this only wakes it up.
  */
 class NightsJob : JobService() {
     private val asked = mutableMapOf<Int, () -> Unit>()

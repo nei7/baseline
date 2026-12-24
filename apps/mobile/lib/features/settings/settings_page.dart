@@ -137,6 +137,7 @@ Future<void> leaveNothing(String? userId, DeviceSettings device) async {
   await device.setReminders(on: false);
   await device.setNow(on: false);
   await device.setHealth(on: false);
+  await device.setScreen(on: false);
   // The stores of the person go away with them; a moment for the last of them to let go of the database.
   await Future<void>.delayed(const Duration(milliseconds: 50));
   if (userId != null) await LocalDb.deleteFor(userId);

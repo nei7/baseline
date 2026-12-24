@@ -66,6 +66,9 @@ class DeviceSettings extends Store {
   /// The last day up to which the pulse was read there and sent.
   LocalDate? heartReadTo;
 
+  /// Whether it reads how long the phone was in use, and with which apps. Off until asked for, too.
+  bool screen = false;
+
   /// What measures the nights of the person, by id and the main one first, as the server last said:
   /// without a connection it tells which night of a day counts.
   List<String> trackers = const [];
@@ -81,6 +84,7 @@ class DeviceSettings extends Store {
     readHere = await _db.read('readHere', (json) => {...(json! as List).cast<String>()}) ?? readHere;
     signalsLeftOut = await _db.read('signalsLeftOut', (json) => {...(json! as List).cast<String>()}) ?? signalsLeftOut;
     heartReadTo = await _db.read('heartReadTo', (json) => json! as LocalDate);
+    screen = await _db.read('screen', (json) => json! as bool) ?? screen;
     trackers = await _db.read('trackers', (json) => [...(json! as List).cast<String>()]) ?? trackers;
   }
 
@@ -152,6 +156,12 @@ class DeviceSettings extends Store {
   Future<void> setHeartReadTo(LocalDate day) async {
     heartReadTo = day;
     await _db.write('heartReadTo', day);
+  }
+
+  Future<void> setScreen({required bool on}) async {
+    screen = on;
+    changed();
+    await _db.write('screen', on);
   }
 
   /// What the steps this phone counts are known by. It is made up once, and says nothing about the phone.

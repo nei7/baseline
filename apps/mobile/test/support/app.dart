@@ -10,6 +10,7 @@ import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
 import 'package:baseline/app/strap.dart';
+import 'package:baseline/app/usage.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/signals.dart';
@@ -29,6 +30,7 @@ import 'package:timezone/data/latest_all.dart' as zones;
 
 import 'fake_server.dart';
 import 'fake_strap.dart';
+import 'fake_usage.dart';
 
 late Content content;
 
@@ -293,7 +295,7 @@ class FakeHealth implements HealthStore {
 
 /// A phone on which Ala is logged in, with nothing kept on it.
 class Phone {
-  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.health, this.strap, this.container);
+  Phone._(this.server, this._secrets, this._settings, this.alarms, this.camera, this.health, this.usage, this.strap, this.container);
 
   static Future<Phone> start(Map<String, Object?> answers) async {
     await LocalDb.deleteFor(ala.user.id);
@@ -308,24 +310,43 @@ class Phone {
     final alarms = SpyAlarms();
     final camera = FakeCamera();
     final health = FakeHealth();
+    final usage = FakeUsage();
     final strap = FakeStrap();
     final settings = LocalDb.inMemory();
-    return Phone._(server, secrets, settings, alarms, camera, health, strap, _containerFor(session, DeviceSettings(settings), alarms, camera, health, strap));
+    return Phone._(
+      server,
+      secrets,
+      settings,
+      alarms,
+      camera,
+      health,
+      usage,
+      strap,
+      _containerFor(session, DeviceSettings(settings), alarms, camera, health, usage, strap),
+    );
   }
 
-  static ProviderContainer _containerFor(Session session, DeviceSettings device, Alarms alarms, BarcodeCamera camera, HealthStore health, StrapRadio strap) =>
-      ProviderContainer(
-        overrides: [
-          sessionProvider.overrideWith((_) => session),
-          contentProvider.overrideWithValue(content),
-          deviceProvider.overrideWith((_) => device),
-          alarmsProvider.overrideWithValue(alarms),
-          cameraProvider.overrideWithValue(camera),
-          healthProvider.overrideWithValue(health),
-          strapRadioProvider.overrideWithValue(strap),
-          strapPaceProvider.overrideWithValue(quick),
-        ],
-      );
+  static ProviderContainer _containerFor(
+    Session session,
+    DeviceSettings device,
+    Alarms alarms,
+    BarcodeCamera camera,
+    HealthStore health,
+    UsageStore usage,
+    StrapRadio strap,
+  ) => ProviderContainer(
+    overrides: [
+      sessionProvider.overrideWith((_) => session),
+      contentProvider.overrideWithValue(content),
+      deviceProvider.overrideWith((_) => device),
+      alarmsProvider.overrideWithValue(alarms),
+      cameraProvider.overrideWithValue(camera),
+      healthProvider.overrideWithValue(health),
+      usageProvider.overrideWithValue(usage),
+      strapRadioProvider.overrideWithValue(strap),
+      strapPaceProvider.overrideWithValue(quick),
+    ],
+  );
 
   final FakeServer server;
   final MemorySecrets _secrets;
@@ -333,6 +354,7 @@ class Phone {
   final SpyAlarms alarms;
   final FakeCamera camera;
   final FakeHealth health;
+  final FakeUsage usage;
   final FakeStrap strap;
   ProviderContainer container;
 
@@ -343,11 +365,11 @@ class Phone {
     await session.restore();
     final device = DeviceSettings(_settings);
     await device.load();
-    container = _containerFor(session, device, alarms, camera, health, strap);
+    container = _containerFor(session, device, alarms, camera, health, usage, strap);
   }
 
   /// What Android starts about every hour while the app is closed.
-  Future<void> whileClosed() => syncWhileClosed(server.client, _secrets, _settings, health, strap, alarms, pace: quick);
+  Future<void> whileClosed() => syncWhileClosed(server.client, _secrets, _settings, health, usage, strap, alarms, pace: quick);
 
   Widget get app => UncontrolledProviderScope(container: container, child: const BaselineApp());
 }

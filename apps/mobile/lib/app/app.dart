@@ -10,6 +10,7 @@ import '../features/nights/signals_store.dart';
 import '../features/nights/strap_store.dart';
 import '../features/reminders/reminder_keeper.dart';
 import '../features/reminders/week_ready.dart';
+import '../features/screen/screen_store.dart';
 import '../widgets/overlays.dart';
 import 'alarms.dart';
 import 'health.dart';
@@ -45,6 +46,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
       if (now != null) unawaited(Future(_refreshReminders));
       if (now != null) unawaited(Future(_askOfAssistant));
       if (now != null) unawaited(Future(_visitStrap));
+      if (now != null) unawaited(Future(_sendScreen));
       if (before != null && now == null) {
         unawaited(ref.read(alarmsProvider).forget());
         unawaited(ref.read(healthProvider).syncHourly(on: false));
@@ -71,8 +73,15 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     if (mounted && ref.read(userIdProvider) != null) await ref.read(signalsProvider).loadAnew();
   }
 
+  /// How the phone itself was used goes to the server at the same moments. It is short work, and
+  /// does not wait for the strap.
+  Future<void> _sendScreen() async {
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(screenProvider).load();
+  }
+
   /// The app may lie behind others for days without being closed.
   Future<void> _syncNights() async {
+    await _sendScreen();
     await _visitStrap();
     if (mounted && ref.read(userIdProvider) != null) await ref.read(nightsProvider).loadAnew();
   }
@@ -104,6 +113,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     unawaited(_refreshReminders());
     unawaited(_askOfAssistant());
     unawaited(_visitStrap());
+    unawaited(_sendScreen());
     ref.read(resumedProvider.notifier).state++;
   }
 

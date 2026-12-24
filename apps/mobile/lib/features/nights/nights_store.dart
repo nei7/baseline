@@ -7,8 +7,11 @@ import '../../api/schema.g.dart';
 import '../../app/health.dart';
 import '../../app/personal_store.dart';
 import '../../app/providers.dart';
+import '../../app/usage.dart';
 import '../../domain/dates.dart';
 import '../../domain/nights.dart';
+import '../screen/screen_store.dart';
+import '../screen/screen_sync.dart';
 import '../today/today_store.dart';
 import 'night_sync.dart';
 import 'signal_sync.dart';
@@ -33,10 +36,11 @@ enum NightPeriod {
 /// server has is shown, also when it came from elsewhere. Of those from Health Connect no copy is
 /// kept: without a connection there they are.
 class NightsStore extends PersonalStore {
-  NightsStore(super.ref) : _ref = ref, _health = ref.read(healthProvider), _device = ref.read(deviceProvider);
+  NightsStore(super.ref) : _ref = ref, _health = ref.read(healthProvider), _usage = ref.read(usageProvider), _device = ref.read(deviceProvider);
 
   final Ref _ref;
   final HealthStore _health;
+  final UsageStore _usage;
   final DeviceSettings _device;
 
   /// Oldest first.
@@ -77,6 +81,9 @@ class NightsStore extends PersonalStore {
   NightsInput? ofStrap;
   List<NightsInput> ofApps = const [];
   List<NightsInput> get measured => [?ofStrap, ...ofApps];
+
+  /// What this phone goes by on the server, while it sends how long it was in use.
+  String? _phone;
 
   /// Why the server did not get it, when it did not.
   String? unsentKey;
@@ -140,6 +147,9 @@ class NightsStore extends PersonalStore {
 
   /// Whether it is an app whose nights are read on this phone.
   bool isOfApp(Tracker tracker) => ofApps.any((nights) => nights.tracker?.id == tracker.id);
+
+  /// Whether it is this phone, and the time it was in use is read here.
+  bool isThisPhone(Tracker tracker) => tracker.id == _phone;
 
   /// Two screens may ask at once; they wait for the same answer.
   Future<void> load() => _loading ??= _load().whenComplete(() => _loading = null);
@@ -220,11 +230,13 @@ class NightsStore extends PersonalStore {
     final can = await _health.available();
     final allowed = _device.health && await _health.allowed();
     final signals = await signalsRead(_health, _device);
+    final screen = await screenRead(_usage, _device);
     final closed = allowed || signals.steps || signals.heart ? await _health.allowedWhileClosed() : null;
     final found = allowed ? await _read() : const <NightsInput>[];
     final diary = StrapDiary(db, zoneNamed(session.timeZone));
     final strap = await fromPhone(diary.strap);
     final strapNights = strap == null ? null : await fromPhone(() => diary.nightsOf(strap));
+    final phone = screen ? await _device.phoneTracker() : null;
     if (isGone) return;
     available = can;
     here = allowed;
@@ -232,7 +244,9 @@ class NightsStore extends PersonalStore {
     unreadable = found == null;
     ofApps = found ?? const [];
     ofStrap = strapNights;
-    await _health.syncHourly(on: strap != null || (closed ?? false));
+    _phone = phone;
+    // How the phone was used is not in Health Connect: a closed app may read it without being let in there.
+    await _health.syncHourly(on: strap != null || (closed ?? false) || screen);
   }
 
   /// null when Android did not manage to hand it over.
@@ -286,20 +300,25 @@ class NightsStore extends PersonalStore {
   }
 
   /// Takes away a tracker with all it measured. One this phone reads is read no more, because otherwise
-  /// all of it would be back within the hour: the strap is let go, and an app is left out.
+  /// all of it would be back within the hour: the strap is let go, an app is left out, and the time
+  /// this phone was in use is switched off.
   Future<void> remove(Tracker tracker) async {
     if (isOfStrap(tracker)) await _ref.read(strapProvider).leave();
     final before = _device.healthLeftOut;
     if (isOfApp(tracker)) await _device.setHealthLeftOut({...before, tracker.id});
     final signalsBefore = _device.signalsLeftOut;
     if (_device.readHere.contains(tracker.id)) await _device.setSignalsLeftOut({...signalsBefore, tracker.id});
+    final screenHere = isThisPhone(tracker);
+    if (screenHere) await _device.setScreen(on: false);
     // It may be sending them right now.
     await _loading;
+    if (screenHere) await _ref.read(screenProvider).loadAnew();
     try {
       await api.removeTracker(id: tracker.id);
     } on Object {
       await _device.setHealthLeftOut(before);
       await _device.setSignalsLeftOut(signalsBefore);
+      if (screenHere) await _device.setScreen(on: true);
       rethrow;
     }
     await loadAnew();

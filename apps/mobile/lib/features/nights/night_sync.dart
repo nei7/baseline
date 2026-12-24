@@ -16,9 +16,11 @@ import '../../app/health.dart';
 import '../../app/providers.dart';
 import '../../app/session.dart';
 import '../../app/strap.dart';
+import '../../app/usage.dart';
 import '../../domain/dates.dart';
 import '../../domain/nights.dart';
 import '../../offline/local_db.dart';
+import '../screen/screen_sync.dart';
 import 'signal_sync.dart';
 import 'strap_diary.dart';
 import 'strap_talk.dart';
@@ -66,6 +68,7 @@ Future<void> syncWhileClosed(
   SecretStore secrets,
   LocalDb deviceDb,
   HealthStore health,
+  UsageStore usage,
   StrapRadio radio,
   Alarms alarms, {
   StrapPace pace = const StrapPace(),
@@ -76,17 +79,20 @@ Future<void> syncWhileClosed(
   final mayRead = person != null && (await health.allowedWhileClosed() ?? false);
   final sleep = mayRead && device.health && await health.allowed();
   final signals = mayRead ? await signalsRead(health, device) : (steps: false, heart: false);
-  final reads = sleep || signals.steps || signals.heart;
+  // How the phone was used is not in Health Connect, so nothing there has to let a closed app in.
+  final screen = person != null && await screenRead(usage, device);
+  final reads = sleep || signals.steps || signals.heart || screen;
   for (final (wanted, what) in [
     (sleep, () async => sendNights(session.api, await readNights(health, session, device))),
     (signals.steps || signals.heart, () => sendAppSignals(session.api, health, session, device)),
+    (screen, () => sendScreen(session.api, usage, session, device)),
   ]) {
     if (!wanted) continue;
     try {
       await what();
     } on PlatformException catch (error) {
       // The next hour may be better, and the strap has nothing to do with it.
-      debugPrint('Health Connect could not be read: $error');
+      debugPrint('The phone could not be read: $error');
     }
   }
   final visits = session.userId != null && await _visitWhileClosed(session, radio, pace);

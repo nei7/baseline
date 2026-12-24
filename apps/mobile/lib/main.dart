@@ -14,6 +14,7 @@ import 'app/health.dart';
 import 'app/providers.dart';
 import 'app/session.dart';
 import 'app/strap.dart';
+import 'app/usage.dart';
 import 'domain/content.dart';
 import 'features/assistant/assistant_store.dart';
 import 'features/kitchen/kitchen_timers.dart';
@@ -36,6 +37,7 @@ Future<void> main() async {
       alarms: PhoneAlarms(),
       camera: const PhoneCamera(),
       health: const PhoneHealth(),
+      usage: const PhoneUsage(),
       strap: PhoneStrap(),
     ),
   );
@@ -90,7 +92,8 @@ Future<void> tickedOff() async {
 }
 
 /// Runs without a screen, about every hour, when nights are read on this phone and the app is closed
-/// (NightsJob.kt): the strap is visited, and what it and other apps have since goes to the server.
+/// (NightsJob.kt): the strap is visited, and what it and other apps have since goes to the server,
+/// and so does how the phone itself was used.
 @pragma('vm:entry-point')
 Future<void> nightsWhileClosed() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -102,7 +105,7 @@ Future<void> nightsWhileClosed() async {
   await health.startWithoutScreen(() async {
     final (client, device) = (http.Client(), LocalDb('baseline-device.db'));
     try {
-      await syncWhileClosed(client, KeystoreSecrets(), device, health, strap, PhoneAlarms());
+      await syncWhileClosed(client, KeystoreSecrets(), device, health, const PhoneUsage(), strap, PhoneAlarms());
     } finally {
       client.close();
       await device.close();
@@ -120,9 +123,10 @@ Future<Widget> baseline(
   Alarms alarms = const NoAlarms(),
   BarcodeCamera camera = const NoCamera(),
   HealthStore health = const NoHealth(),
+  UsageStore usage = const NoUsage(),
   StrapRadio strap = const NoStrap(),
 }) async => ProviderScope(
-  overrides: await prepared(client, secrets, deviceDb, server: server, alarms: alarms, camera: camera, health: health, strap: strap),
+  overrides: await prepared(client, secrets, deviceDb, server: server, alarms: alarms, camera: camera, health: health, usage: usage, strap: strap),
   child: const BaselineApp(),
 );
 
@@ -135,6 +139,7 @@ Future<List<Override>> prepared(
   Alarms alarms = const NoAlarms(),
   BarcodeCamera camera = const NoCamera(),
   HealthStore health = const NoHealth(),
+  UsageStore usage = const NoUsage(),
   StrapRadio strap = const NoStrap(),
 }) async {
   zones.initializeTimeZones();
@@ -151,6 +156,7 @@ Future<List<Override>> prepared(
     alarmsProvider.overrideWithValue(alarms),
     cameraProvider.overrideWithValue(camera),
     healthProvider.overrideWithValue(health),
+    usageProvider.overrideWithValue(usage),
     strapRadioProvider.overrideWithValue(strap),
   ];
 }
