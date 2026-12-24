@@ -85,6 +85,8 @@ export function bitsOf(text: string): Bit[] {
 export const OVER = [
   /(produkt |wyrob |czekolada |moga? |moze )*(moze|moga)( \S+)? (zawierac|wystepowac|wystapic)/,
   /mozliwa (obecnosc|zawartosc)/,
+  // "Kasza z pszenicy orkisz. gluten, jęczmień, żyto, soja": the same sentence with its beginning lost.
+  /(?<=[a-z]\. ?)gluten, (jeczmien|zyto|owies|pszenic|soj|mlek|jaj|orzech|sezam)/,
   /(alergeny|alergen|informacj\S+|uwaga|przechowyw\S+|wartosc\S* odzywcz\S*|producent|kraj pochodzenia|pochodzenie|opakowan\S+ \S+ atmosfer)( |:|$)/,
   /(pakowan\S+|zapakowan\S+) w atmosfer/,
   /(sporzadzon|wyprodukowan|przygotowan|wytworzon|uzyt)\S* (z|ze|na|w)( |$)/,

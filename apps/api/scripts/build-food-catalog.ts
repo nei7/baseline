@@ -12,13 +12,15 @@
  * vitamins and minerals listed in NUTRIENTS. What is left out: baby, fast and restaurant foods,
  * products named after their brand, and everything else of the source (portions, amino acids,
  * single fatty acids). Where both sets have a food, the newer Foundation analysis wins.
- * Polish names for the common foods come from data/food-names-pl.json, by NDB number.
+ * Polish names for the common foods come from data/food-names-pl.json, by NDB number, and those
+ * foods are as they are here: without what American makers add to flour and milk (without-additions.ts).
  *
  * The result is committed. The server writes it to the database when it starts (src/nutrition/catalog.ts).
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { FOOD_CATEGORIES, type FoodCategory, NUTRIENT_KEYS, type NutrientKey } from '@baseline/shared'
+import { type Amounts, withoutAdditions } from './without-additions'
 
 interface Upstream {
   description: string
@@ -113,13 +115,18 @@ function load(path: string, key: string): Upstream[] {
   return foods
 }
 
-function convert(food: Upstream, source: Dataset) {
-  const ndb = String(food.ndbNumber)
+function amountsOf(food: Upstream): Amounts {
   const amounts = new Map<string, number>()
   for (const entry of food.foodNutrients ?? []) {
     const number = entry.nutrient?.number
     if (number && typeof entry.amount === 'number' && Number.isFinite(entry.amount)) amounts.set(number, entry.amount)
   }
+  return amounts
+}
+
+function convert(food: Upstream, source: Dataset) {
+  const ndb = String(food.ndbNumber)
+  const amounts = ndb in namesPl ? withoutAdditions(ndb, amountsOf(food), inLegacy) : amountsOf(food)
   const first = (...numbers: string[]) => numbers.map((number) => amounts.get(number)).find((amount) => amount !== undefined)
 
   const protein = first('203')
@@ -164,6 +171,12 @@ type Food = NonNullable<ReturnType<typeof convert>>
 
 const foundation = load(foundationPath, 'FoundationFoods')
 const sr = load(srPath, 'SRLegacyFoods')
+const legacy = new Map(sr.map((food) => [String(food.ndbNumber), food]))
+const inLegacy = (ndb: string): Amounts => {
+  const food = legacy.get(ndb)
+  if (!food) throw new Error(`SR Legacy has no food ${ndb}`)
+  return amountsOf(food)
+}
 const stats = { noMacros: 0, droppedGroup: 0, branded: 0, replaced: 0 }
 
 const kept = new Map<string, Food>()
@@ -207,6 +220,7 @@ const header = {
   datasets: ['Foundation Foods 2026-10-29', 'SR Legacy 2018-04'],
   license: 'CC0-1.0',
   citation: 'U.S. Department of Agriculture, Agricultural Research Service. FoodData Central. fdc.nal.usda.gov.',
+  changes: 'Foods with a Polish name are without the iron, vitamins and folic acid that are added to flour, milk and juice in the United States.',
   per: '100 g'
 }
 const lines = foods.map((food) => `    ${JSON.stringify(food)}`).join(',\n')

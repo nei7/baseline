@@ -28,7 +28,7 @@ export interface CatalogFood {
 }
 
 export interface FoodCatalog {
-  meta: { source: string, datasets: string[], license: string, citation: string, per: string }
+  meta: { source: string, datasets: string[], license: string, citation: string, changes: string, per: string }
   foods: CatalogFood[]
 }
 

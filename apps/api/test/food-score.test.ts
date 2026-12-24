@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BAND_FROM, type ListedIngredient, SCORE_BANDS, SCORE_REASONS, readIngredients, scoreBand } from '@baseline/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { COMPOSITION_KEYS, type IngredientCatalog, knownAs } from '../src/nutrition/composition'
+import { COMPOSITION_KEYS, type IngredientCatalog, knownAs, knownByNumber } from '../src/nutrition/composition'
 import { additivesIn, hasNitrites, ofFactories, processingOf } from '../src/nutrition/food-processing'
 import { type ScoredFood, foodScore } from '../src/nutrition/food-score'
 import { type LabelValues, asOnLabel, sharesOf } from '../src/nutrition/ingredient-shares'
@@ -63,6 +63,8 @@ describe('a list of ingredients', () => {
     expect(read('Składniki: mleko, sól. Może zawierać: orzechy, jaja.')).toEqual(['mleko', 'sol'])
     expect(read('truskawki, cukier. Sporządzono z 45 g owoców na 100 g produktu. Łączna zawartość cukru 60 g na 100 g.')).toEqual(['truskawki', 'cukier'])
     expect(read('ser (z mleka), masło 82 % tłuszczu')).toEqual(['ser (z mleka)', 'maslo'])
+    // The sentence about allergens with its beginning lost.
+    expect(read('Kasza z pszenicy orkisz. gluten, jęczmień, żyto, soja')).toEqual(['kasza z pszenicy orkisz'])
   })
 
   it('that is written badly gives what can be read of it', () => {
@@ -77,6 +79,35 @@ describe('a list of ingredients', () => {
     expect(shares[1]!.grams).toBeCloseTo(20, 0)
     expect(shares[4]!.grams).toBeLessThan(3)
     expect(sharesOf([])).toBeNull()
+  })
+
+  describe('with compounds in it', () => {
+    const grams = (text: string, values: LabelValues | null = null) => Object.fromEntries(sharesOf(readIngredients(text), values)!.map((share) => [share.name, share.grams]))
+
+    it('has the parts of each in an order of their own', () => {
+      const dish = 'sos 46 % [woda, cukier 4,5 %, papryka, sól, przyprawy]; ryż gotowany 39 %; mięso z kurczaka 15 %'
+      for (const values of [null, label(120, 4.7, 1.1, 22, { sugarsG: 5.6 })]) {
+        const shares = grams(dish, values)
+        // Salt in the sauce does not make a pinch of the rice that is listed after it.
+        expect(shares['ryz gotowany']).toBeCloseTo(39, 0)
+        expect(shares['mieso z kurczaka']).toBeCloseTo(15, 0)
+        expect(shares.sol).toBeLessThan(2)
+        // The parts are together as much as the sauce.
+        expect(shares.woda! + shares.cukier! + shares.papryka! + shares.sol! + shares.przyprawy!).toBeCloseTo(46, 0)
+      }
+    })
+
+    it('has the compounds in the order too: what stands after one is no more than it', () => {
+      const shares = grams('mąka pszenna, cukier, 4 % skórka pomarańczowa (skórka pomarańczowa, woda), kakao, sól', label(349, 5.2, 17.9, 40.9, { sugarsG: 22 }))
+      expect(shares.kakao).toBeLessThan(5)
+      expect(shares['maka pszenna']).toBeGreaterThan(shares['skorka pomaranczowa']!)
+    })
+
+    it('takes a percentage in one for a part of the product, unless it does not fit there', () => {
+      expect(grams('mąka (pszenna 53 %, żytnia 8 %), woda, sól')).toMatchObject({ pszenna: expect.closeTo(53, 0) as number, zytnia: expect.closeTo(8, 0) as number })
+      // Of 40 % of filling 60 % is apple.
+      expect(grams('nadzienie 40 % (jabłka 60 %, cukier), mąka pszenna, sól').jablka).toBeCloseTo(24, 0)
+    })
   })
 
   it('and what 100 g has tell it better together', () => {
@@ -116,6 +147,48 @@ describe('the table of ingredients', () => {
     expect(knownAs('glazura')?.groups.cheese).toBeUndefined()
     expect(knownAs('kwasek cytrynowy')!.most).toBe(1)
     expect(knownAs('cos zupelnie innego')).toBeNull()
+    // Cream cheese and a creamy gouda, the mould on a cheese and a cheese with mould.
+    expect(kcal('serek smietankowy')).not.toBe(kcal('ser gouda smietankowy'))
+    expect(knownAs('plesn z gatunku penicillium candidum')).toBeNull()
+    expect(knownAs('ser z niebieska plesnia')!.groups.cheese).toBe(100)
+    // A cut of pork named after the fish it looks like, pasta named after its eggs, and sprouts, which are no longer beans.
+    expect(knownAs('poledwica lososiowa')!.groups).toMatchObject({ redMeat: expect.any(Number) as number })
+    expect(knownAs('filet z lososia')!.groups).toMatchObject({ seafood: expect.any(Number) as number })
+    expect(knownAs('makaron 4-jajeczny')!.groups).toMatchObject({ refinedGrain: expect.any(Number) as number })
+    expect(knownAs('kielki fasoli mung')!.groups).toEqual({ vegetable: expect.any(Number) as number })
+    // Olives are not their oil, and candied peel is mostly sugar.
+    expect(kcal('oliwki zielone')).toBeLessThan(200)
+    expect(knownAs('kandyzowana skorka pomaranczowa')!.groups.addedSugar).toBeGreaterThan(50)
+  })
+
+  it('knows that grain and pulses which were boiled hold their own weight of water and more', () => {
+    for (const name of ['ciecierzyca', 'fasola biala', 'soczewica czerwona', 'ryz', 'kasza peczak']) {
+      const [dry, boiled] = [knownAs(name)!, knownAs(`${name} gotowana`)!]
+      expect(boiled.composition.water, name).toBe(68)
+      expect(boiled.composition.kcal / dry.composition.kcal, name).toBeLessThan(0.45)
+      expect(boiled.composition.iron / dry.composition.iron, name).toBeCloseTo(boiled.composition.kcal / dry.composition.kcal, 1)
+    }
+    // Meat and vegetables have as much after as before.
+    expect(knownAs('mieso z kurczaka gotowane')!.composition.water).toBe(knownAs('mieso z kurczaka')!.composition.water)
+  })
+
+  it('takes an extract for the pinch it is', () => {
+    expect(knownAs('ekstrakt z marchwi')!.most).toBe(1)
+    expect(knownAs('marchew')!.most).toBeUndefined()
+  })
+
+  it('tells grain that goes into the pot from flour, by its name and by its number', () => {
+    for (const name of ['ryz', 'ryz bialy', 'kasza manna', 'kuskus', 'kasza jeczmienna', 'makaron pszenny']) expect(knownAs(name)!.boiled, name).toBe(true)
+    for (const name of ['maka ryzowa', 'maka pszenna', 'maka jeczmienna', 'chleb']) expect(knownAs(name)!.boiled, name).toBeUndefined()
+    for (const number of [20005, 20028, 20133, 20409, 20420, 20444, 20466]) expect(knownByNumber(number)!.boiled, String(number)).toBe(true)
+    for (const number of [20481, 20018, 20061]) expect(knownByNumber(number)!.boiled, String(number)).toBeUndefined()
+  })
+
+  it('says which vitamins nobody has measured, and which are not there', () => {
+    // Water and sugar hold none, plants have no D and B12, and what drying leaves of C nobody can tell.
+    for (const name of ['woda', 'cukier', 'ryz', 'marchew']) expect(knownAs(name)!.unknown, name).toEqual([])
+    expect(knownAs('cebula suszona')).toMatchObject({ unknown: ['vitaminC'], composition: { vitaminC: 0 } })
+    expect(knownAs('papryka liofilizowana')!.unknown).not.toContain('vitaminC')
   })
 })
 
@@ -189,6 +262,84 @@ describe('the score', () => {
     const { composition } = examine({ name: 'Ser gouda', ingredients: 'mleko, sól, kultury bakterii', per100: label(356, 25, 27, 2, { satFatG: 18, saltG: 1.6 }) })!
     expect(composition).toMatchObject({ kcal: 356, protein: 25, fat: 27, satFat: 18, sodium: 640 })
     expect(composition.calcium).toBeGreaterThan(500)
+  })
+})
+
+describe('refined grain', () => {
+  const grain = (name: string, ingredients: string | null = null, per100: LabelValues | null = null) => examine({ name, ingredients, per100 })!.brings.groups.refinedGrain
+  const score = (name: string, ingredients: string | null = null, per100: LabelValues | null = null) => examine({ name, ingredients, per100 })!.score!.value
+
+  it('costs nothing in rice, groats and pasta that go into the pot', () => {
+    for (const name of ['Ryż basmati', 'Kasza manna', 'Kuskus', 'Kasza jęczmienna perłowa', 'Makaron świderki']) expect(grain(name), name).toBe(0)
+    // Of pasta the list says flour.
+    expect(grain('Makaron świderki', 'mąka makaronowa pszenna')).toBe(0)
+    expect(grain('Makaron muszelki', 'semolina z pszenicy durum', label(355, 12, 1.5, 72))).toBe(0)
+    // White rice is in the middle: neither praised nor marked down.
+    const basmati = score('Ryż basmati długoziarnisty', null, label(352, 7.8, 0.8, 78, { sugarsG: 0.3, satFatG: 0.2, saltG: 0.01 }))
+    expect(basmati).toBeGreaterThanOrEqual(45)
+    expect(basmati).toBeLessThan(70)
+    expect(score('Ryż brązowy')).toBeGreaterThan(basmati + 15)
+  })
+
+  it('costs nothing in a dish that was boiled, or that is still to be', () => {
+    expect(grain('Kurczak z ryżem', 'ryż gotowany 50 %, kurczak 30 %, woda, sól', label(130, 9, 2, 19))).toBe(0)
+    expect(grain('Ryż z warzywami', 'ryż 60 %, marchew, groszek, sól', label(340, 8, 1, 74))).toBe(0)
+    // The flour in the same dish does cost.
+    expect(grain('Kurczak z ryżem w sosie', 'ryż gotowany 40 %, kurczak 30 %, woda, mąka pszenna 5 %, sól', label(140, 9, 2, 20))).toBeGreaterThan(0)
+  })
+
+  it('costs as much as in the paper in flour, bread, puffed grain and breakfast cereals', () => {
+    expect(grain('Mąka pszenna')).toBeGreaterThan(5)
+    expect(grain('Bułka', 'mąka pszenna, woda, sól, drożdże')).toBeGreaterThan(3)
+    expect(grain('Wafle ryżowe', 'ryż biały, sól', label(385, 8, 3, 80))).toBeGreaterThan(3)
+    expect(grain('Chrupki kukurydziane', 'kasza kukurydziana', label(380, 7, 1, 85))).toBeGreaterThan(3)
+    expect(grain('Musli chrupiące', 'płatki ryżowe, cukier, olej słonecznikowy', label(420, 6, 10, 76))).toBeGreaterThan(1)
+  })
+
+  it('is whole grain when the name says so, and pulses when they were milled', () => {
+    const whole = examine({ name: 'Mąka orkiszowa pełnoziarnista', ingredients: 'mąka orkiszowa', per100: null })!.brings.groups
+    expect([whole.refinedGrain, whole.wholeGrain! > 5]).toEqual([0, true])
+    const lentils = examine({ name: 'Makaron z soczewicy czerwonej', ingredients: 'mąka z czerwonej soczewicy', per100: label(340, 25, 2, 50, { fiberG: 6 }) })!
+    expect([lentils.brings.groups.refinedGrain, lentils.brings.groups.legume! > 1]).toEqual([0, true])
+    expect(lentils.score!.value).toBeGreaterThan(85)
+  })
+})
+
+describe('what was made of something wetter or drier than its list says', () => {
+  const has = (name: string, ingredients: string, per100: LabelValues) => examine({ name, ingredients, per100 })!.brings
+
+  it('is tofu, and not the soya and the water it was pressed out of', () => {
+    const { composition, groups } = has('Tofu naturalne', 'woda, ziarna soi 40 %, substancja zestalająca: siarczan wapnia', label(130, 14, 8, 1.5))
+    expect(composition.iron).toBeLessThan(4)
+    expect(composition.calcium).toBeGreaterThan(200)
+    expect(groups.legume).toBeGreaterThan(0)
+  })
+
+  it('is cheese, with what was added to it', () => {
+    const plain = has('Ser gouda', 'mleko, sól, kultury bakterii', label(356, 25, 27, 2))
+    const withNuts = has('Ser gouda z orzechami', 'mleko, orzechy włoskie 5 %, sól, kultury bakterii', label(370, 24, 29, 2))
+    expect([plain.milk, plain.fermented]).toEqual([1, 1])
+    expect(plain.composition.calcium).toBeGreaterThan(500)
+    expect(withNuts.groups.nuts).toBeGreaterThan(0.1)
+    expect(withNuts.composition.calcium).toBeGreaterThan(400)
+    // Yoghurt stays as wet as its milk.
+    expect(has('Jogurt naturalny', 'mleko, kultury bakterii', label(61, 4.3, 3, 4.7)).composition.calcium).toBeLessThan(200)
+  })
+
+  it('is beans from a tin, though the list says beans and no more', () => {
+    const tin = label(98, 6.5, 0.5, 13, { fiberG: 6 })
+    const dry = has('Fasola biała', 'fasola biała', label(333, 23, 0.9, 45, { fiberG: 15 }))
+    for (const list of ['fasola biała', 'fasola biała, woda, sól']) {
+      const boiled = has('Fasola biała', list, tin)
+      expect(boiled.composition.potassium, list).toBeLessThan(dry.composition.potassium / 2)
+      expect(boiled.groups.legume, list).toBeLessThan(dry.groups.legume! / 2)
+    }
+  })
+
+  it('knows of how much of it nobody has measured a vitamin', () => {
+    const { unknown } = has('Suszona cebula z olejem', 'cebula suszona 90 %, olej rzepakowy', label(420, 8, 10, 74))
+    expect(unknown.vitaminC).toBeGreaterThan(0.5)
+    expect(unknown.potassium).toBe(0)
   })
 })
 
@@ -272,6 +423,7 @@ describe('the score a screen shows', () => {
       ['Woda mineralna gazowana', 'beverages', null],
       ['Kawa mielona', 'beverages', null],
       ['Herbata czarna', 'beverages', null],
+      ['Ceylon Premium Tea', 'beverages', null],
       ['Pieprz czarny mielony', 'spices', null],
       ['Przyprawa do gyrosa', 'spices', 'sól, papryka, czosnek, kurkuma, kolendra'],
       ['Deserek dla dzieci jabłko', null, 'jabłka'],

@@ -9,13 +9,15 @@
  * U.S. Department of Agriculture, Agricultural Research Service. FoodData Central. fdc.nal.usda.gov.
  *
  * It keeps more than data/food-catalog.json does (choline, the two fatty acids of fish oil and the
- * carotenoids), as the rating of food counts them, and only the foods of the table. Run it again
- * when a number is added there. The result is committed.
+ * carotenoids), as the rating of food counts them, and only the foods of the table. A value nobody
+ * has measured is null, and what American makers add to bread and milk is not in them
+ * (without-additions.ts). Run it again when a number is added there. The result is committed.
  */
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { COMPOSITION_KEYS, type CompositionKey, type IngredientCatalog } from '../src/nutrition/composition'
 import { INGREDIENTS } from '../src/nutrition/ingredient-table'
+import { type Amounts, withoutAdditions } from './without-additions'
 
 interface Upstream {
   description: string
@@ -42,11 +44,13 @@ const NUTRIENTS: Record<CompositionKey, string[]> = {
   iron: ['303'],
   zinc: ['309'],
   copper: ['312'],
+  manganese: ['315'],
   selenium: ['317'],
   vitaminA: ['320'],
   vitaminB1: ['404'],
   vitaminB2: ['405'],
   vitaminB3: ['406'],
+  vitaminB5: ['410'],
   vitaminB6: ['415'],
   folate: ['435'],
   vitaminB12: ['418'],
@@ -69,18 +73,22 @@ const byNumber = new Map(all.map((food) => [Number(food.ndbNumber), food]))
 const wanted = [...new Set(INGREDIENTS.flatMap(([, { ndb }]) => (ndb === null ? [] : [ndb])))].sort((a, b) => a - b)
 
 const rounded = (value: number) => Number(value.toPrecision(4))
+const inLegacy = (ndb: number | string): Amounts => {
+  const food = byNumber.get(Number(ndb))
+  if (!food) throw new Error(`SR Legacy has no food ${ndb}`)
+  return new Map((food.foodNutrients ?? []).flatMap(({ amount, nutrient }) => (nutrient?.number && typeof amount === 'number' ? [[nutrient.number, amount] as const] : [])))
+}
 
 const foods: IngredientCatalog['foods'] = {}
 for (const ndb of wanted) {
-  const food = byNumber.get(ndb)
-  if (!food) throw new Error(`SR Legacy has no food ${ndb}`)
-  const amounts = new Map((food.foodNutrients ?? []).flatMap(({ amount, nutrient }) => (nutrient?.number && typeof amount === 'number' ? [[nutrient.number, amount] as const] : [])))
+  const amounts = withoutAdditions(String(ndb), inLegacy(ndb), inLegacy)
   const of = (key: CompositionKey) => {
-    const total = NUTRIENTS[key].reduce((sum, number) => sum + (amounts.get(number) ?? 0), 0)
+    const measured = NUTRIENTS[key].flatMap((number) => amounts.get(number) ?? [])
+    const total = measured.reduce((sum, amount) => sum + amount, 0)
     // The two fatty acids are in grams there.
-    return rounded(key === 'omega3' ? total * 1000 : total)
+    return measured.length === 0 ? null : rounded(key === 'omega3' ? total * 1000 : total)
   }
-  foods[ndb] = [food.description, ...COMPOSITION_KEYS.map(of)]
+  foods[ndb] = [byNumber.get(ndb)!.description, ...COMPOSITION_KEYS.map(of)]
 }
 
 const file: IngredientCatalog = {

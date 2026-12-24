@@ -85,7 +85,7 @@ describe('a dish', () => {
     expect(broccoli.value).toBeGreaterThan(rice.value + 40)
     // Of the energy, broccoli gives a twelfth: the dish is rice with something green.
     expect(both.value).toBeGreaterThan(rice.value)
-    expect(both.value).toBeLessThan((rice.value + broccoli.value) / 2 - 10)
+    expect(both.value).toBeLessThan((rice.value + broccoli.value) / 2 - 5)
   })
 
   it('is in the group of NOVA of its ingredients, by their energy', () => {
@@ -157,7 +157,7 @@ describe('a dish', () => {
     const lines: [string, number][] = [['Makaron spaghetti, suchy', 320], ['Wołowina mielona 10% tłuszczu, surowa', 400], ['Pomidory krojone z puszki', 800], ['Marchew, surowa', 150], ['Oliwa z oliwek', 20], ['Sól kuchenna jodowana', 6], ['Woda z kranu', 100]]
     const whole = dish(...lines)!
     // The strongest first.
-    expect(whole).toMatchObject({ raisedBy: ['Oliwa z oliwek'], loweredBy: ['Makaron spaghetti, suchy', 'Wołowina mielona 10% tłuszczu, surowa', 'Sól kuchenna jodowana'] })
+    expect(whole).toMatchObject({ raisedBy: ['Pomidory krojone z puszki', 'Marchew, surowa', 'Oliwa z oliwek'], loweredBy: ['Wołowina mielona 10% tłuszczu, surowa', 'Makaron spaghetti, suchy', 'Sól kuchenna jodowana'] })
     for (const names of [whole.raisedBy, whole.loweredBy]) expect(names.length).toBeLessThanOrEqual(3)
     expect(whole.raisedBy.filter((name) => whole.loweredBy.includes(name))).toEqual([])
     // What the words say is what happens.
@@ -256,15 +256,42 @@ describe('a food of the catalogue', () => {
   })
 
   it('holds as much of its kind as there is of it: cooked rice a third of dry rice, and no more meat than its weight', () => {
-    const [dry, cooked] = [brought('Ryż biały długoziarnisty, suchy').groups.refinedGrain!, brought('Ryż biały, gotowany').groups.refinedGrain!]
-    expect(cooked / dry).toBeGreaterThan(0.25)
-    expect(cooked / dry).toBeLessThan(0.45)
+    for (const [group, dry, cooked] of [['wholeGrain', 'Ryż brązowy długoziarnisty, suchy', 'Ryż brązowy, gotowany'], ['legume', 'Soczewica, sucha', 'Soczewica, gotowana']] as const) {
+      const less = brought(cooked).groups[group]! / brought(dry).groups[group]!
+      expect(less, cooked).toBeGreaterThan(0.25)
+      expect(less, cooked).toBeLessThan(0.45)
+    }
     const most: Record<string, number> = { redMeat: 3.53, curedMeat: 3.53, poultry: 3.53, seafood: 3.53, nuts: 7.05 }
     const over = polish.flatMap((food) => {
       const told = toldOf(rowOf(food))
       return Object.entries(told?.brought.groups ?? {}).filter(([key, value]) => value > (most[key] ?? Infinity)).map(([key, value]) => `${food.namePl}: ${key} ${value}`)
     })
     expect(over).toEqual([])
+  })
+
+  it('loses nothing for refined grain when it goes into the pot, and does when it is flour, bread or puffed', () => {
+    for (const name of ['Ryż biały długoziarnisty, suchy', 'Ryż biały, gotowany', 'Kasza jęczmienna perłowa, sucha', 'Kuskus, suchy', 'Kuskus, gotowany', 'Makaron spaghetti, suchy', 'Makaron, gotowany', 'Makaron jajeczny, suchy']) expect(brought(name).groups.refinedGrain ?? 0, name).toBe(0)
+    for (const name of ['Mąka pszenna uniwersalna', 'Mąka ryżowa biała', 'Ryż dmuchany', 'Chleb żytni']) expect(brought(name).groups.refinedGrain, name).toBeGreaterThan(2)
+    // Whole grain counts for it whichever way it is eaten.
+    for (const name of ['Ryż brązowy długoziarnisty, suchy', 'Kasza gryczana palona, sucha', 'Makaron spaghetti pełnoziarnisty, suchy', 'Płatki owsiane górskie, suche']) expect(brought(name).groups.wholeGrain, name).toBeGreaterThan(3)
+  })
+
+  it('has the vitamins of its row, and says which of them nobody has measured', () => {
+    const { composition, unknown } = brought('Kasza gryczana palona, sucha')
+    expect(composition.magnesium).toBeGreaterThan(200)
+    expect(unknown.magnesium).toBe(0)
+    // A plant has none of these two, though nobody wrote it down.
+    expect([composition.vitaminD, composition.vitaminB12, unknown.vitaminD, unknown.vitaminB12]).toEqual([0, 0, 0, 0])
+  })
+
+  it('has nothing of what American mills and dairies add', () => {
+    const flour = named('Mąka pszenna uniwersalna').nutrients
+    // The law there asks for 4.4 mg of iron and 154 µg of folic acid in 100 g (21 CFR 137.165); the grain itself leaves a quarter of that.
+    expect(flour.fe).toBeLessThan(2)
+    expect(flour.b1).toBeLessThan(0.2)
+    expect(flour.folate).toBeLessThan(60)
+    expect(named('Makaron spaghetti, suchy').nutrients.fe).toBeLessThan(2.5)
+    expect(named('Ryż biały długoziarnisty, suchy').nutrients.fe).toBeLessThan(1.5)
   })
 
   it('without a Polish name is known where the table has its number', () => {

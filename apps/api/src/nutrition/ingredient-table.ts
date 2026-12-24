@@ -61,9 +61,13 @@ export interface Kind {
   fresh?: true
   /** Made of several things, and known better as a whole than from its own list: cheese, chocolate, mayonnaise. */
   whole?: true
+  /** Pressed out of what its list names, cheese out of milk and tofu out of soya: most of the water is gone, and some of all the rest. */
+  pressed?: true
+  /** Grain that is boiled in water and eaten as it is: rice, groats, pasta. What that changes in the score is in product-rating.ts. */
+  boiled?: true
 }
 
-type Extra = Pick<Kind, 'most' | 'industrial' | 'culinary' | 'fresh' | 'whole' | 'made'>
+type Extra = Pick<Kind, 'most' | 'industrial' | 'culinary' | 'fresh' | 'whole' | 'pressed' | 'boiled' | 'made'>
 type Row = [names: RegExp, kind: Kind]
 
 const of = (ndb: number | null, groups: FoodGroups = {}, extra: Extra = {}): Kind => ({ ndb, groups, ...extra })
@@ -77,6 +81,7 @@ const nut = (ndb: number): Kind => of(ndb, { nuts: 7.05, plantOil: 32 })
 const flour = (ndb: number): Kind => of(ndb, { refinedGrain: 6.25 })
 const wholeFlour = (ndb: number): Kind => of(ndb, { wholeGrain: 6.25 })
 const grain = (ndb: number): Kind => of(ndb, { refinedGrain: 3.53 })
+const boiled = (ndb: number): Kind => of(ndb, { refinedGrain: 3.53 }, { boiled: true })
 const wholeGrain = (ndb: number): Kind => of(ndb, { wholeGrain: 3.53 })
 /** Dry beans: half a cup of cooked ones is about 35 g of these. */
 const legume = (ndb: number): Kind => of(ndb, { legume: 1.45 })
@@ -84,7 +89,7 @@ const fish = (ndb: number, ounces = 2.7): Kind => of(ndb, { seafood: ounces }, {
 const meat = (ndb: number): Kind => of(ndb, { redMeat: 2.5 }, { fresh: true })
 const cured = (ndb: number): Kind => of(ndb, { curedMeat: 3.4 }, { whole: true })
 const poultry = (ndb: number): Kind => of(ndb, { poultry: 2.5 }, { fresh: true })
-const cheese = (ndb: number, extra: Extra = {}): Kind => of(ndb, { cheese: 100 }, { whole: true, ...extra })
+const cheese = (ndb: number, extra: Extra = {}): Kind => of(ndb, { cheese: 100 }, { whole: true, pressed: true, ...extra })
 const dairy = (ndb: number, extra: Extra = {}): Kind => of(ndb, {}, extra)
 const nothing = (most: number, extra: Extra = {}): Kind => made({ kcal: 0 }, {}, { most, ...extra })
 
@@ -104,6 +109,10 @@ export const INGREDIENTS: Row[] = [
   [/\bolejk?(ek|ki|kow)\b|(koncentrat|ekstrakt|barwiac)\S* (owocow\S* i |warzywn\S* i )?roslin/, nothing(0.5)],
   [/lecytyn/, nothing(0.7, { industrial: true })],
 
+  // Olives are named for what they are stuffed with: garlic, peppers, anchovies.
+  [/^oliwk\S* .*(czarn|kalam)/, of(9193, { vegetable: 0.74, plantOil: 9.4 })],
+  [/^oliwk/, of(9195, { vegetable: 0.74, plantOil: 13 })],
+
   // ---- sweeteners ------------------------------------------------------------------------------
   [/erytrytol/, made({ kcal: 0, carbs: 100 }, {}, { industrial: true })],
   [/maltitol|sorbitol|ksylitol|izomalt|mannitol|laktitol|poliol|syrop malt/, made({ kcal: 240, carbs: 100 }, {}, { industrial: true })],
@@ -115,7 +124,7 @@ export const INGREDIENTS: Row[] = [
   [/^(laktoz|cukier mlecz)/, made({ kcal: 380, carbs: 95, sugars: 95, water: 5 }, {}, { industrial: true })],
   [/glukoz|dekstroz|fruktoz/, INDUSTRIAL_SUGAR],
   [/syrop (klonow)/, of(19353, { addedSugar: 60 }, { culinary: true })],
-  [/syrop (slodow|jeczm|ryzow)|ekstrakt.*slod|slod.*ekstrakt|slodowy/, of(19352, { addedSugar: 71 }, { most: 8 })],
+  [/syrop (slodow|jeczm|ryzow)|ekstrakt\S* .*(slod(u|ow)|s\wodu)|slod(u|ow).*ekstrakt|slodowy/, of(19352, { addedSugar: 71 }, { most: 8 })],
   [/miod( |$)|miodu/, of(19296, { addedSugar: 82 }, { culinary: true })],
   [/melas/, of(19304, { addedSugar: 75 }, { culinary: true })],
   [/syrop (z )?(agaw|daktyl|cukr|trzcin|burak)|\bkarmel(u|em|ow[aey])?\b|roztwor cukr/, of(19351, { addedSugar: 76 }, { culinary: true })],
@@ -136,6 +145,8 @@ export const INGREDIENTS: Row[] = [
   [/\b(olej|oleje).*(arachid|orzesz)|^arachidow/, oil(4042)],
   [/\b(olej|oleje|tluszcz).*\bryzow/, oil(4037)],
   [/olej rybi|^tran( |$)/, made({ kcal: 900, fat: 100, satFat: 20, unsatFat: 75 }, {}, { most: 3 })],
+  // Of pumpkin seeds, hazelnuts, hemp: what vitamins they have differs from one to the other.
+  [/^(?!.*(rzepak|roslin)).*\b(olej|oleje) .*(pest|nasion|orzech|awokad|konop|czarnusz|wiesiol|migdal|ostropest|ogorecz|dyni)/, made({ kcal: 884, fat: 100, satFat: 9, unsatFat: 86 }, { plantOil: 100 }, { culinary: true })],
   [/\b(olej|oleje|tluszcz).*(rzepak|roslin)|^rzepakow|^olej/, oil(4582)],
   [/margaryn|miks tluszcz/, of(4617, { plantOil: 40 }, { industrial: true, whole: true })],
   [/smalec|(tluszcz|sadlo).*(wieprz|gesi)|tluszcz( |$)(?!.*(mlecz|rosl|wolow|drob|kurcz))/, solidFat(4002)],
@@ -154,23 +165,47 @@ export const INGREDIENTS: Row[] = [
   [/czekolad|polew|kuwertur/, of(19902, { addedSugar: 47 }, { whole: true })],
   [/kakao/, of(19165)],
   [/dzem|konfitur|marmolad|powidl/, of(19297, { fruit: 0.25, addedSugar: 48 }, { whole: true })],
-  [/pianki|zelki|cukierk|landryn/, of(19107, { addedSugar: 75 }, { industrial: true })],
+  [/pianki|\bzelki|cukierk|landryn/, of(19107, { addedSugar: 75 }, { industrial: true })],
 
   // ---- milk ------------------------------------------------------------------------------------
-  // Quark is made of milk and says so, so it stands before milk.
-  [/(twarog|twaroz|quark|ser bial).*(odtl|chud|0 ?%)|(odtl|chud).*(twarog|twaroz)/, of(1012, { cheese: 100 }, { made: { kcal: 86, protein: 17, fat: 0.4, satFat: 0.2, unsatFat: 0.1, carbs: 3.5, sugars: 3.5, water: 78, sodium: 40 } })],
-  [/twarog|twaroz|quark|ser(ek)? bial/, of(1012, { cheese: 100 }, { made: { kcal: 132, protein: 18, fat: 4.7, satFat: 3, unsatFat: 1.4, carbs: 3.7, sugars: 3.7, water: 72, sodium: 40 } })],
+  // What is made of milk says so ("ser z mleka koziego"), so it stands before milk.
+  [/(twarog|twaroz|quark|ser bial).*(odtl|chud|0 ?%)|(odtl|chud).*(twarog|twaroz)/, of(1012, { cheese: 100 }, { pressed: true, made: { kcal: 86, protein: 17, fat: 0.4, satFat: 0.2, unsatFat: 0.1, carbs: 3.5, sugars: 3.5, water: 78, sodium: 40 } })],
+  [/twarog|twaroz|quark|ser(ek)? bial/, of(1012, { cheese: 100 }, { pressed: true, made: { kcal: 132, protein: 18, fat: 4.7, satFat: 3, unsatFat: 1.4, carbs: 3.7, sugars: 3.7, water: 72, sodium: 40 } })],
   [/(mleko|mleczko|smietank\S*|napoj|krem|ekstrakt).*kokos|kokosow\S* (mlek|mlecz)/, dairy(12117)],
   [/(napoj|mleko|baza|ekstrakt).*(sojow)/, of(16120, { legume: 0.1 })],
   [/(napoj|baza|mleko).*(owsian)/, made({ kcal: 45, protein: 1, fat: 1, carbs: 7.5, sugars: 4, fibre: 0.8, water: 89 }, { wholeGrain: 0.3 })],
   [/(napoj|baza|mleko).*(migdal)/, of(14091, { nuts: 0.2 })],
   [/(napoj|baza|mleko).*\bryzow/, of(14639)],
   [/(koncentrat|izolat|hydroliz\S*).*serwat|serwatk.*(koncentrat|izolat)|bialk\S* serwat|\bwp[ci]\b/, of(14066, {}, { industrial: true })],
-  [/bialk\S* (z )?mle|kazein|bialka? mlecz|koncentrat bialk/, made({ kcal: 360, protein: 81, fat: 1.5, satFat: 1, carbs: 5, sugars: 5, water: 5, sodium: 150 }, {}, { industrial: true })],
+  [/mineral\S* (z )?mle/, nothing(2)],
+  [/bial(k\S*|ek) (z )?mle|kazein|koncentrat bial(k|ek)/, made({ kcal: 360, protein: 81, fat: 1.5, satFat: 1, carbs: 5, sugars: 5, water: 5, sodium: 150 }, {}, { industrial: true })],
   [/serwat.*(proszk|suszon|odmineral|odbial|zmniejsz|obniz)|permeat|(proszk|suszon|preparat).*serwat/, of(1115, {}, { industrial: true })],
   [/serwat/, of(1114, {}, { fresh: true })],
   [/maslank.*(proszk|suszon)|(proszk|suszon).*maslank/, of(1094)],
   [/maslank/, of(1088)],
+  [/jogurt.*(odtl|0 ?%|proszk|chud)|(odtl|chud|proszk).*jogurt/, of(1118, { yoghurt: 0.41 }, { fresh: true })],
+  [/jogurt.*(greck)|greck.*jogurt/, of(1293, { yoghurt: 0.41 })],
+  [/skyr/, of(1256, { yoghurt: 0.41 })],
+  [/jogurt/, of(1116, { yoghurt: 0.41 }, { fresh: true })],
+  [/kefir|zsiadle/, of(1289, { yoghurt: 0.41 })],
+  [/mascarpone/, of(1017, { cheese: 100 }, { pressed: true, made: { kcal: 412, protein: 5, fat: 42, satFat: 28, unsatFat: 12, carbs: 4, sugars: 4, water: 48, sodium: 50 } })],
+  [/ser\S* topion|topion\S* ser/, cheese(1253, { industrial: true })],
+  // "Serek śmietankowy" is cream cheese, and "ser gouda śmietankowy" is a hard one.
+  [/(^| )(serek|serki) (\S+ )?(smietank|kremow|kanapk|puszyst)|(^| )ser (smietank|kremow)|(kremow|smietank|puszyst)\S* ser(ek|ki)?( (?!bawar)|$)|philadelph/, cheese(1017)],
+  [/ricott/, cheese(1036)],
+  [/serek? wiejsk|cottage|ziarnist\S* ser/, cheese(1012)],
+  [/mozz?arel/, cheese(1026)],
+  [/parmez|parmig|grana pad|pecorin|dojrzewajac.*tward/, cheese(1033)],
+  [/feta|balkansk|(^| )ser\S* (\S+ )*salatkow|typu greck|solankow/, cheese(1019)],
+  // The mould itself is named in the list of the cheese.
+  [/camemb|(^| )ser(y|a|em|ek)? .*bial\S* plesn/, cheese(1007)],
+  [/(^| )brie/, cheese(1006)],
+  [/(^| )ser(y|a|em|ek)? .*plesn|plesniow\S* ser|gorgonz|roquef|(^| )lazur( |$)|(^| )blue( |$)|rokpol/, cheese(1004)],
+  [/(^| )ser(y|a|ek|ki)? .*koz|kozi\S* ser|chevre/, cheese(1159)],
+  [/cheddar/, cheese(1009)],
+  [/ementa|emment|szwajcar|gruy/, cheese(1040)],
+  [/\bedam(u|ski\S*)?\b/, cheese(1018)],
+  [/^(ser|sery|sera|serow)( |$)|gouda|gauda|podpuszczk\S* doj|ser zolt|proszek serow|serow\S* prosz|halloum/, cheese(1022)],
   [/nieslodz.*(zageszcz|skonden)|(zageszcz|skonden).*nieslodz/, of(1096)],
   [/(mlek|mlecz).*(zageszcz|skonden).*(slodz)|(slodz|slodzon).*(zageszcz|skonden).*mlek|(zageszcz|skonden).*mlek.*slodz/, of(1095, { addedSugar: 43 })],
   [/(mlek).*(zageszcz|skonden)|(zageszcz|skonden).*mlek/, of(1096)],
@@ -185,27 +220,6 @@ export const INGREDIENTS: Row[] = [
   [/smietank.*(kremow|3\d ?%?|kremowk)|kremowk/, of(1053)],
   [/smietank/, of(1052)],
   [/smietan/, of(1056)],
-  [/jogurt.*(odtl|0 ?%|proszk|chud)|(odtl|chud|proszk).*jogurt/, of(1118, { yoghurt: 0.41 }, { fresh: true })],
-  [/jogurt.*(greck)|greck.*jogurt/, of(1293, { yoghurt: 0.41 })],
-  [/skyr/, of(1256, { yoghurt: 0.41 })],
-  [/jogurt/, of(1116, { yoghurt: 0.41 }, { fresh: true })],
-  [/kefir|zsiadle/, of(1289, { yoghurt: 0.41 })],
-  [/mascarpone/, of(1017, { cheese: 100 }, { made: { kcal: 412, protein: 5, fat: 42, satFat: 28, unsatFat: 12, carbs: 4, sugars: 4, water: 48, sodium: 50 } })],
-  [/ser\S* topion|topion\S* ser/, cheese(1253, { industrial: true })],
-  [/ser\S* (smietank|kremow)|(kremow|smietank)\S* ser|philadelph/, cheese(1017)],
-  [/ricott/, cheese(1036)],
-  [/serek? wiejsk|cottage|ziarnist\S* ser/, cheese(1012)],
-  [/mozzarel/, cheese(1026)],
-  [/parmez|parmig|grana pad|pecorin|dojrzewajac.*tward/, cheese(1033)],
-  [/feta|balkansk|salatkow|typu greck|solankow/, cheese(1019)],
-  [/camemb/, cheese(1007)],
-  [/(^| )brie/, cheese(1006)],
-  [/plesn|gorgonz|roquef|(^| )lazur( |$)|(^| )blue( |$)|rokpol/, cheese(1004)],
-  [/ser\S*.* koz|kozi\S* ser|chevre/, cheese(1159)],
-  [/cheddar/, cheese(1009)],
-  [/ementa|emment|szwajcar|gruy/, cheese(1040)],
-  [/\bedam(u|ski\S*)?\b/, cheese(1018)],
-  [/^(ser|sery|sera|serow)( |$)|gouda|gauda|podpuszczk\S* doj|ser zolt|proszek serow|serow\S* prosz|halloum/, cheese(1022)],
 
   // ---- eggs ------------------------------------------------------------------------------------
   [/(bialk\S* (jaj|kurz)).*(prosz|susz)|(prosz|susz).*bialk\S* jaj/, dairy(1136)],
@@ -213,11 +227,26 @@ export const INGREDIENTS: Row[] = [
   [/zoltk.*(prosz|susz)|(prosz|susz).*zoltk/, dairy(1137)],
   [/zoltk/, dairy(1125)],
   [/jaj.*(prosz|susz)|(prosz|susz).*jaj/, dairy(1133)],
-  [/^(jaj|jajk|jajec|masa jaj|pasteryz\S* (masa )?jaj|swieze jaj|cale jaj)|jaj(a|o|ka|ko|ek|)( |$)/, dairy(1123)],
+  [/^(?!makaron)((jaj|jajk|jajec|masa jaj|pasteryz\S* (masa )?jaj|swieze jaj|cale jaj)|.*jaj(a|o|ka|ko|ek|)( |$))/, dairy(1123)],
+
+  // ---- sprouts: before the seeds they grow from. Those of grain go into flour ------------------------
+  [/kielk.*(mung?|fasol|soj)|(mung?|fasol|soj).*kielk/, vegetable(11043, 0.96)],
+  [/kielk.*(soczew|ciecierz)/, vegetable(11248, 1.3)],
+  [/kielk.*rzodk/, vegetable(11676, 2.63)],
+  [/^(?!.*(pszen|zyt|jeczm|orkisz|owsa|gryk)).*kielki( |$)/, vegetable(11001, 2.86)],
+
+  // ---- flour of pulses, and pasta of it: further down all flour is of wheat ------------------------
+  // Pasta of them alone, and not pasta with them: "z soczewicy", but not "z soczewica".
+  [/^mak[ai] (\S+ )*(sojow|z soi)/, of(16115, { legume: 1.4 })],
+  [/^mak[ai] (\S+ )*(ciecierz|cieciork)|(makaron|penne|spaghetti).* z (\S+ )?(ciecierzycy|cieciorki)( |$)/, legume(16056)],
+  [/^mak[ai] (\S+ )*soczew|(makaron|penne|spaghetti).* z (\S+ )?soczewicy( |$)/, legume(16069)],
+  [/^mak[ai] (\S+ )*(groch|grosz)|(makaron|penne|spaghetti).* z (\S+ )?(grochu|groszku)( |$)/, legume(16085)],
+  [/^mak[ai] (\S+ )*fasol|(makaron|penne|spaghetti).* z (\S+ )?fasoli( |$)/, legume(16049)],
+  [/^mak[ai] (\S+ )*lubin/, legume(16076)],
 
   // ---- cereals ---------------------------------------------------------------------------------
-  [/(bez glutenu|bezglutenow)$/, flour(20061)],
-  [/gluten/, of(48052, {}, { industrial: true })],
+  [/(bez glutenu|bezglutenow)$|^(maka|mieszanka) .*bezglutenow/, flour(20061)],
+  [/(?<!bez ?)gluten/, of(48052, {}, { industrial: true })],
   [/skrob.*(modyf|zmien)|modyf.*skrob/, of(20027, {}, { industrial: true })],
   [/skrob|maka (ziemniacz|z tapiok|z manioku)|tapiok|kudzu/, of(20027, {}, { culinary: true })],
   [/otreb.*(owsian)/, wholeFlour(20033)],
@@ -232,36 +261,41 @@ export const INGREDIENTS: Row[] = [
   [/bulgur/, wholeGrain(20012)],
   [/peczak/, wholeGrain(20004)],
   [/slod.*(jeczm|pszen|zytn)|maka ze slodu|^slod(u|y|owan\S*)?\b/, of(20130, { refinedGrain: 6.25 }, { most: 3 })],
+  [/^(?!.*maka).*jeczm/, boiled(20005)],
   [/jeczm/, grain(20005)],
   [/orkisz.*(peln|razow)|(peln|razow).*orkisz/, wholeFlour(20140)],
   [/(zyt).*(peln|razow|ziarn|srut|platk|kielk)|(peln|razow|ziarn|srut|platk|kielk).*(zyt|zytn)/, wholeFlour(20062)],
   [/zakwas.*(zyt)|zyt.*zakwas/, made({ kcal: 175, protein: 5, fat: 0.7, carbs: 38, sugars: 0.5, fibre: 5, water: 55 }, { refinedGrain: 3.1 })],
   [/zakwas/, made({ kcal: 180, protein: 5.2, fat: 0.5, carbs: 38, sugars: 0.3, fibre: 1.4, water: 55 }, { refinedGrain: 3.1 })],
   [/zytn|z zyta|^zyt/, flour(20065)],
-  [/makaron.*(peln|razow)|(peln|razow).*makaron/, wholeGrain(20124)],
-  [/(makaron|kluski|noodle|nudle).*(ryzow)/, grain(20133)],
-  [/makaron.*(jaj)|makaron.*(noodle|instant)|^kluski$|noodle/, grain(20409)],
-  [/makaron|spaghetti|penne|lasagn/, grain(20420)],
-  [/kuskus|couscous/, grain(20028)],
-  [/kasza mann|semolin/, grain(20466)],
+  [/(makaron|spaghetti|penne|lasagn).*(peln|razow)|(peln|razow).*(makaron|spaghetti|penne|lasagn)/, wholeGrain(20124)],
+  [/(makaron|kluski|noodle|nudle).*(ryzow)/, boiled(20133)],
+  [/^(?!.*(noodle|instant))(.*makaron.*jaj|kluski$|.*kluski (tarte|do zup|jajeczn))/, boiled(20409)],
+  [/makaron.*(noodle|instant)|noodle/, grain(20409)],
+  [/makaron|spaghetti|penne|lasagn|tagliatelle|fusilli|farfalle|fettuccin|linguin|pappardell|cannelloni|rigatoni|tortiglioni/, boiled(20420)],
+  [/kuskus|couscous/, boiled(20028)],
+  [/kaszk?a mann|semolin/, boiled(20466)],
+  [/^kasza kukurydz/, boiled(8160)],
   [/(kukurydz).*(grys|kasz|maka|chrupk|platk|ekstrud)|(grys|kasz\S*|maka|chrupk|maki|platk\S*|masa) (.*)?kukurydz/, flour(20018)],
   [/ziarn\S* kukurydzy.*(popc|bez gmo)|popcorn|kukurydza (na popc|popcorn|pekaj)|^ziarno kukurydzy$/, wholeGrain(20014)],
   [/kukurydz.*(gotow|konserw|w zalew|slodk|cukrow)|^kukurydza$|ziarna kukurydz|kolb/, of(11172, {}, { fresh: true })],
   [/^kukurydzian/, flour(20018)],
-  [/ryz\S*.*(braz|peln|czerwon|czarn|dzik)|(braz|peln|czerwon|czarn|dzik)\S* ryz/, wholeGrain(20036)],
+  [/ryz\S*[^,]*(braz|peln|czerwon|czarn|dzik)|(braz|peln|czerwon|czarn|dzik)\S* ryz/, wholeGrain(20036)],
+  [/^platki ryzowe( |$)/, boiled(20061)],
   [/(maka|grys|chrupk|platk).*ryz|ryz\S* (prepar|dmuch|ekstr|chrup)/, flour(20061)],
-  [/^ryz|ryz( |$)/, grain(20444)],
+  [/^ryz|ryz( |$)/, boiled(20444)],
   [/bulk\S* tart|pieczyw|grzank|chleb|krakers|sucharek|panier(ka|ki|ce)?\b|panko/, of(18079, { refinedGrain: 4.5 }, { whole: true })],
   [/biszkopt|herbatn|wafel|wafl|ciast|placek|placki|tortill|spod/, made({ kcal: 420, protein: 7, fat: 12, satFat: 5, unsatFat: 6, carbs: 70, sugars: 20, fibre: 2.5, water: 8, sodium: 300 }, { refinedGrain: 4, addedSugar: 18 })],
   [/(pszen|pszennic|pszenic|graham).*(peln|razow|graham|ziarno|platk|srut|1850|2000)|(peln|razow|ziarn\S*|platk\S*|srut\S*|calego).*(pszen|pszenic|ziarn)|graham|pelnoziarn/, wholeFlour(20080)],
-  [/pszen|pszenic|durum|orkisz|plaskurk|samopsz|^mak[aio]( |$)|triticum|triticale|kasza/, flour(20481)],
+  [/kasza/, boiled(20466)],
+  [/pszen|pszenic|durum|orkisz|plaskurk|samopsz|^mak[aio]( |$)|triticum|triticale/, flour(20481)],
 
   // ---- legumes ---------------------------------------------------------------------------------
   [/(izolat|bialk|teksturat|koncentrat|hydroliz).*(soj|soi)|(soj|soi).*(izolat|bialk|teksturat|koncentrat)/, of(16122, {}, { industrial: true })],
   [/(izolat|bialk|teksturat|koncentrat).*(groch|grosz|bobu|fasol|ciecierz|roslin|slonecz|ziemniacz|ryz)|(groch|grosz)\S* bialk/, of(16122, {}, { industrial: true })],
   [/sos sojow.*(prosz|susz)|(prosz|susz).*sos\S* sojow/, made({ kcal: 250, protein: 20, carbs: 40, sugars: 5, water: 5, sodium: 15000 }, {}, { most: 5 })],
   [/sos sojow|shoyu|tamari/, of(16123, {}, { most: 25, whole: true })],
-  [/tofu/, of(16126, { legume: 0.4 })],
+  [/tofu/, of(16126, { legume: 0.4 }, { pressed: true })],
   [/tempeh/, of(16114, { legume: 0.6 })],
   [/miso/, of(16112, { legume: 0.4 }, { most: 20 })],
   [/(maka|kaszk|platk).*soj/, of(16115, { legume: 1.4 })],
@@ -291,7 +325,10 @@ export const INGREDIENTS: Row[] = [
   [/orzech|orzesz/, nut(12061)],
   [/slonecznik/, nut(12036)],
   [/(pest|nasion|ziarn)\S* (z )?dyni|^dyniow/, nut(12014)],
-  [/sezam|tahin/, nut(12023)],
+  [/tahin|(past|miazg|masl|krem)\S* .*sezam/, nut(12166)],
+  // Sold hulled, unless it says otherwise. The hulls hold nearly all of the calcium.
+  [/sezam.*(czarn|nieluskan)|(czarn|nieluskan)\S* sezam/, nut(12023)],
+  [/sezam/, nut(12201)],
   [/lnian|iniane|\blen\b|nasion\S* lnu|siemi/, nut(12220)],
   [/chia|hiszpansk|salvia/, nut(12006)],
   [/konop/, nut(12012)],
@@ -334,7 +371,8 @@ export const INGREDIENTS: Row[] = [
   [/jagnie|baran|owczyn/, meat(17224)],
   [/(poledw|ligaw|udziec|rostbef|antrykot|zrazow).*(wolow)|(wolow).*(poledw|ligaw|udziec|rostbef|chud)/, meat(13901)],
   [/wolow|(^| )wol( |$)/, meat(23567)],
-  [/(poledw).*(wieprz|sopock)|poledwic/, meat(10060)],
+  // A fillet of cod is called the same as a loin of pork, and "polędwica łososiowa" is pork.
+  [/^(?!.*(dorsz|mintaj|morszcz|miru|losos(?!iow)|tunczyk|halibut|sandacz|czarniak|plamiak|atlantyc|ryb)).*poledwic/, meat(10060)],
   [/schab/, meat(10020)],
   [/szynk/, meat(10010)],
   [/lopat|karkow|karcz(ek|ku)|golonk|golen|biodrow/, meat(10070)],
@@ -390,7 +428,11 @@ export const INGREDIENTS: Row[] = [
   [/botwin|szczaw/, vegetable(11086, 1.33)],
   [/roszponk/, vegetable(11190, 1.4)],
   [/rukol/, vegetable(11959, 2.5)],
-  [/salat|mix salat|endyw|cykori|radicchio/, vegetable(11253, 1)],
+  [/salat\S* lodow|lodow\S* salat/, vegetable(11252, 0.7)],
+  [/salat\S* rzymsk|rzymsk\S* salat/, vegetable(11251, 1.06)],
+  [/salat\S* maslow|maslow\S* salat/, vegetable(11250, 0.9)],
+  // "Sałatka" is a dish.
+  [/salat(?!k)|mix salat|endyw|cykori|radicchio/, vegetable(11253, 1)],
   [/rzodkiew|\brzep(a|y)\b/, vegetable(11429, 0.8)],
   [/seler\S* nac|lodyg\S* seler/, vegetable(11143, 0.83)],
   [/seler/, vegetable(11141, 0.75)],
@@ -406,6 +448,7 @@ export const INGREDIENTS: Row[] = [
   [/(^| )pory?( |$)|pora( |$)/, vegetable(11246, 1.11)],
   [/(papryk\S*.*(slodk|mielon|wedz|prosz|przypraw|cayen|susz))|cayen|(mielon|slodk|wedzon|susz)\S* papryk|(chil|piri).*(mielon|prosz|susz|platk)|(mielon|susz)\S* chil/, spice(2028)],
   [/chil|jalap|piri|peperon|ostr\S* papryk|papryk\S* ostr/, of(11819, { vegetable: 0.8 }, { fresh: true, most: 4 })],
+  [/papryk\S* .*(konserw|marynow)|(konserw|marynow)\S* .*papryk/, of(11943, { vegetable: 0.83 })],
   [/papryk|papryczk/, vegetable(11821, 0.83)],
   [/baklaz|oberzy/, vegetable(11209, 1.25)],
   [/cukini|kabacz|patison/, vegetable(11477, 0.87)],
@@ -421,13 +464,14 @@ export const INGREDIENTS: Row[] = [
   [/(ziemnia).*(platk|prosz|susz|granul)|(platk|susz|prosz|granul|rozdrobn)\S*.* ziemnia|puree ziemn/, of(11378)],
   [/ziemnia|kartof|frytk/, of(11352, {}, { fresh: true })],
   [/fenkul|koper wlos/, vegetable(11957, 1.18)],
-  [/kielk/, vegetable(11001, 2.86)],
   [/spirulin/, of(11667, {}, { most: 5 })],
   [/(^| )(alg|glon)|nori|wakame|wodorost/, of(11446, { vegetable: 1.25 }, { fresh: true })],
   [/chrzan|wasabi/, of(2055, {}, { most: 60 })],
   [/(mieszank\S* )?warzyw|wloszczyzn/, vegetable(11583, 0.7)],
 
   // ---- fruit ----------------------------------------------------------------------------------
+  // Boiled in syrup for days. Nothing is left of the vitamin C.
+  [/kandyz/, of(9426, { addedSugar: 80 }, { whole: true })],
   [/rodzyn|sultank/, of(9298, { driedFruit: 1.33 })],
   [/daktyl/, of(9087, { driedFruit: 1.33 })],
   [/figi|fig( |$)/, of(9094, { driedFruit: 1.33 })],

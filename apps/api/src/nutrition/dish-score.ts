@@ -19,6 +19,7 @@
  * - An ingredient nobody knows enough of is left out and named. With less than LEAST_KNOWN of the
  *   energy from the others there is no score at all.
  * - What an ingredient does to the score is told by counting the dish without it.
+ * - Rice, light groats and pasta lose nothing for refined grain, as by themselves (product-rating.ts).
  */
 import { type DishScore, type FoodCategory, type Macros, normaliseText } from '@baseline/shared'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
@@ -27,7 +28,7 @@ import { foods, recipes } from '../db/schema'
 import { shopProducts } from '../products/file'
 import { type KnownProduct, knownOf, rememberedProducts } from '../products/known'
 import { CATALOGUE_WORDS } from './catalogue-words'
-import { type Composition, COMPOSITION_KEYS, type CompositionKey, type Known, knownByNumber } from './composition'
+import { type Composition, COMPOSITION_KEYS, type CompositionKey, type Known, MICRONUTRIENTS, REFERENCE_OF, knownByNumber } from './composition'
 import { ofFactories } from './food-processing'
 import { type CountedScore, mixScore } from './food-score'
 import { plainFood } from './plain-food'
@@ -102,10 +103,11 @@ function ofOwn(food: FoodRow): Told | null {
   return ofKnown(own.of(food.id, { ...product, brand: food.brand, amount: null, unit: null, aisle: 'other', barcode: food.barcode, per100, ingredients: null }), product)
 }
 
-/** A thing the table of ingredients knows, as it is there. */
-const plainly = ({ composition, groups, industrial, culinary, whole, dairy }: Known): Brought => ({
+/** A thing the table of ingredients knows, as it is there. Rice, groats and pasta go into the pot, so what is refined in them takes nothing (product-rating.ts). */
+const plainly = ({ composition, unknown, groups, industrial, culinary, whole, dairy, boiled }: Known): Brought => ({
   composition,
-  groups,
+  unknown: Object.fromEntries(MICRONUTRIENTS.map((key) => [key, unknown.includes(key) ? 1 : 0])) as Brought['unknown'],
+  groups: boiled ? { ...groups, refinedGrain: 0 } : groups,
   processing: industrial ? 4 : culinary ? 2 : whole ? 3 : 1,
   additives: [],
   milk: dairy ? 1 : 0,
@@ -115,10 +117,7 @@ const plainly = ({ composition, groups, industrial, culinary, whole, dairy }: Kn
 })
 
 /** Where the row of a food has what the score counts, by the keys of domain/nutrition.ts. */
-const IN_ROW: Partial<Record<CompositionKey, string>> = {
-  water: 'water', sodium: 'na', potassium: 'k', calcium: 'ca', phosphorus: 'p', magnesium: 'mg', iron: 'fe', zinc: 'zn', copper: 'cu', selenium: 'se',
-  vitaminA: 'vit_a', vitaminB1: 'b1', vitaminB2: 'b2', vitaminB3: 'b3', vitaminB6: 'b6', folate: 'folate', vitaminB12: 'b12', vitaminC: 'vit_c', vitaminD: 'vit_d', vitaminE: 'vit_e', vitaminK: 'vit_k'
-}
+const IN_ROW: Partial<Record<CompositionKey, string>> = { ...REFERENCE_OF, water: 'water', sodium: 'na', vitaminB3: 'b3' }
 
 /** Where fat gives more of the energy than this, protein and carbohydrate say little of how much of the thing there is. */
 const MOSTLY_FAT = 0.5
@@ -178,8 +177,9 @@ function ofCatalogue(food: FoodRow): Told | null {
     sodium: nutrients.na ?? (food.saltG === null ? undefined : food.saltG * 400)
   }
   const composition = Object.fromEntries(COMPOSITION_KEYS.map((key) => [key, said[key] ?? (key === 'water' ? like.composition.water : like.composition[key] * by)])) as Composition
+  const unknown = Object.fromEntries(MICRONUTRIENTS.map((key) => [key, nutrients[REFERENCE_OF[key]] === undefined ? like.unknown[key] : 0])) as Brought['unknown']
   const groups = Object.fromEntries(Object.entries(like.groups).map(([key, value]) => [key, Math.min(value * by, AT_MOST[key as keyof typeof AT_MOST] ?? Infinity)]))
-  return { brought: { ...like, composition, groups }, estimated: false, industrial: [] }
+  return { brought: { ...like, composition, unknown, groups }, estimated: false, industrial: [] }
 }
 
 /** What is known of a food as an ingredient; null for one nobody knows enough of, and for a dish, which is its own ingredients. */

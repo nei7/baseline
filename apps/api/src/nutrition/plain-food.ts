@@ -35,14 +35,17 @@ const MOSTLY_WATER = 50
  * Kitchen goods that come down to one thing. Tried on 2026-12-21 on 520 of Open Food Facts that have
  * a list: by the name alone the energy was off by 5 % in the middle, and the score by 2 points.
  */
-const STAPLE = /^(maka|makaron|kasza|ryz|platki (owsian\S*|jeczm\S*|zytn\S*|gorsk\S*)|mleko|maslo|olej|oliwa|cukier|miod|jaja|jajka|orzechy|migdaly|pestki|slonecznik|siemie|soczewica|daktyle|twarog)( |$)/
+const STAPLE = /^(maka|makaron|spaghetti|penne|kasza|kuskus|bulgur|ryz|platki (owsian\S*|jeczm\S*|zytn\S*|gorsk\S*)|mleko|maslo|olej|oliwa|cukier|miod|jaja|jajka|orzechy|migdaly|pestki|slonecznik|siemie|soczewica|daktyle|twarog)( |$)/
 /** Then there is something more in it. */
 const WITH_MORE = /(^| )(w|we|z|ze|po|do) |smak|kinder|\bsm\b|sos|truskaw|owoc|malin|jagod|brzoskw|wanil|czekol|czosnk|karmel|wedzon|solon|prazon|salatk|zup|krem|dani|lekk|light|bez|wysokobialk|protein|kakao|\bpitn|roslin|sojow|ryzow|kokos|zageszcz|proszk|pad thai|carbonar|bolo(gn|ns)|ramen|chow|soba|wonton|udon|instant/
-const NOTHING_MORE = / z (oliwek|pest\S* \S+|peln\S* \S+|woln\S* \S+|chowu( \S+)?|sciolk\S*|gryki|lnu)|(?<=^kasza .*)prazon\S*/g
+const NOTHING_MORE = / z (oliwek|pest\S* \S+|peln\S* \S+|woln\S* \S+|chowu( \S+)?|sciolk\S*|gryki|lnu|(\S+ )?(soczewicy|ciecierzycy|grochu|groszku|fasoli)(?! i ))|(?<=^kasza .*)prazon\S*/g
+/** Brands of Dino: "Ryż Kuchnia Smaku" is rice, and has no other taste. */
+const NAMED_FOR_TASTE = / (kuchnia|bistro|cukiernia|wedzarnia) smaku( |$)/g
+const plainName = (name: string) => normaliseText(name).replace(NAMED_FOR_TASTE, ' ').trim()
 const comesDownToItself = (plain: string) => STAPLE.test(plain) && !WITH_MORE.test(plain.replace(NOTHING_MORE, ''))
 
 /** One of those kitchen goods, and nothing else with it. */
-export const isStaple = (name: string): boolean => comesDownToItself(normaliseText(name))
+export const isStaple = (name: string): boolean => comesDownToItself(plainName(name))
 
 /** On these shelves everything is made of several things, whatever its name begins with ("Jajka niespodzianki"). */
 const MADE: ReadonlySet<string | null> = new Set<FoodCategory>(['sweets', 'snacks', 'baked', 'meals', 'soups_sauces', 'sausages'])
@@ -51,7 +54,7 @@ export const isMade = (category: string | null): boolean => MADE.has(category)
 const ON_MADE_SHELVES = /^(cukier|miod|orzechy|migdaly|pestki|slonecznik|daktyle)( |$)/
 
 /** Coffee, tea and stock cubes: 100 g of them as they are sold is nothing anybody eats, and the names alike are of the drink as often as of the leaves. */
-const BY_THE_SPOON = /(^| )(kaw[ay]|herbat[ay]|herbatk[ai]|yerba|napar|bulion|kostk[ai] rosol\S*)( |$)/
+const BY_THE_SPOON = /(^| )(kaw[ay]|herbat[ay]|herbatk[ai]|(?<!(ice|iced) )tea|yerba|napar|bulion|kostk[ai] rosol\S*)( |$)/
 /** The same cubes as a "rosół w kostkach" or a "Rosół drobiowy 135 g (15 sztuk)". Soup that is ready to eat stands among the meals, and there is more of it. */
 const STOCK = /(^| )rosol( |$)/
 /** In grams. */
@@ -118,7 +121,7 @@ export interface Named {
 
 /** What a thing is by its name alone, where that is enough: fruit, vegetables, meat, fish, water, flour, milk. null for anything more made than that. */
 export function plainFood({ name, category, ingredients, amount = null, unit = null }: Named): PlainFood | null {
-  const plain = normaliseText(name)
+  const plain = plainName(name)
   const as = (words: string, fresh: boolean): PlainFood | null => {
     const known = knownAs(words)
     return known && (ingredients === null || isAllOf(known, ingredients)) ? { known, words, fresh } : null

@@ -3,7 +3,7 @@
  * of it has, also where the label says nothing, and how good it is for health (food-score.ts).
  */
 import { type ListedIngredient, normaliseText, readIngredients } from '@baseline/shared'
-import { type Composition, COMPOSITION_KEYS, type Known, knownAs } from './composition'
+import { type Composition, COMPOSITION_KEYS, type Known, MICRONUTRIENTS, type Micronutrient, boiledName, isDrySeed, knownAs } from './composition'
 import { additiveKinds, hasNitrites, processingOf } from './food-processing'
 import { type CountedScore, MIN_KCAL, type Processing, foodScore } from './food-score'
 import { type LabelValues, type Share, sharesOf } from './ingredient-shares'
@@ -22,6 +22,8 @@ export interface Described {
  */
 export interface Brought {
   composition: Composition
+  /** Of each vitamin and mineral, the share of the energy, 0 to 1, from what nobody has measured it in: not in the composition. */
+  unknown: Record<Micronutrient, number>
   groups: FoodGroups
   processing: Processing
   /** Which of the kinds of additives the score takes a point for are in it (food-processing.ts). */
@@ -44,6 +46,7 @@ export interface Examined {
   brings: Brought
 }
 
+const weightOf = (shares: Share[]) => shares.reduce((sum, { grams }) => sum + grams, 0)
 /** Per 100 g of the product, each ingredient by its share. */
 const sumOf = (shares: Share[], of: (known: Known) => number) => shares.reduce((sum, { known, grams }) => sum + (known ? (of(known) * grams) / 100 : 0), 0)
 
@@ -70,6 +73,14 @@ function compositionOf(shares: Share[], label: LabelValues | null): Composition 
   }
 }
 
+/** An ingredient the table does not know is taken to have as much energy as the whole. */
+function unknownIn(shares: Share[], kcal: number): Brought['unknown'] {
+  const energy = shares.map(({ known, grams }) => (known?.composition.kcal ?? kcal) * grams)
+  const all = energy.reduce((sum, one) => sum + one, 0)
+  const of = (key: Micronutrient) => energy.reduce((sum, one, at) => sum + (shares[at]!.known?.unknown.includes(key) === false ? 0 : one), 0)
+  return Object.fromEntries(MICRONUTRIENTS.map((key) => [key, all > 0 ? of(key) / all : 0])) as Brought['unknown']
+}
+
 const dryIn = ({ proteinG, fatG, carbsG, fiberG, saltG }: LabelValues) => proteinG + fatG + carbsG + (fiberG ?? 0) + (saltG ?? 0)
 
 /** Soups and desserts in powder print what the dish has when it is ready: less than this part of the driest the list can be. */
@@ -85,6 +96,52 @@ function ofPowder(label: LabelValues, shares: Share[]): LabelValues {
   if (dry >= READY_DISH * (100 - wettest)) return label
   const thin = dry / sumOf(shares, ({ composition }) => 100 - composition.water)
   return Object.fromEntries(Object.entries(label).map(([key, value]) => [key, value === null ? null : (value as number) / thin])) as unknown as LabelValues
+}
+
+/** Boiled grain and pulses have more energy than this, and soup out of a packet has less. */
+const LEAST_BOILED_KCAL = 80
+/** They have taken up more than their own weight of water. */
+const BOILED_PART = 0.6
+/** Grams of things besides them that are no more than traces. */
+const TRACES = 2
+/** A tin of beans whose list says "fasola" and no more: the label is of boiled ones, and the table is of dry ones. */
+function isBoiled(label: LabelValues, shares: Share[]): boolean {
+  const seeds = shares.filter(({ known }) => known !== null && isDrySeed(known))
+  const others = shares.filter(({ known }) => known === null || (!isDrySeed(known) && (known.most ?? 100) >= 5 && known.composition.water < 100))
+  return seeds.length > 0 && weightOf(others) < TRACES && label.kcal >= LEAST_BOILED_KCAL && dryIn(label) < BOILED_PART * sumOf(shares, ({ composition }) => 100 - composition.water)
+}
+
+const isCheese = ({ known }: Share) => (known?.groups.cheese ?? 0) > 0
+/** A name that says "ser" and nothing the table knows: hard cheese from this much protein on, and cream cheese below. */
+const SAYS_CHEESE = /(^| )ser(y|ek|ki|owe)?( |$)/
+const PROTEIN_OF_HARD_CHEESE = 12
+/** So much of a list, water aside, has to be milk for the thing to be what is pressed out of it. */
+const MOSTLY = 0.6
+/** Grams of nuts, herbs and tomatoes in a cheese at the most. */
+const MOST_ADDED = 15
+/** Of what is mostly fat, as mascarpone is, protein tells little. */
+const LEAST_PROTEIN = 5
+
+/**
+ * Cheese and tofu say what they were pressed out of, and most of the water went with the whey. By
+ * their name it is known what came out, and by the protein on the label how wet it is. What was
+ * added stays as the list has it. null for what is not pressed out of anything, or is only partly.
+ */
+function pressedOut(plain: string, itself: Known | null, list: Share[], label: LabelValues | null): Share[] | null {
+  const byWord = () => (SAYS_CHEESE.test(plain) && !list.some(isCheese) ? knownAs(label && label.proteinG >= PROTEIN_OF_HARD_CHEESE ? 'ser' : 'serek smietankowy') : null)
+  const known = itself?.pressed ? itself : byWord()
+  if (!known) return null
+  const isRaw = (share: Share) => share.known !== null && (known.dairy ? share.known.dairy : (share.known.groups.legume ?? 0) > 0)
+  const dry = list.filter((share) => share.known === null || share.known.composition.water < 100)
+  const added = dry.filter((share) => !isRaw(share))
+  // Processed cheese is made of cheese, and its list says how much.
+  if (weightOf(dry) - weightOf(added) < (known.industrial ? 0.95 : MOSTLY) * weightOf(dry)) return null
+  const by = Math.min(1, MOST_ADDED / Math.max(1, weightOf(added)))
+  const rest = added.map((share) => ({ ...share, grams: share.grams * by }))
+  const left = 100 - weightOf(rest)
+  const { protein } = known.composition
+  const wet = label && protein >= LEAST_PROTEIN ? (label.proteinG - sumOf(rest, ({ composition }) => composition.protein)) / protein : left / 100
+  return [{ name: plain, known, grams: Math.min(1.5 * left, Math.max(0.5 * left, 100 * wet)) }, ...rest]
 }
 
 /** A label of zeros where the ingredients have energy is one nobody filled in. */
@@ -107,14 +164,31 @@ const LEAST_SEASONING = 0.35
 function isSeasoning(shares: Share[], label: LabelValues | null): boolean {
   if ((label?.saltG ?? 0) >= SALTY) return true
   const dry = shares.filter(({ known }) => known !== null && known.composition.water < 100)
-  const weight = (some: Share[]) => some.reduce((sum, { grams }) => sum + grams, 0)
-  return weight(dry.filter(({ known }) => (known!.most ?? 100) < PINCH)) > LEAST_SEASONING * weight(dry)
+  return weightOf(dry.filter(({ known }) => (known!.most ?? 100) < PINCH)) > LEAST_SEASONING * weightOf(dry)
+}
+
+/** Dry grain has some 350 kcal in 100 g. What has less than this has taken up water, so the rice and the pasta in it were boiled. */
+const MOIST_KCAL = 250
+/** Puffed, flaked or baked: the rice and the groats in it never are. */
+const NEVER_BOILED = /wafl|wafel|chrup|krazk|dmuch|prepar|ekspand|popcorn|platk|musl|granol|crunch|baton|pieczyw|chleb|krakers/
+/**
+ * How much refined grain in 100 g costs points. White rice, light groats and pasta that go into the
+ * pot lose none here, by themselves or in a dish. This is ours: the authors take as many for them as
+ * for white bread. Large studies of people found white rice neither good nor bad for the heart and
+ * for how long they lived (content/food-score-sources.ts), and that is what no points say. Flour in
+ * bread and cakes, puffed grain and breakfast cereals lose them as they do in the paper.
+ */
+function refinedIn(shares: Share[], { plain, itself, kcal, processing }: { plain: string, itself: Known | null, kcal: number, processing: Processing }): number {
+  // Of pasta the list says flour.
+  if (itself?.boiled && processing < 4) return 0
+  const goesInThePot = kcal < MOIST_KCAL || (processing < 4 && !NEVER_BOILED.test(plain))
+  return sumOf(shares, ({ groups, boiled }) => (goesInThePot && boiled ? 0 : (groups.refinedGrain ?? 0)))
 }
 
 /** null when nothing in the list is known. */
 export function examine({ name, ingredients, per100 }: Described): Examined | null {
   const plain = normaliseText(name)
-  const itself = knownAs(plain)
+  let itself = knownAs(plain)
   let list: ListedIngredient[] = ingredients === null ? [] : readIngredients(ingredients)
   let guess = sharesOf(list)
   const alone = (): Share[] => [{ name: plain, grams: 100, known: itself }]
@@ -123,16 +197,26 @@ export function examine({ name, ingredients, per100 }: Described): Examined | nu
     guess = null
     list = [{ name: plain, percent: null, parts: [], additive: false }]
   }
+  if (per100 && isBoiled(per100, guess ?? alone())) {
+    itself = knownAs(boiledName(plain))
+    list = list.map((item) => ({ ...item, name: boiledName(item.name) }))
+    guess &&= sharesOf(list)
+  }
   const label = per100 && isFilledIn(per100, guess ?? alone()) ? ofPowder(per100, guess ?? alone()) : null
   let shares = guess ? (label ? sharesOf(list, label)! : guess) : alone()
-  // Cheese and yoghurt say they are made of milk: what became of it is known better by their name.
-  if (itself?.dairy && shares.every(({ known }) => known === null || known.dairy || (known.most ?? 100) < 5)) shares = alone()
+  const pressed = pressedOut(plain, itself, guess ?? alone(), label)
+  if (pressed) shares = pressed
+  // Yoghurt says it is made of milk: what became of it is known better by its name.
+  else if (itself?.dairy && shares.every(({ known }) => known === null || known.dairy || (known.most ?? 100) < 5)) shares = alone()
+  // So is whether the grain is whole: "mąka orkiszowa pełnoziarnista" is made of "mąka orkiszowa".
+  if (itself?.groups.wholeGrain && shares.length === 1 && shares[0]!.known?.groups.refinedGrain) shares = alone()
 
   const composition = compositionOf(shares, label)
   const processing = processingOf(list)
 
   const groups: FoodGroups = Object.fromEntries(GROUP_KEYS.map((key) => [key, sumOf(shares, ({ groups: its }) => its[key] ?? 0)]))
   if (label?.sugarsG != null) groups.addedSugar = Math.min(groups.addedSugar ?? 0, label.sugarsG)
+  groups.refinedGrain = refinedIn(shares, { plain, itself, kcal: composition.kcal, processing })
   const energy = Math.max(1, sumOf(shares, (known) => known.composition.kcal))
   const shareOf = (which: (known: Known) => boolean) => sumOf(shares, (known) => (which(known) ? known.composition.kcal : 0)) / energy
   const milk = shareOf(({ dairy }) => dairy)
@@ -145,6 +229,7 @@ export function examine({ name, ingredients, per100 }: Described): Examined | nu
 
   const brings: Brought = {
     composition,
+    unknown: unknownIn(shares, composition.kcal),
     groups,
     processing,
     additives: additiveKinds(list),

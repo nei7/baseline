@@ -6,7 +6,9 @@
  *
  * Changed against the paper: flavonoids are left out, since no list of ingredients tells them, and
  * the weights inside the domains are those that give back the published scores (6133 foods: 1.4
- * points apart on average, the same band for 97 of 100).
+ * points apart on average, the same band for 97 of 100). The points for refined grain are the ones
+ * of the paper too, but rice, light groats and pasta that go into the pot are not counted as it
+ * (`refinedIn` in product-rating.ts, and why: content/food-score-sources.ts).
  */
 import type { ScoreReason } from '@baseline/shared'
 import type { Composition } from './composition'
