@@ -30,10 +30,10 @@ import {
   usualOf,
   withAndWithout
 } from '@baseline/shared'
-import { and, asc, eq, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, lte } from 'drizzle-orm'
 import { db } from '../db/client'
-import { userProfiles, workoutSets, workouts } from '../db/schema'
-import { loadDayFacts } from '../habits/facts'
+import { userProfiles, workouts } from '../db/schema'
+import { loadDayFacts, showedUp } from '../habits/facts'
 import { ApiError } from '../http/errors'
 import { countedNights } from '../nights/counted'
 import { listPlanner } from '../planner/service'
@@ -60,16 +60,7 @@ async function workoutsOn(userId: string, from: LocalDate, to: LocalDate) {
   const rows = await db
     .select({ id: workouts.id, name: workouts.name, date: workouts.localDate, startedAt: workouts.startedAt, finishedAt: workouts.finishedAt })
     .from(workouts)
-    .where(
-      and(
-        eq(workouts.userId, userId),
-        isNull(workouts.deletedAt),
-        isNotNull(workouts.finishedAt),
-        gte(workouts.localDate, from),
-        lte(workouts.localDate, to),
-        sql`exists (select 1 from ${workoutSets} where ${workoutSets.workoutId} = ${workouts.id} and ${workoutSets.completedAt} is not null)`
-      )
-    )
+    .where(and(eq(workouts.userId, userId), showedUp, gte(workouts.localDate, from), lte(workouts.localDate, to)))
     .orderBy(asc(workouts.startedAt), asc(workouts.id))
   return rows.map(({ finishedAt, ...workout }) => ({ ...workout, seconds: Math.round(((finishedAt ?? workout.startedAt).getTime() - workout.startedAt.getTime()) / 1000) }))
 }
