@@ -117,7 +117,9 @@ Monorepo pnpm:
 - Rysunek musi pokazywać dokładnie to ćwiczenie: ten sam sprzęt, chwyt i pozycję. Gdy takiego nie ma, zostaje sam opis. Każdy nowy obejrzyj przed dodaniem.
 - Pliki w `apps/web/public/exercises` powstają ze skryptu `build-exercise-pictures.mjs` i są na CC BY-SA 4.0: autorzy i licencja muszą zostać pod rysunkami. Nowe źródło obrazków wymaga jasnej licencji; zdjęć z free-exercise-db nie bierzemy. Kopię dla telefonu robi `pnpm mobile:sync`.
 - Praca mięśni ma dwa stopnie: główny i pomocniczy (`musclesAtWork`), te same, którymi liczymy serie w tygodniu. Procentów nie dodawaj: nie ma badań, z których dałoby się je uczciwie wziąć.
-- Sylwetka w `apps/web/public/muscles` powstaje ze skryptu `build-muscle-map.mjs` (MIT, `LICENSE.txt` zostaje obok plików). Nowa partia mięśni wymaga obrysu i wpisu w `muscle-map.ts`.
+- Wszystko liczymy na 17 mięśniach (`MUSCLES`). Grupy i części (`domain/muscles.ts`, bliźniak w `lib/domain/muscles.dart`) tylko je układają: grupa służy do szukania, a część (`muscleParts`) mówi, na co ćwiczenie kładzie nacisk. Seria liczy się do każdej wymienionej części tak jak do mięśnia, więc części nie muszą się sumować, i ekran to mówi. Narzędzia asystenta, MCP i przegląd tygodnia części nie dostają.
+- Części ćwiczeń z katalogu nadaje `apps/api/scripts/muscle-parts.ts`: z tego, jak się ćwiczenie robi (kąt ławki, kierunek ruchu), a nie z pomiarów. Gdy to nie wskazuje jednej części, zostaje sam mięsień: nie zgaduj. Po zmianie reguł zbuduj katalog od nowa i przejrzyj różnicę. `muscleParts` pominięte przy zapisie własnego ćwiczenia zostaje, jakie było, bo starsza aplikacja go nie zna.
+- Sylwetka w `apps/web/public/muscles` powstaje ze skryptu `build-muscle-map.mjs` (MIT, `LICENSE.txt` zostaje obok plików). Nowa partia mięśni albo jej część wymaga obrysu i wpisu w `muscle-map.ts` (`MUSCLE_SIDES`, `PART_SIDES`).
 
 ## Dowody i bezpieczeństwo
 
