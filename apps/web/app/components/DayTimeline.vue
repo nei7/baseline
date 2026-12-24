@@ -72,15 +72,22 @@ const summary = computed(() => [props.label, ...placed.value.map(({ name, row })
 
 // ---- pointing at a moment ---------------------------------------------------------------------
 
-/** Seconds since midnight. */
+/** Seconds since midnight, and how far down the chart the pointer is. */
 const pointed = ref<number | null>(null)
+const pointedDown = ref(0)
 /** How many pixels from the moment a thing may lie and still be meant: a finger is wider than a minute of the axis. */
 const REACH = 6
 
 function onPointer(event: PointerEvent) {
   const box = (event.currentTarget as SVGElement).getBoundingClientRect()
   pointed.value = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1) * DAY_S
+  pointedDown.value = event.clientY - box.top
 }
+
+const tip = ref<HTMLElement | null>(null)
+const { height: tipTall } = useElementSize(tip, { width: 0, height: 0 }, { box: 'border-box' })
+/** Room between the box and the row it is about. */
+const APART = 4
 
 /** What a line says after the name of its row: when a stretch was, or what was counted in the hour. */
 function lineText({ label, done, span, amount, unlocks }: TimeReadoutLine): string {
@@ -92,7 +99,10 @@ const readout = computed(() => {
   const second = pointed.value
   if (second === null) return null
   const lines = timeAt(rows.value, props.day, second, (REACH / width.value) * DAY_S).map((line, index) => ({ key: index, lane: placed.value[line.row]!, text: lineText(line) }))
-  return { x: x.value(second), share: second / DAY_S, time: clockOf(second), lines }
+  // The box never lies on the row that is pointed at. It stands over the name of that row, as over a finger, and under its marks where there is no room above.
+  const lane = placed.value.findLast(({ top }) => pointedDown.value >= top - NAME) ?? placed.value[0]!
+  const over = lane.top - NAME - APART - tipTall.value
+  return { x: x.value(second), top: over >= 0 ? over : lane.bottom + APART, share: second / DAY_S, time: clockOf(second), lines }
 })
 
 // ---- the same as tables -----------------------------------------------------------------------
@@ -234,11 +244,12 @@ const hours = computed(() => hourTable(props.day))
         >{{ lane.row.total }}</span>
       </div>
 
-      <!-- The box slides with the moment from one edge to the other, so it never leaves the chart. -->
+      <!-- The box slides with the moment from one edge to the other, so it never leaves the chart sideways. -->
       <div
         v-if="readout"
-        class="pointer-events-none absolute top-0 z-10 w-max max-w-full rounded-md border border-default bg-default px-2.5 py-1.5 text-xs shadow-md"
-        :style="{ left: `${readout.x}px`, transform: `translateX(-${readout.share * 100}%)` }"
+        ref="tip"
+        class="pointer-events-none absolute z-10 w-max max-w-full rounded-md border border-default bg-default px-2.5 py-1.5 text-xs shadow-md"
+        :style="{ left: `${readout.x}px`, top: `${readout.top}px`, transform: `translateX(-${readout.share * 100}%)` }"
       >
         <p class="text-muted tabular-nums">
           {{ readout.time }}

@@ -419,6 +419,10 @@ async function forget() {
         />
 
         <template v-if="trend">
+          <!-- The axes have numbers only, so each chart says above itself what they count in. -->
+          <h3 class="mt-4 text-sm font-medium text-highlighted">
+            {{ t('time.trends.inHours', { name: trend.name }) }}
+          </h3>
           <LineChart
             v-if="trend.line.points.length >= 2"
             :series="trend.series"

@@ -2370,12 +2370,13 @@
         "coding": "Czas kodowania",
         "focus": "Skupienie"
       },
+      "inHours": "{name}, w godzinach",
       "usual": "Zwykle u Ciebie",
       "weekly": "Każdy punkt to średnia z jednego tygodnia.",
       "whole": "Bez dzisiejszego dnia i bez dni, w których odczyt z telefonu nie sięga do końca.",
       "wholeCoding": "Bez dzisiejszego dnia, bo jeszcze trwa.",
-      "byHour": "Średnio o każdej godzinie",
-      "byWeekday": "Średnio w każdy dzień tygodnia"
+      "byHour": "Średnio o każdej godzinie, w minutach",
+      "byWeekday": "Średnio w każdy dzień tygodnia, w godzinach"
     },
     "training": {
       "title": "Dni z treningiem i bez",
