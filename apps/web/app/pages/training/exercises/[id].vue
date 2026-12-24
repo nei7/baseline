@@ -128,7 +128,7 @@ async function remove() {
     <template v-else-if="exercise">
       <PageHeader
         :title="exerciseName(exercise)"
-        :description="[exercise.namePl ? exercise.name : null, t(`muscles.${exercise.primaryMuscles[0] ?? 'chest'}`), t(`equipment.${exercise.equipment}`)].filter(Boolean).join(' · ')"
+        :description="[exercise.namePl ? exercise.name : null, mainPlaces(exercise).map(place => t(placeKey(place))).join(', '), t(`equipment.${exercise.equipment}`)].filter(Boolean).join(' · ')"
       >
         <template v-if="exercise.custom && !exercise.archived">
           <UButton

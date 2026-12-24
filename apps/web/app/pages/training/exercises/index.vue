@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EQUIPMENT, type Equipment, type ExerciseInput, type ExerciseKind, MUSCLES, type Muscle, exerciseKind, newId } from '@baseline/shared'
+import { EQUIPMENT, type Equipment, type ExerciseInput, type ExerciseKind, type MusclePlace, exerciseKind, newId } from '@baseline/shared'
 
 /** The exercise catalogue and the person's own exercises, with a search that works offline. */
 const { t } = useI18n()
@@ -15,14 +15,13 @@ onMounted(() => {
 
 const query = ref('')
 const kind = ref<ExerciseKind | null>(null)
-const muscle = ref<Muscle | 'all'>('all')
+const place = ref<MusclePlace | null>(null)
 const equipment = ref<Equipment | 'all'>('all')
 
-const muscleItems = computed(() => [{ label: t('training.picker.allMuscles'), value: 'all' as const }, ...MUSCLES.map(value => ({ label: t(`muscles.${value}`), value }))])
 const equipmentItems = computed(() => [{ label: t('training.exercises.allEquipment'), value: 'all' as const }, ...EQUIPMENT.map(value => ({ label: t(`equipment.${value}`), value }))])
 
 const results = computed(() =>
-  searchExercises(store.exercises, { query: query.value, kind: kind.value, muscle: muscle.value === 'all' ? null : muscle.value, equipment: equipment.value === 'all' ? null : equipment.value }, 80)
+  searchExercises(store.exercises, { query: query.value, kind: kind.value, place: place.value, equipment: equipment.value === 'all' ? null : equipment.value }, 80)
 )
 
 const creating = ref(false)
@@ -68,10 +67,8 @@ async function create(input: ExerciseInput) {
           autocomplete="off"
           class="w-full"
         />
-        <USelect
-          v-model="muscle"
-          :items="muscleItems"
-          :aria-label="t('training.picker.muscle')"
+        <MusclePlaceSelect
+          v-model="place"
           class="w-full"
         />
         <USelect
@@ -104,7 +101,7 @@ async function create(input: ExerciseInput) {
           >
             <span class="min-w-0 flex-1">
               <span class="block font-medium text-highlighted">{{ exerciseName(exercise) }}</span>
-              <span class="block text-sm text-muted">{{ t(`training.kind.${exerciseKind(exercise)}`) }} · {{ t(`muscles.${exercise.primaryMuscles[0] ?? 'chest'}`) }} · {{ t(`equipment.${exercise.equipment}`) }}</span>
+              <span class="block text-sm text-muted">{{ t(`training.kind.${exerciseKind(exercise)}`) }} · {{ mainPlaces(exercise).map(where => t(placeKey(where))).join(', ') }} · {{ t(`equipment.${exercise.equipment}`) }}</span>
             </span>
             <UBadge
               v-if="exercise.custom"

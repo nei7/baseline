@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EQUIPMENT, type Exercise, type ExerciseInput, MUSCLES, type Muscle, OWN_EXERCISE_CATEGORIES, TRACKING, exerciseKind, stepLines, youtubeLink } from '@baseline/shared'
+import { EQUIPMENT, type Exercise, type ExerciseInput, MUSCLES, type Muscle, type MusclePart, OWN_EXERCISE_CATEGORIES, TRACKING, exerciseKind, partsOfMuscle, partsWithin, stepLines, youtubeLink } from '@baseline/shared'
 import type { FormError, FormErrorEvent } from '@nuxt/ui'
 
 /**
@@ -27,6 +27,7 @@ const state = reactive({
   tracking: props.exercise?.tracking ?? 'weight_reps',
   primary: (props.exercise?.primaryMuscles[0] ?? 'chest') as Muscle,
   secondary: [...(props.exercise?.secondaryMuscles ?? [])] as Muscle[],
+  parts: [...(props.exercise?.muscleParts ?? [])] as MusclePart[],
   // An exercise the device kept before there were these three has none of them.
   pictureId: props.exercise?.pictureId ?? null,
   steps: (props.exercise?.steps ?? []).join('\n'),
@@ -48,6 +49,14 @@ const others = computed(() => MUSCLES.filter(muscle => muscle !== state.primary)
 
 function toggleSecondary(muscle: Muscle) {
   state.secondary = state.secondary.includes(muscle) ? state.secondary.filter(other => other !== muscle) : [...state.secondary, muscle]
+}
+
+const working = computed(() => [state.primary, ...state.secondary.filter(muscle => muscle !== state.primary)])
+/** Only of the muscles chosen above. One chosen and then hidden with its muscle is not sent. */
+const parts = computed(() => working.value.flatMap(partsOfMuscle))
+
+function togglePart(part: MusclePart) {
+  state.parts = state.parts.includes(part) ? state.parts.filter(other => other !== part) : [...state.parts, part]
 }
 
 function validate(): FormError[] {
@@ -73,6 +82,7 @@ function onSubmit() {
     tracking: state.tracking,
     primaryMuscles: [state.primary],
     secondaryMuscles: state.secondary.filter(muscle => muscle !== state.primary),
+    muscleParts: partsWithin(state.parts, working.value),
     pictureId: state.pictureId,
     steps: stepLines(state.steps),
     filmUrl: youtubeLink(state.film)
@@ -166,6 +176,28 @@ function onSubmit() {
           @click="toggleSecondary(muscle)"
         >
           {{ t(`muscles.${muscle}`) }}
+        </button>
+      </div>
+    </UFormField>
+
+    <UFormField
+      v-if="parts.length > 0"
+      name="parts"
+      :label="t('training.exerciseForm.parts')"
+      :hint="t('common.optional')"
+      :help="t('training.exerciseForm.partsHelp')"
+    >
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="part in parts"
+          :key="part"
+          type="button"
+          class="rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-3 focus-visible:outline-primary/40"
+          :class="state.parts.includes(part) ? 'border-primary bg-primary text-inverted' : 'border-default text-default hover:bg-elevated'"
+          :aria-pressed="state.parts.includes(part)"
+          @click="togglePart(part)"
+        >
+          {{ t(`muscleParts.${part}`) }}
         </button>
       </div>
     </UFormField>

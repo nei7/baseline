@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BODY_SIDES, type BodySide, type Exercise, MUSCLE_SIDES, PELLAND_2026, REMMERT_2026, VIGOTSKY_2018, musclesAtWork } from '@baseline/shared'
+import { BODY_SIDES, type BodySide, type Exercise, MUSCLE_SIDES, PART_SIDES, PELLAND_2026, REMMERT_2026, VIGOTSKY_2018, musclesAtWork, partsAtWork } from '@baseline/shared'
 
 /**
  * Which muscles an exercise uses and how much: on a drawing of the body, and as a list that says the
@@ -10,7 +10,7 @@ const props = defineProps<{ exercise: Exercise }>()
 const { t } = useI18n()
 
 const stretch = computed(() => props.exercise.category === 'stretching')
-const muscles = computed(() => musclesAtWork(props.exercise))
+const muscles = computed(() => musclesAtWork(props.exercise).map(row => ({ ...row, parts: partsAtWork(props.exercise, row.muscle) })))
 const sources = [VIGOTSKY_2018, PELLAND_2026, REMMERT_2026]
 
 /** A file says only where the ink is, so it is a mask over a colour. */
@@ -20,6 +20,14 @@ const layer = (name: string, side: BodySide, color: string, opacity = 1) => {
 }
 /** A muscle that helps is paler, yet still clearly coloured. */
 const strength = (share: number) => (share === 1 ? 1 : 0.45)
+/** The rest of a muscle whose parts are drawn over it: there, and clearly behind them. */
+const REST = 0.3
+
+/** What is drawn on one side of the body: the muscles, then the parts an exercise loads most. */
+const layersOf = (side: BodySide) => muscles.value.flatMap(({ muscle, share, parts }) => [
+  ...(MUSCLE_SIDES[muscle].includes(side) ? [{ name: muscle, opacity: strength(share) * (parts.length > 0 ? REST : 1) }] : []),
+  ...parts.filter(part => PART_SIDES[part].includes(side)).map(part => ({ name: part, opacity: strength(share) }))
+])
 </script>
 
 <template>
@@ -51,10 +59,10 @@ const strength = (share: number) => (share === 1 ? 1 : 0.45)
               :style="layer('body', side, 'var(--ui-bg-accented)')"
             />
             <div
-              v-for="{ muscle, share } in muscles.filter(item => MUSCLE_SIDES[item.muscle].includes(side))"
-              :key="muscle"
+              v-for="{ name, opacity } in layersOf(side)"
+              :key="name"
               class="absolute inset-0"
-              :style="layer(muscle, side, areaColor('strength'), strength(share))"
+              :style="layer(name, side, areaColor('strength'), opacity)"
             />
           </div>
           <p class="mt-1 text-center text-sm text-muted">
@@ -64,7 +72,7 @@ const strength = (share: number) => (share === 1 ? 1 : 0.45)
       </div>
       <ul class="grid gap-3">
         <li
-          v-for="{ muscle, share } in muscles"
+          v-for="{ muscle, share, parts } in muscles"
           :key="muscle"
           class="text-sm"
         >
@@ -72,6 +80,10 @@ const strength = (share: number) => (share === 1 ? 1 : 0.45)
             <span class="text-default">{{ t(`muscles.${muscle}`) }}</span>
             <span class="text-muted">{{ share === 1 ? t('training.muscleMap.main') : stretch ? t('training.muscleMap.also') : t('training.muscleMap.helps') }}</span>
           </span>
+          <span
+            v-if="parts.length > 0"
+            class="block text-muted"
+          >{{ parts.map(part => t(`muscleParts.${part}`)).join(', ') }}</span>
           <span class="mt-1 block h-2 rounded-full bg-elevated">
             <span
               class="block h-full rounded-full"
@@ -81,6 +93,12 @@ const strength = (share: number) => (share === 1 ? 1 : 0.45)
         </li>
       </ul>
     </div>
+    <p
+      v-if="muscles.some(({ parts }) => parts.length > 0)"
+      class="mt-4 text-sm text-muted"
+    >
+      {{ t('training.muscleMap.parts') }}
+    </p>
     <template v-if="!stretch">
       <p class="mt-4 text-sm text-muted">
         {{ t('training.muscleMap.note') }}

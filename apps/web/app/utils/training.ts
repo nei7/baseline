@@ -7,7 +7,11 @@ import {
   type LocalDate,
   MAX_EXERCISE_STEPS,
   MAX_STEP_LENGTH,
+  MUSCLES,
+  MUSCLE_PARTS,
   type Muscle,
+  type MusclePart,
+  type MusclePlace,
   NO_BESTS,
   type PastSession,
   type PerformedSet,
@@ -28,11 +32,13 @@ import {
   effectiveLoad,
   exerciseKind,
   findStall,
+  isForPlace,
   isWorkDone,
   lastSession,
   lighterSession,
   newRecords,
   normaliseText,
+  partsAtWork,
   sessionBests,
   suggestNext
 } from '@baseline/shared'
@@ -45,6 +51,19 @@ export const DEFAULT_REST_SEC = 120
 /** The name to show: Polish where the catalogue has one. */
 export const exerciseName = (exercise: Pick<Exercise, 'name' | 'namePl'> | undefined): string => exercise?.namePl ?? exercise?.name ?? ''
 
+/** The key of the name of a place. A group of one muscle is called as the muscle is. */
+export function placeKey(place: MusclePlace): string {
+  if ((MUSCLES as readonly string[]).includes(place)) return `muscles.${place}`
+  return (MUSCLE_PARTS as readonly string[]).includes(place) ? `muscleParts.${place}` : `muscleGroups.${place}`
+}
+
+/** What an exercise is for, on one line: the parts of its first muscle it loads most, or the muscle. */
+export function mainPlaces(exercise: Pick<Exercise, 'primaryMuscles' | 'muscleParts'>): (Muscle | MusclePart)[] {
+  const muscle = exercise.primaryMuscles[0] ?? 'chest'
+  const parts = partsAtWork(exercise, muscle)
+  return parts.length > 0 ? parts : [muscle]
+}
+
 /** Why steps typed for an exercise cannot be kept, as the key of a message and the number in it; null when they can. */
 export function stepsProblem(steps: readonly string[]): { key: string, n: number } | null {
   if (steps.length > MAX_EXERCISE_STEPS) return { key: 'training.exerciseForm.stepsTooMany', n: MAX_EXERCISE_STEPS }
@@ -55,7 +74,8 @@ export function stepsProblem(steps: readonly string[]): { key: string, n: number
 export interface ExerciseFilter {
   query: string
   kind: ExerciseKind | null
-  muscle: Muscle | null
+  /** A group of muscles, a muscle or a part of one. */
+  place: MusclePlace | null
   equipment: Equipment | null
 }
 
@@ -85,7 +105,7 @@ export function searchExercises(list: readonly Exercise[], filter: ExerciseFilte
   for (const exercise of list) {
     if (exercise.archived) continue
     if (filter.kind && exerciseKind(exercise) !== filter.kind) continue
-    if (filter.muscle && !exercise.primaryMuscles.includes(filter.muscle)) continue
+    if (filter.place && !isForPlace(exercise, filter.place)) continue
     if (filter.equipment && exercise.equipment !== filter.equipment) continue
     const name = normaliseText(exerciseName(exercise))
     const haystack = `${name} ${normaliseText(exercise.name)}`

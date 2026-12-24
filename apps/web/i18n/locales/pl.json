@@ -535,7 +535,8 @@
       "workouts": "{n} trening | {n} treningi | {n} treningów",
       "hardSets": "{n} ciężka seria | {n} ciężkie serie | {n} ciężkich serii",
       "setsOf": "{muscle}: {n}",
-      "note": "Liczymy serie, w których do końca sił zostawały najwyżej 4 powtórzenia, bez rozgrzewkowych. Partia, która w ćwiczeniu tylko pomaga, dostaje pół serii. To umowna miara, nie pomiar."
+      "note": "Liczymy serie, w których do końca sił zostawały najwyżej 4 powtórzenia, bez rozgrzewkowych. Partia, która w ćwiczeniu tylko pomaga, dostaje pół serii. To umowna miara, nie pomiar.",
+      "partsNote": "Pod partią są części, na które ćwiczenia kładły nacisk. Jedna seria może liczyć się do kilku części albo do żadnej, więc nie muszą dawać razem całości."
     },
     "today": {
       "inProgress": "W toku: {name}",
@@ -705,6 +706,8 @@
       "primary": "Główna partia",
       "secondary": "Partie pomocnicze",
       "secondaryHelp": "W podsumowaniu tygodnia dostają pół serii.",
+      "parts": "Które części najbardziej",
+      "partsHelp": "Zaznacz, na co ćwiczenie kładzie nacisk. Jeśli po równo, nie zaznaczaj nic.",
       "photo": "Zdjęcie",
       "steps": "Jak je wykonać",
       "stepsHelp": "Każda linia to osobny krok.",
@@ -768,6 +771,7 @@
       "main": "główna praca",
       "helps": "pomaga",
       "also": "także",
+      "parts": "Mocniejszy kolor to część mięśnia, na którą ćwiczenie kładzie nacisk. Reszta też pracuje.",
       "note": "Za każdą serię partia główna dostaje całą serię, a pomocnicza pół. Tak samo liczymy serie w tygodniu.",
       "evidence": "Dlaczego bez procentów?",
       "evidenceSignal": "Pracę mięśni mierzy się elektrodami na skórze (EMG). Przegląd takich badań ostrzega, że wnioski z porównywania sygnałów różnych mięśni często nie mają podstaw. Procenty wyglądałyby więc dokładniej, niż wiadomo naprawdę.",
@@ -845,6 +849,24 @@
     "abductors": "Odwodziciele",
     "calves": "Łydki",
     "neck": "Szyja"
+  },
+  "muscleGroups": {
+    "back": "Plecy",
+    "arms": "Ramiona",
+    "legs": "Nogi i pośladki"
+  },
+  "muscleParts": {
+    "upper_chest": "Górna klatka",
+    "mid_chest": "Środkowa klatka",
+    "lower_chest": "Dolna klatka",
+    "front_delts": "Przód barków",
+    "side_delts": "Bok barków",
+    "rear_delts": "Tył barków",
+    "upper_traps": "Górne kaptury",
+    "lower_traps": "Dolne kaptury",
+    "upper_abs": "Górny brzuch",
+    "lower_abs": "Dolny brzuch",
+    "obliques": "Skośne brzucha"
   },
   "equipment": {
     "barbell": "Sztanga",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Exercise, type ExerciseInput, type ExerciseKind, MUSCLES, type Muscle, exerciseKind, newId } from '@baseline/shared'
+import { type Exercise, type ExerciseInput, type ExerciseKind, type MusclePlace, exerciseKind, newId } from '@baseline/shared'
 
 /**
  * Choosing an exercise: a search over the catalogue and the person's own exercises, kept on the
@@ -16,18 +16,17 @@ const phone = useMediaQuery('(max-width: 639px)')
 
 const query = ref('')
 const kind = ref<ExerciseKind | null>(null)
-const muscle = ref<Muscle | 'all'>('all')
+const place = ref<MusclePlace | null>(null)
 const creating = ref(false)
 const saving = ref(false)
 
-const muscleItems = computed(() => [{ label: t('training.picker.allMuscles'), value: 'all' as const }, ...MUSCLES.map(value => ({ label: t(`muscles.${value}`), value }))])
-const results = computed(() => searchExercises(store.exercises, { query: query.value, kind: kind.value, muscle: muscle.value === 'all' ? null : muscle.value, equipment: null }, 50))
+const results = computed(() => searchExercises(store.exercises, { query: query.value, kind: kind.value, place: place.value, equipment: null }, 50))
 
 watch(open, (isOpen) => {
   if (!isOpen) return
   query.value = ''
   kind.value = null
-  muscle.value = 'all'
+  place.value = null
   creating.value = false
 })
 
@@ -36,7 +35,7 @@ function choose(exercise: Exercise) {
   open.value = false
 }
 
-const describe = (exercise: Exercise) => [t(`training.kind.${exerciseKind(exercise)}`), t(`muscles.${exercise.primaryMuscles[0] ?? 'chest'}`), t(`equipment.${exercise.equipment}`)].join(' · ')
+const describe = (exercise: Exercise) => [t(`training.kind.${exerciseKind(exercise)}`), mainPlaces(exercise).map(where => t(placeKey(where))).join(', '), t(`equipment.${exercise.equipment}`)].join(' · ')
 
 async function create(input: ExerciseInput) {
   saving.value = true
@@ -79,10 +78,8 @@ async function create(input: ExerciseInput) {
             autocomplete="off"
             class="w-full"
           />
-          <USelect
-            v-model="muscle"
-            :items="muscleItems"
-            :aria-label="t('training.picker.muscle')"
+          <MusclePlaceSelect
+            v-model="place"
             class="w-full"
           />
         </div>

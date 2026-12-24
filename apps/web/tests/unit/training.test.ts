@@ -1,4 +1,4 @@
-import { type Exercise, type Program, type TrainingPack, type Workout, type WorkoutSet, newId, normaliseText } from '@baseline/shared'
+import { type Exercise, MUSCLE_PLACES, type MusclePlace, type Program, type TrainingPack, type Workout, type WorkoutSet, newId, normaliseText } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import {
   describeSets,
@@ -6,7 +6,9 @@ import {
   exerciseName,
   finishedWorkout,
   formatClock,
+  mainPlaces,
   newWorkout,
+  placeKey,
   recordsOfWorkout,
   searchExercises,
   stepsProblem,
@@ -14,6 +16,7 @@ import {
   workoutInput,
   workoutTotals
 } from '../../app/utils/training'
+import pl from '../../i18n/locales/pl.json'
 
 const exercise = (extra: Partial<Exercise>): Exercise => ({
   id: newId(),
@@ -90,11 +93,11 @@ describe('exercise names and search', () => {
 
   it('ignores case and Polish letters', () => {
     expect(normaliseText('Ściąganie DRĄŻKA, łódź')).toBe('sciaganie drazka, lodz')
-    expect(searchExercises(all, { query: 'sciaganie drazka', kind: null, muscle: null, equipment: null })).toEqual([pulldown])
+    expect(searchExercises(all, { query: 'sciaganie drazka', kind: null, place: null, equipment: null })).toEqual([pulldown])
   })
 
   it('finds by the Polish and by the English name, every word having to match', () => {
-    const found = (query: string) => searchExercises(all, { query, kind: null, muscle: null, equipment: null }).map(exerciseName)
+    const found = (query: string) => searchExercises(all, { query, kind: null, place: null, equipment: null }).map(exerciseName)
     // "ławka" also finds "na ławce": the plain form of a word finds its other endings.
     expect(found('lawka')).toEqual(['Ławka z pauzą', 'Wyciskanie sztangi na ławce poziomej'])
     expect(found('sztanga')).toEqual(['Wyciskanie sztangi na ławce poziomej'])
@@ -107,16 +110,39 @@ describe('exercise names and search', () => {
   })
 
   it('puts the person\'s own exercises first, then the common ones, and hides removed ones', () => {
-    const names = searchExercises(all, { query: '', kind: null, muscle: null, equipment: null }).map(exerciseName)
+    const names = searchExercises(all, { query: '', kind: null, place: null, equipment: null }).map(exerciseName)
     expect(names[0]).toBe('Ławka z pauzą')
     expect(names.at(-1)).toBe('Bench Press with Chains')
     expect(names).not.toContain('Ławka usunięta')
   })
 
   it('narrows by main muscle and by equipment', () => {
-    expect(searchExercises(all, { query: '', kind: null, muscle: 'lats', equipment: null })).toEqual([pullups, pulldown])
-    expect(searchExercises(all, { query: '', kind: null, muscle: 'lats', equipment: 'cable' })).toEqual([pulldown])
-    expect(searchExercises(all, { query: '', kind: null, muscle: null, equipment: null }, 2)).toHaveLength(2)
+    expect(searchExercises(all, { query: '', kind: null, place: 'lats', equipment: null })).toEqual([pullups, pulldown])
+    expect(searchExercises(all, { query: '', kind: null, place: 'lats', equipment: 'cable' })).toEqual([pulldown])
+    expect(searchExercises(all, { query: '', kind: null, place: null, equipment: null }, 2)).toHaveLength(2)
+  })
+
+  it('narrows by a group of muscles and by a part of one', () => {
+    const incline = exercise({ name: 'Incline Press', muscleParts: ['upper_chest', 'front_delts'], secondaryMuscles: ['shoulders'] })
+    const found = (place: MusclePlace) => searchExercises([...all, incline], { query: '', kind: null, place, equipment: null })
+    expect(found('back')).toEqual([pullups, pulldown])
+    expect(found('arms')).toEqual([obscure])
+    expect(found('chest')).toContain(incline)
+    expect(found('upper_chest')).toEqual([incline])
+    // Only helped by it.
+    expect(found('front_delts')).toEqual([])
+  })
+
+  it('says what an exercise is for by the parts of its main muscle, or by the muscle', () => {
+    expect(mainPlaces({ primaryMuscles: ['chest'], muscleParts: ['lower_chest', 'upper_chest', 'front_delts'] })).toEqual(['upper_chest', 'lower_chest'])
+    expect(mainPlaces({ primaryMuscles: ['chest'], muscleParts: ['front_delts'] })).toEqual(['chest'])
+    // A copy kept from before the parts.
+    expect(mainPlaces({ primaryMuscles: ['lats'] })).toEqual(['lats'])
+  })
+
+  it('has a name for every place', () => {
+    const name = (key: string) => key.split('.').reduce<unknown>((texts, part) => (texts as Record<string, unknown>)[part], pl)
+    for (const { place } of MUSCLE_PLACES) expect(name(placeKey(place)), place).toEqual(expect.any(String))
   })
 })
 

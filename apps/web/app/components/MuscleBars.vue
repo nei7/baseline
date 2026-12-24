@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { Muscle } from '@baseline/shared'
+import type { Muscle, MusclePart } from '@baseline/shared'
 
 /**
  * Hard sets per muscle in a week, as bars from most to least. One hue, because the bars compare
- * amounts of the same thing; the names and the numbers stay in the text colours.
+ * amounts of the same thing; the names and the numbers stay in the text colours. Where in a muscle the
+ * work went stands under it in words: the parts do not add up to the muscle, so they get no bars.
  */
 const props = defineProps<{
-  muscles: { muscle: Muscle, sets: number }[]
+  muscles: { muscle: Muscle, sets: number, parts?: { part: MusclePart, sets: number }[] }[]
 }>()
 
 const { t } = useI18n()
@@ -29,6 +30,10 @@ const width = (sets: number) => `${Math.max(2, Math.round((sets / most.value) * 
         :title="t('training.week.setsOf', { n: formatDecimal(row.sets, 1), muscle: t(`muscles.${row.muscle}`) })"
       />
       <span class="text-right text-muted tabular-nums">{{ formatDecimal(row.sets, 1) }}</span>
+      <span
+        v-if="row.parts?.length"
+        class="col-span-full -mt-1 text-muted"
+      >{{ row.parts.map(({ part, sets }) => t('training.week.setsOf', { n: formatDecimal(sets, 1), muscle: t(`muscleParts.${part}`) })).join(' · ') }}</span>
     </li>
   </ul>
 </template>

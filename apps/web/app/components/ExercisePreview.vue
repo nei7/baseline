@@ -12,7 +12,7 @@ const { t } = useI18n()
 const phone = useMediaQuery('(max-width: 639px)')
 const { running, remaining } = useRestTimer()
 
-const description = computed(() => `${t(`muscles.${props.exercise.primaryMuscles[0] ?? 'chest'}`)} · ${t(`equipment.${props.exercise.equipment}`)}`)
+const description = computed(() => `${mainPlaces(props.exercise).map(place => t(placeKey(place))).join(', ')} · ${t(`equipment.${props.exercise.equipment}`)}`)
 
 /** Both parts are cards on the page of the exercise. The window is one already. */
 const plain = { root: 'rounded-none ring-0', body: 'p-0 sm:p-0' }

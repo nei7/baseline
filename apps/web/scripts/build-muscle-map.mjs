@@ -1,6 +1,6 @@
 /**
  * Draws public/muscles: a body from the front and from the back, and each muscle of the app on it as a
- * layer of the same size. Every file says only where the ink is; the app gives it a colour.
+ * layer of the same size, and so is each part of the muscles that have parts. Every file says only where the ink is; the app gives it a colour.
  * Needs ImageMagick 7 (`magick`).
  *
  *   git clone --depth 1 https://github.com/melihcolpan/MuscleMap /tmp/musclemap
@@ -73,11 +73,35 @@ const LAYERS = {
     neck: all(body.neck)
   })
 }
+/**
+ * The parts of the large muscles (domain/muscles.ts). Most have an outline of their own; the rest are cut
+ * out of the whole muscle, `within` being rectangles [x, y, width, height] of the drawing.
+ */
+const PARTS = {
+  front: body => ({
+    upper_chest: { paths: all(body.chest), within: [[160, 300, 420, 52]] },
+    mid_chest: { paths: all(body.chest), within: [[160, 352, 420, 43]] },
+    lower_chest: { paths: all(body.chest), within: [[160, 395, 420, 60]] },
+    front_delts: { paths: all(body.frontDeltoid) },
+    side_delts: { paths: all(body.deltoids), within: [[160, 280, 71, 140], [497, 280, 80, 140]] },
+    upper_traps: { paths: all(body.upperTrapezius) },
+    upper_abs: { paths: all(body.upperAbs) },
+    lower_abs: { paths: all(body.lowerAbs) },
+    obliques: { paths: all(body.obliques) }
+  }),
+  back: body => ({
+    rear_delts: { paths: all(body.rearDeltoid) },
+    upper_traps: { paths: all(body.upperTrapezius) },
+    lower_traps: { paths: all(body.lowerTrapezius) }
+  })
+}
 /** Parts drawn again in more detail, over the one they belong to. */
 const DETAILS = ['rhomboids', 'upperTrapezius', 'lowerTrapezius', 'rearDeltoid', 'frontDeltoid', 'upperChest', 'lowerChest', 'innerQuad', 'outerQuad', 'upperAbs', 'lowerAbs', 'hipFlexors', 'serratus']
 
-async function draw(name, side, paths) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH * 2}" height="${HEIGHT * 2}" viewBox="${VIEW[side]}">${paths.map(d => `<path d="${d}"/>`).join('')}</svg>`
+async function draw(name, side, paths, within) {
+  const clip = within ? `<clipPath id="within">${within.map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('')}</clipPath>` : ''
+  const shape = `<g${within ? ' clip-path="url(#within)"' : ''}>${paths.map(d => `<path d="${d}"/>`).join('')}</g>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH * 2}" height="${HEIGHT * 2}" viewBox="${VIEW[side]}">${clip}${shape}</svg>`
   const magick = run('magick', [
     '-background', 'none', 'svg:-', '-resize', `${WIDTH}x${HEIGHT}!`, '-alpha', 'extract', '+dither', '-posterize', '8',
     '-background', 'black', '-alpha', 'shape', '-strip', '-define', 'webp:lossless=true', '-define', 'webp:method=6', resolve(out, `${name}-${side}.webp`)
@@ -94,4 +118,5 @@ for (const side of ['front', 'back']) {
     if (paths.length === 0 || paths.includes(undefined)) throw new Error(`${muscle} has no outline from the ${side}`)
     await draw(muscle, side, paths)
   }
+  for (const [part, { paths, within }] of Object.entries(PARTS[side](body))) await draw(part, side, paths, within)
 }

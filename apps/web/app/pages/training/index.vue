@@ -182,7 +182,7 @@ const links = computed(() => [
             class="mt-4"
           />
           <p class="mt-4 text-sm text-muted">
-            {{ t('training.week.note') }}
+            {{ t('training.week.note') }} {{ week.muscles.some(row => row.parts?.length) ? t('training.week.partsNote') : '' }}
           </p>
         </UCard>
 
