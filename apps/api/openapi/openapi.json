@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Baseline API",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "The backend of Baseline: habits, strength training, nutrition, journal, planner and an AI assistant.\n\nEverything under `/api/v1` needs a session unless its description says otherwise. Sessions are created by\nBetter Auth under `/api/auth` (`POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`,\n`GET /api/auth/get-session`); those routes are not part of this document.\n\nRows are created with ids chosen by the client (UUIDv7), so a request repeated after a lost connection\nwrites the same row again instead of a second one. Days are `YYYY-MM-DD` in the time zone of the person.\nErrors are RFC 9457 problem documents; `code` is the stable, machine-readable reason.\n\nAn assistant the person connected talks to the MCP server at `/api/mcp`, with the key of its connection as\n`Authorization: Bearer baseline_mcp_…`. That route speaks JSON-RPC and is not part of this document either."
   },
   "servers": [
