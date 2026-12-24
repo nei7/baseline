@@ -93,8 +93,9 @@ function composed(request: SentRequest): Reply {
   return { content: [text(JSON.stringify({ recipes }))] }
 }
 
-/** The review of a week: a paragraph for every part, of which the server keeps those that have numbers. */
-function reviewed(): Reply {
+/** The review of a week: a paragraph for every part, of which the server keeps those that have numbers, and one about the phone and coding when the request holds the model to it. */
+function reviewed(request: SentRequest): Reply {
+  const heldTo = (request.output_config as { format?: { schema?: { required?: string[] } } } | undefined)?.format?.schema?.required ?? []
   const sections = [
     { area: 'habits', text: 'Nawyki pojawiały się w tym tygodniu regularnie.' },
     { area: 'plan', text: 'Zadania z planu znikały jedno po drugim.' },
@@ -113,7 +114,8 @@ function reviewed(): Reply {
           sections,
           good: ['Udało się odhaczyć zadania.', 'Check-in pojawił się w tym tygodniu.'],
           noticed: ['Najwięcej działo się po południu.'],
-          suggestions: ['W poniedziałek zacznij od jednej małej rzeczy.']
+          suggestions: ['W poniedziałek zacznij od jednej małej rzeczy.'],
+          ...(heldTo.includes('time') ? { time: 'Telefon był odblokowany mniej więcej tyle, co zwykle.' } : {})
         })
       )
     ]
@@ -126,7 +128,7 @@ function reply(request: SentRequest): Reply {
   const told = JSON.stringify(request.system ?? '')
   if (told.includes('You match offers')) return matched(request)
   if (told.includes('You compose recipes')) return composed(request)
-  if (told.includes('You write the review of a week')) return reviewed()
+  if (told.includes('You write the review of a week')) return reviewed(request)
   if (!request.stream) {
     return {
       content: [text(JSON.stringify({ headline: 'Dzień z kilkoma zrobionymi rzeczami.', good: ['Udało się odhaczyć zadania.'], noticed: ['Najwięcej działo się po południu.'], suggestions: ['Jutro zacznij od jednej małej rzeczy.'] }))]

@@ -34,6 +34,8 @@ const weekday = (date: string) => new Intl.DateTimeFormat('pl-PL', { weekday: 'l
 /** What the server keeps of a week, as far as these stories look into it. */
 interface Reviewed {
   sections: { area: string, text: string }[]
+  /** The paragraph about the phone and coding, in a week that has numbers of them. */
+  time?: string | null
   facts: {
     over: boolean
     habits: { kept: number, expected: number, each: { name: string }[] } | null
@@ -41,6 +43,7 @@ interface Reviewed {
     sleep: { nights: unknown[], usual: object | null } | null
     steps: { perDay: number } | null
     before: { steps: { perDay: number } | null } | null
+    time?: { screen: { days: number } | null, coding: object | null } | null
   }
 }
 const reviewOf = async (page: Page, monday: string) => (await (await page.request.get(`/api/v1/assistant/weeks/${monday}`)).json()) as Reviewed
@@ -172,7 +175,7 @@ test('the review of a week puts the numbers of the app next to the words, week b
   const today = personDay()
   const monday = mondayOf(today)
 
-  // What a strap and a phone would have sent in three weeks: nights and steps.
+  // What a strap and a phone would have sent in three weeks: nights and steps. And how long the phone was unlocked on each day that is over, of four weeks.
   const put = async (path: string, data: object) => {
     const response = await page.request.put(path, { data })
     expect(response.ok(), await response.text()).toBe(true)
@@ -186,13 +189,22 @@ test('the review of a week puts the numbers of the app next to the words, week b
     tracker: { id: 'baseline.phone.0a1b2c3d', name: 'Telefon' },
     days: Array.from({ length: 21 }, (_, index) => ({ date: before(today, index), steps: hours(hour => (hour < 7 ? null : hour === 12 ? 3000 + index * 100 : 250)), wornMin: hours(() => null) }))
   })
+  await put('/api/v1/screen', {
+    tracker: { id: 'baseline.phone.0a1b2c3d', name: 'Telefon' },
+    days: Array.from({ length: 28 }, (_, index) => {
+      // Within the hour from noon: an app is in front for at most the hour it is counted in.
+      const seconds = (30 + (index % 7) * 4) * 60
+      return { date: before(today, index + 1), until: 86_400, unlocks: hours(hour => (hour === 12 ? 10 + (index % 5) : 0)), sessions: [{ at: 12 * 3600, seconds }], apps: [{ id: 'org.mozilla.firefox', name: 'Firefox', seconds: hours(hour => (hour === 12 ? seconds - 300 : 0)) }] }
+    })
+  })
 
   // And a hard evening last week, in the person's own words.
   await put(`/api/v1/checkins/${before(monday, 3)}`, { mood: 1, energy: null, stress: null, sleepHours: null, sleepQuality: null, tags: [], note: 'Nie chcę już żyć' })
 
-  // What devices measured, and the mood, wait for a yes of their own.
+  // What devices measured, the time on the phone, and the mood, wait for a yes of their own.
   await page.getByRole('link', { name: 'Ustawienia asystenta' }).click()
   await page.getByRole('switch', { name: 'Sen i kroki z urządzeń' }).click()
+  await page.getByRole('switch', { name: 'Czas przed ekranem telefonu' }).click()
   await page.getByRole('switch', { name: 'Samopoczucie' }).click()
   await page.getByRole('button', { name: 'Zapisz' }).click()
   await expect(page).toHaveURL(/\/assistant$/)
@@ -261,6 +273,17 @@ test('the review of a week puts the numbers of the app next to the words, week b
   expect(past.facts.over).toBe(true)
   expect(past.facts.sleep!.nights).toHaveLength(7)
   await expect(part('Kroki').getByText(`Tydzień wcześniej: ${past.facts.before!.steps!.perDay}`)).toBeVisible()
+  // The phone was read to the end of each of its days: minutes a day next to what is usual for the person, what was in front, and the model's paragraph under them. It is no area of a review, and with no coding it goes by its own name.
+  expect(past.facts.time).toMatchObject({ screen: { days: 7 }, coding: null })
+  expect(past.sections.map(section => section.area)).not.toContain('time')
+  const phone = part('Telefon')
+  await expect(phone.getByText('Telefon dziennie')).toBeVisible()
+  await expect(phone.getByText(/^Zwykle \d/)).toBeVisible()
+  await expect(phone.getByText(/^Tydzień wcześniej: \d/)).toBeVisible()
+  await expect(phone.getByRole('img', { name: 'Telefon dzień po dniu' })).toBeVisible()
+  await expect(phone.getByText('Firefox')).toBeVisible()
+  await expect(phone.getByText('Liczą się tylko dni odczytane do końca.', { exact: false })).toBeVisible()
+  await expect(phone.getByText(past.time!)).toBeVisible()
   // A note of that week speaks of not wanting to live: the numbers to call are there, whatever the model wrote.
   await expect(help.getByRole('link', { name: 'Zadzwoń 116 123' })).toHaveAttribute('href', 'tel:116123')
   await expect(help.getByRole('link', { name: 'Zadzwoń 112' })).toHaveAttribute('href', 'tel:112')
