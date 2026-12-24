@@ -331,3 +331,100 @@ test('a habit from before rules, kept by a workout, opens with that as its rule 
 
   expect((await page.request.delete(`/api/v1/habits/${id}`)).ok()).toBe(true)
 })
+
+// ---- a rule over what a phone sent --------------------------------------------------------------
+
+const PHONE = { id: 'baseline.phone.e2e-rules', name: 'Telefon' }
+const DAY_S = 86_400
+
+/** Nothing in any hour but those given. */
+const hours = (values: Record<number, number> = {}) => Array.from({ length: 24 }, (_, hour) => values[hour] ?? 0)
+/** A stretch with the phone unlocked: `at(9, 50)` begins at nine and lasts fifty minutes. */
+const at = (hour: number, minutes: number) => ({ at: hour * 3600, seconds: minutes * 60 })
+/** A day of the phone as the phone sends it: when it was unlocked, and the seconds of the browser in each hour. */
+const phoneDay = (date: string, sessions: { at: number, seconds: number }[], firefox: Record<number, number>, until = DAY_S) => ({
+  date,
+  until,
+  unlocks: hours(Object.fromEntries(sessions.map(session => [session.at / 3600, 2]))),
+  sessions,
+  apps: [{ id: 'org.mozilla.firefox', name: 'Firefox', seconds: hours(firefox) }, { id: 'com.example.mail', name: 'Poczta', seconds: hours({ [sessions[0]!.at / 3600]: 600 }) }]
+})
+
+/** A day as the table under a chart writes it. */
+const longDay = (date: string) => new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+
+test('a rule counts what a phone sent: the number on its row, no verdict on "at most" before the day ends, and the last days in the form', async ({ page }) => {
+  await logIn(page)
+  const today = personDay()
+  const now = new Date()
+  // The phone counts its days from midnight, and the day of the person ends at three: for those
+  // three hours the day they are still in is already over for the phone, and so for the rule.
+  const going = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' }) === today
+  const [hour = 0, minute = 0, second = 0] = now.toLocaleTimeString('sv-SE', { timeZone: 'Europe/Warsaw' }).split(':').map(Number)
+  const sent = await page.request.put('/api/v1/screen', {
+    data: {
+      tracker: PHONE,
+      days: [
+        // Forty minutes so far, twenty of them in the browser.
+        phoneDay(today, [at(1, 40)], { 1: 1200 }, going ? hour * 3600 + minute * 60 + second : DAY_S),
+        phoneDay(personDay(-1), [at(9, 60), at(13, 60), at(20, 30)], { 9: 3000, 13: 3000, 20: 1500 }),
+        phoneDay(personDay(-2), [at(9, 50), at(20, 40)], { 9: 2400, 20: 1800 }),
+        phoneDay(personDay(-3), [at(8, 60), at(21, 40)], { 8: 3000, 21: 1800 }),
+        phoneDay(personDay(-4), [at(10, 120), at(19, 80)], { 10: 3600, 11: 3000, 19: 3600 })
+      ]
+    }
+  })
+  expect(sent.ok(), await sent.text()).toBe(true)
+
+  await page.goto('/habits/new')
+  await page.getByLabel('Nazwa').fill('Telefon do 2 godzin')
+  await page.getByRole('radio', { name: 'Automatycznie, według reguły' }).click()
+  await page.getByRole('button', { name: 'Telefon do 2 godzin dziennie' }).click()
+  await expect(page.getByText('Telefon: najwyżej 2 h dziennie')).toBeVisible()
+
+  // The last days as the rule would have read them: two under two hours, two over, and today still going.
+  const tried = page.getByRole('region', { name: 'Ostatnie 28 dni według tej reguły' })
+  await expect(tried.getByRole('img', { name: /^Ostatnie 28 dni według tej reguły/ })).toBeVisible()
+  await expect(tried.getByText(`Nawyk zaliczyłby się ${going ? 2 : 3} razy.`)).toBeVisible()
+  // A day the phone was not read on is not a day with no time on it.
+  await expect(tried.getByText('Dane są z 5 z 28 dni. Dzień bez danych się nie zalicza.')).toBeVisible()
+  await tried.getByRole('button', { name: 'Pokaż jako tabelę' }).click()
+  await expect(tried.getByRole('row', { name: `${longDay(personDay(-1))} 2 h 30 min z najwyżej 2 h` })).toBeVisible()
+  await expect(tried.getByRole('row', { name: `${longDay(personDay(-2))} 1 h 30 min z najwyżej 2 h · zaliczone` })).toBeVisible()
+  await expect(tried.getByRole('row', { name: `${longDay(personDay(-5))} brak odczytu z telefonu` })).toBeVisible()
+
+  // The apps to narrow the rule to are those the phone had in front on these days.
+  await condition(page, 1).getByLabel('Tylko te aplikacje').click()
+  await expect(page.getByRole('option', { name: 'Poczta' })).toBeVisible()
+  await page.getByRole('option', { name: 'Firefox' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('Telefon (Firefox): najwyżej 2 h dziennie')).toBeVisible()
+  await expect(tried.getByRole('row', { name: `${longDay(personDay(-1))} 2 h 5 min z najwyżej 2 h` })).toBeVisible()
+  await expect(tried.getByRole('row', { name: `${longDay(personDay(-2))} 1 h 10 min z najwyżej 2 h · zaliczone` })).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/habit-rule-days.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
+  await expect(page).toHaveURL(/\/$/)
+
+  // On „Dziś” the row has the number the rule counted so far. "At most" is said only of a day that is over.
+  const row = page.getByRole('listitem').filter({ hasText: 'Telefon do 2 godzin' })
+  await expect(row.getByText('20 min z najwyżej 2 h')).toBeVisible()
+  if (going) {
+    await expect(row.getByText('liczy się dalej')).toBeVisible()
+    await expect(row.getByRole('button', { name: 'Zalicz: Telefon do 2 godzin' })).toHaveAttribute('aria-pressed', 'false')
+  } else {
+    await expect(row.getByText('Zaliczone automatycznie')).toBeVisible()
+  }
+  await page.screenshot({ path: 'test-results/screens/today-rule.png', fullPage: true })
+
+  // Its page says the rule with the name of the app, and the same number.
+  await row.getByRole('button', { name: 'Więcej opcji: Telefon do 2 godzin' }).click()
+  await page.getByRole('menuitem', { name: 'Szczegóły i historia' }).click()
+  await expect(page.getByText('Telefon (Firefox): najwyżej 2 h dziennie')).toBeVisible()
+  await expect(page.getByText('20 min z najwyżej 2 h')).toBeVisible()
+
+  // The phone goes with all it sent, and the habit with it: the days of the others stay as they were.
+  const saved = await savedHabit(page, 'Telefon do 2 godzin')
+  expect((await page.request.delete(`/api/v1/habits/${saved!.id}`)).ok()).toBe(true)
+  expect((await page.request.delete(`/api/v1/trackers/${PHONE.id}`)).ok()).toBe(true)
+})
