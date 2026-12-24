@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Reminders and timers, also after the phone was restarted (Notices.kt). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -26,6 +27,11 @@
     <!-- The same while the app is closed, about every hour and when there is a connection (NightsJob.kt). -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- When the phone was in use and which app was in front (UsageReader.kt). Android never asks
+         about this one: with it in the manifest the app is on the list in the settings of the phone,
+         where the person may let it see that. The app sends them there after they switch it on. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <!-- A WHOOP 5.0 strap, read directly over Bluetooth (StrapLink.kt). Asked for when somebody pairs
          one. The strap is the only thing looked for, so this says nothing about where the person is. -->
@@ -100,7 +106,9 @@
     </application>
 
     <!-- What the app opens outside itself: the dialler for the help lines, and the browser for sources.
-         And the apps that use Health Connect, to say by name which one a night comes from. -->
+         And the apps that use Health Connect, to say by name which one a night comes from. The last
+         two are for the time in front of the screen: the apps that have an icon, to call them what the
+         person calls them, and the home screens, which are not counted as apps. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
@@ -117,6 +125,14 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
         </intent>
     </queries>
 </manifest>

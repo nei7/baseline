@@ -29,6 +29,7 @@ class QuietDart private constructor(private val channelName: String, private val
     private val main = Handler(Looper.getMainLooper())
     private var engine: FlutterEngine? = null
     private var health: HealthReader? = null
+    private var usage: UsageReader? = null
     private var strap: StrapLink? = null
     private var channel: MethodChannel? = null
     private var ready = false
@@ -71,6 +72,8 @@ class QuietDart private constructor(private val channelName: String, private val
         engine = null
         health?.close()
         health = null
+        usage?.close()
+        usage = null
         channel = null
         ready = false
     }
@@ -80,6 +83,8 @@ class QuietDart private constructor(private val channelName: String, private val
         engine = started
         val reader = HealthReader(context)
         health = reader
+        val used = UsageReader(context)
+        usage = used
         val messenger = started.dartExecutor.binaryMessenger
         val link = StrapLink(context, MethodChannel(messenger, StrapLink.CHANNEL))
         strap = link
@@ -87,6 +92,7 @@ class QuietDart private constructor(private val channelName: String, private val
         val answers: Map<String, (MethodCall, MethodChannel.Result) -> Unit> = mapOf(
             NowNotice.CHANNEL to { call, result -> NowNotice.answer(context, call, result) },
             HealthReader.CHANNEL to reader::answer,
+            UsageReader.CHANNEL to used::answer,
             StrapLink.CHANNEL to link::answer,
         )
         for ((name, answer) in answers) {

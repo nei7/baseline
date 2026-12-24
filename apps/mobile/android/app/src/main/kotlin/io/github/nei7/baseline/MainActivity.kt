@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
     /** The same for notifications. */
     private var noticesAnswer: MethodChannel.Result? = null
     private var health: HealthReader? = null
+    private var usage: UsageReader? = null
     private var strap: StrapLink? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -44,6 +45,7 @@ class MainActivity : FlutterActivity() {
         val reader = HealthReader(this)
         health = reader
         QuietDart.nights.app = MethodChannel(messenger, HealthReader.CHANNEL).apply { setMethodCallHandler(reader::answer) }
+        usage = UsageReader(this).also { MethodChannel(messenger, UsageReader.CHANNEL).setMethodCallHandler(it::answer) }
         val strapChannel = MethodChannel(messenger, StrapLink.CHANNEL)
         strap = StrapLink(this, strapChannel).also { strapChannel.setMethodCallHandler(it::answer) }
         // Dart knows the offset of the phone's time zone, and not its name ("Europe/Warsaw").
@@ -70,6 +72,8 @@ class MainActivity : FlutterActivity() {
         QuietDart.nights.app = null
         health?.close()
         health = null
+        usage?.close()
+        usage = null
         strap?.close()
         strap = null
         super.cleanUpFlutterEngine(flutterEngine)
