@@ -18,7 +18,7 @@ import {
   usualRange
 } from '@baseline/shared'
 import { z } from 'zod'
-import { TOOLS, runTool } from '../assistant/tools'
+import { TOOLS, type ToolContext, runTool } from '../assistant/tools'
 import { listMeasurements } from '../body/service'
 import { ApiError } from '../http/errors'
 import { listNights } from '../nights/service'
@@ -26,7 +26,7 @@ import { listTrackers } from '../nights/trackers'
 import { getRecipe } from '../nutrition/recipes'
 import { getHeart, listSteps } from '../signals/service'
 import { listExercises, listPrograms } from '../training/service'
-import { type ConnectionTool, appContext, clockAt, isId, rangeProblem, refuse, say, tool } from './tool'
+import { type Call, type ConnectionTool, appContext, clockAt, isId, rangeProblem, refuse, say, tool } from './tool'
 
 const day = z.string().describe('A day as YYYY-MM-DD')
 const MAX_DAYS = 35
@@ -36,11 +36,21 @@ const HOURLY_DAYS = 7
 
 // ---- the tools of the app's own assistant -----------------------------------------------------
 
-/** A reading tool of the app, as it is: its input, its switch and its answer. Only the words may differ. */
-function fromApp(name: string, title: string, description?: string): ConnectionTool {
+/** A reading tool of the app, as it is: its input, its switch and its answer. Only the words may differ, and for one tool the switch a part goes by. */
+function fromApp(name: string, title: string, description?: string, context: (call: Call) => ToolContext = appContext): ConnectionTool {
   const found = TOOLS.find((candidate) => candidate.name === name)
   if (!found) throw new Error(`The app has no tool called ${name}.`)
-  return { name, title, description: description ?? found.description, schema: found.schema, needs: found.needs, does: 'read', run: (call, input) => runTool(appContext(call), name, input) }
+  return { name, title, description: description ?? found.description, schema: found.schema, needs: found.needs, does: 'read', run: (call, input) => runTool(context(call), name, input) }
+}
+
+/**
+ * The call as get_time takes it. For the app's own assistant the night on the clock is with `body`.
+ * A connection has a switch of its own for when the person fell asleep and woke up, `sleep`, and
+ * here the night goes by that one: `body` shares with it the hours of a night and no more.
+ */
+const nightBySleep = (call: Call): ToolContext => {
+  const context = appContext(call)
+  return { ...context, allow: { ...context.allow, body: call.caller.allow.sleep } }
 }
 
 const APP_TOOLS: ConnectionTool[] = [
@@ -50,6 +60,7 @@ const APP_TOOLS: ConnectionTool[] = [
     'One day as the app shows it: habits and whether they were kept, tasks and events, the planned or finished workout, what was eaten against the targets, and the check-in. Use it for questions about today or another single day. habitId and itemId name a habit, a task or an event for the tools that tick one off or change one. Parts the person did not share are listed under notShared.'
   ),
   fromApp('get_period', 'Tydzień albo miesiąc w liczbach'),
+  fromApp('get_time', 'Czas dnia: sen, trening, kodowanie i telefon', undefined, nightBySleep),
   fromApp(
     'get_plan',
     'Zadania i wydarzenia',

@@ -2,7 +2,7 @@
  * Another assistant, connected by the person over MCP: who is let in, what it is shown, and what
  * it may read, add and change. A real MCP client talks to the app here, without a network.
  */
-import { CONNECTION_DATA, DEFAULT_ALLOW, PIECES, type PlannerItem, type Program, type Recipe, type RecipeStep, addDays, newId } from '@baseline/shared'
+import { CONNECTION_DATA, DEFAULT_ALLOW, HOUR_S, PIECES, type PlannerItem, type Program, type Recipe, type RecipeStep, addDays, newId } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { runTool } from '../src/assistant/tools'
@@ -13,6 +13,7 @@ import { CONNECTION_TOOLS, callOf, callTool } from '../src/connections/tools'
 import { db } from '../src/db/client'
 import { connectionActions } from '../src/db/schema'
 import { EVERYTHING, MCP_URL, type Person, app, as, assistantWith, connected, connectionOf, createPerson, nightOn, sendNights, validProfile } from './helpers'
+import { at, coded, hours, phoneDay, sendScreen, train } from './time-days'
 
 const json = async <T>(response: Response | Promise<Response>): Promise<T> => {
   const answer = await response
@@ -125,7 +126,8 @@ describe('the door', () => {
 })
 
 describe('what a connection is shown', () => {
-  const READING = ['get_now', 'get_day', 'get_period', 'get_crisis_resources']
+  // get_time is shown too: it looks at the switches of each of its parts by itself, and without them names the parts.
+  const READING = ['get_now', 'get_day', 'get_period', 'get_time', 'get_crisis_resources']
 
   it('are only the tools its switches allow', async () => {
     const nothing = Object.fromEntries(CONNECTION_DATA.map((part) => [part, false]))
@@ -272,6 +274,67 @@ describe('reading', () => {
     expect((await withoutWeight.call('get_period', { from: DAY, to: DAY })).data.steps).toEqual([{ date: DAY, steps: 1500 }])
     expect((await withoutWeight.call('get_body', { from: DAY, to: DAY })).isError).toBe(true)
     expect((await withoutWeight.call('add_measurement', { metric: 'weight', value: 80, date: addDays(DAY, 1) })).isError).toBe(true)
+  })
+
+  it('reads the time of a day, each part with the switch of this connection', async () => {
+    const person = await createPerson()
+    const DAY = '2026-06-10'
+    // Asleep from 23:30 to 7:30, coding from 9:00 to 10:00, a workout from 18:00 to 19:10 and the phone from 21:00 to 21:30, on the clock of Warsaw.
+    await sendNights(person, [nightOn(DAY)])
+    await train(person, DAY, '16:00', '17:10')
+    await coded(person, DAY, 3600, { spans: [[9 * HOUR_S, 3600, 'baseline']], projects: [{ name: 'baseline', seconds: 3600 }] })
+    await sendScreen(person, phoneDay(DAY, [at(21, 0, 30)], { unlocks: { 21: 2 }, apps: [{ id: 'org.mozilla.firefox', name: 'Firefox', seconds: hours({ 21: 1800 }) }] }))
+
+    const { call } = await connected({}, person)
+    const whole = await call('get_time', { from: DAY, to: DAY })
+    expect(whole.data).toEqual({
+      from: DAY,
+      to: DAY,
+      days: [
+        {
+          date: DAY,
+          sleep: { fellAsleep: '23:30', wokeUp: '07:30', hours: 7.2 },
+          workouts: [{ name: 'Nogi', began: '18:00', minutes: 70 }],
+          coding: { minutes: 60, byHour: hours({ 9: 60 }), projects: [{ name: 'baseline', minutes: 60 }] },
+          phone: { minutes: 30, unlocks: 2, byHour: hours({ 21: 30 }), apps: [{ name: 'Firefox', minutes: 30 }] },
+          focus: { minutes: 60, blocks: [{ from: '09:00', to: '10:00', minutes: 60 }] },
+          // The phone recorded nothing of the evening before, so only the morning is said: first unlocked 13 and a half hours after waking.
+          phoneAroundSleep: { afterWakingMin: 0, firstUnlockMinAfterWaking: 810 }
+        }
+      ],
+      notShared: []
+    })
+    // Minutes and hours of the clock, not a verdict: no score and no aim, of the app or made up here.
+    expect(whole.text).not.toMatch(/score|target|goal|aim|limit|stress|recovery|strain/i)
+    expect((await call('get_time', { from: addDays(DAY, -35), to: DAY })).isError).toBe(true)
+
+    const partsWith = async (allow: Partial<typeof EVERYTHING>) => {
+      const answer = await (await connected({ allow }, person)).call('get_time', { from: DAY, to: DAY })
+      return { parts: Object.keys(answer.data.days[0] ?? {}), notShared: answer.data.notShared, text: answer.text }
+    }
+    const unseen = await partsWith({ screen: false })
+    expect(unseen).toMatchObject({ parts: ['date', 'sleep', 'workouts', 'coding'], notShared: ['phone'] })
+    expect(unseen.text).not.toMatch(/Firefox|unlocks|focus/)
+    const uncoded = await partsWith({ coding: false })
+    expect(uncoded).toMatchObject({ parts: ['date', 'sleep', 'workouts', 'phone', 'phoneAroundSleep'], notShared: ['coding'] })
+    expect(uncoded.text).not.toMatch(/baseline|focus/)
+    const untrained = await partsWith({ training: false })
+    expect(untrained).toMatchObject({ parts: ['date', 'sleep', 'coding', 'phone', 'focus', 'phoneAroundSleep'], notShared: ['workouts'] })
+    expect(untrained.text).not.toContain('Nogi')
+
+    // When the person fell asleep and woke up is behind the switch of the nights here, the one get_sleep has, and not behind the one of sleep and steps of each day.
+    const sleepless = await partsWith({ sleep: false })
+    expect(sleepless).toMatchObject({ parts: ['date', 'workouts', 'coding', 'phone', 'focus'], notShared: ['sleep'] })
+    expect(sleepless.text).not.toMatch(/fellAsleep|wokeUp|07:30/)
+    expect(await partsWith({ body: false })).toMatchObject({ parts: ['date', 'sleep', 'workouts', 'coding', 'phone', 'focus', 'phoneAroundSleep'], notShared: [] })
+    // The same for the hours of each night among the totals of more days.
+    const longer = { from: addDays(DAY, -9), to: DAY }
+    const totals = async (allow: Partial<typeof EVERYTHING>) => (await (await connected({ allow }, person)).call('get_time', longer)).data.days
+    expect(await totals({ body: false })).toEqual([{ date: DAY, sleepHours: 7.2, workouts: 1, workoutMin: 70, codingMin: 60, phoneMin: 30, unlocks: 2, focusMin: 60 }])
+    expect(await totals({ sleep: false })).toEqual([{ date: DAY, workouts: 1, workoutMin: 70, codingMin: 60, phoneMin: 30, unlocks: 2, focusMin: 60 }])
+
+    const closed = await connected({ allow: { sleep: false, training: false, screen: false, coding: false } }, person)
+    expect((await closed.call('get_time', { from: DAY, to: DAY })).data).toEqual({ from: DAY, to: DAY, days: [], notShared: ['sleep', 'workouts', 'phone', 'coding'] })
   })
 
   it('reads the plans, a recipe and an exercise whole', async () => {
