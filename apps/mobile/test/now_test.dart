@@ -154,9 +154,7 @@ void main() {
     TodayHabit ruled(String id, HabitCondition condition, {String? time}) {
       final item = habit(id, time: time);
       return item.copyWith(
-        habit: item.habit.copyWith(
-          rule: HabitRule(weekly: false, all: [condition]),
-        ),
+        habit: item.habit.copyWith(rule: HabitRule(weekly: false, all: [condition])),
       );
     }
 
