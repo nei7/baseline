@@ -36,7 +36,18 @@ const _yearsFromDays = 300;
 /// labels, the legend and the numbers stay in the text colours. A tap, or a finger drawn along
 /// the chart, shows the values of the nearest day, and the same data is there as a table.
 class LineChart extends StatefulWidget {
-  const LineChart(this.series, {super.key, required this.label, required this.unit, this.height = 220, this.digits = 1, this.range, this.weekly = false});
+  const LineChart(
+    this.series, {
+    super.key,
+    required this.label,
+    required this.unit,
+    this.height = 220,
+    this.digits = 1,
+    this.range,
+    this.weekly = false,
+    this.band,
+    this.bandLabel = '',
+  });
   final List<ChartSeries> series;
 
   /// What the chart shows, for people who cannot see it.
@@ -50,6 +61,10 @@ class LineChart extends StatefulWidget {
 
   /// Each point stands for the week that begins on its day.
   final bool weekly;
+
+  /// The values that are usual, drawn as a band behind the lines, in the colour of the first of them.
+  final ({double low, double high})? band;
+  final String bandLabel;
 
   @override
   State<LineChart> createState() => _LineChartState();
@@ -78,7 +93,10 @@ class _LineChartState extends State<LineChart> {
       builder: (context, box) {
         final width = box.maxWidth;
         final span = diffDays(dates.first, dates.last).toDouble();
-        final values = points.map((point) => point.value);
+        final values = [
+          for (final point in points) point.value,
+          if (widget.band case (:final low, :final high)) ...[low, high],
+        ];
         final axis = widget.range == null
             ? chart.niceAxis(values.reduce(min), values.reduce(max))
             : chart.Axis(widget.range!.$1, widget.range!.$2, [for (var tick = widget.range!.$1; tick <= widget.range!.$2; tick++) tick]);
@@ -132,6 +150,7 @@ class _LineChartState extends State<LineChart> {
                           ],
                         ],
                         pointed: pointed,
+                        band: widget.band,
                         number: _tickNumber,
                         day: span > _yearsFromDays ? monthYearShort : dayMonthShort,
                         colors: c,
@@ -191,6 +210,7 @@ class _LineChartState extends State<LineChart> {
             const SizedBox(height: 4),
             ChartFoot(
               keys: [
+                if (widget.band != null) ChartKey(widget.bandLabel, color: widget.series.first.color.withValues(alpha: 0.3)),
                 if (widget.series.length > 1)
                   for (final series in widget.series)
                     Row(
@@ -269,6 +289,7 @@ class _Painter extends CustomPainter {
     required this.y,
     required this.ticks,
     required this.pointed,
+    required this.band,
     required this.number,
     required this.day,
     required this.colors,
@@ -281,6 +302,7 @@ class _Painter extends CustomPainter {
   final double Function(double value) y;
   final List<({LocalDate date, double anchor})> ticks;
   final LocalDate? pointed;
+  final ({double low, double high})? band;
   final String Function(double value) number;
   final String Function(LocalDate date) day;
   final AppColors colors;
@@ -300,6 +322,12 @@ class _Painter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (band case (:final low, :final high) when series.isNotEmpty) {
+      canvas.drawRect(
+        Rect.fromLTRB(_pad.left, y(high), size.width - _pad.right, max(y(high) + 2, y(low))),
+        Paint()..color = series.first.color.withValues(alpha: 0.16),
+      );
+    }
     final grid = Paint()
       ..color = colors.border
       ..strokeWidth = 1;
