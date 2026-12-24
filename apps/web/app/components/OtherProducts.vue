@@ -12,7 +12,7 @@ const props = defineProps<{ query: string }>()
 const { t } = useI18n()
 const api = useApi()
 const shopping = useShoppingStore()
-const { shortText } = useProductText()
+const { perText, shortText } = useProductText()
 
 /** Fewer letters are in the name of nearly everything, and the server asks for as many. */
 const LEAST_LETTERS = 3
@@ -89,6 +89,15 @@ async function add({ listed, isListed }: { listed: string, isListed: boolean }) 
             />
           </div>
         </div>
+        <details class="text-sm">
+          <summary class="cursor-pointer text-default">
+            {{ t('productInside.values') }}
+          </summary>
+          <ValuesTable
+            :columns="[{ label: perText(row.product), values: row.product.per100 }]"
+            class="mt-1"
+          />
+        </details>
         <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2">
           <UButton
             :label="row.isListed ? t('products.onList') : t('products.toList')"

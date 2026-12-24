@@ -257,6 +257,12 @@ const heading = computed(() => {
             :disabled="!grams || grams <= 0"
           />
         </div>
+        <FoodInside
+          :key="picked.id"
+          :food="picked"
+          :grams="grams"
+          class="border-t border-default pt-4"
+        />
       </form>
 
       <!-- Numbers typed in directly -->

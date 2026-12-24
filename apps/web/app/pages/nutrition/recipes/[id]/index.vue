@@ -7,7 +7,7 @@ const route = useRoute()
 const store = useRecipesStore()
 const offers = useOffersStore()
 const products = useProductsStore()
-const { timeText } = useKitchenText()
+const { timeText, gramsText } = useKitchenText()
 
 const id = String(route.params.id)
 const recipe = ref<Recipe | null>(null)
@@ -29,7 +29,10 @@ onMounted(async () => {
 })
 
 const factor = computed(() => portions.value / (recipe.value?.servings ?? 1))
-const portion = computed(() => (recipe.value ? portionOf(recipe.value.food, recipe.value.food.servingG ?? 100) : null))
+const portionG = computed(() => recipe.value?.food.servingG ?? 100)
+const portion = computed(() => (recipe.value ? portionOf(recipe.value.food, portionG.value) : null))
+/** A copy kept on the device by an earlier version does not say what some ingredients leave out. */
+const atLeast = computed(() => recipe.value?.atLeast ?? [])
 
 const buying = ref(false)
 const logging = ref(false)
@@ -113,6 +116,33 @@ const logging = ref(false)
 
       <UCard
         as="section"
+        :aria-label="t('productInside.values')"
+      >
+        <h2 class="font-medium text-highlighted">
+          {{ t('productInside.values') }}
+        </h2>
+        <ValuesTable
+          :columns="[{ label: t('recipes.perPortion', { size: gramsText(portionG) }), values: portion }, { label: t('claims.per100g'), values: recipe.food }]"
+          :at-least="atLeast"
+          class="mt-2"
+        />
+        <p class="mt-2 text-sm text-muted">
+          {{ recipe.ready ? t('recipes.readyNote') : t('recipes.valuesFrom') }}
+          <template v-if="atLeast.length > 0">
+            {{ t('recipes.valuesAtLeast') }}
+          </template>
+        </p>
+      </UCard>
+
+      <UCard>
+        <NutrientsInside
+          :of="{ recipe: id }"
+          :size="gramsText(portionG)"
+        />
+      </UCard>
+
+      <UCard
+        as="section"
         :aria-label="t('recipes.ingredients')"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -190,13 +220,6 @@ const logging = ref(false)
           />
         </template>
       </UCard>
-
-      <p
-        v-if="recipe.ready"
-        class="text-xs text-muted"
-      >
-        {{ t('recipes.readyNote') }}
-      </p>
 
       <RecipeShoppingModal
         v-model:open="buying"

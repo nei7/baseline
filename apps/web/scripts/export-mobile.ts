@@ -26,7 +26,7 @@ import { LOAD_DAYS, amountText, loadBars, loadFrom, zoneParts } from '../app/uti
 import { SCORE_DAYS, SCORE_KINDS, aimShare, dayClockText, levelBars, ringShare, scoreBars, scoresFrom, stressBand, stressParts } from '../app/utils/scores'
 import { BARS_DAYS, clockAxis, hourMarks, hoursAxis, hoursBars, meanPulse, stageColumns, stageMinutes, stageRows } from '../app/utils/night-charts'
 import { NIGHT_METRICS, clockText, nightText, nightValue, usualText } from '../app/utils/nights'
-import { formatDecimal, parseDecimal } from '../app/utils/numbers'
+import { formatDecimal, formatNutrient, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
 import { polishPlural } from '../app/utils/plural'
 import { choicesFor, minuteText, stepLines } from '../app/utils/signals'
@@ -49,6 +49,7 @@ const content = {
   notices: { habitNamedBody: shared.HABIT_NAMED_BODY, buttons: shared.NOTICE_BUTTONS },
   loadSources: shared.LOAD_SOURCES,
   foodScore: { evidence: shared.FOOD_SCORE_EVIDENCE, sources: shared.FOOD_SCORE_SOURCES },
+  nutrientsInsideSources: shared.NUTRIENTS_INSIDE_SOURCES,
   scoreSources: { sleep: shared.SLEEP_SCORE_SOURCES, recovery: shared.RECOVERY_SOURCES, strain: shared.STRAIN_SOURCES, stress: shared.STRESS_LEVEL_SOURCES },
   sources: {
     bell2023: shared.BELL_2023,
@@ -340,6 +341,15 @@ for (const name of ['Marchew, surowa', 'Ryż biały, suchy', 'Fasola czerwona z 
   for (const category of [null, 'vegetables', 'legumes', 'grains'] as const) ask('aisleOf', (item: { name: string, category: Food['category'] }) => shared.aisleOf(item), { name, category })
 }
 for (const value of [1, 2, 30, 31, 50, 69, 70, 71, 100]) ask('scoreBand', shared.scoreBand, value)
+for (const value of [0, 0.004, 0.126, 1.005, 9.996, 10, 12.34, 99.96, 100, 134.5, 1234.5]) ask('formatNutrient', formatNutrient, value)
+ask('nutrientGroups', shared.nutrientGroups, { nutrients: [], added: [], unknown: [...shared.KEYS_INSIDE] })
+times(25, () => {
+  const known = shared.KEYS_INSIDE.filter(() => chance(0.8))
+  // Whole tenths of a day here and there: a tie goes by the order of the keys.
+  const nutrients = known.map(key => ({ key, amount: pick([0, 0.2, 0.3, 1, 2, decimal(0, 12, 3)]), reference: 10 }))
+  const rest = shared.KEYS_INSIDE.filter(key => !known.includes(key))
+  ask('nutrientGroups', shared.nutrientGroups, { nutrients, added: rest.filter((_, at) => at % 2 === 0), unknown: rest.filter((_, at) => at % 2 === 1) })
+})
 for (const text of ['Krok 1: Pokrój cebulę.\nKrok 2:\n  Podsmaż.', '1. Zagotuj wodę\n2) Wrzuć makaron\r\n\r\n- Odcedź\n• Podaj', '2.5 dl mleka\n10 minut pod przykryciem', 'KROK 3 – Wymieszaj', '', '   ', '1.5 godziny', `${'ą'.repeat(1010)}`]) ask('splitSteps', shared.splitSteps, text)
 const shoppingItem = (foodId: string): ShoppingItem => ({ id: id(), name: 'Cebula', foodId, category: 'vegetables', grams: decimal(10, 500, 1), measure: orNull(0.4, () => ({ count: int(1, 4), unit: pick(['piece', 'tbsp'] as const) })), done: chance(0.3), createdAt: '2026-12-17T08:00:00.000Z' } as unknown as ShoppingItem)
 times(15, () => {

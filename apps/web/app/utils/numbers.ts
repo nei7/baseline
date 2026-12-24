@@ -20,6 +20,9 @@ export function formatDecimal(value: number | null | undefined, maxFractionDigit
   return value.toLocaleString('pl-PL', { minimumFractionDigits: minFractionDigits, maximumFractionDigits: maxFractionDigits, useGrouping: false })
 }
 
+/** An amount of a vitamin or a mineral: three figures or so, whatever the unit. */
+export const formatNutrient = (value: number): string => formatDecimal(value, value >= 100 ? 0 : value >= 10 ? 1 : 2)
+
 const PRICE = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' })
 
 /** A price in grosze, the way it stands on a shelf: `4,99 zł`. */

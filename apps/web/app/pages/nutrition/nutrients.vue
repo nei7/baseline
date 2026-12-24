@@ -45,7 +45,6 @@ const groups = computed(() => [
   { key: 'enough', rows: enough.value }
 ] as const)
 
-const number = (value: number) => formatDecimal(value, value >= 100 ? 0 : value >= 10 ? 1 : 2)
 const color = areaColor('nutrition')
 const track = `color-mix(in oklab, ${color} 22%, transparent)`
 </script>
@@ -123,7 +122,7 @@ const track = `color-mix(in oklab, ${color} 22%, transparent)`
               >
                 <div class="flex items-baseline justify-between gap-3">
                   <span class="text-default">{{ t(`nutrients.names.${row.key}`) }}</span>
-                  <span class="shrink-0 text-sm text-muted tabular-nums">{{ t('nutrients.ofReference', { value: number(row.average), reference: number(row.reference), unit: row.unit }) }}</span>
+                  <span class="shrink-0 text-sm text-muted tabular-nums">{{ t('nutrients.ofReference', { value: formatNutrient(row.average), reference: formatNutrient(row.reference), unit: row.unit }) }}</span>
                 </div>
                 <div
                   role="meter"

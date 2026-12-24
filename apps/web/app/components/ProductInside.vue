@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { portionOf } from '@baseline/shared'
 import type { ShelfCard } from '~/utils/products'
 
 /**
- * What is in a product: how good it is for health and why, what 100 g of it has, and what it is made
- * of. Each of them says where it is from, and an estimate that it is one.
+ * What is in a product: how good it is for health and why, what 100 g of it has, its vitamins and
+ * minerals, and what it is made of. Each of them says where it is from, and an estimate that it is one.
  */
 const props = defineProps<{ card: ShelfCard }>()
 
@@ -11,31 +12,28 @@ const { t } = useI18n()
 const { perText } = useProductText()
 const { amountText } = useOfferText()
 
-const ROWS = ['kcal', 'fatG', 'satFatG', 'carbsG', 'sugarsG', 'fiberG', 'proteinG', 'saltG'] as const
-type Row = (typeof ROWS)[number]
-const isPart = (row: Row) => row === 'satFatG' || row === 'sugarsG'
-const shown = (row: Row, value: number) => t(row === 'kcal' ? 'productInside.kcal' : 'productInside.grams', { n: formatDecimal(value, row === 'kcal' ? 0 : row === 'saltG' ? 2 : 1) })
-
 /** A whole pack, where its size is known and the values are for the same: millilitres of ice cream say nothing about its grams. */
 const pack = computed(() => {
   const { facts, product, matched } = props.card
   if (!facts || !product || product.loose || product.amount === null || product.amount === 100 || matched?.by === 'person') return null
   return product.unit === (facts.liquid ? 'ml' : 'g') ? { amount: product.amount, unit: product.unit } : null
 })
-const rows = computed(() => {
-  const per100 = props.card.facts?.per100
-  if (!per100) return []
-  return ROWS.map((row) => {
-    const value = per100[row]
-    return {
-      row,
-      label: t(`productInside.rows.${row}`),
-      part: isPart(row),
-      of100: value === null ? null : shown(row, value),
-      ofPack: value === null || !pack.value ? null : shown(row, value * pack.value.amount / 100)
-    }
-  })
+const columns = computed(() => {
+  const { facts } = props.card
+  if (!facts) return []
+  return [
+    { label: perText(facts), values: facts.per100 },
+    ...(pack.value ? [{ label: t('productInside.pack', { size: amountText(pack.value) }), values: portionOf(facts.per100, pack.value.amount) }] : [])
+  ]
 })
+
+/** What an offer is about somebody has said, or its name says; a product of the shop is itself. */
+const nutrientsOf = computed(() => {
+  const { offer, product, matched } = props.card
+  return product && !matched ? { product: product.id } : { offer: offer!.id }
+})
+/** The answer is another one when the offer turns out to be about something else. */
+const whose = computed(() => [...Object.entries(nutrientsOf.value), props.card.matched?.name].join())
 
 /** Of which product it is and where it is from. The name is said where the card has another one. */
 const said = (name: string | null | undefined, from: string | null) => [name ? t('productInside.of', { name }) : null, from].filter(Boolean).join(' ')
@@ -91,67 +89,23 @@ const listSource = computed(() => {
       >
         {{ t('productInside.noValues') }}
       </p>
-      <table
+      <ValuesTable
         v-else
-        class="mt-2 w-full text-sm"
-      >
-        <thead>
-          <tr class="border-b border-default text-muted">
-            <td />
-            <th
-              scope="col"
-              class="py-1.5 pl-3 text-right font-normal"
-            >
-              {{ perText(card.facts) }}
-            </th>
-            <th
-              v-if="pack"
-              scope="col"
-              class="py-1.5 pl-3 text-right font-normal"
-            >
-              {{ t('productInside.pack', { size: amountText(pack) }) }}
-            </th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-default">
-          <tr
-            v-for="{ row, label, part, of100, ofPack } in rows"
-            :key="row"
-          >
-            <th
-              scope="row"
-              class="py-1.5 text-left font-normal"
-              :class="part ? 'pl-4 text-muted' : 'text-default'"
-            >
-              {{ label }}
-            </th>
-            <td
-              v-if="of100 === null"
-              :colspan="pack ? 2 : 1"
-              class="py-1.5 pl-3 text-right text-muted"
-            >
-              {{ t('productInside.unknown') }}
-            </td>
-            <template v-else>
-              <td class="py-1.5 pl-3 text-right text-default tabular-nums">
-                {{ of100 }}
-              </td>
-              <td
-                v-if="pack"
-                class="py-1.5 pl-3 text-right text-default tabular-nums"
-              >
-                {{ ofPack }}
-              </td>
-            </template>
-          </tr>
-        </tbody>
-      </table>
+        :columns="columns"
+        class="mt-2"
+      />
       <SourceLine
         v-if="card.facts"
         :text="valuesSource"
         :page="card.factsPage"
       />
     </section>
+
+    <NutrientsInside
+      :key="whose"
+      :of="nutrientsOf"
+      :size="card.facts ? perText(card.facts) : t('claims.per100g')"
+    />
 
     <ProductIngredients
       v-if="card.ingredients"
