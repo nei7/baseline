@@ -17,6 +17,7 @@ import '../nights/strap_card.dart';
 import '../reminders/now_card.dart';
 import '../reminders/reminders_card.dart';
 import 'account_card.dart';
+import 'coding_card.dart';
 import 'invites_card.dart';
 import 'profile_form.dart';
 
@@ -96,6 +97,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         const RemindersCard(),
         const StrapCard(),
         const NightsCard(),
+        const CodingCard(),
         const InvitesCard(),
         AppCard(
           child: Gaps(12, [
