@@ -125,18 +125,89 @@ describe('linking WakaTime', () => {
     expect((await kept())[day(7)]).toMatchObject({ until: 24 * H, seconds: 0, spans: [] })
     expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 4, firstDay: day(10), lastDay: TODAY, lastAt: later(1).toISOString() })
 
-    // Four weeks without any coding at the far end: WakaTime was not in use before them.
-    for (const minutes of [2, 3, 4, 5]) expect(await look(later(minutes))).toBe(1)
-    expect(asked().filter((question) => !question.endsWith(`..${TODAY}`))).toEqual([`days ${day(22)}..${day(16)}`, `days ${day(29)}..${day(23)}`, `days ${day(36)}..${day(30)}`, `days ${day(43)}..${day(37)}`])
+    // Eight weeks without any coding at the far end: WakaTime was not in use before them.
+    for (const minutes of [2, 3, 4, 5, 6, 7, 8, 9]) expect(await look(later(minutes))).toBe(1)
+    expect(asked().filter((question) => !question.endsWith(`..${TODAY}`))).toEqual([22, 29, 36, 43, 50, 57, 64, 71].map((back) => `days ${day(back)}..${day(back - 6)}`))
     expect(Object.keys(await kept())).toEqual(dateRange(day(10), TODAY))
+    expect(await row()).toMatchObject({ backTo: day(71), backDone: true })
 
     // From then on today and yesterday, once an hour.
-    expect(await look(later(6))).toBe(0)
-    expect(await look(later(64))).toBe(0)
-    expect(await look(later(65))).toBe(1)
+    expect(await look(later(10))).toBe(0)
+    expect(await look(later(68))).toBe(0)
+    expect(await look(later(69))).toBe(1)
     expect(asked()).toEqual([`days ${day(1)}..${TODAY}`])
-    expect((await kept())[TODAY]).toMatchObject({ until: 13 * H + 300, seconds: 7200 })
-    expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 4, lastAt: later(65).toISOString() })
+    expect((await kept())[TODAY]).toMatchObject({ until: 13 * H + 540, seconds: 7200 })
+    expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 4, lastAt: later(69).toISOString() })
+  })
+
+  it('reads a day to its end once it is over', async () => {
+    await linkCoding(person.id, GOOD, NOON)
+    expect((await kept())[TODAY]).toMatchObject({ until: 12 * H, seconds: 7200 })
+    // An hour after midnight. What was today is over, and the new day has had an hour so far, with no coding in it.
+    expect(await look(later(13 * 60))).toBe(1)
+    const days = await kept()
+    expect(days[TODAY]).toMatchObject({ until: 24 * H, seconds: 7200 })
+    expect(days[addDays(TODAY, 1)]).toEqual({ until: H, seconds: 0, spans: [], projects: [], languages: [], editors: [], categories: [] })
+  })
+
+  it('keeps a stretch with the day it began on, as far as its midnight', async () => {
+    const at = (moment: string) => Date.parse(moment) / 1000
+    // Ten to midnight in Warsaw.
+    const late = new Date('2026-12-20T22:50:00Z')
+    stand.instead = ({ what }) =>
+      what === 'durations'
+        ? Response.json({
+            data: [
+              // Names no project, and runs past midnight.
+              { project: null, time: at('2026-12-20T22:30:00Z'), duration: 3600 },
+              // Began the evening before: a stretch of that evening.
+              { project: 'baseline', time: at('2026-12-19T22:40:00Z'), duration: 1800 },
+              { project: 'baseline', time: at('2026-12-20T08:00:00Z') + 0.7, duration: 600.4 },
+              // Not a second long.
+              { project: 'notes', time: at('2026-12-20T10:00:00Z'), duration: 0.3 }
+            ]
+          })
+        : null
+    await linkCoding(person.id, GOOD, late)
+    expect((await kept())[TODAY]).toMatchObject({
+      until: 23 * H + 50 * 60,
+      spans: [
+        { at: 9 * H, seconds: 600, project: 'baseline' },
+        { at: 23.5 * H, seconds: 1800, project: 'Unknown Project' }
+      ]
+    })
+  })
+
+  it('takes names as WakaTime writes them, without those that add up to nothing', async () => {
+    const long = 'x'.repeat(300)
+    stand.instead = ({ what }) =>
+      what === 'summaries'
+        ? Response.json({
+            data: [
+              {
+                range: { date: TODAY },
+                grand_total: { total_seconds: 100.6 },
+                projects: [{ name: long, total_seconds: 40.4 }, { name: '  spaced  ', total_seconds: 60.2 }, { name: 'nothing', total_seconds: 0.2 }, { name: '', total_seconds: 5 }, { total_seconds: 5 }],
+                languages: 'none'
+              },
+              // A day nobody asked about.
+              { range: { date: '2020-01-01' }, grand_total: { total_seconds: 5 } }
+            ]
+          })
+        : null
+    expect(await linkCoding(person.id, GOOD, NOON)).toMatchObject({ linked: true, days: 1, firstDay: TODAY, lastDay: TODAY })
+    const days = await kept()
+    expect(Object.keys(days)).toEqual([TODAY])
+    expect(days[TODAY]).toMatchObject({
+      seconds: 101,
+      projects: [
+        { name: 'spaced', seconds: 60 },
+        { name: long.slice(0, 200), seconds: 40 }
+      ],
+      languages: [],
+      editors: [],
+      categories: []
+    })
   })
 
   it('goes back a year at most', async () => {
@@ -252,6 +323,20 @@ describe('a token without the right to the hours of a day', () => {
     expect(days[day(10)]).toMatchObject({ seconds: 5400, spans: null })
     // A day without coding has no hours to miss.
     expect(days[day(9)]).toMatchObject({ seconds: 0, spans: [] })
+  })
+
+  it('is not assumed when the question about the hours goes unanswered', async () => {
+    stand.instead = ({ what }) => {
+      if (what === 'durations') throw new TypeError('fetch failed')
+      return null
+    }
+    expect(await linkCoding(person.id, GOOD, NOON)).toMatchObject({ linked: true, hours: true, problem: null, days: 3 })
+    expect((await kept())[TODAY]).toMatchObject({ seconds: 7200, spans: null })
+    // The reading that follows asks again.
+    stand.instead = null
+    await look()
+    expect((await kept())[TODAY]!.spans).toHaveLength(2)
+    expect(await getCodingLink(person.id)).toMatchObject({ hours: true, problem: null })
   })
 
   it('stops asking for them once the right is gone, and keeps the days', async () => {

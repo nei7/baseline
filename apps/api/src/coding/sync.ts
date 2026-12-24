@@ -29,8 +29,12 @@ const AGAIN_MS = 10 * 60_000
 const BACK_DAYS = 365
 /** The most days one reading makes up for when the one before it was longer ago than yesterday. Past that the way back begins again. */
 const RECENT_DAYS = 14
-/** With no coding on this many days in a row, the oldest that were read, WakaTime was most likely not in use before them. */
-const EMPTY_DAYS = 28
+/**
+ * With no coding on this many days in a row, the oldest that were read, WakaTime was most likely not in use before
+ * them. When an account began is not among the two things asked of it, so the days themselves have to tell.
+ * Eight weeks, so that a long leave does not hide the year before it; a week without coding costs one question.
+ */
+const EMPTY_DAYS = 56
 
 /** What a link is told when a question went wrong. One that WakaTime would not serve made no sense where it was sure to be served. */
 export const problemOf = (why: Failure): CodingProblem => (why === 'refused' ? 'unreachable' : why)
