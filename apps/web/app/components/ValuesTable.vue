@@ -15,9 +15,10 @@ const ROWS = ['kcal', 'fatG', 'satFatG', 'carbsG', 'sugarsG', 'fiberG', 'protein
 type Row = (typeof ROWS)[number]
 const isPart = (row: Row) => row === 'satFatG' || row === 'sugarsG'
 const amountText = (row: Row, value: number) => t(row === 'kcal' ? 'productInside.kcal' : 'productInside.grams', { n: formatDecimal(value, row === 'kcal' ? 0 : row === 'saltG' ? 2 : 1) })
+const isAtLeast = (row: Row) => props.atLeast?.some(key => key === row) ?? false
 const shown = (row: Row, value: number) => {
   const text = amountText(row, value)
-  return props.atLeast?.some(key => key === row) ? t('productInside.atLeast', { value: text }) : text
+  return isAtLeast(row) ? t('productInside.atLeast', { value: text }) : text
 }
 
 const rows = computed(() =>
@@ -67,6 +68,7 @@ const rows = computed(() =>
             v-for="(cell, at) in cells"
             :key="at"
             class="py-1.5 pl-3 text-right text-default tabular-nums"
+            :class="{ 'whitespace-nowrap': !isAtLeast(row) }"
           >
             {{ cell }}
           </td>
