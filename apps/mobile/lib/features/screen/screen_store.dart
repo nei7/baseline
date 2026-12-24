@@ -98,7 +98,7 @@ class ScreenStore extends PersonalStore {
     return _asked;
   }
 
-  /// What the server has stays there. It is removed in the browser.
+  /// What the server has stays there. It is removed on the page „Czas”.
   Future<void> switchOff() {
     _asked = false;
     return _set(on: false);

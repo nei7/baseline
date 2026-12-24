@@ -183,7 +183,7 @@
   },
   "screen": {
     "read": "Czytaj czas przed ekranem",
-    "what": "Kiedy ten telefon był odblokowany i ile czasu zajęła wtedy każda aplikacja. Android zapisuje to sam. Baseline wysyła to na Twój serwer i nigdzie więcej, także gdy jest zamknięty. Wyłączenie nie usuwa tego, co jest już na serwerze. Usuniesz to w przeglądarce, na stronie „Czas”.",
+    "what": "Kiedy ten telefon był odblokowany i ile czasu zajęła wtedy każda aplikacja. Android zapisuje to sam. Baseline wysyła to na Twój serwer i nigdzie więcej, także gdy jest zamknięty. Wyłączenie nie usuwa tego, co jest już na serwerze. Usuniesz to na stronie „Czas”.",
     "ask": {
       "title": "Czas przed ekranem",
       "body": "Baseline przeczyta z Androida, kiedy ten telefon był odblokowany i ile czasu zajęła wtedy każda aplikacja. Wyśle to razem z nazwami aplikacji na Twój serwer i nigdzie więcej. W telefonie niczego z tego nie zapisze. Ekran główny też się liczy, więc tego czasu jest trochę więcej niż w sumie aplikacji. Android pyta o zgodę na osobnej stronie ustawień. Włącz tam dostęp dla Baseline i wróć tutaj."
@@ -198,6 +198,14 @@
     "noPageBody": "Poszukaj w nich dostępu do danych o użyciu, włącz go dla Baseline i spróbuj jeszcze raz.",
     "measured": "czas przed ekranem",
     "removeHere": "Znikną też wszystkie dane z tego telefonu, a czytanie czasu przed ekranem się wyłączy."
+  },
+  "time": {
+    "hints": {
+      "screen": "Ten telefon może wysyłać czas przed ekranem. Włączysz to w Ustawieniach."
+    },
+    "forget": {
+      "here": "W tym telefonie wysyłanie jest teraz włączone."
+    }
   },
   "nights": {
     "emptyBody": "Połącz opaskę WHOOP 5.0 albo włącz czytanie nocy z innych opasek. Jedno i drugie jest w ustawieniach.",

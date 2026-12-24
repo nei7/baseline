@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/problem.dart';
 import '../../api/schema.g.dart';
 import '../../app/personal_store.dart';
 import '../../domain/dates.dart';
 import '../../domain/time_view.dart';
+import '../screen/screen_store.dart';
 
 final timeProvider = personalStore(TimeStore.new);
 
@@ -13,7 +15,9 @@ final timeProvider = personalStore(TimeStore.new);
 /// together when it is asked, so the phone only shows them. Like nights and steps, it keeps no copy:
 /// all of this lives in memory, and without a connection there is nothing to show.
 class TimeStore extends PersonalStore {
-  TimeStore(super.ref);
+  TimeStore(super.ref) : _ref = ref;
+
+  final Ref _ref;
 
   /// By day. A day that is not here was not asked about yet.
   final Map<LocalDate, TimeDay> _days = {};
@@ -34,9 +38,33 @@ class TimeStore extends PersonalStore {
   /// Goes up when what is known stops being true: an answer asked for before that is not kept.
   int _turn = 0;
 
+  Future<void>? _loadingToday;
+
   TimeDay? dayOf(LocalDate date) => _days[date];
   TimeUsual? usualOf(LocalDate date) => _usuals[date];
   TimeReport? reportOf(TimePeriod period) => _reports[period];
+
+  /// What this phone knows of its own use goes to the server first, so that the answer about today
+  /// has it. It is sent whenever the app is opened too, so a failure here is not worth a word.
+  Future<void> sendOwn() async {
+    if (knows == false) return;
+    try {
+      await _ref.read(screenProvider).load();
+    } on Object catch (error) {
+      debugPrint('The use of this phone could not be sent before asking: $error');
+    }
+  }
+
+  /// What the first screen shows: today, as new as this phone can make it. Two askers wait for the same answer.
+  Future<void> loadToday() => _loadingToday ??= () async {
+    await sendOwn();
+    if (!isGone) await loadDay(currentDate);
+  }().whenComplete(() => _loadingToday = null);
+
+  /// Whether the server has any of this, for a screen that only leads to the page. Asked once.
+  Future<void> find() async {
+    if (knows == null) await loadDay(currentDate);
+  }
 
   /// What is there already stays on the screen while it is asked for anew. Resolves to whether it is there.
   Future<bool> loadDay(LocalDate date) =>

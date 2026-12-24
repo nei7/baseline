@@ -15,6 +15,8 @@ import '../../widgets/line_chart.dart';
 import '../nights/nights_store.dart';
 import '../scores/recovery_page.dart';
 import '../scores/scores_store.dart';
+import '../time/time_page.dart';
+import '../time/time_store.dart';
 import '../today/sync_notice.dart';
 import 'mind_store.dart';
 
@@ -30,10 +32,11 @@ class MindPage extends ConsumerStatefulWidget {
 
 class _MindPageState extends ConsumerState<MindPage> with Reloading {
   /// The scores of today say whether the server has scores at all, and so whether there is a page about recovery.
+  /// The time of today says the same of the page about time.
   @override
   Future<void> load() {
     final today = ref.read(sessionProvider).today();
-    return (ref.read(mindProvider).load(), ref.read(nightsProvider).load(), ref.read(scoresProvider).load(today, today)).wait;
+    return (ref.read(mindProvider).load(), ref.read(nightsProvider).load(), ref.read(scoresProvider).load(today, today), ref.read(timeProvider).find()).wait;
   }
 
   /// The first words of an entry, for the list.
@@ -148,6 +151,7 @@ class _MindPageState extends ConsumerState<MindPage> with Reloading {
             ),
           ),
         ),
+        const TimeEntryCard(),
       ],
     );
   }

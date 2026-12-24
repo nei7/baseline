@@ -27,6 +27,7 @@ import '../features/plan/plan_page.dart';
 import '../features/progress/progress_page.dart';
 import '../features/scores/recovery_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/time/time_page.dart';
 import '../features/today/today_page.dart';
 import '../features/training/body_page.dart';
 import '../features/training/exercise_pages.dart';
@@ -137,6 +138,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/mind/sleep', builder: (_, _) => const SleepPage()),
           GoRoute(path: '/mind/signals', builder: (_, _) => const SignalsPage()),
           GoRoute(path: '/mind/recovery', builder: (_, _) => const RecoveryPage()),
+          GoRoute(path: '/mind/time', builder: (_, _) => const TimePage()),
           GoRoute(
             path: '/mind/journal/new',
             onExit: (context, _) => mayLeave(context),

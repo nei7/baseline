@@ -24,6 +24,8 @@ import '../plan/plan_today_card.dart';
 import '../progress/level_card.dart';
 import '../scores/scores_store.dart';
 import '../scores/today_cards.dart';
+import '../time/time_page.dart';
+import '../time/time_store.dart';
 import '../training/training_page.dart';
 import 'checkin_card.dart';
 import 'sync_notice.dart';
@@ -63,6 +65,8 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
   /// has just sent.
   @override
   Future<void> load() async {
+    // The time of today waits only for what this phone knows of its own use, and nothing here waits for it.
+    final time = ref.read(timeProvider).loadToday();
     _loading = true;
     try {
       await (ref.read(todayProvider).load(), ref.read(nightsProvider).load(), ref.read(signalsProvider).load()).wait;
@@ -70,6 +74,7 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
       _loading = false;
     }
     if (mounted) await ref.read(scoresProvider).loadToday();
+    await time;
   }
 
   @override
@@ -149,6 +154,7 @@ class _TodayPageState extends ConsumerState<TodayPage> with Reloading {
           _HabitsCard(day, hard: hard, shown: widget.habit, shownKey: _habitRow),
           NightTodayCard(day.date),
           StepsTodayCard(day.date),
+          TimeTodayCard(day.date),
           PlanTodayCard(hard: hard),
           const TrainingTodayCard(),
           const NutritionTodayCard(),
