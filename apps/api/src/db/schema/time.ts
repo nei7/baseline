@@ -90,7 +90,7 @@ export const codingLinks = pgTable('coding_links', {
   askedAt: timestamp({ withTimezone: true }),
   /** A reading is going on until then, so that two do not run at once. */
   leaseUntil: timestamp({ withTimezone: true }),
-  /** The earliest day asked about so far. Older days are asked about a week at a time. */
+  /** The day the next week of the way back ends before: older days are asked about a week at a time. Empty until the first of them, which is the week that ends today. */
   backTo: date({ mode: 'string' }),
   /** WakaTime has nothing older, or does not give it. */
   backDone: boolean().notNull().default(false),

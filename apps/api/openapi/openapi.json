@@ -19063,7 +19063,7 @@
         ],
         "operationId": "putCodingLink",
         "summary": "Link WakaTime with a token of the person, or replace the token",
-        "description": "The server asks WakaTime about today with the token before it keeps it. A token WakaTime does not take is not kept: the answer then has `linked` false and says why in `problem`. A token that may read the totals of days but not their hours is kept, with `hours` false. The first days are read at once, older ones afterwards, a week at a time.",
+        "description": "The server asks WakaTime about the last days with the token before it keeps it. A token WakaTime does not take is not kept: the answer is then the link as it was (one made before stays as it is), with why this token was not taken in `problem`. A token that may read the totals of days but not their hours is kept, with `hours` false. The last week is read at once and older days afterwards, a week at a time, so the link read again a little later has more days.",
         "requestBody": {
           "required": true,
           "content": {

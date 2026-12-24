@@ -136,8 +136,9 @@ export const TimeRangeSchema = z.object({ low: z.number(), high: z.number() }).m
 
 /**
  * Between which values each number mostly lay on the USUAL_TIME_WINDOW_DAYS days before the last day
- * asked for. null: fewer than USUAL_TIME_MIN_DAYS days to go by. For the phone only days read to
- * their end count.
+ * asked for. null: fewer than USUAL_TIME_MIN_DAYS days to go by. Only days read to their end count,
+ * of the phone as of coding: a day that is still going would pass for a day with less. The same
+ * holds for the means by hour and by weekday and for the days with and without a workout.
  */
 export const TimeUsualSchema = z
   .object({ screenSec: orNull(TimeRangeSchema), unlocks: orNull(TimeRangeSchema), codingSec: orNull(TimeRangeSchema), focusSec: orNull(TimeRangeSchema) })
