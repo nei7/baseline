@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../api/schema.g.dart';
 import 'dates.dart';
+import 'habit_rules.dart';
 import 'notices.dart';
 
 class Source {
@@ -137,6 +138,10 @@ class Content {
       habitTopics = ((json['habits'] as Json)['topics'] as List).cast<String>(),
       formationSources = _list((json['habits'] as Json)['formationSources'], Source.fromJson),
       habitLibrary = _list((json['habits'] as Json)['library'], HabitTemplate.fromJson),
+      ruleTable = RuleTable.fromJson(
+        json['habitRules'] as Json,
+        journal: {for (final item in json['journal'] as List) (item as Json)['kind'] as String: _pl(item['name'])},
+      ),
       exerciseGuides = ((json['exercises'] as Json)['guides'] as Json).map((key, value) => MapEntry(key, ExerciseGuide.fromJson(value as Json))),
       muscleSides = (json['muscleSides'] as Json).map((key, value) => MapEntry(Muscle.of(key), (value as List).cast<String>())),
       exerciseDrawings = [
@@ -166,6 +171,9 @@ class Content {
   final List<String> habitTopics;
   final List<Source> formationSources;
   final List<HabitTemplate> habitLibrary;
+
+  /// What a rule of a habit can be made of.
+  final RuleTable ruleTable;
 
   /// By the key of the exercise in the catalogue (`sourceKey`).
   final Map<String, ExerciseGuide> exerciseGuides;

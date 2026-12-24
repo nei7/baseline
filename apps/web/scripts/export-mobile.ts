@@ -17,6 +17,8 @@ import * as shared from '@baseline/shared'
 import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, Signal, StepDay, TodayHabit, Tracker, TrainingPack, WeekFacts, Workout } from '@baseline/shared'
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
+import { type ConditionDraft, type RuleDraft, canBeWeekly, draftOf, fieldProblem, fittedDraft, limitsFor, newCondition, readDraft, sourcesFor, tryChart, whensFor, withSource } from '../app/utils/habit-rule-form'
+import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleUsualText, ruleWords, stillCounting, todayWords, wordsText } from '../app/utils/habit-rule-text'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
 import { LOAD_DAYS, amountText, loadBars, loadFrom, zoneParts } from '../app/utils/load'
 import { SCORE_DAYS, SCORE_KINDS, aimShare, dayClockText, levelBars, ringShare, scoreBars, scoresFrom, stressBand, stressParts } from '../app/utils/scores'
@@ -37,7 +39,7 @@ const content = {
   crisis: shared.CRISIS_RESOURCES_PL,
   habits: { verifiedOn: shared.HABIT_LIBRARY_VERIFIED_ON, topics: shared.HABIT_TOPICS, formationSources: shared.HABIT_FORMATION_SOURCES, library: shared.HABIT_LIBRARY },
   // What the form of a rule is drawn from: the table of sources, the numbers around it, and the rules it offers to begin with.
-  habitRules: { sources: shared.HABIT_SOURCES, nearWithin: shared.NEAR_WITHIN, maxConditions: shared.MAX_RULE_CONDITIONS, maxOnly: shared.MAX_RULE_ONLY, presets: shared.HABIT_RULE_PRESETS },
+  habitRules: { sources: shared.HABIT_SOURCES, nearWithin: shared.NEAR_WITHIN, maxConditions: shared.MAX_RULE_CONDITIONS, maxOnly: shared.MAX_RULE_ONLY, presets: shared.HABIT_RULE_PRESETS, about: { min: shared.FOCUS_MIN, s: shared.GLANCE_S, percent: Math.round((shared.ENERGY_WITHIN.to - 1) * 100) } },
   exercises: { drawings: shared.EXERCISE_DRAWINGS, guides: shared.EXERCISE_GUIDES },
   muscleSides: shared.MUSCLE_SIDES,
   journal: shared.JOURNAL_TEMPLATES,
@@ -565,6 +567,222 @@ for (const start of [0, 3, 4, 6]) {
     for (const item of days) ask('buttonsNow', buttons, 'habit', item, comesBack)
   }
   times(40, () => ask('buttonsNow', buttons, 'habit', { ...todayHabit(), due: chance(0.9) }, chance(0.7)))
+}
+
+// Habits kept by a rule: what a rule may look like, the form of one, and a rule with what it
+// counted in words. What a rule counts on a day only the server works out, and that has no version
+// in Dart. Nothing here is left to chance, and no id is taken from the counter.
+{
+  type Rule = shared.HabitRule
+  type Condition = shared.HabitCondition
+  type Kind = shared.HabitKind
+  type Name = shared.HabitSourceName
+  const kinds = ['boolean', 'quantity', 'duration', 'limit'] as const
+  const names = Object.keys(shared.HABIT_SOURCES) as Name[]
+  const daily = (...all: Condition[]): Rule => ({ weekly: false, all })
+  const weekly = (...all: Condition[]): Rule => ({ weekly: true, all })
+  const everyDay: Habit['schedule'] = { type: 'daily' }
+  const onceAWeek: Habit['schedule'] = { type: 'timesPerWeek', times: 1 }
+
+  // What a rule may look like: every source in every shape the form offers, then what it never offers.
+  const shapes: (Rule | null)[] = [
+    null,
+    ...names.flatMap((of): Rule[] => [
+      daily({ of, least: 1 }), daily({ of, most: 1 }), daily({ of }), weekly({ of, least: 2 }), weekly({ of, most: 2 }), weekly({ of }),
+      daily({ of, from: 6, to: 12, least: 1 }), daily({ of, from: 22, to: 6 }), weekly({ of, from: 6, to: 12, least: 1 }),
+      daily({ of, near: 'bedtime', within: 60, most: 10 }), daily({ of, near: 'waking', within: 30 }), daily({ of, only: ['free'], least: 1 })
+    ]),
+    daily({ of: 'heart', least: 1 }), daily({ of: 'screen_minutes', from: 6, most: 60 }), daily({ of: 'screen_minutes', to: 6, most: 60 }), daily({ of: 'screen_minutes', from: 6, to: 6, most: 60 }),
+    daily({ of: 'screen_minutes', only: ['a', 'a'], most: 60 }), daily({ of: 'screen_minutes', only: [], most: 60 }), daily({ of: 'journal', only: ['free', 'woop'], least: 1 }), daily({ of: 'journal', only: ['free', 'letter'], least: 1 }),
+    daily({ of: 'screen_minutes', near: 'bedtime', most: 10 }), daily({ of: 'screen_minutes', within: 60, most: 10 }), daily({ of: 'screen_minutes', near: 'noon', within: 60, most: 10 }),
+    ...[4, 5, 180, 181].map(within => daily({ of: 'screen_minutes', near: 'bedtime', within, most: 10 })),
+    daily({ of: 'screen_minutes', near: 'bedtime', within: 60, from: 6, to: 12, most: 10 }), daily({ of: 'screen_minutes', near: 'bedtime', within: 60, only: ['a'], most: 10 }), weekly({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 10 }),
+    daily({ of: 'steps', least: 1, most: 2 }),
+    ...[-1, 0, 0.5, 1440, 1441].map(most => daily({ of: 'screen_minutes', most })),
+    ...[10080, 10081].map(most => weekly({ of: 'screen_minutes', most })),
+    ...[-1, 0, 0.5, 100000, 100001].map(least => daily({ of: 'steps', least })),
+    ...[1, 1.5, 7, 8].map(least => weekly({ of: 'food_logged', least })),
+    daily({ of: 'food_logged', least: 1.5 }), daily({ of: 'food_logged', least: 2 }),
+    daily(), daily({ of: 'steps', least: 8000 }, { of: 'unlocks', most: 60 }), daily({ of: 'steps', least: 8000 }, { of: 'unlocks', most: 60 }, { of: 'journal', least: 1 }), daily({ of: 'steps', least: 8000 }, { of: 'heart', most: 60 }),
+    daily({ of: 'steps' }, { of: 'unlocks' }), weekly({ of: 'workouts', least: 3 }, { of: 'sleep_hours', least: 7 })
+  ]
+  /** An answer for each kind of habit, by the kind: most questions here are asked of all four. */
+  const byKind = <T>(answer: (kind: Kind) => T): Record<Kind, T> => Object.fromEntries(kinds.map(kind => [kind, answer(kind)])) as Record<Kind, T>
+  const problemsOf = (rule: Rule | null, schedule: Habit['schedule'], minimalTarget: number | null) => byKind(kind => shared.ruleProblem({ kind, rule, schedule, minimalTarget })?.path ?? null)
+  for (const rule of shapes) ask('ruleProblem', problemsOf, rule, rule?.weekly ? onceAWeek : everyDay, null)
+  // A rule over a week is kept once a week, and has no smaller version.
+  for (const rule of [weekly({ of: 'workouts', least: 3 }), weekly({ of: 'steps' }), daily({ of: 'steps', least: 8000 }), daily({ of: 'steps' }), null]) {
+    for (const schedule of [everyDay, onceAWeek, { type: 'timesPerWeek', times: 2 }, { type: 'weekdays', days: [1, 3, 5] }] as Habit['schedule'][]) for (const minimalTarget of [null, 2]) ask('ruleProblem', problemsOf, rule, schedule, minimalTarget)
+  }
+  for (const of of names) for (const week of [false, true]) ask('mostOf', (name: Name, over: boolean) => shared.mostOf(shared.HABIT_SOURCES[name], over), of, week)
+  for (const rule of [
+    daily({ of: 'steps', least: 8000 }), daily({ of: 'screen_minutes', only: ['b', 'a', 'b', 'A', 'ą'], most: 60 }), daily({ of: 'screen_minutes', from: 6, most: 60 }), daily({ of: 'screen_minutes', to: 6, most: 60 }), daily({ of: 'screen_minutes', from: 22, to: 6, most: 60 }),
+    daily({ of: 'screen_minutes', near: 'bedtime', most: 10 }), daily({ of: 'screen_minutes', within: 60, most: 10 }), daily({ of: 'screen_minutes', near: 'waking', within: 15, most: 10 }), daily({ of: 'steps', least: 1, most: 2 }), weekly({ of: 'workouts' }, { of: 'heart', only: [], least: 0 })
+  ]) ask('normalRule', shared.normalRule, rule)
+
+  // The three things a habit could be kept by before rules existed.
+  const autos: (shared.HabitAuto | null)[] = [null, { type: 'workout' }, { type: 'sleep', hours: 7.5 }, { type: 'sleep', hours: 8 }, { type: 'journal', kind: null }, { type: 'journal', kind: 'evening' }]
+  for (const auto of autos) ask('ruleOfAuto', shared.ruleOfAuto, auto)
+  for (const rule of [
+    ...autos.map(auto => shared.ruleOfAuto(auto)), weekly({ of: 'workouts', least: 1 }), daily({ of: 'workouts', least: 2 }), daily({ of: 'workouts', only: ['a'], least: 1 }), daily({ of: 'workouts', most: 1 }), daily({ of: 'workouts', from: 6, to: 12, least: 1 }), daily({ of: 'workouts' }),
+    ...[0.5, 1, 14, 14.5].map(least => daily({ of: 'sleep_hours', least })), daily({ of: 'sleep_hours', only: ['a'], least: 8 }), daily({ of: 'journal', only: ['free', 'evening'], least: 1 }), daily({ of: 'journal', only: ['letter'], least: 1 }), daily({ of: 'journal', only: [], least: 1 }), daily({ of: 'journal', least: 2 }),
+    daily({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 10 }), daily({ of: 'workouts', near: 'bedtime', within: 60, least: 1 }), daily({ of: 'workouts', least: 1 }, { of: 'journal', least: 1 }), daily({ of: 'steps', least: 1 }), daily()
+  ]) ask('autoOfRule', (of: Rule | null) => byKind(kind => shared.autoOfRule(kind, of)), rule)
+  for (const kind of kinds) {
+    for (const rule of [null, daily({ of: 'steps', least: 8000 }), daily({ of: 'screen_minutes', most: 120 }), daily({ of: 'screen_minutes', most: 0 }), daily({ of: 'screen_minutes' }), daily({ of: 'steps', least: 8000 }, { of: 'unlocks', most: 60 }), weekly({ of: 'workouts', least: 3 })]) {
+      ask('isAtMost', shared.isAtMost, { kind, rule })
+      ask('ruleNotes', ruleNotes, { kind, rule })
+    }
+    for (const rule of [daily({ of: 'coding_minutes', from: 22, to: 6, least: 60 }), daily({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 10 }), daily({ of: 'screen_minutes', near: 'waking', within: 60, most: 10 }), weekly({ of: 'coding_minutes', from: 22, to: 6 }, { of: 'screen_minutes', near: 'bedtime', within: 30, most: 5 })]) ask('ruleNotes', ruleNotes, { kind, rule })
+  }
+  for (const condition of [{ of: 'steps' }, { of: 'steps', from: 6, to: 12 }, { of: 'steps', from: 22, to: 6 }, { of: 'steps', from: 12, to: 12 }, { of: 'steps', from: 23, to: 24 }, { of: 'steps', from: 6 }, { of: 'steps', to: 6 }] as Condition[]) ask('overMidnight', shared.overMidnight, condition)
+
+  // A habit that asks for at most so much never waits, whatever its day looks like.
+  const ruled = (kind: Kind, rule: Rule | null, more: Partial<TodayHabit> = {}, schedule: Habit['schedule'] = everyDay): TodayHabit => ({
+    habit: { id: 'rule-habit', name: 'Telefon', kind, area: 'mind', unit: kind === 'boolean' ? null : 'min', target: kind === 'boolean' ? null : 120, minimalTarget: null, cue: null, minimalLabel: null, schedule, templateId: null, auto: null, rule, time: null, startDate: '2026-11-01', position: 0, archivedAt: null, createdAt: '2026-11-01T08:00:00.000Z' },
+    due: true,
+    log: null,
+    counted: null,
+    stats: { consistency: null, kept: 0, expected: 0, streak: 0, streakUnit: schedule.type === 'timesPerWeek' ? 'weeks' : 'days', keptThisWeek: 0 },
+    ...more
+  })
+  const byRule = (status: NonNullable<TodayHabit['log']>['status'], value: number | null, auto = true): TodayHabit['log'] => ({ habitId: 'rule-habit', date: TODAY, status, value, auto, updatedAt: '2026-12-17T08:00:00.000Z' })
+  for (const item of [
+    ruled('boolean', null), ruled('boolean', daily({ of: 'steps', least: 8000 })), ruled('boolean', daily({ of: 'screen_minutes', most: 120 })), ruled('boolean', daily({ of: 'steps', least: 8000 }, { of: 'unlocks', most: 60 })),
+    ruled('limit', null), ruled('limit', daily({ of: 'screen_minutes' })), ruled('duration', daily({ of: 'coding_minutes' })), ruled('duration', daily({ of: 'coding_minutes' }), { log: byRule('partial', 30) }), ruled('duration', daily({ of: 'coding_minutes' }), { log: byRule('done', 130) }),
+    ruled('boolean', daily({ of: 'screen_minutes', most: 120 }), { log: byRule('missed', null) }), ruled('boolean', daily({ of: 'screen_minutes', most: 120 }), { due: false }), ruled('boolean', daily({ of: 'steps', least: 8000 }), { due: false }),
+    ruled('boolean', weekly({ of: 'workouts', least: 3 }), {}, onceAWeek), ruled('boolean', weekly({ of: 'workouts', least: 3 }), { stats: { consistency: 1, kept: 1, expected: 1, streak: 1, streakUnit: 'weeks', keptThisWeek: 1 } }, onceAWeek), ruled('boolean', weekly({ of: 'screen_minutes', most: 600 }), {}, onceAWeek)
+  ]) ask('habitWaits', shared.habitWaits, item)
+
+  // The form of a rule: what it offers, what a condition begins with, and the way to a rule and back.
+  for (const kind of kinds) for (const week of [false, true]) ask('ruleSourcesFor', sourcesFor, kind, week)
+  for (const of of names) {
+    ask('ruleLimitsFor', (name: Name) => limitsFor(shared.HABIT_SOURCES[name]), of)
+    ask('ruleUnitOf', (name: Name) => ruleUnitOf(name, shared.HABIT_SOURCES[name]), of)
+    for (const week of [false, true]) {
+      ask('ruleWhensFor', (name: Name, over: boolean) => whensFor(shared.HABIT_SOURCES[name], over), of, week)
+      ask('newCondition', newCondition, of, week)
+    }
+  }
+  const phone = newCondition('screen_minutes', false)
+  const moved: ConditionDraft[] = [{ ...phone, when: 'hours', from: 22, to: 6, only: ['a'], amount: '45', limit: 'least' }, { ...phone, when: 'bedtime', within: 30 }, { ...newCondition('workouts', true), when: 'waking', within: 15 }]
+  for (const condition of moved) for (const of of names) for (const week of [false, true]) ask('withSource', withSource, condition, of, week)
+  for (const all of [[], ...names.map(of => [newCondition(of, false)]), [newCondition('workouts', false), newCondition('steps', false)], [newCondition('workouts', false), newCondition('sleep_hours', false)], ...moved.map(condition => [newCondition('steps', false), condition])]) ask('canBeWeekly', canBeWeekly, all)
+
+  const kept: Rule[] = [
+    ...shared.HABIT_RULE_PRESETS.map(preset => preset.rule), daily({ of: 'sleep_hours', least: 7.5 }), daily({ of: 'screen_minutes', near: 'waking', within: 15, most: 0 }), daily({ of: 'coding_minutes', from: 22, to: 6, only: ['notes', 'baseline'], least: 90 }), weekly({ of: 'food_logged', least: 5 }),
+    daily({ of: 'steps' }), weekly({ of: 'workouts' }), daily({ of: 'protein', least: 0.000001 }), daily({ of: 'steps', least: 12345.678901234 }), daily({ of: 'coding_minutes', least: 60 }, { of: 'unlocks', most: 60 }, { of: 'journal', only: ['evening'], least: 1 }), daily({ of: 'food_logged', least: 1 }, { of: 'energy_on_target', least: 1 })
+  ]
+  for (const rule of [null, ...kept]) ask('draftOf', (of: Rule | null) => byKind(kind => draftOf(of, kind)), rule)
+  const typed = (amount: string): RuleDraft => ({ on: true, weekly: false, all: [{ ...newCondition('steps', false), amount }, { ...newCondition('food_logged', false), amount }, { ...phone, amount }] })
+  const drafts: RuleDraft[] = [
+    ...kept.map(rule => draftOf(rule, 'boolean')),
+    { on: true, weekly: true, all: [newCondition('sleep_hours', false), { ...phone, when: 'bedtime' }] },
+    { on: true, weekly: false, all: [{ ...newCondition('food_logged', false), limit: 'most' }, { ...newCondition('workouts', false), when: 'hours', from: 5, to: 9, limit: 'most' }] },
+    { on: false, weekly: false, all: [{ ...newCondition('journal', false), when: 'waking', only: ['evening'] }] },
+    { on: true, weekly: true, all: [{ ...newCondition('energy_on_target', true), when: 'hours' }, { ...newCondition('food_logged', true), amount: 'pięć' }] },
+    { on: true, weekly: false, all: [] },
+    { on: true, weekly: false, all: [newCondition('steps', false), newCondition('unlocks', false), newCondition('journal', false), newCondition('workouts', false)] },
+    { on: true, weekly: false, all: [{ ...phone, only: ['b', 'a', 'b'] }, { ...phone, when: 'bedtime', only: ['a'] }, { ...phone, when: 'hours', only: ['a'] }] },
+    { on: true, weekly: false, all: [{ ...newCondition('steps', false), only: ['a'] }, { ...newCondition('journal', false), only: [] }] },
+    typed('abc')
+  ]
+  for (const draft of drafts) ask('fittedDraft', (of: RuleDraft) => byKind(kind => fittedDraft(of, kind)), draft)
+  // The same drafts, and a number as it is typed.
+  for (const draft of [...drafts, ...['', ' ', '1,5', '2.5', ' 3 ', '-1', '1 000', '0', '5,'].map(typed)]) ask('readDraft', (of: RuleDraft) => byKind(kind => readDraft(of, kind)), draft)
+  for (const rule of [daily({ of: 'screen_minutes', most: 2000 }), weekly({ of: 'workouts', least: 99 }), weekly({ of: 'food_logged', least: 9 }), daily({ of: 'steps', least: 0 }, { of: 'unlocks', most: 9999 }), daily({ of: 'heart', least: 1 })]) {
+    for (const path of ['rule.all.0.least', 'rule.all.0.most', 'rule.all.1.most', 'rule.all.5.least', 'rule.all.0.of', 'rule.all.0.near', 'rule.all', 'schedule', 'minimalTarget']) ask('fieldProblem', (at: string, of: Rule) => fieldProblem({ path: at, message: '' }, of), path, rule)
+  }
+
+  // The days a rule was tried on, as the preview draws them.
+  type Tried = shared.HabitTry['days']
+  const tried = (...days: [value: number | null, status: Tried[number]['status'], known: boolean][]): Tried => days.map(([value, status, known], index) => ({ date: shared.addDays('2026-11-20', index), value, parts: [{ value, final: true }], status, known }))
+  const triedDays: Tried[] = [
+    [],
+    tried([0, 'missed', true], [30, 'partial', true], [120, 'done', true], [60, 'minimal', true], [null, null, false], [45, 'skipped', true]),
+    tried([0, 'done', true], [0, 'done', true]),
+    tried([null, 'done', true], [null, 'missed', true], [null, null, false], [null, 'minimal', true], [null, 'partial', true], [null, null, true]),
+    tried([7.5, 'done', true], [6.25, 'missed', true], [null, 'missed', false])
+  ]
+  for (const days of triedDays) for (const asked of [null, 0, 7, 60, 500]) ask('tryChart', tryChart, days, asked)
+
+  // A rule in words, as keys with what goes into them, and as the sentences the texts make of them.
+  const texts = JSON.parse(readFileSync(resolve(import.meta.dirname, '../i18n/locales/pl.json'), 'utf8')) as unknown
+  /** The texts of pl.json the way the app says them: the form for the number, then what goes into it. */
+  const said = (key: string, named: Record<string, unknown> = {}, count?: number): string => {
+    const text = key.split('.').reduce<unknown>((at, part) => (typeof at === 'object' && at !== null ? (at as Record<string, unknown>)[part] : undefined), texts)
+    if (typeof text !== 'string') throw new Error(`No text for ${key}`)
+    const forms = text.split(' | ')
+    const form = count === undefined ? forms[0]! : forms[polishPlural(count, forms.length)]!
+    return form.replace(/\{(\w+)\}/g, (_, name: string) => String(named[name]))
+  }
+  const say = (lines: Words[]): string[] => lines.map(line => wordsText(line, said))
+  type Ruled = Parameters<typeof ruleWords>[0]
+  const yesNo = (rule: Rule | null): Ruled => ({ kind: 'boolean', target: null, rule })
+  const amount = (kind: Kind, target: number | null, rule: Rule): Ruled => ({ kind, target, rule })
+  const apps = { 'com.instagram.android': 'Instagram', 'com.zhiliaoapp.musically': 'TikTok', 'org.mozilla.firefox': 'Firefox' }
+  const inWords: Ruled[] = [
+    yesNo(null),
+    ...shared.HABIT_RULE_PRESETS.map(preset => yesNo(preset.rule)),
+    ...names.flatMap(of => [
+      yesNo(daily({ of, least: 1 })), yesNo(daily({ of, least: 5 })), yesNo(daily({ of, most: 2 })), yesNo(daily({ of })), yesNo(weekly({ of, least: 3 })), yesNo(daily({ of, from: 6, to: 12, least: 1.5 })), yesNo(weekly({ of, from: 22, to: 6, most: 22 })),
+      amount('quantity', 12, daily({ of })), amount('limit', 90, daily({ of })), amount('duration', 150, weekly({ of })), amount('limit', null, daily({ of })), amount('quantity', null, weekly({ of }))
+    ]),
+    ...[15, 30, 60, 90, 180].flatMap(within => [yesNo(daily({ of: 'screen_minutes', near: 'bedtime', within, most: 10 })), yesNo(daily({ of: 'unlocks', near: 'waking', within, most: 3 }))]),
+    yesNo(daily({ of: 'screen_minutes', near: 'noon', within: 60, most: 10 })), yesNo(daily({ of: 'heart', least: 1 })),
+    yesNo(daily({ of: 'screen_minutes', only: ['com.instagram.android'], most: 30 })), yesNo(daily({ of: 'screen_minutes', only: ['com.instagram.android', 'com.zhiliaoapp.musically', 'org.mozilla.firefox'], most: 30 })),
+    yesNo(daily({ of: 'screen_minutes', only: ['com.instagram.android', 'com.unknown.app', 'com.zhiliaoapp.musically', 'org.mozilla.firefox', 'x'], most: 30 })), yesNo(daily({ of: 'screen_minutes', only: [], most: 30 })),
+    yesNo(daily({ of: 'coding_minutes', only: ['baseline', 'notes'], least: 60 })), yesNo(daily({ of: 'journal', only: ['evening', 'three_good_things'], least: 1 })), yesNo(daily({ of: 'journal', only: ['letter'], least: 2 })),
+    yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'unlocks', most: 60 }, { of: 'steps', least: 8000 })), yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'heart', most: 60 })),
+    amount('duration', 7.5, daily({ of: 'sleep_hours' })), amount('quantity', 8000, weekly({ of: 'steps' })), amount('duration', 0.5, daily({ of: 'coding_minutes' })), amount('limit', 2.25, daily({ of: 'sleep_hours' }))
+  ]
+  // The names of apps are asked for only where a condition picks some: once with them, once without.
+  const inWordsOf = (habit: Ruled, known: Record<string, string>) => ({ words: ruleWords(habit, known), said: say(ruleWords(habit, known)), threshold: ruleThreshold(habit), reads: habit.rule === null || readsRule(habit.rule) })
+  for (const habit of inWords) for (const known of habit.rule?.all.some(condition => condition.of === 'screen_minutes' && condition.only !== undefined) ? [apps, {}] : [{}]) ask('ruleWords', inWordsOf, habit, known)
+
+  // What a rule counted, next to what it asks for.
+  type Counted = { parts: { value: number | null, final: boolean }[] }
+  const parts = (...values: [number | null, boolean][]): Counted => ({ parts: values.map(([value, final]) => ({ value, final })) })
+  const counts: [Ruled, Counted | null][] = [
+    ...names.flatMap(of => [yesNo(daily({ of, least: 2 })), yesNo(daily({ of, most: 90 })), yesNo(weekly({ of, least: 3 })), amount('limit', 90, daily({ of }))].flatMap(habit => [parts([null, false]), parts([0, false]), parts([1, true]), parts([2.5, false])].map((counted): [Ruled, Counted] => [habit, counted]))),
+    [yesNo(daily({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 10 })), parts([null, false])], [yesNo(daily({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 10 })), parts([12, true])],
+    [yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'unlocks', most: 60 }, { of: 'steps', least: 8000 })), parts([80, false], [41, false], [null, false])],
+    [yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'unlocks', most: 60 }, { of: 'steps', least: 8000 })), parts([80, false], [41, false])],
+    [yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'heart', most: 60 }, { of: 'food_logged', least: 1 })), parts([80, true], [41, true], [0, true])],
+    [yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'screen_minutes', near: 'noon', within: 60, most: 10 })), parts([null, true], [41, true])],
+    [yesNo(weekly({ of: 'workouts', least: 3 }, { of: 'food_logged', least: 5 })), parts([2, false], [5, false])],
+    [amount('quantity', null, daily({ of: 'steps' })), parts([4000, false])], [amount('quantity', null, daily({ of: 'steps' })), parts([null, false])], [yesNo(daily({ of: 'steps', least: 8000 })), null], [yesNo(null), parts([1, true])], [yesNo(null), null], [amount('duration', 7.5, daily({ of: 'sleep_hours' })), parts([6.75, true])]
+  ]
+  const countedOf = (habit: Ruled, counted: Counted | null, past: boolean) => ({ words: countedWords(habit, counted, past), said: say(countedWords(habit, counted, past)) })
+  for (const [habit, counted] of counts) {
+    // Whether the day is today matters only where nothing was recorded, and in a week.
+    for (const past of counted === null || habit.rule?.weekly || counted.parts.some(part => part.value === null) ? [false, true] : [false]) ask('countedWords', countedOf, habit, counted, past)
+  }
+  // The row of today: a day nobody counted says what each condition is missing.
+  for (const [habit, counted] of counts.slice(-14)) ask('todayWords', todayWords, habit, counted)
+  for (const habit of [yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'unlocks', most: 60 }, { of: 'heart', least: 1 })), yesNo(daily({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 10 }, { of: 'energy_on_target', least: 1 })), amount('limit', 120, weekly({ of: 'screen_minutes' }))]) ask('todayWords', todayWords, habit, null)
+  const partial = byRule('partial', 30)
+  for (const counted of [null, { value: 30, final: false, ...parts([30, false]) }, { value: 30, final: true, ...parts([30, true]) }, { value: null, final: false, ...parts([null, false], [null, false]) }, { value: null, final: false, ...parts([null, false], [4, false]) }]) {
+    for (const log of [null, partial, byRule('done', 130), byRule('missed', 0), byRule('minimal', 60), byRule('skipped', null, false)]) ask('stillCounting', stillCounting, { counted, log })
+  }
+
+  // What has to be recorded before a rule can be tried on days already lived.
+  const lived = (...days: (number | null)[][]): Tried => days.map((values, index) => ({ date: shared.addDays('2026-11-20', index), value: values.length === 1 ? values[0]! : null, parts: values.map(value => ({ value, final: true })), status: null, known: values.every(value => value !== null) }))
+  for (const [rule, days] of [
+    [daily({ of: 'steps', least: 8000 }), lived([null], [null])], [daily({ of: 'steps', least: 8000 }), lived([null], [0])], [daily({ of: 'steps', least: 8000 }), lived()],
+    [daily({ of: 'screen_minutes', most: 120 }, { of: 'unlocks', most: 60 }, { of: 'coding_minutes', least: 60 }), lived([null, null, null], [null, null, 30])], [daily({ of: 'screen_minutes', most: 120 }, { of: 'unlocks', most: 60 }, { of: 'coding_minutes', least: 60 }), lived([null, null, null], [null, 4, null])],
+    [daily({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 10 }, { of: 'focus_minutes', least: 60 }, { of: 'energy_on_target', least: 1 }), lived([null, null, null])], [daily({ of: 'heart', least: 1 }, { of: 'food_logged', least: 1 }, { of: 'protein', least: 100 }), lived([null, null, null])],
+    [daily({ of: 'steps', least: 8000 }, { of: 'workouts', least: 1 }), lived([5000], [6000])], [daily({ of: 'screen_minutes', near: 'noon', within: 60, most: 10 }, { of: 'sleep_hours', least: 7 }), lived([null, null])]
+  ] as [Rule, Tried][]) ask('ruleNeeds', ruleNeeds, rule, days)
+
+  const units = ['times', 'minutes', 'hours', 'steps', 'grams', 'yes'] as const
+  for (const unit of units) {
+    for (const value of [0, 0.25, 1, 1.5, 7.5, 7.51, 45, 59.6, 60, 90, 100, 120.4, 1440, 8000]) {
+      ask('ruleAmountText', ruleAmountText, unit, value)
+      ask('ruleUsualText', ruleUsualText, unit, value)
+    }
+  }
+  cases.habitRuleConstants = [{ args: [], result: { NEAR: shared.NEAR, TRY_DAYS: shared.TRY_DAYS, UNITS: units } }]
 }
 
 // The week of a review: which one an address stands for, up to which day it counts, which of its

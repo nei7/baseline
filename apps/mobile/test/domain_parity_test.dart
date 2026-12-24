@@ -14,6 +14,9 @@ import 'package:baseline/domain/chart.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/food_score.dart';
+import 'package:baseline/domain/habit_rule_form.dart';
+import 'package:baseline/domain/habit_rule_text.dart';
+import 'package:baseline/domain/habit_rules.dart';
 import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
@@ -33,6 +36,7 @@ import 'package:baseline/domain/training.dart';
 import 'package:baseline/domain/weeks.dart';
 import 'package:baseline/domain/words.dart';
 import 'package:baseline/domain/youtube.dart';
+import 'package:baseline/i18n/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
@@ -64,6 +68,27 @@ Json meanOf(NightsMean mean) => {'mean': mean.mean, 'nights': mean.nights};
 Json least((double, double) range) => {'min': range.$1, 'max': range.$2};
 Json suggestion(Suggestion value) => {'weightKg': value.weightKg, 'reps': value.reps, 'reason': value.reason.wire};
 List<String> itemIds(List<PlannerItem> items) => [for (final item in items) item.id];
+// Habits kept by a rule.
+HabitRule? ruleOf(Object? value) => value == null ? null : HabitRule.fromJson(value as Json);
+Ruled ruled(Object? value) => (kind: HabitKind.of((value! as Json)['kind']), target: number((value as Json)['target']), rule: ruleOf(value['rule']));
+ConditionDraft conditionDraft(Json json) => ConditionDraft(
+  of: json['of'] as String,
+  limit: RuleLimit.values.byName(json['limit'] as String),
+  amount: json['amount'] as String,
+  when: RuleWhen.values.byName(json['when'] as String),
+  from: json['from'] as int,
+  to: json['to'] as int,
+  within: json['within'] as int,
+  only: (json['only'] as List).cast<String>(),
+);
+RuleDraft ruleDraft(Object? value) =>
+    RuleDraft(on: (value! as Json)['on'] as bool, weekly: (value as Json)['weekly'] as bool, all: list(value['all'], conditionDraft));
+List<HabitCount>? countsOf(Object? value) => value == null ? null : list((value as Json)['parts'], HabitCount.fromJson);
+Json problemOf(FieldProblem problem) => {'name': problem.name, 'key': problem.key, 'named': ?problem.named};
+
+/// An answer for each kind of habit, by the kind: most questions about rules are asked of all four.
+Json byKind(Object? Function(HabitKind kind) answer) => {for (final kind in HabitKind.values) kind.wire: answer(kind)};
+
 String Function() countedIds() {
   var count = 0;
   return () => 'new${(++count).toString().padLeft(3, '0')}';
@@ -79,6 +104,13 @@ void main() {
     zones.initializeTimeZones();
     await initializeDateFormatting('pl');
   });
+
+  // What a rule of a habit is made of, and the texts it is said in: both as the app ships them.
+  final table = Content.fromJson(jsonDecode(File('assets/content/content.json').readAsStringSync()) as Json).ruleTable;
+  final words = Texts([jsonDecode(File('assets/i18n/pl.json').readAsStringSync()) as Json]);
+  String say(String key, [Map<String, Object?> named = const {}, num? count]) => words.text(key, named, count);
+  List<String> said(List<Words> lines) => [for (final line in lines) wordsText(line, say)];
+  List<Json> keys(List<Words> lines) => [for (final line in lines) line.toJson()];
 
   final answers = <String, Object? Function(List<dynamic> args)>{
     'addDays': (a) => addDays(a[0] as String, a[1] as int),
@@ -396,6 +428,70 @@ void main() {
     'countedTo': (a) => countedTo(a[0] as String, a[1] as String),
     'areasOf': (a) => [for (final area in areasOf(WeekFacts.fromJson(a[0] as Json))) area.name],
     'weekDue': (a) => weekDue(DateTime.parse(a[0] as String), timeZone: a[1] as String, dayStartHour: a[2] as int, time: a[3] as String),
+    'ruleProblem': (a) =>
+        byKind((kind) => ruleProblem(table, kind: kind, rule: ruleOf(a[0]), schedule: HabitSchedule.fromJson(a[1] as Json), minimalTarget: number(a[2]))),
+    'mostOf': (a) => mostOf(table.sources[a[0]]!, weekly: a[1] as bool),
+    'normalRule': (a) => normalRule(ruleOf(a[0])!).toJson(),
+    'ruleOfAuto': (a) => ruleOfAuto(a[0] == null ? null : HabitAuto.fromJson(a[0] as Json))?.toJson(),
+    'autoOfRule': (a) => byKind((kind) => autoOfRule(kind, ruleOf(a[0]))?.toJson()),
+    'isAtMost': (a) => isAtMost(kind: HabitKind.of((a[0] as Json)['kind']), rule: ruleOf((a[0] as Json)['rule'])),
+    'ruleNotes': (a) => ruleNotes(kind: HabitKind.of((a[0] as Json)['kind']), rule: ruleOf((a[0] as Json)['rule'])),
+    'overMidnight': (a) => overMidnight(HabitCondition.fromJson(a[0] as Json)),
+    'ruleSourcesFor': (a) => sourcesFor(table, HabitKind.of(a[0]), weekly: a[1] as bool),
+    'ruleLimitsFor': (a) => [for (final limit in limitsFor(table.sources[a[0]]!)) limit.name],
+    'ruleUnitOf': (a) => ruleUnitOf(a[0] as String, table.sources[a[0]]!),
+    'ruleWhensFor': (a) => [for (final when in whensFor(table.sources[a[0]]!, weekly: a[1] as bool)) when.name],
+    'newCondition': (a) => newCondition(table, a[0] as String, weekly: a[1] as bool).toJson(),
+    'withSource': (a) => withSource(table, conditionDraft(a[0] as Json), a[1] as String, weekly: a[2] as bool).toJson(),
+    'canBeWeekly': (a) => canBeWeekly(table, list(a[0], conditionDraft)),
+    'draftOf': (a) => byKind((kind) => draftOf(table, ruleOf(a[0]), kind).toJson()),
+    'fittedDraft': (a) => byKind((kind) => fittedDraft(table, ruleDraft(a[0]), kind).toJson()),
+    'readDraft': (a) => byKind((kind) {
+      final (:rule, :problems) = readDraft(table, ruleDraft(a[0]), kind);
+      return {
+        'rule': rule?.toJson(),
+        'problems': [for (final problem in problems) problemOf(problem)],
+      };
+    }),
+    'fieldProblem': (a) => problemOf(fieldProblem(table, a[0] as String, ruleOf(a[1])!)),
+    'tryChart': (a) {
+      final (:bars, :line) = tryChart(list(a[0], HabitTryDay.fromJson), number(a[1]));
+      return {
+        'bars': [
+          for (final bar in bars) {'date': bar.date, 'known': bar.known, 'kept': bar.kept, 'share': bar.share},
+        ],
+        'line': line,
+      };
+    },
+    'ruleWords': (a) {
+      final (habit, apps) = (ruled(a[0]), (a[1] as Json).cast<String, String>());
+      return {
+        'words': keys(ruleWords(table, habit, apps)),
+        'said': said(ruleWords(table, habit, apps)),
+        'threshold': switch (ruleThreshold(table, habit)) {
+          null => null,
+          (:final limit, :final amount, :final unit) => {'limit': limit.name, 'amount': amount, 'unit': unit.name},
+        },
+        'reads': habit.rule == null || readsRule(table, habit.rule!),
+      };
+    },
+    'countedWords': (a) {
+      final lines = countedWords(table, ruled(a[0]), countsOf(a[1]), past: a[2] as bool);
+      return {'words': keys(lines), 'said': said(lines)};
+    },
+    'todayWords': (a) => keys(todayWords(table, ruled(a[0]), a[1] == null ? null : HabitCounted(value: null, final_: false, parts: countsOf(a[1])!))),
+    'stillCounting': (a) => stillCounting(
+      counted: (a[0] as Json)['counted'] == null ? null : HabitCounted.fromJson((a[0] as Json)['counted'] as Json),
+      log: (a[0] as Json)['log'] == null ? null : HabitLog.fromJson((a[0] as Json)['log'] as Json),
+    ),
+    'ruleNeeds': (a) => ruleNeeds(table, ruleOf(a[0])!, list(a[1], HabitTryDay.fromJson)),
+    'ruleAmountText': (a) => ruleAmountText(RuleUnit.values.byName(a[0] as String), number(a[1])!),
+    'ruleUsualText': (a) => ruleUsualText(RuleUnit.values.byName(a[0] as String), number(a[1])!),
+    'habitRuleConstants': (_) => {
+      'NEAR': nearSides,
+      'TRY_DAYS': tryDays,
+      'UNITS': [for (final unit in RuleUnit.values) unit.name],
+    },
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'BAND_FROM': {for (final band in ScoreBand.values) band.name: bandFrom[band]},

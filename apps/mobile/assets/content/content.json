@@ -1835,7 +1835,12 @@
           ]
         }
       }
-    ]
+    ],
+    "about": {
+      "min": 25,
+      "s": 30,
+      "percent": 10
+    }
   },
   "exercises": {
     "drawings": {
