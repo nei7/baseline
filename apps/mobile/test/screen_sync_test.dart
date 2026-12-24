@@ -1,6 +1,6 @@
 /// The time this phone was in use, on its way to the server: read only when the person says so and
-/// Android lets the app, and sent with the app open and closed. What the days are made of is in
-/// screen_test.dart.
+/// Android lets the app, sent with the app open and closed, and what the settings say about it.
+/// What the days are made of is in screen_test.dart.
 library;
 
 import 'dart:convert';
@@ -8,12 +8,18 @@ import 'dart:convert';
 import 'package:baseline/api/problem.dart';
 import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/providers.dart';
+import 'package:baseline/app/router.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/screen.dart';
 import 'package:baseline/domain/signals.dart';
+import 'package:baseline/features/nights/nights_card.dart';
 import 'package:baseline/features/nights/nights_store.dart';
 import 'package:baseline/features/screen/screen_store.dart';
 import 'package:baseline/features/settings/settings_page.dart';
+import 'package:baseline/i18n/day_names.dart';
+import 'package:baseline/i18n/texts.dart';
+import 'package:baseline/widgets/basics.dart';
+import 'package:baseline/widgets/inputs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -350,6 +356,119 @@ void main() {
       final reads = phone.usage.reads.length;
       await begin(tester, phone.health.onHour);
       expect(phone.usage.reads, hasLength(reads));
+      await close(tester, phone);
+    });
+  });
+
+  group('in the settings', () {
+    Finder inCard(Finder what) => find.descendant(of: find.byType(NightsCard), matching: what);
+    Finder row() => inCard(find.widgetWithText(SwitchRow, t('screen.read')));
+    bool on(WidgetTester tester) => tester.widget<SwitchRow>(row()).value;
+
+    testWidgets('what is read and where it goes is said first, and it is on when the person comes back having allowed it', (tester) async {
+      final server = _Server();
+      final phone = await openAt(tester, '/settings', server.answers);
+      remember(phone);
+      await tester.ensureVisible(row());
+      await settle(tester);
+      expect(inCard(find.text(t('screen.what'))), findsOneWidget);
+
+      // Not after all.
+      await tap(tester, row());
+      expect(find.text(t('screen.ask.body')), findsOneWidget);
+      await tap(tester, find.text(t('common.cancel')));
+      expect((on(tester), phone.usage.opened), (false, 0));
+
+      // To the page of Android, and back without a yes.
+      await tap(tester, row());
+      await tap(tester, find.widgetWithText(Btn, t('screen.settings')));
+      expect(phone.usage.opened, 1);
+      await comeBack(tester);
+      expect((on(tester), phone.usage.reads.length), (false, 0));
+
+      phone.usage.allows = true;
+      await comeBack(tester);
+      expect((on(tester), server.got.length, phone.health.hourly), (true, 1, true));
+      // The phone is now among what sends something, and what it sends is said.
+      final heard = t('trackers.synced', {'when': momentText(NightServer.at, 'Europe/Warsaw')});
+      expect(inCard(find.text('${t('screen.measured')} · $heard')), findsOneWidget);
+
+      // A phone that fails to hand it over says so, and so does a server that fails. Trying again is one tap.
+      phone.usage.fails = true;
+      await comeBack(tester);
+      expect(inCard(find.byType(Unreadable)), findsOneWidget);
+      phone.usage.fails = false;
+      server.broken = true;
+      await tap(tester, inCard(find.widgetWithText(Btn, t('common.retry'))));
+      expect(inCard(find.byType(Unreadable)), findsNothing);
+      expect(inCard(find.text(t('trackers.unsent'))), findsOneWidget);
+      server.broken = false;
+      await tap(tester, inCard(find.widgetWithText(Btn, t('common.retry'))));
+      expect(inCard(find.byType(Notice)), findsNothing);
+      expect(server.got, hasLength(2));
+
+      // Taken back in the settings of Android: nothing is read, and the card says so.
+      final reads = phone.usage.reads.length;
+      phone.usage.allows = false;
+      await comeBack(tester);
+      expect((on(tester), phone.usage.reads.length), (false, reads));
+      expect(inCard(find.text(t('screen.refused'))), findsOneWidget);
+      await tap(tester, inCard(find.widgetWithText(Btn, t('screen.settings'))));
+      expect(phone.usage.opened, 2);
+      await tap(tester, inCard(find.widgetWithText(Btn, t('screen.off'))));
+      expect(inCard(find.text(t('screen.refused'))), findsNothing);
+      expect(phone.container.read(deviceProvider).screen, isFalse);
+      await close(tester, phone);
+    });
+
+    testWidgets('allowed already, it is on at once, and off again when this phone is taken off the list', (tester) async {
+      final server = _Server();
+      final phone = await openAt(tester, '/mind', server.answers);
+      remember(phone);
+      phone.usage.allows = true;
+      phone.container.read(routerProvider).go('/settings');
+      await settle(tester);
+      await tester.ensureVisible(row());
+      await settle(tester);
+
+      await tap(tester, row());
+      expect(find.text(t('screen.ask.body')), findsNothing);
+      expect((on(tester), phone.usage.opened, server.got.length), (true, 0, 1));
+
+      await tap(tester, find.byTooltip(t('trackers.remove.open', {'name': 'Telefon'})));
+      expect(find.text(t('screen.removeHere')), findsOneWidget);
+      await tap(tester, find.text(t('trackers.remove.submit')));
+      expect((on(tester), phone.container.read(deviceProvider).screen), (false, false));
+      expect(inCard(find.text(t('trackers.title'))), findsNothing);
+      await close(tester, phone);
+    });
+
+    testWidgets('a phone that cannot be opened at its page says where to look', (tester) async {
+      final phone = await openAt(tester, '/settings', _Server().answers);
+      phone.usage.hasPage = false;
+      await tester.ensureVisible(row());
+      await settle(tester);
+      await tap(tester, row());
+      await tap(tester, find.widgetWithText(Btn, t('screen.settings')));
+      expect(find.text(t('screen.noPage')), findsOneWidget);
+      expect(on(tester), isFalse);
+      await close(tester, phone);
+    });
+
+    testWidgets('a phone without Health Connect is still offered it, and an Android that cannot tell is not', (tester) async {
+      final phone = await openAt(tester, '/mind', _Server().answers);
+      phone.health.exists = false;
+      phone.container.read(routerProvider).go('/settings');
+      await settle(tester);
+      expect(find.text(t('health.unavailable')), findsOneWidget);
+      expect(inCard(find.byType(Switch)), findsOneWidget);
+      expect(row(), findsOneWidget);
+
+      phone.health.exists = true;
+      phone.usage.exists = false;
+      await comeBack(tester);
+      expect(inCard(find.byType(Switch)), findsNWidgets(3));
+      expect(row(), findsNothing);
       await close(tester, phone);
     });
   });

@@ -966,7 +966,7 @@ void main() {
       final card = find.byType(NightsCard);
       Finder inCard(Finder what) => find.descendant(of: card, matching: what);
       Finder btn(String key) => inCard(find.widgetWithText(Btn, t(key)));
-      // The first of the three, before those for steps and the pulse.
+      // The first of them, before those for steps, the pulse and the time in front of the screen.
       final sleep = inCard(find.byType(Switch)).first;
       bool on() => tester.widget<Switch>(sleep).value;
       expect(inCard(find.text(t('health.howTo'))), findsOneWidget);
@@ -1107,6 +1107,8 @@ void main() {
     testWidgets('an older Android is told plainly that it cannot', (tester) async {
       final phone = await openAt(tester, '/mind', NightServer().answers);
       phone.health.exists = false;
+      // Older still, it cannot tell how the phone was used either (screen_sync_test.dart).
+      phone.usage.exists = false;
       phone.container.read(routerProvider).go('/settings');
       await settle(tester);
       expect(find.text(t('health.unavailable')), findsOneWidget);

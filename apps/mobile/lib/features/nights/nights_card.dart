@@ -16,13 +16,15 @@ import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/overlays.dart';
+import '../screen/screen_store.dart';
 import 'night_sync.dart';
 import 'nights_store.dart';
 import 'signals_store.dart';
 
 /// The nights other apps left on this phone, and all that measures the nights of the person, wherever
 /// it is. Reading them here is off until asked for: these are data about health, and they leave the
-/// phone for the server of the person. The strap the phone reads itself has its own card (StrapCard).
+/// phone for the server of the person. So is reading how the phone itself was used, which is not in
+/// Health Connect. The strap the phone reads itself has its own card (StrapCard).
 class NightsCard extends ConsumerStatefulWidget {
   const NightsCard({super.key});
 
@@ -35,7 +37,7 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
 
   /// Also when the person comes back from the settings of Android, where the answer may have changed.
   @override
-  Future<void> load() => (ref.read(nightsProvider).load(), ref.read(signalsProvider).load()).wait;
+  Future<void> load() => (ref.read(nightsProvider).load(), ref.read(signalsProvider).load(), ref.read(screenProvider).load()).wait;
 
   Future<void> _do(Future<void> Function(NightsStore store) what) async {
     setState(() => _busy = true);
@@ -62,6 +64,24 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
     if (!await signals.switchOn(kind)) _denied(store, t('signals.denied.${kind.name}'));
   }
 
+  /// Android has no question to ask about how the phone was used: the person allows it on a page of
+  /// the settings of the system. What is read and where it goes is said before they are sent there.
+  Future<void> _switchScreen({required bool on}) async {
+    final screen = ref.read(screenProvider);
+    if (!on) return screen.switchOff();
+    if (!screen.allowed) {
+      final meant = await confirm(context, title: t('screen.ask.title'), body: t('screen.ask.body'), yes: t('screen.settings'), tone: Tone.primary);
+      if (!meant) return;
+    }
+    if (!await screen.switchOn()) _noPage();
+  }
+
+  Future<void> _openAccess() async {
+    if (!await ref.read(screenProvider).openAccess()) _noPage();
+  }
+
+  void _noPage() => toast(t('screen.noPage'), body: t('screen.noPageBody'), icon: LucideIcons.lock);
+
   Future<void> _remove(Tracker tracker) async {
     final store = ref.read(nightsProvider);
     final meant = await confirm(
@@ -76,6 +96,8 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
             ? 'health.removeHere'
             : tracker.id == whoopExport
             ? 'trackers.remove.leadFile'
+            : store.isThisPhone(tracker)
+            ? 'screen.removeHere'
             : 'trackers.remove.leadPhone',
       ),
       yes: t('trackers.remove.submit'),
@@ -90,19 +112,23 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(nightsProvider);
-    return Gaps(16, [_apps(store), if (store.trackers.isNotEmpty || store.unsentKey != null) _trackers(store)]);
+    final unsent = store.unsentKey ?? ref.watch(screenProvider).unsentKey;
+    return Gaps(16, [_apps(store), if (store.trackers.isNotEmpty || unsent != null) _trackers(store)]);
   }
 
   Widget _apps(NightsStore store) {
     final signals = ref.watch(signalsProvider);
+    final screen = ref.watch(screenProvider);
     final (:steps, :heart) = signals.here;
     final waits = _busy || store.available == null;
     return AppCard(
       child: Gaps(12, [
         Heading(t('health.card'), hint: t('health.lead')),
-        if (store.available == false)
-          Text(t('health.unavailable'), style: context.smallMuted)
-        else ...[
+        if (store.available == false) ...[
+          Text(t('health.unavailable'), style: context.smallMuted),
+          ..._screen(screen),
+          if (screen.unreadable) Unreadable(onRetry: load),
+        ] else ...[
           SwitchRow(
             t('health.here'),
             value: store.here,
@@ -118,7 +144,8 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
             value: heart,
             onChanged: waits ? null : (on) => _do((store) => _switchSignal(store, HealthKind.heart, on: on)),
           ),
-          if (store.unreadable || signals.unreadable)
+          ..._screen(screen),
+          if (store.unreadable || signals.unreadable || screen.unreadable)
             Unreadable(onRetry: load)
           else if (store.here && store.ofApps.isEmpty)
             Text(t('health.none', {'n': daysRead}), style: context.small),
@@ -130,13 +157,36 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
     );
   }
 
+  /// How the phone itself was used, on a phone that can tell. Android may stop letting the app see it
+  /// at any time: then nothing is read, and the person is told.
+  List<Widget> _screen(ScreenStore screen) => [
+    if (screen.available ?? false) ...[
+      SwitchRow(
+        t('screen.read'),
+        description: t('screen.what'),
+        value: screen.here,
+        onChanged: _busy ? null : (on) => _do((_) => _switchScreen(on: on)),
+      ),
+      if (screen.refused)
+        Notice(
+          t('screen.refused'),
+          body: t('screen.refusedBody'),
+          icon: LucideIcons.lock,
+          actions: [
+            Btn(t('screen.settings'), look: Look.outline, tone: Tone.neutral, small: true, onPressed: _busy ? null : () => _do((_) => _openAccess())),
+            Btn(t('screen.off'), look: Look.ghost, tone: Tone.neutral, small: true, onPressed: _busy ? null : () => _do((_) => screen.switchOff())),
+          ],
+        ),
+    ],
+  ];
+
   Widget _trackers(NightsStore store) => AppCard(
     child: Gaps(12, [
       Heading(t('trackers.title'), hint: t('trackers.lead')),
       for (final tracker in store.trackers) _tracker(store, tracker),
       if (store.trackers.length > 1) Text(t('trackers.joinNote'), style: context.smallMuted),
       ..._choices(store),
-      if (store.unsentKey ?? ref.watch(signalsProvider).unsentKey case final why?)
+      if (store.unsentKey ?? ref.watch(signalsProvider).unsentKey ?? ref.watch(screenProvider).unsentKey case final why?)
         Notice(
           t('trackers.unsent'),
           body: t(why),
@@ -169,12 +219,17 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
     ),
   };
 
-  /// Its nights are counted; of steps and the pulse it is only said that they are there.
-  String _measured(Tracker tracker) => [
-    if (tracker.nights > 0 || tracker.measures.isEmpty) t('trackers.nights', const {}, tracker.nights),
-    for (final signal in tracker.measures)
-      if (signal != Signal.sleep) t('trackers.measures.${signal.name}'),
-  ].join(' · ');
+  /// Its nights are counted; of steps and the pulse it is only said that they are there. So is the
+  /// time this phone was in use, which the server does not count among what a tracker measures.
+  String _measured(NightsStore store, Tracker tracker) {
+    final screen = store.isThisPhone(tracker);
+    return [
+      if (tracker.nights > 0 || (tracker.measures.isEmpty && !screen)) t('trackers.nights', const {}, tracker.nights),
+      for (final signal in tracker.measures)
+        if (signal != Signal.sleep) t('trackers.measures.${signal.name}'),
+      if (screen) t('screen.measured'),
+    ].join(' · ');
+  }
 
   /// Where several trackers measure the same, the person says which of them counts.
   List<Widget> _choices(NightsStore store) {
@@ -225,7 +280,7 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
                 spacing: 2,
                 children: [
                   Text(tracker.name, style: context.small),
-                  Text('${_measured(tracker)} · $heard', style: context.smallMuted),
+                  Text('${_measured(store, tracker)} · $heard', style: context.smallMuted),
                 ],
               ),
             ),
