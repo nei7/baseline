@@ -317,9 +317,14 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await expect(why.getByText('Food Compass 2.0', { exact: false }).first()).toBeVisible()
   await expect(why.getByText('Dowody: słabe')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Wartości odżywcze' })).toContainText(/Błonnik\s*9 g/)
-  await expect(page.getByRole('region', { name: 'Skład' })).toContainText(/mąka pełnoziarnista z pszenicy durum 100 %\s*Ze strony sieci\.\s*Skład mógł się zmienić\. Przy alergii sprawdź opakowanie\./)
+  await expect(page.getByRole('region', { name: 'Skład', exact: true })).toContainText(/mąka pełnoziarnista z pszenicy durum 100 %\s*Ze strony sieci\.\s*Skład mógł się zmienić\. Przy alergii sprawdź opakowanie\./)
+  // No label has the vitamins: they are worked out from the list, and it is said.
+  const vitamins = page.getByRole('region', { name: 'Witaminy i składniki mineralne' })
+  await expect(vitamins.getByText(/^W 100 g\. Procent mówi/)).toBeVisible()
+  await expect(vitamins.getByRole('listitem').filter({ hasText: 'Magnez' })).toHaveText(/^Magnez\s*\d+(,\d+)? mg\s*\d+%$/)
+  await expect(vitamins.getByText('To szacunek ze składu', { exact: false })).toBeVisible()
   // Never on offer: there is nothing to say about offers, or to ask about what they are for.
-  for (const name of ['Promocje', 'Co to za produkt']) await expect(page.getByRole('region', { name })).toHaveCount(0)
+  for (const name of ['Promocje', 'Co to za produkt']) await expect(page.getByRole('region', { name, exact: true })).toHaveCount(0)
   await fitsTheScreen(page)
   await page.screenshot({ path: 'test-results/screens/product-inside.png', fullPage: true })
   await toProducts(page)
@@ -327,7 +332,7 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await expect(why).toContainText('Składniki, których zwykle nie ma w domowej kuchni: syrop glukozowo-fruktozowy')
   await expect(why).toContainText('To szacunek: sklep nie podaje wartości')
   // Its list is taken apart, in the order of the label, and stays there word for word.
-  const list = page.getByRole('region', { name: 'Skład' })
+  const list = page.getByRole('region', { name: 'Skład', exact: true })
   await expect(list.getByRole('listitem')).toHaveText([/^Mąka żytnia\s*60%$/, 'Woda', 'Syrop glukozowo-fruktozowy', 'Sól', 'Drożdże'])
   await list.getByText('Skład słowo w słowo').click()
   await expect(list.getByText('mąka żytnia 60 %, woda, syrop glukozowo-fruktozowy, sól, drożdże')).toBeVisible()
@@ -419,6 +424,8 @@ test('what only Open Food Facts knows stands last, and the rest of it is found b
   await expect(others).toContainText('Nie wiemy, który sklep je ma ani ile kosztują.')
   const curd = others.getByRole('listitem').filter({ hasText: 'Twaróg chudy' })
   await expect(curd).toContainText(/85 kcal, białko 19 g w 100 g/)
+  await curd.getByText('Wartości odżywcze').click()
+  await expect(curd.getByRole('row', { name: 'Białko 19 g' })).toBeVisible()
   await expect(curd.getByRole('link', { name: 'Zobacz w Open Food Facts: Twaróg chudy' })).toHaveAttribute('href', 'https://pl.openfoodfacts.org/product/5900000000053')
   await fitsTheScreen(page)
   await page.screenshot({ path: 'test-results/screens/products-others.png', fullPage: true })
@@ -752,7 +759,7 @@ test('recipes say what is on offer, and can be narrowed down to those', async ({
   await page.screenshot({ path: 'test-results/screens/recipes-offers.png' })
 
   await page.getByRole('link', { name: /^Krem z dyni/ }).click()
-  const ingredients = page.getByRole('region', { name: 'Składniki' })
+  const ingredients = page.getByRole('region', { name: 'Składniki', exact: true })
   await expect(ingredients.getByText(`Lidl: 2,49 zł/kg, do ${said(personDay(3))}`)).toBeVisible()
   await expect(ingredients.getByText('Marchew polska luz')).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/recipe-offers.png', fullPage: true })
@@ -832,7 +839,7 @@ test('what is picked becomes a meal: recipes that are there, and new ones when a
   await roasted.getByRole('link', { name: 'Zapisany, otwórz: Makaron z pieczoną papryką' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Makaron z pieczoną papryką' })).toBeVisible()
   // The very pasta that was picked, with what its label says, not just any.
-  await expect(page.getByRole('region', { name: 'Składniki' })).toContainText('Makaron pełnoziarnisty świderki 500 g')
+  await expect(page.getByRole('region', { name: 'Składniki', exact: true })).toContainText('Makaron pełnoziarnisty świderki 500 g')
   await page.goBack()
   await picked.getByRole('button', { name: 'Wyczyść' }).click()
   await expect(page.getByText('Przy produkcie naciśnij „Do posiłku”.')).toBeVisible()
@@ -1050,7 +1057,7 @@ test('the list costs what the shops ask, and a price paid counts next time', asy
   // A recipe says what its ingredients cost, and the form what is on offer.
   await page.goto('/nutrition/recipes?tab=ready')
   await page.getByRole('link', { name: /^Krem z dyni/ }).click()
-  const ingredients = page.getByRole('region', { name: 'Składniki' })
+  const ingredients = page.getByRole('region', { name: 'Składniki', exact: true })
   await expect(ingredients.getByText(/^Składniki: ok\. [\d,]+\szł, [\d,]+\szł na porcję\.$/)).toBeVisible()
   await expect(ingredients.getByText(/^Z ceną: \d+ z \d+ składników · W promocji: [1-9]\d*$/)).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/recipe-cost.png', fullPage: true })
@@ -1341,7 +1348,7 @@ test('an offer read from the page of a product stays there when it is saved, and
   })
   await page.goto('/nutrition/products/dino-31')
   await expect(title(page, curd.name)).toBeVisible()
-  for (const name of ['Wartości odżywcze', 'Skład']) await expect(page.getByRole('region', { name })).toContainText('Dla produktu: Grudka Domowa (Krasula). Ze strony sieci.')
+  for (const name of ['Wartości odżywcze', 'Skład']) await expect(page.getByRole('region', { name, exact: true })).toContainText('Dla produktu: Grudka Domowa (Krasula). Ze strony sieci.')
   await expect(page.getByRole('region', { name: 'Szczegóły' })).toContainText('Dla produktu: Grudka Domowa (Krasula).')
   await expect(offersOf(page)).toContainText('niesprawdzona')
   await offersOf(page).getByRole('button', { name: `Popraw: ${curd.name}` }).click()
@@ -1360,8 +1367,8 @@ test('an offer read from the page of a product stays there when it is saved, and
     ['Skład', 'Ze strony producenta:', elsewhere.ingredientsPage],
     ['Wartości odżywcze', 'Ze strony innego sklepu, po kodzie kreskowym:', elsewhere.per100Page]
   ] as const) {
-    await expect(page.getByRole('region', { name })).toContainText(`${from} ${whose}`)
-    await expect(page.getByRole('region', { name }).getByRole('link', { name: whose })).toHaveAttribute('href', url)
+    await expect(page.getByRole('region', { name, exact: true })).toContainText(`${from} ${whose}`)
+    await expect(page.getByRole('region', { name, exact: true }).getByRole('link', { name: whose })).toHaveAttribute('href', url)
   }
 })
 

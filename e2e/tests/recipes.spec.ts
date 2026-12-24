@@ -60,7 +60,7 @@ test('a recipe is written from what the shops have, with photographs, and waits 
   await expect(main.getByRole('button', { name: 'Zmień zdjęcie: gotowe danie' })).toBeVisible()
 
   // A product of a shop, by its brand.
-  const ingredients = page.getByRole('region', { name: 'Składniki' })
+  const ingredients = page.getByRole('region', { name: 'Składniki', exact: true })
   const shops = page.getByRole('region', { name: 'Ze sklepów i gazetek' })
   await page.getByLabel('Dodaj składnik').fill('makaron kłosek')
   await expect(shops.getByRole('button', { name: /^Makaron pełnoziarnisty świderki 500 g\s*Biedronka · Kłosek\s*340 kcal/ })).toBeVisible()
@@ -203,6 +203,18 @@ test('a dish says how good it is for health: in the list, on its page and while 
   await score.getByText('Jak liczymy ocenę').click()
   await expect(score.getByText('Ocena mówi o jednym daniu, a nie o całym jedzeniu ani o Tobie.')).toBeVisible()
   await fitsTheScreen(page)
+  // What a portion has: the values of a label, then the vitamins and minerals no label has.
+  const values = page.getByRole('region', { name: 'Wartości odżywcze' })
+  await expect(values.getByRole('columnheader')).toHaveText([/^porcja \(\d+ g\)$/, '100 g'])
+  await expect(values.getByRole('row', { name: /^Energia \d+ kcal \d+ kcal$/ })).toBeVisible()
+  await expect(values.getByText('co najmniej')).toHaveCount(0)
+  const inside = page.getByRole('region', { name: 'Witaminy i składniki mineralne' })
+  await expect(inside.getByText(/^W jednej porcji \(\d+ g\)\. Procent mówi/)).toBeVisible()
+  await expect(inside.getByRole('listitem').filter({ hasText: 'Żelazo' })).toHaveText(/^Żelazo\s*\d+(,\d+)? mg\s*\d+%$/)
+  await expect(inside.getByText('To szacunek: liczymy składniki przed gotowaniem')).toBeVisible()
+  await inside.getByText('Jak liczymy witaminy').click()
+  await expect(inside.getByText('Nie pokazujemy selenu.', { exact: false })).toBeVisible()
+  await fitsTheScreen(page)
   await page.screenshot({ path: 'test-results/screens/recipe-score.png', fullPage: true })
 
   // While it is written the score follows the ingredients, and nothing is saved.
@@ -210,7 +222,7 @@ test('a dish says how good it is for health: in the list, on its page and while 
   await expect(score).toHaveCount(0)
   const add = async (query: string, name: string) => {
     await page.getByLabel('Dodaj składnik').fill(query)
-    await page.getByRole('region', { name: 'Składniki' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
+    await page.getByRole('region', { name: 'Składniki', exact: true }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
   }
   const value = async () => Number(/(\d+) na 100/.exec(await score.innerText())?.[1])
   await add('ryż biały gotowany', 'Ryż biały, gotowany')

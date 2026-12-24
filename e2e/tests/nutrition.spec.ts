@@ -132,6 +132,13 @@ test('a food is found under its Polish name, logged by weight and counted into t
   await expect(dialog.getByText('155 kcal · białko 12,6 g · tłuszcz 10,6 g · węglowodany 1,1 g')).toBeVisible()
   await dialog.getByLabel('Ilość (g)').fill('120')
   await expect(dialog.getByText('186 kcal · białko 15,1 g · tłuszcz 12,7 g · węglowodany 1,3 g')).toBeVisible()
+  // What is in it, in that much and in 100 g; its vitamins for whoever asks.
+  const inside = dialog.getByRole('region', { name: 'Wartości odżywcze' })
+  await expect(inside.getByRole('columnheader')).toHaveText(['120 g', '100 g'])
+  await expect(inside.getByRole('row', { name: 'Białko 15,1 g 12,6 g' })).toBeVisible()
+  await inside.getByText('Witaminy i składniki mineralne', { exact: true }).click()
+  await expect(inside.getByText(/^W 120 g\. Procent mówi/)).toBeVisible()
+  await expect(inside.getByRole('listitem').filter({ hasText: 'Witamina B12' })).toHaveText(/^Witamina B12\s*\d+(,\d+)? µg\s*\d+%$/)
   await page.screenshot({ path: 'test-results/screens/nutrition-amount.png' })
   await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
@@ -314,7 +321,7 @@ test('a recipe becomes a food, and a meal can be taken over from the day before'
 
   const add = async (words: string, name: RegExp, grams: string) => {
     await page.getByLabel('Dodaj składnik').fill(words)
-    await page.getByRole('region', { name: 'Składniki' }).getByRole('button', { name }).first().click()
+    await page.getByRole('region', { name: 'Składniki', exact: true }).getByRole('button', { name }).first().click()
     await page.getByLabel(/^Ile gramów: /).last().fill(grams)
   }
   await add('ryż biały gotowany', /^Ryż biały, gotowany/, '200')
@@ -322,7 +329,7 @@ test('a recipe becomes a food, and a meal can be taken over from the day before'
   // 2 × 130 + 155 kcal in two portions.
   await expect(page.getByText(/^Jedna porcja: 207,5 kcal|^Jedna porcja: 208 kcal/)).toBeVisible()
   // Said in pieces too, next to the weight.
-  const ingredients = page.getByRole('region', { name: 'Składniki' })
+  const ingredients = page.getByRole('region', { name: 'Składniki', exact: true })
   await ingredients.getByRole('button', { name: 'Dodaj miarę' }).last().click()
   await page.getByLabel('Ile sztuk lub łyżek: Jajko na twardo').fill('2')
 
@@ -409,7 +416,7 @@ test('a ready-made recipe is chosen, cooked step by step with a timer, and put i
   await expect(page.getByRole('link', { name: /pastą z tuńczyka/ })).toHaveCount(0)
   await page.getByRole('link', { name: /^Szakszuka z fetą.*25 min · \d+ kcal i \d+ g białka w porcji/ }).click()
 
-  const ingredients = page.getByRole('region', { name: 'Składniki' })
+  const ingredients = page.getByRole('region', { name: 'Składniki', exact: true })
   await expect(ingredients.getByText('220 g · 4 sztuki')).toBeVisible()
   await ingredients.getByRole('button', { name: 'Więcej porcji' }).click()
   await expect(ingredients.getByText('3 porcje')).toBeVisible()
