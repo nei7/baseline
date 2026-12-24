@@ -492,8 +492,20 @@ export function sourceHints(known: TimeSources, link: CodingLink | null): TimeHi
   }
 }
 
-/** Why WakaTime could not be read, in words. A reason this app does not know yet is still said, as something that went wrong. */
+const isKnown = (problem: string): boolean => (CODING_PROBLEMS as readonly string[]).includes(problem)
+
+/** Why WakaTime could not be read with the token that is kept, in words. A reason this app does not know yet is still said, as something that went wrong. */
 export function problemKey(problem: string | null): string | null {
   if (problem === null) return null
-  return (CODING_PROBLEMS as readonly string[]).includes(problem) ? `coding.problems.${problem}` : 'coding.problems.other'
+  return isKnown(problem) ? `coding.problems.${problem}` : 'coding.problems.other'
+}
+
+/**
+ * Why a token that was just pasted was not kept, in words. The reasons are the same, but they are
+ * said of that token and not of the link: the server keeps trying with a token it has, and with
+ * one it did not take the person has to.
+ */
+export function refusalKey(problem: string | null): string | null {
+  if (problem === null) return null
+  return isKnown(problem) ? `coding.refused.${problem}` : 'coding.refused.other'
 }

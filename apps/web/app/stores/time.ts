@@ -76,13 +76,17 @@ export const useTimeStore = defineStore('time', () => {
   }
 
   /**
-   * Links WakaTime with a token of the person, or replaces the one that is kept. The server tries the
-   * token first and does not keep one WakaTime refuses: the answer then says why, in `problem`.
+   * Links WakaTime with a token of the person, or replaces the one that is kept. The server asks
+   * WakaTime with the token first and keeps it only when that worked. A `problem` in the answer is
+   * about this token and not about the link: the token was not kept, and the link is as it was.
    */
   async function saveToken(token: string): Promise<CodingLink> {
-    link.value = await unwrap(api.PUT('/api/v1/coding/link', { body: { token } }))
-    if (link.value.linked) forget()
-    return link.value
+    const answer = await unwrap(api.PUT('/api/v1/coding/link', { body: { token } }))
+    if (answer.problem === null) {
+      link.value = answer
+      forget()
+    }
+    return answer
   }
 
   /** Has today and yesterday read now. Refused with `rate_limited` when it was asked for a moment ago. */

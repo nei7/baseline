@@ -19,6 +19,19 @@ async function load() {
 }
 onMounted(() => void load())
 
+/**
+ * The first answer after a link is not the last word: the server goes on reading, the hours of the
+ * days first and then older days, a week a minute. So a link is asked about again as often, and
+ * whenever the person comes back to the page.
+ */
+const LOOK_AGAIN_MS = 60_000
+useIntervalFn(() => {
+  if (store.link?.linked && !document.hidden) void store.loadLink()
+}, LOOK_AGAIN_MS)
+useEventListener(document, 'visibilitychange', () => {
+  if (!document.hidden) void load()
+})
+
 const dayText = (date: string) => d(new Date(`${date}T12:00:00Z`), { day: 'numeric', month: 'long', year: yearSaid(date, today.currentDate()), timeZone: 'UTC' })
 
 /** The days there is any coding for: one, or from when to when. null: none. */
@@ -73,7 +86,8 @@ const step = ref<Step>('link')
 const token = ref('')
 const withDays = ref(false)
 const busy = ref(false)
-const problem = ref<string | null>(null)
+/** What went wrong with the last try, and under it what that means for the person. */
+const problem = ref<{ title: string, description?: string } | null>(null)
 
 function show(next: Step) {
   step.value = next
@@ -97,7 +111,7 @@ async function attempt(action: () => Promise<void>) {
   try {
     await action()
   } catch (error) {
-    problem.value = t(problemMessageKey(error))
+    problem.value = { title: t(problemMessageKey(error)) }
   } finally {
     busy.value = false
   }
@@ -106,15 +120,16 @@ async function attempt(action: () => Promise<void>) {
 const link = () =>
   attempt(async () => {
     const answer = await store.saveToken(token.value.trim())
-    const refused = problemKey(answer.problem) ?? (answer.linked ? null : 'coding.problems.other')
-    if (refused) {
-      // A token WakaTime does not take is not kept, and the answer says why. The link is as it was before, and the card says how that is.
-      problem.value = t(refused)
-      void store.loadLink()
+    const why = refusalKey(answer.problem)
+    if (why) {
+      // What the answer says is about the token that was pasted, not about the link: the card behind the dialog stays as it was.
+      // A link that was there, with nothing wrong at the last look, goes on working with the token it has.
+      const works = answer.linked && store.link?.problem === null
+      problem.value = { title: t('coding.link.notKept'), description: [t(why), ...(works ? [t('coding.link.stillWorks')] : [])].join(' ') }
       return
     }
     open.value = false
-    toast.add({ title: t('coding.link.done'), icon: 'i-lucide-check' })
+    toast.add({ title: t('coding.link.done'), description: t('coding.link.more'), icon: 'i-lucide-check' })
   })
 
 const unlink = () =>
@@ -251,7 +266,8 @@ const unlink = () =>
             v-if="problem"
             color="error"
             variant="subtle"
-            :title="problem"
+            :title="problem.title"
+            :description="problem.description"
           />
           <div class="flex justify-end gap-2">
             <UButton

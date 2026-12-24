@@ -20,6 +20,7 @@ import {
   periodFrom,
   problemKey,
   rankedBars,
+  refusalKey,
   rowName,
   secondsText,
   sideRows,
@@ -485,6 +486,11 @@ describe('what is not there yet', () => {
     expect(CODING_PROBLEMS.map(problemKey)).toEqual(['coding.problems.token', 'coding.problems.rights', 'coding.problems.busy', 'coding.problems.unreachable'])
     expect([problemKey('quota'), problemKey(''), problemKey(null)]).toEqual(['coding.problems.other', 'coding.problems.other', null])
   })
+
+  it('has other words for the same reasons when they are about a token that was just pasted', () => {
+    expect(CODING_PROBLEMS.map(refusalKey)).toEqual(['coding.refused.token', 'coding.refused.rights', 'coding.refused.busy', 'coding.refused.unreachable'])
+    expect([refusalKey('quota'), refusalKey(''), refusalKey(null)]).toEqual(['coding.refused.other', 'coding.refused.other', null])
+  })
 })
 
 describe('the words these rules name', () => {
@@ -503,9 +509,9 @@ describe('the words these rules name', () => {
       ...around.map(({ key }) => key),
       ...Object.values(sourceHints({ screen: false, coding: false }, { linked: false, hours: true, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null })).flatMap(key => key ?? []),
       ...Object.values(sourceHints({ screen: true, coding: false }, { linked: true, hours: true, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null })).flatMap(key => key ?? []),
-      ...[...CODING_PROBLEMS, 'other'].map(problem => problemKey(problem)!)
+      ...[...CODING_PROBLEMS, 'other'].flatMap(problem => [problemKey(problem)!, refusalKey(problem)!])
     ]
-    expect(new Set(keys).size).toBe(8 + 2 + 8 + 3 + 5)
+    expect(new Set(keys).size).toBe(8 + 2 + 8 + 3 + 5 + 5)
     for (const key of keys) expect(typeof message(key), key).toBe('string')
   })
 

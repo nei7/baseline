@@ -2308,7 +2308,7 @@
       "title": "Dzień na zegarze",
       "empty": "Tego dnia nie ma nic do pokazania na zegarze.",
       "night": "Noc należy do dnia, w którym się kończy. Wieczorem widać początek następnej.",
-      "noHours": "Ten token WakaTime nie pozwala czytać godzin dnia, więc kodowania nie ma na zegarze."
+      "noHours": "Z tego dnia znamy tylko sumę kodowania, bez godzin, więc nie ma go na zegarze."
     },
     "chart": {
       "unread": "Bez odczytu",
@@ -2407,9 +2407,9 @@
   },
   "coding": {
     "title": "WakaTime",
-    "lead": "WakaTime liczy czas spędzony w edytorze kodu. Czytamy z niego, ile kodujesz każdego dnia i w których godzinach, a także nazwy projektów, języków i edytorów.",
+    "lead": "WakaTime liczy czas spędzony w edytorze kodu. Co godzinę czytamy z niego, ile kodujesz każdego dnia i w których godzinach, a także nazwy projektów, języków, edytorów i rodzajów pracy.",
     "sealed": "Token trzymamy na serwerze zaszyfrowany i nigdy więcej go nie pokazujemy.",
-    "how": "Token to klucz API Twojego konta. Znajdziesz go na wakatime.com, w ustawieniach konta.",
+    "how": "Token znajdziesz w WakaTime na stronie wakatime.com/oauth. Musi mieć prawo read_summaries, a do godzin dnia także read_heartbeats.",
     "failed": "Nie udało się sprawdzić połączenia z WakaTime.",
     "state": {
       "on": "Połączono.",
@@ -2420,7 +2420,7 @@
       "oneDay": "Jeden dzień z kodowaniem: {day}.",
       "noDays": "Nie ma jeszcze żadnego dnia z kodowaniem."
     },
-    "noHours": "Ten token pozwala czytać tylko sumę każdego dnia. Nie wiemy więc, w których godzinach było kodowanie: nie ma go na zegarze dnia i nie liczymy skupienia.",
+    "noHours": "Ten token nie ma prawa read_heartbeats, więc czytamy tylko sumę każdego dnia. Nie wiemy, w których godzinach było kodowanie: nie ma go na zegarze dnia i nie liczymy skupienia.",
     "link": {
       "open": "Połącz",
       "title": "Połącz z WakaTime",
@@ -2428,7 +2428,10 @@
       "changeTitle": "Zmień token WakaTime",
       "token": "Token WakaTime",
       "submit": "Połącz",
-      "done": "Połączono z WakaTime"
+      "done": "Połączono z WakaTime",
+      "more": "Najnowsze dni już są. Starsze, o ile WakaTime je udostępnia, doczytamy w ciągu godziny.",
+      "notKept": "Nie zapisaliśmy tego tokenu.",
+      "stillWorks": "Wcześniejsze połączenie działa dalej."
     },
     "refresh": {
       "label": "Odśwież",
@@ -2452,10 +2455,17 @@
       "done": "Usunięto dni kodowania"
     },
     "problems": {
-      "token": "WakaTime nie przyjęło tego tokenu. Wklej go jeszcze raz albo utwórz nowy.",
-      "rights": "Ten token nie ma prawa czytać czasu kodowania. Utwórz taki, który je ma.",
-      "busy": "WakaTime poprosiło, żeby poczekać. Spróbujemy ponownie później.",
-      "unreachable": "WakaTime nie odpowiedziało. Spróbujemy ponownie później.",
+      "token": "Zapisany token przestał działać, więc nie czytamy nowych dni. Wklej go jeszcze raz albo utwórz nowy.",
+      "rights": "Zapisany token nie ma prawa read_summaries, więc nie czytamy nowych dni. Wklej token, który je ma.",
+      "busy": "WakaTime poprosiło, żeby poczekać. Spróbujemy ponownie sami, najpóźniej za godzinę.",
+      "unreachable": "WakaTime nie odpowiedziało. Spróbujemy ponownie sami, najpóźniej za godzinę.",
+      "other": "Ostatni odczyt się nie udał. Spróbuj ponownie później."
+    },
+    "refused": {
+      "token": "WakaTime go nie przyjmuje. Sprawdź, czy jest wklejony w całości.",
+      "rights": "Nie ma prawa read_summaries, więc nie odczytamy nim, ile kodujesz.",
+      "busy": "WakaTime poprosiło, żeby poczekać. Spróbuj ponownie za kilka minut.",
+      "unreachable": "WakaTime nie odpowiedziało. Spróbuj ponownie za chwilę.",
       "other": "Coś poszło nie tak. Spróbuj ponownie później."
     }
   },
