@@ -11,7 +11,7 @@ Gotowe:
 - **Fundament (etap 0):** logowanie na zaproszenie, profil i onboarding, księga aktywności z poziomami, powłoka aplikacji na telefon i komputer, instalacja jako PWA.
 - **Dziś, nawyki, check-in (etap 1):** nawyki z harmonogramem, intencją i wersją minimum, biblioteka nawyków ze źródłami i oceną siły dowodów, spójność i wybaczająca seria, check-in nastroju, tryb gorszego dnia, praca bez połączenia z kolejką zmian na urządzeniu, kopie zapasowe bazy.
 
-- **Trening (etap 2):** katalog 1058 ćwiczeń (602 z polską nazwą i opisem wykonania krok po kroku, 126 z nich z rysunkami początku i końca ruchu), z pokazanymi na sylwetce mięśniami, które pracują i które pomagają, i własne ćwiczenia ze zdjęciem, opisem krok po kroku i linkiem do filmu na YouTube, własne plany, podgląd ćwiczenia w trakcie treningu, logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
+- **Trening (etap 2):** katalog 1058 ćwiczeń (602 z polską nazwą i opisem wykonania krok po kroku, 126 z nich z rysunkami początku i końca ruchu), z pokazanymi na sylwetce mięśniami, które pracują i które pomagają, i własne ćwiczenia ze zdjęciem, opisem krok po kroku i linkiem do filmu na YouTube, własne plany, podgląd ćwiczenia w trakcie treningu, szukanie po rodzaju (siłowe, rozciąganie i mobilność, rolowanie, cardio, skoki i dynamika), logowanie serii z podpowiedzią ciężaru i licznikiem przerwy, działające bez zasięgu, minutnik ćwiczeń na czas, który sam zapisuje serię i włącza przerwę, rekordy, historia, wykres szacowanego 1RM, twarde serie na partię w tygodniu, waga z trendem i obwody.
 
 - **Dziennik i samopoczucie (etap 3):** dziennik z siedmioma rodzajami wpisów (także bez połączenia), wykres nastroju z check-inów. Nawyki mogą zaliczać się same, według reguły.
 
@@ -63,7 +63,7 @@ Gotowe:
 
 - **Koszt zakupów (tylko w przeglądarce):** lista zakupów liczy, ile kosztuje w każdej sieci, do której osoba chodzi, i podpowiada najtańszy podział między nie. Listę można ułożyć według działów albo sklepów, a sieci wyłączyć z porównania. Cena pozycji to najtańsza ważna promocja tej sieci, a bez niej najnowsza cena z cennika: wpisana przez osobę („Ile kosztowało?” przy pozycji w koszyku albo „Wpisz cenę” przy produkcie), cena ze strony Lidla albo Dino, cena Biedronki z Glovo, cena sprzed promocji z gazetki albo cena z kopii Open Prices. Przy każdej widać, skąd jest i z którego dnia, a sumy mówią „ok.” i ile pozycji ma cenę. Opakowanie liczy się w całości, towar na wagę (rozpoznany po „luz” albo „na wagę”) proporcjonalnie. Przepis pokazuje koszt składników i porcji, a formularz przepisu promocje przy składnikach. Filtr „Z promocji” działa też dla własnych przepisów.
 
-- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push, i mają przyciski: nawyk, nastrój dnia albo minutnik da się załatwić bez otwierania aplikacji. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
+- **Aplikacja na Androida:** te same moduły co w przeglądarce, z tymi samymi tekstami, regułami i kolorami, działająca bez zasięgu jak PWA. Przypomnienia i minutniki planuje sam telefon, bez usługi push, i mają przyciski: nawyk, nastrój dnia albo minutnik da się załatwić bez otwierania aplikacji. Trening ma jedno własne powiadomienie: odlicza przerwę, mówi, jaka seria jest następna, i pozwala ją zaliczyć. Ciche powiadomienie „Teraz” przez cały dzień mówi, co jest teraz, co potem i co zostało do odhaczenia. Szczegóły niżej, w „Aplikacja na Androida”.
 
 - **Kody kreskowe (aplikacja na Androida):** skaner przy dodawaniu posiłku i składnika przepisu. Kod czyta sam telefon, bez usług Google. Produkt zapisany wcześniej pojawia się od razu, nowy serwer sprawdza w Open Food Facts, a wartości zapisuje się po porównaniu z etykietą. Wyszukiwanie wymaga `OPENFOODFACTS_CONTACT` w `.env` (adres kontaktowy, o który prosi Open Food Facts); bez niego skaner rozpoznaje tylko produkty zapisane wcześniej.
 
@@ -235,7 +235,24 @@ Przypomnienie wysuwa się u góry ekranu razem z przyciskami, a każdy działa b
 
 Powiadomienie może mieć kilka godzin, więc jego przycisk zapisuje nawyk tylko, dopóki ten czeka: nie nadpisze ilości wpisanej później w aplikacji ani dnia już zaliczonego czy pominiętego.
 
-Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza. Gdy aplikacja schodzi z ekranu, minutnik pokazuje ciche odliczanie z przyciskami: przerwa „+30 s” i „Pomiń”, minutnik kuchenny „+1 min” i „Wyłącz”, także gdy już dzwoni.
+Minutnik przerwy i minutniki kuchenne dzwonią o czasie, także przy zgaszonym ekranie. Korzystają z dokładnych alarmów, które Google Play dopuszcza tylko w niektórych aplikacjach. Przy instalacji z pliku to nie przeszkadza. Gdy aplikacja schodzi z ekranu, minutnik kuchenny pokazuje ciche odliczanie z przyciskami „+1 min” i „Wyłącz”, także gdy już dzwoni.
+
+### Trening w powiadomieniu
+
+Trwający trening ma jedno powiadomienie. Pojawia się, gdy aplikacja schodzi z ekranu, a znika po powrocie, po zakończeniu treningu i 3 godziny po ostatniej zmianie.
+
+| Kiedy | Co mówi | Przyciski |
+|---|---|---|
+| przerwa | odliczanie, następne ćwiczenie, seria i cel | „+30 s”, „Pomiń” |
+| po przerwie (dzwoni raz) | ćwiczenie, seria i cel | „Zrobione” |
+| seria na czas | to samo, a po starcie 5 sekund na przygotowanie i odliczanie | „Start”, potem „Stop” |
+| nic nie zostało | „Wszystkie serie zrobione” | brak, dotknięcie otwiera trening |
+
+„Zrobione” zapisuje serię z liczbami, które widać. Gdy brakuje ciężaru albo powtórzeń, przycisku nie ma. Seria na czas zapisuje się sama z chwilą, w której się skończyła, także przy zamkniętej aplikacji.
+
+Trening ma w ustawieniach telefonu własną pozycję „Trening”, z własnym dźwiękiem i wyłącznikiem, i nie skleja się z przypomnieniami o nawykach, które leżą razem pod jednym nagłówkiem. Aplikacja prosi też Androida o trzymanie go na górze listy, z odliczaniem na pasku stanu. Potrafi to dopiero Android 16 po aktualizacji QPR1 i decyduje o tym telefon. Na zablokowanym ekranie, który ukrywa poufne treści, widać tylko „Trening” i odliczanie.
+
+Przy otwartej aplikacji minutnik serii daje krótki sygnał w ostatnich 3 sekundach i dłuższy na końcu, z głośnością multimediów. Seria bez celu, na przykład bieg, liczy czas w górę aż do „Stop”.
 
 Powiadomienia pokazuje sam Android o zaplanowanej chwili, kodem aplikacji, bez wtyczki. Po aktualizacji z wersji 0.3.0 aplikacja kasuje przypomnienia zaplanowane przez dawną wtyczkę i planuje je od nowa. Przypomnienia mają drugi kanał powiadomień, bo pierwszy (do wersji 0.4.0) nie mógł wysuwać się na ekran, a Android nie pozwala tego zmienić w istniejącym. Pierwszy znika po aktualizacji, przy najbliższym przypomnieniu, razem z dźwiękiem, który ktoś dla niego wybrał, a przypomnienia wyłączone w ustawieniach telefonu zostają wyłączone. Dźwięk i wysuwanie ustawia się w telefonie, w powiadomieniach aplikacji. Na emulatorze (Android 16) sprawdziliśmy odhaczenie nawyku, odłożenie planu, nastrój ze skali i wyłączenie minutnika, a na zrzutach ekranu to, że przypomnienie wysuwa się z przyciskami i ze skalą, że słowo po dotknięciu się nie wysuwa i że aktualizacja z 0.4.0 usuwa dawny kanał. Na prawdziwym telefonie jeszcze nie: dźwięku i wibracji, wysuwania się na telefonie innej marki, wersji na zablokowany ekran, aktualizacji z 0.3.0 ani dotknięcia przy zamkniętej aplikacji.
 
