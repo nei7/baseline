@@ -35,8 +35,10 @@ const props = withDefaults(
     places?: number
     /** The screen has all the values next to the chart. */
     noTable?: boolean
+    /** The values that are usual, drawn as a band behind the lines, in the colour of the line it belongs to. */
+    band?: { low: number, high: number, label: string, color: string } | null
   }>(),
-  { height: 220, digits: 1, places: 0, weekly: false, noTable: false }
+  { height: 220, digits: 1, places: 0, weekly: false, noTable: false, band: null }
 )
 
 const { t, d } = useI18n()
@@ -53,7 +55,7 @@ const lastDate = computed(() => points.value.reduce((latest, { date, until = dat
 const spanDays = computed(() => diffDays(firstDate.value, lastDate.value))
 
 const axis = computed(() => {
-  const values = points.value.map(point => point.value)
+  const values = [...points.value.map(point => point.value), ...(props.band ? [props.band.low, props.band.high] : [])]
   return niceAxis(Math.min(...values), Math.max(...values))
 })
 const x = computed(() => linearScale([0, spanDays.value], [PAD.left, width.value - PAD.right]))
@@ -135,6 +137,15 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
         @pointerdown="onPointer"
         @pointerleave="pointed = null"
       >
+        <rect
+          v-if="band"
+          :x="PAD.left"
+          :y="y(band.high)"
+          :width="width - PAD.left - PAD.right"
+          :height="Math.max(2, y(band.low) - y(band.high))"
+          :fill="band.color"
+          fill-opacity="0.16"
+        />
         <g
           v-for="tick in axis.ticks"
           :key="tick"
@@ -248,11 +259,12 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
 
     <div class="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <ul
-        v-if="series.length > 1"
+        v-if="series.length > 1 || band"
         class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"
       >
+        <!-- One line needs no name: the chart is called by what it shows. -->
         <li
-          v-for="item in series"
+          v-for="item in series.length > 1 ? series : []"
           :key="item.key"
           class="flex items-center gap-1.5"
         >
@@ -263,6 +275,16 @@ const tableRows = computed(() => [...dates.value].reverse().map(date => ({ date,
           />
           <!-- A tracker is called what the person called it, and that may be long. -->
           <span class="min-w-0 wrap-anywhere">{{ item.label }}</span>
+        </li>
+        <li
+          v-if="band"
+          class="flex items-center gap-1.5"
+        >
+          <span
+            class="h-2.5 w-4 shrink-0 rounded-sm opacity-30"
+            :style="{ background: band.color }"
+          />
+          {{ band.label }}
         </li>
       </ul>
       <UButton
