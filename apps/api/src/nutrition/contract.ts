@@ -12,6 +12,8 @@ import {
   LocalDateSchema,
   ExpenditureSchema,
   NutrientReportSchema,
+  NutrientsInsideSchema,
+  ProductNutrientsSchema,
   ReadyRecipeListSchema,
   RecipeIdeaListSchema,
   RecipeIdeasInputSchema,
@@ -71,6 +73,16 @@ export const getFoodRoute = createRoute({
   summary: 'One food with everything known about 100 g of it',
   request: { params: idParams },
   responses: { 200: json(FoodSchema, 'The food'), 404: problem('No food with this id'), ...sessionProblems }
+})
+
+export const foodNutrientsRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/foods/{id}/nutrients',
+  operationId: 'getFoodNutrients',
+  summary: 'The vitamins and minerals in 100 g of a food, next to what is enough for this person for a day',
+  request: { params: idParams, query: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(ProductNutrientsSchema, 'Measured, or an estimate; null where too little is known'), 404: problem('No food with this id'), ...sessionProblems }
 })
 
 export const putFoodRoute = createRoute({
@@ -193,6 +205,16 @@ export const getRecipeRoute = createRoute({
   summary: "One recipe, the person's own or a ready-made one",
   request: { params: idParams },
   responses: { 200: json(RecipeSchema, 'The recipe with its steps'), 404: problem('No recipe with this id'), ...sessionProblems }
+})
+
+export const recipeNutrientsRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/recipes/{id}/nutrients',
+  operationId: 'getRecipeNutrients',
+  summary: 'The vitamins and minerals in a portion of a dish, worked out from its ingredients, next to what is enough for this person for a day',
+  request: { params: idParams, query: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(NutrientsInsideSchema, 'An estimate: the ingredients as they go in, before cooking'), 404: problem('No recipe with this id'), ...sessionProblems }
 })
 
 export const putRecipeRoute = createRoute({

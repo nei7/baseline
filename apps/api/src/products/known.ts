@@ -62,6 +62,10 @@ export interface ToKnow extends Pick<ShopProduct, 'name' | 'brand' | 'amount' | 
 /** "Coca-Cola lub Coca-Cola Zero", "Zestaw słodyczy", "Wszystkie wędliny": of several things that have little in common a name alone says nothing. */
 const SEVERAL = /^zestaw |(wszystkie|selekcja) (\S+ )?wedlin|(,(?!\d)| lub | i ).*\b(zero|light|bez cukru)\b|\b(zero|light|bez cukru)\b.*(,(?!\d)| lub | i )/
 
+/** Whether nothing is to be told of what is in a thing: food for small children, whose needs are others, and a name of several things of which nobody has said more. */
+export const isUntold = ({ name, brand }: Pick<ToKnow, 'name' | 'brand'>, { forChildren, per100, ingredients }: Pick<KnownProduct, 'forChildren' | 'per100' | 'ingredients'>): boolean =>
+  forChildren || isNotRated({ name, brand }) || (per100 === null && ingredients === null && SEVERAL.test(normaliseText(name)))
+
 /** What somebody says of the product, and where. */
 interface Said {
   from: IngredientsFrom
@@ -120,7 +124,7 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
     per100From: per100 && from,
     ingredients,
     ingredientsFrom,
-    score: notRated || (per100 === null && isSeveral) ? null : scoreOf({ name, what, brand, ingredients, per100, category, amount, unit, estimated: from === 'alike' }),
+    score: isUntold(product, { forChildren, per100, ingredients }) ? null : scoreOf({ name, what, brand, ingredients, per100, category, amount, unit, estimated: from === 'alike' }),
     per100Page: values?.page ?? null,
     ingredientsPage: list?.page ?? null,
     row,

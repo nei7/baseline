@@ -13,7 +13,7 @@ import { ofFactories } from './food-processing'
 import { type CountedScore, MIN_KCAL } from './food-score'
 import { isBySpoon, isNotRated, plainFood } from './plain-food'
 import { listedProducts } from './product-catalog'
-import { examine } from './product-rating'
+import { type Examined, examine } from './product-rating'
 
 /** Fewer points than this are not worth a word. */
 const WORTH_NAMING = 2
@@ -54,20 +54,36 @@ export interface ToRate extends Wanted {
   unit?: OfferUnit | null
 }
 
-/** null for what is not rated: water, coffee, tea, spices, food for babies. And where too little is known. */
-export function scoreOf({ estimated, ...product }: ToRate): FoodScore | null {
+/** What tells what is in a product: its own list, a table where its name says what it is, or nothing but products like it. */
+export type Grounds = { from: 'ingredients' | 'table', examined: Examined } | { from: 'alike' }
+
+/** null for what nobody eats by the 100 g, and for what is not for everybody: water, coffee, tea, spices, food for babies. */
+export function groundsOf(product: Omit<ToRate, 'estimated'>): Grounds | null {
   if (isNotRated(product) || isBySpoon(product)) return null
   if (product.ingredients !== null) {
     const examined = examine(product)
-    if (examined) return examined.score && shown(examined.score, examined.processing === 4 ? ofFactories(product.ingredients) : [], estimated || product.per100 === null ? 'estimated' : 'counted')
+    if (examined) return { from: 'ingredients', examined }
   } else {
     const plain = plainFood(product)
     if (plain) {
-      const score = examine({ ...product, name: plain.words })?.score
-      return score ? shown(score, [], 'counted') : null
+      const examined = examine({ ...product, name: plain.words })
+      return examined && { from: 'table', examined }
     }
   }
   if ((product.per100 && product.per100.kcal < MIN_KCAL) || (product.category === 'spices' && product.ingredients === null)) return null
-  const value = scoreLike(product, estimated, scoreOfListed)
-  return value === null ? null : { value, raises: [], lowers: [], industrial: [], basis: 'alike' }
+  return { from: 'alike' }
+}
+
+/** null for what is not rated, and where too little is known. */
+export function scoreOf({ estimated, ...product }: ToRate): FoodScore | null {
+  const grounds = groundsOf(product)
+  if (!grounds) return null
+  if (grounds.from === 'alike') {
+    const value = scoreLike(product, estimated, scoreOfListed)
+    return value === null ? null : { value, raises: [], lowers: [], industrial: [], basis: 'alike' }
+  }
+  const { from, examined: { score, processing } } = grounds
+  if (!score) return null
+  if (from === 'table') return shown(score, [], 'counted')
+  return shown(score, processing === 4 ? ofFactories(product.ingredients!) : [], estimated || product.per100 === null ? 'estimated' : 'counted')
 }

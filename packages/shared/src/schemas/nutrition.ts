@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { barcodeOf } from '../domain/barcode'
 import { REFERENCE_KEYS } from '../domain/nutrients'
-import { ACTIVITY_LEVELS, FOOD_CATEGORIES, GOALS, MEAL_SLOTS } from '../domain/nutrition'
+import { ACTIVITY_LEVELS, FOOD_CATEGORIES, GOALS, MEAL_SLOTS, OPTIONAL_MACROS } from '../domain/nutrition'
 import { MAX_STEPS, MAX_STEP_LENGTH, MEASURE_UNITS } from '../domain/recipes'
 import { IdSchema, InstantSchema, LocalDateSchema, orNull } from './common'
 import { DishScoreSchema } from './food-score'
@@ -254,6 +254,31 @@ export const NutrientReportSchema = z
   .meta({ id: 'NutrientReport' })
 export type NutrientReport = z.infer<typeof NutrientReportSchema>
 
+/** What they were counted from: the list of ingredients, what tables say of a thing its name says it is, or the lists of products like it. */
+export const NUTRIENTS_FROM = ['ingredients', 'table', 'alike'] as const
+export type NutrientsFrom = (typeof NUTRIENTS_FROM)[number]
+
+/** The vitamins and minerals in some of a product or a dish: an estimate, for no label says how much of them there is. */
+export const NutrientsInsideSchema = z
+  .object({
+    from: z.enum(NUTRIENTS_FROM),
+    /** In how much of it: 100 for a product, a portion for a dish. */
+    grams: z.number().positive(),
+    /** Those of which enough is known, in the units of NUTRIENT_UNITS, next to what is enough for a day for this person. */
+    nutrients: z.array(z.object({ key: z.enum(REFERENCE_KEYS), amount: z.number().min(0), reference: z.number().positive() })),
+    /** The maker put them in, by the list, and only the pack says how much. */
+    added: z.array(z.enum(REFERENCE_KEYS)),
+    /** Of these too little is known to say anything. */
+    unknown: z.array(z.enum(REFERENCE_KEYS)),
+    /** Ingredients of a dish it was counted without, by their names in the recipe. */
+    leftOut: z.array(z.string())
+  })
+  .meta({ id: 'NutrientsInside' })
+export type NutrientsInside = z.infer<typeof NutrientsInsideSchema>
+
+/** null for what nobody eats by the 100 g, and where too little is known. */
+export const ProductNutrientsSchema = z.object({ nutrients: orNull(NutrientsInsideSchema) }).meta({ id: 'ProductNutrients' })
+
 // ---- recipes ----------------------------------------------------------------------------------
 
 /** The same amount the way people say it: two cloves, a spoon. */
@@ -309,6 +334,8 @@ export const RecipeSchema = z
     pictureId: IdSchema.nullable(),
     /** The dish as a food of its own, found in the search like any other; its serving is one portion. */
     food: FoodSchema,
+    /** Some ingredients do not say how much of these they have, so the dish has at least as much as `food` says. A server from before this leaves it out. */
+    atLeast: z.array(z.enum(OPTIONAL_MACROS)).optional(),
     /** How good the dish is for health, from its ingredients as they are now; null where too little is known of them. */
     score: orNull(DishScoreSchema)
   })

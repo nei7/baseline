@@ -1,12 +1,15 @@
 /** Offers a person noted down. Which of them fit the shopping list is worked out by the app, also in a shop without a signal. */
-import { type EndedOffers, type LocalDate, type Offer, type OfferInput, type OfferProduct, type OffersInput, addDays, kindOf, normaliseText } from '@baseline/shared'
+import { type EndedOffers, type LocalDate, type NutrientsInside, type Offer, type OfferInput, type OfferProduct, type OffersInput, addDays, kindOf, normaliseText } from '@baseline/shared'
 import { type SQL, and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { foods, offerPictures, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
+import { readRecipes } from '../nutrition/alike'
+import { toldTo } from '../nutrition/inside'
+import { personAiming } from '../nutrition/nutrients'
 import { canHave } from '../nutrition/plain-food'
 import { ingredientsOf, productOf } from '../nutrition/product-catalog'
-import { type FoodRow, factsOfFood, factsOfRow, knownByName, workOutByName } from './products'
+import { type FoodRow, factsOfFood, factsOfRow, heldByOffer, knownByName, workOutByName } from './products'
 import { isOfSeveral } from '../products/maker-match'
 
 type Row = typeof offers.$inferSelect
@@ -106,6 +109,14 @@ export async function offerById(userId: string, id: string): Promise<Offer> {
   const [offer] = await select(and(own(userId), eq(offers.id, id)))
   if (!offer) throw new ApiError(404, 'not_found', 'No offer with this id.')
   return offer
+}
+
+/** The vitamins and minerals in 100 g of what an offer is about, next to what is enough for this person for a day. */
+export async function nutrientsOfOffer(userId: string, id: string, date: LocalDate): Promise<NutrientsInside | null> {
+  const offer = await offerById(userId, id)
+  await readRecipes()
+  const held = await heldByOffer(userId, offer)
+  return held && toldTo(await personAiming(userId, date), held, 100)
 }
 
 /** What an offer looks like in its leaflet, as a WebP. */

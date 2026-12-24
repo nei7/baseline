@@ -124,7 +124,9 @@ const round = (value: number, digits: number): number => {
   return Math.round(value * factor * (1 + Number.EPSILON)) / factor
 }
 
-const OPTIONAL = ['fiberG', 'sugarsG', 'satFatG', 'saltG'] as const
+/** What a label or a table may leave out. */
+export const OPTIONAL_MACROS = ['fiberG', 'sugarsG', 'satFatG', 'saltG'] as const
+export type OptionalMacro = (typeof OPTIONAL_MACROS)[number]
 
 /** What `grams` of a food contain, from its values per 100 g. */
 export function portionOf(per100: Macros, grams: number): Macros {
@@ -163,7 +165,7 @@ export function sumMacros(items: readonly Macros[]): Macros {
     total.proteinG += item.proteinG
     total.fatG += item.fatG
     total.carbsG += item.carbsG
-    for (const key of OPTIONAL) total[key] = (total[key] ?? 0) + (item[key] ?? 0)
+    for (const key of OPTIONAL_MACROS) total[key] = (total[key] ?? 0) + (item[key] ?? 0)
   }
   return {
     kcal: round(total.kcal, 1),

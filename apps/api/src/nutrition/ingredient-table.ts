@@ -43,6 +43,7 @@ export interface Made {
   fibre?: number
   water?: number
   sodium?: number
+  calcium?: number
 }
 
 export interface Kind {
@@ -63,11 +64,13 @@ export interface Kind {
   whole?: true
   /** Pressed out of what its list names, cheese out of milk and tofu out of soya: most of the water is gone, and some of all the rest. */
   pressed?: true
+  /** Out of milk, where the number does not say so. */
+  dairy?: true
   /** Grain that is boiled in water and eaten as it is: rice, groats, pasta. What that changes in the score is in product-rating.ts. */
   boiled?: true
 }
 
-type Extra = Pick<Kind, 'most' | 'industrial' | 'culinary' | 'fresh' | 'whole' | 'pressed' | 'boiled' | 'made'>
+type Extra = Pick<Kind, 'most' | 'industrial' | 'culinary' | 'fresh' | 'whole' | 'pressed' | 'dairy' | 'boiled' | 'made'>
 type Row = [names: RegExp, kind: Kind]
 
 const of = (ndb: number | null, groups: FoodGroups = {}, extra: Extra = {}): Kind => ({ ndb, groups, ...extra })
@@ -178,13 +181,13 @@ export const INGREDIENTS: Row[] = [
   [/(napoj|baza|mleko).*\bryzow/, of(14639)],
   [/(koncentrat|izolat|hydroliz\S*).*serwat|serwatk.*(koncentrat|izolat)|bialk\S* serwat|\bwp[ci]\b/, of(14066, {}, { industrial: true })],
   [/mineral\S* (z )?mle/, nothing(2)],
-  [/bial(k\S*|ek) (z )?mle|kazein|koncentrat bial(k|ek)/, made({ kcal: 360, protein: 81, fat: 1.5, satFat: 1, carbs: 5, sugars: 5, water: 5, sodium: 150 }, {}, { industrial: true })],
+  // A gram of the protein comes with 24 mg of calcium (Wang and Moraru 2021, doi:10.3168/jds.2020-19483, read on 2026-12-24): what is filtered out of milk keeps most of it. Of the rest nothing is known.
+  [/bial(k\S*|ek) (z )?mle|kazein|koncentrat bial(k|ek)/, made({ kcal: 360, protein: 81, fat: 1.5, satFat: 1, carbs: 5, sugars: 5, water: 5, sodium: 150, calcium: 1944 }, {}, { industrial: true, dairy: true })],
   [/serwat.*(proszk|suszon|odmineral|odbial|zmniejsz|obniz)|permeat|(proszk|suszon|preparat).*serwat/, of(1115, {}, { industrial: true })],
   [/serwat/, of(1114, {}, { fresh: true })],
   [/maslank.*(proszk|suszon)|(proszk|suszon).*maslank/, of(1094)],
   [/maslank/, of(1088)],
   [/jogurt.*(odtl|0 ?%|proszk|chud)|(odtl|chud|proszk).*jogurt/, of(1118, { yoghurt: 0.41 }, { fresh: true })],
-  [/jogurt.*(greck)|greck.*jogurt/, of(1293, { yoghurt: 0.41 })],
   [/skyr/, of(1256, { yoghurt: 0.41 })],
   [/jogurt/, of(1116, { yoghurt: 0.41 }, { fresh: true })],
   [/kefir|zsiadle/, of(1289, { yoghurt: 0.41 })],

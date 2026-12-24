@@ -1225,6 +1225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/{id}/nutrients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The vitamins and minerals in 100 g of a food, next to what is enough for this person for a day */
+        get: operations["getFoodNutrients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nutrition/days/{date}": {
         parameters: {
             query?: never;
@@ -1338,6 +1355,23 @@ export interface paths {
         get: operations["getRecipe"];
         /** Save a recipe; the dish becomes a food with the same id. Remove it as a food */
         put: operations["putRecipe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipes/{id}/nutrients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The vitamins and minerals in a portion of a dish, worked out from its ingredients, next to what is enough for this person for a day */
+        get: operations["getRecipeNutrients"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1606,6 +1640,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shop-products/{id}/nutrients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The vitamins and minerals in 100 g of a product, worked out from its ingredients, next to what is enough for this person for a day */
+        get: operations["getShopProductNutrients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shop-products/{id}/picture": {
         parameters: {
             query?: never;
@@ -1684,6 +1735,23 @@ export interface paths {
         };
         /** What an offer looks like: the place on the page of the leaflet where it stood */
         get: operations["getOfferPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers/{id}/nutrients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The vitamins and minerals in 100 g of what an offer is about, by its product or else by its name, next to what is enough for this person for a day */
+        get: operations["getOfferNutrients"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3577,6 +3645,23 @@ export interface components {
             saltG: number | null;
             servingG: number | null;
         };
+        ProductNutrients: {
+            nutrients: components["schemas"]["NutrientsInside"] | null;
+        };
+        NutrientsInside: {
+            /** @enum {string} */
+            from: "ingredients" | "table" | "alike";
+            grams: number;
+            nutrients: {
+                /** @enum {string} */
+                key: "vit_a" | "vit_c" | "vit_d" | "vit_e" | "vit_k" | "b1" | "b2" | "b5" | "b6" | "folate" | "b12" | "ca" | "fe" | "mg" | "p" | "k" | "zn" | "cu" | "mn" | "se";
+                amount: number;
+                reference: number;
+            }[];
+            added: ("vit_a" | "vit_c" | "vit_d" | "vit_e" | "vit_k" | "b1" | "b2" | "b5" | "b6" | "folate" | "b12" | "ca" | "fe" | "mg" | "p" | "k" | "zn" | "cu" | "mn" | "se")[];
+            unknown: ("vit_a" | "vit_c" | "vit_d" | "vit_e" | "vit_k" | "b1" | "b2" | "b5" | "b6" | "folate" | "b12" | "ca" | "fe" | "mg" | "p" | "k" | "zn" | "cu" | "mn" | "se")[];
+            leftOut: string[];
+        };
         FoodInput: {
             name: string;
             brand: string | null;
@@ -3687,6 +3772,7 @@ export interface components {
             servings: number;
             pictureId: string | null;
             food: components["schemas"]["Food"];
+            atLeast?: ("fiberG" | "sugarsG" | "satFatG" | "saltG")[];
             score: components["schemas"]["DishScore"] | null;
         };
         RecipeIngredient: {
@@ -9459,6 +9545,66 @@ export interface operations {
             };
         };
     };
+    getFoodNutrients: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measured, or an estimate; null where too little is known */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductNutrients"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No food with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getNutritionDay: {
         parameters: {
             query?: never;
@@ -9874,6 +10020,66 @@ export interface operations {
             };
             /** @description The id belongs to a product */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getRecipeNutrients: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An estimate: the ingredients as they go in, before cooking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NutrientsInside"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No recipe with this id */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11051,6 +11257,66 @@ export interface operations {
             };
         };
     };
+    getShopProductNutrients: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An estimate, or null where too little is known and for what nobody eats by the 100 g */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductNutrients"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such product */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getShopProductPicture: {
         parameters: {
             query?: never;
@@ -11375,6 +11641,66 @@ export interface operations {
                 };
             };
             /** @description There is no such offer, or it has no picture */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getOfferNutrients: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An estimate, or null where too little is known, for what nobody eats by the 100 g and for what is no food */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductNutrients"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No offer with this id */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -1,8 +1,10 @@
 /** The products of the shops, as the app shows them. The same for everybody: nothing here is about a person. */
-import { type LocalDate, type PictureFrom, type Price, type ShopProduct as ShownProduct, type ShopProductList, type SimilarProductList, listName, namedTheSame, normaliseText, withoutDoubles } from '@baseline/shared'
+import { type LocalDate, type NutrientsInside, type PictureFrom, type Price, type ShopProduct as ShownProduct, type ShopProductList, type SimilarProductList, listName, namedTheSame, normaliseText, withoutDoubles } from '@baseline/shared'
 import { db } from '../db/client'
 import { ApiError } from '../http/errors'
 import { inParts, readRecipes } from '../nutrition/alike'
+import { heldByKnown, toldTo } from '../nutrition/inside'
+import { personAiming } from '../nutrition/nutrients'
 import { picturedAt, productsAsOf, productsNamed } from '../nutrition/product-catalog'
 import { isShopFood, seedShopFoods, shopFoodId } from '../nutrition/shop-foods'
 import { factsOfRow, isLiquid } from '../offers/products'
@@ -116,6 +118,15 @@ const MOST_OTHERS = 24
 export function otherProducts(query: string): SimilarProductList {
   const there = new Set(shopProducts().products.flatMap(({ barcode }) => (barcode === null ? [] : [barcode.padStart(13, '0')])))
   return { items: productsNamed(query, MOST_OTHERS, (barcode) => !there.has(barcode.padStart(13, '0'))).map((row) => factsOfRow(row, null, null)), asOf: productsAsOf() }
+}
+
+/** The vitamins and minerals in 100 g of a product, next to what is enough for this person for a day. */
+export async function nutrientsOfShopProduct(userId: string, key: string, date: LocalDate): Promise<NutrientsInside | null> {
+  const product = shopProducts().byKey.get(key)
+  if (!product) throw new ApiError(404, 'not_found', 'There is no such product.')
+  await readRecipes()
+  const held = heldByKnown(product, knownOf(key, product))
+  return held && toldTo(await personAiming(userId, date), held, 100)
 }
 
 export async function pictureOfShopProduct(key: string): Promise<Buffer> {

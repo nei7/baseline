@@ -1,34 +1,40 @@
 /** Recipes: a dish worked out from its ingredients and kept as a food, and how it is made. */
-import { type DishScore, type DishToScore, type LocalDate, EXPENDITURE_DAYS, type Expenditure, type FoodCategory, type ReadyRecipe, type Recipe, type RecipeInput, addDays, measuredExpenditure, pacePerWeek, portionOf } from '@baseline/shared'
+import { type DishScore, type DishToScore, type LocalDate, EXPENDITURE_DAYS, type Expenditure, type FoodCategory, type NutrientsInside, type ReadyRecipe, type Recipe, type RecipeInput, addDays, measuredExpenditure, pacePerWeek, portionOf } from '@baseline/shared'
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { listMeasurements } from '../body/service'
 import { type Tx, db } from '../db/client'
 import { foods, recipes } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { forgetPictures, knownPictures } from '../pictures/service'
-import { dishFields } from './dish'
+import { readRecipes } from './alike'
+import { dishFields, saidInPart, weightOf } from './dish'
+import { partsOfDishes } from './dish-parts'
 import { dishScores } from './dish-score'
+import { heldByFood, heldInDish, toldTo } from './inside'
+import { personAiming } from './nutrients'
 import { listDiaryDays, toFood } from './service'
 
 type RecipeRow = typeof recipes.$inferSelect
 type FoodRow = typeof foods.$inferSelect
 
-/** Recipes as they are sent. The shelf of an ingredient and the score of the dish come from the foods as they are now; an ingredient that is gone has no shelf. */
+/** Recipes as they are sent. The shelf of an ingredient, what it does not say and the score of the dish come from the foods as they are now; an ingredient that is gone has no shelf. */
 async function toRecipes(userId: string, rows: { recipe: RecipeRow, food: FoodRow }[], tx: Tx = db): Promise<Recipe[]> {
   const ids = [...new Set(rows.flatMap(({ recipe }) => recipe.ingredients.map(({ foodId }) => foodId)))]
-  const shelves = new Map(ids.length === 0 ? [] : (await tx.select({ id: foods.id, category: foods.category }).from(foods).where(inArray(foods.id, ids))).map((food) => [food.id, food.category as FoodCategory | null]))
+  const { id, source, category, carbsG, fatG, fiberG, sugarsG, satFatG, saltG } = foods
+  const known = new Map(ids.length === 0 ? [] : (await tx.select({ id, source, category, carbsG, fatG, fiberG, sugarsG, satFatG, saltG }).from(foods).where(inArray(foods.id, ids))).map((food) => [food.id, food]))
   const scores = await dishScores(tx, userId, rows.map(({ recipe }) => recipe.ingredients))
   return rows.map(({ recipe, food }, at) => ({
     id: recipe.id,
     name: food.name,
     ready: recipe.userId === null,
-    ingredients: recipe.ingredients.map(({ foodId, name, grams, measure }) => ({ foodId, name, grams, measure: measure ?? null, category: shelves.get(foodId) ?? null })),
+    ingredients: recipe.ingredients.map(({ foodId, name, grams, measure }) => ({ foodId, name, grams, measure: measure ?? null, category: (known.get(foodId)?.category ?? null) as FoodCategory | null })),
     steps: recipe.steps.map(({ text, timerMin, pictureId }) => ({ text, timerMin, pictureId: pictureId ?? null })),
     minutes: recipe.minutes,
     cookedG: recipe.cookedG,
     servings: recipe.servings,
     pictureId: recipe.pictureId,
     food: toFood(food),
+    atLeast: saidInPart(recipe.ingredients.flatMap(({ foodId, grams }) => (known.has(foodId) ? [{ food: known.get(foodId)!, grams }] : [])), weightOf(recipe)),
     score: scores[at] ?? null
   }))
 }
@@ -81,10 +87,37 @@ export async function scoreDish(userId: string, { ingredients }: DishToScore): P
 }
 
 /** One recipe, the person's own or a ready-made one. */
+async function oneOf(userId: string, id: string): Promise<{ recipe: RecipeRow, food: FoodRow }> {
+  const [row] = await withFood().where(and(eq(recipes.id, id), or(isNull(recipes.userId), eq(recipes.userId, userId)), isNull(foods.deletedAt)))
+  if (!row) throw new ApiError(404, 'not_found', 'No recipe with this id.')
+  return row
+}
+
 export async function getRecipe(userId: string, id: string): Promise<Recipe> {
-  const [recipe] = await toRecipes(userId, await withFood().where(and(eq(recipes.id, id), or(isNull(recipes.userId), eq(recipes.userId, userId)), isNull(foods.deletedAt))))
-  if (!recipe) throw new ApiError(404, 'not_found', 'No recipe with this id.')
-  return recipe
+  const [recipe] = await toRecipes(userId, [await oneOf(userId, id)])
+  return recipe!
+}
+
+/** The vitamins and minerals in a portion of a dish, next to what is enough for this person for a day. */
+export async function nutrientsOfRecipe(userId: string, id: string, date: LocalDate): Promise<NutrientsInside> {
+  const { recipe, food } = await oneOf(userId, id)
+  const [parts] = await partsOfDishes(db, userId, [recipe.ingredients])
+  const portionG = food.servingG ?? 100
+  return toldTo(await personAiming(userId, date), heldInDish(parts!), portionG, portionG / weightOf(recipe))
+}
+
+/** The same in 100 g of any food: null for what nobody eats by the 100 g, and where too little is known. */
+export async function nutrientsOfFood(userId: string, id: string, date: LocalDate): Promise<NutrientsInside | null> {
+  const [row] = await db.select({ food: foods, recipe: recipes }).from(foods).leftJoin(recipes, eq(recipes.id, foods.id)).where(and(eq(foods.id, id), or(isNull(foods.userId), eq(foods.userId, userId))))
+  if (!row) throw new ApiError(404, 'not_found', 'No food with this id.')
+  await readRecipes()
+  const person = await personAiming(userId, date)
+  if (row.recipe) {
+    const [parts] = await partsOfDishes(db, userId, [row.recipe.ingredients])
+    return toldTo(person, heldInDish(parts!), 100, 100 / weightOf(row.recipe))
+  }
+  const held = heldByFood(row.food)
+  return held && toldTo(person, held, 100)
 }
 
 /**

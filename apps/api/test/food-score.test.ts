@@ -67,6 +67,14 @@ describe('a list of ingredients', () => {
     expect(read('Kasza z pszenicy orkisz. gluten, jęczmień, żyto, soja')).toEqual(['kasza z pszenicy orkisz'])
   })
 
+  it('has nothing in it that only says how a thing was treated, or how it was cut', () => {
+    expect(read('orzechy włoskie, łuskane, połówki')).toEqual(['orzechy wloskie'])
+    expect(read('ser pleśniowy, termizowany')).toEqual(['ser plesniowy'])
+    expect(read('indyk, filet ze skórą, sól')).toEqual(['indyk', 'sol'])
+    // Where the word is part of a name, it stays.
+    expect(read('mleko pasteryzowane, kultury bakterii')).toEqual(['mleko pasteryzowane', 'kultury bakterii'])
+  })
+
   it('that is written badly gives what can be read of it', () => {
     expect(read('ser [mleko, sól, szynka (mięso wieprzowe 90 %, woda')).toEqual(['ser (mleko, sol, szynka (mieso wieprzowe 90, woda))'])
     for (const text of ['', ',,;', ')))', '100 %', 'brak danych :']) expect(() => readIngredients(text)).not.toThrow()
@@ -324,6 +332,24 @@ describe('what was made of something wetter or drier than its list says', () => 
     expect(withNuts.composition.calcium).toBeGreaterThan(400)
     // Yoghurt stays as wet as its milk.
     expect(has('Jogurt naturalny', 'mleko, kultury bakterii', label(61, 4.3, 3, 4.7)).composition.calcium).toBeLessThan(200)
+  })
+
+  it('is milk with its proteins, which hold calcium, and of their vitamins nobody knows', () => {
+    const plain = has('Koktajl waniliowy', 'mleko odtłuszczone, aromat', label(35, 3.6, 0, 5))
+    const strong = has('Koktajl waniliowy', 'mleko odtłuszczone, białka mleka 7 %, aromat', label(60, 10, 0, 5))
+    expect(strong.composition.calcium).toBeGreaterThan(plain.composition.calcium + 80)
+    expect(plain.unknown.vitaminB12).toBeLessThan(0.01)
+    expect(strong.unknown.vitaminB12).toBeGreaterThan(0.2)
+    // Yoghurt is known by its name also with more protein in it.
+    const yoghurt = has('Jogurt wysokobiałkowy', 'mleko odtłuszczone, białka mleka 7 %, kultury bakterii', label(60, 10, 0, 5))
+    expect([yoghurt.milk, yoghurt.unknown.vitaminB12]).toEqual([1, 0])
+  })
+
+  it('is as fat as its label says, and has the vitamins of that fat', () => {
+    const [skimmed, full] = [0, 9].map((fatG) => has('Twaróg', 'mleko, kultury bakterii', label(70 + 9 * fatG, 18, fatG, 3)).composition)
+    expect(skimmed!.vitaminA).toBe(0)
+    expect(full!.vitaminA).toBeGreaterThan(50)
+    expect(full!.vitaminB2).toBe(skimmed!.vitaminB2)
   })
 
   it('is beans from a tin, though the list says beans and no more', () => {

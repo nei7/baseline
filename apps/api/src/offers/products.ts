@@ -4,15 +4,16 @@
  * person's own. Fruit, vegetables and meat have no barcode, so they are found among the foods of
  * the catalogue, by their Polish names.
  */
-import { type FoodCategory, type FoodScore, type Macros, type OfferKnown, type OfferProductInput, type OfferUnit, type ProductFacts, type SimilarProductList, aisleOf, nameStems } from '@baseline/shared'
+import { type FoodCategory, type FoodScore, type Macros, type Offer, type OfferKnown, type OfferProductInput, type OfferUnit, type ProductFacts, type SimilarProductList, aisleOf, nameStems } from '@baseline/shared'
 import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { foods, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { inParts, readRecipes } from '../nutrition/alike'
+import { type Held, heldByKnown, heldIn, heldInCatalogue } from '../nutrition/inside'
 import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, productsAsOf, similarProducts } from '../nutrition/product-catalog'
 import { scoreOf } from '../nutrition/rated'
-import { rememberedProducts } from '../products/known'
+import { type ToKnow, rememberedProducts } from '../products/known'
 
 export type FoodRow = typeof foods.$inferSelect
 
@@ -69,16 +70,27 @@ const named = rememberedProducts(MOST_NAMED)
 
 const askedOf = ({ name, product, category, amount, unit }: Named) => JSON.stringify([name, product, category, amount, unit])
 
+/** An offer as a product of a shop whose page says nothing. */
+const asProduct = ({ name, product, amount, unit, category }: Named & { category: string }): ToKnow =>
+  ({ name, what: product, brand: null, amount, unit: unit as OfferUnit | null, category: category as FoodCategory, aisle: aisleOf({ name: product, category: category as FoodCategory }), barcode: null, per100: null, ingredients: null })
+const isFood = (offer: Named): offer is Named & { category: string } => offer.category !== null
+
 /**
  * What the name of an offer alone tells, as for a product of a shop whose page says nothing: what
  * it is in plain words first, then the whole name, brand and all. null for what is not food.
  */
 export function knownByName(offer: Named): OfferKnown | null {
-  if (offer.category === null) return null
-  const { name, product, amount } = offer
-  const [category, unit] = [offer.category as FoodCategory, offer.unit as OfferUnit | null]
-  const { row: _, forChildren: __, ...known } = named.of(askedOf(offer), { name, what: product, brand: null, amount, unit, category, aisle: aisleOf({ name: product, category }), barcode: null, per100: null, ingredients: null })
-  return { liquid: isLiquid(unit, null, category), ...known }
+  if (!isFood(offer)) return null
+  const { row: _, forChildren: __, ...known } = named.of(askedOf(offer), asProduct(offer))
+  return { liquid: isLiquid(offer.unit as OfferUnit | null, null, offer.category), ...known }
+}
+
+/** The vitamins and minerals of what an offer is about: of the product somebody has pointed at, and by the name of the offer without one. */
+export async function heldByOffer(userId: string, { matched, ...offer }: Offer): Promise<Held | null> {
+  if (!matched) return isFood(offer) ? heldByKnown(asProduct(offer), named.of(askedOf(offer), asProduct(offer))) : null
+  const [food] = matched.foodId === null ? [] : await visibleFoods(userId, [matched.foodId])
+  const { name, brand, per100, ingredients } = matched
+  return (food && heldInCatalogue(food)) ?? heldIn({ name, brand, category: food?.category ?? offer.category, ingredients, per100, estimated: false })
 }
 
 /** Works out a little at a time what is not known yet: the first time, with the lists of thousands of products to read, it takes a few seconds. */

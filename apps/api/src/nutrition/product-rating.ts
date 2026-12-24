@@ -144,6 +144,17 @@ function pressedOut(plain: string, itself: Known | null, list: Share[], label: L
   return [{ name: plain, known, grams: Math.min(1.5 * left, Math.max(0.5 * left, 100 * wet)) }, ...rest]
 }
 
+/** Skimmed milk has next to none of these, and cream has as many times more of them as it has fat. */
+const IN_MILK_FAT = ['vitaminA', 'vitaminD', 'vitaminE', 'vitaminK'] as const satisfies Micronutrient[]
+/** What is made of milk is known by its name, and how fat it is by its label: yoghurt called Greek is made with cream here, and curd cheese comes with ten times as much fat as without. */
+function asFatAs({ fatG }: LabelValues, shares: Share[]): Share[] {
+  const [itself, ...rest] = shares as [Share, ...Share[]]
+  if (!itself.known?.dairy) return shares
+  const { composition } = itself.known
+  const by = Math.max(0, fatG - sumOf(rest, ({ composition: { fat } }) => fat)) / Math.max(0.1, (composition.fat * itself.grams) / 100)
+  return [{ ...itself, known: { ...itself.known, composition: { ...composition, ...Object.fromEntries(IN_MILK_FAT.map((key) => [key, composition[key] * by])) } } }, ...rest]
+}
+
 /** A label of zeros where the ingredients have energy is one nobody filled in. */
 const isFilledIn = (label: LabelValues, shares: Share[]) => label.kcal > 0 || sumOf(shares, ({ composition: { kcal } }) => kcal) < 10 * MIN_KCAL
 
@@ -210,6 +221,8 @@ export function examine({ name, ingredients, per100 }: Described): Examined | nu
   else if (itself?.dairy && shares.every(({ known }) => known === null || known.dairy || (known.most ?? 100) < 5)) shares = alone()
   // So is whether the grain is whole: "mąka orkiszowa pełnoziarnista" is made of "mąka orkiszowa".
   if (itself?.groups.wholeGrain && shares.length === 1 && shares[0]!.known?.groups.refinedGrain) shares = alone()
+
+  if (label && (pressed || shares.length === 1)) shares = asFatAs(label, shares)
 
   const composition = compositionOf(shares, label)
   const processing = processingOf(list)

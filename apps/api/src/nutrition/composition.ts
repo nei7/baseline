@@ -83,7 +83,7 @@ function withWater(composition: Composition, water: number): { composition: Comp
 
 /** Group 01 of SR Legacy is milk, what is made of it, and eggs. */
 const EGGS = [1123, 1124, 1125, 1133, 1136, 1137]
-const isDairy = ({ ndb, groups }: Kind) => (ndb !== null && ndb > 1000 && ndb < 1300 && !EGGS.includes(ndb)) || (groups.cheese ?? 0) + (groups.yoghurt ?? 0) > 0
+const isDairy = ({ ndb, groups, dairy }: Kind) => dairy === true || (ndb !== null && ndb > 1000 && ndb < 1300 && !EGGS.includes(ndb)) || (groups.cheese ?? 0) + (groups.yoghurt ?? 0) > 0
 
 /** Groups of SR Legacy that are plants and what is made of them. They have no vitamin D or B12, also where nobody has written it down. */
 const PLANTS = new Set([2, 4, 8, 9, 11, 12, 14, 16, 19, 20])
@@ -93,8 +93,8 @@ function compositionOf({ ndb, made }: Kind): Pick<Known, 'composition' | 'unknow
   const row = ndb === null ? null : foods()[ndb]
   const values = COMPOSITION_KEYS.map((key, at) => [key, row ? (row[at + 1] as number | null) : null] as const)
   const composition: Composition = { ...NOTHING, ...Object.fromEntries(values.filter(([, value]) => value !== null)), ...made }
-  // Water, acids, sugars and syrups hold none of them. Of anything else that is made up here, only the energy and the like are known.
-  if (ndb === null) return { composition, unknown: (made?.protein ?? 0) + (made?.fat ?? 0) > 0 ? MICRONUTRIENTS : [] }
+  // Water, acids, sugars and syrups hold none of them. Of anything else that is made up here, only what stands there is known.
+  if (ndb === null) return { composition, unknown: (made?.protein ?? 0) + (made?.fat ?? 0) > 0 ? MICRONUTRIENTS.filter((key) => !(key in made!)) : [] }
   const missing = new Set<CompositionKey>(values.filter(([, value]) => value === null).map(([key]) => key))
   return { composition, unknown: MICRONUTRIENTS.filter((key) => missing.has(key) && !(PLANTS.has(Math.floor(ndb / 1000)) && NOT_IN_PLANTS.includes(key))) }
 }

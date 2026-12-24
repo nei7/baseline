@@ -110,7 +110,7 @@ export const OVER = [
 ]
 
 /** What stands in brackets without being a thing: how it was treated, where it is from, a mark. */
-export const NOT_A_THING = /^(zawartosc|zawieraj?a?( |$)|certyfikowan|rainforest|\d+ ?(g|ml|saszet|x )|min\. |\d.*jtk|produkt|zlowion|obszar|chronion|ze? zrownowaz|uprawian|homogeniz|peklowan|delikatnie|wedzon\S*( parzon\S*)?$|parzon\S*$|suszon\S*$|prazon\S*$|odtluszczon\S*$|gotowan\S*$|mrozon\S*$|w zmiennych|w roznych|bez gmo|z (chowu|ekolog|upraw|polow)|kwasowosci|rozdrobnion\S*$|swiez\S*$|patrz|kat\.|klas|rafinowan\S*$|calkowicie|czesciowo|nieutwardz|stosunek|por\d|farba|marka|kraj)/
+export const NOT_A_THING = /^(zawartosc|zawieraj?a?( |$)|certyfikowan|rainforest|\d+ ?(g|ml|saszet|x )|min\. |\d.*jtk|produkt|zlowion|obszar|chronion|ze? zrownowaz|uprawian|homogeniz|peklowan|delikatnie|wedzon\S*( parzon\S*)?$|parzon\S*$|suszon\S*$|prazon\S*$|odtluszczon\S*$|gotowan\S*$|mrozon\S*$|w zmiennych|w roznych|bez gmo|z (chowu|ekolog|upraw|polow)|kwasowosci|rozdrobnion\S*$|swiez\S*$|(luskan|blanszowan|patroszon|pasteryzowan|termizowan|mikrofiltrowan|formowan|ekologiczn|ziarnist)\S*$|spulchnion\S* azotem|grub[aeyi]$|polowki$|rozmiar |(filet|porcja) ze skora$|chrzastki i skory$|patrz|kat\.|klas|rafinowan\S*$|calkowicie|czesciowo|nieutwardz|stosunek|por\d|farba|marka|kraj)/
 
 export const PERCENT = /(?:min\.?|minimum|co najmniej|ok\.?|okolo)?\s*(\d{1,3}(?:[.,]\d+)?)\s*%/
 

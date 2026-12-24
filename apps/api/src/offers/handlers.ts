@@ -1,13 +1,13 @@
-import { EndedOffersSchema, LeafletPageSchema, OfferListSchema, OfferSchema, SimilarProductListSchema } from '@baseline/shared'
+import { EndedOffersSchema, LeafletPageSchema, OfferListSchema, OfferSchema, ProductNutrientsSchema, SimilarProductListSchema } from '@baseline/shared'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { AppEnv } from '../context'
 import { ok } from '../http/respond'
 import { RemovedSchema } from '../http/schemas'
 import { ApiError } from '../http/errors'
-import type { chooseProductRoute, deleteOfferRoute, listEndedOffersRoute, listOffersRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './contract'
+import type { chooseProductRoute, deleteOfferRoute, listEndedOffersRoute, listOffersRoute, offerNutrientsRoute, offerPictureRoute, putOffersRoute, readLeafletRoute, similarProductsRoute } from './contract'
 import { readLeafletPage } from './leaflet'
 import { chooseProduct, productsLike } from './products'
-import { endedOffers, listOffers, offerById, pictureOf, removeOffer, saveOffers } from './service'
+import { endedOffers, listOffers, nutrientsOfOffer, offerById, pictureOf, removeOffer, saveOffers } from './service'
 
 export const readLeafletHandler: RouteHandler<typeof readLeafletRoute, AppEnv> = async (c) => ok(c, LeafletPageSchema, { offers: await readLeafletPage(c.get('user').id, c.req.valid('json')) })
 
@@ -18,6 +18,9 @@ export const listEndedOffersHandler: RouteHandler<typeof listEndedOffersRoute, A
 /** The picture of an offer never changes, so a browser may keep it. Nothing in it is about the person. */
 export const offerPictureHandler: RouteHandler<typeof offerPictureRoute, AppEnv> = async (c) =>
   c.body(new Uint8Array(await pictureOf(c.get('user').id, c.req.valid('param').id)), 200, { 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=604800, immutable' })
+
+export const offerNutrientsHandler: RouteHandler<typeof offerNutrientsRoute, AppEnv> = async (c) =>
+  ok(c, ProductNutrientsSchema, { nutrients: await nutrientsOfOffer(c.get('user').id, c.req.valid('param').id, c.req.valid('query').date) })
 
 export const similarProductsHandler: RouteHandler<typeof similarProductsRoute, AppEnv> = async (c) => ok(c, SimilarProductListSchema, await productsLike(c.get('user').id, c.req.valid('param').id))
 

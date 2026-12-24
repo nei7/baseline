@@ -1,9 +1,11 @@
 /** The report of vitamins and minerals. */
-import { LOW_SHARE, type LocalDate, type NutrientReport, REFERENCE_KEYS, type ReferenceKey, addDays, ageOn, referenceFor } from '@baseline/shared'
+import { LOW_SHARE, type LocalDate, type NutrientReport, REFERENCE_KEYS, type ReferenceKey, type ReferencePerson, addDays, ageOn, referenceFor } from '@baseline/shared'
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { getProfile } from '../account/service'
 import { db } from '../db/client'
 import { diaryEntries, foods } from '../db/schema'
+import { USUAL_KCAL } from './inside'
+import { getTargets } from './service'
 
 const FOODS_SHOWN = 3
 const IDEAS_SHOWN = 4
@@ -35,6 +37,15 @@ async function richFoods(key: ReferenceKey): Promise<{ name: string, grams: numb
 
 const round = (value: number) => (value >= 100 ? Math.round(value) : Math.round(value * 100) / 100)
 
+/** The person as the reference values know them, on a day of theirs with this much energy. */
+export async function personOn(userId: string, date: LocalDate, kcal: number): Promise<ReferencePerson> {
+  const profile = await getProfile(userId)
+  return { sex: profile?.sex ?? null, ageYears: profile?.birthDate ? ageOn(profile.birthDate, date) : null, kcal }
+}
+
+/** The same with as much energy as they aim for, or as an average adult has a day: for what nobody has eaten yet. */
+export const personAiming = async (userId: string, date: LocalDate): Promise<ReferencePerson> => personOn(userId, date, (await getTargets(userId, date))?.kcal ?? USUAL_KCAL)
+
 /**
  * What a day brought on average over the last `days` days up to `to`, counted over the days with
  * a diary. Numbers typed in by hand and products from a label carry no vitamins; how much of the
@@ -51,8 +62,7 @@ export async function getNutrientReport(userId: string, to: LocalDate, days: num
 
   const energy = entries.reduce((sum, entry) => sum + entry.kcal, 0)
   const known = entries.filter((entry) => Object.keys(entry.nutrients).length > 0)
-  const profile = await getProfile(userId)
-  const person = { sex: profile?.sex ?? null, ageYears: profile?.birthDate ? ageOn(profile.birthDate, to) : null, kcal: energy / logged }
+  const person = await personOn(userId, to, energy / logged)
 
   const nutrients = await Promise.all(
     REFERENCE_KEYS.map(async (key) => {

@@ -145,8 +145,11 @@ interface Like {
   weight: number
 }
 
-/** One of Open Food Facts, to be rated. */
-type Rate = (product: Omit<Wanted, 'category'> & { barcode: string }) => number | null
+/** One of Open Food Facts, as whoever asks about it gets it. */
+type Listed = Omit<Wanted, 'category'> & { barcode: string }
+const asListed = ({ row: [barcode, name, brand, , kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG], list }: Like): Listed => ({ barcode, name, brand, ingredients: list, per100: { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG } })
+
+type Rate = (product: Listed) => number | null
 
 /** For one with no list to compare, or compared with one that has none. */
 const LIST_UNKNOWN = 0.5
@@ -308,6 +311,9 @@ function middle(values: Weighed[]): number {
   return 0
 }
 
+/** How far they are from one value, in the middle. */
+const apartFrom = (value: number, values: Weighed[]) => middle(values.map(([one, weight]): Weighed => [Math.abs(one - value), weight]))
+
 /** Fewer than this say nothing. */
 const FEWEST = 3
 
@@ -344,8 +350,7 @@ function middleValues(product: Omit<Wanted, 'per100'>): LabelValues | null {
     return values.length === 0 ? null : middle(values)
   }
   const kcal = of(4)!
-  const apart = middle(like.map(({ row, weight }): Weighed => [Math.abs(row[4] - kcal), weight]))
-  if (apart > TOO_FAR_KCAL * Math.max(20, kcal)) return null
+  if (apartFrom(kcal, like.map(({ row, weight }): Weighed => [row[4], weight])) > TOO_FAR_KCAL * Math.max(20, kcal)) return null
   const within = (part: number | null, whole: number) => part && Math.min(part, whole)
   const together = (at: (field: number) => number | null): LabelValues => {
     const [fatG, carbsG] = [at(6)!, at(7)!]
@@ -365,15 +370,14 @@ function middleValues(product: Omit<Wanted, 'per100'>): LabelValues | null {
 /** What those like it say, when they are not further than this from each other. */
 function middleScore(like: Like[], rate: Rate, furthest: number): number | null {
   const scores: Weighed[] = []
-  for (const { row, list, weight } of like) {
+  for (const one of like) {
     if (scores.length === MOST) break
-    const [barcode, name, brand, , kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG] = row
-    const score = rate({ barcode, name, brand, ingredients: list, per100: { kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG } })
-    if (score !== null) scores.push([score, weight])
+    const score = rate(asListed(one))
+    if (score !== null) scores.push([score, one.weight])
   }
   if (scores.length < FEWEST) return null
   const score = middle(scores)
-  return middle(scores.map(([one, weight]): Weighed => [Math.abs(one - score), weight])) > furthest ? null : score
+  return apartFrom(score, scores) > furthest ? null : score
 }
 
 /** Points between products called alike, above which their scores say nothing about one more. */
@@ -391,3 +395,42 @@ export function scoreLike(product: Wanted, estimated: boolean, rate: Rate): numb
   if (product.per100 && !estimated) return byValues(Infinity)
   return byEither(product, (one) => middleScore(madeAlike(one, true), rate, TOO_FAR_POINTS)) ?? byValues(TOO_FAR_GUESSED)
 }
+
+/**
+ * The most two products alike may differ in a vitamin or a mineral, as a share of it: with the values
+ * of the label to go by, and by the name alone. Tried on 2026-12-24 on 485 products with a list and
+ * a label, as if they had no list, each amount against the one counted from its own. By the values
+ * nine in ten amounts were told, and of those worth a tenth of a day or more 77 in 100 were within a
+ * quarter and 91 within a half. By the name alone six in ten were told, 73 and 87 in 100 as near.
+ */
+const TOO_FAR_APART = 0.3
+const TOO_FAR_APART_NAMED = 0.2
+
+/** How much of some things 100 g of a listed product has; those of which too little is known are not there. */
+type Holds<Key extends string> = (product: Listed) => Partial<Record<Key, number>> | null
+
+function middleAmounts<Key extends string>(like: Like[], holds: Holds<Key>, little: Record<Key, number>, furthest: number): Partial<Record<Key, number>> | null {
+  const held: [Partial<Record<Key, number>>, weight: number][] = []
+  for (const one of like) {
+    if (held.length === MOST) break
+    const its = holds(asListed(one))
+    if (its) held.push([its, one.weight])
+  }
+  const said = (Object.keys(little) as Key[]).flatMap((key): [Key, number][] => {
+    const amounts = held.flatMap(([its, weight]): Weighed[] => (its[key] === undefined ? [] : [[its[key], weight]]))
+    if (amounts.length < FEWEST) return []
+    const amount = middle(amounts)
+    return apartFrom(amount, amounts) > furthest * Math.max(amount, little[key]) ? [] : [[key, amount]]
+  })
+  return said.length === 0 ? null : (Object.fromEntries(said) as Partial<Record<Key, number>>)
+}
+
+/**
+ * The vitamins and minerals of a product nobody has the list of, going by those like it whose lists
+ * are known. `holds` says what one of them has, `little` how much of each is next to nothing: there
+ * a difference does not matter. What they do not agree on is not said. null when nothing is.
+ */
+export const amountsLike = <Key extends string>(product: Wanted, estimated: boolean, holds: Holds<Key>, little: Record<Key, number>): Partial<Record<Key, number>> | null =>
+  product.per100 && !estimated
+    ? middleAmounts(alikeInValues(product, product.per100), holds, little, TOO_FAR_APART)
+    : byEither(product, (one) => middleAmounts(madeAlike(one, true), holds, little, TOO_FAR_APART_NAMED))

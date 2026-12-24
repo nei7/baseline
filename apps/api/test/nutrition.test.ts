@@ -1,8 +1,10 @@
 import { newId } from '@baseline/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { withOlder } from '../scripts/from-older-set'
 import { db } from '../src/db/client'
 import { catalogFoodId, foodCatalog, seedFoodCatalog } from '../src/nutrition/catalog'
+import { saidInPart, weightOf } from '../src/nutrition/dish'
 import { catalogRecipeId, recipeCatalog, seedRecipeCatalog } from '../src/nutrition/recipe-catalog'
 import { type Person, as, createPerson } from './helpers'
 
@@ -53,6 +55,29 @@ describe('the food catalogue', () => {
     const impossible = catalog.foods.filter((food) => food.kcal > 905 || food.proteinG + food.fatG + food.carbsG > 101.5 || food.kcal < 0)
     expect(impossible.map((food) => food.name)).toEqual([])
     expect(new Set(catalog.foods.map(catalogFoodId)).size).toBe(catalog.foods.length)
+  })
+
+  it('has what one of the sets lacks from the other', () => {
+    // The newer analysis of carrots has no vitamin A, and that of half of the foods no sugars, fibre or kinds of fat.
+    expect(inCatalog('11124')).toMatchObject({ namePl: 'Marchew, surowa', nutrients: { vit_a: expect.closeTo(878, 0) as number } })
+    const lacking = (key: 'fiberG' | 'sugarsG' | 'satFatG' | 'saltG') => catalog.foods.filter((food) => food.namePl !== null && food[key] === null).length
+    expect([lacking('saltG'), lacking('satFatG'), lacking('fiberG'), lacking('sugarsG')].map((some) => some <= 12)).toEqual([true, true, true, true])
+    // The starch of raw potatoes is not fibre once they are boiled, and tinned tomatoes have no more vitamin B1 than fresh ones.
+    for (const ndb of ['100283', '100284', '100285']) expect(inCatalog(ndb).fiberG).toBeLessThan(2.5)
+    for (const ndb of ['100193', '100341']) expect(inCatalog(ndb).nutrients.b1).toBeLessThan(0.1)
+  })
+
+  it('takes it by how much water, fat and carbohydrate there is, and changes nothing that was measured', () => {
+    const [WATER, FAT, CARBS, SATURATED, SUGARS, FIBRE, IRON, CALCIUM] = ['255', '204', '205', '606', '269', '291', '303', '301']
+    const older = new Map([[WATER!, 80], [FAT!, 2], [CARBS!, 10], [SATURATED!, 1], [SUGARS!, 4], [FIBRE!, 3], [IRON!, 1], [CALCIUM!, 100]])
+    const newer = new Map([[WATER!, 90], [FAT!, 1], [CARBS!, 20], [CALCIUM!, 70]])
+    const filled = withOlder('1', newer, (ndb) => (ndb === '1' ? older : undefined))
+    // Half of the dry matter, half of the fat, twice the carbohydrate.
+    expect(Object.fromEntries(filled)).toEqual({ [WATER!]: 90, [FAT!]: 1, [CARBS!]: 20, [CALCIUM!]: 70, [IRON!]: 0.5, [SATURATED!]: 0.5, [SUGARS!]: 8, [FIBRE!]: 6 })
+    // No more sugars than carbohydrate, and none where there is no carbohydrate.
+    expect(withOlder('1', newer, () => new Map([[CARBS!, 1], [SUGARS!, 1.2]])).get(SUGARS!)).toBe(20)
+    expect(withOlder('1', new Map([[FAT!, 5], [CARBS!, 0]]), () => undefined).get(SUGARS!)).toBe(0)
+    expect(withOlder('1', newer, () => undefined)).toEqual(newer)
   })
 
   it('can be loaded again without changing a row', async () => {
@@ -128,7 +153,7 @@ describe('the meal diary', () => {
     const saved = await as(person).put(`/api/v1/diary/${id}`, { kind: 'food', date: DAY, meal: 'lunch', foodId: CHICKEN.id, grams: 150 })
     expect(saved.status).toBe(200)
     expect(await saved.json()).toMatchObject({
-      entry: { id, date: DAY, meal: 'lunch', kind: 'food', foodId: CHICKEN.id, name: 'Pierś z kurczaka bez skóry, surowa', grams: 150, kcal: 168, proteinG: 33.75, fatG: 2.9, carbsG: 0, fiberG: null },
+      entry: { id, date: DAY, meal: 'lunch', kind: 'food', foodId: CHICKEN.id, name: 'Pierś z kurczaka bez skóry, surowa', grams: 150, kcal: 168, proteinG: 33.75, fatG: 2.9, carbsG: 0, fiberG: 0 },
       day: { date: DAY, totals: { kcal: 168, proteinG: 33.8 } },
       xpGained: 10
     })
@@ -361,6 +386,22 @@ describe('how a dish is made', () => {
     expect((await as(person).get(`/api/v1/recipes/${id}`)).status).toBe(404)
   })
 
+  it('says of which values it has more than it can count, where an ingredient does not say', async () => {
+    const person = await createPerson()
+    const sauce = newId()
+    expect((await as(person).put(`/api/v1/foods/${sauce}`, ownFood({ name: 'Sos', carbsG: 12, sugarsG: 8, fatG: 5, satFatG: 1, fiberG: null, saltG: null }))).status).toBe(200)
+    const partly = async (...ingredients: [foodId: string, grams: number][]) => {
+      const saved = await as(person).put(`/api/v1/recipes/${newId()}`, recipe({ ingredients: ingredients.map(([foodId, grams]) => ({ foodId, grams, measure: null })) }))
+      return ((await saved.json()) as { atLeast: string[] }).atLeast
+    }
+    expect(await partly([RICE.id, 300], [sauce, 100])).toEqual(['fiberG', 'saltG'])
+    // In a spoon of it there is too little of anything to have much fibre, but nobody knows how salty it is.
+    expect(await partly([RICE.id, 300], [sauce, 10])).toEqual(['saltG'])
+    // Of what none of them says there is nothing to have more of.
+    expect(await partly([sauce, 100])).toEqual([])
+    expect(await partly([RICE.id, 300], [CHICKEN.id, 200])).toEqual([])
+  })
+
   it('reads a recipe saved before there were steps and measures', async () => {
     const person = await createPerson()
     const id = newId()
@@ -391,6 +432,8 @@ describe('ready-made recipes', () => {
       // Every ingredient is in the catalogue and has a Polish name.
       expect(eaten.filter((food) => !food?.namePl), entry.name).toEqual([])
       expect(new Set(entry.ingredients.map(({ ndb }) => ndb)).size, entry.name).toBe(entry.ingredients.length)
+      // Fibre, sugars, saturated fat and salt are known of all that goes in.
+      expect(saidInPart(entry.ingredients.map(({ ndb, grams }) => ({ food: byNdb.get(ndb)!, grams })), weightOf(entry)), entry.name).toEqual([])
       expect(entry.steps.length, entry.name).toBeGreaterThanOrEqual(3)
       expect(entry.meals.length, entry.name).toBeGreaterThan(0)
       // A dish takes at least as long as its longest wait.

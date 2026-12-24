@@ -1,5 +1,5 @@
 /** Routes of the products of the shops. No logic here. */
-import { ShopProductListSchema, SimilarProductListSchema } from '@baseline/shared'
+import { LocalDateSchema, ProductNutrientsSchema, ShopProductListSchema, SimilarProductListSchema } from '@baseline/shared'
 import { createRoute, z } from '@hono/zod-openapi'
 import { compress } from 'hono/compress'
 import { etag } from 'hono/etag'
@@ -7,6 +7,7 @@ import { requireUser } from '../auth/middleware'
 import { json, problem, sessionProblems, sessionSecurity } from '../http/contract'
 
 const guarded = { tags: ['shop products'], security: sessionSecurity }
+const idParams = z.object({ id: z.string().regex(/^[a-z]+-\d{1,20}$/) })
 
 export const listShopProductsRoute = createRoute({
   ...guarded,
@@ -30,6 +31,17 @@ export const otherProductsRoute = createRoute({
   responses: { 200: json(SimilarProductListSchema, 'At most 24, the closest first; none for fewer than three letters'), ...sessionProblems }
 })
 
+export const shopProductNutrientsRoute = createRoute({
+  ...guarded,
+  method: 'get',
+  path: '/api/v1/shop-products/{id}/nutrients',
+  operationId: 'getShopProductNutrients',
+  summary: 'The vitamins and minerals in 100 g of a product, worked out from its ingredients, next to what is enough for this person for a day',
+  middleware: [requireUser],
+  request: { params: idParams, query: z.object({ date: LocalDateSchema }) },
+  responses: { 200: json(ProductNutrientsSchema, 'An estimate, or null where too little is known and for what nobody eats by the 100 g'), 404: problem('There is no such product'), ...sessionProblems }
+})
+
 export const shopProductPictureRoute = createRoute({
   ...guarded,
   method: 'get',
@@ -37,6 +49,6 @@ export const shopProductPictureRoute = createRoute({
   operationId: 'getShopProductPicture',
   summary: 'The photograph of a product, kept on this server',
   middleware: [requireUser],
-  request: { params: z.object({ id: z.string().regex(/^[a-z]+-\d{1,20}$/) }) },
+  request: { params: idParams },
   responses: { 200: { description: 'At most 480 pixels on a side', content: { 'image/webp': { schema: z.string().meta({ format: 'binary' }) } } }, 404: problem('There is no such product, or it has no picture'), ...sessionProblems }
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NUTRIENT_KEYS, REFERENCE_KEYS, referenceFor } from '../src'
+import { KEYS_INSIDE, NUTRIENT_KEYS, NUTRIENTS_INSIDE_SOURCES, REFERENCE_KEYS, TRACE_SHARE, nutrientGroups, referenceFor } from '../src'
 
 const woman = { sex: 'female' as const, ageYears: 35, kcal: 2000 }
 const man = { sex: 'male' as const, ageYears: 35, kcal: 2500 }
@@ -28,5 +28,40 @@ describe('referenceFor', () => {
   it('takes the higher value when the sex is not known', () => {
     expect(referenceFor('fe', { sex: null, ageYears: null, kcal: 2000 })).toBe(16)
     expect(referenceFor('vit_c', { sex: null, ageYears: null, kcal: 2000 })).toBe(110)
+  })
+})
+
+describe('nutrientGroups', () => {
+  const some = (key: (typeof REFERENCE_KEYS)[number], share: number) => ({ key, amount: 200 * share, reference: 200 })
+  const names = (rows: { key: string }[]) => rows.map(({ key }) => key)
+
+  it('has the most of a day first, vitamins and minerals apart', () => {
+    const [vitamins, minerals] = nutrientGroups({ nutrients: [some('vit_c', 0.1), some('ca', 0.2), some('b12', 1.4), some('fe', 0.5), some('folate', 0.1)], added: ['vit_d', 'zn'], unknown: ['vit_k', 'cu'] })
+    expect(vitamins).toMatchObject({ key: 'vitamins', added: ['vit_d'], unknown: ['vit_k'], traces: [] })
+    // As much of two of them: in the order they always have.
+    expect(names(vitamins!.rows)).toEqual(['b12', 'vit_c', 'folate'])
+    expect(vitamins!.rows[0]).toEqual({ key: 'b12', amount: 280, share: 1.4 })
+    expect(minerals).toMatchObject({ key: 'minerals', added: ['zn'], unknown: ['cu'] })
+    expect(names(minerals!.rows)).toEqual(['fe', 'ca'])
+  })
+
+  it('only names what there is next to nothing of', () => {
+    const [vitamins] = nutrientGroups({ nutrients: [some('vit_a', TRACE_SHARE), some('vit_c', TRACE_SHARE - 0.001), some('b12', 0)], added: [], unknown: [] })
+    expect([names(vitamins!.rows), vitamins!.traces]).toEqual([['vit_a'], ['vit_c', 'b12']])
+  })
+
+  it('shows a few rows at first, and all when that hides next to nothing', () => {
+    const first = (rows: number) => nutrientGroups({ nutrients: REFERENCE_KEYS.slice(0, rows).map((key) => some(key, 0.5)), added: [], unknown: [] })[0]!.first
+    expect([0, 5, 7, 8, 11].map(first)).toEqual([0, 5, 7, 5, 5])
+  })
+
+  it('leaves none of them out', () => {
+    const groups = nutrientGroups({ nutrients: KEYS_INSIDE.slice(0, 9).map((key, at) => some(key, at / 20)), added: KEYS_INSIDE.slice(9, 12), unknown: KEYS_INSIDE.slice(12) })
+    expect(groups.flatMap(({ rows, traces, added, unknown }) => [...names(rows), ...traces, ...added, ...unknown]).toSorted()).toEqual([...KEYS_INSIDE].toSorted())
+  })
+
+  it('names where it is from, each source once', () => {
+    expect(new Set(NUTRIENTS_INSIDE_SOURCES.map(({ url }) => url)).size).toBe(NUTRIENTS_INSIDE_SOURCES.length)
+    for (const { citation, url } of NUTRIENTS_INSIDE_SOURCES) expect([citation.length > 40, url.startsWith('https://')], citation).toEqual([true, true])
   })
 })
