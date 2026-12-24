@@ -11,6 +11,7 @@ import 'package:baseline/domain/assistant.dart';
 import 'package:baseline/domain/barcode.dart';
 import 'package:baseline/domain/body.dart';
 import 'package:baseline/domain/chart.dart';
+import 'package:baseline/domain/coding_view.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/food_score.dart';
@@ -36,6 +37,7 @@ import 'package:baseline/domain/training.dart';
 import 'package:baseline/domain/weeks.dart';
 import 'package:baseline/domain/words.dart';
 import 'package:baseline/domain/youtube.dart';
+import 'package:baseline/features/assistant/week_text.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -492,6 +494,23 @@ void main() {
       'TRY_DAYS': tryDays,
       'UNITS': [for (final unit in RuleUnit.values) unit.name],
     },
+    // The card that links WakaTime, and the part of a week about the phone and coding.
+    'problemKey': (a) => problemKey(a[0] as String?),
+    'refusalKey': (a) => refusalKey(a[0] as String?),
+    'codingToken': (a) => codingToken(a[0] as String),
+    'minutesRange': (a) => minutesRange(WeekTimeRange.fromJson(a[0] as Json)),
+    'weekTimeNumbers': (a) => [
+      for (final number in weekTimeNumbers(WeekFacts.fromJson(a[0] as Json)))
+        {
+          'key': number.key,
+          'value': number.value,
+          'aside': switch (number.aside) {
+            null => null,
+            (:final kind, :final value) => {'kind': kind.name, 'value': value},
+          },
+          'before': number.before,
+        },
+    ],
     'constants': (_) => {
       'PASSWORD_MIN_LENGTH': passwordMinLength,
       'BAND_FROM': {for (final band in ScoreBand.values) band.name: bandFrom[band]},
@@ -638,7 +657,6 @@ void main() {
       ), a[1] == null ? null : CodingLink.fromJson(a[1] as Json));
       return {'screen': screen, 'coding': coding};
     },
-    'problemKey': (a) => problemKey(a[0] as String?),
     'timeConstants': (_) => {
       'DAY_S': daySec,
       'HOUR_S': hourSec,

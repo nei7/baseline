@@ -1,5 +1,6 @@
 /// A week in words and its numbers as the page shows them. The same as the second half of
-/// apps/web/app/utils/week.ts.
+/// apps/web/app/utils/week.ts. What that file says of the phone and of coding is compared with it
+/// case by case.
 library;
 
 import '../../api/schema.g.dart';
@@ -56,6 +57,56 @@ String _signed(num value, int digits) =>
 String hoursRange(UsualHours usual) {
   final (from, to) = (formatDecimal(usual.low, 1), formatDecimal(usual.high, 1));
   return from == to ? '$from${_tie}h' : '$from–$to${_tie}h';
+}
+
+/// A number as it stands in a text put together in TypeScript: a whole one without a fraction.
+String _plain(num value) => value == value.truncate() ? '${value.toInt()}' : '$value';
+
+/// `1 h 30 min`, with no place for a line to break in it. The server sends whole minutes; a part of
+/// one would be written as formatMinutes of the web app writes it.
+String _minutes(num value) {
+  final (hours, rest) = ((value / 60).floor(), value % 60);
+  final text = hours == 0
+      ? '${_plain(rest)} min'
+      : rest == 0
+      ? '$hours h'
+      : '$hours h ${_plain(rest)} min';
+  return text.replaceAll(' ', _tie);
+}
+
+/// `45 min – 1 h 25 min`; one value when both ends read the same. A line may break at the dash and nowhere else.
+String minutesRange(WeekTimeRange usual) {
+  final (from, to) = (_minutes(usual.low), _minutes(usual.high));
+  return from == to ? from : '$from – $to';
+}
+
+/// The two things the part of a week about time is made of. They are no areas of a review: those are
+/// a closed list an older app reads.
+enum WeekHalf { screen, coding }
+
+/// Those of the two a week has numbers of. None in a review written before the app knew of them, by
+/// a server from before, or of a week the assistant may read neither in: then the page has no such part.
+List<WeekHalf> halvesOf(WeekFacts facts) => [if (facts.time?.screen != null) WeekHalf.screen, if (facts.time?.coding != null) WeekHalf.coding];
+
+/// The numbers of the phone and of coding in a week: minutes a day next to what is usual for the
+/// person and to the week before, and nothing more. `weekNumbers(facts, 'time')` of the web app.
+List<WeekNumber> weekTimeNumbers(WeekFacts facts) {
+  final (screen, coding) = (facts.time?.screen, facts.time?.coding);
+  final list = <WeekNumber>[];
+  void add(String key, num? value, String Function(num value) text, {num? earlier, WeekTimeRange? usual}) {
+    if (value == null) return;
+    final aside = usual == null ? null : (kind: AsideKind.usual, value: minutesRange(usual));
+    list.add(WeekNumber(key, text(value), aside: aside, before: earlier == null ? null : text(earlier)));
+  }
+
+  add('screenPerDay', screen?.perDayMin, _minutes, earlier: screen?.beforePerDayMin, usual: screen?.usual);
+  add('unlocksPerDay', screen?.unlocksPerDay, _whole);
+  add('screenDays', screen?.days, _whole);
+  add('codingPerDay', coding?.perDayMin, _minutes, earlier: coding?.beforePerDayMin, usual: coding?.usual);
+  add('codingTotal', coding?.minutes, _minutes);
+  add('focus', coding?.focusMin, _minutes);
+  add('codingDays', coding?.days, _whole);
+  return list;
 }
 
 /// The numbers of one part of a week, each next to the same number of the week before where that

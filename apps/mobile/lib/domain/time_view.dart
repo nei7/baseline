@@ -33,9 +33,6 @@ const afterWakingMin = 30;
 /// What is usual is said from this many days.
 const usualTimeMinDays = 10;
 
-/// Why WakaTime could not be read, as the server says it.
-const codingProblems = ['token', 'rights', 'busy', 'unreachable'];
-
 /// A message and what goes into it. [count] chooses the form of a noun, in a message that has several.
 typedef TimeWords = ({String key, Map<String, Object> named, num? count});
 
@@ -552,10 +549,3 @@ TimeHints sourceHints(TimeSources known, CodingLink? link) => (
       ? 'time.hints.codingLater'
       : 'time.hints.coding',
 );
-
-/// Why WakaTime could not be read with the token that is kept, in words. A reason this app does not
-/// know yet is still said, as something that went wrong.
-String? problemKey(String? problem) {
-  if (problem == null) return null;
-  return codingProblems.contains(problem) ? 'coding.problems.$problem' : 'coding.problems.other';
-}

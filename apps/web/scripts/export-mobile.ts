@@ -20,6 +20,8 @@ import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { type ConditionDraft, type RuleDraft, canBeWeekly, draftOf, fieldProblem, fittedDraft, limitsFor, newCondition, readDraft, sourcesFor, tryChart, whensFor, withSource } from '../app/utils/habit-rule-form'
 import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleUsualText, ruleWords, stillCounting, todayWords, wordsText } from '../app/utils/habit-rule-text'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
+import { problemKey, refusalKey } from '../app/utils/time-view'
+import { minutesRange, weekNumbers } from '../app/utils/week'
 import { LOAD_DAYS, amountText, loadBars, loadFrom, zoneParts } from '../app/utils/load'
 import { SCORE_DAYS, SCORE_KINDS, aimShare, dayClockText, levelBars, ringShare, scoreBars, scoresFrom, stressBand, stressParts } from '../app/utils/scores'
 import { BARS_DAYS, clockAxis, hourMarks, hoursAxis, hoursBars, meanPulse, stageColumns, stageMinutes, stageRows } from '../app/utils/night-charts'
@@ -1015,13 +1017,60 @@ for (const start of [0, 3, 4, 6]) {
   for (const known of [{ screen: false, coding: false }, { screen: true, coding: false }, { screen: false, coding: true }, { screen: true, coding: true }]) {
     for (const linked of [null, link(), link({ linked: true }), link({ linked: true, days: 40, firstDay: '2026-09-01', lastDay: '2026-10-10' }), link({ days: 12, firstDay: '2026-09-01', lastDay: '2026-09-12' })]) ask('sourceHints', timeView.sourceHints, known, linked)
   }
-  for (const problem of [...shared.CODING_PROBLEMS, 'quota', '', null]) ask('problemKey', timeView.problemKey, problem)
 
   ask('timeConstants', () => ({
     DAY_S: shared.DAY_S, HOUR_S: shared.HOUR_S, SAME_STRETCH_S: shared.SAME_STRETCH_S, FOCUS_MIN: shared.FOCUS_MIN, GLANCE_S: shared.GLANCE_S, BEFORE_SLEEP_MIN: shared.BEFORE_SLEEP_MIN, AFTER_WAKING_MIN: shared.AFTER_WAKING_MIN,
     USUAL_TIME_MIN_DAYS: shared.USUAL_TIME_MIN_DAYS, CODING_PROBLEMS: shared.CODING_PROBLEMS, PROJECT_ROWS: timeView.PROJECT_ROWS, TIME_ROWS: timeView.TIME_ROWS, ROW_TONES: timeView.ROW_TONES, ROW_MARKS: timeView.ROW_MARKS,
     TIME_FIGURES: timeView.TIME_FIGURES, TODAY_KINDS: timeView.TODAY_KINDS, TIME_PERIODS: timeView.TIME_PERIODS, TREND_KINDS: timeView.TREND_KINDS, SIDE_KINDS: timeView.SIDE_KINDS
   }))
+}
+
+// The card that links WakaTime: which words go with a reason, and which token is worth sending. Then
+// the part of a week about the phone and coding: its numbers, and a range of minutes. Nothing here is
+// left to chance.
+{
+  for (const problem of [null, ...shared.CODING_PROBLEMS, 'later', '']) {
+    ask('problemKey', problemKey, problem)
+    ask('refusalKey', refusalKey, problem)
+  }
+  // A token as the server takes it, or null for one it would not even try.
+  const sent = (typed: string) => {
+    const read = shared.CodingLinkInputSchema.safeParse({ token: typed })
+    return read.success ? read.data.token : null
+  }
+  const tokens = [
+    'waka_tok_0123456789', '  waka_tok_0123456789\n', '\twaka_tok_0123456789\r\n', '\u00a0waka_tok_0123456789\ufeff', 'waka_tok_0123456789\u0085', '1234567', '12345678', ' 1234567 ', '!~!~!~!~', 'waka tok 0123456789', 'waka_tok_zażółć', 'waka\ntok_0123456789', '', '        ',
+    'x'.repeat(300), 'x'.repeat(301), ` ${'x'.repeat(300)} `
+  ]
+  for (const token of tokens) ask('codingToken', sent, token)
+
+  // The server sends whole minutes. A range that reads the same at both ends is said once.
+  for (const range of [{ low: 45, high: 85 }, { low: 0, high: 59 }, { low: 60, high: 60 }, { low: 59, high: 60 }, { low: 119, high: 121 }, { low: 150, high: 1440 }, { low: 0, high: 0 }, { low: 45.5, high: 90.25 }]) ask('minutesRange', minutesRange, range)
+
+  const quiet: WeekFacts = { from: '2026-12-14', to: '2026-12-20', over: true, habits: null, tasks: null, training: null, weight: null, nutrition: null, sleep: null, steps: null, mood: null, journal: null, before: null }
+  type Time = NonNullable<WeekFacts['time']>
+  const phone: NonNullable<Time['screen']> = { days: 6, perDayMin: 205, unlocksPerDay: 64, usual: { low: 150, high: 260 }, beforePerDayMin: 190, apps: [{ name: 'Signal', minutes: 320 }, { name: 'Mapy', minutes: 45 }] }
+  const editor: NonNullable<Time['coding']> = { days: 5, minutes: 615, perDayMin: 123, usual: { low: 45, high: 85 }, beforePerDayMin: 96, projects: [{ name: 'baseline', minutes: 500 }], focusMin: 240 }
+  const days: Time['days'] = [
+    { date: '2026-12-14', screenMin: 210, unlocks: 70, codingMin: 150, focusMin: 60 },
+    { date: '2026-12-15', screenMin: 195, unlocks: 58, codingMin: null, focusMin: null },
+    { date: '2026-12-17', screenMin: null, unlocks: null, codingMin: 96, focusMin: null }
+  ]
+  const timeNumbers = (facts: WeekFacts) => weekNumbers(facts, 'time')
+  const halves: Time[] = [
+    { days, screen: phone, coding: editor },
+    { days, screen: phone, coding: null },
+    { days, screen: null, coding: editor },
+    // Nothing to stand next to: too few days before for a usual range, and no such day the week before.
+    { days, screen: { ...phone, usual: null, beforePerDayMin: null }, coding: { ...editor, usual: null, beforePerDayMin: null, focusMin: null } },
+    // Under an hour, a whole hour, nothing at all, and a usual range that reads the same at both ends.
+    { days, screen: { ...phone, days: 1, perDayMin: 59, unlocksPerDay: 0, usual: { low: 60, high: 60 }, beforePerDayMin: 0 }, coding: { ...editor, days: 1, minutes: 60, perDayMin: 60, usual: { low: 0, high: 30 }, beforePerDayMin: 1440, focusMin: 0 } },
+    { days: [], screen: null, coding: null }
+  ]
+  for (const time of halves) ask('weekTimeNumbers', timeNumbers, { ...quiet, time })
+  // A review from before the app knew of the phone and coding, and a week the assistant may read neither in.
+  ask('weekTimeNumbers', timeNumbers, quiet)
+  ask('weekTimeNumbers', timeNumbers, { ...quiet, time: null })
 }
 
 /** Numbers the app works with, held in the Dart code and compared here. */

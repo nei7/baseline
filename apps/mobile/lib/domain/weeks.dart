@@ -44,8 +44,9 @@ List<WeekArea> areasOf(WeekFacts facts) => [
       area,
 ];
 
-/// A value for each of the seven days from the Monday on; null for a day without one.
-List<num?> byDay<Row>(LocalDate monday, List<Row> rows, {required LocalDate Function(Row row) date, required num Function(Row row) value}) => [
+/// A value for each of the seven days from the Monday on; null for a day without one, and for a day
+/// that has a row but not this value.
+List<num?> byDay<Row>(LocalDate monday, List<Row> rows, {required LocalDate Function(Row row) date, required num? Function(Row row) value}) => [
   for (var day = 0; day < 7; day++) rows.where((row) => date(row) == addDays(monday, day)).map(value).firstOrNull,
 ];
 

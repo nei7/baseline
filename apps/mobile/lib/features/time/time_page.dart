@@ -9,6 +9,7 @@ import '../../api/schema.g.dart';
 import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
+import '../../domain/coding_view.dart';
 import '../../domain/dates.dart';
 import '../../domain/signals.dart';
 import '../../domain/time_view.dart';
