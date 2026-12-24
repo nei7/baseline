@@ -334,6 +334,25 @@ enum Muscle implements Wire {
   static Muscle of(Object? value) => _enumOf(values, value, 'Muscle');
 }
 
+enum MusclePart implements Wire {
+  upperChest('upper_chest'),
+  midChest('mid_chest'),
+  lowerChest('lower_chest'),
+  frontDelts('front_delts'),
+  sideDelts('side_delts'),
+  rearDelts('rear_delts'),
+  upperTraps('upper_traps'),
+  lowerTraps('lower_traps'),
+  upperAbs('upper_abs'),
+  lowerAbs('lower_abs'),
+  obliques('obliques');
+
+  const MusclePart(this.wire);
+  @override
+  final String wire;
+  static MusclePart of(Object? value) => _enumOf(values, value, 'MusclePart');
+}
+
 enum SetType implements Wire {
   warmup('warmup'),
   working('working'),
@@ -1795,8 +1814,8 @@ final class ExerciseList {
 }
 
 final class Exercise {
-  const Exercise({required this.id, required this.sourceKey, required this.name, required this.namePl, required this.category, required this.equipment, required this.mechanic, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, required this.steps, required this.filmUrl, required this.pictureId, required this.custom, required this.archived});
-  factory Exercise.fromJson(Json json) => Exercise(id: json['id'] as String, sourceKey: json['sourceKey'] == null ? null : json['sourceKey'] as String, name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, category: ExerciseCategory.of(json['category']), equipment: Equipment.of(json['equipment']), mechanic: json['mechanic'] == null ? null : Mechanic.of(json['mechanic']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], steps: [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String, custom: json['custom'] as bool, archived: json['archived'] as bool);
+  const Exercise({required this.id, required this.sourceKey, required this.name, required this.namePl, required this.category, required this.equipment, required this.mechanic, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, this.muscleParts, required this.steps, required this.filmUrl, required this.pictureId, required this.custom, required this.archived});
+  factory Exercise.fromJson(Json json) => Exercise(id: json['id'] as String, sourceKey: json['sourceKey'] == null ? null : json['sourceKey'] as String, name: json['name'] as String, namePl: json['namePl'] == null ? null : json['namePl'] as String, category: ExerciseCategory.of(json['category']), equipment: Equipment.of(json['equipment']), mechanic: json['mechanic'] == null ? null : Mechanic.of(json['mechanic']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], muscleParts: json['muscleParts'] == null ? null : [for (final item in json['muscleParts'] as List) MusclePart.of(item)], steps: [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String, custom: json['custom'] as bool, archived: json['archived'] as bool);
   final String id;
   final String? sourceKey;
   final String name;
@@ -1807,29 +1826,31 @@ final class Exercise {
   final Tracking tracking;
   final List<Muscle> primaryMuscles;
   final List<Muscle> secondaryMuscles;
+  final List<MusclePart>? muscleParts;
   final List<String> steps;
   final String? filmUrl;
   final String? pictureId;
   final bool custom;
   final bool archived;
-  Json toJson() => {'id': id, 'sourceKey': sourceKey, 'name': name, 'namePl': namePl, 'category': category.wire, 'equipment': equipment.wire, 'mechanic': mechanic == null ? null : mechanic!.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], 'steps': steps, 'filmUrl': filmUrl, 'pictureId': pictureId, 'custom': custom, 'archived': archived};
-  Exercise copyWith({String? id, Object? sourceKey = _keep, String? name, Object? namePl = _keep, ExerciseCategory? category, Equipment? equipment, Object? mechanic = _keep, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, List<String>? steps, Object? filmUrl = _keep, Object? pictureId = _keep, bool? custom, bool? archived}) => Exercise(id: id ?? this.id, sourceKey: identical(sourceKey, _keep) ? this.sourceKey : sourceKey as String?, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, category: category ?? this.category, equipment: equipment ?? this.equipment, mechanic: identical(mechanic, _keep) ? this.mechanic : mechanic as Mechanic?, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, steps: steps ?? this.steps, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?, custom: custom ?? this.custom, archived: archived ?? this.archived);
+  Json toJson() => {'id': id, 'sourceKey': sourceKey, 'name': name, 'namePl': namePl, 'category': category.wire, 'equipment': equipment.wire, 'mechanic': mechanic == null ? null : mechanic!.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], if (muscleParts != null) 'muscleParts': muscleParts == null ? null : [for (final item in muscleParts!) item.wire], 'steps': steps, 'filmUrl': filmUrl, 'pictureId': pictureId, 'custom': custom, 'archived': archived};
+  Exercise copyWith({String? id, Object? sourceKey = _keep, String? name, Object? namePl = _keep, ExerciseCategory? category, Equipment? equipment, Object? mechanic = _keep, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, Object? muscleParts = _keep, List<String>? steps, Object? filmUrl = _keep, Object? pictureId = _keep, bool? custom, bool? archived}) => Exercise(id: id ?? this.id, sourceKey: identical(sourceKey, _keep) ? this.sourceKey : sourceKey as String?, name: name ?? this.name, namePl: identical(namePl, _keep) ? this.namePl : namePl as String?, category: category ?? this.category, equipment: equipment ?? this.equipment, mechanic: identical(mechanic, _keep) ? this.mechanic : mechanic as Mechanic?, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, muscleParts: identical(muscleParts, _keep) ? this.muscleParts : muscleParts as List<MusclePart>?, steps: steps ?? this.steps, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?, custom: custom ?? this.custom, archived: archived ?? this.archived);
 }
 
 final class ExerciseInput {
-  const ExerciseInput({required this.name, required this.equipment, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, this.category, this.steps, this.filmUrl, this.pictureId});
-  factory ExerciseInput.fromJson(Json json) => ExerciseInput(name: json['name'] as String, equipment: Equipment.of(json['equipment']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], category: json['category'] == null ? null : ExerciseCategory.of(json['category']), steps: json['steps'] == null ? null : [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String);
+  const ExerciseInput({required this.name, required this.equipment, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, this.muscleParts, this.category, this.steps, this.filmUrl, this.pictureId});
+  factory ExerciseInput.fromJson(Json json) => ExerciseInput(name: json['name'] as String, equipment: Equipment.of(json['equipment']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], muscleParts: json['muscleParts'] == null ? null : [for (final item in json['muscleParts'] as List) MusclePart.of(item)], category: json['category'] == null ? null : ExerciseCategory.of(json['category']), steps: json['steps'] == null ? null : [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String);
   final String name;
   final Equipment equipment;
   final Tracking tracking;
   final List<Muscle> primaryMuscles;
   final List<Muscle> secondaryMuscles;
+  final List<MusclePart>? muscleParts;
   final ExerciseCategory? category;
   final List<String>? steps;
   final String? filmUrl;
   final String? pictureId;
-  Json toJson() => {'name': name, 'equipment': equipment.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], if (category != null) 'category': category == null ? null : category!.wire, if (steps != null) 'steps': steps, if (filmUrl != null) 'filmUrl': filmUrl, if (pictureId != null) 'pictureId': pictureId};
-  ExerciseInput copyWith({String? name, Equipment? equipment, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, Object? category = _keep, Object? steps = _keep, Object? filmUrl = _keep, Object? pictureId = _keep}) => ExerciseInput(name: name ?? this.name, equipment: equipment ?? this.equipment, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, category: identical(category, _keep) ? this.category : category as ExerciseCategory?, steps: identical(steps, _keep) ? this.steps : steps as List<String>?, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?);
+  Json toJson() => {'name': name, 'equipment': equipment.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], if (muscleParts != null) 'muscleParts': muscleParts == null ? null : [for (final item in muscleParts!) item.wire], if (category != null) 'category': category == null ? null : category!.wire, if (steps != null) 'steps': steps, if (filmUrl != null) 'filmUrl': filmUrl, if (pictureId != null) 'pictureId': pictureId};
+  ExerciseInput copyWith({String? name, Equipment? equipment, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, Object? muscleParts = _keep, Object? category = _keep, Object? steps = _keep, Object? filmUrl = _keep, Object? pictureId = _keep}) => ExerciseInput(name: name ?? this.name, equipment: equipment ?? this.equipment, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, muscleParts: identical(muscleParts, _keep) ? this.muscleParts : muscleParts as List<MusclePart>?, category: identical(category, _keep) ? this.category : category as ExerciseCategory?, steps: identical(steps, _keep) ? this.steps : steps as List<String>?, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?);
 }
 
 final class ExerciseProgress {
@@ -2121,12 +2142,22 @@ final class TrainingWeek {
 }
 
 final class MuscleSets {
-  const MuscleSets({required this.muscle, required this.sets});
-  factory MuscleSets.fromJson(Json json) => MuscleSets(muscle: Muscle.of(json['muscle']), sets: (json['sets'] as num).toDouble());
+  const MuscleSets({required this.muscle, required this.sets, this.parts});
+  factory MuscleSets.fromJson(Json json) => MuscleSets(muscle: Muscle.of(json['muscle']), sets: (json['sets'] as num).toDouble(), parts: json['parts'] == null ? null : [for (final item in json['parts'] as List) PartSets.fromJson(item as Json)]);
   final Muscle muscle;
   final double sets;
-  Json toJson() => {'muscle': muscle.wire, 'sets': _number(sets)};
-  MuscleSets copyWith({Muscle? muscle, double? sets}) => MuscleSets(muscle: muscle ?? this.muscle, sets: sets ?? this.sets);
+  final List<PartSets>? parts;
+  Json toJson() => {'muscle': muscle.wire, 'sets': _number(sets), if (parts != null) 'parts': parts == null ? null : [for (final item in parts!) item.toJson()]};
+  MuscleSets copyWith({Muscle? muscle, double? sets, Object? parts = _keep}) => MuscleSets(muscle: muscle ?? this.muscle, sets: sets ?? this.sets, parts: identical(parts, _keep) ? this.parts : parts as List<PartSets>?);
+}
+
+final class PartSets {
+  const PartSets({required this.part, required this.sets});
+  factory PartSets.fromJson(Json json) => PartSets(part: MusclePart.of(json['part']), sets: (json['sets'] as num).toDouble());
+  final MusclePart part;
+  final double sets;
+  Json toJson() => {'part': part.wire, 'sets': _number(sets)};
+  PartSets copyWith({MusclePart? part, double? sets}) => PartSets(part: part ?? this.part, sets: sets ?? this.sets);
 }
 
 final class MeasurementList {

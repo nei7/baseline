@@ -29,6 +29,7 @@ export interface CatalogExercise {
   tracking: string
   primaryMuscles: string[]
   secondaryMuscles: string[]
+  muscleParts: string[]
 }
 
 export interface ExerciseCatalog {
@@ -60,7 +61,8 @@ export async function seedExerciseCatalog(tx: Tx): Promise<void> {
       mechanic: exercise.mechanic,
       tracking: exercise.tracking,
       primaryMuscles: exercise.primaryMuscles,
-      secondaryMuscles: exercise.secondaryMuscles
+      secondaryMuscles: exercise.secondaryMuscles,
+      muscleParts: exercise.muscleParts
     }))
     await tx
       .insert(exercises)
@@ -76,11 +78,12 @@ export async function seedExerciseCatalog(tx: Tx): Promise<void> {
           mechanic: sql`excluded.mechanic`,
           tracking: sql`excluded.tracking`,
           primaryMuscles: sql`excluded.primary_muscles`,
-          secondaryMuscles: sql`excluded.secondary_muscles`
+          secondaryMuscles: sql`excluded.secondary_muscles`,
+          muscleParts: sql`excluded.muscle_parts`
         },
         // Rows that are already right are left alone, so their updated_at keeps meaning something.
-        setWhere: sql`(${exercises.sourceKey}, ${exercises.name}, ${exercises.namePl}, ${exercises.category}, ${exercises.equipment}, ${exercises.mechanic}, ${exercises.tracking}, ${exercises.primaryMuscles}, ${exercises.secondaryMuscles})
-          is distinct from (excluded.source_key, excluded.name, excluded.name_pl, excluded.category, excluded.equipment, excluded.mechanic, excluded.tracking, excluded.primary_muscles, excluded.secondary_muscles)`
+        setWhere: sql`(${exercises.sourceKey}, ${exercises.name}, ${exercises.namePl}, ${exercises.category}, ${exercises.equipment}, ${exercises.mechanic}, ${exercises.tracking}, ${exercises.primaryMuscles}, ${exercises.secondaryMuscles}, ${exercises.muscleParts})
+          is distinct from (excluded.source_key, excluded.name, excluded.name_pl, excluded.category, excluded.equipment, excluded.mechanic, excluded.tracking, excluded.primary_muscles, excluded.secondary_muscles, excluded.muscle_parts)`
       })
   }
 }

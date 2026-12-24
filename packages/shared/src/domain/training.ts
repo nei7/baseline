@@ -11,6 +11,7 @@
  *  - a lighter session is about a tenth lighter
  */
 import { type LocalDate, diffDays, startOfIsoWeek } from '../dates'
+import { type MusclePart, partsAtWork } from './muscles'
 
 export const MUSCLES = [
   'chest',
@@ -423,8 +424,28 @@ export interface MuscleWork {
   date: LocalDate
   primaryMuscles: readonly Muscle[]
   secondaryMuscles: readonly Muscle[]
+  muscleParts?: readonly MusclePart[]
   /** Hard sets of the exercise on that day. */
   hardSets: number
+}
+
+/**
+ * Hard sets per part of a muscle for every ISO week that has any, keyed by the Monday of the week. A
+ * set counts for a part as much as for its muscle, and for every part the exercise loads, so the parts
+ * need not add up to the muscle: some exercises have two, and some have none.
+ */
+export function weeklyPartSets(work: readonly MuscleWork[]): Map<LocalDate, Partial<Record<MusclePart, number>>> {
+  const weeks = new Map<LocalDate, Partial<Record<MusclePart, number>>>()
+  for (const item of work) {
+    if (item.hardSets <= 0) continue
+    const monday = startOfIsoWeek(item.date)
+    const week = weeks.get(monday) ?? {}
+    for (const { muscle, share } of musclesAtWork(item)) {
+      for (const part of partsAtWork(item, muscle)) week[part] = (week[part] ?? 0) + item.hardSets * share
+    }
+    weeks.set(monday, week)
+  }
+  return weeks
 }
 
 /** Hard sets per muscle for every ISO week that has any, keyed by the Monday of the week. */

@@ -1,0 +1,1 @@
+ALTER TABLE "exercises" ADD COLUMN "muscle_parts" text[] DEFAULT '{}' NOT NULL;

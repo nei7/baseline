@@ -78,7 +78,8 @@ export async function readWeek(userId: string, monday: LocalDate, to: LocalDate,
     tasks: totals.tasks,
     training: totals.training && {
       ...totals.training,
-      muscles: training?.weeks[0]?.muscles ?? [],
+      // By whole muscles: the review says how much there was, not where in a muscle.
+      muscles: (training?.weeks[0]?.muscles ?? []).map(({ muscle, sets }) => ({ muscle, sets })),
       records,
       sessions: finished.map(({ date, name, sets, volumeKg }) => ({ date, name, sets, volumeKg: Math.round(volumeKg) }))
     },

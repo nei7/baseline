@@ -2661,6 +2661,7 @@ export interface components {
             tracking: "weight_reps" | "bodyweight_reps" | "duration";
             primaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
             secondaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            muscleParts?: ("upper_chest" | "mid_chest" | "lower_chest" | "front_delts" | "side_delts" | "rear_delts" | "upper_traps" | "lower_traps" | "upper_abs" | "lower_abs" | "obliques")[];
             steps: string[];
             filmUrl: string | null;
             pictureId: string | null;
@@ -2675,6 +2676,7 @@ export interface components {
             tracking: "weight_reps" | "bodyweight_reps" | "duration";
             primaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
             secondaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            muscleParts?: ("upper_chest" | "mid_chest" | "lower_chest" | "front_delts" | "side_delts" | "rear_delts" | "upper_traps" | "lower_traps" | "upper_abs" | "lower_abs" | "obliques")[];
             /** @enum {string} */
             category?: "strength" | "powerlifting" | "olympic" | "strongman" | "plyometrics" | "stretching" | "cardio";
             steps?: string[];
@@ -2850,6 +2852,11 @@ export interface components {
                 /** @enum {string} */
                 muscle: "chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck";
                 sets: number;
+                parts?: {
+                    /** @enum {string} */
+                    part: "upper_chest" | "mid_chest" | "lower_chest" | "front_delts" | "side_delts" | "rear_delts" | "upper_traps" | "lower_traps" | "upper_abs" | "lower_abs" | "obliques";
+                    sets: number;
+                }[];
             }[];
         };
         MeasurementList: {
@@ -4655,6 +4662,11 @@ export interface components {
                     /** @enum {string} */
                     muscle: "chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck";
                     sets: number;
+                    parts?: {
+                        /** @enum {string} */
+                        part: "upper_chest" | "mid_chest" | "lower_chest" | "front_delts" | "side_delts" | "rear_delts" | "upper_traps" | "lower_traps" | "upper_abs" | "lower_abs" | "obliques";
+                        sets: number;
+                    }[];
                 }[];
                 records: number;
                 sessions: {

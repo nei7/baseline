@@ -2478,6 +2478,25 @@
               ]
             }
           },
+          "muscleParts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "upper_chest",
+                "mid_chest",
+                "lower_chest",
+                "front_delts",
+                "side_delts",
+                "rear_delts",
+                "upper_traps",
+                "lower_traps",
+                "upper_abs",
+                "lower_abs",
+                "obliques"
+              ]
+            }
+          },
           "steps": {
             "type": "array",
             "items": {
@@ -2607,6 +2626,26 @@
               ]
             },
             "maxItems": 8
+          },
+          "muscleParts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "upper_chest",
+                "mid_chest",
+                "lower_chest",
+                "front_delts",
+                "side_delts",
+                "rear_delts",
+                "upper_traps",
+                "lower_traps",
+                "upper_abs",
+                "lower_abs",
+                "obliques"
+              ]
+            },
+            "maxItems": 11
           },
           "category": {
             "type": "string",
@@ -3595,6 +3634,37 @@
                 },
                 "sets": {
                   "type": "number"
+                },
+                "parts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "part": {
+                        "type": "string",
+                        "enum": [
+                          "upper_chest",
+                          "mid_chest",
+                          "lower_chest",
+                          "front_delts",
+                          "side_delts",
+                          "rear_delts",
+                          "upper_traps",
+                          "lower_traps",
+                          "upper_abs",
+                          "lower_abs",
+                          "obliques"
+                        ]
+                      },
+                      "sets": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "part",
+                      "sets"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -12827,6 +12897,37 @@
                         },
                         "sets": {
                           "type": "number"
+                        },
+                        "parts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "part": {
+                                "type": "string",
+                                "enum": [
+                                  "upper_chest",
+                                  "mid_chest",
+                                  "lower_chest",
+                                  "front_delts",
+                                  "side_delts",
+                                  "rear_delts",
+                                  "upper_traps",
+                                  "lower_traps",
+                                  "upper_abs",
+                                  "lower_abs",
+                                  "obliques"
+                                ]
+                              },
+                              "sets": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "part",
+                              "sets"
+                            ]
+                          }
                         }
                       },
                       "required": [

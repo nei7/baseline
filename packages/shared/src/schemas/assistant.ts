@@ -7,7 +7,7 @@ import { HabitKindSchema, HabitLogStatusSchema, HabitScheduleSchema, habitTarget
 import { FOOD_CATEGORIES } from '../domain/nutrition'
 import { KitchenMeasureSchema, MealSlotSchema, ProposedPortionSchema, RecipeInputSchema } from './nutrition'
 import { PlannerItemInputSchema, TimeOfDaySchema } from './planner'
-import { ExerciseInputSchema, MuscleSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
+import { ExerciseInputSchema, MuscleSetsSchema, PrescriptionSchema, ProgramDaySchema, ProgramExerciseSchema, ProgramInputSchema, TrackingSchema } from './training'
 
 // ---- settings ---------------------------------------------------------------------------------
 
@@ -389,7 +389,7 @@ export const WeekFactsSchema = z
         sets: z.number().int(),
         volumeKg: z.number(),
         /** Hard sets per muscle; a muscle that only assists counts half. */
-        muscles: z.array(z.object({ muscle: MuscleSchema, sets: z.number() })),
+        muscles: z.array(MuscleSetsSchema),
         /** Records set in the workouts of the week. */
         records: z.number().int(),
         sessions: z.array(z.object({ date: LocalDateSchema, name: z.string(), sets: z.number().int(), volumeKg: z.number() }))

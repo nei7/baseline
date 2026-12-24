@@ -199,7 +199,7 @@ describe('what a connection did', () => {
     const egg = await foodNamed(person, 'jajko')
     const recipe = { name: 'Jajecznica', ingredients: [{ foodId: egg, grams: 180, measure: { count: 3, unit: 'piece' } }], steps: [{ text: 'Rozbij jajka.', timerMin: null }, { text: 'Smaż.', timerMin: 3 }], minutes: 10, cookedG: 160, servings: 1 }
     await as(person).put(`/api/v1/recipes/${recipeId}`, recipe)
-    const exercise = { name: 'Wiosłowanie linką', equipment: 'cable', tracking: 'weight_reps', primaryMuscles: ['lats'], secondaryMuscles: ['biceps'] }
+    const exercise = { name: 'Wiosłowanie linką', equipment: 'cable', tracking: 'weight_reps', primaryMuscles: ['lats'], secondaryMuscles: ['biceps', 'traps'], muscleParts: ['lower_traps'] }
     await as(person).put(`/api/v1/exercises/${exerciseId}`, exercise)
 
     expect((await call('edit_training_plan', { programId, name: 'Siła 2', note: 'więcej nóg', days: [{ name: 'Nowy', weekdays: [3], exercises: [{ exerciseId: press, sets: 4, repMin: 6, repMax: 10 }] }] })).isError).toBe(false)

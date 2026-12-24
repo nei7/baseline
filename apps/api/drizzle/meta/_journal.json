@@ -225,6 +225,13 @@
       "when": 1798064495542,
       "tag": "0031_time_and_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798155168768,
+      "tag": "0032_muscle_parts",
+      "breakpoints": true
     }
   ]
 }

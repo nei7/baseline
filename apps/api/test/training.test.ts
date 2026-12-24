@@ -171,6 +171,23 @@ describe("a person's own exercises", () => {
     expect((await as(person).put(`/api/v1/exercises/${id}`, { ...bridge, category: 'yoga' })).status).toBe(422)
   })
 
+  it('keep the parts of their muscles, and lose one only with its muscle', async () => {
+    const person = await createPerson()
+    const id = newId()
+    const save = async (body: object) => {
+      const response = await as(person).put(`/api/v1/exercises/${id}`, body)
+      return response.status === 200 ? ((await response.json()) as { muscleParts: string[] }).muscleParts : response.status
+    }
+    expect(await save(cableY)).toEqual([])
+    // Those of a muscle that does not work are left out.
+    expect(await save({ ...cableY, muscleParts: ['lower_traps', 'rear_delts', 'obliques'] })).toEqual(['rear_delts', 'lower_traps'])
+    // An app from before the parts does not know them, and takes none away.
+    expect(await save({ ...cableY, name: 'Wznosy Y' })).toEqual(['rear_delts', 'lower_traps'])
+    expect(await save({ ...cableY, secondaryMuscles: [] })).toEqual(['rear_delts'])
+    expect(await save({ ...cableY, muscleParts: [] })).toEqual([])
+    expect(await save({ ...cableY, muscleParts: ['left_delts'] })).toBe(422)
+  })
+
   it('cannot change how they are tracked once they have sets', async () => {
     const person = await createPerson()
     const id = newId()
@@ -425,13 +442,29 @@ describe('looking back', () => {
     expect(weeks[1]).toMatchObject({ workouts: 1, hardSets: 1, volumeKg: 800 })
     expect(weeks[2]).toMatchObject({ workouts: 1, hardSets: 3, volumeKg: 1840 })
 
-    const expected = [...BENCH.primaryMuscles.map((muscle) => ({ muscle, sets: 3 })), ...BENCH.secondaryMuscles.map((muscle) => ({ muscle, sets: 1.5 }))]
+    const expected = [...BENCH.primaryMuscles.map((muscle) => expect.objectContaining({ muscle, sets: 3 })), ...BENCH.secondaryMuscles.map((muscle) => expect.objectContaining({ muscle, sets: 1.5 }))]
     expect(BENCH.primaryMuscles).toEqual(['chest'])
     expect(BENCH.secondaryMuscles.length).toBeGreaterThan(0)
     expect(weeks[2]!.muscles).toHaveLength(expected.length)
     expect(weeks[2]!.muscles).toEqual(expect.arrayContaining(expected))
     // Most work first.
-    expect(weeks[2]!.muscles[0]).toEqual({ muscle: 'chest', sets: 3 })
+    expect(weeks[2]!.muscles[0]).toEqual({ muscle: 'chest', sets: 3, parts: [{ part: 'mid_chest', sets: 3 }] })
+  })
+
+  it('says how many of the sets of a muscle went to each part of it', async () => {
+    const person = await createPerson()
+    const own = newId()
+    // Both sides of the shoulder at once: each gets the whole set.
+    await as(person).put(`/api/v1/exercises/${own}`, { name: 'Wznosy', equipment: 'dumbbell', tracking: 'weight_reps', primaryMuscles: ['shoulders'], secondaryMuscles: [], muscleParts: ['side_delts', 'rear_delts'] })
+    await put(person, newId(), workoutOn(MONDAY, [
+      { exerciseId: BENCH.id, sets: [set(80, 8), set(80, 8)] },
+      { exerciseId: own, sets: [set(10, 12), set(10, 12), set(10, 12)] },
+      { exerciseId: SQUAT.id, sets: [set(100, 5)] }
+    ]))
+    const { weeks } = (await (await as(person).get(`/api/v1/training/summary?date=${FRIDAY}&weeks=1`)).json()) as { weeks: { muscles: { muscle: string, sets: number, parts: unknown }[] }[] }
+    const of = (muscle: string) => weeks[0]!.muscles.find((row) => row.muscle === muscle)
+    expect(of('shoulders')).toEqual({ muscle: 'shoulders', sets: 4, parts: [{ part: 'front_delts', sets: 1 }, { part: 'side_delts', sets: 3 }, { part: 'rear_delts', sets: 3 }] })
+    expect(of('quadriceps')).toMatchObject({ sets: 1, parts: [] })
   })
 
   it('shows the sessions of an exercise oldest first, with the best of each', async () => {

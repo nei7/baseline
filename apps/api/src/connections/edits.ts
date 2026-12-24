@@ -22,6 +22,7 @@ import {
   type RecipeInput,
   RecipeInputSchema,
   type RecipeStep,
+  partsWithin,
   portionOf
 } from '@baseline/shared'
 import { z } from 'zod'
@@ -398,10 +399,18 @@ const editRecipeTool = tool({
 const move = ExerciseInputSchema.shape
 
 /** What a connection can change of an exercise. What its sets are counted in stays: the sets done would lose their meaning. */
-const ExerciseShape = z.object({ name: move.name, equipment: move.equipment, primaryMuscles: move.primaryMuscles, secondaryMuscles: move.secondaryMuscles })
+const ExerciseShape = z.object({ name: move.name, equipment: move.equipment, primaryMuscles: move.primaryMuscles, secondaryMuscles: move.secondaryMuscles, muscleParts: move.muscleParts })
 type ExerciseValue = z.infer<typeof ExerciseShape>
 
-const exerciseOf = ({ name, equipment, primaryMuscles, secondaryMuscles }: Exercise): ExerciseValue => ({ name, equipment, primaryMuscles, secondaryMuscles })
+/**
+ * The parts of its muscles go along although no connection sets them: with a muscle its parts go
+ * too, and putting the muscle back has to bring them back. An exercise without any does not name
+ * them, so that a change from before the parts still reads the same and can be undone.
+ */
+const exerciseOf = ({ name, equipment, primaryMuscles, secondaryMuscles, muscleParts = [] }: Exercise): ExerciseValue => {
+  const parts = partsWithin(muscleParts, [...primaryMuscles, ...secondaryMuscles])
+  return { name, equipment, primaryMuscles, secondaryMuscles, ...(parts.length > 0 ? { muscleParts: parts } : {}) }
+}
 
 /** One of the person's own exercises that they did not remove: saving a removed one would bring it back. */
 const ownExercise = (all: readonly Exercise[], id: string) => all.find((exercise) => exercise.id === id && exercise.custom && !exercise.archived) ?? null

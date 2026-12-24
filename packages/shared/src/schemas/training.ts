@@ -1,5 +1,6 @@
 /** Strength training and body measurements: exercises, plans, workouts and what is read from them. */
 import { z } from 'zod'
+import { MUSCLE_PARTS } from '../domain/muscles'
 import { MAX_STEP_LENGTH } from '../domain/recipes'
 import { EQUIPMENT, EXERCISE_CATEGORIES, MAX_EXERCISE_STEPS, MUSCLES, PROGRESSION_TYPES, RECORD_KINDS, SET_TYPES, TRACKING } from '../domain/training'
 import { youtubeLink } from '../domain/youtube'
@@ -9,6 +10,7 @@ import { ProgressSchema } from './progress'
 const unique = <T>(values: readonly T[]): boolean => new Set(values).size === values.length
 
 export const MuscleSchema = z.enum(MUSCLES)
+export const MusclePartSchema = z.enum(MUSCLE_PARTS)
 export const TrackingSchema = z.enum(TRACKING)
 
 // ---- exercises --------------------------------------------------------------------------------
@@ -28,6 +30,8 @@ export const ExerciseSchema = z
     tracking: TrackingSchema,
     primaryMuscles: z.array(MuscleSchema),
     secondaryMuscles: z.array(MuscleSchema),
+    /** The parts of its muscles it loads most. Always there from a server that knows of them; an app may have kept exercises from before. */
+    muscleParts: z.array(MusclePartSchema).optional(),
     /** How the person does it, one step after another. Empty for the catalogue, whose guides come with the app. */
     steps: z.array(z.string()),
     /** A film on YouTube the person chose. */
@@ -52,7 +56,9 @@ export const ExerciseInputSchema = z
     tracking: TrackingSchema,
     primaryMuscles: z.array(MuscleSchema).min(1).max(3).refine(unique, 'A muscle can be listed once'),
     secondaryMuscles: z.array(MuscleSchema).max(8).refine(unique, 'A muscle can be listed once'),
-    // Left out, these four stay as they are: an app from before them must not erase them.
+    // Left out, these five stay as they are: an app from before them must not erase them.
+    /** Parts of the muscles above; one of another muscle is left out. */
+    muscleParts: z.array(MusclePartSchema).max(MUSCLE_PARTS.length).refine(unique, 'A part can be listed once').optional(),
     /** What kind of exercise it is; a new one without it is for strength. */
     category: z.enum(EXERCISE_CATEGORIES).optional(),
     steps: z.array(z.string().trim().min(1).max(MAX_STEP_LENGTH)).max(MAX_EXERCISE_STEPS).optional(),
@@ -318,6 +324,14 @@ export const ExerciseProgressSchema = z
   .meta({ id: 'ExerciseProgress' })
 export type ExerciseProgress = z.infer<typeof ExerciseProgressSchema>
 
+/** The hard sets a muscle got. */
+export const MuscleSetsSchema = z.object({
+  muscle: MuscleSchema,
+  sets: z.number(),
+  /** The same sets by the parts exercises load most, from the top. They need not add up to the muscle. */
+  parts: z.array(z.object({ part: MusclePartSchema, sets: z.number() })).optional()
+})
+
 export const TrainingWeekSchema = z
   .object({
     /** The Monday of the week. */
@@ -326,7 +340,7 @@ export const TrainingWeekSchema = z
     hardSets: z.number(),
     volumeKg: z.number(),
     /** Hard sets per muscle; a muscle that only assists counts half. Muscles without work are left out. */
-    muscles: z.array(z.object({ muscle: MuscleSchema, sets: z.number() }))
+    muscles: z.array(MuscleSetsSchema)
   })
   .meta({ id: 'TrainingWeek' })
 

@@ -1,8 +1,9 @@
 /**
  * From which side of the body each muscle is seen. Every side of it is a layer over the drawing of the
- * whole body: apps/web/public/muscles/<muscle>-<side>.webp over body-<side>.webp, made by
+ * whole body, and so is every part of a muscle that has parts: apps/web/public/muscles/<muscle>-<side>.webp over body-<side>.webp, made by
  * apps/web/scripts/build-muscle-map.mjs.
  */
+import type { MusclePart } from '../domain/muscles'
 import type { Muscle } from '../domain/training'
 
 export const BODY_SIDES = ['front', 'back'] as const
@@ -26,4 +27,18 @@ export const MUSCLE_SIDES: Record<Muscle, BodySide[]> = {
   abductors: ['back'],
   calves: ['front', 'back'],
   neck: ['front', 'back']
+}
+
+export const PART_SIDES: Record<MusclePart, BodySide[]> = {
+  upper_chest: ['front'],
+  mid_chest: ['front'],
+  lower_chest: ['front'],
+  front_delts: ['front'],
+  side_delts: ['front'],
+  rear_delts: ['back'],
+  upper_traps: ['front', 'back'],
+  lower_traps: ['back'],
+  upper_abs: ['front'],
+  lower_abs: ['front'],
+  obliques: ['front']
 }

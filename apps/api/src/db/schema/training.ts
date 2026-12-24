@@ -39,6 +39,8 @@ export const exercises = pgTable(
     tracking: text().notNull(),
     primaryMuscles: text().array().notNull(),
     secondaryMuscles: text().array().notNull().default([]),
+    /** The parts of those muscles the exercise loads most; empty when nobody said. */
+    muscleParts: text().array().notNull().default([]),
     // Of a person's own: how they do it, a film on YouTube, and their photograph. The catalogue has its guides in the code.
     steps: text().array().notNull().default([]),
     filmUrl: text(),

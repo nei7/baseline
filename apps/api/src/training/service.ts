@@ -9,6 +9,7 @@ import {
   type ExerciseProgress,
   type LocalDate,
   type Muscle,
+  type MusclePart,
   type MuscleWork,
   NO_BESTS,
   type PerformedSet,
@@ -27,12 +28,15 @@ import {
   effectiveLoad,
   estimateOneRepMax,
   countsAsMuscleWork,
+  partsOfMuscle,
+  partsWithin,
   isHardSet,
   isWorkDone,
   newRecords,
   sessionBests,
   startOfIsoWeek,
-  weeklyMuscleSets
+  weeklyMuscleSets,
+  weeklyPartSets
 } from '@baseline/shared'
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
@@ -71,6 +75,7 @@ function toExercise(row: ExerciseRow): Exercise {
     tracking: row.tracking as Tracking,
     primaryMuscles: row.primaryMuscles as Muscle[],
     secondaryMuscles: row.secondaryMuscles as Muscle[],
+    muscleParts: row.muscleParts as MusclePart[],
     steps: row.steps,
     filmUrl: row.filmUrl,
     pictureId: row.pictureId,
@@ -111,12 +116,15 @@ export async function saveExercise(userId: string, id: string, input: ExerciseIn
       const [used] = await tx.select({ id: workoutSets.id }).from(workoutSets).where(eq(workoutSets.exerciseId, id)).limit(1)
       if (used) throw new ApiError(409, 'conflict', 'How an exercise is tracked cannot change once it has sets.')
     }
+    // The muscles may have changed without a word about the parts: those of a muscle that is gone go with it.
+    const parts = input.muscleParts ?? ((existing?.muscleParts ?? []) as MusclePart[])
     const fields = {
       name: input.name,
       equipment: input.equipment,
       tracking: input.tracking,
       primaryMuscles: input.primaryMuscles,
       secondaryMuscles: input.secondaryMuscles.filter((muscle) => !input.primaryMuscles.includes(muscle)),
+      muscleParts: partsWithin(parts, [...input.primaryMuscles, ...input.secondaryMuscles]),
       // Left out: an update leaves the column alone, and a new row has none (or the kind it starts with, below).
       category: input.category,
       steps: input.steps,
@@ -721,7 +729,8 @@ export async function getTrainingSummary(userId: string, today: LocalDate, weeks
       hard: workoutSets.hard,
       category: exercises.category,
       primaryMuscles: exercises.primaryMuscles,
-      secondaryMuscles: exercises.secondaryMuscles
+      secondaryMuscles: exercises.secondaryMuscles,
+      muscleParts: exercises.muscleParts
     })
     .from(workoutSets)
     .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
@@ -732,8 +741,9 @@ export async function getTrainingSummary(userId: string, today: LocalDate, weeks
 
   const work: MuscleWork[] = counted
     .filter((set) => set.hard)
-    .map((set) => ({ date: set.localDate, primaryMuscles: set.primaryMuscles as Muscle[], secondaryMuscles: set.secondaryMuscles as Muscle[], hardSets: 1 }))
+    .map((set) => ({ date: set.localDate, primaryMuscles: set.primaryMuscles as Muscle[], secondaryMuscles: set.secondaryMuscles as Muscle[], muscleParts: set.muscleParts as MusclePart[], hardSets: 1 }))
   const muscles = weeklyMuscleSets(work)
+  const parts = weeklyPartSets(work)
 
   return {
     weeks: Array.from({ length: weeks }, (_, index) => {
@@ -746,7 +756,14 @@ export async function getTrainingSummary(userId: string, today: LocalDate, weeks
         hardSets: weekSets.filter((set) => set.hard).length,
         volumeKg: round1(weekSets.filter((set) => set.type !== 'warmup').reduce((sum, set) => sum + (set.effectiveLoadKg ?? 0) * (set.reps ?? 0), 0)),
         muscles: Object.entries(muscles.get(weekStart) ?? {})
-          .map(([muscle, count]) => ({ muscle: muscle as Muscle, sets: count }))
+          .map(([muscle, count]) => ({
+            muscle: muscle as Muscle,
+            sets: count,
+            parts: partsOfMuscle(muscle as Muscle).flatMap((part) => {
+              const partSets = parts.get(weekStart)?.[part]
+              return partSets ? [{ part, sets: partSets }] : []
+            })
+          }))
           .sort((a, b) => b.sets - a.sets || (a.muscle < b.muscle ? -1 : 1))
       }
     })

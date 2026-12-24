@@ -16,7 +16,8 @@
  * pictures, whose origin is unclear, and the instructions, which are in English only.
  * Added here: Polish names for the common exercises (data/exercise-names-pl.json), how a set is
  * tracked, an id that depends only on the source and the key, so building again gives the same ids,
- * and a few corrections of rows that are plainly wrong (CORRECTIONS).
+ * a few corrections of rows that are plainly wrong (CORRECTIONS), and which part of a muscle an
+ * exercise loads most (muscle-parts.ts).
  *
  * Our own exercises say all of it themselves and always have a Polish name. Their keys are lowercase
  * words joined by "-", which the open list never uses, so the two cannot meet.
@@ -26,7 +27,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory, MUSCLES, type Muscle, TRACKING, type Tracking } from '@baseline/shared'
+import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory, MUSCLES, type Muscle, type MusclePart, TRACKING, type Tracking } from '@baseline/shared'
+import { EXCEPTION_NAMES, partsOfExercise } from './muscle-parts'
 
 const SOURCE = 'free-exercise-db'
 const VERSION = '1.1.0'
@@ -59,6 +61,9 @@ interface Entry {
   primaryMuscles: Muscle[]
   secondaryMuscles: Muscle[]
 }
+
+/** A row with the parts of its muscles, worked out last, from everything else. */
+type Whole = Entry & { muscleParts: MusclePart[] }
 
 /** UUID version 5 (RFC 9562): the SHA-1 of a namespace and a name. */
 function uuidV5(name: string): string {
@@ -226,7 +231,10 @@ const keys = new Set(open.map((row) => row.key))
 const strangers = Object.keys(namesPl).filter((key) => !keys.has(key))
 if (strangers.length > 0) throw new Error(`exercise-names-pl.json names exercises the source does not have: ${strangers.join(', ')}`)
 
-const exercises = [...open, ...own()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+const exercises: Whole[] = [...open, ...own()].map((row) => ({ ...row, muscleParts: partsOfExercise(row) })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+
+const excepted = EXCEPTION_NAMES.filter((name) => !exercises.some((exercise) => exercise.name === name))
+if (excepted.length > 0) throw new Error(`muscle-parts.ts has exceptions for exercises that are not there: ${excepted.join(', ')}`)
 
 // A person picks an exercise by its name: two with one name could not be told apart.
 const fold = (name: string): string => name.toLowerCase().replace(/\s+/g, ' ')
