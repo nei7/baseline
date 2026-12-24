@@ -30,6 +30,7 @@ const training = useTrainingStore()
 const mind = useMindStore()
 const nights = useNightsStore()
 const signals = useSignalsStore()
+const time = useTimeStore()
 const scores = useScoresStore()
 const aims = useAimsStore()
 const nutrition = useNutritionStore()
@@ -54,6 +55,7 @@ async function leaveNothing(userId: string | undefined) {
   mind.reset()
   nights.reset()
   signals.reset()
+  time.reset()
   scores.reset()
   aims.reset()
   nutrition.reset()
@@ -147,6 +149,8 @@ const version = useRuntimeConfig().public.version
       <RemindersCard />
 
       <TrackersCard />
+
+      <CodingCard />
 
       <ConnectionsCard />
 

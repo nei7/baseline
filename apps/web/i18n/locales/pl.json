@@ -2406,6 +2406,51 @@
     }
   },
   "coding": {
+    "title": "WakaTime",
+    "lead": "WakaTime liczy czas spędzony w edytorze kodu. Czytamy z niego, ile kodujesz każdego dnia i w których godzinach, a także nazwy projektów, języków i edytorów.",
+    "sealed": "Token trzymamy na serwerze zaszyfrowany i nigdy więcej go nie pokazujemy.",
+    "how": "Token to klucz API Twojego konta. Znajdziesz go na wakatime.com, w ustawieniach konta.",
+    "failed": "Nie udało się sprawdzić połączenia z WakaTime.",
+    "state": {
+      "on": "Połączono.",
+      "off": "WakaTime nie jest połączone. Zostały dni odczytane wcześniej.",
+      "read": "Ostatni odczyt: {when}.",
+      "never": "Jeszcze nic nie odczytano.",
+      "days": "Dni z kodowaniem: {n}, od {first} do {last}.",
+      "oneDay": "Jeden dzień z kodowaniem: {day}.",
+      "noDays": "Nie ma jeszcze żadnego dnia z kodowaniem."
+    },
+    "noHours": "Ten token pozwala czytać tylko sumę każdego dnia. Nie wiemy więc, w których godzinach było kodowanie: nie ma go na zegarze dnia i nie liczymy skupienia.",
+    "link": {
+      "open": "Połącz",
+      "title": "Połącz z WakaTime",
+      "change": "Zmień token",
+      "changeTitle": "Zmień token WakaTime",
+      "token": "Token WakaTime",
+      "submit": "Połącz",
+      "done": "Połączono z WakaTime"
+    },
+    "refresh": {
+      "label": "Odśwież",
+      "done": "Odczytano WakaTime",
+      "wait": "WakaTime było czytane przed chwilą. Odczekaj minutę i spróbuj ponownie."
+    },
+    "unlink": {
+      "open": "Rozłącz",
+      "title": "Rozłączyć WakaTime?",
+      "lead": "Token zniknie z serwera i przestaniemy czytać WakaTime.",
+      "withDays": "Usuń też dni, które już odczytano",
+      "submit": "Rozłącz",
+      "done": "Rozłączono WakaTime",
+      "doneWithDays": "Rozłączono WakaTime i usunięto dni kodowania"
+    },
+    "forget": {
+      "open": "Usuń te dni",
+      "title": "Usunąć dni kodowania?",
+      "lead": "Znikną wszystkie dni odczytane z WakaTime.",
+      "submit": "Usuń",
+      "done": "Usunięto dni kodowania"
+    },
     "problems": {
       "token": "WakaTime nie przyjęło tego tokenu. Wklej go jeszcze raz albo utwórz nowy.",
       "rights": "Ten token nie ma prawa czytać czasu kodowania. Utwórz taki, który je ma.",
