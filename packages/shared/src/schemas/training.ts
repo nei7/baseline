@@ -52,7 +52,9 @@ export const ExerciseInputSchema = z
     tracking: TrackingSchema,
     primaryMuscles: z.array(MuscleSchema).min(1).max(3).refine(unique, 'A muscle can be listed once'),
     secondaryMuscles: z.array(MuscleSchema).max(8).refine(unique, 'A muscle can be listed once'),
-    // Left out, these three stay as they are: an app from before them must not erase them.
+    // Left out, these four stay as they are: an app from before them must not erase them.
+    /** What kind of exercise it is; a new one without it is for strength. */
+    category: z.enum(EXERCISE_CATEGORIES).optional(),
     steps: z.array(z.string().trim().min(1).max(MAX_STEP_LENGTH)).max(MAX_EXERCISE_STEPS).optional(),
     /** In the form of `youtubeLink`. */
     filmUrl: z.string().max(200).refine((url) => youtubeLink(url) === url, 'Not a link to a film on YouTube').nullable().optional(),

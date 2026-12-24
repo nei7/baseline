@@ -2608,6 +2608,18 @@
             },
             "maxItems": 8
           },
+          "category": {
+            "type": "string",
+            "enum": [
+              "strength",
+              "powerlifting",
+              "olympic",
+              "strongman",
+              "plyometrics",
+              "stretching",
+              "cardio"
+            ]
+          },
           "steps": {
             "type": "array",
             "items": {

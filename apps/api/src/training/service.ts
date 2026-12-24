@@ -26,6 +26,7 @@ import {
   addDays,
   effectiveLoad,
   estimateOneRepMax,
+  countsAsMuscleWork,
   isHardSet,
   isWorkDone,
   newRecords,
@@ -116,7 +117,8 @@ export async function saveExercise(userId: string, id: string, input: ExerciseIn
       tracking: input.tracking,
       primaryMuscles: input.primaryMuscles,
       secondaryMuscles: input.secondaryMuscles.filter((muscle) => !input.primaryMuscles.includes(muscle)),
-      // Left out: an update leaves the column alone, and a new row has none.
+      // Left out: an update leaves the column alone, and a new row has none (or the kind it starts with, below).
+      category: input.category,
       steps: input.steps,
       filmUrl: input.filmUrl,
       pictureId: input.pictureId === undefined ? undefined : (await knownPictures(tx, userId, [input.pictureId]))(input.pictureId),
@@ -126,7 +128,7 @@ export async function saveExercise(userId: string, id: string, input: ExerciseIn
       ? await tx.update(exercises).set(fields).where(eq(exercises.id, id)).returning()
       : await tx
           .insert(exercises)
-          .values({ id, userId, source: 'custom', sourceKey: null, namePl: null, category: 'strength', mechanic: null, ...fields })
+          .values({ id, userId, source: 'custom', sourceKey: null, namePl: null, mechanic: null, ...fields, category: input.category ?? 'strength' })
           .returning()
     if (!row) throw new ApiError(500, 'internal_error', 'The exercise was not saved.')
     if (existing && existing.pictureId !== row.pictureId) await forgetPictures(tx, userId, [existing.pictureId])
@@ -717,13 +719,16 @@ export async function getTrainingSummary(userId: string, today: LocalDate, weeks
       reps: workoutSets.reps,
       effectiveLoadKg: workoutSets.effectiveLoadKg,
       hard: workoutSets.hard,
+      category: exercises.category,
       primaryMuscles: exercises.primaryMuscles,
       secondaryMuscles: exercises.secondaryMuscles
     })
     .from(workoutSets)
     .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
     .where(and(eq(workoutSets.userId, userId), isNotNull(workoutSets.completedAt), gte(workoutSets.localDate, firstMonday), lte(workoutSets.localDate, until)))
-  const counted = sets.filter((set) => finishedIds.has(set.workoutId))
+  const counted = sets
+    .filter((set) => finishedIds.has(set.workoutId))
+    .map((set) => ({ ...set, hard: set.hard && countsAsMuscleWork(set.category as ExerciseCategory) }))
 
   const work: MuscleWork[] = counted
     .filter((set) => set.hard)

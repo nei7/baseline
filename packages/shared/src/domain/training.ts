@@ -40,6 +40,33 @@ export const EXERCISE_CATEGORIES = ['strength', 'powerlifting', 'olympic', 'stro
 export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number]
 
 /**
+ * The kinds a person looks for an exercise by. The catalogue tells the strength sports apart, which
+ * nobody in a gym does, and files rolling under stretching, which it is not.
+ */
+export const EXERCISE_KINDS = ['strength', 'stretching', 'rolling', 'cardio', 'jumps'] as const
+export type ExerciseKind = (typeof EXERCISE_KINDS)[number]
+
+export function exerciseKind(exercise: { name: string, category: ExerciseCategory, equipment: Equipment }): ExerciseKind {
+  switch (exercise.category) {
+    case 'stretching':
+      // "SMR", self-myofascial release, is how the catalogue names rolling without a foam roll too.
+      return exercise.equipment === 'foam_roll' || exercise.name.endsWith('-SMR') ? 'rolling' : 'stretching'
+    case 'cardio':
+      return 'cardio'
+    case 'plyometrics':
+      return 'jumps'
+    default:
+      return 'strength'
+  }
+}
+
+/** The kinds a person can say their own exercise is, and how each is kept. Rolling is stretching with a foam roll. */
+export const OWN_EXERCISE_CATEGORIES = ['strength', 'stretching', 'cardio', 'plyometrics'] as const satisfies readonly ExerciseCategory[]
+
+/** Whether its sets are work for a muscle, to be counted by the week: an hour on a bike or a stretch is not. */
+export const countsAsMuscleWork = (category: ExerciseCategory): boolean => category !== 'stretching' && category !== 'cardio'
+
+/**
  * What a set of the exercise is made of.
  * weight_reps      a load and reps (bench press)
  * bodyweight_reps  reps with the body, plus an optional added load (pull-up)
@@ -215,6 +242,25 @@ function nextAfter(prescription: Prescription, last: PastSession): Suggestion {
 }
 
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
+
+// ---- a set done against the clock -------------------------------------------------------------
+
+/** Time to get from the phone into position before the clock of a set starts. */
+export const SET_PREPARE_SEC = 5
+/** The last seconds of a timed set, each with a short sound: nobody looks at a phone in a plank. */
+export const SET_LAST_SEC = 3
+
+/**
+ * How long a set counted by time is to last: what was typed in, then as long as last time within
+ * what the plan asks for, then the least the plan asks for. null when nothing says: the clock then
+ * counts up until it is stopped. So it does for cardio without a plan, where last time is no limit.
+ */
+export function timedTarget(typedSec: number | null, lastSec: number | null, plan: { repMin: number, repMax: number } | null, category: ExerciseCategory): number | null {
+  if (typedSec !== null && typedSec > 0) return typedSec
+  const last = lastSec !== null && lastSec > 0 ? lastSec : null
+  if (plan) return last === null ? plan.repMin : clamp(last, plan.repMin, plan.repMax)
+  return category === 'cardio' ? null : last
+}
 
 // ---- when an exercise stands still ------------------------------------------------------------
 

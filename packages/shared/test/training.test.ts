@@ -7,8 +7,10 @@ import {
   ProgramInputSchema,
   WorkoutInputSchema,
   addDays,
+  countsAsMuscleWork,
   effectiveLoad,
   estimateOneRepMax,
+  exerciseKind,
   findStall,
   isHardSet,
   lastSession,
@@ -19,6 +21,7 @@ import {
   nextPlanDay,
   sessionBests,
   suggestNext,
+  timedTarget,
   weeklyMuscleSets
 } from '../src'
 
@@ -430,5 +433,44 @@ describe('schemas', () => {
     }
     expect(WorkoutInputSchema.safeParse(workout).success).toBe(false)
     expect(WorkoutInputSchema.safeParse({ ...workout, finishedAt: '2026-12-16T18:05:00+01:00' }).success).toBe(true)
+  })
+})
+
+describe('the kind of an exercise', () => {
+  const kind = (category: Parameters<typeof exerciseKind>[0]['category'], name = 'x', equipment: Parameters<typeof exerciseKind>[0]['equipment'] = 'other') => exerciseKind({ name, category, equipment })
+
+  it('is strength for every sport of strength', () => {
+    expect((['strength', 'powerlifting', 'olympic', 'strongman'] as const).map((category) => kind(category))).toEqual(['strength', 'strength', 'strength', 'strength'])
+    expect([kind('cardio'), kind('plyometrics'), kind('stretching')]).toEqual(['cardio', 'jumps', 'stretching'])
+  })
+
+  it('tells rolling from stretching, by the foam roll or by the name', () => {
+    expect(kind('stretching', 'Adductor', 'foam_roll')).toBe('rolling')
+    expect(kind('stretching', 'Foot-SMR')).toBe('rolling')
+    expect(kind('strength', 'Rollout', 'foam_roll')).toBe('strength')
+  })
+
+  it('says whose sets are work for a muscle', () => {
+    expect([countsAsMuscleWork('strength'), countsAsMuscleWork('plyometrics'), countsAsMuscleWork('stretching'), countsAsMuscleWork('cardio')]).toEqual([true, true, false, false])
+  })
+})
+
+describe('how long a set counted by time is to last', () => {
+  const plan = { repMin: 30, repMax: 60 }
+
+  it('is what was typed in, whatever else is known', () => {
+    expect(timedTarget(75, 40, plan, 'strength')).toBe(75)
+    expect(timedTarget(1200, 900, null, 'cardio')).toBe(1200)
+  })
+
+  it('is as long as last time, within the plan', () => {
+    expect([20, 45, 90].map((last) => timedTarget(null, last, plan, 'strength'))).toEqual([30, 45, 60])
+    expect(timedTarget(0, null, plan, 'stretching')).toBe(30)
+  })
+
+  it('is as long as last time without a plan, except for cardio, which counts up', () => {
+    expect(timedTarget(null, 45, null, 'stretching')).toBe(45)
+    expect(timedTarget(null, null, null, 'strength')).toBeNull()
+    expect(timedTarget(null, 1800, null, 'cardio')).toBeNull()
   })
 })

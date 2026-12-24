@@ -161,6 +161,16 @@ describe("a person's own exercises", () => {
     expect(await list()).toMatchObject({ archived: false })
   })
 
+  it('are of the kind the person says, and an app that does not know kinds changes none', async () => {
+    const person = await createPerson()
+    const id = newId()
+    const bridge = { name: 'Mostek', equipment: 'bodyweight', tracking: 'duration', primaryMuscles: ['lower_back'], secondaryMuscles: [] }
+    expect(await (await as(person).put(`/api/v1/exercises/${id}`, { ...bridge, category: 'stretching' })).json()).toMatchObject({ category: 'stretching' })
+    expect(await (await as(person).put(`/api/v1/exercises/${id}`, { ...bridge, name: 'Mostek gimnastyczny' })).json()).toMatchObject({ name: 'Mostek gimnastyczny', category: 'stretching' })
+    expect(await (await as(person).put(`/api/v1/exercises/${id}`, { ...bridge, category: 'cardio' })).json()).toMatchObject({ category: 'cardio' })
+    expect((await as(person).put(`/api/v1/exercises/${id}`, { ...bridge, category: 'yoga' })).status).toBe(422)
+  })
+
   it('cannot change how they are tracked once they have sets', async () => {
     const person = await createPerson()
     const id = newId()
@@ -389,6 +399,16 @@ describe('a workout', () => {
 })
 
 describe('looking back', () => {
+  it('does not count a stretch, a roll or a run as work for a muscle', async () => {
+    const person = await createPerson()
+    const seconds = (durationSec: number) => set(null, null, { durationSec })
+    const sets = ['Cat_Stretch', 'Calves-SMR', 'Running_Treadmill'].map((key) => ({ exerciseId: inCatalog(key).id, sets: [seconds(40)] }))
+    await put(person, newId(), workoutOn(MONDAY, [...sets, { exerciseId: PLANK.id, sets: [seconds(45)] }]))
+    const { weeks } = (await (await as(person).get(`/api/v1/training/summary?date=${FRIDAY}&weeks=1`)).json()) as { weeks: { hardSets: number, muscles: { muscle: string, sets: number }[] }[] }
+    expect(weeks[0]).toMatchObject({ workouts: 1, hardSets: 1 })
+    expect(weeks[0]!.muscles.map(({ muscle }) => muscle).sort()).toEqual([...PLANK.primaryMuscles, ...PLANK.secondaryMuscles].sort())
+  })
+
   it('counts hard sets per muscle for each week, half for muscles that assist', async () => {
     const person = await createPerson()
     // Monday: three hard sets of bench and one warm-up. The Monday before: one squat set, an easy one.

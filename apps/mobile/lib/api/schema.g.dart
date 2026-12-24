@@ -1817,18 +1817,19 @@ final class Exercise {
 }
 
 final class ExerciseInput {
-  const ExerciseInput({required this.name, required this.equipment, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, this.steps, this.filmUrl, this.pictureId});
-  factory ExerciseInput.fromJson(Json json) => ExerciseInput(name: json['name'] as String, equipment: Equipment.of(json['equipment']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], steps: json['steps'] == null ? null : [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String);
+  const ExerciseInput({required this.name, required this.equipment, required this.tracking, required this.primaryMuscles, required this.secondaryMuscles, this.category, this.steps, this.filmUrl, this.pictureId});
+  factory ExerciseInput.fromJson(Json json) => ExerciseInput(name: json['name'] as String, equipment: Equipment.of(json['equipment']), tracking: Tracking.of(json['tracking']), primaryMuscles: [for (final item in json['primaryMuscles'] as List) Muscle.of(item)], secondaryMuscles: [for (final item in json['secondaryMuscles'] as List) Muscle.of(item)], category: json['category'] == null ? null : ExerciseCategory.of(json['category']), steps: json['steps'] == null ? null : [for (final item in json['steps'] as List) item as String], filmUrl: json['filmUrl'] == null ? null : json['filmUrl'] as String, pictureId: json['pictureId'] == null ? null : json['pictureId'] as String);
   final String name;
   final Equipment equipment;
   final Tracking tracking;
   final List<Muscle> primaryMuscles;
   final List<Muscle> secondaryMuscles;
+  final ExerciseCategory? category;
   final List<String>? steps;
   final String? filmUrl;
   final String? pictureId;
-  Json toJson() => {'name': name, 'equipment': equipment.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], if (steps != null) 'steps': steps, if (filmUrl != null) 'filmUrl': filmUrl, if (pictureId != null) 'pictureId': pictureId};
-  ExerciseInput copyWith({String? name, Equipment? equipment, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, Object? steps = _keep, Object? filmUrl = _keep, Object? pictureId = _keep}) => ExerciseInput(name: name ?? this.name, equipment: equipment ?? this.equipment, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, steps: identical(steps, _keep) ? this.steps : steps as List<String>?, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?);
+  Json toJson() => {'name': name, 'equipment': equipment.wire, 'tracking': tracking.wire, 'primaryMuscles': [for (final item in primaryMuscles) item.wire], 'secondaryMuscles': [for (final item in secondaryMuscles) item.wire], if (category != null) 'category': category == null ? null : category!.wire, if (steps != null) 'steps': steps, if (filmUrl != null) 'filmUrl': filmUrl, if (pictureId != null) 'pictureId': pictureId};
+  ExerciseInput copyWith({String? name, Equipment? equipment, Tracking? tracking, List<Muscle>? primaryMuscles, List<Muscle>? secondaryMuscles, Object? category = _keep, Object? steps = _keep, Object? filmUrl = _keep, Object? pictureId = _keep}) => ExerciseInput(name: name ?? this.name, equipment: equipment ?? this.equipment, tracking: tracking ?? this.tracking, primaryMuscles: primaryMuscles ?? this.primaryMuscles, secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles, category: identical(category, _keep) ? this.category : category as ExerciseCategory?, steps: identical(steps, _keep) ? this.steps : steps as List<String>?, filmUrl: identical(filmUrl, _keep) ? this.filmUrl : filmUrl as String?, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?);
 }
 
 final class ExerciseProgress {

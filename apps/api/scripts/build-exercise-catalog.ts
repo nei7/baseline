@@ -182,10 +182,10 @@ function own(): Entry[] {
 }
 
 /**
- * Rows of the open list that say something the exercise plainly is not. Only the equipment and the
- * muscles: how a set is tracked stays as it was, because logged sets would lose their meaning.
+ * Rows of the open list that say something the exercise plainly is not. Only the kind, the equipment
+ * and the muscles: how a set is tracked stays as it was, because logged sets would lose their meaning.
  */
-const CORRECTIONS: Record<string, Partial<Pick<Entry, 'equipment' | 'primaryMuscles' | 'secondaryMuscles'>>> = {
+const CORRECTIONS: Record<string, Partial<Pick<Entry, 'category' | 'equipment' | 'primaryMuscles' | 'secondaryMuscles'>>> = {
   // The leg is pulled in against the cable. The list says quadriceps and has no adductors at all.
   Cable_Hip_Adduction: { primaryMuscles: ['adductors'], secondaryMuscles: [] },
   // A plate held in both hands, not a barbell.
@@ -198,7 +198,22 @@ const CORRECTIONS: Record<string, Partial<Pick<Entry, 'equipment' | 'primaryMusc
   // The list has the lats alone, for a throw that bends the whole trunk.
   Overhead_Slam: { secondaryMuscles: ['abdominals', 'shoulders'] },
   // A band around the ankles.
-  Seated_Band_Hamstring_Curl: { equipment: 'bands' }
+  Seated_Band_Hamstring_Curl: { equipment: 'bands' },
+  // Filed under stretching, though what the list itself says to do in them is work for the muscles. How
+  // a set is tracked stays: people have sets of these in seconds.
+  Lower_Back_Curl: { category: 'strength' },
+  Scissor_Kick: { category: 'strength' },
+  Sit_Squats: { category: 'strength' },
+  Stomach_Vacuum: { category: 'strength' },
+  Superman: { category: 'strength' },
+  Toe_Touchers: { category: 'strength' },
+  // Jumps, under stretching and strength.
+  Freehand_Jump_Squat: { category: 'plyometrics' },
+  Frog_Hops: { category: 'plyometrics' },
+  Split_Squats: { category: 'plyometrics' },
+  Weighted_Jump_Squat: { category: 'plyometrics' },
+  // Palms pressed together, with nothing thrown and nobody jumping.
+  Isometric_Chest_Squeezes: { category: 'strength' }
 }
 
 const input = process.argv[2]

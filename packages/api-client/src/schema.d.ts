@@ -2675,6 +2675,8 @@ export interface components {
             tracking: "weight_reps" | "bodyweight_reps" | "duration";
             primaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
             secondaryMuscles: ("chest" | "shoulders" | "triceps" | "lats" | "middle_back" | "traps" | "biceps" | "forearms" | "lower_back" | "abdominals" | "glutes" | "quadriceps" | "hamstrings" | "adductors" | "abductors" | "calves" | "neck")[];
+            /** @enum {string} */
+            category?: "strength" | "powerlifting" | "olympic" | "strongman" | "plyometrics" | "stretching" | "cardio";
             steps?: string[];
             filmUrl?: string | null;
             pictureId?: string | null;
