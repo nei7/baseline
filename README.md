@@ -405,7 +405,7 @@ Od 23 grudnia 2026 aplikacja liczy cztery oceny z danych opaski albo zegarka. Wz
 
 ### Czas: telefon i kodowanie
 
-Strona „Czas” (w „Głowie”) pokazuje dzień na jednym zegarze: sen, treningi, plan, kodowanie, skupienie, telefon i kroki. Pod spodem są liczby dnia obok tego, co u Ciebie zwykłe, a niżej miesiąc albo dwanaście tygodni dni, najczęstsze aplikacje i projekty, średnie w każdej godzinie i dniu tygodnia oraz dni z treningiem obok dni bez niego. Karta na „Dziś” mówi, ile czasu poszło dziś na telefon i kodowanie.
+Strona „Czas” (w „Głowie”) pokazuje dzień na jednym zegarze: sen, treningi, plan, kodowanie, skupienie, telefon i kroki. Pod spodem są liczby dnia obok tego, co u Ciebie zwykłe, a niżej miesiąc albo dwanaście tygodni dni, najczęstsze aplikacje i projekty, średnie w każdej godzinie i dniu tygodnia oraz dni z treningiem obok dni bez niego. Karta na „Dziś” mówi, ile czasu poszło dziś na telefon i kodowanie. Aplikacja na Androida ma tę samą stronę, tę samą kartę i połączenie z WakaTime w Ustawieniach.
 
 | Skąd | Co | Jak włączyć |
 |---|---|---|
@@ -426,11 +426,11 @@ Co warto wiedzieć:
 - Telefon i kodowanie nie mają oceny, celu, limitu ani XP. Liczy tylko serwer, przy odczycie, więc bez połączenia strony nie ma, a ze starszym serwerem nie ma też kart.
 - Najpierw zaktualizuj serwer, potem aplikację. Starszy serwer nie zna tych danych.
 
-Sprawdzone na atrapie WakaTime mówiącej jego formatem i na zdarzeniach Androida podanych w testach. Z prawdziwym kontem WakaTime i na prawdziwym telefonie nikt tego jeszcze nie uruchomił.
+Sprawdzone na atrapie WakaTime mówiącej jego formatem, na zdarzeniach Androida podanych w testach i scenariuszem na emulatorze, w którym Android sam podaje użycie telefonu, a nawyk zalicza się regułą. Z prawdziwym kontem WakaTime i na prawdziwym telefonie nikt tego jeszcze nie uruchomił.
 
 ### Nawyki zaliczane regułą
 
-W formularzu nawyku, w części „Jak się zalicza”, wybierasz „Automatycznie, według reguły”. Reguła ma od jednego do trzech warunków i zalicza nawyk, gdy spełnione są wszystkie. Wpis ręczny zawsze wygrywa.
+W formularzu nawyku, w części „Jak się zalicza”, wybierasz „Automatycznie, według reguły”. Reguła ma od jednego do trzech warunków i zalicza nawyk, gdy spełnione są wszystkie. Wpis ręczny zawsze wygrywa. Ten sam formularz, z podglądem, jest w aplikacji na Androida.
 
 | Co liczyć | Jednostka | Co jeszcze można ustawić |
 |---|---|---|
@@ -452,7 +452,7 @@ W formularzu nawyku, w części „Jak się zalicza”, wybierasz „Automatyczn
 - Formularz pokazuje, jak reguła wypadłaby w ostatnich 28 dniach, zanim cokolwiek zapiszesz. Są też gotowe początki reguł.
 - Zmiana reguły działa od dnia zmiany, a wcześniejsze dni ocenia reguła z tamtego czasu. Gdy dane się zmienią (noc przyjdzie później, telefon doczyta dzień), zaliczenie i punkty idą za nimi.
 - Energia jest źródłem tylko jako „w granicach celu”: aplikacja nie nagradza jedzenia mniej. Źródłem nie jest waga ani żadna ocena ciała.
-- Starsza aplikacja na telefonie pokazuje takie nawyki i ich zaliczenia, ale reguły nie zmienia i jej nie kasuje.
+- Starsza aplikacja na telefonie pokazuje takie nawyki i ich zaliczenia, ale reguły nie zmienia i jej nie kasuje. Tak samo nowsza reguła, której zainstalowana wersja jeszcze nie umie odczytać, zostaje nietknięta.
 
 ### API nocy
 
