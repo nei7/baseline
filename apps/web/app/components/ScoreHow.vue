@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BARRETT_2024, FOOD_SCORE_EVIDENCE, MONTEIRO_2019 } from '@baseline/shared'
+import { FOOD_SCORE_EVIDENCE, FOOD_SCORE_SOURCES } from '@baseline/shared'
 
 /** How the score is counted, what in it is ours, how sure it is and where it is from: folded until somebody asks. */
 defineProps<{
@@ -8,8 +8,6 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
-
-const sources = [BARRETT_2024, MONTEIRO_2019]
 </script>
 
 <template>
@@ -21,6 +19,7 @@ const sources = [BARRETT_2024, MONTEIRO_2019]
       <p>{{ dish ? t('dishScore.howBody') : t('foodScore.howBody') }}</p>
       <p>{{ t('foodScore.howBands') }}</p>
       <p>{{ dish ? t('dishScore.howOurs') : t('foodScore.howOurs') }}</p>
+      <p>{{ t('foodScore.howGrain') }}</p>
       <p v-if="dish">
         {{ t('dishScore.howNames') }}
       </p>
@@ -31,7 +30,7 @@ const sources = [BARRETT_2024, MONTEIRO_2019]
       <p>{{ dish ? t('dishScore.howWhole') : t('foodScore.howWhole') }}</p>
       <ul class="grid gap-1">
         <li
-          v-for="source in sources"
+          v-for="source in FOOD_SCORE_SOURCES"
           :key="source.url"
         >
           <a

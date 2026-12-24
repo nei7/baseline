@@ -137,7 +137,7 @@ class DishScoreCard extends ConsumerWidget {
         Fold(
           t('foodScore.how'),
           child: Gaps(8, [
-            for (final key in const ['dishScore.howBody', 'foodScore.howBands', 'dishScore.howOurs', 'dishScore.howNames'])
+            for (final key in const ['dishScore.howBody', 'foodScore.howBands', 'dishScore.howOurs', 'foodScore.howGrain', 'dishScore.howNames'])
               Text(t(key), style: context.smallMuted),
             Align(alignment: Alignment.centerLeft, child: EvidenceBadge(content.foodScoreEvidence)),
             Text(t('foodScore.howSure'), style: context.smallMuted),

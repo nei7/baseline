@@ -48,7 +48,7 @@ const content = {
   reminders: { ...shared.REMINDER_TEXTS, habit: shared.HABIT_TEXT, week: shared.WEEK_TEXT, test: shared.TEST_TEXT },
   notices: { habitNamedBody: shared.HABIT_NAMED_BODY, buttons: shared.NOTICE_BUTTONS },
   loadSources: shared.LOAD_SOURCES,
-  foodScore: { evidence: shared.FOOD_SCORE_EVIDENCE, sources: [shared.BARRETT_2024, shared.MONTEIRO_2019] },
+  foodScore: { evidence: shared.FOOD_SCORE_EVIDENCE, sources: shared.FOOD_SCORE_SOURCES },
   scoreSources: { sleep: shared.SLEEP_SCORE_SOURCES, recovery: shared.RECOVERY_SOURCES, strain: shared.STRAIN_SOURCES, stress: shared.STRESS_LEVEL_SOURCES },
   sources: {
     bell2023: shared.BELL_2023,

@@ -1,6 +1,6 @@
 /**
  * Where the score of a food comes from, and how much it is worth. Checked at Crossref and in the
- * papers themselves on the date below. What is known of it is from watching people, not from an
+ * papers themselves on the dates below. What is known of it is from watching people, not from an
  * experiment, so by the grades of habit-library.ts the evidence is weak: C. The screen says so, and
  * that ours is counted from a label, not in a laboratory.
  */
@@ -28,3 +28,41 @@ export const MONTEIRO_2019: Source = {
   citation: 'Monteiro C.A. i in. (2019). Ultra-processed foods: what they are and how to identify them. Public Health Nutrition 22(5):936–941.',
   url: 'https://doi.org/10.1017/S1368980018003762'
 }
+
+/*
+ * Why white rice, light groats and pasta lose no points here for refined grain, though the authors of
+ * the score take about 15 for it: the owner's decision of 2026-12-24, after a reading of the four
+ * studies below on that day. All of them watched people, so they are as weak as the rest. Nobody has
+ * studied semolina, couscous or light groats by themselves: they are counted like the rice.
+ */
+
+/** Of heart disease, cancer and death there was "little evidence of an association with refined grains, white rice, total rice, or total grains". */
+export const AUNE_2016: Source = {
+  citation: 'Aune D. i in. (2016). Whole grain consumption and risk of cardiovascular disease, cancer, and all cause and cause specific mortality: systematic review and dose-response meta-analysis of prospective studies. BMJ 353:i2716.',
+  url: 'https://doi.org/10.1136/bmj.i2716'
+}
+
+/**
+ * 137,130 people in 21 countries, for 9.5 years. White rice went with nothing, also from 450 g of it a
+ * day (hazard ratio 0.97, 0.86 to 1.08). Refined grain, which there is white bread, pasta, breakfast
+ * cereals, crackers and cakes together, went with more deaths from 350 g a day (1.27, 1.11 to 1.46).
+ */
+export const SWAMINATHAN_2021: Source = {
+  citation: 'Swaminathan S. i in. (2021). Associations of cereal grains intake with cardiovascular disease and mortality across 21 countries in Prospective Urban and Rural Epidemiology study: prospective cohort study. BMJ 372:m4948.',
+  url: 'https://doi.org/10.1136/bmj.m4948'
+}
+
+/** 84,555 women after menopause. Those who ate the most pasta had no more heart disease than those who ate the least (0.89, 0.83 to 0.96), and as much diabetes (1.02, 0.96 to 1.07). */
+export const HUANG_2021: Source = {
+  citation: 'Huang M. i in. (2021). Pasta meal intake in relation to risks of type 2 diabetes and atherosclerotic cardiovascular disease in postmenopausal women: findings from the Women’s Health Initiative. BMJ Nutrition, Prevention & Health 4(1):195–205.',
+  url: 'https://doi.org/10.1136/bmjnph-2020-000198'
+}
+
+/** The other side of it: type 2 diabetes was more common in those who ate the most white rice (1.55, 1.20 to 2.01) in China and Japan, where people had three to four servings a day, and not in the West (1.12, 0.94 to 1.33). */
+export const HU_2012: Source = {
+  citation: 'Hu E.A., Pan A., Malik V., Sun Q. (2012). White rice consumption and risk of type 2 diabetes: meta-analysis and systematic review. BMJ 344:e1454.',
+  url: 'https://doi.org/10.1136/bmj.e1454'
+}
+
+/** In the order in which the screen speaks of them. */
+export const FOOD_SCORE_SOURCES: Source[] = [BARRETT_2024, MONTEIRO_2019, AUNE_2016, SWAMINATHAN_2021, HUANG_2021, HU_2012]
