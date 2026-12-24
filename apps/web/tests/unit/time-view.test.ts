@@ -4,8 +4,12 @@ import {
   PROJECT_ROWS,
   ROW_MARKS,
   ROW_TONES,
+  SIDE_KINDS,
+  TIME_FIGURES,
   TIME_PERIODS,
   TIME_ROWS,
+  TODAY_KINDS,
+  TREND_KINDS,
   aroundSleepWords,
   clockOf,
   dayFigures,
@@ -23,6 +27,7 @@ import {
   stretchTable,
   timeAt,
   timeRows,
+  todayLines,
   trendBand,
   trendKinds,
   trendLine,
@@ -318,6 +323,19 @@ describe('the numbers of a day', () => {
     expect(untilWords(at('14:00'), false)).toEqual({ key: 'time.until.partial', named: { time: '14:00' }, count: null })
   })
 
+  it('are two on the first screen, the phone and coding, each with how far it was read', () => {
+    expect(todayLines(aDay())).toEqual([{ kind: 'screen', text: '2 h 40 min', asOf: null }, { kind: 'coding', text: '4 h 25 min', asOf: null }])
+    const soFar = aDay({ screen: { ...aDay().screen!, seconds: 4140, until: at('14:02') }, coding: { ...aDay().coding!, seconds: 8040, until: at('13:00') } })
+    expect(todayLines(soFar)).toEqual([{ kind: 'screen', text: '1 h 9 min', asOf: '14:02' }, { kind: 'coding', text: '2 h 14 min', asOf: '13:00' }])
+    expect(todayLines(aDay({ screen: null }))).toEqual([{ kind: 'coding', text: '4 h 25 min', asOf: null }])
+  })
+
+  it('are none on the first screen for a day without the phone and without coding, and for one that is not known', () => {
+    expect(todayLines(aDay({ screen: null, coding: null, focus: null }))).toEqual([])
+    expect(todayLines(emptyDay())).toEqual([])
+    expect(todayLines(null)).toEqual([])
+  })
+
   it('tell the phone around the night from the evening to the morning', () => {
     expect(aroundSleepWords(aDay().aroundSleep)).toEqual([
       { key: 'time.around.before', named: { span: '1 h', time: '22 min' }, count: null },
@@ -488,6 +506,17 @@ describe('the words these rules name', () => {
       ...[...CODING_PROBLEMS, 'other'].map(problem => problemKey(problem)!)
     ]
     expect(new Set(keys).size).toBe(8 + 2 + 8 + 3 + 5)
+    for (const key of keys) expect(typeof message(key), key).toBe('string')
+  })
+
+  it('are there for every kind the screens write out by its name', () => {
+    const keys = [
+      ...TIME_FIGURES.map(kind => `time.figures.${kind}`),
+      ...TREND_KINDS.flatMap(kind => [`time.kinds.${kind}`, `time.trends.names.${kind}`]),
+      ...SIDE_KINDS.map(kind => `time.training.kinds.${kind}`),
+      ...Object.keys(TIME_PERIODS).map(period => `time.periods.${period}`),
+      ...TODAY_KINDS.map(kind => `time.today.${kind}`)
+    ]
     for (const key of keys) expect(typeof message(key), key).toBe('string')
   })
 

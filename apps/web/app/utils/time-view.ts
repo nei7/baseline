@@ -329,6 +329,25 @@ export function dayFigures(day: TimeDay, usual: TimeReport['usual'] | null): Tim
  */
 export const untilWords = (until: number, today: boolean): TimeWords | null => (until >= DAY_S ? null : words(today ? 'time.until.soFar' : 'time.until.partial', { time: clockOf(until) }))
 
+/** What the first screen says of today, in this order. */
+export const TODAY_KINDS = ['screen', 'coding'] as const
+
+export interface TodayLine {
+  kind: (typeof TODAY_KINDS)[number]
+  /** How much of it there is. */
+  text: string
+  /** The hour the reading goes to, while it stops before the end of the day. null: the day was read to its end. */
+  asOf: string | null
+}
+
+/** The time on the phone and the time coding of a day, each with how far it was read. Empty for a day that has neither, and for one that is not known. */
+export function todayLines(day: TimeDay | null): TodayLine[] {
+  return TODAY_KINDS.flatMap((kind) => {
+    const reading = day?.[kind]
+    return reading ? [{ kind, text: secondsText(reading.seconds), asOf: reading.until < DAY_S ? clockOf(reading.until) : null }] : []
+  })
+}
+
 /**
  * The phone around the night, one line for each thing that is known, from the evening to the
  * morning. Facts only: nothing here says how it should be. A phone that was in the hand, or was
@@ -375,7 +394,8 @@ export const trendKinds = (days: readonly TimeTotals[]): TrendKind[] => TREND_KI
 /**
  * The days that count on a chart: those that are over and were read to their end. A day still going
  * on, or one the phone was read on only till noon, would pass for a day with little in it. The
- * editor says nothing of how far it was read, so of coding every day before today counts.
+ * totals of a day say how far the phone was read and not how far the editor was, so of coding every
+ * day before today counts: WakaTime is read again after a day has ended.
  */
 function wholeDays(days: readonly TimeTotals[], kind: TrendKind, today: LocalDate): DayValue[] {
   return days.flatMap((day) => {

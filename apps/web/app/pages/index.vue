@@ -253,6 +253,8 @@ watch(
 
       <StepsTodayCard :date="day.date" />
 
+      <TimeTodayCard :date="day.date" />
+
       <PlanTodayCard :hard="hard" />
 
       <TrainingTodayCard />

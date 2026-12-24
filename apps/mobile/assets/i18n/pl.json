@@ -2289,6 +2289,11 @@
     "unlocks": "{n} odblokowanie | {n} odblokowania | {n} odblokowań",
     "done": "zrobione",
     "toSettings": "Otwórz Ustawienia",
+    "today": {
+      "screen": "Telefon: {time}",
+      "coding": "Kodowanie: {time}",
+      "asOf": "stan na {time}"
+    },
     "rows": {
       "sleep": "Sen",
       "workouts": "Trening",
