@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { AREAS, type Habit, type HabitInput, type HabitKind, type HabitSchedule, type HabitTemplate, habitTargetProblem } from '@baseline/shared'
+import { AREAS, HABIT_SOURCES, type Habit, type HabitInput, type HabitKind, type HabitSchedule, type HabitTemplate, autoOfRule, habitTargetProblem, isAtMost, ruleOfAuto, ruleProblem } from '@baseline/shared'
 import type { FormError } from '@nuxt/ui'
 
 /**
- * A habit, for creating and for editing. Besides what and how often, it asks for the two things
- * that make a habit stick: after what and where it happens, and its smallest version.
+ * A habit, for creating and for editing. Besides what and how often, it asks how the habit gets
+ * kept (by hand, or by a rule over what the app already records) and for the two things that make
+ * a habit stick: after what and where it happens, and its smallest version.
  */
 const props = defineProps<{
   /** Editing: the habit as it is. Its kind cannot change. */
@@ -22,10 +23,15 @@ const { t } = useI18n()
 const source = props.habit ?? null
 const template = props.template ?? null
 const schedule = source?.schedule ?? template?.schedule ?? { type: 'daily' as const }
+const startKind: HabitKind = source?.kind ?? template?.kind ?? 'boolean'
+/** What keeps the habit by itself. One from the library, or saved before rules, has the rule its automatic keeping means. */
+const saved = source ? (source.rule ?? ruleOfAuto(source.auto)) : ruleOfAuto(template?.auto)
+/** A rule this version of the app cannot read: it is shown as it is and goes back to the server untouched. */
+const foreign = saved !== null && !readsRule(saved) ? saved : null
 
 const state = reactive({
   name: source?.name ?? template?.name.pl ?? '',
-  kind: (source?.kind ?? template?.kind ?? 'boolean') as HabitKind,
+  kind: startKind,
   area: source?.area ?? template?.area ?? 'mind',
   unit: source?.unit ?? template?.unit?.pl ?? '',
   target: formatDecimal(source?.target ?? template?.target),
@@ -37,19 +43,37 @@ const state = reactive({
   cue: source?.cue ?? '',
   minimalLabel: source?.minimalLabel ?? template?.minimalLabel.pl ?? '',
   // Kept by what is recorded elsewhere in the app, so it is not ticked twice.
-  autoType: ((source ? source.auto?.type : template?.auto?.type) ?? 'none') as 'none' | 'workout' | 'sleep' | 'journal',
-  sleepHours: formatDecimal((source ? source.auto : template?.auto)?.type === 'sleep' ? ((source ? source.auto : template?.auto) as { type: 'sleep', hours: number }).hours : 7)
+  rule: draftOf(foreign ? null : saved, startKind)
 })
 
 const counted = computed(() => state.kind !== 'boolean')
-const hasMinimalTarget = computed(() => state.kind === 'quantity' || state.kind === 'duration')
+
+/** The rule the fields stand for, and the numbers in it that are no numbers. */
+const drafted = computed(() => readDraft(state.rule, state.kind))
+const rule = computed(() => foreign ?? drafted.value.rule)
+/** A rule over a week is kept once a week and has no smaller version, so neither is asked for. */
+const weekly = computed(() => rule.value?.weekly === true)
+/** A habit kept by staying under something has nothing to be reminded of. */
+const atMost = computed(() => isAtMost({ kind: state.kind, rule: rule.value }))
+const hasMinimalTarget = computed(() => (state.kind === 'quantity' || state.kind === 'duration') && !weekly.value)
+
+/** The form of a unit that goes with a target: that of many ("kroków"). */
+const MANY = 5
+/** An amount counted by a rule is in the unit of what the rule counts, so the unit is not asked for. */
+const ruleUnit = computed(() => {
+  const name = counted.value && drafted.value.rule ? state.rule.all[0]!.of : null
+  return name === null ? null : t(`habits.rule.units.${ruleUnitOf(name, HABIT_SOURCES[name])}`, MANY)
+})
+
+/** The habit as far as its rule needs it, for the rule said in words. */
+const ruled = computed(() => {
+  const target = counted.value ? parseDecimal(state.target) : null
+  return { kind: state.kind, target: target === null || Number.isNaN(target) ? null : target, rule: rule.value }
+})
 
 const kindItems = computed(() => (['boolean', 'quantity', 'duration', 'limit'] as const).map(kind => ({ label: t(`habits.kinds.${kind}`), value: kind })))
 const areaItems = computed(() => AREAS.map(area => ({ label: t(`areas.${area}`), value: area })))
 const scheduleItems = computed(() => (['daily', 'weekdays', 'timesPerWeek'] as const).map(type => ({ label: t(`habits.schedules.${type}`), value: type })))
-const autoItems = computed(() => (['none', 'workout', 'sleep', 'journal'] as const).map(type => ({ label: t(`habits.auto.${type}`), value: type })))
-/** A habit made from the library may be kept by one kind of entry; one set up here by any kind. */
-const journalKind = (source ? (source.auto?.type === 'journal' ? source.auto.kind : null) : template?.auto?.type === 'journal' ? template.auto.kind : null) ?? null
 const timesItems = computed(() => [1, 2, 3, 4, 5, 6].map(n => ({ label: t('habits.form.timesOption', { n }, n), value: n })))
 
 // 2026-12-14 is a Monday; the names come out in the person's language.
@@ -68,31 +92,30 @@ watch(
   (kind) => {
     // A walk is counted in minutes; saves typing the obvious.
     if (kind === 'duration' && state.unit.trim() === '') state.unit = t('habits.form.minutes')
+    // What the rule counts has to go with the new kind.
+    state.rule = fittedDraft(state.rule, kind)
   }
 )
 
 function build(): Omit<HabitInput, 'effectiveFrom'> {
-  const scheduleValue: HabitSchedule
-    = state.scheduleType === 'weekdays' ? { type: 'weekdays', days: state.days } : state.scheduleType === 'timesPerWeek' ? { type: 'timesPerWeek', times: state.times } : { type: 'daily' }
+  const scheduleValue: HabitSchedule = weekly.value
+    ? { type: 'timesPerWeek', times: 1 }
+    : state.scheduleType === 'weekdays' ? { type: 'weekdays', days: state.days } : state.scheduleType === 'timesPerWeek' ? { type: 'timesPerWeek', times: state.times } : { type: 'daily' }
   return {
     name: state.name.trim(),
     kind: state.kind,
     area: state.area,
-    unit: counted.value ? state.unit.trim() || null : null,
+    unit: counted.value ? (ruleUnit.value ?? state.unit.trim()) || null : null,
     target: counted.value ? parseDecimal(state.target) : null,
     minimalTarget: hasMinimalTarget.value ? parseDecimal(state.minimalTarget) : null,
     schedule: scheduleValue,
-    time: state.time.slice(0, 5) || null,
+    time: atMost.value ? null : state.time.slice(0, 5) || null,
     cue: state.cue.trim() || null,
     minimalLabel: state.minimalLabel.trim() || null,
     templateId: source?.templateId ?? template?.id ?? null,
-    auto: counted.value || state.autoType === 'none'
-      ? null
-      : state.autoType === 'workout'
-        ? { type: 'workout' }
-        : state.autoType === 'journal'
-          ? { type: 'journal', kind: journalKind }
-          : { type: 'sleep', hours: parseDecimal(state.sleepHours) ?? Number.NaN },
+    rule: rule.value,
+    // The same thing as an app from before rules reads it.
+    auto: foreign ? (source?.auto ?? null) : autoOfRule(state.kind, rule.value),
     archived: source?.archivedAt != null
   }
 }
@@ -110,10 +133,26 @@ function validate(): FormError[] {
     const problem = habitTargetProblem({ kind: habit.kind, unit: habit.unit ?? null, target: habit.target ?? null, minimalTarget: habit.minimalTarget ?? null })
     if (problem) errors.push({ name: problem.path, message: t(TARGET_MESSAGES[problem.path] ?? 'habits.form.targetInvalid') })
   }
-  if (state.scheduleType === 'weekdays' && state.days.length === 0) errors.push({ name: 'days', message: t('habits.form.daysRequired') })
-  if (habit.auto?.type === 'sleep' && !(habit.auto.hours >= 1 && habit.auto.hours <= 14)) errors.push({ name: 'sleepHours', message: t('habits.form.sleepHoursInvalid') })
+  if (!weekly.value && state.scheduleType === 'weekdays' && state.days.length === 0) errors.push({ name: 'days', message: t('habits.form.daysRequired') })
+  for (const problem of drafted.value.problems) errors.push({ name: problem.name, message: t(problem.key, problem.named ?? {}) })
+  // A rule of a later version is for the server to judge: this version does not know its sources.
+  if (!foreign && habit.rule && drafted.value.problems.length === 0) {
+    const problem = ruleProblem({ kind: habit.kind, rule: habit.rule, schedule: habit.schedule, minimalTarget: habit.minimalTarget ?? null })
+    const said = problem ? fieldProblem(problem, habit.rule) : null
+    if (said) errors.push({ name: said.name, message: t(said.key, said.named ?? {}) })
+  }
   return errors
 }
+
+/** The habit as the preview asks about it. null while something the rule goes by is still wrong, or the rule is not ours to read. */
+const tried = computed(() => {
+  const habit = build()
+  if (foreign || !habit.rule || drafted.value.problems.length > 0) return null
+  const fields = { kind: habit.kind, rule: habit.rule, target: habit.target ?? null, minimalTarget: habit.minimalTarget ?? null, schedule: habit.schedule }
+  if (Number.isNaN(fields.target) || Number.isNaN(fields.minimalTarget)) return null
+  if (fields.schedule.type === 'weekdays' && fields.schedule.days.length === 0) return null
+  return (habitTargetProblem({ ...fields, unit: null }) ?? ruleProblem(fields)) ? null : fields
+})
 
 function onSubmit() {
   if (validate().length === 0) emit('submit', build())
@@ -165,13 +204,20 @@ function onSubmit() {
       </UFormField>
     </div>
 
+    <HabitRuleFields
+      v-model="state.rule"
+      :kind="state.kind"
+      :ruled="ruled"
+      :foreign="foreign !== null"
+    />
+
     <div
       v-if="counted"
       class="grid gap-5 sm:grid-cols-3"
     >
       <UFormField
         name="target"
-        :label="state.kind === 'limit' ? t('habits.form.limit') : t('habits.form.target')"
+        :label="state.kind === 'limit' ? (weekly ? t('habits.rule.limitWeek') : t('habits.form.limit')) : weekly ? t('habits.rule.targetWeek') : t('habits.form.target')"
         required
       >
         <UInput
@@ -184,9 +230,17 @@ function onSubmit() {
       <UFormField
         name="unit"
         :label="t('habits.form.unit')"
-        required
+        :required="ruleUnit === null"
+        :help="ruleUnit === null ? undefined : t('habits.rule.unitFromRule')"
       >
         <UInput
+          v-if="ruleUnit !== null"
+          :model-value="ruleUnit"
+          disabled
+          class="w-full"
+        />
+        <UInput
+          v-else
           v-model="state.unit"
           :placeholder="t('habits.form.unitPlaceholder')"
           maxlength="20"
@@ -208,7 +262,16 @@ function onSubmit() {
       </UFormField>
     </div>
 
+    <HabitRulePreview :habit="tried" />
+
+    <p
+      v-if="weekly"
+      class="text-sm text-muted"
+    >
+      {{ t('habits.rule.onceAWeek') }}
+    </p>
     <UFormField
+      v-else
       name="scheduleType"
       :label="t('habits.form.schedule')"
     >
@@ -220,7 +283,7 @@ function onSubmit() {
     </UFormField>
 
     <UFormField
-      v-if="state.scheduleType === 'weekdays'"
+      v-if="!weekly && state.scheduleType === 'weekdays'"
       name="days"
       :label="t('habits.form.days')"
     >
@@ -241,7 +304,7 @@ function onSubmit() {
     </UFormField>
 
     <UFormField
-      v-if="state.scheduleType === 'timesPerWeek'"
+      v-if="!weekly && state.scheduleType === 'timesPerWeek'"
       name="times"
       :label="t('habits.form.times')"
     >
@@ -252,7 +315,14 @@ function onSubmit() {
       />
     </UFormField>
 
+    <p
+      v-if="atMost"
+      class="text-sm text-muted"
+    >
+      {{ t('habits.rule.noReminder') }}
+    </p>
     <UFormField
+      v-else
       name="time"
       :label="t('habits.form.time')"
       :hint="t('common.optional')"
@@ -264,35 +334,6 @@ function onSubmit() {
         class="w-full sm:w-64"
       />
     </UFormField>
-
-    <div
-      v-if="!counted"
-      class="grid gap-5 sm:grid-cols-[1fr_10rem]"
-    >
-      <UFormField
-        name="autoType"
-        :label="t('habits.form.auto')"
-        :help="t('habits.form.autoHelp')"
-      >
-        <USelect
-          v-model="state.autoType"
-          :items="autoItems"
-          class="w-full"
-        />
-      </UFormField>
-      <UFormField
-        v-if="state.autoType === 'sleep'"
-        name="sleepHours"
-        :label="t('habits.form.sleepHours')"
-      >
-        <UInput
-          v-model="state.sleepHours"
-          inputmode="decimal"
-          autocomplete="off"
-          class="w-full"
-        />
-      </UFormField>
-    </div>
 
     <fieldset class="grid gap-5 rounded-lg border border-default p-4">
       <legend class="px-1 text-sm font-medium text-highlighted">

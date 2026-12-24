@@ -261,17 +261,210 @@
       "cueHelp": "Na przykład: „Po porannej kawie, w kuchni”.",
       "cueExample": "Na przykład: „{example}”.",
       "minimalLabel": "Wersja minimum",
-      "minimalLabelHelp": "Co zrobisz w dzień, w którym nie masz siły na całość? Dwie minuty wystarczą.",
-      "auto": "Zaliczaj automatycznie",
-      "autoHelp": "Nawyk zaliczy się sam z tego, co już zapisujesz. To, co zaznaczysz ręcznie, zawsze ma pierwszeństwo.",
-      "sleepHours": "Co najmniej godzin",
-      "sleepHoursInvalid": "Podaj liczbę godzin od 1 do 14."
+      "minimalLabelHelp": "Co zrobisz w dzień, w którym nie masz siły na całość? Dwie minuty wystarczą."
     },
-    "auto": {
-      "none": "Nie, zaznaczam ręcznie",
-      "workout": "Po ukończonym treningu",
-      "sleep": "Gdy sen z check-inu lub opaski jest dość długi",
-      "journal": "Gdy w dzienniku jest wpis"
+    "rule": {
+      "title": "Jak się zalicza",
+      "byHand": "Ręcznie",
+      "byHandHelp": "Odhaczasz nawyk na ekranie Dziś.",
+      "byRule": "Automatycznie, według reguły",
+      "byRuleHelp": "Aplikacja liczy to, co już zapisujesz albo co przysyłają Twoje urządzenia.",
+      "presets": "Możesz zacząć od gotowej reguły i ją zmienić.",
+      "condition": "Warunek {n}",
+      "allMust": "Nawyk zalicza się, gdy spełnione są wszystkie warunki.",
+      "add": "Dodaj warunek",
+      "remove": "Usuń warunek {n}",
+      "source": "Co liczyć",
+      "amount": "Ile",
+      "limit": "Co najmniej czy najwyżej",
+      "time": "Kiedy",
+      "when": {
+        "day": "dziennie",
+        "week": "w tygodniu",
+        "hours": "między {from} a {to}",
+        "hoursWeek": "w tygodniu, między {from} a {to}",
+        "bedtimeHour": "w godzinie przed snem",
+        "bedtime": "w ostatnich {time} przed snem",
+        "wakingHour": "w godzinie po przebudzeniu",
+        "waking": "w pierwszych {time} po przebudzeniu"
+      },
+      "from": "Od godziny",
+      "to": "Do godziny",
+      "within": "Jak długo",
+      "weekly": "Licz cały tydzień razem",
+      "weeklyHelp": "Suma od poniedziałku do niedzieli zamiast każdego dnia osobno.",
+      "weeklyOff": "Sen, białko i czas tuż przy śnie liczą się tylko na dzień.",
+      "onceAWeek": "Reguła na tydzień zalicza się raz w tygodniu, więc częstotliwości tu nie wybierasz.",
+      "byTarget": "Progiem jest cel nawyku, który podajesz niżej.",
+      "unitFromRule": "Wynika z tego, co liczy reguła.",
+      "targetWeek": "Cel na tydzień",
+      "limitWeek": "Najwyżej w tygodniu",
+      "noReminder": "Przy „najwyżej” nie ma przypomnienia o godzinie, bo nie ma tu nic do zrobienia.",
+      "inWords": "Twoja reguła",
+      "foreign": "Ta reguła pochodzi z nowszej wersji aplikacji. Tutaj nie da się jej zmienić, a przy zapisie zostanie taka, jaka jest.",
+      "only": {
+        "apps": "Tylko te aplikacje",
+        "projects": "Tylko te projekty",
+        "journal": "Tylko takie wpisy"
+      },
+      "onlyAll": {
+        "apps": "Wszystkie aplikacje",
+        "projects": "Wszystkie projekty",
+        "journal": "Każdy wpis"
+      },
+      "onlyNone": {
+        "apps": "Aplikacje pojawią się tu, gdy telefon prześle czas przed ekranem.",
+        "projects": "Projekty pojawią się tu po połączeniu z WakaTime."
+      },
+      "parts": {
+        "training": "Trening",
+        "sleep": "Sen",
+        "journal": "Dziennik",
+        "steps": "Kroki",
+        "screen": "Telefon",
+        "coding": "Kodowanie",
+        "food": "Jedzenie"
+      },
+      "sources": {
+        "workouts": "Skończone treningi",
+        "workout_minutes": "Czas treningu",
+        "sleep_hours": "Godziny snu",
+        "journal": "Wpisy w dzienniku",
+        "steps": "Kroki",
+        "screen_minutes": "Czas przed ekranem telefonu",
+        "unlocks": "Odblokowania telefonu",
+        "coding_minutes": "Czas kodowania",
+        "focus_minutes": "Kodowanie w skupieniu",
+        "protein": "Białko",
+        "energy_on_target": "Energia w granicach celu",
+        "food_logged": "Zapisane posiłki"
+      },
+      "subjects": {
+        "workouts": "Treningi",
+        "workout_minutes": "Czas treningu",
+        "sleep_hours": "Sen",
+        "journal": "Dziennik",
+        "steps": "Kroki",
+        "screen_minutes": "Telefon",
+        "unlocks": "Odblokowania telefonu",
+        "coding_minutes": "Kodowanie",
+        "focus_minutes": "Skupienie",
+        "protein": "Białko",
+        "energy_on_target": "Energia w granicach celu",
+        "food_logged": "Posiłki zapisane w dzienniku"
+      },
+      "about": {
+        "workouts": "Skończone treningi, w których jest co najmniej jedna wykonana seria. Przy godzinach liczy się ten, który się w nich zaczął.",
+        "workout_minutes": "Czas od początku do końca skończonego treningu.",
+        "sleep_hours": "Liczą się godziny z check-inu, a gdy ich nie ma, z opaski lub zegarka.",
+        "journal": "Wpisy napisane tego dnia.",
+        "steps": "Kroki z opaski, zegarka albo telefonu.",
+        "screen_minutes": "Czas, w którym telefon był odblokowany. Przysyła go aplikacja na Androida.",
+        "unlocks": "Ile razy telefon został odblokowany. Przysyła to aplikacja na Androida.",
+        "coding_minutes": "Czas kodowania z WakaTime.",
+        "focus_minutes": "Kodowanie przez co najmniej {min} minut bez telefonu w ręku. Spojrzenie na telefon krótsze niż {s} sekund go nie przerywa. Potrzebne są WakaTime i telefon.",
+        "protein": "Białko z dziennika posiłków.",
+        "energy_on_target": "Energia z dziennika w granicach {percent}% od Twojego celu żywieniowego. Liczymy ją po zakończeniu dnia.",
+        "food_logged": "Dzień z choć jednym wpisem w dzienniku posiłków."
+      },
+      "limits": {
+        "least": "co najmniej",
+        "most": "najwyżej"
+      },
+      "units": {
+        "minutes": "min",
+        "hours": "h",
+        "grams": "g",
+        "steps": "krok | kroki | kroków",
+        "workouts": "trening | treningi | treningów",
+        "journal": "wpis | wpisy | wpisów",
+        "unlocks": "raz | razy | razy",
+        "days": "dzień | dni | dni"
+      },
+      "whens": {
+        "day": "O każdej porze",
+        "hours": "W wybranych godzinach",
+        "bedtime": "Przed snem",
+        "waking": "Po przebudzeniu"
+      },
+      "amounts": {
+        "workouts": "{n} trening | {n} treningi | {n} treningów",
+        "journal": "{n} wpis | {n} wpisy | {n} wpisów",
+        "unlocks": "{n} raz | {n} razy | {n} razy",
+        "days": "{n} dzień | {n} dni | {n} dni"
+      },
+      "words": {
+        "asked": "{what}: {limit} {amount}",
+        "askedWhen": "{what}: {limit} {amount} {when}",
+        "count": "{amount} {when}",
+        "only": "{what} ({names})",
+        "andMore": "{names} i jeszcze {n}",
+        "unknown": "Warunek z nowszej wersji aplikacji"
+      },
+      "counted": {
+        "least": "{value} z {asked}",
+        "most": "{value} z najwyżej {asked}",
+        "week": "{line} w tym tygodniu",
+        "weekThen": "{line} od poniedziałku",
+        "named": "{what}: {line}",
+        "steps": "{n} kroku | {n} kroków | {n} kroków",
+        "days": "{n} dnia | {n} dni | {n} dni",
+        "yes": "tak",
+        "no": "nie",
+        "notYet": "jeszcze nie"
+      },
+      "nothing": {
+        "training": "brak danych o treningach",
+        "sleep": "brak godzin snu",
+        "journal": "brak danych o wpisach",
+        "steps": "brak odczytu kroków",
+        "screen": "brak odczytu z telefonu",
+        "coding": "brak danych z WakaTime",
+        "food": "nic w dzienniku posiłków",
+        "near": "brak nocy albo odczytu z telefonu",
+        "focus": "brak danych z WakaTime albo z telefonu",
+        "energy": "okaże się po zakończeniu dnia",
+        "target": "brak celu żywieniowego"
+      },
+      "notes": {
+        "weekly": "Liczy się suma od poniedziałku do niedzieli, a nawyk zalicza się raz w tygodniu.",
+        "overMidnight": "Godziny przechodzą przez północ, więc liczą się do dnia, w którym się kończą.",
+        "bedtime": "Czas przed snem liczy się do dnia, w którym się budzisz.",
+        "atMost": "„Najwyżej” rozstrzyga się dopiero po czasie, którego dotyczy. Wcześniej widać samą liczbę.",
+        "byHand": "To, co zaznaczysz ręcznie, zawsze ma pierwszeństwo."
+      },
+      "problems": {
+        "number": "Podaj liczbę.",
+        "least": "Podaj liczbę większą od zera, najwyżej {max}.",
+        "most": "Podaj liczbę od 0 do {max}.",
+        "days": "Podaj liczbę dni od 1 do {max}.",
+        "other": "Tej reguły nie da się tak zapisać. Zmień warunek albo zaznaczaj nawyk ręcznie."
+      },
+      "preview": {
+        "title": "Ostatnie {n} dni według tej reguły",
+        "kept": "Nawyk zaliczyłby się {n} raz. | Nawyk zaliczyłby się {n} razy. | Nawyk zaliczyłby się {n} razy.",
+        "keptNone": "W tych dniach nawyk by się nie zaliczył.",
+        "known": "Dane są z {known} z {n} dni. Dzień bez danych się nie zalicza.",
+        "usual": "Zwykle wychodziło od {low} do {high}.",
+        "failed": "Nie da się teraz pokazać, jak ta reguła wyglądałaby w ostatnich dniach. Nawyk możesz zapisać mimo to.",
+        "needsTitle": "Na razie nie ma z czego tego policzyć. Najpierw potrzebne są:",
+        "needs": {
+          "training": "skończone treningi",
+          "sleep": "godziny snu w check-inie albo noc z opaski lub zegarka",
+          "journal": "wpisy w dzienniku",
+          "steps": "kroki z opaski, zegarka albo telefonu",
+          "screen": "telefon z aplikacją na Androida, który przysyła czas przed ekranem",
+          "coding": "połączenie z WakaTime w Ustawieniach",
+          "food": "wpisy w dzienniku posiłków",
+          "near": "noc z opaski lub zegarka i telefon, który przysyła czas przed ekranem",
+          "focus": "połączenie z WakaTime i telefon, który przysyła czas przed ekranem",
+          "target": "cel żywieniowy i wpisy w dzienniku posiłków"
+        },
+        "other": "pozostałe dni",
+        "unknown": "brak danych",
+        "line": "{limit} {amount}",
+        "counted": "Policzone"
+      }
     }
   },
   "library": {
