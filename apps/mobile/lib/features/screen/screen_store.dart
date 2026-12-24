@@ -33,6 +33,11 @@ class ScreenStore extends PersonalStore {
   /// The person wants it read, and Android does not let the app any more. Nothing is read then.
   bool get refused => _device.screen && available == true && !allowed;
 
+  /// The person was sent to the page of the system, and is back without Android letting the app in.
+  /// From Android 15 on it does not let them say yes to an app that is not from a shop, until they
+  /// allow that on the page about the app: nothing here can see which it was, so the way is told.
+  bool get waits => _asked && available == true && !allowed;
+
   /// Whether Android failed to hand over what it has.
   bool unreadable = false;
 

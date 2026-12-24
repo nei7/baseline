@@ -167,6 +167,16 @@ class _NightsCardState extends ConsumerState<NightsCard> with Reloading {
         value: screen.here,
         onChanged: _busy ? null : (on) => _do((_) => _switchScreen(on: on)),
       ),
+      if (screen.waits)
+        Notice(
+          t('screen.waits'),
+          body: t('screen.waitsBody'),
+          icon: LucideIcons.lock,
+          actions: [
+            Btn(t('screen.settings'), look: Look.outline, tone: Tone.neutral, small: true, onPressed: _busy ? null : () => _do((_) => _openAccess())),
+            Btn(t('common.cancel'), look: Look.ghost, tone: Tone.neutral, small: true, onPressed: _busy ? null : () => _do((_) => screen.switchOff())),
+          ],
+        ),
       if (screen.refused)
         Notice(
           t('screen.refused'),

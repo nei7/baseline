@@ -189,6 +189,8 @@
       "body": "Baseline przeczyta z Androida, kiedy ten telefon był odblokowany i ile czasu zajęła wtedy każda aplikacja. Wyśle to razem z nazwami aplikacji na Twój serwer i nigdzie więcej. W telefonie niczego z tego nie zapisze. Ekran główny też się liczy, więc tego czasu jest trochę więcej niż w sumie aplikacji. Android pyta o zgodę na osobnej stronie ustawień. Włącz tam dostęp dla Baseline i wróć tutaj."
     },
     "settings": "Otwórz ustawienia",
+    "waits": "Dostęp nie jest jeszcze włączony",
+    "waitsBody": "Od Androida 15 aplikacja spoza sklepu musi najpierw dostać osobną zgodę. Gdy przełącznik dostępu jest szary, otwórz w ustawieniach telefonu „Aplikacje”, potem „Baseline”, dotknij trzech kropek w rogu i wybierz „Zezwól na ustawienia z ograniczonym dostępem”. Na niektórych telefonach nazywa się to trochę inaczej. Potem włącz dostęp i wróć tutaj.",
     "refused": "Android nie pozwala czytać czasu przed ekranem",
     "refusedBody": "Dopóki tak jest, Baseline niczego nie czyta ani nie wysyła. Dostęp włączysz w ustawieniach Androida.",
     "off": "Wyłącz",

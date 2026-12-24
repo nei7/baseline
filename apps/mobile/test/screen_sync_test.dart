@@ -184,13 +184,14 @@ void main() {
       await start(allowed: false);
       expect(await screen().switchOn(), isTrue);
       expect((phone.usage.opened, device().screen, screen().here), (1, false, false));
-      // Back, without having allowed it.
+      // Back, without having allowed it: Android may not have let them.
       await screen().load();
-      expect((device().screen, phone.usage.reads.length), (false, 0));
+      expect((device().screen, phone.usage.reads.length, screen().waits), (false, 0, true));
       // Back again, having allowed it.
       phone.usage.allows = true;
       await screen().load();
       expect((device().screen, screen().here, server.got.length, phone.health.hourly), (true, true, 1, true));
+      expect(screen().waits, isFalse);
     });
 
     test('stays off on a phone that has no such page', () async {
@@ -385,9 +386,28 @@ void main() {
       expect(phone.usage.opened, 1);
       await comeBack(tester);
       expect((on(tester), phone.usage.reads.length), (false, 0));
-
+      // Android 15 does not let an app from outside a shop in at once: the card says where that is allowed.
+      expect(inCard(find.text(t('screen.waitsBody'))), findsOneWidget);
+      await tap(tester, inCard(find.widgetWithText(Btn, t('screen.settings'))));
+      expect(phone.usage.opened, 2);
+      // Given up, the card is as it was, and allowing it later does not switch it on behind their back.
+      await tap(tester, inCard(find.widgetWithText(Btn, t('common.cancel'))));
+      expect(inCard(find.text(t('screen.waits'))), findsNothing);
       phone.usage.allows = true;
       await comeBack(tester);
+      expect((on(tester), phone.usage.reads.length), (false, 0));
+      phone.usage.allows = false;
+      await comeBack(tester);
+
+      // Asked for again, and allowed this time.
+      await tap(tester, row());
+      await tap(tester, find.widgetWithText(Btn, t('screen.settings')));
+      expect(phone.usage.opened, 3);
+      await comeBack(tester);
+      expect(inCard(find.text(t('screen.waits'))), findsOneWidget);
+      phone.usage.allows = true;
+      await comeBack(tester);
+      expect(inCard(find.text(t('screen.waits'))), findsNothing);
       expect((on(tester), server.got.length, phone.health.hourly), (true, 1, true));
       // The phone is now among what sends something, and what it sends is said.
       final heard = t('trackers.synced', {'when': momentText(NightServer.at, 'Europe/Warsaw')});
@@ -414,7 +434,7 @@ void main() {
       expect((on(tester), phone.usage.reads.length), (false, reads));
       expect(inCard(find.text(t('screen.refused'))), findsOneWidget);
       await tap(tester, inCard(find.widgetWithText(Btn, t('screen.settings'))));
-      expect(phone.usage.opened, 2);
+      expect(phone.usage.opened, 4);
       await tap(tester, inCard(find.widgetWithText(Btn, t('screen.off'))));
       expect(inCard(find.text(t('screen.refused'))), findsNothing);
       expect(phone.container.read(deviceProvider).screen, isFalse);
