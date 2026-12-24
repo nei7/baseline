@@ -69,7 +69,7 @@ const subtitle = computed(() => {
 /** What the rule counted, a line for each condition. Not next to a log by hand, which has the last word. */
 const countedLines = computed(() => (byHand.value ? [] : countedWords(habit.value, props.item.counted).map(words => wordsText(words, t))))
 /** The count can still change, and the day is not settled yet either way. */
-const running = computed(() => countedLines.value.length > 0 && props.item.counted?.final === false && !kept.value && log.value?.status !== 'missed')
+const running = computed(() => countedLines.value.length > 0 && stillCounting(props.item))
 
 const amount = computed(() => {
   // What a rule counted is said in its own words.

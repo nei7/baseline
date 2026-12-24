@@ -299,7 +299,7 @@
       "unitFromRule": "Wynika z tego, co liczy reguła.",
       "targetWeek": "Cel na tydzień",
       "limitWeek": "Najwyżej w tygodniu",
-      "noReminder": "Przy „najwyżej” nie ma przypomnienia o godzinie, bo nie ma tu nic do zrobienia.",
+      "noReminder": "Przy „najwyżej” nie ma przypomnienia o godzinie. Taki nawyk rozstrzyga się sam, gdy minie czas, którego dotyczy.",
       "inWords": "Twoja reguła",
       "foreign": "Ta reguła pochodzi z nowszej wersji aplikacji. Tutaj nie da się jej zmienić, a przy zapisie zostanie taka, jaka jest.",
       "running": "liczy się dalej",
@@ -398,6 +398,7 @@
         "asked": "{what}: {limit} {amount}",
         "askedWhen": "{what}: {limit} {amount} {when}",
         "count": "{amount} {when}",
+        "toTarget": "{what}: {limit} tyle, ile wynosi cel",
         "only": "{what} ({names})",
         "andMore": "{names} i jeszcze {n}",
         "unknown": "Warunek z nowszej wersji aplikacji"
@@ -447,6 +448,7 @@
         "keptNone": "W tych dniach nawyk by się nie zaliczył.",
         "known": "Dane są z {known} z {n} dni. Dzień bez danych się nie zalicza.",
         "usual": "Zwykle wychodziło od {low} do {high}.",
+        "weekly": "Każdy słupek to suma od poniedziałku do tego dnia.",
         "failed": "Nie da się teraz pokazać, jak ta reguła wyglądałaby w ostatnich dniach. Nawyk możesz zapisać mimo to.",
         "needsTitle": "Na razie nie ma z czego tego policzyć. Najpierw potrzebne są:",
         "needs": {

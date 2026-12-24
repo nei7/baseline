@@ -1,7 +1,7 @@
-import { HABIT_RULE_PRESETS, HABIT_SOURCES, type HabitCondition, type HabitKind, type HabitRule, type HabitSourceName, type HabitTry, NEAR } from '@baseline/shared'
+import { HABIT_RULE_PRESETS, HABIT_SOURCES, type HabitCondition, type HabitKind, type HabitLog, type HabitLogStatus, type HabitRule, type HabitSourceName, type HabitTry, NEAR } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import pl from '../../i18n/locales/pl.json'
-import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleWords, wordsText } from '~/utils/habit-rule-text'
+import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleWords, stillCounting, wordsText } from '~/utils/habit-rule-text'
 import { polishPlural } from '~/utils/plural'
 
 type Messages = { [key: string]: string | Messages }
@@ -89,6 +89,13 @@ describe('a rule in words', () => {
     expect(say(ruleWords(amount('quantity', 4, weekly({ of: 'food_logged' }))))).toEqual(['Posiłki zapisane w dzienniku: co najmniej 4 dni w tygodniu'])
   })
 
+  it('says of an amount whose target is not typed yet that it is asked up to the target', () => {
+    expect(say(ruleWords({ kind: 'limit', target: null, rule: daily({ of: 'screen_minutes' }) }))).toEqual(['Telefon: najwyżej tyle, ile wynosi cel'])
+    expect(say(ruleWords({ kind: 'quantity', target: null, rule: weekly({ of: 'steps' }) }))).toEqual(['Kroki: co najmniej tyle, ile wynosi cel'])
+    // A yes/no condition says its own number, and without one only what it counts.
+    expect(say(ruleWords(yesNo(daily({ of: 'steps' }))))).toEqual(['Kroki'])
+  })
+
   it('says of a condition from a later version only that it is one', () => {
     const rule = daily({ of: 'workouts', least: 1 }, { of: 'heart_points', least: 30 }, { of: 'screen_minutes', near: 'lunch', within: 30, most: 5 })
     expect(say(ruleWords(yesNo(rule)))).toEqual(['1 trening dziennie', 'Warunek z nowszej wersji aplikacji', 'Warunek z nowszej wersji aplikacji'])
@@ -156,6 +163,30 @@ describe('what a rule counted, in words', () => {
     expect(say(countedWords(yesNo(daily({ of: 'workouts', least: 1 }, { of: 'heart_points', least: 30 })), parts([1, true], [null, false])))).toEqual(['Treningi: 1 z 1'])
     expect(countedWords(yesNo(daily({ of: 'workouts', least: 1 })), null)).toEqual([])
     expect(countedWords(yesNo(null), parts([1, true]))).toEqual([])
+  })
+})
+
+describe('whether a rule is still counting today', () => {
+  const counted = (final: boolean) => ({ value: 80, final, parts: [{ value: 80, final }] })
+  const log = (status: HabitLogStatus): HabitLog => ({ habitId: '0198a8f0-0000-7000-8000-000000000001', date: '2026-12-24', status, value: null, auto: true, updatedAt: '2026-12-24T10:00:00.000Z' })
+
+  it('is so while the number can change and the day has no verdict', () => {
+    expect(stillCounting({ counted: counted(false), log: null })).toBe(true)
+    expect(stillCounting({ counted: counted(false), log: log('partial') })).toBe(true)
+  })
+
+  it('is not said of a rule that has nothing to go by', () => {
+    expect(stillCounting({ counted: { value: null, final: false, parts: [{ value: null, final: false }] }, log: null })).toBe(false)
+    // One condition with a number is enough.
+    expect(stillCounting({ counted: { value: null, final: false, parts: [{ value: null, final: false }, { value: 3, final: false }] }, log: null })).toBe(true)
+  })
+
+  it('is over once the number is final, the habit is kept or the limit is passed', () => {
+    expect(stillCounting({ counted: counted(true), log: null })).toBe(false)
+    expect(stillCounting({ counted: counted(false), log: log('done') })).toBe(false)
+    expect(stillCounting({ counted: counted(false), log: log('minimal') })).toBe(false)
+    expect(stillCounting({ counted: counted(false), log: log('missed') })).toBe(false)
+    expect(stillCounting({ counted: null, log: null })).toBe(false)
   })
 })
 
@@ -230,6 +261,7 @@ describe('the texts a rule can ask for', () => {
       if (of.only) asked.add(`habits.rule.only.${of.only}`).add(`habits.rule.onlyAll.${of.only}`)
     }
     take(ruleWords(yesNo(daily({ of: 'heart_points', least: 30 }))))
+    take(ruleWords({ kind: 'limit', target: null, rule: daily({ of: 'screen_minutes' }) }))
     expect(asked.size).toBeGreaterThan(80)
     expect([...asked].filter(key => message(key) === undefined).sort()).toEqual([])
   })

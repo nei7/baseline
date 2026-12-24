@@ -137,7 +137,7 @@ const usual = computed(() => {
 <template>
   <section
     v-if="habit"
-    class="rounded-lg border border-default p-4"
+    class="min-w-0 rounded-lg border border-default p-4"
     :aria-label="title"
     :aria-busy="asking"
   >
@@ -179,7 +179,7 @@ const usual = computed(() => {
           :height="HEIGHT"
           role="img"
           :aria-label="t('chart.summary', { label: title, from: longDate(days[0]?.date ?? answer.date), to: longDate(answer.date) })"
-          class="block touch-pan-y select-none"
+          class="block max-w-full touch-pan-y select-none"
           @pointermove="onPointer"
           @pointerdown="onPointer"
           @pointerleave="pointed = null"
@@ -326,6 +326,13 @@ const usual = computed(() => {
 
       <div class="mt-3 grid gap-1 text-sm text-default">
         <p>{{ answer.tried.kept > 0 ? t('habits.rule.preview.kept', { n: answer.tried.kept }, answer.tried.kept) : t('habits.rule.preview.keptNone') }}</p>
+        <!-- Under a line a bar reads as the number of its day, which over a week it is not. -->
+        <p
+          v-if="answer.habit.rule.weekly && lineY !== null"
+          class="text-muted"
+        >
+          {{ t('habits.rule.preview.weekly') }}
+        </p>
         <p
           v-if="answer.tried.known < days.length"
           class="text-muted"

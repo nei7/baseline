@@ -68,7 +68,7 @@ const countedLines = computed(() => {
   if (!habit.value || !item || (item.log && !item.log.auto)) return []
   return countedWords(habit.value, item.counted).map(words => wordsText(words, t))
 })
-const running = computed(() => countedLines.value.length > 0 && todayItem.value?.counted?.final === false)
+const running = computed(() => countedLines.value.length > 0 && todayItem.value !== null && stillCounting(todayItem.value))
 onMounted(() => {
   if (!today.day) void today.load()
 })

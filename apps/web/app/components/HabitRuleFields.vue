@@ -119,7 +119,8 @@ const weeklyAllowed = computed(() => canBeWeekly(draft.value.all))
 </script>
 
 <template>
-  <fieldset class="grid gap-5 rounded-lg border border-default p-4">
+  <!-- A fieldset is by default as wide as its widest line, and a form on a phone has no room for that. -->
+  <fieldset class="grid min-w-0 gap-5 rounded-lg border border-default p-4">
     <legend class="px-1 text-sm font-medium text-highlighted">
       {{ t('habits.rule.title') }}
     </legend>
@@ -169,6 +170,8 @@ const weeklyAllowed = computed(() => canBeWeekly(draft.value.all))
         <div
           v-for="row in rows"
           :key="row.index"
+          role="group"
+          :aria-label="t('habits.rule.condition', { n: row.index + 1 })"
           class="grid gap-4"
           :class="{ 'border-t border-default pt-4': rows.length > 1 }"
         >
@@ -230,14 +233,17 @@ const weeklyAllowed = computed(() => canBeWeekly(draft.value.all))
                 v-else
                 class="text-sm text-muted"
               >{{ t('habits.rule.limits.least') }}</span>
-              <UInput
-                :model-value="row.condition.amount"
-                inputmode="decimal"
-                autocomplete="off"
-                class="w-24"
-                @update:model-value="setCondition(row.index, { amount: String($event) })"
-              />
-              <span class="text-sm text-muted">{{ row.unit }}</span>
+              <!-- The number and its unit stay on one line, also where the row has to break. -->
+              <div class="flex items-center gap-2">
+                <UInput
+                  :model-value="row.condition.amount"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  class="w-24"
+                  @update:model-value="setCondition(row.index, { amount: String($event) })"
+                />
+                <span class="text-sm text-muted">{{ row.unit }}</span>
+              </div>
             </div>
           </UFormField>
 
@@ -335,15 +341,17 @@ const weeklyAllowed = computed(() => canBeWeekly(draft.value.all))
 
         <!-- What the rules refuse and no field of its own could say is said here, under the rule in words. -->
         <UFormField name="rule">
-          <p class="text-sm font-medium text-highlighted">
-            {{ t('habits.rule.inWords') }}
-          </p>
-          <HabitRuleWords
-            :habit="ruled"
-            :apps="choices.appNames.value"
-            class="mt-1.5"
-          />
-          <p class="mt-1.5 text-sm text-muted">
+          <template v-if="ruled.rule">
+            <p class="text-sm font-medium text-highlighted">
+              {{ t('habits.rule.inWords') }}
+            </p>
+            <HabitRuleWords
+              :habit="ruled"
+              :apps="choices.appNames.value"
+              class="my-1.5"
+            />
+          </template>
+          <p class="text-sm text-muted">
             {{ t('habits.rule.notes.byHand') }}
           </p>
         </UFormField>

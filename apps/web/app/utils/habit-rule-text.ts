@@ -1,4 +1,4 @@
-import { type Habit, type HabitCondition, type HabitCounted, type HabitSource, type HabitTry, NEAR, type RuleUnit, findJournalTemplate, isAtMost, overMidnight, sourceOf } from '@baseline/shared'
+import { type Habit, type HabitCondition, type HabitCounted, type HabitSource, type HabitTry, NEAR, type RuleUnit, type TodayHabit, findJournalTemplate, isAtMost, overMidnight, sourceOf } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { formatMinutes } from './plan'
 
@@ -97,9 +97,13 @@ function conditionWords(habit: Ruled, condition: HabitCondition, weekly: boolean
   const of = sourceOf(condition.of)
   if (of === null || !isKnown(condition)) return { key: 'habits.rule.words.unknown' }
   const what = subjectOf(condition, of, apps)
-  const asked = askedOf(habit, condition)
   // What is so or is not on a day has no number to say.
-  if (asked === null || (of.unit === 'yes' && !weekly)) return what
+  if (of.unit === 'yes' && !weekly) return what
+  const asked = askedOf(habit, condition)
+  if (asked === null) {
+    // An amount is asked up to its target, also before the target is typed. A yes/no condition without its number says only what it counts.
+    return habit.kind === 'boolean' ? what : { key: 'habits.rule.words.toTarget', named: { what, limit: { key: `habits.rule.limits.${habit.kind === 'limit' ? 'most' : 'least'}` } } }
+  }
   const amount = amountOf(condition.of, of, asked.amount)
   const when = whenOf(condition, of, weekly)
   // A number of workouts says by itself that it is the least: "3 treningi w tygodniu".
@@ -174,6 +178,17 @@ export function countedWords(habit: Ruled, counted: Pick<HabitCounted, 'parts'> 
     }
     return [several ? { key: 'habits.rule.counted.named', named: { what: { key: `habits.rule.subjects.${condition.of}` }, line } } : line]
   })
+}
+
+/**
+ * Whether the rule is still on its way to a verdict today: it has a number, the number can change,
+ * and the day is neither kept nor past a limit. Only then do the row and the page say that the
+ * count goes on.
+ */
+export function stillCounting(item: Pick<TodayHabit, 'counted' | 'log'>): boolean {
+  const { counted, log } = item
+  if (counted === null || counted.final || !counted.parts.some(part => part.value !== null)) return false
+  return log === null || log.status === 'partial'
 }
 
 /**

@@ -65,10 +65,10 @@ const ruleUnit = computed(() => {
   return name === null ? null : t(`habits.rule.units.${ruleUnitOf(name, HABIT_SOURCES[name])}`, MANY)
 })
 
-/** The habit as far as its rule needs it, for the rule said in words. */
+/** The habit as far as its rule needs it, for the rule said in words. A rule with a number that is no number has no words. */
 const ruled = computed(() => {
   const target = counted.value ? parseDecimal(state.target) : null
-  return { kind: state.kind, target: target === null || Number.isNaN(target) ? null : target, rule: rule.value }
+  return { kind: state.kind, target: target === null || Number.isNaN(target) ? null : target, rule: drafted.value.problems.length > 0 ? null : rule.value }
 })
 
 const kindItems = computed(() => (['boolean', 'quantity', 'duration', 'limit'] as const).map(kind => ({ label: t(`habits.kinds.${kind}`), value: kind })))
