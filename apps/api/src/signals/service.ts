@@ -39,11 +39,11 @@ import {
 import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
 import { heartDays, stepDays, trackers, userProfiles, workoutHearts, workouts } from '../db/schema'
-import { settleAims } from '../aims/service'
-import { assertNotInFuture, settleHabits } from '../habits/service'
+import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { countedNights, itsLeader, leaders, mainFirst } from '../nights/counted'
 import { heardOf, oneAtATime } from '../nights/trackers'
+import { settleDays } from '../progress/settle'
 import { knownFor } from './basis'
 import { clockOf } from './clock'
 
@@ -98,8 +98,7 @@ export async function syncSteps(userId: string, { tracker, days }: StepsInput, n
       changed.push(date)
     }
     // Steps earn no points by themselves: they are those of a habit that counts them and of an aim the day meets.
-    await settleHabits(userId, changed, tx, now)
-    await settleAims(userId, changed, tx, now)
+    await settleDays(userId, changed, tx, now)
     return { saved: changed.length }
   })
 }

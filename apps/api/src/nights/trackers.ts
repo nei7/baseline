@@ -9,7 +9,7 @@ import { and, count, eq, max, or, sql } from 'drizzle-orm'
 import type { Sender } from '../context'
 import { type Tx, db } from '../db/client'
 import { heartDays, nights, screenDays, stepDays, trackers, users, workoutHearts } from '../db/schema'
-import { settleDay } from '../progress/settle'
+import { settleDays } from '../progress/settle'
 import { ApiError } from '../http/errors'
 import { CHOSEN, itsLeader, leaders, mainFirst } from './counted'
 
@@ -147,7 +147,11 @@ async function settleMeasuredTwice(tx: Tx, userId: string): Promise<void> {
     .where(eq(nights.userId, userId))
     .groupBy(nights.localDate)
     .having(sql`count(*) > 1`)
-  for (const { date } of measuredTwice) await settleDay(userId, date, tx)
+  await settleDays(
+    userId,
+    measuredTwice.map(({ date }) => date),
+    tx
+  )
 }
 
 /** The tracker a tracker is shown as: the one it is joined to, or itself. */
@@ -208,7 +212,11 @@ export async function removeTracker(userId: string, id: string): Promise<void> {
       .set({ joinedTo: null })
       .where(and(eq(trackers.userId, userId), eq(trackers.joinedTo, id)))
     await tx.delete(trackers).where(own(userId, id))
-    for (const { date } of measured) await settleDay(userId, date, tx)
+    await settleDays(
+      userId,
+      measured.map(({ date }) => date),
+      tx
+    )
     await settleMeasuredTwice(tx, userId)
   })
 }

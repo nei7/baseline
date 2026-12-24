@@ -21,12 +21,11 @@ import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type Tx, db } from '../db/client'
 import { diaryEntries, foodUsage, foods, nutritionTargets, recipes } from '../db/schema'
-import { assertNotInFuture, settleHabits } from '../habits/service'
+import { assertNotInFuture } from '../habits/service'
 import { ApiError } from '../http/errors'
 import { forgetPictures } from '../pictures/service'
-import { settleAims } from '../aims/service'
 import { recordActivity, revokeActivity } from '../progress/service'
-import { settleDay } from '../progress/settle'
+import { settleDay, settleDays } from '../progress/settle'
 import { SHOP_SOURCES } from './shop-foods'
 
 type FoodRow = typeof foods.$inferSelect
@@ -217,9 +216,7 @@ export async function saveTargets(userId: string, input: NutritionTargetsInput):
       .onConflictDoUpdate({ target: [nutritionTargets.userId, nutritionTargets.effectiveFrom], set: values })
     // Two of the aims go by these targets, and so does a habit kept by the energy of a day. The days
     // already lived under the new ones are few: the week from their first.
-    const lived = dateRange(input.effectiveFrom, addDays(input.effectiveFrom, 6))
-    await settleHabits(userId, lived, tx)
-    await settleAims(userId, lived, tx)
+    await settleDays(userId, dateRange(input.effectiveFrom, addDays(input.effectiveFrom, 6)), tx)
   })
   return { ...values, effectiveFrom: input.effectiveFrom }
 }

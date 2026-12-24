@@ -8,7 +8,7 @@ import type { Sender } from '../context'
 import { db } from '../db/client'
 import { nights } from '../db/schema'
 import { assertNotInFuture } from '../habits/service'
-import { settleDay } from '../progress/settle'
+import { settleDays } from '../progress/settle'
 import { ApiError } from '../http/errors'
 import { type NightRow, countedNights } from './counted'
 import { heardOf, oneAtATime } from './trackers'
@@ -91,7 +91,7 @@ export async function syncNights(sender: Sender, input: NightsInput, now: Date =
     const removed = [...known.keys()].filter((date) => !sent.includes(date))
     if (removed.length > 0) await tx.delete(nights).where(and(mine, inArray(nights.localDate, removed)))
 
-    for (const date of [...changed, ...removed]) await settleDay(userId, date, tx)
+    await settleDays(userId, [...changed, ...removed], tx)
     return { saved: changed.length, removed: removed.length }
   })
 }
