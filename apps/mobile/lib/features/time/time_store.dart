@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../app/personal_store.dart';
 import '../../domain/dates.dart';
 import '../../domain/time_view.dart';
 import '../screen/screen_store.dart';
+import '../settings/coding_store.dart';
 
 final timeProvider = personalStore(TimeStore.new);
 
@@ -15,7 +18,11 @@ final timeProvider = personalStore(TimeStore.new);
 /// together when it is asked, so the phone only shows them. Like nights and steps, it keeps no copy:
 /// all of this lives in memory, and without a connection there is nothing to show.
 class TimeStore extends PersonalStore {
-  TimeStore(super.ref) : _ref = ref;
+  TimeStore(super.ref) : _ref = ref {
+    // The card in the settings took a token, had the days read anew or removed them: what was read
+    // here of those days is out of date.
+    _ref.listen(codingProvider.select((store) => store.daysTurn), (_, _) => _codingChanged());
+  }
 
   final Ref _ref;
 
@@ -111,8 +118,18 @@ class TimeStore extends PersonalStore {
     }
   }
 
+  /// The days read from WakaTime are others than before. Today is asked about again at once when it
+  /// was known, because the first screen may be showing it and nothing there would ask.
+  void _codingChanged() {
+    final today = currentDate;
+    final shown = _days.containsKey(today);
+    link = _ref.read(codingProvider).link ?? link;
+    forget();
+    if (shown) unawaited(loadDay(today));
+  }
+
   /// Days that were read may be gone or new ones there: everything is asked for again when it is
-  /// next looked at. The card of WakaTime in the settings calls it after linking and unlinking.
+  /// next looked at. That is so after the link with WakaTime changed and after the phones' days were removed.
   void forget() {
     _turn++;
     _days.clear();

@@ -13,6 +13,7 @@ import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/screen.dart';
 import 'package:baseline/domain/time_view.dart';
 import 'package:baseline/features/plan/plan_today_card.dart';
+import 'package:baseline/features/settings/coding_store.dart';
 import 'package:baseline/features/settings/settings_page.dart';
 import 'package:baseline/features/time/time_bars.dart';
 import 'package:baseline/features/time/time_page.dart';
@@ -207,6 +208,7 @@ class _Server {
       return _report(from, to).toJson();
     },
     'GET /api/v1/coding/link': (http.Request _) => older ? FakeServer.problem(404, 'not_found') : link.toJson(),
+    'POST /api/v1/coding/refresh': (http.Request _) => link.toJson(),
     'PUT /api/v1/screen': (http.Request request) {
       if (older) return FakeServer.problem(404, 'not_found');
       got.add(ScreenInput.fromJson(jsonDecode(request.body) as Json));
@@ -735,6 +737,24 @@ void main() {
       expect(server.asked, contains(today));
       expect(card, findsOneWidget);
       expect(inToday(find.byType(AppCard)), findsNothing);
+      await close(tester, phone);
+    });
+
+    testWidgets('the first screen follows days that the settings had read from WakaTime anew, without being opened again', (tester) async {
+      final phone = await openAt(tester, '/', server.answers);
+      expect(inToday(find.textContaining('stan na 13:00')), findsOneWidget);
+      // Meanwhile the editor went on for an hour, and the card in the settings has today read again.
+      server.days[today] = _day(
+        today,
+        screen: _screen(until: _sec('14:02')),
+        coding: _coding(until: _sec('14:00')),
+      );
+      final asked = server.asked.where((date) => date == today).length;
+      await tester.runAsync(() => phone.container.read(codingProvider).refresh());
+      await settle(tester);
+      expect(server.asked.where((date) => date == today), hasLength(asked + 1));
+      expect(inToday(find.textContaining('stan na 14:00')), findsOneWidget);
+      expect(inToday(find.textContaining('stan na 13:00')), findsNothing);
       await close(tester, phone);
     });
 
