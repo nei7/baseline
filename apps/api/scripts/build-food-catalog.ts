@@ -11,7 +11,8 @@
  * What is kept: the name, the food group, and per 100 g the energy, the macronutrients and the
  * vitamins and minerals listed in NUTRIENTS. What is left out: baby, fast and restaurant foods,
  * products named after their brand, and everything else of the source (portions, amino acids,
- * single fatty acids). Where both sets have a food, the newer Foundation analysis wins.
+ * single fatty acids). Where both sets have a food, the newer Foundation analysis wins, and what
+ * nobody measured in it is from the older one, by the same or the nearest food (from-older-set.ts).
  * Polish names for the common foods come from data/food-names-pl.json, by NDB number, and those
  * foods are as they are here: without what American makers add to flour and milk (without-additions.ts).
  *
@@ -20,6 +21,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { FOOD_CATEGORIES, type FoodCategory, NUTRIENT_KEYS, type NutrientKey } from '@baseline/shared'
+import { withOlder } from './from-older-set'
 import { type Amounts, withoutAdditions } from './without-additions'
 
 interface Upstream {
@@ -126,7 +128,8 @@ function amountsOf(food: Upstream): Amounts {
 
 function convert(food: Upstream, source: Dataset) {
   const ndb = String(food.ndbNumber)
-  const amounts = ndb in namesPl ? withoutAdditions(ndb, amountsOf(food), inLegacy) : amountsOf(food)
+  const measured = withOlder(ndb, amountsOf(food), plainInLegacy)
+  const amounts = ndb in namesPl ? withoutAdditions(ndb, measured, inLegacy) : measured
   const first = (...numbers: string[]) => numbers.map((number) => amounts.get(number)).find((amount) => amount !== undefined)
 
   const protein = first('203')
@@ -177,6 +180,8 @@ const inLegacy = (ndb: string): Amounts => {
   if (!food) throw new Error(`SR Legacy has no food ${ndb}`)
   return amountsOf(food)
 }
+/** The same without what American makers add; undefined for a food that is not there. */
+const plainInLegacy = (ndb: string): Amounts | undefined => (legacy.has(ndb) ? withoutAdditions(ndb, inLegacy(ndb), inLegacy) : undefined)
 const stats = { noMacros: 0, droppedGroup: 0, branded: 0, replaced: 0 }
 
 const kept = new Map<string, Food>()
@@ -220,7 +225,7 @@ const header = {
   datasets: ['Foundation Foods 2026-10-29', 'SR Legacy 2018-04'],
   license: 'CC0-1.0',
   citation: 'U.S. Department of Agriculture, Agricultural Research Service. FoodData Central. fdc.nal.usda.gov.',
-  changes: 'Foods with a Polish name are without the iron, vitamins and folic acid that are added to flour, milk and juice in the United States.',
+  changes: 'Foods with a Polish name are without the iron, vitamins and folic acid that are added to flour, milk and juice in the United States. What was not measured in a food is from the same or the nearest food of SR Legacy.',
   per: '100 g'
 }
 const lines = foods.map((food) => `    ${JSON.stringify(food)}`).join(',\n')

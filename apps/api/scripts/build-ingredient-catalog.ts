@@ -79,9 +79,14 @@ const inLegacy = (ndb: number | string): Amounts => {
   return new Map((food.foodNutrients ?? []).flatMap(({ amount, nutrient }) => (nutrient?.number && typeof amount === 'number' ? [[nutrient.number, amount] as const] : [])))
 }
 
+/** Dry grain nobody has measured for vitamins A and C, and the same boiled, which has none: neither has any grain that somebody did measure. */
+const BOILED: Record<number, number> = { 20035: 20137, 20124: 20125 }
+const noneWhenBoiled = (ndb: number, amounts: Amounts): Amounts =>
+  ndb in BOILED ? new Map([...[...inLegacy(BOILED[ndb]!)].filter(([number, amount]) => amount === 0 && !amounts.has(number)), ...amounts]) : amounts
+
 const foods: IngredientCatalog['foods'] = {}
 for (const ndb of wanted) {
-  const amounts = withoutAdditions(String(ndb), inLegacy(ndb), inLegacy)
+  const amounts = noneWhenBoiled(ndb, withoutAdditions(String(ndb), inLegacy(ndb), inLegacy))
   const of = (key: CompositionKey) => {
     const measured = NUTRIENTS[key].flatMap((number) => amounts.get(number) ?? [])
     const total = measured.reduce((sum, amount) => sum + amount, 0)
