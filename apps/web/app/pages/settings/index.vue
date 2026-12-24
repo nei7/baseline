@@ -71,6 +71,7 @@ async function leaveNothing(userId: string | undefined) {
   connections.reset()
   progress.reset()
   useRestTimer().stop()
+  useSetTimer().drop()
   useKitchenTimers().stopAll()
   if (userId) await deleteLocalDb(userId)
   await navigateTo('/login', { replace: true })

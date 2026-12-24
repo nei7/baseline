@@ -42,34 +42,10 @@ function keep() {
   }
 }
 
-let audio: AudioContext | null = null
-
-/** A browser lets a page make a sound only after a tap: the one that starts a timer. */
-function allowSound() {
-  try {
-    audio ??= new AudioContext()
-    void audio.resume()
-  } catch {
-    audio = null
-  }
-}
-
 /** Three short tones, and a buzz where the phone can (an iPhone cannot, from a web app). */
 function ring() {
   if ('vibrate' in navigator) navigator.vibrate([250, 120, 250, 120, 250])
-  if (!audio || audio.state !== 'running') return
-  for (let tone = 0; tone < 3; tone++) {
-    const at = audio.currentTime + tone * 0.35
-    const oscillator = audio.createOscillator()
-    const volume = audio.createGain()
-    oscillator.frequency.value = 880
-    volume.gain.setValueAtTime(0.0001, at)
-    volume.gain.exponentialRampToValueAtTime(0.3, at + 0.02)
-    volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.25)
-    oscillator.connect(volume).connect(audio.destination)
-    oscillator.start(at)
-    oscillator.stop(at + 0.3)
-  }
+  for (let tone = 0; tone < 3; tone++) playTone(tone * 0.35, 0.3)
 }
 
 function start(timer: { label: string, to: string, seconds: number }) {

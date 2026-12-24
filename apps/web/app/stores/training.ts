@@ -1,4 +1,4 @@
-import { type Exercise, type ExerciseInput, type ProgramDay, type ProgramInput, type TrainingPack, type Workout, isoWeekday, newId, nextPlanDay } from '@baseline/shared'
+import { type Exercise, type ExerciseInput, type ProgramDay, type ProgramInput, type TrainingPack, type Workout, type WorkoutExercise, isoWeekday, newId, nextPlanDay } from '@baseline/shared'
 import { deleteCached, localDb, readCached, writeCached } from '~/offline/db'
 
 const PACK_KEY = 'training:pack'
@@ -134,6 +134,19 @@ export const useTrainingStore = defineStore('training', () => {
     }
   }
 
+  /**
+   * Writes down a set its clock has timed. The person may have left the workout for another screen
+   * meanwhile, so it is done here and not there. null when the set is gone, or ticked off already.
+   */
+  function finishTimedSet(workoutId: string, setId: string, seconds: number, endedAt: Date): WorkoutExercise | null {
+    const workout = active.value
+    const entry = workout?.exercises.find(item => item.sets.some(set => set.id === setId && set.completedAt === null))
+    if (!workout || workout.id !== workoutId || !entry) return null
+    const done = { ...entry, sets: entry.sets.map(set => (set.id === setId ? { ...set, durationSec: seconds, completedAt: endedAt.toISOString() } : set)) }
+    void commit({ ...workout, rev: workout.rev + 1, updatedAt: new Date().toISOString(), exercises: workout.exercises.map(item => (item.id === entry.id ? done : item)) })
+    return done
+  }
+
   /** Starts a workout from a day of the active plan, or an empty one. */
   async function start(day: ProgramDay | null, name: string): Promise<Workout> {
     const workout = newWorkout({
@@ -218,5 +231,5 @@ export const useTrainingStore = defineStore('training', () => {
     restored = false
   }
 
-  return { exercises, pack, active, loading, errorKey, failed, exerciseById, historyById, activeProgram, nextDay, load, reload, commit, start, remove, fetchWorkout, saveProgram, removeProgram, saveExercise, removeExercise, reset }
+  return { exercises, pack, active, loading, errorKey, failed, exerciseById, historyById, activeProgram, nextDay, load, reload, commit, finishTimedSet, start, remove, fetchWorkout, saveProgram, removeProgram, saveExercise, removeExercise, reset }
 })

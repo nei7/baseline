@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Exercise, type Workout, type WorkoutExercise, type WorkoutRecord, newId } from '@baseline/shared'
+import { type Exercise, type Workout, type WorkoutExercise, type WorkoutRecord, type WorkoutSet, newId } from '@baseline/shared'
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 /**
@@ -12,6 +12,7 @@ const toast = useToast()
 const store = useTrainingStore()
 const outbox = useOutbox()
 const timer = useRestTimer()
+const setTimer = useSetTimer()
 const api = useApi()
 
 const id = computed(() => String(route.params.id))
@@ -97,9 +98,35 @@ function saveNote() {
   }
 }
 
+// A set can be written down outside this screen, by its clock: the newer workout is the right one.
+watch(
+  () => store.active,
+  (active) => {
+    if (active && workout.value?.id === active.id && active.rev > workout.value.rev) workout.value = clone(active)
+  }
+)
+
+const restAfter = (entry: WorkoutExercise) => entry.prescription?.restSec ?? DEFAULT_REST_SEC
+
 function onSetDone(entry: WorkoutExercise) {
   if (!inProgress.value) return
-  timer.start(entry.prescription?.restSec ?? DEFAULT_REST_SEC)
+  // Ticked off by hand while its clock was running: the person knows better.
+  if (entry.sets.some(set => set.id === setTimer.clock.value?.setId && set.completedAt !== null)) setTimer.drop()
+  timer.start(restAfter(entry))
+}
+
+function onTime(name: string, set: WorkoutSet, targetSec: number | null) {
+  const workoutId = id.value
+  timer.stop()
+  setTimer.start({
+    setId: set.id,
+    name,
+    targetSec,
+    onDone: (seconds, endedAt) => {
+      const entry = store.finishTimedSet(workoutId, set.id, seconds, endedAt)
+      if (entry) timer.start(restAfter(entry), endedAt.getTime())
+    }
+  })
 }
 
 // ---- adding and swapping exercises ------------------------------------------------------------
@@ -175,6 +202,7 @@ async function finish() {
   confirmingFinish.value = false
   finishing.value = true
   timer.stop()
+  setTimer.drop()
   try {
     const before = await totalXp()
     const done = finishedWorkout(workout.value, new Date())
@@ -210,6 +238,7 @@ const confirmingRemove = ref(false)
 async function remove() {
   confirmingRemove.value = false
   timer.stop()
+  setTimer.drop()
   await store.remove(id.value)
   await navigateTo('/training', { replace: true })
 }
@@ -298,8 +327,12 @@ const recordText = (record: WorkoutRecord) =>
           :exercise="store.exerciseById.get(entry.exerciseId)"
           :history="store.historyById.get(entry.exerciseId)"
           :date="workout.date"
+          :going="inProgress"
+          :timed-set-id="setTimer.clock.value?.setId ?? null"
           @update="updateEntry(index, $event)"
           @done="onSetDone"
+          @time="(set, targetSec) => onTime(exerciseName(store.exerciseById.get(entry.exerciseId)), set, targetSec)"
+          @stop-time="setTimer.stop()"
           @swap="pickSwap(index)"
           @remove="removeEntry(index)"
           @preview="preview"

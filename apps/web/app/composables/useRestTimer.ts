@@ -13,10 +13,11 @@ function stop() {
   endsAt.value = null
 }
 
-function start(seconds: number) {
-  if (!(seconds > 0)) return stop()
+/** Rests from now, or from the moment a set ended by its clock while nobody looked. */
+function start(seconds: number, from = Date.now()) {
+  if (!(seconds > 0) || from + seconds * 1000 <= Date.now()) return stop()
   totalSec.value = seconds
-  endsAt.value = Date.now() + seconds * 1000
+  endsAt.value = from + seconds * 1000
   justEnded.value = false
 }
 

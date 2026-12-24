@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Exercise, type ExerciseHistory, type LocalDate, SET_TYPES, type SetType, type WorkoutExercise, type WorkoutSet, newId } from '@baseline/shared'
+import { type Exercise, type ExerciseHistory, type LocalDate, SET_TYPES, type SetType, type WorkoutExercise, type WorkoutSet, newId, timedTarget } from '@baseline/shared'
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 /**
@@ -13,6 +13,10 @@ const props = defineProps<{
   history: ExerciseHistory | undefined
   /** The day of the workout. */
   date: LocalDate
+  /** The workout is going on, so a set counted by time can have a clock. */
+  going?: boolean
+  /** The set whose clock runs now. */
+  timedSetId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +24,9 @@ const emit = defineEmits<{
   update: [entry: WorkoutExercise]
   /** A set was ticked off: time to rest. */
   done: [entry: WorkoutExercise]
+  /** Start the clock of a set, towards so many seconds; null counts up. */
+  time: [set: WorkoutSet, targetSec: number | null]
+  stopTime: []
   remove: []
   swap: []
   /** How is it done? The answer is shown over the workout. */
@@ -77,6 +84,14 @@ function expected(index: number): { weightKg: number | null, reps: number | null
   if (suggestion && suggestion.reason !== 'first_time') return { weightKg: suggestion.weightKg, reps: suggestion.reps, durationSec: null }
   return { weightKg: before?.weightKg ?? null, reps: before?.reps ?? suggestion?.reps ?? null, durationSec: before?.durationSec ?? null }
 }
+
+/** How long the clock of a set would run. */
+const goal = (index: number) => timedTarget(props.entry.sets[index]!.durationSec, expected(index).durationSec, props.entry.prescription, props.exercise?.category ?? 'strength')
+
+const columns = computed(() => {
+  if (tracking.value !== 'duration') return 'grid-cols-[2.25rem_1fr_1fr_3.5rem_2.75rem]'
+  return props.going ? 'grid-cols-[2.25rem_1fr_5.5rem_2.75rem]' : 'grid-cols-[2.25rem_1fr_2.75rem]'
+})
 
 const text = (value: number | null) => (value === null ? undefined : formatDecimal(value))
 
@@ -213,12 +228,16 @@ const menu = computed<DropdownMenuItem[][]>(() => [
     >
       <div
         class="grid items-center gap-2 text-xs text-muted"
-        :class="tracking === 'duration' ? 'grid-cols-[2.25rem_1fr_2.75rem]' : 'grid-cols-[2.25rem_1fr_1fr_3.5rem_2.75rem]'"
+        :class="columns"
         aria-hidden="true"
       >
         <span />
         <template v-if="tracking === 'duration'">
           <span class="text-center">{{ t('training.workout.seconds') }}</span>
+          <span
+            v-if="going"
+            class="text-center"
+          >{{ t('training.setClock.label') }}</span>
         </template>
         <template v-else>
           <span class="text-center">{{ tracking === 'bodyweight_reps' ? t('training.workout.addedKg') : t('training.workout.kg') }}</span>
@@ -232,7 +251,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [
         v-for="(set, index) in entry.sets"
         :key="set.id"
         class="grid items-center gap-2 rounded-md"
-        :class="[tracking === 'duration' ? 'grid-cols-[2.25rem_1fr_2.75rem]' : 'grid-cols-[2.25rem_1fr_1fr_3.5rem_2.75rem]', set.completedAt ? 'bg-primary/10' : '']"
+        :class="[columns, set.completedAt ? 'bg-primary/10' : '']"
       >
         <UDropdownMenu :items="setMenu(index)">
           <UButton
@@ -254,6 +273,29 @@ const menu = computed<DropdownMenuItem[][]>(() => [
             :label="t('training.workout.secondsOf', { n: index + 1, name })"
             @update:model-value="patchSet(index, { durationSec: $event })"
           />
+          <template v-if="going">
+            <UButton
+              v-if="timedSetId === set.id"
+              :label="t('training.setClock.stop')"
+              :aria-label="t('training.setClock.stopOf', { n: index + 1, name })"
+              icon="i-lucide-square"
+              size="sm"
+              class="justify-center"
+              @click="emit('stopTime')"
+            />
+            <UButton
+              v-else-if="set.completedAt === null"
+              :label="goal(index) === null ? t('training.setClock.start') : formatClock(goal(index)!)"
+              :aria-label="t('training.setClock.startOf', { n: index + 1, name })"
+              icon="i-lucide-play"
+              color="neutral"
+              variant="soft"
+              size="sm"
+              class="justify-center tabular-nums"
+              @click="emit('time', set, goal(index))"
+            />
+            <span v-else />
+          </template>
         </template>
         <template v-else>
           <NumberField

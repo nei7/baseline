@@ -168,6 +168,31 @@ test('a workout is logged set by set and earns its points when it is finished', 
   await page.getByRole('timer', { name: 'Przerwa' }).getByRole('button', { name: 'Pomiń' }).click()
   await doSquatSet(page, 3, '60', '8')
 
+  // A timed set has a clock of its own: time to get into position, the goal the plan asks for, and
+  // stopped earlier it is written down as long as it really was. It is taken back afterwards.
+  await page.getByRole('button', { name: `Włącz minutnik, seria 1: ${PLANK}` }).click()
+  const clock = page.getByRole('timer', { name: 'Minutnik' })
+  await expect(clock).toContainText('Przygotuj się')
+  await expect(clock).toContainText(PLANK, { timeout: 10_000 })
+  await expect(clock).toContainText(/0:2[0-8]/)
+  await page.screenshot({ path: 'test-results/screens/workout-clock.png' })
+  await page.getByRole('button', { name: `Zatrzymaj minutnik, seria 1: ${PLANK}` }).click()
+  await expect(clock).toBeHidden()
+  await expect(page.getByLabel(`Sekundy, seria 1: ${PLANK}`)).toHaveValue(/^\d$/)
+  // The rest after it is the one the plan gives it.
+  await expect(page.getByRole('timer', { name: 'Przerwa' })).toContainText(/1:[12]\d/)
+  // One second is a goal too, and a set that reaches its goal ends by itself.
+  await page.getByLabel(`Sekundy, seria 2: ${PLANK}`).fill('1')
+  await page.getByLabel(`Sekundy, seria 2: ${PLANK}`).blur()
+  await page.getByRole('button', { name: `Włącz minutnik, seria 2: ${PLANK}` }).click()
+  await expect(page.getByRole('timer', { name: 'Przerwa' })).toBeHidden()
+  await expect(page.getByRole('button', { name: `Cofnij serię 2: ${PLANK}` })).toBeVisible({ timeout: 10_000 })
+  await page.getByRole('timer', { name: 'Przerwa' }).getByRole('button', { name: 'Pomiń' }).click()
+  for (const n of [1, 2]) {
+    await page.getByRole('button', { name: `Cofnij serię ${n}: ${PLANK}` }).click()
+    await expect(page.getByRole('button', { name: `Zalicz serię ${n}: ${PLANK}` })).toBeVisible()
+  }
+
   // A reload in the middle of a workout loses nothing: it lives on the device and on the server.
   await page.reload()
   await expect(page.getByLabel(`Ciężar, seria 2: ${SQUAT}`)).toHaveValue('60')
@@ -287,6 +312,20 @@ test('an exercise shows its bests and sessions, and the catalogue is searched wi
   await page.screenshot({ path: 'test-results/screens/exercise-dark.png', fullPage: true })
   await page.emulateMedia({ colorScheme: null })
 
+  // Looked for by its kind: stretches apart from rolling, and neither among the lifts.
+  await page.goto('/training/exercises')
+  await page.getByLabel('Szukaj ćwiczenia').fill('łydki')
+  const kinds = page.getByRole('group', { name: 'Rodzaj ćwiczenia' })
+  const calf = page.getByRole('link', { name: /łyd/i })
+  await kinds.getByRole('button', { name: 'Rolowanie' }).click()
+  await expect(calf.first()).toContainText('Rolowanie · Łydki')
+  await kinds.getByRole('button', { name: 'Rozciąganie i mobilność' }).click()
+  await expect(calf.first()).toContainText('Rozciąganie i mobilność · Łydki')
+  await expect(calf.filter({ hasText: 'Rolowanie ·' })).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/screens/exercises-kind.png' })
+  await kinds.getByRole('button', { name: 'Rozciąganie i mobilność' }).click()
+  await expect(kinds.getByRole('button', { pressed: true })).toHaveCount(0)
+
   // An exercise of one's own, for the machine no catalogue knows.
   await page.goto('/training/exercises')
   await page.getByLabel('Szukaj ćwiczenia').fill('sciaganie drazka')
@@ -312,20 +351,6 @@ test('an exercise shows its bests and sessions, and the catalogue is searched wi
   await page.goto('/training/exercises')
   await page.getByLabel('Szukaj ćwiczenia').fill('deska plank')
   await page.getByRole('link', { name: /Deska \(plank\)/ }).click()
-  // Looked for by its kind: stretches apart from rolling, and neither among the lifts.
-  await page.goto('/training/exercises')
-  await page.getByLabel('Szukaj ćwiczenia').fill('łydki')
-  const kinds = page.getByRole('group', { name: 'Rodzaj ćwiczenia' })
-  const calf = page.getByRole('link', { name: /łyd/i })
-  await kinds.getByRole('button', { name: 'Rolowanie' }).click()
-  await expect(calf.first()).toContainText('Rolowanie · Łydki')
-  await kinds.getByRole('button', { name: 'Rozciąganie i mobilność' }).click()
-  await expect(calf.first()).toContainText('Rozciąganie i mobilność · Łydki')
-  await expect(calf.filter({ hasText: 'Rolowanie ·' })).toHaveCount(0)
-  await page.screenshot({ path: 'test-results/screens/exercises-kind.png' })
-  await kinds.getByRole('button', { name: 'Rozciąganie i mobilność' }).click()
-  await expect(kinds.getByRole('button', { pressed: true })).toHaveCount(0)
-
   await expect(page.getByRole('img', { name: 'Deska (plank): Pozycja' })).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/exercise-guide.png', fullPage: true })
   await page.emulateMedia({ colorScheme: 'dark' })
