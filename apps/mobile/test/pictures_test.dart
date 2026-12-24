@@ -321,6 +321,7 @@ void main() {
       await tap(tester, find.text(t('training.picker.ownSave')));
       expect(_bodyOf(phone, 'PUT /api/v1/exercises/'), {
         'name': 'Wyciskanie na maszynie',
+        'category': 'strength',
         'equipment': 'machine',
         'tracking': 'weight_reps',
         'primaryMuscles': ['chest'],
@@ -420,7 +421,7 @@ void main() {
       );
     });
     await _go(tester, phone, '/training/workout/${workout.id}');
-    final rest = phone.container.read(restTimerProvider)..start(90, workoutId: workout.id);
+    final rest = phone.container.read(restTimerProvider)..start(90);
     await tester.pump();
     final before = store.active;
 

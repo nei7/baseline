@@ -543,6 +543,14 @@
       "next": "Następny: {name}",
       "open": "Otwórz"
     },
+    "kind": {
+      "label": "Rodzaj ćwiczenia",
+      "strength": "Siłowe",
+      "stretching": "Rozciąganie i mobilność",
+      "rolling": "Rolowanie",
+      "cardio": "Cardio",
+      "jumps": "Skoki i dynamika"
+    },
     "rest": {
       "label": "Przerwa",
       "less": "−15 s",
@@ -551,6 +559,14 @@
       "moreLabel": "Wydłuż przerwę o 15 sekund",
       "skip": "Pomiń",
       "over": "Przerwa skończona. Następna seria."
+    },
+    "setClock": {
+      "label": "Minutnik",
+      "prepare": "Przygotuj się",
+      "start": "Start",
+      "startOf": "Włącz minutnik, seria {n}: {name}",
+      "stop": "Stop",
+      "stopOf": "Zatrzymaj minutnik, seria {n}: {name}"
     },
     "aim": {
       "firstTime": "Pierwszy raz: dobierz ciężar, z którym zrobisz {min}–{max} powtórzeń.",
@@ -684,6 +700,7 @@
       "nameRequired": "Podaj nazwę ćwiczenia.",
       "equipment": "Sprzęt",
       "tracking": "Co zapisujesz w serii",
+      "rollingHelp": "Z wałkiem jako sprzętem trafi do „Rolowanie”.",
       "trackingLocked": "Tego nie da się zmienić po dodaniu ćwiczenia.",
       "primary": "Główna partia",
       "secondary": "Partie pomocnicze",

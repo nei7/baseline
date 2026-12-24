@@ -34,6 +34,7 @@ class ExercisesPage extends ConsumerStatefulWidget {
 
 class _ExercisesPageState extends ConsumerState<ExercisesPage> with Reloading {
   String _query = '';
+  ExerciseKind? _kind;
   Muscle? _muscle;
   Equipment? _equipment;
 
@@ -54,7 +55,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> with Reloading {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(trainingProvider);
-    final results = searchExercises(store.exercises, query: _query, muscle: _muscle, equipment: _equipment, limit: 80);
+    final results = searchExercises(store.exercises, query: _query, kind: _kind, muscle: _muscle, equipment: _equipment, limit: 80);
     return PageBody(
       title: t('training.exercises.title'),
       description: t('training.exercises.lead'),
@@ -72,6 +73,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> with Reloading {
               placeholder: t('training.picker.search'),
               semanticLabel: t('training.picker.search'),
             ),
+            KindChips(value: _kind, onChanged: (kind) => setState(() => _kind = kind)),
             MuscleChoice(value: _muscle, onChanged: (muscle) => setState(() => _muscle = muscle)),
             Choice<Equipment?>(
               label: t('training.exercises.equipment'),

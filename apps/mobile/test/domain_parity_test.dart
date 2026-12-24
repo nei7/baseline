@@ -197,9 +197,12 @@ void main() {
         query: a[1] as String,
         muscle: a[2] == null ? null : Muscle.of(a[2]),
         equipment: a[3] == null ? null : Equipment.of(a[3]),
+        kind: a[4] == null ? null : ExerciseKind.values.byName(a[4] as String),
       ))
         found.id,
     ],
+    'exerciseKind': (a) => kindOf(Exercise.fromJson(a[0] as Json)).name,
+    'timedTarget': (a) => timedTarget(a[0] as int?, a[1] as int?, a[2] == null ? null : Prescription.fromJson(a[2] as Json), ExerciseCategory.of(a[3])),
     'finishedWorkout': (a) => finishedWorkout(Workout.fromJson(a[0] as Json), DateTime.parse(a[1] as String)).toJson(),
     'workoutTotals': (a) {
       final totals = workoutTotals(Workout.fromJson(a[0] as Json), byId);

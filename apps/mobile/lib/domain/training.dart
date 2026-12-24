@@ -19,7 +19,30 @@ const defaultTargetRir = 2;
 /// How many steps a person's own exercise may be described in.
 const maxExerciseSteps = 20;
 
+/// Time to get from the phone into position before the clock of a set starts.
+const setPrepareSec = 5;
+
+/// The last seconds of a timed set, each with a short sound: nobody looks at a phone in a plank.
+const setLastSec = 3;
+
 const noBests = Bests(weight: null, e1rm: null, volume: null, reps: null);
+
+/// The kinds a person looks for an exercise by. The catalogue tells the strength sports apart, which
+/// nobody in a gym does, and files rolling under stretching, which it is not.
+enum ExerciseKind { strength, stretching, rolling, cardio, jumps }
+
+ExerciseKind exerciseKind({required String name, required ExerciseCategory category, required Equipment equipment}) => switch (category) {
+  // "SMR", self-myofascial release, is how the catalogue names rolling without a foam roll too.
+  ExerciseCategory.stretching => equipment == Equipment.foamRoll || name.endsWith('-SMR') ? ExerciseKind.rolling : ExerciseKind.stretching,
+  ExerciseCategory.cardio => ExerciseKind.cardio,
+  ExerciseCategory.plyometrics => ExerciseKind.jumps,
+  _ => ExerciseKind.strength,
+};
+
+ExerciseKind kindOf(Exercise exercise) => exerciseKind(name: exercise.name, category: exercise.category, equipment: exercise.equipment);
+
+/// The kinds a person can say their own exercise is, and how each is kept. Rolling is stretching with a foam roll.
+const ownExerciseCategories = [ExerciseCategory.strength, ExerciseCategory.stretching, ExerciseCategory.cardio, ExerciseCategory.plyometrics];
 
 /// One set as it was done.
 class PerformedSet implements SetValues {
@@ -315,11 +338,12 @@ final _notWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 /// Exercises matching what was typed: every word has to be in the Polish or the English name. The
 /// person's own come first, then those with a Polish name, then names that start with what was
 /// typed, then the alphabet. A match by the stem only comes last.
-List<Exercise> searchExercises(Iterable<Exercise> list, {required String query, Muscle? muscle, Equipment? equipment, int limit = 60}) {
+List<Exercise> searchExercises(Iterable<Exercise> list, {required String query, ExerciseKind? kind, Muscle? muscle, Equipment? equipment, int limit = 60}) {
   final words = plainText(query).split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
   final scored = <({Exercise exercise, int rank, String name})>[];
   for (final exercise in list) {
     if (exercise.archived) continue;
+    if (kind != null && kindOf(exercise) != kind) continue;
     if (muscle != null && !exercise.primaryMuscles.contains(muscle)) continue;
     if (equipment != null && exercise.equipment != equipment) continue;
     final name = plainText(exerciseName(exercise));
@@ -391,6 +415,18 @@ ExerciseGuide exerciseGuide(Prescription? prescription, Tracking tracking, Exerc
     suggestion: suggestion,
     lighter: stall != null && lighter != null ? (since: stall.since, sessions: stall.sessions, weightKg: lighter.weightKg, reps: lighter.reps) : null,
   );
+}
+
+// ---- a set done against the clock ----
+
+/// How long a set counted by time is to last: what was typed in, then as long as last time within
+/// what the plan asks for, then the least the plan asks for. null when nothing says: the clock then
+/// counts up until it is stopped. So it does for cardio without a plan, where last time is no limit.
+int? timedTarget(int? typedSec, int? lastSec, Prescription? plan, ExerciseCategory category) {
+  if (typedSec != null && typedSec > 0) return typedSec;
+  final last = lastSec != null && lastSec > 0 ? lastSec : null;
+  if (plan != null) return last == null ? plan.repMin : min(plan.repMax, max(plan.repMin, last));
+  return category == ExerciseCategory.cardio ? null : last;
 }
 
 // ---- a workout ----

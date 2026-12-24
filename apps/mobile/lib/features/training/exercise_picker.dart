@@ -18,7 +18,10 @@ import 'training_store.dart';
 
 String muscleName(Muscle muscle) => t('muscles.${muscle.wire}');
 String equipmentName(Equipment equipment) => t('equipment.${equipment.wire}');
-String describeExercise(Exercise exercise) => '${muscleName(exercise.primaryMuscles.firstOrNull ?? Muscle.chest)} · ${equipmentName(exercise.equipment)}';
+String kindName(ExerciseKind kind) => t('training.kind.${kind.name}');
+
+String describeExercise(Exercise exercise) =>
+    '${kindName(kindOf(exercise))} · ${muscleName(exercise.primaryMuscles.firstOrNull ?? Muscle.chest)} · ${equipmentName(exercise.equipment)}';
 
 /// Choosing an exercise: a search over the catalogue and the person's own exercises, kept on the
 /// phone so it also works in a gym without a connection. Making a new one of their own needs one.
@@ -34,11 +37,12 @@ class _Picker extends ConsumerStatefulWidget {
 
 class _PickerState extends ConsumerState<_Picker> {
   String _query = '';
+  ExerciseKind? _kind;
   Muscle? _muscle;
 
   @override
   Widget build(BuildContext context) {
-    final results = searchExercises(ref.watch(trainingProvider).exercises, query: _query, muscle: _muscle, limit: 50);
+    final results = searchExercises(ref.watch(trainingProvider).exercises, query: _query, kind: _kind, muscle: _muscle, limit: 50);
     return Gaps(12, [
       TextBox(
         value: _query,
@@ -47,6 +51,7 @@ class _PickerState extends ConsumerState<_Picker> {
         placeholder: t('training.picker.search'),
         semanticLabel: t('training.picker.search'),
       ),
+      KindChips(value: _kind, onChanged: (kind) => setState(() => _kind = kind)),
       MuscleChoice(value: _muscle, onChanged: (muscle) => setState(() => _muscle = muscle)),
       if (results.isEmpty)
         Padding(
@@ -70,6 +75,25 @@ class _PickerState extends ConsumerState<_Picker> {
       ),
     ]);
   }
+}
+
+/// The kinds of exercises, one touch each. A second touch shows all of them again.
+class KindChips extends StatelessWidget {
+  const KindChips({super.key, required this.value, required this.onChanged});
+  final ExerciseKind? value;
+  final ValueChanged<ExerciseKind?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    label: t('training.kind.label'),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [for (final kind in ExerciseKind.values) Chip2(kindName(kind), selected: value == kind, onTap: () => onChanged(value == kind ? null : kind))],
+    ),
+  );
 }
 
 class MuscleChoice extends StatelessWidget {
@@ -125,6 +149,7 @@ class _ExerciseForm extends ConsumerStatefulWidget {
 class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   late final _id = widget.exercise?.id ?? newId();
   late String _name = widget.exercise?.name ?? widget.suggestedName;
+  late ExerciseCategory _category = ownExerciseCategories.where((value) => value == widget.exercise?.category).firstOrNull ?? ExerciseCategory.strength;
   late Equipment _equipment = widget.exercise?.equipment ?? Equipment.machine;
   late Tracking _tracking = widget.exercise?.tracking ?? Tracking.weightReps;
   late Muscle _primary = widget.exercise?.primaryMuscles.firstOrNull ?? Muscle.chest;
@@ -164,6 +189,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
             _id,
             ExerciseInput(
               name: _name.trim(),
+              category: _category,
               equipment: _equipment,
               tracking: _tracking,
               primaryMuscles: [_primary],
@@ -188,6 +214,15 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
       key: _nameField,
       error: _nameMissing ? t('training.exerciseForm.nameRequired') : null,
       child: TextBox(value: _name, onChanged: (value) => _name = value, maxLength: 80),
+    ),
+    Field(
+      t('training.kind.label'),
+      help: _category == ExerciseCategory.stretching ? t('training.exerciseForm.rollingHelp') : null,
+      child: Choice(
+        value: _category,
+        options: {for (final value in ownExerciseCategories) value: kindName(exerciseKind(name: '', category: value, equipment: Equipment.other))},
+        onChanged: (value) => setState(() => _category = value),
+      ),
     ),
     Field(
       t('training.exerciseForm.equipment'),
