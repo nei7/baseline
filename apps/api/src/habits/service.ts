@@ -511,14 +511,17 @@ export async function saveHabit(userId: string, id: string, input: SavedHabit, n
     // earlier today already keeps a habit that is switched to "by itself" now, and a rule that is
     // taken away takes the counts of those days and their points with it.
     if (rule !== null || versions.some((version) => version.rule !== null)) {
-      // In the archive a habit is not counted: one that comes back has those days counted as well.
-      const back = existing?.archivedAt && !input.archived ? existing.archivedAt : null
+      const archivedAt = existing?.archivedAt ?? null
       await settleHabit(
         userId,
         id,
         (_, clock) => {
-          const away = back ? clock.dayOf(back) : input.effectiveFrom
-          return dateRange(away < input.effectiveFrom ? away : input.effectiveFrom, clock.today < input.effectiveFrom ? input.effectiveFrom : clock.today)
+          // In the archive a habit is not counted. One that comes back has the days it was away
+          // counted as well, and one that is changed there only the days up to the one it left on.
+          const left = archivedAt ? clock.dayOf(archivedAt) : null
+          const from = left !== null && left < input.effectiveFrom ? left : input.effectiveFrom
+          const to = left !== null && input.archived ? left : clock.today < input.effectiveFrom ? input.effectiveFrom : clock.today
+          return dateRange(from, to)
         },
         tx,
         now

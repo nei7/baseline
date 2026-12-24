@@ -722,6 +722,8 @@ describe('saving a habit', () => {
     await save(day(-3))
     await save(day(-2), { archived: true })
     await trained(person, day(-1))
+    // Changed while it is there, it is still not counted.
+    await save(day(-1), { archived: true, name: 'Trening siłowy' })
     expect(await countsOf(person)).toMatchObject([{ localDate: day(-3), value: 0 }, { localDate: day(-2), value: 0 }])
     expect(await kept(person)).toEqual([])
 
