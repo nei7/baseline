@@ -26,6 +26,7 @@ import { formatDecimal, parseDecimal } from '../app/utils/numbers'
 import { formatMinutes, monthGrid, shiftMonth, timeRange } from '../app/utils/plan'
 import { polishPlural } from '../app/utils/plural'
 import { choicesFor, minuteText, stepLines } from '../app/utils/signals'
+import * as timeView from '../app/utils/time-view'
 import * as training from '../app/utils/training'
 
 const MOBILE = resolve(import.meta.dirname, '../../mobile')
@@ -609,6 +610,200 @@ for (const start of [0, 3, 4, 6]) {
   for (const zone of ['Europe/Warsaw', 'America/New_York', 'Asia/Kolkata', 'UTC']) {
     for (const start of [0, 3, 4]) for (const time of ['00:00', '02:30', '08:00', '23:30']) for (const moment of moments) ask('weekDue', due, moment, zone, start, time)
   }
+}
+
+// Where a day went: how the page „Czas” lays out what the server says of a day and of many days.
+// The counting itself is the server's and has no version in Dart. Nothing here is left to chance,
+// and it has its numbers at its own end, so the questions around these stay as they are.
+{
+  const DAY = shared.DAY_S
+  /** Seconds since midnight of an hour written as `HH:MM`. */
+  const sec = (hour: string): number => Number(hour.slice(0, 2)) * 3600 + Number(hour.slice(3, 5)) * 60
+  const uuid = (index: number): string => `01940000-0000-7000-8000-${String(index).padStart(12, '0')}`
+  const zeros = Array.from({ length: 24 }, () => 0)
+
+  // Looks at the phone from 7:10 on, every eighteen minutes, a minute and a half each and every sixth a quarter of an hour. None while the coding was unbroken.
+  const blocks = [{ at: sec('09:10'), seconds: 55 * 60 }, { at: sec('13:00'), seconds: 80 * 60 }]
+  const looks = Array.from({ length: 60 }, (_, index) => ({ at: sec('07:10') + index * 18 * 60, seconds: index % 6 === 0 ? 900 : 90 }))
+    .filter(look => !blocks.some(block => look.at < block.at + block.seconds && look.at + look.seconds > block.at))
+    .slice(0, 40)
+
+  /** A Tuesday as the server tells it: a night, a meeting and an errand, coding in two projects, a workout, and the phone and the steps of the whole day. */
+  const timeDay = (more: Partial<shared.TimeDay> = {}): shared.TimeDay => ({
+    date: '2026-12-22',
+    sleep: { from: sec('23:10') - DAY, to: sec('07:05'), hours: 7.4 },
+    workouts: [{ id: uuid(1), name: 'Góra A', at: sec('17:30'), seconds: 65 * 60 }],
+    plan: [
+      { id: uuid(2), title: 'Spotkanie zespołu', event: true, at: sec('10:00'), seconds: 30 * 60, done: false },
+      { id: uuid(3), title: 'Odebrać paczkę', event: false, at: sec('16:15'), seconds: null, done: true }
+    ],
+    coding: {
+      until: DAY,
+      seconds: 15_900,
+      hours: shared.hoursOf([{ at: sec('09:10'), seconds: 5400 }, { at: sec('11:00'), seconds: 2700 }, { at: sec('13:00'), seconds: 7800 }]),
+      spans: [{ at: sec('09:10'), seconds: 5400, project: 'baseline' }, { at: sec('11:00'), seconds: 2700, project: 'notatki' }, { at: sec('13:00'), seconds: 7800, project: 'baseline' }],
+      projects: [{ name: 'baseline', seconds: 13_200 }, { name: 'notatki', seconds: 2700 }],
+      languages: [{ name: 'TypeScript', seconds: 11_000 }, { name: 'Vue', seconds: 4900 }],
+      editors: [{ name: 'VS Code', seconds: 15_900 }],
+      categories: [{ name: 'Coding', seconds: 15_900 }]
+    },
+    screen: {
+      until: DAY,
+      seconds: 9600,
+      unlocks: 40,
+      hours: shared.hoursOf(looks),
+      unlocksByHour: zeros.map((_, hour) => looks.filter(look => Math.floor(look.at / 3600) === hour).length),
+      sessions: looks,
+      apps: [{ id: 'org.mozilla.firefox', name: 'Firefox', seconds: 4200, hours: zeros }, { id: 'com.example.chat', name: 'Czat', seconds: 2700, hours: zeros }, { id: 'com.example.maps', name: 'Mapy', seconds: 900, hours: zeros }],
+      phones: 1
+    },
+    steps: zeros.map((_, hour) => (hour < 7 ? null : hour === 17 ? 2400 : hour === 8 ? 1214 : hour < 22 ? 200 : 0)),
+    focus: { seconds: 8100, blocks },
+    aroundSleep: { beforeSec: 1320, duringSec: 180, duringTimes: 2, afterSec: 720, putDownMin: 35, pickedUpMin: 5 },
+    ...more
+  })
+  const nothing = (date = '2026-12-22'): shared.TimeDay => ({ date, sleep: null, workouts: [], plan: [], coding: null, screen: null, steps: null, focus: null, aroundSleep: null })
+  const whole = timeDay()
+  const [phone, editor] = [whole.screen!, whole.coding!]
+  /** The night that began on the evening of that Tuesday. */
+  const after = timeDay({ date: '2026-12-23', sleep: { from: sec('23:20') - DAY, to: sec('06:50'), hours: 7.1 } })
+  /** As many projects as asked for, an hour apart, each coded in ten minutes longer than the one before. */
+  const projects = (count: number): shared.TimeDay['coding'] => ({
+    ...editor,
+    spans: ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, count).map((project, index) => ({ at: sec('08:00') + index * 3600, seconds: 600 * (index + 1), project })),
+    projects: ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, count).map((name, index) => ({ name, seconds: 600 * (index + 1) }))
+  })
+  /** A day read only up to some hours: the phone to 14:00 and the editor to 15:30. */
+  const partly = timeDay({ screen: { ...phone, until: sec('14:00') }, coding: { ...editor, until: sec('15:30') } })
+
+  for (const second of [0, 59, 60, 25_500, 25_559, 36_612.7, 83_400, DAY]) ask('clockOf', timeView.clockOf, second)
+  for (const seconds of [0, 0.4, 20, 59.4, 59.6, 60, 90, 1320, 3599, 3600, 9600, 11_532.4]) ask('secondsText', timeView.secondsText, seconds)
+
+  const days: [shared.TimeDay, shared.TimeDay | null][] = [
+    [whole, null], [nothing(), null],
+    // What the day has nothing of: no row, also for steps nothing counted or that add up to none, a phone never unlocked, and focus without a block.
+    [timeDay({ workouts: [], plan: [], steps: null }), null],
+    [timeDay({ steps: zeros.map(() => null), screen: { ...phone, sessions: [] }, focus: { seconds: 0, blocks: [] } }), null],
+    [timeDay({ steps: zeros }), null],
+    // Asleep after midnight, the evening of the next night, and the days that have none of it.
+    [timeDay({ sleep: { from: sec('00:40'), to: sec('08:10'), hours: 7.1 } }), null],
+    [whole, after], [nothing(), after], [nothing(), { ...after, sleep: { from: sec('00:30'), to: sec('07:00'), hours: 6.2 } }], [nothing(), { ...after, date: '2026-12-24' }], [nothing(), nothing('2026-12-23')],
+    // A workout that runs past midnight, and a thing of the plan that does, one of no length and one of none said.
+    [timeDay({ workouts: [{ id: uuid(1), name: 'Nogi', at: sec('23:30'), seconds: 3600 }, { id: uuid(4), name: 'Rozciąganie', at: sec('06:00'), seconds: 20 }] }), null],
+    [timeDay({ plan: [{ id: uuid(2), title: 'Kino', event: true, at: sec('22:30'), seconds: 3 * 3600, done: false }, { id: uuid(3), title: 'Leki', event: false, at: sec('08:00'), seconds: 0, done: false }, { id: uuid(5), title: 'Telefon do mamy', event: false, at: 0, seconds: null, done: false }] }), null],
+    // Read only up to some hour.
+    [timeDay({ screen: { ...phone, until: sec('14:00') } }), null], [partly, null],
+    // Coding that stopped for a moment, four projects and six, a project the day does not tell the seconds of, spans of no length, and only the total of the day.
+    [timeDay({ coding: { ...editor, spans: [{ at: sec('09:00'), seconds: 600, project: 'baseline' }, { at: sec('09:11'), seconds: 600, project: 'baseline' }, { at: sec('09:30'), seconds: 600, project: 'baseline' }] } }), null],
+    [timeDay({ coding: projects(4) }), null], [timeDay({ coding: projects(6) }), null],
+    [timeDay({ coding: { ...editor, projects: [{ name: 'notatki', seconds: 2700 }] } }), null],
+    [timeDay({ coding: { ...editor, spans: [{ at: sec('09:00'), seconds: 0, project: 'pusty' }, { at: sec('10:00'), seconds: 900, project: 'baseline' }] } }), null],
+    [timeDay({ coding: { ...editor, hours: null, spans: null }, focus: null }), null],
+    // The phone alone, and coding alone.
+    [{ ...nothing(), screen: phone }, null], [{ ...nothing(), coding: editor }, null]
+  ]
+  for (const [day, next] of days) {
+    ask('timeRows', timeView.timeRows, day, next)
+    ask('stretchTable', (of: shared.TimeDay, then: shared.TimeDay | null) => timeView.stretchTable(timeView.timeRows(of, then)), day, next)
+    ask('hourTable', timeView.hourTable, day)
+    ask('todayLines', timeView.todayLines, day)
+  }
+  ask('todayLines', timeView.todayLines, null)
+  ask('todayLines', timeView.todayLines, timeDay({ screen: { ...phone, seconds: 4140, until: sec('14:02') }, coding: { ...editor, seconds: 8040, until: sec('13:00') } }))
+  for (const kind of timeView.TIME_ROWS) for (const project of [null, 'baseline']) ask('rowName', timeView.rowName, { kind, project })
+  for (const most of [30, 25, 24, 13, 12, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) ask('dayTicks', timeView.dayTicks, most)
+
+  // One moment of a day: what lies over it, what the phone and the steps counted in its hour, and the nearest thing within reach.
+  const momentOf = (day: shared.TimeDay, next: shared.TimeDay | null, second: number, reach: number) => timeView.timeAt(timeView.timeRows(day, next), day, second, reach)
+  for (const [hour, reach] of [['10:10', 0], ['03:00', 0], ['17:45', 0], ['09:30', 0], ['06:30', 0], ['16:00', 600], ['16:00', 900], ['12:00', 6 * 3600], ['10:39', 3600], ['23:40', 0], ['00:00', 0], ['16:15', 0]] as const) ask('timeAt', momentOf, whole, after, sec(hour), reach)
+  for (const second of [DAY, DAY - 0.5, 36_612.7, -30]) ask('timeAt', momentOf, timeDay({ steps: zeros.map(() => 10) }), null, second, 0)
+  ask('timeAt', momentOf, partly, null, sec('15:00'), 1200)
+  ask('timeAt', momentOf, nothing(), null, sec('12:00'), 3600)
+
+  // The numbers of a day next to what is usual.
+  const usual: shared.TimeReport['usual'] = { screenSec: { low: 7200, high: 12_600 }, unlocks: { low: 31.4, high: 58.6 }, codingSec: { low: 9000, high: 9010 }, focusSec: null }
+  const noUsual: shared.TimeReport['usual'] = { screenSec: null, unlocks: null, codingSec: null, focusSec: null }
+  for (const day of [whole, timeDay({ coding: null, focus: null }), timeDay({ screen: null, focus: null }), nothing(), partly]) for (const range of [usual, noUsual, null]) ask('dayFigures', timeView.dayFigures, day, range)
+  ask('dayFigures', timeView.dayFigures, whole, { ...usual, unlocks: { low: 40, high: 40.3 }, focusSec: { low: 20, high: 4000 } })
+  for (const until of [DAY, DAY + 60, sec('14:02'), sec('14:00'), 0]) for (const today of [true, false]) ask('untilWords', timeView.untilWords, until, today)
+
+  const around = whole.aroundSleep!
+  for (const night of [
+    around, null,
+    // In the hand, not touched in the night, taken up at once; then time in the night without an unlock, one unlock, and many.
+    { ...around, putDownMin: 0, duringSec: 0, duringTimes: 0, pickedUpMin: 0 }, { ...around, duringSec: 40, duringTimes: 0 }, { ...around, duringSec: 95, duringTimes: 1 }, { ...around, duringSec: 1500, duringTimes: 12 },
+    // What is not known is left out.
+    { beforeSec: null, duringSec: null, duringTimes: null, afterSec: null, putDownMin: null, pickedUpMin: null }, { beforeSec: null, duringSec: 0, duringTimes: 0, afterSec: 0, putDownMin: null, pickedUpMin: null },
+    { ...around, duringSec: 0, duringTimes: null }, { ...around, duringSec: 300, duringTimes: null }, { beforeSec: 0, duringSec: 0, duringTimes: 0, afterSec: 0, putDownMin: 0, pickedUpMin: 0 }
+  ]) ask('aroundSleepWords', timeView.aroundSleepWords, night)
+
+  const named = (list: readonly { name: string, seconds: number }[]) => list.map(({ name, seconds }) => ({ name, seconds }))
+  for (const list of [editor.languages, named(phone.apps), [{ name: 'Mapy', seconds: 900 }, { name: 'Zegar', seconds: 0 }, { name: 'Czat', seconds: 2700 }], [{ name: 'a', seconds: 60 }, { name: 'b', seconds: 60 }, { name: 'c', seconds: 61 }, { name: 'd', seconds: 20 }], [{ name: 'Zegar', seconds: 0 }], []]) ask('rankedBars', timeView.rankedBars, list)
+
+  // Many days.
+  const today = '2026-12-23'
+  const totals = (date: string, more: Partial<shared.TimeTotals> = {}): shared.TimeTotals => ({ date, screenSec: 10_800, unlocks: 40, screenWhole: true, codingSec: 14_400, focusSec: 5400, workouts: 0, workoutSec: 0, sleepHours: 7.4, steps: 6000, ...more })
+  const report = (more: Partial<shared.TimeReport> = {}): shared.TimeReport => ({
+    from: '2026-11-24',
+    to: today,
+    days: [],
+    usual: { screenSec: { low: 7200, high: 12_600 }, unlocks: null, codingSec: null, focusSec: { low: 1800, high: 9000 } },
+    apps: [],
+    projects: [],
+    languages: [],
+    screenByHour: null,
+    codingByHour: null,
+    screenByWeekday: [null, null, null, null, null, null, null],
+    codingByWeekday: [null, null, null, null, null, null, null],
+    training: { screenSec: null, codingSec: null, focusSec: null, sleepHours: null },
+    ...more
+  })
+  for (const to of [today, '2027-01-10', '2028-03-01']) for (const period of ['month', 'quarter'] as const) ask('periodFrom', timeView.periodFrom, to, period)
+
+  // A whole day, one the phone was read on in part, one without coding, and today, which is still going on.
+  const lately = [totals('2026-12-20'), totals('2026-12-21', { screenWhole: false, screenSec: 3600 }), totals('2026-12-22', { screenSec: 9000, codingSec: null, focusSec: null }), totals(today, { screenWhole: false, screenSec: 1800, codingSec: 3600, focusSec: 1800 })]
+  // Two weeks from a Monday, with an hour more of the phone in the second.
+  const fortnight = Array.from({ length: 14 }, (_, index) => totals(`2026-12-${String(7 + index).padStart(2, '0')}`, { screenSec: index < 7 ? 7200 : 10_800, focusSec: index % 2 === 0 ? 3600 : null }))
+  const phoneOnly = [totals('2026-12-20', { codingSec: null, focusSec: null })]
+  const codingOnly = [totals('2026-12-20', { screenSec: null, unlocks: null, focusSec: null }), totals('2026-12-21', { screenSec: null, codingSec: null, focusSec: null })]
+  for (const list of [lately, fortnight, fortnight.slice(0, 9), phoneOnly, codingOnly, []]) {
+    ask('trendKinds', timeView.trendKinds, list)
+    for (const kind of timeView.TREND_KINDS) for (const weeks of [false, true]) ask('trendLine', timeView.trendLine, list, kind, today, weeks)
+  }
+  const told = report({
+    screenByHour: zeros.map((_, hour) => hour * 30),
+    codingByHour: zeros.map((_, hour) => (hour === 10 ? 2400 : 0)),
+    screenByWeekday: [7200, 9000, null, 10_800, 7200, 14_400, 12_600],
+    training: {
+      screenSec: { trained: { days: 9, mean: 8100 }, rest: { days: 17, mean: 10_260 } },
+      codingSec: null,
+      focusSec: { trained: { days: 6, mean: 4500 }, rest: { days: 12, mean: 40 } },
+      sleepHours: { trained: { days: 8, mean: 7.6 }, rest: { days: 15, mean: 7.25 } }
+    }
+  })
+  for (const of of [report(), told]) {
+    for (const kind of timeView.TREND_KINDS) {
+      ask('trendBand', timeView.trendBand, of.usual, kind)
+      ask('hourMeans', timeView.hourMeans, of, kind)
+      ask('weekdayMeans', timeView.weekdayMeans, of, kind)
+    }
+    ask('sideRows', timeView.sideRows, of.training)
+  }
+
+  // What is not there yet.
+  const bare = (more: Partial<shared.TimeTotals>): shared.TimeTotals => ({ date: '2026-12-20', screenSec: null, unlocks: null, screenWhole: false, codingSec: null, focusSec: null, workouts: 1, workoutSec: 3600, sleepHours: 7, steps: null, ...more })
+  for (const [list, day] of [[[bare({})], null], [[bare({}), bare({ screenSec: 0 })], nothing()], [[bare({ codingSec: 60 })], null], [[], whole], [[], null], [[], nothing()]] as const) ask('knownSources', timeView.knownSources, list, day)
+  const link = (more: Partial<shared.CodingLink> = {}): shared.CodingLink => ({ linked: false, hours: true, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null, ...more })
+  for (const known of [{ screen: false, coding: false }, { screen: true, coding: false }, { screen: false, coding: true }, { screen: true, coding: true }]) {
+    for (const linked of [null, link(), link({ linked: true }), link({ linked: true, days: 40, firstDay: '2026-09-01', lastDay: '2026-10-10' }), link({ days: 12, firstDay: '2026-09-01', lastDay: '2026-09-12' })]) ask('sourceHints', timeView.sourceHints, known, linked)
+  }
+  for (const problem of [...shared.CODING_PROBLEMS, 'quota', '', null]) ask('problemKey', timeView.problemKey, problem)
+
+  ask('timeConstants', () => ({
+    DAY_S: shared.DAY_S, HOUR_S: shared.HOUR_S, SAME_STRETCH_S: shared.SAME_STRETCH_S, FOCUS_MIN: shared.FOCUS_MIN, GLANCE_S: shared.GLANCE_S, BEFORE_SLEEP_MIN: shared.BEFORE_SLEEP_MIN, AFTER_WAKING_MIN: shared.AFTER_WAKING_MIN,
+    USUAL_TIME_MIN_DAYS: shared.USUAL_TIME_MIN_DAYS, CODING_PROBLEMS: shared.CODING_PROBLEMS, PROJECT_ROWS: timeView.PROJECT_ROWS, TIME_ROWS: timeView.TIME_ROWS, ROW_TONES: timeView.ROW_TONES, ROW_MARKS: timeView.ROW_MARKS,
+    TIME_FIGURES: timeView.TIME_FIGURES, TODAY_KINDS: timeView.TODAY_KINDS, TIME_PERIODS: timeView.TIME_PERIODS, TREND_KINDS: timeView.TREND_KINDS, SIDE_KINDS: timeView.SIDE_KINDS
+  }))
 }
 
 /** Numbers the app works with, held in the Dart code and compared here. */

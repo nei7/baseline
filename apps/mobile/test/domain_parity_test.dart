@@ -28,6 +28,7 @@ import 'package:baseline/domain/planner.dart';
 import 'package:baseline/domain/progress.dart';
 import 'package:baseline/domain/scores.dart';
 import 'package:baseline/domain/signals.dart';
+import 'package:baseline/domain/time_view.dart';
 import 'package:baseline/domain/training.dart';
 import 'package:baseline/domain/weeks.dart';
 import 'package:baseline/domain/words.dart';
@@ -471,6 +472,97 @@ void main() {
       },
     },
     'exercises': (_) => [for (final item in exercises) item.toJson()],
+    // Where a day went: the page „Czas”.
+    'clockOf': (a) => clockOf(a[0] as num),
+    'secondsText': (a) => secondsText(a[0] as num),
+    'timeRows': (a) => [for (final row in timeRows(_timeDay(a[0])!, _timeDay(a[1]))) _timeRow(row)],
+    'stretchTable': (a) => [
+      for (final (:row, :label, :done, :span, :length) in stretchTable(timeRows(_timeDay(a[0])!, _timeDay(a[1]))))
+        {'row': row, 'label': label, 'done': done, 'span': span, 'length': length},
+    ],
+    'hourTable': (a) => [
+      for (final (:span, :screen, :unlocks, :steps) in hourTable(_timeDay(a[0])!)) {'span': span, 'screen': screen, 'unlocks': unlocks, 'steps': steps},
+    ],
+    'todayLines': (a) => [
+      for (final (:kind, :text, :asOf) in todayLines(_timeDay(a[0]))) {'kind': kind.name, 'text': text, 'asOf': asOf},
+    ],
+    'rowName': (a) => _timeWords(rowName(TimeRowKind.values.byName((a[0] as Json)['kind'] as String), (a[0] as Json)['project'] as String?)),
+    'dayTicks': (a) => dayTicks(a[0] as int),
+    'timeAt': (a) {
+      final day = _timeDay(a[0])!;
+      return [
+        for (final (:row, :label, :done, :span, :amount, :unlocks) in timeAt(timeRows(day, _timeDay(a[1])), day, a[2] as num, a[3] as num))
+          {'row': row, 'label': label, 'done': done, 'span': span, 'amount': amount, 'unlocks': unlocks},
+      ];
+    },
+    'dayFigures': (a) => [
+      for (final (:kind, :text, :usual) in dayFigures(_timeDay(a[0])!, a[1] == null ? null : TimeUsual.fromJson(a[1] as Json)))
+        {'kind': kind.name, 'text': text, 'usual': usual},
+    ],
+    'untilWords': (a) => switch (untilWords(a[0] as int, today: a[1] as bool)) {
+      null => null,
+      final words => _timeWords(words),
+    },
+    'aroundSleepWords': (a) => [for (final words in aroundSleepWords(a[0] == null ? null : AroundSleep.fromJson(a[0] as Json))) _timeWords(words)],
+    'rankedBars': (a) => [
+      for (final (:name, :seconds, :text, :share) in rankedBars([
+        for (final item in (a[0] as List).cast<Json>()) (name: item['name'] as String, seconds: item['seconds'] as int),
+      ]))
+        {'name': name, 'seconds': seconds, 'text': text, 'share': share},
+    ],
+    'periodFrom': (a) => periodFrom(a[0] as String, TimePeriod.values.byName(a[1] as String)),
+    'trendKinds': (a) => [for (final kind in trendKinds(list(a[0], TimeTotals.fromJson))) kind.name],
+    'trendLine': (a) {
+      final (:weekly, :points) = trendLine(list(a[0], TimeTotals.fromJson), TrendKind.values.byName(a[1] as String), a[2] as String, weeks: a[3] as bool);
+      return {'weekly': weekly, 'points': dayValues(points)};
+    },
+    'trendBand': (a) => switch (trendBand(TimeUsual.fromJson(a[0] as Json), TrendKind.values.byName(a[1] as String))) {
+      null => null,
+      (:final low, :final high) => {'low': low, 'high': high},
+    },
+    'hourMeans': (a) => hourMeans(TimeReport.fromJson(a[0] as Json), TrendKind.values.byName(a[1] as String)),
+    'weekdayMeans': (a) => weekdayMeans(TimeReport.fromJson(a[0] as Json), TrendKind.values.byName(a[1] as String)),
+    'sideRows': (a) => [
+      for (final (:kind, :trained, :rest) in sideRows(TimeTraining.fromJson(a[0] as Json)))
+        {
+          'kind': kind.name,
+          'trained': {'text': trained.text, 'days': trained.days},
+          'rest': {'text': rest.text, 'days': rest.days},
+        },
+    ],
+    'knownSources': (a) {
+      final (:screen, :coding) = knownSources(list(a[0], TimeTotals.fromJson), _timeDay(a[1]));
+      return {'screen': screen, 'coding': coding};
+    },
+    'sourceHints': (a) {
+      final known = a[0] as Json;
+      final (:screen, :coding) = sourceHints((
+        screen: known['screen'] as bool,
+        coding: known['coding'] as bool,
+      ), a[1] == null ? null : CodingLink.fromJson(a[1] as Json));
+      return {'screen': screen, 'coding': coding};
+    },
+    'problemKey': (a) => problemKey(a[0] as String?),
+    'timeConstants': (_) => {
+      'DAY_S': daySec,
+      'HOUR_S': hourSec,
+      'SAME_STRETCH_S': sameStretchSec,
+      'FOCUS_MIN': focusMin,
+      'GLANCE_S': glanceSec,
+      'BEFORE_SLEEP_MIN': beforeSleepMin,
+      'AFTER_WAKING_MIN': afterWakingMin,
+      'USUAL_TIME_MIN_DAYS': usualTimeMinDays,
+      'CODING_PROBLEMS': codingProblems,
+      'PROJECT_ROWS': projectRows,
+      'TIME_ROWS': [for (final kind in TimeRowKind.values) kind.name],
+      'ROW_TONES': {for (final MapEntry(key: kind, value: tone) in rowTones.entries) kind.name: tone.name},
+      'ROW_MARKS': {for (final MapEntry(key: kind, value: mark) in rowMarks.entries) kind.name: mark.name},
+      'TIME_FIGURES': [for (final kind in TimeFigureKind.values) kind.name],
+      'TODAY_KINDS': [for (final kind in TodayKind.values) kind.name],
+      'TIME_PERIODS': {for (final period in TimePeriod.values) period.name: period.days},
+      'TREND_KINDS': [for (final kind in TrendKind.values) kind.name],
+      'SIDE_KINDS': [for (final kind in SideKind.values) kind.name],
+    },
   };
 
   test('every rule with questions has an answer here, and the other way round', () {
@@ -515,3 +607,19 @@ bool _matches(Object? actual, Object? expected) {
   }
   return actual == expected;
 }
+
+TimeDay? _timeDay(Object? value) => value == null ? null : TimeDay.fromJson(value as Json);
+Json _timeWords(TimeWords words) => {'key': words.key, 'named': words.named, 'count': words.count};
+Json _timeRow(TimeRow row) => {
+  'kind': row.kind.name,
+  'project': row.project,
+  'stretches': [
+    for (final (:from, :to, :label, :done) in row.stretches) {'from': from, 'to': to, 'label': label, 'done': done},
+  ],
+  'points': [
+    for (final (:at, :label, :done) in row.points) {'at': at, 'label': label, 'done': done},
+  ],
+  'hours': row.hours,
+  'total': row.total,
+  'unreadFrom': row.unreadFrom,
+};
