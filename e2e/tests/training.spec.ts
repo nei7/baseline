@@ -447,7 +447,9 @@ test('a habit kept by training needs no tick: today\'s workouts already keep it'
   await expect(page).toHaveURL(/\/habits\/new\?template=strength-training$/)
 
   // The library entry comes set to be kept by a finished workout.
-  await expect(page.getByLabel('Zaliczaj automatycznie')).toContainText('Po ukończonym treningu')
+  await expect(page.getByRole('radio', { name: 'Automatycznie, według reguły' })).toBeChecked()
+  await expect(page.getByLabel('Co liczyć')).toContainText('Skończone treningi')
+  await expect(page.getByText('1 trening dziennie')).toBeVisible()
   await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
   await expect(page).toHaveURL(/\/$/)
 

@@ -1,8 +1,9 @@
 /**
- * A day with habits: adding one from the library, keeping it, the check-in, a hard day, and
- * changes made without a connection. Runs after first-day.spec.ts, as the account it set up.
+ * A day with habits: adding one from the library, keeping it, the check-in, a hard day, changes
+ * made without a connection, and a habit kept by a rule. Runs after first-day.spec.ts, as the
+ * account it set up.
  */
-import { type Page, confirmed, expect, test } from './fixtures'
+import { type Locator, type Page, confirmed, expect, personDay, test } from './fixtures'
 
 const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
 
@@ -195,4 +196,138 @@ test('a habit can be archived, restored and removed', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Usuń' }).click()
   await expect(page).toHaveURL(/\/habits$/)
   await expect(page.getByRole('link', { name: /Rozciąganie/ })).toHaveCount(0)
+})
+
+// ---- habits kept by a rule --------------------------------------------------------------------
+
+/** Chooses from a list that opens under its field. */
+async function pick(page: Page, field: Locator, option: string) {
+  await field.click()
+  await page.getByRole('option', { name: option, exact: true }).click()
+}
+
+/** One condition of a rule in the form. */
+const condition = (page: Page, n: number) => page.getByRole('group', { name: `Warunek ${n}` })
+
+interface SavedHabit {
+  id: string
+  name: string
+  auto: unknown
+  rule: unknown
+}
+
+/** A habit as the server keeps it. */
+const savedHabit = async (page: Page, name: string) => ((await (await page.request.get('/api/v1/habits')).json()) as { items: SavedHabit[] }).items.find(habit => habit.name === name)
+
+test('a habit kept by a rule is made in the form, says its rule in words and opens again with it', async ({ page }) => {
+  const RULE = { weekly: false, all: [{ of: 'coding_minutes', from: 7, to: 11, least: 60 }, { of: 'unlocks', most: 40 }] }
+  await logIn(page)
+  await page.goto('/habits/new')
+  await page.getByLabel('Nazwa').fill('Kodowanie rano')
+  await page.getByRole('radio', { name: 'Automatycznie, według reguły' }).click()
+
+  // The first condition: an hour of coding between seven and eleven.
+  const first = condition(page, 1)
+  await pick(page, first.getByLabel('Co liczyć'), 'Czas kodowania')
+  await first.getByLabel('Ile', { exact: true }).fill('60')
+  await pick(page, first.getByLabel('Kiedy'), 'W wybranych godzinach')
+  await pick(page, first.getByLabel('Od godziny'), '7:00')
+  await pick(page, first.getByLabel('Do godziny'), '11:00')
+
+  // The second: the phone unlocked at most forty times. Of the phone the form asks "at most" by itself.
+  await page.getByRole('button', { name: 'Dodaj warunek' }).click()
+  const second = condition(page, 2)
+  await pick(page, second.getByLabel('Co liczyć'), 'Odblokowania telefonu')
+  await expect(second.getByRole('button', { name: 'najwyżej' })).toHaveAttribute('aria-pressed', 'true')
+
+  // A number that is no number is said at its own field, and nothing is saved.
+  await second.getByLabel('Ile', { exact: true }).fill('dużo')
+  await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
+  await expect(second.getByText('Podaj liczbę.')).toBeVisible()
+  await expect(page).toHaveURL(/\/habits\/new$/)
+  await second.getByLabel('Ile', { exact: true }).fill('40')
+
+  // The rule in words, as the form reads it.
+  await expect(page.getByText('Kodowanie: co najmniej 1 h między 7:00 a 11:00')).toBeVisible()
+  await expect(page.getByText('Odblokowania telefonu: najwyżej 40 razy dziennie')).toBeVisible()
+  await expect(page.getByText('Nawyk zalicza się, gdy spełnione są wszystkie warunki.')).toBeVisible()
+  // Staying under something is not a thing to be reminded of at an hour.
+  await expect(page.getByLabel('Przypomnij o')).toHaveCount(0)
+  // Neither the editor nor a phone has sent anything yet, and the look at the last days says what it needs.
+  const tried = page.getByRole('region', { name: 'Ostatnie 28 dni według tej reguły' })
+  await expect(tried.getByText('połączenie z WakaTime w Ustawieniach')).toBeVisible()
+  await expect(tried.getByText('telefon z aplikacją na Androida, który przysyła czas przed ekranem')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/habit-rule-form.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Dodaj nawyk' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  const saved = await savedHabit(page, 'Kodowanie rano')
+  expect(saved?.rule).toEqual(RULE)
+  // An app from before rules has no word for this rule, so to it the habit is ticked by hand.
+  expect(saved?.auto).toBeNull()
+
+  // The page of the habit says the rule in words.
+  const row = page.getByRole('listitem').filter({ hasText: 'Kodowanie rano' })
+  await row.getByRole('button', { name: 'Więcej opcji: Kodowanie rano' }).click()
+  await page.getByRole('menuitem', { name: 'Szczegóły i historia' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Kodowanie rano' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Jak się zalicza' })).toBeVisible()
+  await expect(page.getByText('Kodowanie: co najmniej 1 h między 7:00 a 11:00')).toBeVisible()
+  await expect(page.getByText('Odblokowania telefonu: najwyżej 40 razy dziennie')).toBeVisible()
+  await expect(page.getByText('„Najwyżej” rozstrzyga się dopiero po czasie, którego dotyczy. Wcześniej widać samą liczbę.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/habit-rule.png', fullPage: true })
+
+  // The form opens again with the same rule, and saved untouched it sends the same rule back.
+  await page.getByRole('button', { name: 'Zmień' }).click()
+  await expect(page.getByRole('radio', { name: 'Automatycznie, według reguły' })).toBeChecked()
+  await expect(first.getByLabel('Co liczyć')).toContainText('Czas kodowania')
+  await expect(first.getByRole('button', { name: 'co najmniej' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(first.getByLabel('Ile', { exact: true })).toHaveValue('60')
+  await expect(first.getByLabel('Kiedy')).toContainText('W wybranych godzinach')
+  await expect(first.getByLabel('Od godziny')).toContainText('7:00')
+  await expect(first.getByLabel('Do godziny')).toContainText('11:00')
+  await expect(second.getByLabel('Co liczyć')).toContainText('Odblokowania telefonu')
+  await expect(second.getByRole('button', { name: 'najwyżej' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(second.getByLabel('Ile', { exact: true })).toHaveValue('40')
+  const again = confirmed(page, 'PUT', `/api/v1/habits/${saved!.id}`)
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  expect(((await again).request().postDataJSON() as SavedHabit).rule).toEqual(RULE)
+  expect((await savedHabit(page, 'Kodowanie rano'))?.rule).toEqual(RULE)
+
+  // A habit with a rule can still be ticked, and what is ticked by hand has the last word.
+  await page.goto('/')
+  const ticked = confirmed(page, 'PUT', `/api/v1/habits/${saved!.id}/logs/`)
+  await row.getByRole('button', { name: 'Zalicz: Kodowanie rano' }).click()
+  await expect(row.getByRole('button', { name: 'Cofnij: Kodowanie rano' })).toHaveAttribute('aria-pressed', 'true')
+  await ticked
+
+  expect((await page.request.delete(`/api/v1/habits/${saved!.id}`)).ok()).toBe(true)
+})
+
+test('a habit from before rules, kept by a workout, opens with that as its rule and saves as it did', async ({ page }) => {
+  await logIn(page)
+  // What an app from before rules sends: how the habit is kept by itself, and no rule.
+  const id = crypto.randomUUID()
+  const old = { name: 'Siłownia', kind: 'boolean', area: 'strength', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, time: null, auto: { type: 'workout' }, effectiveFrom: personDay() }
+  expect((await page.request.put(`/api/v1/habits/${id}`, { data: old })).ok()).toBe(true)
+
+  await page.goto(`/habits/${id}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Siłownia' })).toBeVisible()
+  await expect(page.getByText('1 trening dziennie')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Zmień' }).click()
+  await expect(page.getByRole('radio', { name: 'Automatycznie, według reguły' })).toBeChecked()
+  const only = condition(page, 1)
+  await expect(only.getByLabel('Co liczyć')).toContainText('Skończone treningi')
+  await expect(only.getByLabel('Ile', { exact: true })).toHaveValue('1')
+
+  // Saved untouched, it says the same thing both ways: to an app from before rules, and as a rule.
+  const again = confirmed(page, 'PUT', `/api/v1/habits/${id}`)
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  const sent = (await again).request().postDataJSON() as SavedHabit
+  expect(sent.auto).toEqual({ type: 'workout' })
+  expect(sent.rule).toEqual({ weekly: false, all: [{ of: 'workouts', least: 1 }] })
+  expect((await savedHabit(page, 'Siłownia'))?.auto).toEqual({ type: 'workout' })
+
+  expect((await page.request.delete(`/api/v1/habits/${id}`)).ok()).toBe(true)
 })
