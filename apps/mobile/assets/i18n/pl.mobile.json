@@ -238,11 +238,21 @@
   },
   "alarms": {
     "timers": "Minutniki",
-    "reminders": "Przypomnienia"
+    "reminders": "Przypomnienia",
+    "workout": "Trening"
   },
   "training": {
     "rest": {
       "longer": "+30 s"
+    },
+    "notice": {
+      "next": "Dalej: {name}",
+      "set": "Seria {n} z {of}",
+      "kindOfSet": "{kind} {n} z {of}",
+      "reps": "{n} powt.",
+      "done": "Zrobione",
+      "allDone": "Wszystkie serie zrobione",
+      "allDoneBody": "Dotknij, żeby zakończyć trening."
     }
   },
   "scan": {

@@ -481,6 +481,70 @@ Workout newWorkout({
   );
 }
 
+/// What a set would be if it went as suggested, or as last time when the plan says nothing.
+({double? weightKg, int? reps, int? durationSec}) expectedSet(int index, Suggestion? suggestion, ExerciseHistory? history) {
+  if (suggestion != null && suggestion.reason != SuggestionReason.firstTime) return (weightKg: suggestion.weightKg, reps: suggestion.reps, durationSec: null);
+  final last = [...?history?.sessions.firstOrNull?.sets.where((set) => set.type != SetType.warmup)];
+  final before = last.isEmpty ? null : last[index < last.length ? index : last.length - 1];
+  return (weightKg: before?.weightKg, reps: before?.reps ?? suggestion?.reps, durationSec: before?.durationSec);
+}
+
+/// Ticking a set off, or taking that back. Empty fields take the suggested numbers, so a set that
+/// went to plan is one tap. [missing] names what has to be typed in first: a set with a hole in it
+/// would quietly spoil "last time" and every number built on it.
+({WorkoutExercise entry, String? missing}) toggleSet(
+  WorkoutExercise entry,
+  int index, {
+  required Tracking tracking,
+  required ExerciseHistory? history,
+  required LocalDate date,
+  required DateTime now,
+}) {
+  WorkoutExercise withSet(WorkoutSet set) => entry.copyWith(sets: [for (final (at, other) in entry.sets.indexed) at == index ? set : other]);
+  final set = entry.sets[index];
+  if (set.completedAt != null) return (entry: withSet(set.copyWith(completedAt: null)), missing: null);
+
+  final timed = tracking == Tracking.duration;
+  final guess = expectedSet(index, exerciseGuide(entry.prescription, tracking, history, date).suggestion, history);
+  final filled = set.copyWith(
+    weightKg: set.weightKg ?? (timed ? null : guess.weightKg),
+    reps: timed ? null : set.reps ?? guess.reps,
+    durationSec: timed ? set.durationSec ?? guess.durationSec : null,
+  );
+  final missing = timed
+      ? ((filled.durationSec ?? 0) > 0 ? null : 'training.workout.needSeconds')
+      : (filled.reps ?? 0) <= 0 || (tracking == Tracking.weightReps && filled.weightKg == null)
+      ? (tracking == Tracking.weightReps ? 'training.workout.needWeightAndReps' : 'training.workout.needReps')
+      : null;
+  return missing != null ? (entry: entry, missing: missing) : (entry: withSet(filled.copyWith(completedAt: now.toUtc().toIso8601String())), missing: null);
+}
+
+/// How long to rest after a set of this exercise.
+int restAfter(WorkoutExercise entry) => entry.prescription?.restSec ?? defaultRestSec;
+
+/// Where the set with this id is; null when the workout has no such set.
+({WorkoutExercise entry, int index})? placeOf(Workout workout, String setId) {
+  for (final entry in workout.exercises) {
+    final index = entry.sets.indexWhere((set) => set.id == setId);
+    if (index >= 0) return (entry: entry, index: index);
+  }
+  return null;
+}
+
+/// The workout with one exercise in it replaced by its newer version.
+Workout withEntry(Workout workout, WorkoutExercise entry) =>
+    workout.copyWith(exercises: [for (final other in workout.exercises) other.id == entry.id ? entry : other]);
+
+/// The workout with a set its clock has timed written down.
+Workout withTimedSet(Workout workout, String setId, int seconds, DateTime endedAt) => workout.copyWith(
+  exercises: [
+    for (final entry in workout.exercises)
+      entry.copyWith(
+        sets: [for (final set in entry.sets) set.id == setId ? set.copyWith(durationSec: seconds, completedAt: endedAt.toUtc().toIso8601String()) : set],
+      ),
+  ],
+);
+
 /// The workout as the API takes it.
 WorkoutInput workoutInput(Workout workout) => WorkoutInput(
   rev: workout.rev,

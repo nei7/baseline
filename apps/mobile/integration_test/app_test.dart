@@ -19,6 +19,8 @@ import 'package:baseline/domain/nights.dart';
 import 'package:baseline/domain/notices.dart';
 import 'package:baseline/domain/signals.dart';
 import 'package:baseline/domain/ticks.dart';
+import 'package:baseline/domain/training.dart';
+import 'package:baseline/domain/words.dart';
 import 'package:baseline/features/assistant/week_text.dart';
 import 'package:baseline/features/kitchen/kitchen_timers.dart';
 import 'package:baseline/features/plan/planner_store.dart';
@@ -613,8 +615,8 @@ void main() {
     await _kill(tester);
   });
 
-  // The way back to the workout goes through Android: the notification sends its intent to the open app.
-  testWidgets('a touch on the notification of the workout leads back to the workout', (tester) async {
+  // The app is off the screen for most of it: what is seen is what Android shows, and what is touched is its buttons.
+  testWidgets('a workout goes on in one notification, apart from the reminders, and a touch on it leads back', (tester) async {
     _network.online = true;
     final alarms = PhoneAlarms();
     final secrets = _MemorySecrets();
@@ -629,15 +631,107 @@ void main() {
     final app = ProviderScope.containerOf(tester.element(find.byType(BaselineApp)));
     final training = app.read(trainingProvider);
     await training.load();
-    final workout = training.active ?? await training.start(null, t('training.freeWorkout'));
-    app.read(restTimerProvider).start(300, workoutId: workout.id);
+    Exercise named(String key) => training.exercises.firstWhere((exercise) => exercise.sourceKey == key);
+    final (press, plank) = (named('Barbell_Bench_Press_-_Medium_Grip'), named('Plank'));
+    WorkoutExercise planned(String exerciseId, int restSec, List<WorkoutSet> sets) => WorkoutExercise(
+      id: newId(),
+      exerciseId: exerciseId,
+      supersetGroup: null,
+      note: null,
+      prescription: Prescription(
+        sets: sets.length,
+        repMin: 8,
+        repMax: 12,
+        targetRir: 2,
+        restSec: restSec,
+        progression: const Progression(type: ProgressionType.none, incrementKg: 0),
+      ),
+      sets: sets,
+    );
+    final started = training.active ?? await training.start(null, t('training.freeWorkout'));
+    await training.commit(
+      started.copyWith(
+        rev: started.rev + 1,
+        exercises: [
+          planned(press.id, 12, [for (var n = 0; n < 2; n++) newWorkoutSet(newId()).copyWith(weightKg: 60, reps: 10)]),
+          planned(plank.id, 10, [newWorkoutSet(newId()).copyWith(durationSec: 8)]),
+        ],
+      ),
+    );
+    List<bool> done() => [
+      for (final entry in training.active!.exercises)
+        for (final set in entry.sets) set.completedAt != null,
+    ];
+
+    // On the screen the plank has a clock of its own. Stopped while getting ready, it writes nothing down.
+    final router = app.read(routerProvider);
+    unawaited(router.push('/training/workout/${training.active!.id}'));
+    await _tap(tester, find.widgetWithText(Btn, formatClock(8)));
+    await _until(tester, find.text(t('training.setClock.prepare')));
+    for (var n = 0; n < 30; n++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    // Straight from Android, which says so when it cannot.
+    await const MethodChannel('baseline/device').invokeMethod<void>('beep', true);
+    await tester.tap(find.widgetWithText(Btn, t('common.cancel')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(done(), [false, false, false]);
+    router.go('/');
+    await _untilTrue(tester, () async => find.byType(WorkoutPage).evaluate().isEmpty, 'the workout is off the screen');
+
+    // A few habits have reminded of themselves before the workout.
+    final now = DateTime.now();
+    await alarms.keep(remindersGroup, [
+      for (final (index, habit) in ['Spacer', 'Czytanie', 'Woda', 'Rozciąganie'].indexed)
+        PhoneNotice(id: 10 + index, at: now, channel: NoticeChannel.reminders, title: habit, path: '/', until: now.add(const Duration(hours: 1)), quiet: true),
+    ]);
     await _becomes(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
-    final rest = (await _untilShown(tester, 'timers', title: t('training.rest.label'), frames: false))!;
-    expect(await alarms.press(rest['id']! as int), isTrue);
+    Future<Json> says(String title) async => (await _untilShown(tester, 'workout', title: title, frames: false))!;
+
+    final next = await says(press.namePl!);
+    expect((next['text'], next['ongoing'], next['bundle']), ('Seria 1 z 2 · 60 kg × 10', true, 'workout'));
+    expect(next['buttons'], [t('training.notice.done')]);
+    expect(next['asksForTop'], isTrue);
+    final beside = [
+      for (final notice in await alarms.shown())
+        if (notice['channel'] == 'reminders') notice['bundle'],
+    ];
+    expect(beside, List.filled(4, 'reminders'));
+    final place = next['id']! as int;
+
+    expect(await alarms.press(place, label: t('training.notice.done')), isTrue);
+    final rest = await says(t('training.rest.label'));
+    expect(rest['buttons'], [t('training.rest.longer'), t('training.rest.skip')]);
+    expect(done(), [true, false, false]);
+    // The end of the rest takes the place of the countdown, and stays.
+    await says(press.namePl!);
+    await Future<void>.delayed(const Duration(seconds: 3));
+    expect((await says(press.namePl!))['text'], 'Seria 2 z 2 · 60 kg × 10');
+
+    expect(await alarms.press(place, label: t('training.notice.done')), isTrue);
+    await says(t('training.rest.label'));
+    expect(await alarms.press(place, label: t('training.rest.skip')), isTrue);
+    expect((await says(plank.namePl!))['buttons'], [t('training.setClock.start')]);
+    expect(await alarms.press(place, label: t('training.setClock.start')), isTrue);
+    expect((await says(t('training.setClock.prepare')))['buttons'], [t('common.cancel')]);
+    expect((await says(plank.namePl!))['buttons'], [t('training.setClock.stop')]);
+    await says(t('training.notice.allDone'));
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(done(), [true, true, true]);
+    expect(training.active!.exercises.last.sets.single.durationSec, 8);
+
+    // The way back goes through Android: the notification sends its intent to the open app.
+    expect(await alarms.press(place), isTrue);
     await Future<void>.delayed(const Duration(seconds: 2));
     await _becomes(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
     await _until(tester, find.byType(WorkoutPage));
+    await _untilShown(tester, 'workout', gone: true);
+    await alarms.keep(remindersGroup, const []);
+    await _untilShown(tester, 'reminders', gone: true);
+    await _untilTrue(tester, () async => (await alarms.shown(above: true)).every((notice) => notice['above'] != true), 'nothing is left above the reminders');
     app.read(restTimerProvider).stop();
+    await training.remove(training.active!.id);
     await _kill(tester);
   });
 

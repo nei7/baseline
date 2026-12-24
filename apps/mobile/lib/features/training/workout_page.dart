@@ -23,9 +23,11 @@ import '../nights/strap_store.dart';
 import '../today/sync_notice.dart';
 import 'exercise_picker.dart';
 import 'rest_timer.dart';
+import 'set_timer.dart';
 import 'training_store.dart';
 import 'workout_card.dart';
 import 'workout_heart.dart';
+import 'workout_notice.dart';
 
 /// A workout: in progress, where sets are ticked off one by one, or finished, where it can still be
 /// corrected. Every change is kept on the phone and sent when there is a connection.
@@ -107,9 +109,25 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       now: DateTime.now(),
     );
     if (missing != null) return toast(t(missing), icon: LucideIcons.pencil);
-    final ticked = next.sets[index].completedAt != null;
+    final set = next.sets[index];
     unawaited(_changeEntry(entryId, (_) => next));
-    if (ticked && _inProgress) ref.read(restTimerProvider).start(entry.prescription?.restSec ?? defaultRestSec, workoutId: workout.id);
+    if (set.completedAt == null || !_inProgress) return;
+    // Ticked off by hand while its clock was running: the person knows better.
+    final clock = ref.read(setTimerProvider);
+    if (clock.clock?.setId == set.id) clock.drop();
+    ref.read(restTimerProvider).start(restAfter(entry));
+  }
+
+  /// Starts the clock of a timed set. What was typed in as its time is taken first.
+  Future<void> _time(String setId) async {
+    await leaveField();
+    if (mounted) ref.read(workoutNoticeProvider).startClock(setId);
+  }
+
+  /// Nothing counts any more in a workout that is over or gone.
+  void _stopClocks() {
+    ref.read(setTimerProvider).drop();
+    ref.read(restTimerProvider).stop();
   }
 
   void _saveNote() {
@@ -183,7 +201,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   Future<void> _finish() async {
     setState(() => _finishing = true);
-    ref.read(restTimerProvider).stop();
+    _stopClocks();
     final store = _store;
     final done = finishedWorkout(_workout!, DateTime.now());
     // Told from what the phone knows, so the answer is there with or without a connection.
@@ -219,7 +237,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   Future<void> _remove() async {
     if (!await confirm(context, title: t('training.workout.removeTitle'), body: t('training.workout.removeBody'), yes: t('training.workout.remove'))) return;
-    ref.read(restTimerProvider).stop();
+    _stopClocks();
     unawaited(_store.remove(widget.id));
     if (mounted) context.go('/training');
   }
@@ -227,6 +245,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(trainingProvider);
+    // Written down outside this screen, by the clock of a set or a button of the notification: the
+    // newer workout is the right one.
+    if (store.active case final active? when active.id == _workout?.id && active.rev > _workout!.rev) _workout = active;
     final workout = _workout;
     if (workout == null) {
       return PageBody(
@@ -274,6 +295,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             date: workout.date,
             onChange: (change) => _changeEntry(entry.id, change),
             onToggle: (index) => _toggle(entry.id, index),
+            onTime: _inProgress ? _time : null,
             onSwap: () => _swap(entry.id),
             onRemove: () => _change((workout) => workout.copyWith(exercises: [...workout.exercises.where((other) => other.id != entry.id)])),
           ),

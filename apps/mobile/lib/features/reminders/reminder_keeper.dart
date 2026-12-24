@@ -18,8 +18,8 @@ import '../../i18n/texts.dart';
 import '../kitchen/kitchen_timers.dart';
 import '../plan/planner_store.dart';
 import '../today/today_store.dart';
-import '../training/rest_timer.dart';
 import '../training/training_store.dart';
+import '../training/workout_notice.dart';
 import 'now_text.dart';
 import 'week_ready.dart';
 
@@ -236,8 +236,8 @@ class ReminderKeeper extends PersonalStore {
         await _say(t('reminders.tried'));
       case AnswerTick():
         await _answer(tick);
-      case RestTick():
-        await _ref.read(restTimerProvider).answer(tick);
+      case RestTick() || SetTick():
+        await _ref.read(workoutNoticeProvider).answer(tick);
       case KitchenTick():
         await _ref.read(kitchenTimersProvider).answer(tick);
     }

@@ -11,6 +11,7 @@ import '../features/nights/strap_store.dart';
 import '../features/reminders/reminder_keeper.dart';
 import '../features/reminders/week_ready.dart';
 import '../features/screen/screen_store.dart';
+import '../features/training/workout_notice.dart';
 import '../widgets/overlays.dart';
 import 'alarms.dart';
 import 'health.dart';
@@ -44,6 +45,7 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
     unawaited(Future(_askWhoIsIn));
     ref.listenManual(userIdProvider, (before, now) {
       if (now != null) unawaited(Future(_refreshReminders));
+      if (now != null) unawaited(Future(_followWorkout));
       if (now != null) unawaited(Future(_askOfAssistant));
       if (now != null) unawaited(Future(_visitStrap));
       if (now != null) unawaited(Future(_sendScreen));
@@ -57,8 +59,14 @@ class _BaselineAppState extends ConsumerState<BaselineApp> {
   /// Nothing to do for a person who is not logged in: what was tapped went with the notifications.
   Future<void> _takeTicks() async {
     if (mounted && ref.read(userIdProvider) != null) await ref.read(reminderKeeperProvider).takeTicks();
-    // Android asks at the moments the review of the week may be written, too.
+    // Android asks at the end of a timed set too, and at the moments the review of the week may be written.
+    await _followWorkout();
     if (mounted && ref.read(userIdProvider) != null) await ref.read(weekReadyProvider).refresh();
+  }
+
+  /// The notification of a workout is there from the start: the app may be left on any screen.
+  Future<void> _followWorkout() async {
+    if (mounted && ref.read(userIdProvider) != null) await ref.read(workoutNoticeProvider).catchUp();
   }
 
   /// Whether the server has an assistant, and whether the review it writes by itself on Monday is there.

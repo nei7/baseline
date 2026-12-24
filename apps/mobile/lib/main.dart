@@ -21,6 +21,7 @@ import 'features/kitchen/kitchen_timers.dart';
 import 'features/nights/night_sync.dart';
 import 'features/reminders/reminder_keeper.dart';
 import 'features/reminders/week_ready.dart';
+import 'features/training/workout_notice.dart';
 import 'i18n/texts.dart';
 import 'offline/local_db.dart';
 
@@ -74,12 +75,15 @@ Future<void> tickedOff() async {
       final container = running = await starting!;
       // What was tapped first, then what Android may have woken Dart for: the rest can run out of time.
       if (container.read(userIdProvider) != null) await container.read(reminderKeeperProvider).takeTicks();
+      if (container.read(userIdProvider) != null) await container.read(workoutNoticeProvider).catchUp();
       if (container.read(userIdProvider) != null) await container.read(weekReadyProvider).refresh();
       if (container.read(userIdProvider) != null) await container.read(reminderKeeperProvider).refresh();
       // Whether the review is still written by itself may have changed in a browser.
       if (container.read(userIdProvider) != null) await container.read(assistantProvider).loadState();
       // The timers too are told to Android again: a version before this one asked another way.
       if (container.read(userIdProvider) != null) await container.read(kitchenTimersProvider).restored;
+      // Finished in a browser meanwhile, a workout is shown no more.
+      if (container.read(userIdProvider) != null) await container.read(workoutNoticeProvider).catchUp();
       // The session may have ended meanwhile: nothing of the person stays in sight.
       if (container.read(userIdProvider) == null) await alarms.forget();
     } finally {

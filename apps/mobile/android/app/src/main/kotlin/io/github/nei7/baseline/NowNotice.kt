@@ -30,7 +30,7 @@ object NowNotice {
     /** The channel of Android this one notification has to itself. */
     const val CHANNEL_ID = "now"
 
-    /** Its number among the notifications of the app: 1 is the rest, from 10 the reminders, from 100 the kitchen. */
+    /** Its number among the notifications of the app: 1 is the workout, from 10 the reminders, from 100 the kitchen. */
     const val ID = 40
 
     private fun kept(context: Context) = context.getSharedPreferences("now", Context.MODE_PRIVATE)

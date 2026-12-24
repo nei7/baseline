@@ -20,6 +20,7 @@ void main() {
       for (final kind in ReminderKind.values)
         for (final answer in reminderAnswers) AnswerTick(kind.name, _day, answer),
       for (final way in TimerWay.values) ...[RestTick(_end, _day, way), KitchenTick('0191f5f0-2222-7000-8000-00000000000b', _end, _day, way)],
+      for (final way in SetWay.values) SetTick('0191f5f0-3333-7000-8000-00000000000c', _day, way),
       for (final answer in reminderAnswers) SampleTick(answer, _day),
     ];
     for (final tick in ticks) {
@@ -43,6 +44,9 @@ void main() {
     expect(RestTick(_end, _day, TimerWay.over).text, 'rest:1797600000000:$_day:skip');
     expect(KitchenTick('pot', _end, _day, TimerWay.more).text, 'kitchen:pot@1797600000000:$_day:more');
     expect(KitchenTick('pot', _end, _day, TimerWay.over).text, 'kitchen:pot@1797600000000:$_day:stop');
+    expect(const SetTick('press', _day, SetWay.done).text, 'set:press:$_day:done');
+    expect(const SetTick('press', _day, SetWay.start).text, 'set:press:$_day:start');
+    expect(const SetTick('press', _day, SetWay.stop).text, 'set:press:$_day:stop');
     expect(const SampleTick(NoticeAction.later, _day).text, 'sample:later:$_day');
     expect(const SampleTick(NoticeAction.quiet, _day).text, 'sample:quiet:$_day');
   });
@@ -102,6 +106,8 @@ void main() {
       'kitchen:@1797600000000:$_day:stop',
       'kitchen:pot@later:$_day:stop',
       'kitchen:pot@1797600000000:$_day:skip',
+      'set:press:$_day',
+      'set:press:$_day:undone',
       'sample:done:$_day',
       'sample:week:$_day',
       'sample:later:$_day:quiet',

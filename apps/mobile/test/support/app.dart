@@ -71,7 +71,7 @@ class SpyAlarms extends NoAlarms {
 
   List<PhoneNotice> of(String group) => _plans[group] ?? const [];
   List<PhoneNotice> get reminders => of(remindersGroup);
-  List<PhoneNotice> get rest => of(restGroup);
+  List<PhoneNotice> get workout => of(workoutGroup);
   List<PhoneNotice> get kitchen => of(kitchenGroup);
 
   /// The numbers of the reminders that were to stay on the screen.
@@ -92,7 +92,7 @@ class SpyAlarms extends NoAlarms {
   /// The moments Dart asked to be woken at, by group, as last given.
   final Map<String, List<DateTime>> wakes = {};
   @override
-  Future<void> wakeAt(String group, List<DateTime> moments) async => wakes[group] = moments;
+  Future<void> wakeAt(String group, List<DateTime> moments, {bool exact = false}) async => wakes[group] = moments;
 
   /// What the notification "now" was given, and the lines of the buttons that were tapped.
   List<NowFrame> now = const [];

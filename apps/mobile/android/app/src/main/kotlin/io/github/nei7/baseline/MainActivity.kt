@@ -4,8 +4,12 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -56,6 +60,10 @@ class MainActivity : FlutterActivity() {
                     shake()
                     result.success(null)
                 }
+                "beep" -> {
+                    beep(long = call.arguments as Boolean)
+                    result.success(null)
+                }
                 "cameraAllowed" -> result.success(cameraAllowed())
                 "askForCamera" -> askForCamera(result)
                 "appSettings" -> {
@@ -86,6 +94,18 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pathIn(intent)?.let { QuietDart.ticks.app?.invokeMethod("open", it) }
+    }
+
+    /** A sound among the music, as loud as it: heard in headphones, and silent when the person made the music silent. */
+    private fun beep(long: Boolean) {
+        val lasts = if (long) 700 else 150
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
+            tone.startTone(if (long) ToneGenerator.TONE_DTMF_D else ToneGenerator.TONE_DTMF_A, lasts)
+            Handler(Looper.getMainLooper()).postDelayed({ tone.release() }, lasts + 100L)
+        } catch (_: RuntimeException) {
+            // Android has no room for one more sound now. The clock is still on the screen.
+        }
     }
 
     private fun hasCamera() = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)

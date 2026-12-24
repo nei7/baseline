@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/alarms.dart';
 import '../../app/personal_store.dart';
@@ -10,9 +11,7 @@ import '../../domain/ticks.dart';
 import '../../domain/words.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
-
-/// Its number among the notifications of the phone.
-const _restRingId = 1;
+import 'set_timer.dart';
 
 const _key = 'rest:timer';
 
@@ -25,24 +24,20 @@ final restTimerProvider = personalStore(RestTimer.new);
 /// another screen. It counts towards a moment in time, not ticks: a phone that put the app to
 /// sleep shows the right time when it wakes up, and rings while it sleeps.
 ///
-/// While the app is off the screen Android shows the rest: a quiet countdown with two buttons,
-/// and a ring at the end. The rest is kept on the phone, so a tap on a button finds it also when
-/// the app was closed meanwhile.
+/// While the app is off the screen Android shows the rest in the notification of the workout
+/// (workout_notice.dart). The rest is kept on the phone, so a tap on a button there finds it also
+/// when the app was closed meanwhile.
 class RestTimer extends PersonalStore {
-  RestTimer(super.ref) : _alarms = ref.read(alarmsProvider), _book = ref.read(timerBookProvider) {
-    _book.add(this, _plan);
-    _settled = _restore();
+  RestTimer(super.ref) : _book = ref.read(timerBookProvider) {
+    settled = _restore();
   }
 
-  final Alarms _alarms;
   final TimerBook _book;
   DateTime? _endsAt;
 
-  /// What was last asked for is kept on the phone and planned with Android.
-  late Future<void> _settled;
+  /// What was last asked for is kept on the phone.
+  late Future<void> settled;
 
-  /// The workout it rests in: where a tapped notification leads.
-  String _path = '/training';
   Duration _total = Duration.zero;
   Timer? _tick;
   Timer? _ended;
@@ -51,6 +46,7 @@ class RestTimer extends PersonalStore {
   bool justEnded = false;
 
   bool get running => _endsAt != null;
+  DateTime? get endsAt => _endsAt;
   Duration get _left => _endsAt?.difference(DateTime.now()) ?? Duration.zero;
   int get remainingSec => (_left.inMilliseconds / 1000).ceil().clamp(0, 1 << 30);
 
@@ -58,15 +54,11 @@ class RestTimer extends PersonalStore {
   double get fraction => _total.inMilliseconds == 0 ? 0 : (_left.inMilliseconds / _total.inMilliseconds).clamp(0, 1);
 
   Future<void> _restore() async {
-    final known = await kept(
-      _key,
-      (json) => (ends: DateTime.fromMillisecondsSinceEpoch(json['endsAt'] as int), total: json['total'] as int, path: json['path'] as String),
-    );
+    final known = await kept(_key, (json) => (ends: DateTime.fromMillisecondsSinceEpoch(json['endsAt'] as int), total: json['total'] as int));
     // Started meanwhile, a rest is newer than the one kept. One that is over is of no use.
     if (known == null || _endsAt != null || !known.ends.isAfter(DateTime.now())) return;
     _endsAt = known.ends;
     _total = Duration(milliseconds: known.total);
-    _path = known.path;
     _count();
   }
 
@@ -75,62 +67,35 @@ class RestTimer extends PersonalStore {
     changed();
   }
 
-  /// Keeps the rest as it stands, and tells Android.
-  void _settle() => _settled = _settled.then((_) async {
-    await _keep();
-    await _plan();
-  });
+  /// Keeps the rest as it stands.
+  void _settle() => settled = settled.then((_) => _keep());
 
   Future<void> _keep() async {
     final ends = _endsAt;
     if (isGone) return;
     try {
-      await (ends == null ? db.forget(_key) : db.write(_key, {'endsAt': ends.millisecondsSinceEpoch, 'total': _total.inMilliseconds, 'path': _path}));
+      await (ends == null ? db.forget(_key) : db.write(_key, {'endsAt': ends.millisecondsSinceEpoch, 'total': _total.inMilliseconds}));
     } on Exception catch (error) {
       debugPrint('The rest could not be kept: $error');
     }
   }
 
-  /// What Android shows of the rest: nothing while the app is on the screen, where it shows itself.
-  Future<void> _plan() {
-    final ends = _endsAt;
-    if (!_book.away || ends == null || !ends.isAfter(DateTime.now())) return _alarms.keep(restGroup, const []);
-    final date = currentDate;
-    return _alarms.keep(restGroup, [
-      PhoneNotice(
-        id: _restRingId,
-        at: DateTime.now(),
-        channel: NoticeChannel.timers,
-        title: t('training.rest.label'),
-        path: _path,
-        buttons: [
-          (label: t('training.rest.longer'), tick: RestTick(ends, date, TimerWay.more).text),
-          (label: t('training.rest.skip'), tick: RestTick(ends, date, TimerWay.over).text),
-        ],
-        until: ends,
-        quiet: true,
-        ongoing: true,
-        countsTo: ends,
-      ),
-      PhoneNotice(id: _restRingId, at: ends, channel: NoticeChannel.timers, title: t('training.rest.over'), path: _path, exact: true),
-    ]);
-  }
-
   /// A tap on a button under the countdown. One that names another end than the rest has now was
   /// taken in before, or is of a rest that is over: nothing happens.
   Future<void> answer(RestTick tick) async {
-    await _settled;
+    await settled;
     if (_endsAt?.millisecondsSinceEpoch != tick.endsAt.millisecondsSinceEpoch) return;
     tick.way == TimerWay.more ? add(_longerSec) : stop();
-    await _settled;
+    await settled;
   }
 
-  void start(int seconds, {required String workoutId}) {
-    if (seconds <= 0) return stop();
-    _path = '/training/workout/$workoutId';
+  /// [from]: when the set before it ended, if that was not just now.
+  void start(int seconds, {DateTime? from}) {
+    final ends = (from ?? DateTime.now()).add(Duration(seconds: seconds));
+    if (!ends.isAfter(DateTime.now())) return stop();
     unawaited(_book.askOnce());
     _total = Duration(seconds: seconds);
-    _endsAt = DateTime.now().add(_total);
+    _endsAt = ends;
     justEnded = false;
     _count();
     _settle();
@@ -143,7 +108,7 @@ class RestTimer extends PersonalStore {
     _tick?.cancel();
     _tick = null;
     changed();
-    _settled = _settled.then((_) => _keep());
+    _settle();
   }
 
   void _check() {
@@ -182,21 +147,22 @@ class RestTimer extends PersonalStore {
 
   @override
   void dispose() {
-    _book.remove(this);
     _tick?.cancel();
     _ended?.cancel();
     super.dispose();
   }
 }
 
-/// The rest at the bottom of the workout, where the thumb reaches it between sets.
+/// The rest at the bottom of the workout, or the clock of a set that is timed, where the thumb
+/// reaches it. Never both: whoever holds a plank does not rest.
 class RestTimerBar extends ConsumerWidget {
   const RestTimerBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final timer = ref.watch(restTimerProvider);
-    if (!timer.running && !timer.justEnded) return const SizedBox.shrink();
+    final clock = ref.watch(setTimerProvider);
+    if (!clock.running && !timer.running && !timer.justEnded) return const SizedBox.shrink();
     Widget step(String key, int seconds) => Btn(
       t('training.rest.$key'),
       semanticLabel: t('training.rest.${key}Label'),
@@ -208,14 +174,32 @@ class RestTimerBar extends ConsumerWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: t('training.rest.label'),
+      label: t(clock.running ? 'training.setClock.label' : 'training.rest.label'),
       child: Container(
         decoration: BoxDecoration(
           color: context.colors.background,
           border: Border(top: BorderSide(color: context.colors.border)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: timer.running
+        child: clock.running
+            ? Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(clock.preparing ? t('training.setClock.prepare') : clock.name, style: context.tiny, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(formatClock(clock.shown), style: context.title.copyWith(height: 1.2, fontFeatures: tabular)),
+                        const SizedBox(height: 4),
+                        Bar(clock.fraction, height: 4),
+                      ],
+                    ),
+                  ),
+                  Btn(t(clock.preparing ? 'common.cancel' : 'training.setClock.stop'), icon: LucideIcons.square, onPressed: clock.stop),
+                ],
+              )
+            : timer.running
             ? Row(
                 spacing: 6,
                 children: [

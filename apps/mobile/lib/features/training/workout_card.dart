@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -14,47 +15,10 @@ import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import 'exercise_pages.dart';
-
-/// What a set would be if it went as suggested, or as last time when the plan says nothing.
-({double? weightKg, int? reps, int? durationSec}) expectedSet(int index, Suggestion? suggestion, ExerciseHistory? history) {
-  if (suggestion != null && suggestion.reason != SuggestionReason.firstTime) return (weightKg: suggestion.weightKg, reps: suggestion.reps, durationSec: null);
-  final last = [...?history?.sessions.firstOrNull?.sets.where((set) => set.type != SetType.warmup)];
-  final before = last.isEmpty ? null : last[index < last.length ? index : last.length - 1];
-  return (weightKg: before?.weightKg, reps: before?.reps ?? suggestion?.reps, durationSec: before?.durationSec);
-}
-
-/// Ticking a set off, or taking that back. Empty fields take the suggested numbers, so a set that
-/// went to plan is one tap. [missing] names what has to be typed in first: a set with a hole in it
-/// would quietly spoil "last time" and every number built on it.
-({WorkoutExercise entry, String? missing}) toggleSet(
-  WorkoutExercise entry,
-  int index, {
-  required Tracking tracking,
-  required ExerciseHistory? history,
-  required LocalDate date,
-  required DateTime now,
-}) {
-  WorkoutExercise withSet(WorkoutSet set) => entry.copyWith(sets: [for (final (at, other) in entry.sets.indexed) at == index ? set : other]);
-  final set = entry.sets[index];
-  if (set.completedAt != null) return (entry: withSet(set.copyWith(completedAt: null)), missing: null);
-
-  final timed = tracking == Tracking.duration;
-  final guess = expectedSet(index, exerciseGuide(entry.prescription, tracking, history, date).suggestion, history);
-  final filled = set.copyWith(
-    weightKg: set.weightKg ?? (timed ? null : guess.weightKg),
-    reps: timed ? null : set.reps ?? guess.reps,
-    durationSec: timed ? set.durationSec ?? guess.durationSec : null,
-  );
-  final missing = timed
-      ? ((filled.durationSec ?? 0) > 0 ? null : 'training.workout.needSeconds')
-      : (filled.reps ?? 0) <= 0 || (tracking == Tracking.weightReps && filled.weightKg == null)
-      ? (tracking == Tracking.weightReps ? 'training.workout.needWeightAndReps' : 'training.workout.needReps')
-      : null;
-  return missing != null ? (entry: entry, missing: missing) : (entry: withSet(filled.copyWith(completedAt: now.toUtc().toIso8601String())), missing: null);
-}
+import 'set_timer.dart';
 
 /// One exercise of a workout: what was done last time, what to aim for today, and a row per set.
-class WorkoutExerciseCard extends StatelessWidget {
+class WorkoutExerciseCard extends ConsumerWidget {
   const WorkoutExerciseCard({
     super.key,
     required this.entry,
@@ -63,6 +27,7 @@ class WorkoutExerciseCard extends StatelessWidget {
     required this.date,
     required this.onChange,
     required this.onToggle,
+    this.onTime,
     required this.onSwap,
     required this.onRemove,
   });
@@ -76,6 +41,9 @@ class WorkoutExerciseCard extends StatelessWidget {
   /// Hands over a change to the exercise as it is when the change is applied.
   final void Function(WorkoutExercise Function(WorkoutExercise entry) change) onChange;
   final ValueChanged<int> onToggle;
+
+  /// Starts the clock of the set with this id. null when the workout is over, and nothing is timed.
+  final ValueChanged<String>? onTime;
   final VoidCallback onSwap;
   final VoidCallback onRemove;
 
@@ -113,13 +81,14 @@ class WorkoutExerciseCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final known = exerciseName(exercise);
     final name = known.isEmpty ? t('training.workout.unknownExercise') : known;
     final guide = exerciseGuide(entry.prescription, _tracking, history, date);
     final aim = _aim(guide.suggestion);
     final timed = _tracking == Tracking.duration;
+    final timing = timed ? ref.watch(setTimerProvider.select((timer) => timer.clock?.setId)) : null;
 
     // Sets a lighter session would change; none once the first is ticked off or all are light.
     final lighter = guide.lighter;
@@ -134,11 +103,35 @@ class WorkoutExerciseCard extends StatelessWidget {
       spacing: 6,
       children: [
         SizedBox(width: 36, child: badge),
+        // The last of three is a small number.
         for (final (at, field) in fields.indexed) at == 2 ? SizedBox(width: 54, child: field) : Expanded(child: field),
         SizedBox(width: 44, child: tick),
       ],
     );
     Widget column(String key) => Text(t('training.workout.$key'), style: context.tiny, textAlign: TextAlign.center);
+
+    // Its button says how long the set would last: a goal nobody wants is seen before it runs.
+    Widget clockOf(WorkoutSet set, int? lastSec, Map<String, Object?> said) {
+      if (timing == set.id) {
+        return Btn(
+          t('training.setClock.stop'),
+          semanticLabel: t('training.setClock.stopOf', said),
+          icon: LucideIcons.square,
+          small: true,
+          onPressed: ref.read(setTimerProvider).stop,
+        );
+      }
+      if (set.completedAt != null) return const SizedBox.shrink();
+      final target = timedTarget(set.durationSec, lastSec, entry.prescription, exercise?.category ?? ExerciseCategory.strength);
+      return Btn(
+        target == null ? t('training.setClock.start') : formatClock(target),
+        semanticLabel: t('training.setClock.startOf', said),
+        icon: LucideIcons.play,
+        look: Look.soft,
+        small: true,
+        onPressed: () => onTime!(set.id),
+      );
+    }
 
     Widget row(int index) {
       final set = entry.sets[index];
@@ -196,6 +189,7 @@ class WorkoutExerciseCard extends StatelessWidget {
                     label: t('training.workout.secondsOf', said),
                     onChanged: (value) => _patch(index, (set) => set.copyWith(durationSec: value?.toInt())),
                   ),
+                  if (onTime != null) clockOf(set, expected.durationSec, said),
                 ]
               : [
                   NumberBox(
@@ -309,7 +303,9 @@ class WorkoutExerciseCard extends StatelessWidget {
             ExcludeSemantics(
               child: cells(
                 const SizedBox.shrink(),
-                timed ? [column('seconds')] : [column(_tracking == Tracking.bodyweightReps ? 'addedKg' : 'kg'), column('reps'), column('rir')],
+                timed
+                    ? [column('seconds'), if (onTime != null) Text(t('training.setClock.label'), style: context.tiny, textAlign: TextAlign.center)]
+                    : [column(_tracking == Tracking.bodyweightReps ? 'addedKg' : 'kg'), column('reps'), column('rir')],
                 const SizedBox.shrink(),
               ),
             ),

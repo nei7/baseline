@@ -36,6 +36,7 @@ object Notices {
     const val SHOW = "io.github.nei7.baseline.NOTICE_SHOW"
 
     private const val TIMERS = "timers"
+    private const val WORKOUT = "workout"
 
     /**
      * The channel of reminders: one slides in over what the person is doing, with its buttons in
@@ -47,6 +48,17 @@ object Notices {
     /** The channel before, and still what Dart calls the kind (NoticeChannel in lib/app/alarms.dart). */
     private const val REMINDERS_BEFORE = "reminders"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+    /**
+     * Android bundles notifications that say no group of their own. Planned reminders have one
+     * together, under a line of its own that comes and goes with them, and the workout has another:
+     * what is done now does not lie in one bundle with what is to be done some time today.
+     */
+    private const val REMINDERS_BUNDLE = "reminders"
+    private const val WORKOUT_BUNDLE = "workout"
+
+    /** The number of the line above the reminders, away from those Dart gives. */
+    private const val REMINDERS_ABOVE = -1
 
     private val steps = intArrayOf(R.id.scale_1, R.id.scale_2, R.id.scale_3, R.id.scale_4, R.id.scale_5)
 
@@ -129,13 +141,15 @@ object Notices {
         }
         // What is on the screen and was not asked to stay there goes with the plan it came from.
         val drawn = drawn(context, group)
+        val gone = mutableSetOf<Int>()
         for ((id, at) in drawn.toMap()) {
             if (id in now.stay || now.notices.any { it.getInt("id") == id && it.getLong("at") == at }) continue
             // What takes its place at this very moment is drawn over it, without a gap.
             val replaced = now.notices.any { it.getInt("id") == id && it.getLong("at") <= moment && (it.isNull("until") || moment < it.getLong("until")) }
-            if (!replaced) notifications(context).cancel(id)
+            if (!replaced) gone += id
             drawn.remove(id)
         }
+        takeOff(context, gone)
         keepDrawn(context, group, drawn)
         arm(context, group, now)
     }
@@ -206,17 +220,17 @@ object Notices {
     // ---- on the screen ----
 
     /**
-     * The channel of Android for what Dart calls [kind], `timers` or `reminders`, made when it is first
-     * needed. A plan kept by an earlier version says `reminders` too, and comes on the new channel.
+     * The channel of Android for what Dart calls [kind], `timers`, `workout` or `reminders`, made when it
+     * is first needed. A plan kept by an earlier version says `reminders` too, and comes on the new channel.
      */
     private fun channel(context: Context, kind: String): String {
-        val id = if (kind == TIMERS) TIMERS else REMINDERS
+        val id = if (kind == TIMERS || kind == WORKOUT) kind else REMINDERS
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return id
         val notifications = notifications(context)
         val name = JSONObject(kept(context).getString("channels", null) ?: "{}").optString(kind, kind)
         // Android keeps what a channel was made with, and what the person chose for it since: only
         // the name is taken from here again.
-        val channel = if (id == TIMERS) {
+        val channel = if (id != REMINDERS) {
             NotificationChannel(id, name, NotificationManager.IMPORTANCE_MAX).apply {
                 setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
                 vibrationPattern = longArrayOf(0, 400, 200, 400)
@@ -240,6 +254,7 @@ object Notices {
     private fun draw(context: Context, group: String?, notice: JSONObject, bare: Boolean = false) {
         val (id, at) = notice.getInt("id") to notice.getLong("at")
         val channel = channel(context, notice.getString("channel"))
+        val rings = channel != REMINDERS
         val quiet = notice.optBoolean("quiet") || bare
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
@@ -248,23 +263,31 @@ object Notices {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text(notice, "body")))
             .setContentIntent(open(context, id, notice.getString("path")))
             .setAutoCancel(true)
-            .setCategory(if (channel == TIMERS) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(if (channel == TIMERS) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
+            .setCategory(category(channel))
+            .setPriority(if (rings) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
             .setOngoing(notice.optBoolean("ongoing"))
             .setSilent(quiet)
             .setOnlyAlertOnce(quiet)
         // Before Android 8 there are no channels: each notification says by itself that it sounds.
         if (!quiet) builder.setDefaults(NotificationCompat.DEFAULT_ALL)
-        if (!notice.isNull("countsTo")) {
-            builder.setWhen(notice.getLong("countsTo")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+        clock(builder, notice)
+        if (channel == WORKOUT) {
+            builder.setGroup(WORKOUT_BUNDLE)
+            // Android 16 may keep what is going on now on top, with its clock beside the hour.
+            if (notice.optBoolean("ongoing")) builder.setRequestPromotedOngoing(true)
+        } else if (channel == REMINDERS && group != null) {
+            builder.setGroup(REMINDERS_BUNDLE)
         }
-        if (!notice.isNull("until")) builder.setTimeoutAfter((notice.getLong("until") - System.currentTimeMillis()).coerceAtLeast(1))
+        // With another to take its place at that very moment it is not timed: Android would take that one off.
+        val followed = group != null && !notice.isNull("until") && plan(context, group).notices.any { it.getInt("id") == id && it.getLong("at") == notice.getLong("until") }
+        if (!notice.isNull("until") && !followed) builder.setTimeoutAfter((notice.getLong("until") - System.currentTimeMillis()).coerceAtLeast(1))
         notice.optJSONObject("locked")?.let { locked ->
             // A locked screen is read by others too: there it says only this.
             val public = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(locked.getString("title"))
                 .setContentText(text(locked, "body"))
+            clock(public, notice)
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public.build())
         }
         if (!bare) {
@@ -284,6 +307,50 @@ object Notices {
         val built = builder.build()
         if (notice.optBoolean("insistent") && !bare) built.flags = built.flags or Notification.FLAG_INSISTENT
         notifications(context).notify(id, built)
+        if (channel == REMINDERS && group != null) putAbove(context, notice)
+    }
+
+    private fun category(channel: String) = when (channel) {
+        TIMERS -> NotificationCompat.CATEGORY_ALARM
+        WORKOUT -> NotificationCompat.CATEGORY_WORKOUT
+        else -> NotificationCompat.CATEGORY_REMINDER
+    }
+
+    /** A clock that runs by itself: down to a moment, or up from one. */
+    private fun clock(builder: NotificationCompat.Builder, notice: JSONObject) {
+        val down = !notice.isNull("countsTo")
+        if (!down && notice.isNull("countsFrom")) return
+        builder.setWhen(notice.getLong(if (down) "countsTo" else "countsFrom")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(down)
+    }
+
+    /** The line the reminders lie under when there are more of them. It says only what they are, and makes no sound. */
+    private fun putAbove(context: Context, notice: JSONObject) {
+        val name = JSONObject(kept(context).getString("channels", null) ?: "{}").optString(REMINDERS_BEFORE, REMINDERS_BEFORE)
+        val above = NotificationCompat.Builder(context, REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(name)
+            .setGroup(REMINDERS_BUNDLE)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setAutoCancel(true)
+            .setContentIntent(open(context, REMINDERS_ABOVE, "/"))
+        // It goes with the last of them, and that is the one drawn last: they stay until their day ends.
+        if (!notice.isNull("until")) above.setTimeoutAfter((notice.getLong("until") - System.currentTimeMillis()).coerceAtLeast(1))
+        notifications(context).notify(REMINDERS_ABOVE, above.build())
+    }
+
+    /**
+     * Takes notifications off the screen, and with the last reminder the line above them. All at once:
+     * Android takes a moment over each, and until then still tells of one that was taken off just before.
+     */
+    private fun takeOff(context: Context, ids: Set<Int>) {
+        if (ids.isEmpty()) return
+        val notifications = notifications(context)
+        val shown = notifications.activeNotifications
+        ids.forEach(notifications::cancel)
+        if (shown.any { it.id == REMINDERS_ABOVE } && shown.none { it.id !in ids && it.id != REMINDERS_ABOVE && it.notification.group == REMINDERS_BUNDLE }) {
+            notifications.cancel(REMINDERS_ABOVE)
+        }
     }
 
     /**
@@ -334,7 +401,7 @@ object Notices {
         val at = intent.getLongExtra("at", 0)
         val group = intent.getStringExtra("group")
         val notice = group?.let { plan(context, it).notices.firstOrNull { one -> one.getInt("id") == id && one.getLong("at") == at } }
-        if (notice != null && notice.optBoolean("ongoing")) draw(context, group, notice, bare = true) else notifications(context).cancel(id)
+        if (notice != null && notice.optBoolean("ongoing")) draw(context, group, notice, bare = true) else takeOff(context, setOf(id))
     }
 
     /** Nobody is logged in any more: nothing planned and nothing on the screen stays. */
@@ -363,6 +430,11 @@ object Notices {
             "buttons" to (notice.actions ?: emptyArray()).map { it.title.toString() },
             "ongoing" to (notice.flags and Notification.FLAG_ONGOING_EVENT != 0),
             "scale" to (notice.bigContentView != null),
+            "bundle" to notice.group,
+            "above" to (shown.id == REMINDERS_ABOVE),
+            // Whether it asks for a place on top. Whether it gets one is up to Android (a later update of 16)
+            // and to the person: the emulator does not know this yet.
+            "asksForTop" to notice.extras.getBoolean("android.requestPromotedOngoing"),
         )
     }
 

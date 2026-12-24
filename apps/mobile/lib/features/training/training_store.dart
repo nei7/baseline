@@ -128,6 +128,38 @@ class TrainingStore extends PersonalStore {
     return await sent ?? false;
   }
 
+  Future<bool> _commitChanged(Workout changed) => commit(changed.copyWith(rev: changed.rev + 1, updatedAt: DateTime.now().toUtc().toIso8601String()));
+
+  /// Ticks off a set of the workout in progress from outside its screen, with the numbers it was
+  /// shown with. null when there is nothing to tick off: no such set, one that is done, or one that
+  /// needs a number first. [sent] resolves when the server has it, or cannot be reached.
+  ({WorkoutExercise entry, Future<bool> sent})? tickSet(String setId) {
+    final workout = active;
+    final place = workout == null ? null : placeOf(workout, setId);
+    if (workout == null || place == null || place.entry.sets[place.index].completedAt != null) return null;
+    final (:entry, :missing) = toggleSet(
+      place.entry,
+      place.index,
+      tracking: exerciseById[place.entry.exerciseId]?.tracking ?? Tracking.weightReps,
+      history: historyOf(place.entry.exerciseId),
+      date: workout.date,
+      now: DateTime.now(),
+    );
+    if (missing != null) return null;
+    return (entry: entry, sent: _commitChanged(withEntry(workout, entry)));
+  }
+
+  /// Writes down a set its clock has timed. The person may be on another screen by then, or none.
+  /// null when the set is gone, or ticked off already.
+  WorkoutExercise? finishTimedSet(String workoutId, String setId, int seconds, DateTime endedAt) {
+    final workout = active;
+    if (workout == null || workout.id != workoutId) return null;
+    final place = placeOf(workout, setId);
+    if (place == null || place.entry.sets[place.index].completedAt != null) return null;
+    unawaited(_commitChanged(withTimedSet(workout, setId, seconds, endedAt)));
+    return place.entry;
+  }
+
   /// Starts a workout from a day of the active plan, or an empty one.
   Future<Workout> start(ProgramDay? day, String name) async {
     final workout = newWorkout(

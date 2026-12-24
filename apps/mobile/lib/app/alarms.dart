@@ -26,11 +26,13 @@ typedef NowFrame = ({DateTime at, String? title, List<String> lines, List<Notice
 
 /// reminders  come at about their hour, when it suits the battery, and slide in over the screen
 /// timers     come on the second, and ring
+/// workout    the same, for the one notification of a workout in progress: apart from the others in the
+///            settings of the phone and on its screen, where Android 16 may keep it on top
 ///
 /// Android lets the person set each up apart, under these names. Which channel of Android stands
 /// behind a kind is its business (Notices.kt): reminders got a second one, because the first could
 /// not slide in, and with it the person's choice of its sound started anew.
-enum NoticeChannel { reminders, timers }
+enum NoticeChannel { reminders, timers, workout }
 
 /// One notification and the moment it comes at. All of it is decided here; Android only shows it
 /// (Notices.kt).
@@ -52,6 +54,7 @@ class PhoneNotice {
     this.quiet = false,
     this.ongoing = false,
     this.countsTo,
+    this.countsFrom,
   });
 
   /// Its place among the notifications of the app. Two with the same number follow one another
@@ -90,6 +93,9 @@ class PhoneNotice {
   /// The moment a countdown in it runs to.
   final DateTime? countsTo;
 
+  /// The moment a clock in it counts up from.
+  final DateTime? countsFrom;
+
   Json toJson() => {
     'id': id,
     'at': at.millisecondsSinceEpoch,
@@ -113,6 +119,7 @@ class PhoneNotice {
     if (quiet) 'quiet': true,
     if (ongoing) 'ongoing': true,
     'countsTo': ?countsTo?.millisecondsSinceEpoch,
+    'countsFrom': ?countsFrom?.millisecondsSinceEpoch,
   };
 
   static Json _button(String label, String tick) => {'label': label, 'tick': tick};
@@ -152,7 +159,8 @@ abstract interface class Alarms {
   /// Moments of one [group] at which nothing is shown: Android wakes Dart instead, the open app or
   /// one without a screen, and `onTicked` of [start] is called. For what only the person's server
   /// can tell. What is to be done then is not said here: whoever asked knows by the clock.
-  Future<void> wakeAt(String group, List<DateTime> moments);
+  /// [exact]: on the second, and not when it suits the battery.
+  Future<void> wakeAt(String group, List<DateTime> moments, {bool exact = false});
 
   /// The quiet notification that says what is on now: what it says from which moment, for days
   /// ahead. Android changes it on time by itself. An empty list takes all of it off the phone.
@@ -168,7 +176,10 @@ abstract interface class Alarms {
 
 /// The groups of [Alarms.keep], each kept by its own store.
 const remindersGroup = 'reminders';
-const restGroup = 'rest';
+
+/// Named as when it held only the rest: a plan of the version before is replaced, not left behind.
+const workoutGroup = 'rest';
+const setGroup = 'set';
 const kitchenGroup = 'kitchen';
 const weekGroup = 'week';
 
@@ -201,7 +212,7 @@ class PhoneAlarms implements Alarms {
     return _android.invokeMethod<void>('ready');
   }
 
-  /// What Android calls the two kinds in its settings.
+  /// What Android calls the kinds in its settings.
   Json get _channels => {for (final channel in NoticeChannel.values) channel.name: t('alarms.${channel.name}')};
 
   @override
@@ -219,13 +230,13 @@ class PhoneAlarms implements Alarms {
   Future<void> show(PhoneNotice notice) => _android.invokeMethod<void>('showNotice', jsonEncode({'channels': _channels, 'notice': notice.toJson()}));
 
   @override
-  Future<void> wakeAt(String group, List<DateTime> moments) => _android.invokeMethod<void>(
+  Future<void> wakeAt(String group, List<DateTime> moments, {bool exact = false}) => _android.invokeMethod<void>(
     'keepNotices',
     jsonEncode({
       'group': group,
       'channels': _channels,
       'notices': [
-        for (final (index, at) in moments.indexed) {'id': _wakeIds + index, 'at': at.millisecondsSinceEpoch, 'asks': true},
+        for (final (index, at) in moments.indexed) {'id': _wakeIds + index, 'at': at.millisecondsSinceEpoch, 'asks': true, if (exact) 'exact': true},
       ],
       'stay': const <int>[],
     }),
@@ -264,9 +275,11 @@ class PhoneAlarms implements Alarms {
   Future<void> forget() => _android.invokeMethod<void>('forget');
 
   /// What Android shows of the app at this moment, each as its number, channel, title, text, the
-  /// words on its buttons and whether it has a scale. For the scenarios on the emulator.
-  Future<List<Json>> shown() async => [
-    for (final notice in await _android.invokeListMethod<Map<Object?, Object?>>('shown') ?? const <Map<Object?, Object?>>[]) notice.cast<String, Object?>(),
+  /// words on its buttons and whether it has a scale. For the scenarios on the emulator. The line
+  /// above the reminders is told only when it is asked for.
+  Future<List<Json>> shown({bool above = false}) async => [
+    for (final notice in await _android.invokeListMethod<Map<Object?, Object?>>('shown') ?? const <Map<Object?, Object?>>[])
+      if (above || notice['above'] != true) notice.cast<String, Object?>(),
   ];
 
   /// Sends what a finger on a button of the notification [id] sends: the button that says [label],
@@ -292,7 +305,7 @@ class NoAlarms implements Alarms {
   @override
   Future<void> show(PhoneNotice notice) async {}
   @override
-  Future<void> wakeAt(String group, List<DateTime> moments) async {}
+  Future<void> wakeAt(String group, List<DateTime> moments, {bool exact = false}) async {}
   @override
   Future<void> keepNow(List<NowFrame> frames) async {}
   @override
@@ -346,5 +359,15 @@ Future<void> shake() async {
     await const MethodChannel('baseline/device').invokeMethod<void>('shake');
   } on Exception catch (error) {
     debugPrint('No vibration: $error');
+  }
+}
+
+/// One short sound, over the music in the headphones: for the last seconds of a timed set, when
+/// nobody looks at the phone. [long] at its end.
+Future<void> beep({bool long = false}) async {
+  try {
+    await const MethodChannel('baseline/device').invokeMethod<void>('beep', long);
+  } on Exception catch (error) {
+    debugPrint('No sound: $error');
   }
 }

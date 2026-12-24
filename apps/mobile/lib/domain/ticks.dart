@@ -16,6 +16,9 @@
 ///     rest:<end>:<date>:skip                   it is over
 ///     kitchen:<timer>@<end>:<date>:more        the kitchen timer that ends at <end> lasts longer
 ///     kitchen:<timer>@<end>:<date>:stop        it is switched off
+///     set:<set>:<date>:done                    the set is done with the numbers it was shown with
+///     set:<set>:<date>:start                   the clock of this timed set starts
+///     set:<set>:<date>:stop                    it stops, and the set lasted as long as it did
 ///     sample:<later|quiet>:<date>              a button of the notification sent to try them out
 ///
 /// The date is the day the notification was about, so a late tap belongs to that day. A timer is
@@ -41,6 +44,8 @@ enum HabitWay {
 }
 
 enum TimerWay { more, over }
+
+enum SetWay { done, start, stop }
 
 sealed class Tick {
   const Tick(this.date);
@@ -79,6 +84,9 @@ sealed class Tick {
         final at = id.lastIndexOf('@');
         final (end, how) = (at < 1 ? null : _moment(id.substring(at + 1)), _timerWay(way, over: 'stop'));
         return end == null || how == null ? null : KitchenTick(id.substring(0, at), end, date, how);
+      case 'set':
+        final how = SetWay.values.where((one) => one.name == way).firstOrNull;
+        return how == null ? null : SetTick(id, date, how);
       case 'sample':
         final answer = reminderAnswers.where((one) => one.name == id).firstOrNull;
         return way != null || answer == null ? null : SampleTick(answer, date);
@@ -176,4 +184,15 @@ final class KitchenTick extends Tick {
 
   @override
   String get text => 'kitchen:$timerId@${endsAt.millisecondsSinceEpoch}:$date:${way == TimerWay.more ? 'more' : 'stop'}';
+}
+
+/// A set of the workout in progress. Whether it still waits for this is asked when the tap is taken
+/// in: a set that is done is never undone by a late one.
+final class SetTick extends Tick {
+  const SetTick(this.setId, super.date, this.way);
+  final String setId;
+  final SetWay way;
+
+  @override
+  String get text => 'set:$setId:$date:${way.name}';
 }
