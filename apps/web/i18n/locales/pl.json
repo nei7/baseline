@@ -302,6 +302,7 @@
       "noReminder": "Przy „najwyżej” nie ma przypomnienia o godzinie, bo nie ma tu nic do zrobienia.",
       "inWords": "Twoja reguła",
       "foreign": "Ta reguła pochodzi z nowszej wersji aplikacji. Tutaj nie da się jej zmienić, a przy zapisie zostanie taka, jaka jest.",
+      "running": "liczy się dalej",
       "only": {
         "apps": "Tylko te aplikacje",
         "projects": "Tylko te projekty",

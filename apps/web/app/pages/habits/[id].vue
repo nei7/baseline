@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type HabitInput, type HabitLogStatus, addDays, findHabitTemplate, startOfIsoWeek } from '@baseline/shared'
+import { type HabitInput, type HabitLogStatus, addDays, findHabitTemplate, sourceOf, startOfIsoWeek } from '@baseline/shared'
 import { useQuery } from '@pinia/colada'
 
 const { t, d } = useI18n()
@@ -55,6 +55,23 @@ function cellClass(cell: { future: boolean, beforeStart: boolean, status?: Habit
 const cellTitle = (cell: { date: string, status?: HabitLogStatus }) => `${dayLabel(cell.date)}: ${t(`habits.status.${cell.status ?? 'none'}`)}`
 
 const consistency = computed(() => (stats.value?.consistency == null ? null : Math.round(stats.value.consistency * 100)))
+
+// ---- the rule that keeps it ---------------------------------------------------------------------
+
+/** The names of the apps a condition is narrowed to: the rule says them instead of their ids. */
+const { appNames } = useRuleChoices(() => (habit.value?.rule?.all ?? []).some(condition => condition.only !== undefined && sourceOf(condition.of)?.only === 'apps'))
+/** The habit on the list of today, which has what the rule counted so far. */
+const todayItem = computed(() => today.day?.habits.find(item => item.habit.id === id.value) ?? null)
+/** A line for each condition. Not next to a log by hand, which has the last word. */
+const countedLines = computed(() => {
+  const item = todayItem.value
+  if (!habit.value || !item || (item.log && !item.log.auto)) return []
+  return countedWords(habit.value, item.counted).map(words => wordsText(words, t))
+})
+const running = computed(() => countedLines.value.length > 0 && todayItem.value?.counted?.final === false)
+onMounted(() => {
+  if (!today.day) void today.load()
+})
 
 const editing = ref(false)
 const saving = ref(false)
@@ -159,6 +176,35 @@ const weekdayLabels = [1, 2, 3, 4, 5, 6, 7].map(day => weekdayShort(day))
           </dl>
           <p class="mt-4 text-sm text-muted">
             {{ t('habits.statsNote') }}
+          </p>
+        </UCard>
+
+        <UCard v-if="habit.rule">
+          <h2 class="font-medium text-highlighted">
+            {{ t('habits.rule.title') }}
+          </h2>
+          <HabitRuleWords
+            :habit="habit"
+            :apps="appNames"
+            class="mt-3"
+          />
+          <template v-if="countedLines.length > 0">
+            <p class="mt-4 text-xs font-medium text-muted">
+              {{ t('today.title') }}<template v-if="running">
+                · {{ t('habits.rule.running') }}
+              </template>
+            </p>
+            <ul class="mt-1 grid gap-1 text-sm text-default tabular-nums">
+              <li
+                v-for="(line, index) in countedLines"
+                :key="index"
+              >
+                {{ line }}
+              </li>
+            </ul>
+          </template>
+          <p class="mt-4 text-sm text-muted">
+            {{ t('habits.rule.notes.byHand') }}
           </p>
         </UCard>
 
