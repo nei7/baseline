@@ -144,6 +144,7 @@ class Content {
       ),
       exerciseGuides = ((json['exercises'] as Json)['guides'] as Json).map((key, value) => MapEntry(key, ExerciseGuide.fromJson(value as Json))),
       muscleSides = (json['muscleSides'] as Json).map((key, value) => MapEntry(Muscle.of(key), (value as List).cast<String>())),
+      partSides = (json['partSides'] as Json).map((key, value) => MapEntry(MusclePart.of(key), (value as List).cast<String>())),
       exerciseDrawings = [
         for (final credit in [
           ...((json['exercises'] as Json)['drawings'] as Json)['authors'] as List,
@@ -181,6 +182,9 @@ class Content {
 
   /// From which sides of the body (`front`, `back`) a muscle is seen.
   final Map<Muscle, List<String>> muscleSides;
+
+  /// The same for the parts of the muscles that have them.
+  final Map<MusclePart, List<String>> partSides;
 
   /// Who drew the exercises, and at the end the licence.
   final List<Credit> exerciseDrawings;

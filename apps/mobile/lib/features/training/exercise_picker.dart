@@ -6,6 +6,7 @@ import '../../api/schema.g.dart';
 import '../../app/theme.dart';
 import '../../domain/ids.dart';
 import '../../domain/kitchen.dart';
+import '../../domain/muscles.dart';
 import '../../domain/training.dart';
 import '../../domain/youtube.dart';
 import '../../i18n/texts.dart';
@@ -17,11 +18,19 @@ import '../pictures/pictures.dart';
 import 'training_store.dart';
 
 String muscleName(Muscle muscle) => t('muscles.${muscle.wire}');
+String partName(MusclePart part) => t('muscleParts.${part.wire}');
+
+/// The name of a place. A group of one muscle is called as the muscle is.
+String placeName(MusclePlace place) {
+  if (Muscle.values.any((muscle) => muscle.wire == place.wire)) return t('muscles.${place.wire}');
+  return t(MusclePart.values.any((part) => part.wire == place.wire) ? 'muscleParts.${place.wire}' : 'muscleGroups.${place.wire}');
+}
+
 String equipmentName(Equipment equipment) => t('equipment.${equipment.wire}');
 String kindName(ExerciseKind kind) => t('training.kind.${kind.name}');
 
 String describeExercise(Exercise exercise) =>
-    '${kindName(kindOf(exercise))} · ${muscleName(exercise.primaryMuscles.firstOrNull ?? Muscle.chest)} · ${equipmentName(exercise.equipment)}';
+    '${kindName(kindOf(exercise))} · ${mainPlaces(exercise).map(placeName).join(', ')} · ${equipmentName(exercise.equipment)}';
 
 /// Choosing an exercise: a search over the catalogue and the person's own exercises, kept on the
 /// phone so it also works in a gym without a connection. Making a new one of their own needs one.
@@ -38,11 +47,11 @@ class _Picker extends ConsumerStatefulWidget {
 class _PickerState extends ConsumerState<_Picker> {
   String _query = '';
   ExerciseKind? _kind;
-  Muscle? _muscle;
+  MusclePlace? _place;
 
   @override
   Widget build(BuildContext context) {
-    final results = searchExercises(ref.watch(trainingProvider).exercises, query: _query, kind: _kind, muscle: _muscle, limit: 50);
+    final results = searchExercises(ref.watch(trainingProvider).exercises, query: _query, kind: _kind, place: _place, limit: 50);
     return Gaps(12, [
       TextBox(
         value: _query,
@@ -52,7 +61,7 @@ class _PickerState extends ConsumerState<_Picker> {
         semanticLabel: t('training.picker.search'),
       ),
       KindChips(value: _kind, onChanged: (kind) => setState(() => _kind = kind)),
-      MuscleChoice(value: _muscle, onChanged: (muscle) => setState(() => _muscle = muscle)),
+      PlaceChoice(value: _place, onChanged: (place) => setState(() => _place = place)),
       if (results.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -96,16 +105,18 @@ class KindChips extends StatelessWidget {
   );
 }
 
-class MuscleChoice extends StatelessWidget {
-  const MuscleChoice({super.key, required this.value, required this.onChanged});
-  final Muscle? value;
-  final ValueChanged<Muscle?> onChanged;
+/// What part of the body to look for: a group of muscles, one muscle, or a part of it, one under the other.
+class PlaceChoice extends StatelessWidget {
+  const PlaceChoice({super.key, required this.value, required this.onChanged});
+  final MusclePlace? value;
+  final ValueChanged<MusclePlace?> onChanged;
 
   @override
-  Widget build(BuildContext context) => Choice<Muscle?>(
+  Widget build(BuildContext context) => Choice<MusclePlace?>(
     label: t('training.picker.muscle'),
     value: value,
-    options: {null: t('training.picker.allMuscles'), for (final muscle in Muscle.values) muscle: muscleName(muscle)},
+    options: {null: t('training.picker.allMuscles'), for (final (:place, depth: _) in musclePlaces) place: placeName(place)},
+    depths: {for (final (:place, :depth) in musclePlaces) place: depth},
     onChanged: onChanged,
   );
 }
@@ -154,6 +165,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   late Tracking _tracking = widget.exercise?.tracking ?? Tracking.weightReps;
   late Muscle _primary = widget.exercise?.primaryMuscles.firstOrNull ?? Muscle.chest;
   late Set<Muscle> _secondary = {...?widget.exercise?.secondaryMuscles};
+  late Set<MusclePart> _parts = {...?widget.exercise?.muscleParts};
   late String? _pictureId = widget.exercise?.pictureId;
   late String _steps = widget.exercise?.steps.join('\n') ?? '';
   late String _film = widget.exercise?.filmUrl ?? '';
@@ -163,6 +175,8 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   bool _filmWrong = false;
   bool _sending = false;
   bool _saving = false;
+
+  List<Muscle> get _working => [_primary, ..._secondary.where((muscle) => muscle != _primary)];
 
   String? _wrongWith(String steps) {
     final lines = [...steps.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty)];
@@ -194,6 +208,8 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
               tracking: _tracking,
               primaryMuscles: [_primary],
               secondaryMuscles: [..._secondary.where((muscle) => muscle != _primary)],
+              // One chosen and then hidden with its muscle is not sent.
+              muscleParts: partsWithin(_parts, _working),
               steps: splitSteps(_steps),
               filmUrl: film,
               pictureId: _pictureId,
@@ -267,6 +283,24 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
         ],
       ),
     ),
+    if (_working.expand(partsOfMuscle).toList() case final parts when parts.isNotEmpty)
+      Field(
+        t('training.exerciseForm.parts'),
+        hint: t('common.optional'),
+        help: t('training.exerciseForm.partsHelp'),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final part in parts)
+              Chip2(
+                partName(part),
+                selected: _parts.contains(part),
+                onTap: () => setState(() => _parts = _parts.contains(part) ? ({..._parts}..remove(part)) : {..._parts, part}),
+              ),
+          ],
+        ),
+      ),
     Field(
       t('training.exerciseForm.photo'),
       hint: t('common.optional'),

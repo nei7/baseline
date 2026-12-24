@@ -326,6 +326,7 @@ void main() {
         'tracking': 'weight_reps',
         'primaryMuscles': ['chest'],
         'secondaryMuscles': <String>[],
+        'muscleParts': <String>[],
         'steps': ['Ustaw siedzisko.', 'Złap uchwyty.'],
         'filmUrl': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=95s',
         'pictureId': sent.url.pathSegments.last,

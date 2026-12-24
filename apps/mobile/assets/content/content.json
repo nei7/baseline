@@ -8650,6 +8650,42 @@
       "back"
     ]
   },
+  "partSides": {
+    "upper_chest": [
+      "front"
+    ],
+    "mid_chest": [
+      "front"
+    ],
+    "lower_chest": [
+      "front"
+    ],
+    "front_delts": [
+      "front"
+    ],
+    "side_delts": [
+      "front"
+    ],
+    "rear_delts": [
+      "back"
+    ],
+    "upper_traps": [
+      "front",
+      "back"
+    ],
+    "lower_traps": [
+      "back"
+    ],
+    "upper_abs": [
+      "front"
+    ],
+    "lower_abs": [
+      "front"
+    ],
+    "obliques": [
+      "front"
+    ]
+  },
   "journal": [
     {
       "kind": "free",

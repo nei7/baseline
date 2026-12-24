@@ -11,6 +11,7 @@ import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/content.dart';
 import '../../domain/dates.dart';
+import '../../domain/muscles.dart';
 import '../../domain/training.dart';
 import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
@@ -35,7 +36,7 @@ class ExercisesPage extends ConsumerStatefulWidget {
 class _ExercisesPageState extends ConsumerState<ExercisesPage> with Reloading {
   String _query = '';
   ExerciseKind? _kind;
-  Muscle? _muscle;
+  MusclePlace? _place;
   Equipment? _equipment;
 
   @override
@@ -55,7 +56,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> with Reloading {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(trainingProvider);
-    final results = searchExercises(store.exercises, query: _query, kind: _kind, muscle: _muscle, equipment: _equipment, limit: 80);
+    final results = searchExercises(store.exercises, query: _query, kind: _kind, place: _place, equipment: _equipment, limit: 80);
     return PageBody(
       title: t('training.exercises.title'),
       description: t('training.exercises.lead'),
@@ -74,7 +75,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> with Reloading {
               semanticLabel: t('training.picker.search'),
             ),
             KindChips(value: _kind, onChanged: (kind) => setState(() => _kind = kind)),
-            MuscleChoice(value: _muscle, onChanged: (muscle) => setState(() => _muscle = muscle)),
+            PlaceChoice(value: _place, onChanged: (place) => setState(() => _place = place)),
             Choice<Equipment?>(
               label: t('training.exercises.equipment'),
               value: _equipment,
@@ -390,12 +391,15 @@ class MuscleCard extends ConsumerWidget {
   final Exercise exercise;
 
   /// A muscle that helps is paler, yet still clearly coloured.
-  static Color _color(BuildContext context, double share) => context.colors.strength.withValues(alpha: share == 1 ? 1 : 0.45);
+  static Color _color(BuildContext context, double share, [double of = 1]) => context.colors.strength.withValues(alpha: (share == 1 ? 1 : 0.45) * of);
+
+  /// The rest of a muscle whose parts are drawn over it: there, and clearly behind them.
+  static const _rest = 0.3;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final content = ref.watch(contentProvider);
-    final muscles = musclesAtWork(exercise);
+    final muscles = [for (final (:muscle, :share) in musclesAtWork(exercise)) (muscle: muscle, share: share, parts: partsAtWork(exercise, muscle))];
     if (muscles.isEmpty) return const SizedBox.shrink();
     final stretch = exercise.category == ExerciseCategory.stretching;
     return AppCard(
@@ -419,9 +423,13 @@ class MuscleCard extends ConsumerWidget {
                           fit: StackFit.expand,
                           children: [
                             Image.asset('assets/muscles/body-$side.webp', color: context.colors.accented),
-                            for (final (:muscle, :share) in muscles)
+                            for (final (:muscle, :share, :parts) in muscles) ...[
                               if (content.muscleSides[muscle]!.contains(side))
-                                Image.asset('assets/muscles/${muscle.wire}-$side.webp', color: _color(context, share)),
+                                Image.asset('assets/muscles/${muscle.wire}-$side.webp', color: _color(context, share, parts.isEmpty ? 1 : _rest)),
+                              for (final part in parts)
+                                if (content.partSides[part]!.contains(side))
+                                  Image.asset('assets/muscles/${part.wire}-$side.webp', color: _color(context, share)),
+                            ],
                           ],
                         ),
                       ),
@@ -432,7 +440,7 @@ class MuscleCard extends ConsumerWidget {
             ],
           ),
         ),
-        for (final (:muscle, :share) in muscles)
+        for (final (:muscle, :share, :parts) in muscles)
           MergeSemantics(
             child: Gaps(4, [
               Row(
@@ -442,9 +450,11 @@ class MuscleCard extends ConsumerWidget {
                   Text(t('training.muscleMap.${share == 1 ? 'main' : (stretch ? 'also' : 'helps')}'), style: context.smallMuted),
                 ],
               ),
+              if (parts.isNotEmpty) Text(parts.map(partName).join(', '), style: context.smallMuted),
               ExcludeSemantics(child: Bar(share, color: _color(context, share))),
             ]),
           ),
+        if (muscles.any((row) => row.parts.isNotEmpty)) Text(t('training.muscleMap.parts'), style: context.smallMuted),
         if (!stretch) ...[
           Text(t('training.muscleMap.note'), style: context.smallMuted),
           Fold(

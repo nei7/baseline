@@ -298,12 +298,15 @@ Future<void> leaveField() async {
 
 /// One of several things, chosen from a list that opens.
 class Choice<T> extends StatelessWidget {
-  const Choice({super.key, required this.value, required this.options, required this.onChanged, this.label, this.enabled = true});
+  const Choice({super.key, required this.value, required this.options, required this.onChanged, this.label, this.enabled = true, this.depths = const {}});
   final T value;
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
   final String? label;
   final bool enabled;
+
+  /// How far in an option stands on the open list, when some belong under others.
+  final Map<T, int> depths;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -320,11 +323,24 @@ class Choice<T> extends StatelessWidget {
           dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
           icon: Icon(LucideIcons.chevronDown, size: 18, color: context.colors.muted),
           style: context.body.copyWith(color: context.colors.highlighted),
+          // Chosen, it stands by itself and not under anything.
+          selectedItemBuilder: depths.isEmpty
+              ? null
+              : (_) => [
+                  for (final text in options.values)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(text, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
           items: [
             for (final MapEntry(:key, value: text) in options.entries)
               DropdownMenuItem(
                 value: key,
-                child: Text(text, overflow: TextOverflow.ellipsis),
+                child: Padding(
+                  padding: EdgeInsets.only(left: 16.0 * (depths[key] ?? 0)),
+                  child: Text(text, overflow: TextOverflow.ellipsis),
+                ),
               ),
           ],
           onChanged: enabled ? (next) => onChanged(next as T) : null,

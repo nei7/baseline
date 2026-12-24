@@ -286,6 +286,20 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.binding.handlePopRoute();
     await _until(tester, find.byType(TextField));
+    // Looked for by a part of a muscle, which is then drawn on the body.
+    await tester.enterText(find.byType(TextField).first, 'wyciskanie sztangi');
+    await _tap(tester, find.text(t('training.picker.allMuscles')));
+    await _still(tester);
+    await _tap(tester, find.text(t('muscleParts.upper_chest')).last);
+    await _tap(tester, find.text('Wyciskanie sztangi na ławce skośnej'));
+    await _until(tester, find.text(t('training.muscleMap.title')));
+    await tester.ensureVisible(find.text(t('training.muscleMap.parts')));
+    await _still(tester);
+    expect(find.text(t('muscleParts.upper_chest')), findsOneWidget);
+    expect(find.text(t('muscleParts.front_delts')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.binding.handlePopRoute();
+    await _until(tester, find.byType(TextField));
     await tester.binding.handlePopRoute();
     await _until(tester, find.text(t('training.freeWorkout')));
 

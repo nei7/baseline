@@ -5,11 +5,13 @@ import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/providers.dart';
 import 'package:baseline/app/router.dart';
 import 'package:baseline/app/theme.dart';
+import 'package:baseline/domain/muscles.dart';
 import 'package:baseline/domain/training.dart';
 import 'package:baseline/features/reminders/reminder_keeper.dart';
 import 'package:baseline/features/training/exercise_pages.dart';
 import 'package:baseline/features/training/rest_timer.dart';
 import 'package:baseline/features/training/set_timer.dart';
+import 'package:baseline/features/training/training_page.dart';
 import 'package:baseline/features/training/training_store.dart';
 import 'package:baseline/features/training/workout_notice.dart';
 import 'package:baseline/features/training/workout_page.dart';
@@ -477,6 +479,27 @@ void main() {
     await close(tester, phone);
   });
 
+  testWidgets('exercises are found by a group of muscles and by a part of one', (tester) async {
+    await tester.runAsync(() async {});
+    final phone = await openAt(tester, '/training/exercises', _answers());
+    Future<void> choose(String place) async {
+      await tap(tester, find.byType(Choice<MusclePlace?>));
+      await tap(tester, find.text(place).last);
+    }
+
+    // Nobody said which part of the chest this bench press is for.
+    await choose(t('muscles.chest'));
+    expect(find.text('Wyciskanie sztangi leżąc'), findsOneWidget);
+    await choose(t('muscleParts.upper_chest'));
+    expect(find.text('Wyciskanie sztangi leżąc'), findsNothing);
+    expect(find.text(t('muscleParts.upper_chest')), findsOneWidget, reason: 'what was chosen stays in sight');
+    await choose(t('muscleGroups.back'));
+    expect(find.text('Wyciskanie sztangi leżąc'), findsNothing);
+    await choose(t('training.picker.allMuscles'));
+    expect(find.text('Wyciskanie sztangi leżąc'), findsOneWidget);
+    await close(tester, phone);
+  });
+
   testWidgets('a set that goes to plan is one tap, and the rest starts by itself', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
@@ -550,6 +573,12 @@ void main() {
         await rootBundle.load('assets/muscles/${muscle.wire}-$side.webp');
       }
     }
+    for (final part in MusclePart.values) {
+      expect(content.partSides[part], isNotEmpty, reason: part.wire);
+      for (final side in content.partSides[part]!) {
+        await rootBundle.load('assets/muscles/${part.wire}-$side.webp');
+      }
+    }
   });
 
   testWidgets('an exercise shows which muscles do the work and which help', (tester) async {
@@ -581,6 +610,14 @@ void main() {
     await tester.tap(find.text(t('training.muscleMap.evidence')));
     await settle(tester);
     expect(find.textContaining('Vigotsky'), findsOneWidget);
+    expect(find.text(t('training.muscleMap.parts')), findsNothing);
+
+    // Where in the muscle the work goes: one drawing more, over the paler muscle.
+    await show(_bench.copyWith(muscleParts: [MusclePart.upperChest]));
+    expect(find.text(t('muscles.chest')), findsOneWidget);
+    expect(find.text(t('muscleParts.upper_chest')), findsOneWidget);
+    expect(find.text(t('training.muscleMap.parts')), findsOneWidget);
+    expect(find.byType(Image), findsNWidgets(6));
 
     // A stretch is not counted in sets.
     await show(_bench.copyWith(category: ExerciseCategory.stretching));
@@ -590,6 +627,32 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async => phone.container.dispose());
+  });
+
+  testWidgets('a week says under a muscle where in it the sets went', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.light),
+        home: const Scaffold(
+          body: MuscleBars([
+            MuscleSets(
+              muscle: Muscle.shoulders,
+              sets: 12,
+              parts: [
+                PartSets(part: MusclePart.frontDelts, sets: 8),
+                PartSets(part: MusclePart.rearDelts, sets: 2.5),
+              ],
+            ),
+            MuscleSets(muscle: Muscle.quadriceps, sets: 6, parts: []),
+            // An older server names no parts.
+            MuscleSets(muscle: Muscle.lats, sets: 4),
+          ]),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('${t('muscleParts.front_delts')}: 8 · ${t('muscleParts.rear_delts')}: 2,5'), findsOneWidget);
+    expect(find.textContaining('·'), findsOneWidget);
   });
 
   testWidgets('an exercise shows how it is done, also without a connection', (tester) async {

@@ -8,6 +8,7 @@ import 'dart:math';
 import '../api/schema.g.dart';
 import 'basics.dart';
 import 'dates.dart';
+import 'muscles.dart';
 import 'words.dart';
 
 /// Rest after a set when the plan does not say.
@@ -338,13 +339,13 @@ final _notWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 /// Exercises matching what was typed: every word has to be in the Polish or the English name. The
 /// person's own come first, then those with a Polish name, then names that start with what was
 /// typed, then the alphabet. A match by the stem only comes last.
-List<Exercise> searchExercises(Iterable<Exercise> list, {required String query, ExerciseKind? kind, Muscle? muscle, Equipment? equipment, int limit = 60}) {
+List<Exercise> searchExercises(Iterable<Exercise> list, {required String query, ExerciseKind? kind, MusclePlace? place, Equipment? equipment, int limit = 60}) {
   final words = plainText(query).split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
   final scored = <({Exercise exercise, int rank, String name})>[];
   for (final exercise in list) {
     if (exercise.archived) continue;
     if (kind != null && kindOf(exercise) != kind) continue;
-    if (muscle != null && !exercise.primaryMuscles.contains(muscle)) continue;
+    if (place != null && !isForPlace(exercise, place)) continue;
     if (equipment != null && exercise.equipment != equipment) continue;
     final name = plainText(exerciseName(exercise));
     final haystack = '$name ${plainText(exercise.name)}';

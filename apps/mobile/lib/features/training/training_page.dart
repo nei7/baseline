@@ -76,6 +76,7 @@ class _TrainingPageState extends ConsumerState<TrainingPage> with Reloading {
                 ),
                 MuscleBars(week.muscles),
                 Text(t('training.week.note'), style: context.smallMuted),
+                if (week.muscles.any((row) => row.parts?.isNotEmpty ?? false)) Text(t('training.week.partsNote'), style: context.smallMuted),
               ]),
             ),
           if (store.pack case TrainingPack(:final recent) when recent.isNotEmpty)
@@ -186,7 +187,8 @@ class WorkoutRows extends StatelessWidget {
 }
 
 /// Hard sets per muscle in a week, as bars from most to least. One hue, because the bars compare
-/// amounts of the same thing; the names and the numbers stay in the text colours.
+/// amounts of the same thing; the names and the numbers stay in the text colours. Where in a muscle
+/// the work went stands under it in words: the parts do not add up to the muscle, so they get no bars.
 class MuscleBars extends StatelessWidget {
   const MuscleBars(this.muscles, {super.key});
   final List<MuscleSets> muscles;
@@ -197,33 +199,42 @@ class MuscleBars extends StatelessWidget {
     return Gaps(8, [
       for (final row in muscles)
         MergeSemantics(
-          child: Row(
-            spacing: 12,
-            children: [
-              SizedBox(
-                width: 128,
-                child: Text(muscleName(row.muscle), style: context.small, overflow: TextOverflow.ellipsis),
-              ),
-              Expanded(
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: (row.sets / most).clamp(0.02, 1),
-                  child: Container(
-                    height: 8,
-                    decoration: BoxDecoration(color: context.colors.strength, borderRadius: BorderRadius.circular(4)),
+          child: Gaps(2, [
+            Row(
+              spacing: 12,
+              children: [
+                SizedBox(
+                  width: 128,
+                  child: Text(muscleName(row.muscle), style: context.small, overflow: TextOverflow.ellipsis),
+                ),
+                Expanded(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: (row.sets / most).clamp(0.02, 1),
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(color: context.colors.strength, borderRadius: BorderRadius.circular(4)),
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(
-                width: 36,
-                child: Text(
-                  formatDecimal(row.sets, 1),
-                  style: context.smallMuted.copyWith(fontFeatures: tabular),
-                  textAlign: TextAlign.end,
+                SizedBox(
+                  width: 36,
+                  child: Text(
+                    formatDecimal(row.sets, 1),
+                    style: context.smallMuted.copyWith(fontFeatures: tabular),
+                    textAlign: TextAlign.end,
+                  ),
                 ),
+              ],
+            ),
+            if (row.parts case final parts? when parts.isNotEmpty)
+              Text(
+                [
+                  for (final row in parts) t('training.week.setsOf', {'n': formatDecimal(row.sets, 1), 'muscle': partName(row.part)}),
+                ].join(' · '),
+                style: context.smallMuted,
               ),
-            ],
-          ),
+          ]),
         ),
     ]);
   }

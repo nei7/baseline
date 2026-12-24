@@ -22,6 +22,7 @@ import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
 import 'package:baseline/domain/load.dart';
+import 'package:baseline/domain/muscles.dart';
 import 'package:baseline/domain/night_charts.dart';
 import 'package:baseline/domain/night_detail.dart';
 import 'package:baseline/domain/nights.dart';
@@ -195,11 +196,18 @@ void main() {
       for (final found in searchExercises(
         exercises,
         query: a[1] as String,
-        muscle: a[2] == null ? null : Muscle.of(a[2]),
+        place: a[2] == null ? null : MusclePlace(a[2] as String),
         equipment: a[3] == null ? null : Equipment.of(a[3]),
         kind: a[4] == null ? null : ExerciseKind.values.byName(a[4] as String),
       ))
         found.id,
+    ],
+    'musclePlaces': (_) => [
+      for (final (:place, :depth) in musclePlaces) {'place': place.wire, 'depth': depth},
+    ],
+    'mainPlaces': (a) => [for (final place in mainPlaces(Exercise.fromJson(a[0] as Json))) place.wire],
+    'partsWithin': (a) => [
+      for (final part in partsWithin((a[0] as List).map(MusclePart.of), [...(a[1] as List).map(Muscle.of)])) part.wire,
     ],
     'exerciseKind': (a) => kindOf(Exercise.fromJson(a[0] as Json)).name,
     'timedTarget': (a) => timedTarget(a[0] as int?, a[1] as int?, a[2] == null ? null : Prescription.fromJson(a[2] as Json), ExerciseCategory.of(a[3])),
