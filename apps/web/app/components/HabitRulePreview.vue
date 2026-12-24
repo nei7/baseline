@@ -95,11 +95,11 @@ const noon = (date: LocalDate) => new Date(`${date}T12:00:00Z`)
 const shortDate = (date: LocalDate) => d(noon(date), { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const longDate = (date: LocalDate) => d(noon(date), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 
-/** What the rule counted on a day, in words. Of today it is said as of a day that is still going. */
-function linesOf(index: number): string {
+/** What the rule counted on a day, in words: a line for each condition. Of today it is said as of a day that is still going. */
+function linesOf(index: number): string[] {
   const day = days.value[index]
-  if (!answer.value || !day) return ''
-  return countedWords(answer.value.habit, day, day.date !== answer.value.date).map(words => wordsText(words, t)).join(' · ')
+  if (!answer.value || !day) return []
+  return countedWords(answer.value.habit, day, day.date !== answer.value.date).map(words => wordsText(words, t))
 }
 
 // ---- pointing at a day ------------------------------------------------------------------------
@@ -116,7 +116,7 @@ const readout = computed(() => {
   const bar = pointed.value === null ? undefined : drawn.value[pointed.value]
   if (!bar) return null
   const half = 110
-  return { ...bar, lines: linesOf(bar.index), left: Math.max(Math.min(middleOf(bar.index), width.value - half), Math.min(half, width.value / 2)) }
+  return { ...bar, lines: linesOf(bar.index).join(' · '), left: Math.max(Math.min(middleOf(bar.index), width.value - half), Math.min(half, width.value / 2)) }
 })
 
 const showTable = ref(false)
@@ -130,7 +130,7 @@ const usual = computed(() => {
   const unit = found?.habit.rule.all.length === 1 ? sourceOf(found.habit.rule.all[0]!.of)?.unit : undefined
   // What is so or is not on a day has no range to speak of.
   if (!found?.tried.usual || unit === undefined || (unit === 'yes' && !found.habit.rule.weekly)) return null
-  return t('habits.rule.preview.usual', { low: ruleAmountText(unit, found.tried.usual.low), high: ruleAmountText(unit, found.tried.usual.high) })
+  return t('habits.rule.preview.usual', { low: ruleUsualText(unit, found.tried.usual.low), high: ruleUsualText(unit, found.tried.usual.high) })
 })
 </script>
 
@@ -313,11 +313,18 @@ const usual = computed(() => {
               <td class="py-1 pr-3 text-default">
                 {{ longDate(row.date) }}
               </td>
+              <!-- Each thing said is a piece of its own, so a narrow column breaks between them and not inside a number. -->
               <td class="py-1 pr-3 text-right text-default tabular-nums">
-                {{ row.lines }} <span
-                  v-if="row.kept"
-                  class="text-muted"
-                >· {{ t('habits.status.done') }}</span>
+                <div class="flex flex-wrap justify-end gap-x-1">
+                  <span
+                    v-for="(line, at) in row.lines"
+                    :key="at"
+                  >{{ at > 0 ? '· ' : '' }}{{ line }}</span>
+                  <span
+                    v-if="row.kept"
+                    class="text-muted"
+                  >· {{ t('habits.status.done') }}</span>
+                </div>
               </td>
             </tr>
           </tbody>

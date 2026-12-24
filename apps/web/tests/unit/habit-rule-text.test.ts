@@ -1,7 +1,7 @@
 import { HABIT_RULE_PRESETS, HABIT_SOURCES, type HabitCondition, type HabitKind, type HabitLog, type HabitLogStatus, type HabitRule, type HabitSourceName, type HabitTry, NEAR } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import pl from '../../i18n/locales/pl.json'
-import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleWords, stillCounting, todayWords, wordsText } from '~/utils/habit-rule-text'
+import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleUsualText, ruleWords, stillCounting, todayWords, wordsText } from '~/utils/habit-rule-text'
 import { polishPlural } from '~/utils/plural'
 
 type Messages = { [key: string]: string | Messages }
@@ -210,6 +210,10 @@ describe('whether a rule is still counting today', () => {
 describe('a number of a rule', () => {
   it('is written in the unit of its source', () => {
     expect([ruleAmountText('minutes', 45), ruleAmountText('minutes', 120), ruleAmountText('minutes', 12.5), ruleAmountText('hours', 7.25), ruleAmountText('grams', 100), ruleAmountText('steps', 8000), ruleAmountText('times', 3)]).toEqual(['45 min', '2 h', '12,5 min', '7 h 15 min', '100 g', '8000', '3'])
+  })
+
+  it('is said whole at the ends of what is usual, which fall between the numbers of two days', () => {
+    expect([ruleUsualText('minutes', 71.5), ruleUsualText('minutes', 147), ruleUsualText('hours', 6.875), ruleUsualText('grams', 87.4), ruleUsualText('steps', 7812.5), ruleUsualText('times', 34.2)]).toEqual(['1 h 12 min', '2 h 27 min', '6 h 53 min', '87 g', '7813', '34'])
   })
 
   it('is where the line of a chart goes, when the rule has one condition with a number', () => {

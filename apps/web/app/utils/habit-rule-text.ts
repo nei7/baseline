@@ -46,6 +46,12 @@ export function ruleAmountText(unit: RuleUnit, value: number): string {
 }
 
 /**
+ * An end of the range the number of a day mostly lay in. It falls between the numbers of two days,
+ * so it is said as roughly as a day is counted: whole, and sleep to the minute.
+ */
+export const ruleUsualText = (unit: RuleUnit, value: number): string => ruleAmountText(unit, unit === 'hours' ? value : Math.round(value))
+
+/**
  * What a source is counted in, as the end of a key under habits.rule.units. A thing counted in
  * times has its own name there ("treningi"), and what is so or is not on a day adds up to days.
  */
