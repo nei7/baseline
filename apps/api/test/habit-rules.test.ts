@@ -467,6 +467,80 @@ describe('a rule over a week', () => {
   })
 })
 
+// ---- what follows a day that is written ---------------------------------------------------------
+
+describe('a day that is written', () => {
+  /** Days as the phone itself sends them, through its own route, which settles each day it changed and no other. */
+  const phoneSent = (person: Person, ...days: { date: string, until?: number, sessions?: [number, number][] }[]) =>
+    read(
+      as(person).put('/api/v1/screen', {
+        tracker: { id: PHONE, name: 'Telefon' },
+        days: days.map(({ date, until = DAY_S, sessions = [] }) => ({ date, until, unlocks: byHour({}), sessions: sessions.map(([from, seconds]) => ({ at: from, seconds })), apps: [] }))
+      })
+    )
+
+  /** What the rule of a habit counted between two days, read past the first screen: reading that one counts days as well. */
+  const counted = async (person: Person, habitId: string, from: string, to: string) =>
+    (await countsOf(person)).filter((row) => row.habitId === habitId && row.localDate >= from && row.localDate <= to).map(({ localDate, value, status }) => `${localDate} ${value} ${status}`)
+
+  it('settles the day after it for a rule that reaches back, before anybody reads that day', async () => {
+    const person = await createPerson()
+    const night = await ruled(person, one({ of: 'screen_minutes', from: 22, to: 6, most: 30 }))
+    const quiet = await ruled(person, one({ of: 'screen_minutes', near: 'bedtime', within: 60, most: 5 }))
+    // Asleep from 23:30 to 7:30.
+    await sendNights(person, [nightOn(DAY)])
+
+    // The phone sends the morning first, and the evening before it afterwards.
+    await phoneSent(person, { date: DAY, until: at(12), sessions: [[at(5), 900]] })
+    expect(await kept(person)).toEqual([])
+    await phoneSent(person, { date: day(-1), sessions: [[at(22, 40), 180]] })
+    // Only the evening was written, and the day it ends in was counted with it.
+    expect(await counted(person, night, day(-1), day(1))).toEqual([`${DAY} 18 done`])
+    expect(await counted(person, quiet, day(-1), day(1))).toEqual([`${DAY} 3 done`])
+    expect(await kept(person)).toEqual([`${DAY} 10`, `${DAY} 10`])
+
+    // Forgotten, the evening takes with it what it kept on the day after.
+    await read(as(person).delete('/api/v1/screen'))
+    expect([await counted(person, night, day(-1), day(1)), await counted(person, quiet, day(-1), day(1))]).toEqual([[], []])
+    expect(await kept(person)).toEqual([])
+  })
+
+  it('settles the days that follow it in the week for a rule over a week', async () => {
+    const person = await createPerson()
+    const week = [0, 1, 2, 3, 4, 5, 6].map((by) => addDays(MONDAY, by)) as [string, string, string, string, string, string, string]
+    const [monday, tuesday, wednesday, thursday, friday, saturday, sunday] = week
+    const habit = await ruled(person, { weekly: true, all: [{ of: 'screen_minutes', most: 300 }] }, { schedule: { type: 'timesPerWeek', times: 1 } })
+    const minutes = (date: string, count: number) => ({ date, sessions: [[at(8), count * 60]] as [number, number][] })
+
+    // The whole week at once, forty minutes a day: kept on its Sunday.
+    await phoneSent(person, ...week.map((date) => minutes(date, 40)))
+    expect(await counted(person, habit, monday, sunday)).toEqual([
+      `${monday} 40 null`,
+      `${tuesday} 80 null`,
+      `${wednesday} 120 null`,
+      `${thursday} 160 null`,
+      `${friday} 200 null`,
+      `${saturday} 240 null`,
+      `${sunday} 280 done`
+    ])
+    expect(await kept(person)).toEqual([`${sunday} 10`])
+
+    // Tuesday is read again with more in it. Only that day is written, and every day after it in
+    // the week is counted again: the week went past its limit on Thursday.
+    await phoneSent(person, minutes(tuesday, 200))
+    expect(await counted(person, habit, monday, sunday)).toEqual([
+      `${monday} 40 null`,
+      `${tuesday} 240 null`,
+      `${wednesday} 280 null`,
+      `${thursday} 320 missed`,
+      `${friday} 360 null`,
+      `${saturday} 400 null`,
+      `${sunday} 440 null`
+    ])
+    expect(await kept(person)).toEqual([])
+  })
+})
+
 // ---- several conditions, limits, the clock ------------------------------------------------------
 
 describe('what a rule says of a day', () => {
