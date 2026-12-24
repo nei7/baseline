@@ -132,6 +132,55 @@ SuggestedTargets suggestTargets({
   );
 }
 
+/// Below this share of what is enough for a day a dish has next to nothing of it.
+const traceShare = 0.03;
+
+/// Rows of a group shown before the rest is asked for. For one or two more it is not worth asking.
+const _firstRows = 5;
+
+typedef NutrientRow = ({ReferenceKey key, double amount, double share});
+
+/// Vitamins or minerals of a dish as a screen shows them: the most of a day first, then the names of
+/// those it has next to nothing of, that were added, and that nobody knows.
+typedef NutrientGroup = ({
+  String key,
+  List<NutrientRow> rows,
+
+  /// How many of the rows to show at first.
+  int first,
+  List<ReferenceKey> traces,
+  List<ReferenceKey> added,
+  List<ReferenceKey> unknown,
+});
+
+/// The keys have the vitamins first.
+bool _isVitamin(ReferenceKey key) => key.index < ReferenceKey.ca.index;
+
+/// The same as nutrientGroups in packages/shared/src/domain/nutrients.ts.
+List<NutrientGroup> nutrientGroups({required List<NutrientAmount> nutrients, required List<ReferenceKey> added, required List<ReferenceKey> unknown}) => [
+  for (final key in const ['vitamins', 'minerals'])
+    () {
+      bool isOfIt(ReferenceKey one) => _isVitamin(one) == (key == 'vitamins');
+      final own = [
+        for (final one in nutrients)
+          if (isOfIt(one.key)) (key: one.key, amount: one.amount, share: one.amount / one.reference),
+      ];
+      final rows = [...own.where((row) => row.share >= traceShare)]
+        ..sort((a, b) => a.share == b.share ? a.key.index.compareTo(b.key.index) : b.share.compareTo(a.share));
+      return (
+        key: key,
+        rows: rows,
+        first: rows.length <= _firstRows + 2 ? rows.length : _firstRows,
+        traces: [
+          for (final row in own)
+            if (row.share < traceShare) row.key,
+        ],
+        added: [...added.where(isOfIt)],
+        unknown: [...unknown.where(isOfIt)],
+      );
+    }(),
+];
+
 /// Below this share of the reference a nutrient is shown as one to look at.
 const lowShare = 0.7;
 

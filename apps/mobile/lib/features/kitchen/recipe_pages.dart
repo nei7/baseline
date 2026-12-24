@@ -18,6 +18,7 @@ import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../nutrition/nutrients_inside.dart';
 import '../pictures/pictures.dart';
 import 'kitchen_text.dart';
 import 'recipe_form.dart';
@@ -194,7 +195,11 @@ class _RecipePageState extends ConsumerState<RecipePage> with OneRecipe, Reloadi
   int? _portions;
 
   @override
-  Future<void> load() => openRecipe(widget.id);
+  Future<void> load() {
+    // It may have been changed since: what is known stays on the screen until the answer.
+    ref.invalidate(dishNutrientsProvider(widget.id));
+    return openRecipe(widget.id);
+  }
 
   Future<void> _change(Recipe recipe) async {
     if (recipe.ready) {
@@ -253,6 +258,8 @@ class _RecipePageState extends ConsumerState<RecipePage> with OneRecipe, Reloadi
           ],
         ),
         if (recipe.score case final score?) DishScoreCard(score),
+        DishValuesCard(recipe),
+        DishNutrientsCard(recipe),
         AppCard(
           child: Gaps(14, [
             Heading(t('recipes.ingredients'), trailing: PortionStepper(portions, onChanged: (value) => setState(() => _portions = value))),
@@ -273,7 +280,6 @@ class _RecipePageState extends ConsumerState<RecipePage> with OneRecipe, Reloadi
             ],
           ]),
         ),
-        if (recipe.ready) Text(t('recipes.readyNote'), style: context.tiny),
       ],
     );
   }

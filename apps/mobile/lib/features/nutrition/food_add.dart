@@ -17,6 +17,7 @@ import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
 import '../kitchen/kitchen_text.dart';
+import 'nutrients_inside.dart';
 import 'nutrition_store.dart';
 import 'scan.dart';
 
@@ -221,6 +222,8 @@ class _AmountState extends ConsumerState<_Amount> {
         ),
       if (grams > 0) Text(portionText(portionOf(food, grams), 1), style: context.body.copyWith(fontFeatures: tabular)),
       _Ends(t('nutrition.add.confirm'), onPressed: grams > 0 ? () => _add(grams) : null),
+      const Divider(),
+      FoodInside(food, grams: grams),
     ]);
   }
 }

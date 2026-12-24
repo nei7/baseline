@@ -294,6 +294,28 @@ void main() {
     },
     'kitchenName': (a) => kitchenName(a[0] as String),
     'scoreBand': (a) => scoreBand(a[0] as int).name,
+    'formatNutrient': (a) => formatNutrient(number(a[0])!),
+    'nutrientGroups': (a) {
+      final asked = a[0] as Json;
+      List<ReferenceKey> keys(String name) => [for (final key in asked[name] as List) ReferenceKey.of(key)];
+      return [
+        for (final group in nutrientGroups(
+          nutrients: [for (final one in asked['nutrients'] as List) NutrientAmount.fromJson(one as Json)],
+          added: keys('added'),
+          unknown: keys('unknown'),
+        ))
+          {
+            'key': group.key,
+            'rows': [
+              for (final row in group.rows) {'key': row.key.wire, 'amount': row.amount, 'share': row.share},
+            ],
+            'first': group.first,
+            'traces': [for (final key in group.traces) key.wire],
+            'added': [for (final key in group.added) key.wire],
+            'unknown': [for (final key in group.unknown) key.wire],
+          },
+      ];
+    },
     'aisleOf': (a) => aisleOf((a[0] as Json)['name'] as String, (a[0] as Json)['category'] == null ? null : FoodCategory.of((a[0] as Json)['category'])).name,
     'splitSteps': (a) => splitSteps(a[0] as String),
     'addToShopping': (a) => [

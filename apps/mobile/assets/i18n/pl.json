@@ -1167,6 +1167,9 @@
     "cooked": "Waga po ugotowaniu (g)",
     "cookedHelp": "Jeśli zważysz danie po ugotowaniu, wartości będą dokładniejsze: woda odparowuje albo wsiąka. Bez tego liczy się suma składników.",
     "portion": "Jedna porcja:",
+    "perPortion": "porcja ({size})",
+    "valuesFrom": "Policzone ze składników przepisu.",
+    "valuesAtLeast": "„Co najmniej” znaczy, że któryś składnik nie podaje tej wartości.",
     "save": "Zapisz przepis",
     "saved": "Przepis zapisany",
     "draft": {
@@ -1710,6 +1713,7 @@
     "howBody": "Ocena od 1 do 100 powstaje metodą Food Compass 2.0. Liczy się to, co daje 100 kcal produktu: witaminy, składniki mineralne, błonnik, białko, rodzaj tłuszczu, sól, cukier, dodatki i stopień przetworzenia, a także to, ile jest w nim warzyw, owoców, pełnego ziarna, orzechów czy ryb.",
     "howBands": "Autorzy metody dzielą jedzenie na trzy grupy: od 70 punktów można po nie sięgać często, od 31 do 69 z umiarem, a do 30 rzadziej.",
     "howOurs": "U nas to przybliżenie, bo liczymy z etykiety i składu. Ile jest którego składnika, szacujemy, a witaminy bierzemy z tabel amerykańskiego Departamentu Rolnictwa (USDA). Pomijamy flawonoidy, bo skład ich nie podaje.",
+    "howGrain": "Za biały ryż, jasne kasze i makaron nie odejmujemy punktów jako za oczyszczone ziarno. To nasza zmiana: autorzy metody zabierają za to około 15 punktów. Duże badania nie powiązały białego ryżu z chorobami serca ani z wcześniejszą śmiercią, a makaronu, badanego osobno u kobiet po menopauzie, z chorobami serca. Gorzej wypadło dopiero dużo rzeczy z białej mąki naraz: pieczywa, ciastek, płatków i makaronu, od 350 g dziennie. Dlatego za mąkę, pieczywo, ciastka, wafle i płatki śniadaniowe punkty odejmujemy. Jasnych kasz i kuskusu nikt nie badał osobno, więc liczymy je tak jak ryż. W Chinach i Japonii, gdzie biały ryż je się średnio trzy lub cztery razy dziennie, osoby, które jadły go najwięcej, częściej chorowały na cukrzycę typu 2.",
     "howSure": "Wśród 47 099 dorosłych w USA osoby, których jedzenie miało wyższą ocenę, rzadziej umierały w czasie badania. To związek, a nie dowód, że zmiana oceny coś da.",
     "howWhole": "Ocena mówi o jednym produkcie, a nie o całym jedzeniu ani o Tobie."
   },
@@ -1735,6 +1739,7 @@
     "noValues": "Nie znamy ich. Sprawdź na opakowaniu.",
     "kcal": "{n} kcal",
     "grams": "{n} g",
+    "atLeast": "co najmniej {value}",
     "rows": {
       "kcal": "Energia",
       "fatG": "Tłuszcz",
@@ -1781,6 +1786,62 @@
       "barcode": "Z Open Food Facts, po kodzie kreskowym.",
       "elsewhere": "Ze strony innego sklepu, po kodzie kreskowym:",
       "same": "Z Open Food Facts, dla produktu o tej samej nazwie albo tym samym składzie."
+    }
+  },
+  "nutrientsInside": {
+    "title": "Witaminy i składniki mineralne",
+    "lead": {
+      "product": "W {size}. Procent mówi, jaka to część ilości, która wystarcza zdrowym dorosłym na cały dzień.",
+      "dish": "W jednej porcji ({size}). Procent mówi, jaka to część ilości, która wystarcza zdrowym dorosłym na cały dzień."
+    },
+    "groups": {
+      "vitamins": "Witaminy",
+      "minerals": "Składniki mineralne"
+    },
+    "amount": "{value} {unit}",
+    "percent": "{n}%",
+    "added": "Dodane przez producenta: {names}. Ile ich jest, mówi tylko opakowanie.",
+    "traces": "Śladowo albo wcale: {names}.",
+    "unknown": "Nie wiemy, ile jest: {names}.",
+    "from": {
+      "ingredients": "To szacunek ze składu, bo etykiety zwykle nie podają witamin.",
+      "table": "To typowe ilości z tabel USDA. Konkretna sztuka może się różnić.",
+      "alike": "To szacunek z podobnych produktów, bo nie znamy składu.",
+      "dish": "To szacunek: liczymy składniki przed gotowaniem, a gotowanie zabiera część witamin."
+    },
+    "leftOut": "Bez tych składników, bo za mało o nich wiemy: {names}.",
+    "none": {
+      "product": "Nie liczymy ich tutaj. Tak jest, gdy nie znamy składu, a podobnych produktów jest za mało. Nie liczymy ich też dla wody, kawy, herbaty, przypraw, suplementów i jedzenia dla małych dzieci.",
+      "dish": "Za mało wiemy o składnikach tego dania, żeby to policzyć."
+    },
+    "how": "Jak liczymy witaminy",
+    "howProduct": "Etykiety zwykle nie podają witamin ani składników mineralnych, więc liczymy je ze składu. Ile jest którego składnika, szacujemy z kolejności na liście, z podanych procentów i z wartości odżywczych. Co jest w samym składniku, bierzemy z tabel amerykańskiego Departamentu Rolnictwa (USDA). Gdy nie znamy składu, liczymy z podobnych produktów i podajemy tylko to, w czym są do siebie zbliżone.",
+    "howDish": "Sumujemy to, co wnoszą wszystkie składniki, i dzielimy na porcje. Ilości bierzemy z tabel amerykańskiego Departamentu Rolnictwa (USDA), a w produktach ze sklepu szacujemy je ze składu.",
+    "howSure": "Samo liczenie sprawdziliśmy na 3150 daniach z bazy USDA, których dokładny przepis jest znany. Połowa wyników różniła się od przepisu najwyżej o 5%, a 92 na 100 najwyżej o jedną czwartą. W prawdziwym jedzeniu różnice są większe, bo witaminy zależą też od odmiany, gleby i przechowywania.",
+    "howSureDish": "Ile jest którego składnika, wiemy z przepisu, więc niepewne są głównie same tabele. W prawdziwym jedzeniu dużo zależy od odmiany, gleby i przechowywania.",
+    "howCooking": "Gotowanie zabiera część witamin, najwięcej witaminy C, B1 i folianów. W szpinaku i brokułach gotowanych w wodzie została mniej więcej połowa folianów, a po gotowaniu na parze prawie wszystkie. Tego tu nie odejmujemy.",
+    "howDay": "Ilość na cały dzień to wartości referencyjne EFSA. Wystarczają prawie wszystkim zdrowym dorosłym i zależą od płci, wieku oraz dziennego celu energii. W ciąży i podczas karmienia są inne. Jedna rzecz nie musi mieć wszystkiego: liczy się cały dzień.",
+    "howMissing": "Nie pokazujemy selenu. W zbożu jest go tyle, na ile pozwala gleba, a tabele USDA opisują zboże z Ameryki Północnej, które ma go więcej niż europejskie. Wynik byłby zawyżony. Nie pokazujemy też niacyny (B3), bo organizm wytwarza ją także z białka.",
+    "brief": {
+      "vit_a": "A",
+      "vit_c": "C",
+      "vit_d": "D",
+      "vit_e": "E",
+      "vit_k": "K",
+      "b1": "B1",
+      "b2": "B2",
+      "b5": "B5",
+      "b6": "B6",
+      "folate": "foliany",
+      "b12": "B12",
+      "ca": "wapń",
+      "fe": "żelazo",
+      "mg": "magnez",
+      "p": "fosfor",
+      "k": "potas",
+      "zn": "cynk",
+      "cu": "miedź",
+      "mn": "mangan"
     }
   },
   "shops": {

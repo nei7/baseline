@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app.dart';
+import 'support/fake_server.dart';
 
 const _rice = Food(
   id: 'rice',
@@ -131,7 +132,7 @@ void main() {
     expect(find.widgetWithText(TextField, '180'), findsOneWidget, reason: 'the amount starts from the last one');
     await tester.enterText(find.widgetWithText(TextField, '180'), '150,5');
     await tester.pump();
-    expect(find.textContaining('196 kcal'), findsOneWidget);
+    expect(find.textContaining('196 kcal'), findsNWidgets(2), reason: 'in the line under the amount and in the table');
     await tap(tester, find.text(t('nutrition.add.confirm')));
     expect(find.text(t('nutrition.add.lead')), findsNothing, reason: 'both windows are done');
     expect(find.text('196 kcal'), findsNWidgets(3), reason: 'the entry, the meal and the day');
@@ -144,6 +145,35 @@ void main() {
     await begin(tester, phone.container.read(outboxProvider).retryNow);
     final sent = phone.server.requests.lastWhere((request) => request.method == 'PUT');
     expect(jsonDecode(sent.body), {'kind': 'food', 'date': today(), 'meal': 'lunch', 'foodId': 'rice', 'grams': 150.5});
+    await close(tester, phone);
+  });
+
+  testWidgets('a food about to be logged says what is in the amount chosen', (tester) async {
+    final phone = await openAt(tester, '/nutrition', {
+      ...answers(),
+      'GET /api/v1/foods/rice/nutrients': const ProductNutrients(
+        nutrients: NutrientsInside(
+          from: NutrientsFrom.table,
+          grams: 100,
+          nutrients: [NutrientAmount(key: ReferenceKey.mn, amount: 0.5, reference: 3)],
+          added: [],
+          unknown: [],
+          leftOut: [],
+        ),
+      ).toJson(),
+    });
+    await tap(tester, find.text(t('nutrition.addTo.lunch')));
+    await tap(tester, find.text('Ryż biały, gotowany'));
+    expect(find.text(t('productInside.values')), findsOneWidget);
+    expect(find.text('180 g'), findsOneWidget);
+    expect(find.text('234 kcal'), findsOneWidget);
+    expect(find.text('130 kcal'), findsOneWidget);
+    expect(phone.server.log, isNot(contains('GET /api/v1/foods/rice/nutrients')), reason: 'only when somebody asks');
+    await tap(tester, find.text(t('nutrientsInside.title')));
+    expect(find.text(t('nutrientsInside.lead.product', {'size': '180 g'})), findsOneWidget);
+    expect(find.text(t('nutrientsInside.amount', {'value': '0,9', 'unit': 'mg'})), findsOneWidget);
+    expect(find.text('30%'), findsOneWidget);
+    expect(find.text(t('nutrientsInside.from.table')), findsOneWidget);
     await close(tester, phone);
   });
 
@@ -202,6 +232,77 @@ void main() {
     await close(tester, phone);
   });
 
+  testWidgets('a recipe says what a portion has of energy, of vitamins and of minerals', (tester) async {
+    NutrientAmount of(ReferenceKey key, double amount) => NutrientAmount(key: key, amount: amount, reference: 10);
+    final phone = await openAt(tester, '/nutrition/recipes/dish', {
+      ...answers(),
+      'GET /api/v1/recipes/dish': _dish.copyWith(atLeast: [OptionalMacro.fiberG]).toJson(),
+      'GET /api/v1/recipes/dish/nutrients': NutrientsInside(
+        from: NutrientsFrom.ingredients,
+        grams: 400,
+        nutrients: [
+          of(ReferenceKey.vitC, 2.5),
+          of(ReferenceKey.b1, 0.1),
+          for (final (at, key) in const [
+            ReferenceKey.ca,
+            ReferenceKey.fe,
+            ReferenceKey.mg,
+            ReferenceKey.p,
+            ReferenceKey.k,
+            ReferenceKey.zn,
+            ReferenceKey.cu,
+            ReferenceKey.mn,
+          ].indexed)
+            of(key, 1.0 + at),
+        ],
+        added: const [],
+        unknown: const [ReferenceKey.vitK],
+        leftOut: const ['Sos ranch'],
+      ).toJson(),
+    });
+    expect(find.text(t('recipes.perPortion', {'size': '400 g'})), findsOneWidget);
+    expect(find.text('520 kcal'), findsOneWidget);
+    expect(find.text('130 kcal'), findsOneWidget);
+    expect(find.text(t('productInside.atLeast', {'value': '1,6 g'})), findsOneWidget);
+    expect(find.text(t('productInside.unknown')), findsNWidgets(3), reason: 'sugars, saturated fat and salt');
+    expect(find.textContaining(t('recipes.valuesAtLeast')), findsOneWidget);
+
+    expect(find.text(t('nutrientsInside.title')), findsOneWidget);
+    expect(find.text(t('nutrients.names.vit_c')), findsOneWidget);
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text(t('nutrientsInside.traces', {'names': t('nutrientsInside.brief.b1')})), findsOneWidget);
+    expect(find.text(t('nutrientsInside.unknown', {'names': t('nutrientsInside.brief.vit_k')})), findsOneWidget);
+    expect(find.text(t('nutrientsInside.leftOut', {'names': 'Sos ranch'})), findsOneWidget);
+    expect(find.text(t('nutrients.names.mn')), findsOneWidget, reason: 'the most of a day goes first');
+    expect(find.text(t('nutrients.names.ca')), findsNothing);
+    await tap(tester, find.text(t('common.showAll', {'n': 9})));
+    expect(find.text(t('nutrients.names.ca')), findsOneWidget);
+    await tap(tester, find.text(t('nutrientsInside.how')));
+    expect(find.text(t('nutrientsInside.howCooking')), findsOneWidget);
+    expect(find.textContaining('FoodData Central'), findsOneWidget);
+    await close(tester, phone);
+  });
+
+  testWidgets('vitamins that did not come can be asked for again, and the recipe stays', (tester) async {
+    final phone = await openAt(tester, '/nutrition/recipes/dish', {
+      ...answers(),
+      'GET /api/v1/recipes/dish/nutrients': FakeServer.problem(500, 'internal_error'),
+    });
+    expect(find.text(t('errors.internal_error')), findsOneWidget);
+    expect(find.text(t('recipes.toShopping')), findsOneWidget);
+    phone.server.answers['GET /api/v1/recipes/dish/nutrients'] = const NutrientsInside(
+      from: NutrientsFrom.ingredients,
+      grams: 400,
+      nutrients: [],
+      added: [],
+      unknown: ReferenceKey.values,
+      leftOut: [],
+    ).toJson();
+    await tap(tester, find.descendant(of: find.byType(DishNutrientsCard), matching: find.text(t('common.retry'))));
+    expect(find.text(t('nutrientsInside.none.dish')), findsOneWidget);
+    await close(tester, phone);
+  });
+
   testWidgets('a server that does not know the score of dishes leaves the recipes as they were', (tester) async {
     Map<String, Object?> older(Map<String, dynamic> json) => {...json}..remove('score');
     final phone = await openAt(tester, '/nutrition/recipes', {
@@ -223,6 +324,8 @@ void main() {
     await tap(tester, find.text('Ryż z jabłkiem'));
     expect(find.text(t('recipes.toShopping')), findsOneWidget);
     expect(find.text(t('foodScore.title')), findsNothing);
+    expect(find.text(t('nutrientsInside.title')), findsNothing, reason: 'an older server does not count them');
+    expect(find.text(t('productInside.values')), findsOneWidget);
     await close(tester, phone);
   });
 

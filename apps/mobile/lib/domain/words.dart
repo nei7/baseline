@@ -31,6 +31,16 @@ String formatDecimal(num? value, [int maxFractionDigits = 2]) {
   return '${negative ? '-' : ''}${digits.substring(0, split)}${shown.isEmpty ? '' : ',$shown'}';
 }
 
+/// An amount of a vitamin or a mineral: three figures or so, whatever the unit.
+String formatNutrient(double value) => formatDecimal(
+  value,
+  value >= 100
+      ? 0
+      : value >= 10
+      ? 1
+      : 2,
+);
+
 /// Which form of a Polish message to use for a number: 1 trening, 2 treningi, 5 treningów, and a
 /// fourth one, where there is one, for parts of a whole.
 int polishPlural(num choice, int forms) {

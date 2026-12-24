@@ -63,14 +63,6 @@ class _NutrientsPageState extends ConsumerState<NutrientsPage> {
 
   Widget _line(NutrientLine line, double share, {required bool low}) {
     final name = t('nutrients.names.${line.key.wire}');
-    String number(double value) => formatDecimal(
-      value,
-      value >= 100
-          ? 0
-          : value >= 10
-          ? 1
-          : 2,
-    );
     return Gaps(6, [
       Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -80,8 +72,8 @@ class _NutrientsPageState extends ConsumerState<NutrientsPage> {
           Expanded(child: Text(name, style: context.body)),
           Text(
             t('nutrients.ofReference', {
-              'value': number(line.average),
-              'reference': number(line.reference),
+              'value': formatNutrient(line.average),
+              'reference': formatNutrient(line.reference),
               'unit': ref.read(contentProvider).nutrientUnits[line.key.wire],
             }),
             style: context.smallMuted.copyWith(fontFeatures: tabular),

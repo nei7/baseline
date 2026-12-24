@@ -536,6 +536,45 @@ enum BarcodeOutcome implements Wire {
   static BarcodeOutcome of(Object? value) => _enumOf(values, value, 'BarcodeOutcome');
 }
 
+enum NutrientsFrom implements Wire {
+  ingredients('ingredients'),
+  table('table'),
+  alike('alike');
+
+  const NutrientsFrom(this.wire);
+  @override
+  final String wire;
+  static NutrientsFrom of(Object? value) => _enumOf(values, value, 'NutrientsFrom');
+}
+
+enum ReferenceKey implements Wire {
+  vitA('vit_a'),
+  vitC('vit_c'),
+  vitD('vit_d'),
+  vitE('vit_e'),
+  vitK('vit_k'),
+  b1('b1'),
+  b2('b2'),
+  b5('b5'),
+  b6('b6'),
+  folate('folate'),
+  b12('b12'),
+  ca('ca'),
+  fe('fe'),
+  mg('mg'),
+  p('p'),
+  k('k'),
+  zn('zn'),
+  cu('cu'),
+  mn('mn'),
+  se('se');
+
+  const ReferenceKey(this.wire);
+  @override
+  final String wire;
+  static ReferenceKey of(Object? value) => _enumOf(values, value, 'ReferenceKey');
+}
+
 enum MealSlot implements Wire {
   breakfast('breakfast'),
   lunch('lunch'),
@@ -582,32 +621,16 @@ enum WeightAim implements Wire {
   static WeightAim of(Object? value) => _enumOf(values, value, 'WeightAim');
 }
 
-enum ReferenceKey implements Wire {
-  vitA('vit_a'),
-  vitC('vit_c'),
-  vitD('vit_d'),
-  vitE('vit_e'),
-  vitK('vit_k'),
-  b1('b1'),
-  b2('b2'),
-  b5('b5'),
-  b6('b6'),
-  folate('folate'),
-  b12('b12'),
-  ca('ca'),
-  fe('fe'),
-  mg('mg'),
-  p('p'),
-  k('k'),
-  zn('zn'),
-  cu('cu'),
-  mn('mn'),
-  se('se');
+enum OptionalMacro implements Wire {
+  fiberG('fiberG'),
+  sugarsG('sugarsG'),
+  satFatG('satFatG'),
+  saltG('saltG');
 
-  const ReferenceKey(this.wire);
+  const OptionalMacro(this.wire);
   @override
   final String wire;
-  static ReferenceKey of(Object? value) => _enumOf(values, value, 'ReferenceKey');
+  static OptionalMacro of(Object? value) => _enumOf(values, value, 'OptionalMacro');
 }
 
 enum MeasureUnit implements Wire {
@@ -3058,6 +3081,37 @@ final class BarcodeProduct {
   BarcodeProduct copyWith({Object? name = _keep, Object? brand = _keep, Object? kcal = _keep, Object? proteinG = _keep, Object? fatG = _keep, Object? carbsG = _keep, Object? fiberG = _keep, Object? sugarsG = _keep, Object? satFatG = _keep, Object? saltG = _keep, Object? servingG = _keep}) => BarcodeProduct(name: identical(name, _keep) ? this.name : name as String?, brand: identical(brand, _keep) ? this.brand : brand as String?, kcal: identical(kcal, _keep) ? this.kcal : (kcal as num?)?.toDouble(), proteinG: identical(proteinG, _keep) ? this.proteinG : (proteinG as num?)?.toDouble(), fatG: identical(fatG, _keep) ? this.fatG : (fatG as num?)?.toDouble(), carbsG: identical(carbsG, _keep) ? this.carbsG : (carbsG as num?)?.toDouble(), fiberG: identical(fiberG, _keep) ? this.fiberG : (fiberG as num?)?.toDouble(), sugarsG: identical(sugarsG, _keep) ? this.sugarsG : (sugarsG as num?)?.toDouble(), satFatG: identical(satFatG, _keep) ? this.satFatG : (satFatG as num?)?.toDouble(), saltG: identical(saltG, _keep) ? this.saltG : (saltG as num?)?.toDouble(), servingG: identical(servingG, _keep) ? this.servingG : (servingG as num?)?.toDouble());
 }
 
+final class ProductNutrients {
+  const ProductNutrients({required this.nutrients});
+  factory ProductNutrients.fromJson(Json json) => ProductNutrients(nutrients: json['nutrients'] == null ? null : NutrientsInside.fromJson(json['nutrients'] as Json));
+  final NutrientsInside? nutrients;
+  Json toJson() => {'nutrients': nutrients == null ? null : nutrients!.toJson()};
+  ProductNutrients copyWith({Object? nutrients = _keep}) => ProductNutrients(nutrients: identical(nutrients, _keep) ? this.nutrients : nutrients as NutrientsInside?);
+}
+
+final class NutrientsInside {
+  const NutrientsInside({required this.from, required this.grams, required this.nutrients, required this.added, required this.unknown, required this.leftOut});
+  factory NutrientsInside.fromJson(Json json) => NutrientsInside(from: NutrientsFrom.of(json['from']), grams: (json['grams'] as num).toDouble(), nutrients: [for (final item in json['nutrients'] as List) NutrientAmount.fromJson(item as Json)], added: [for (final item in json['added'] as List) ReferenceKey.of(item)], unknown: [for (final item in json['unknown'] as List) ReferenceKey.of(item)], leftOut: [for (final item in json['leftOut'] as List) item as String]);
+  final NutrientsFrom from;
+  final double grams;
+  final List<NutrientAmount> nutrients;
+  final List<ReferenceKey> added;
+  final List<ReferenceKey> unknown;
+  final List<String> leftOut;
+  Json toJson() => {'from': from.wire, 'grams': _number(grams), 'nutrients': [for (final item in nutrients) item.toJson()], 'added': [for (final item in added) item.wire], 'unknown': [for (final item in unknown) item.wire], 'leftOut': leftOut};
+  NutrientsInside copyWith({NutrientsFrom? from, double? grams, List<NutrientAmount>? nutrients, List<ReferenceKey>? added, List<ReferenceKey>? unknown, List<String>? leftOut}) => NutrientsInside(from: from ?? this.from, grams: grams ?? this.grams, nutrients: nutrients ?? this.nutrients, added: added ?? this.added, unknown: unknown ?? this.unknown, leftOut: leftOut ?? this.leftOut);
+}
+
+final class NutrientAmount {
+  const NutrientAmount({required this.key, required this.amount, required this.reference});
+  factory NutrientAmount.fromJson(Json json) => NutrientAmount(key: ReferenceKey.of(json['key']), amount: (json['amount'] as num).toDouble(), reference: (json['reference'] as num).toDouble());
+  final ReferenceKey key;
+  final double amount;
+  final double reference;
+  Json toJson() => {'key': key.wire, 'amount': _number(amount), 'reference': _number(reference)};
+  NutrientAmount copyWith({ReferenceKey? key, double? amount, double? reference}) => NutrientAmount(key: key ?? this.key, amount: amount ?? this.amount, reference: reference ?? this.reference);
+}
+
 final class FoodInput implements MacroValues {
   const FoodInput({required this.name, required this.brand, required this.kcal, required this.proteinG, required this.fatG, required this.carbsG, required this.fiberG, required this.sugarsG, required this.satFatG, required this.saltG, required this.servingLabel, required this.servingG, this.barcode});
   factory FoodInput.fromJson(Json json) => FoodInput(name: json['name'] as String, brand: json['brand'] == null ? null : json['brand'] as String, kcal: (json['kcal'] as num).toDouble(), proteinG: (json['proteinG'] as num).toDouble(), fatG: (json['fatG'] as num).toDouble(), carbsG: (json['carbsG'] as num).toDouble(), fiberG: json['fiberG'] == null ? null : (json['fiberG'] as num).toDouble(), sugarsG: json['sugarsG'] == null ? null : (json['sugarsG'] as num).toDouble(), satFatG: json['satFatG'] == null ? null : (json['satFatG'] as num).toDouble(), saltG: json['saltG'] == null ? null : (json['saltG'] as num).toDouble(), servingLabel: json['servingLabel'] == null ? null : json['servingLabel'] as String, servingG: json['servingG'] == null ? null : (json['servingG'] as num).toDouble(), barcode: json['barcode'] == null ? null : json['barcode'] as String);
@@ -3234,8 +3288,8 @@ final class RecipeList {
 }
 
 final class Recipe {
-  const Recipe({required this.id, required this.name, required this.ready, required this.ingredients, required this.steps, required this.minutes, required this.cookedG, required this.servings, required this.pictureId, required this.food, required this.score});
-  factory Recipe.fromJson(Json json) => Recipe(id: json['id'] as String, name: json['name'] as String, ready: json['ready'] as bool, ingredients: [for (final item in json['ingredients'] as List) RecipeIngredient.fromJson(item as Json)], steps: [for (final item in json['steps'] as List) RecipeStep.fromJson(item as Json)], minutes: json['minutes'] == null ? null : (json['minutes'] as num).toInt(), cookedG: json['cookedG'] == null ? null : (json['cookedG'] as num).toDouble(), servings: (json['servings'] as num).toInt(), pictureId: json['pictureId'] == null ? null : json['pictureId'] as String, food: Food.fromJson(json['food'] as Json), score: json['score'] == null ? null : DishScore.fromJson(json['score'] as Json));
+  const Recipe({required this.id, required this.name, required this.ready, required this.ingredients, required this.steps, required this.minutes, required this.cookedG, required this.servings, required this.pictureId, required this.food, this.atLeast, required this.score});
+  factory Recipe.fromJson(Json json) => Recipe(id: json['id'] as String, name: json['name'] as String, ready: json['ready'] as bool, ingredients: [for (final item in json['ingredients'] as List) RecipeIngredient.fromJson(item as Json)], steps: [for (final item in json['steps'] as List) RecipeStep.fromJson(item as Json)], minutes: json['minutes'] == null ? null : (json['minutes'] as num).toInt(), cookedG: json['cookedG'] == null ? null : (json['cookedG'] as num).toDouble(), servings: (json['servings'] as num).toInt(), pictureId: json['pictureId'] == null ? null : json['pictureId'] as String, food: Food.fromJson(json['food'] as Json), atLeast: json['atLeast'] == null ? null : [for (final item in json['atLeast'] as List) OptionalMacro.of(item)], score: json['score'] == null ? null : DishScore.fromJson(json['score'] as Json));
   final String id;
   final String name;
   final bool ready;
@@ -3246,9 +3300,10 @@ final class Recipe {
   final int servings;
   final String? pictureId;
   final Food food;
+  final List<OptionalMacro>? atLeast;
   final DishScore? score;
-  Json toJson() => {'id': id, 'name': name, 'ready': ready, 'ingredients': [for (final item in ingredients) item.toJson()], 'steps': [for (final item in steps) item.toJson()], 'minutes': minutes, 'cookedG': cookedG == null ? null : _number(cookedG!), 'servings': servings, 'pictureId': pictureId, 'food': food.toJson(), 'score': score == null ? null : score!.toJson()};
-  Recipe copyWith({String? id, String? name, bool? ready, List<RecipeIngredient>? ingredients, List<RecipeStep>? steps, Object? minutes = _keep, Object? cookedG = _keep, int? servings, Object? pictureId = _keep, Food? food, Object? score = _keep}) => Recipe(id: id ?? this.id, name: name ?? this.name, ready: ready ?? this.ready, ingredients: ingredients ?? this.ingredients, steps: steps ?? this.steps, minutes: identical(minutes, _keep) ? this.minutes : minutes as int?, cookedG: identical(cookedG, _keep) ? this.cookedG : (cookedG as num?)?.toDouble(), servings: servings ?? this.servings, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?, food: food ?? this.food, score: identical(score, _keep) ? this.score : score as DishScore?);
+  Json toJson() => {'id': id, 'name': name, 'ready': ready, 'ingredients': [for (final item in ingredients) item.toJson()], 'steps': [for (final item in steps) item.toJson()], 'minutes': minutes, 'cookedG': cookedG == null ? null : _number(cookedG!), 'servings': servings, 'pictureId': pictureId, 'food': food.toJson(), if (atLeast != null) 'atLeast': atLeast == null ? null : [for (final item in atLeast!) item.wire], 'score': score == null ? null : score!.toJson()};
+  Recipe copyWith({String? id, String? name, bool? ready, List<RecipeIngredient>? ingredients, List<RecipeStep>? steps, Object? minutes = _keep, Object? cookedG = _keep, int? servings, Object? pictureId = _keep, Food? food, Object? atLeast = _keep, Object? score = _keep}) => Recipe(id: id ?? this.id, name: name ?? this.name, ready: ready ?? this.ready, ingredients: ingredients ?? this.ingredients, steps: steps ?? this.steps, minutes: identical(minutes, _keep) ? this.minutes : minutes as int?, cookedG: identical(cookedG, _keep) ? this.cookedG : (cookedG as num?)?.toDouble(), servings: servings ?? this.servings, pictureId: identical(pictureId, _keep) ? this.pictureId : pictureId as String?, food: food ?? this.food, atLeast: identical(atLeast, _keep) ? this.atLeast : atLeast as List<OptionalMacro>?, score: identical(score, _keep) ? this.score : score as DishScore?);
 }
 
 final class RecipeIngredient {
@@ -5113,6 +5168,7 @@ abstract final class ApiPath {
   static String getFood({required String id}) => '/api/v1/foods/${_segment(id)}';
   static String putFood({required String id}) => '/api/v1/foods/${_segment(id)}';
   static String deleteFood({required String id}) => '/api/v1/foods/${_segment(id)}';
+  static String getFoodNutrients({required String id, required String date}) => _withQuery('/api/v1/foods/${_segment(id)}/nutrients', {'date': date});
   static String getNutritionDay({required String date}) => '/api/v1/nutrition/days/${_segment(date)}';
   static String getNutrientReport({required String date, String? days}) => _withQuery('/api/v1/nutrition/nutrients', {'date': date, if (days != null) 'days': days});
   static String listRecipes() => '/api/v1/recipes';
@@ -5121,6 +5177,7 @@ abstract final class ApiPath {
   static String scoreDish() => '/api/v1/recipes/score';
   static String getRecipe({required String id}) => '/api/v1/recipes/${_segment(id)}';
   static String putRecipe({required String id}) => '/api/v1/recipes/${_segment(id)}';
+  static String getRecipeNutrients({required String id, required String date}) => _withQuery('/api/v1/recipes/${_segment(id)}/nutrients', {'date': date});
   static String getExpenditure({required String date}) => _withQuery('/api/v1/nutrition/expenditure', {'date': date});
   static String putDiaryEntry({required String id}) => '/api/v1/diary/${_segment(id)}';
   static String deleteDiaryEntry({required String id}) => '/api/v1/diary/${_segment(id)}';
@@ -5142,12 +5199,14 @@ abstract final class ApiPath {
   static String deletePrice({required String id}) => '/api/v1/prices/${_segment(id)}';
   static String listShopProducts() => '/api/v1/shop-products';
   static String listOtherProducts({String? q}) => _withQuery('/api/v1/shop-products/others', {if (q != null) 'q': q});
+  static String getShopProductNutrients({required String id, required String date}) => _withQuery('/api/v1/shop-products/${_segment(id)}/nutrients', {'date': date});
   static String getShopProductPicture({required String id}) => '/api/v1/shop-products/${_segment(id)}/picture';
   static String readLeaflet() => '/api/v1/offers/read';
   static String listOffers({required String date}) => _withQuery('/api/v1/offers', {'date': date});
   static String putOffers() => '/api/v1/offers';
   static String listEndedOffers({required String date}) => _withQuery('/api/v1/offers/ended', {'date': date});
   static String getOfferPicture({required String id}) => '/api/v1/offers/${_segment(id)}/picture';
+  static String getOfferNutrients({required String id, required String date}) => _withQuery('/api/v1/offers/${_segment(id)}/nutrients', {'date': date});
   static String listSimilarProducts({required String id}) => '/api/v1/offers/${_segment(id)}/products';
   static String chooseOfferProduct({required String id}) => '/api/v1/offers/${_segment(id)}/product';
   static String deleteOffer({required String id}) => '/api/v1/offers/${_segment(id)}';
@@ -5357,6 +5416,8 @@ abstract class ApiCalls {
   Future<Food> putFood({required String id, required FoodInput body}) async => Food.fromJson(await send('PUT', ApiPath.putFood(id: id), body.toJson()) as Json);
   /// Remove one of the person's own products; answers the same whether or not there was one.
   Future<Removed> deleteFood({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deleteFood(id: id)) as Json);
+  /// The vitamins and minerals in 100 g of a food, next to what is enough for this person for a day.
+  Future<ProductNutrients> getFoodNutrients({required String id, required String date}) async => ProductNutrients.fromJson(await send('GET', ApiPath.getFoodNutrients(id: id, date: date)) as Json);
   /// What was eaten on a day, what it adds up to, and the targets in force on that day.
   Future<NutritionDay> getNutritionDay({required String date}) async => NutritionDay.fromJson(await send('GET', ApiPath.getNutritionDay(date: date)) as Json);
   /// Average vitamins and minerals over the last days, next to reference values for adults.
@@ -5373,6 +5434,8 @@ abstract class ApiCalls {
   Future<Recipe> getRecipe({required String id}) async => Recipe.fromJson(await send('GET', ApiPath.getRecipe(id: id)) as Json);
   /// Save a recipe; the dish becomes a food with the same id. Remove it as a food.
   Future<Recipe> putRecipe({required String id, required RecipeInput body}) async => Recipe.fromJson(await send('PUT', ApiPath.putRecipe(id: id), body.toJson()) as Json);
+  /// The vitamins and minerals in a portion of a dish, worked out from its ingredients, next to what is enough for this person for a day.
+  Future<NutrientsInside> getRecipeNutrients({required String id, required String date}) async => NutrientsInside.fromJson(await send('GET', ApiPath.getRecipeNutrients(id: id, date: date)) as Json);
   /// The energy the person uses a day, worked out from four weeks of their diary and weighings.
   Future<Expenditure> getExpenditure({required String date}) async => Expenditure.fromJson(await send('GET', ApiPath.getExpenditure(date: date)) as Json);
   /// Log something eaten, or change the entry; the id is chosen by the client.
@@ -5413,6 +5476,8 @@ abstract class ApiCalls {
   Future<ShopProductList> listShopProducts() async => ShopProductList.fromJson(await send('GET', ApiPath.listShopProducts()) as Json);
   /// Products of Open Food Facts by the words of their names, without those among the products of the shops: nobody knows who sells them, nor for how much.
   Future<SimilarProductList> listOtherProducts({String? q}) async => SimilarProductList.fromJson(await send('GET', ApiPath.listOtherProducts(q: q)) as Json);
+  /// The vitamins and minerals in 100 g of a product, worked out from its ingredients, next to what is enough for this person for a day.
+  Future<ProductNutrients> getShopProductNutrients({required String id, required String date}) async => ProductNutrients.fromJson(await send('GET', ApiPath.getShopProductNutrients(id: id, date: date)) as Json);
   /// Read the offers on one page of a leaflet with the model; nothing is saved, and the picture is not kept.
   Future<LeafletPage> readLeaflet({required LeafletPageInput body}) async => LeafletPage.fromJson(await send('POST', ApiPath.readLeaflet(), body.toJson()) as Json);
   /// The offers that hold on a day or begin later.
@@ -5421,6 +5486,8 @@ abstract class ApiCalls {
   Future<OfferList> putOffers({required OffersInput body}) async => OfferList.fromJson(await send('PUT', ApiPath.putOffers(), body.toJson()) as Json);
   /// Things that were on offer in the last 90 days: the last offer of each that is not on offer now, and the newest with a picture when the last one has none.
   Future<EndedOffers> listEndedOffers({required String date}) async => EndedOffers.fromJson(await send('GET', ApiPath.listEndedOffers(date: date)) as Json);
+  /// The vitamins and minerals in 100 g of what an offer is about, by its product or else by its name, next to what is enough for this person for a day.
+  Future<ProductNutrients> getOfferNutrients({required String id, required String date}) async => ProductNutrients.fromJson(await send('GET', ApiPath.getOfferNutrients(id: id, date: date)) as Json);
   /// Products an offer may be about, from Open Food Facts and the catalogue of foods, found by the name.
   Future<SimilarProductList> listSimilarProducts({required String id}) async => SimilarProductList.fromJson(await send('GET', ApiPath.listSimilarProducts(id: id)) as Json);
   /// Say which product an offer is about, or that it is none of those found; the server does not change it afterwards.

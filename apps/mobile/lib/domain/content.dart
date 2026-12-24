@@ -160,6 +160,7 @@ class Content {
       ownNightSources = _list(json['ownNightSources'], Source.fromJson),
       foodScoreEvidence = (json['foodScore'] as Json)['evidence'] as String,
       foodScoreSources = _list((json['foodScore'] as Json)['sources'], Source.fromJson),
+      nutrientsInsideSources = _list(json['nutrientsInsideSources'], Source.fromJson),
       scoreSources = (json['scoreSources'] as Json).map((key, value) => MapEntry(key, _list(value, Source.fromJson))),
       nutrientUnits = (json['nutrientUnits'] as Json).cast<String, String>();
 
@@ -202,6 +203,9 @@ class Content {
   /// How strong the research behind the score of a food is, and where the score is from.
   final String foodScoreEvidence;
   final List<Source> foodScoreSources;
+
+  /// Where the vitamins of a dish are from and what cooking takes, in the order the screen speaks of them.
+  final List<Source> nutrientsInsideSources;
 
   /// What stands behind each of the scores: `sleep`, `recovery`, `strain` and `stress`.
   final Map<String, List<Source>> scoreSources;

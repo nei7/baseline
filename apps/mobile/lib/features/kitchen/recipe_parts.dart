@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
 import '../../app/providers.dart';
+import '../../app/reloading.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../domain/food_score.dart';
@@ -20,6 +21,7 @@ import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../nutrition/nutrients_inside.dart';
 import '../nutrition/nutrition_store.dart';
 import 'kitchen_text.dart';
 import 'shopping_store.dart';
@@ -144,6 +146,55 @@ class DishScoreCard extends ConsumerWidget {
             Text(t('dishScore.howWhole'), style: context.smallMuted),
             Sources(content.foodScoreSources),
           ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// What a portion of a dish and 100 g of it have: the values of a label.
+class DishValuesCard extends StatelessWidget {
+  const DishValuesCard(this.recipe, {super.key});
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context) {
+    final portionG = recipe.food.servingG ?? 100;
+    // An older server, and a copy it left here, do not say what some ingredients leave out.
+    final atLeast = {...?recipe.atLeast};
+    return AppCard(
+      child: Gaps(12, [
+        Heading(t('productInside.values')),
+        ValuesTable([
+          (t('recipes.perPortion', {'size': gramsText(portionG)}), portionOf(recipe.food, portionG)),
+          (t('claims.per100g'), portionOf(recipe.food, 100)),
+        ], atLeast: atLeast),
+        Text(
+          [t(recipe.ready ? 'recipes.readyNote' : 'recipes.valuesFrom'), if (atLeast.isNotEmpty) t('recipes.valuesAtLeast')].join(' '),
+          style: context.smallMuted,
+        ),
+      ]),
+    );
+  }
+}
+
+/// The vitamins and minerals in a portion of a dish. Not there with a server that does not count them yet.
+class DishNutrientsCard extends ConsumerWidget {
+  const DishNutrientsCard(this.recipe, {super.key});
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = dishNutrientsProvider(recipe.id);
+    final answer = ref.watch(provider);
+    if (answer case AsyncData(value: null)) return const SizedBox.shrink();
+    return AppCard(
+      child: Gaps(12, [
+        Heading(t('nutrientsInside.title')),
+        Answer(
+          answer,
+          onRetry: () => ref.invalidate(provider),
+          builder: (inside) => NutrientsTold(inside, size: gramsText(recipe.food.servingG ?? 100), dish: true, made: true),
         ),
       ]),
     );
