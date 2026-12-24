@@ -1,7 +1,7 @@
 import { HABIT_RULE_PRESETS, HABIT_SOURCES, type HabitCondition, type HabitKind, type HabitLog, type HabitLogStatus, type HabitRule, type HabitSourceName, type HabitTry, NEAR } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import pl from '../../i18n/locales/pl.json'
-import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleWords, stillCounting, wordsText } from '~/utils/habit-rule-text'
+import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleWords, stillCounting, todayWords, wordsText } from '~/utils/habit-rule-text'
 import { polishPlural } from '~/utils/plural'
 
 type Messages = { [key: string]: string | Messages }
@@ -163,6 +163,23 @@ describe('what a rule counted, in words', () => {
     expect(say(countedWords(yesNo(daily({ of: 'workouts', least: 1 }, { of: 'heart_points', least: 30 })), parts([1, true], [null, false])))).toEqual(['Treningi: 1 z 1'])
     expect(countedWords(yesNo(daily({ of: 'workouts', least: 1 })), null)).toEqual([])
     expect(countedWords(yesNo(null), parts([1, true]))).toEqual([])
+  })
+})
+
+describe('what the row of today says of a rule', () => {
+  it('is what the rule counted', () => {
+    expect(say(todayWords(yesNo(daily({ of: 'screen_minutes', most: 120 })), parts([80, false])))).toEqual(['1 h 20 min z najwyżej 2 h'])
+  })
+
+  it('is what every condition is missing, when the server kept no count of the day', () => {
+    expect(say(todayWords(yesNo(daily({ of: 'screen_minutes', most: 120 })), null))).toEqual(['brak odczytu z telefonu'])
+    expect(say(todayWords(yesNo(daily({ of: 'coding_minutes', least: 60 }, { of: 'steps', least: 8000 })), null))).toEqual(['Kodowanie: brak danych z WakaTime', 'Kroki: brak odczytu kroków'])
+    expect(say(todayWords(amount('quantity', 100, daily({ of: 'protein' })), null))).toEqual(['nic w dzienniku posiłków'])
+    expect(say(todayWords(yesNo(daily({ of: 'energy_on_target', least: 1 })), null))).toEqual(['okaże się po zakończeniu dnia'])
+  })
+
+  it('is nothing for a habit without a rule', () => {
+    expect(todayWords(yesNo(null), null)).toEqual([])
   })
 })
 

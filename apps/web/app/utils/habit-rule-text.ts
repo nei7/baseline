@@ -181,6 +181,16 @@ export function countedWords(habit: Ruled, counted: Pick<HabitCounted, 'parts'> 
 }
 
 /**
+ * What the row of today says of a rule. The server keeps no count of a day on which no condition
+ * had anything to go by, and then each condition says what it is missing: a row that said nothing
+ * would look like a habit nobody counts.
+ */
+export function todayWords(habit: Ruled, counted: Pick<HabitCounted, 'parts'> | null): Words[] {
+  if (habit.rule === null) return []
+  return countedWords(habit, counted ?? { parts: habit.rule.all.map(() => ({ value: null, final: false })) })
+}
+
+/**
  * Whether the rule is still on its way to a verdict today: it has a number, the number can change,
  * and the day is neither kept nor past a limit. Only then do the row and the page say that the
  * count goes on.
