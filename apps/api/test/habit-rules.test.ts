@@ -333,6 +333,24 @@ describe('what a rule can count', () => {
     expect(await itemOf(person, protein)).toMatchObject({ log: { status: 'minimal', value: 70, auto: true } })
     expect(await kept(person)).toEqual([`${DAY} 10`, `${DAY} 10`])
   })
+
+  it('counts a day again without a tracker that is removed', async () => {
+    const person = await createPerson()
+    const steps = await ruled(person, one({ of: 'steps', least: 8000 }))
+    const phone = await ruled(person, one({ of: 'screen_minutes', most: 120 }))
+    await walked(person, DAY, 9000)
+    await phoneOn(person, DAY, { sessions: [[at(8), 1800]] })
+    expect([await historyOf(person, steps, DAY), await historyOf(person, phone, DAY)]).toEqual([[`${DAY} done rule`], [`${DAY} done rule`]])
+    expect(await kept(person)).toEqual([`${DAY} 10`, `${DAY} 10`])
+
+    // What a tracker counted goes with it, and so does what was said of the day because of it.
+    await read(as(person).delete('/api/v1/trackers/com.example.steps'))
+    expect([await historyOf(person, steps, DAY), await historyOf(person, phone, DAY)]).toEqual([[], [`${DAY} done rule`]])
+    await read(as(person).delete(`/api/v1/trackers/${PHONE}`))
+    expect(await historyOf(person, phone, DAY)).toEqual([])
+    expect((await countsOf(person)).filter(({ localDate }) => localDate === DAY)).toEqual([])
+    expect(await kept(person)).toEqual([])
+  })
 })
 
 // ---- hours over midnight, and next to sleep -----------------------------------------------------

@@ -9,6 +9,7 @@ import { and, count, eq, max, or, sql } from 'drizzle-orm'
 import type { Sender } from '../context'
 import { type Tx, db } from '../db/client'
 import { heartDays, nights, screenDays, stepDays, trackers, users, workoutHearts } from '../db/schema'
+import { settleHabits } from '../habits/service'
 import { settleDays } from '../progress/settle'
 import { ApiError } from '../http/errors'
 import { CHOSEN, itsLeader, leaders, mainFirst } from './counted'
@@ -207,6 +208,14 @@ export async function removeTracker(userId: string, id: string): Promise<void> {
       .select({ date: nights.localDate })
       .from(nights)
       .where(and(eq(nights.userId, userId), eq(nights.trackerId, id)))
+    const walked = await tx
+      .select({ date: stepDays.localDate })
+      .from(stepDays)
+      .where(and(eq(stepDays.userId, userId), eq(stepDays.trackerId, id)))
+    const used = await tx
+      .select({ date: screenDays.localDate })
+      .from(screenDays)
+      .where(and(eq(screenDays.userId, userId), eq(screenDays.trackerId, id)))
     await tx
       .update(trackers)
       .set({ joinedTo: null })
@@ -215,6 +224,12 @@ export async function removeTracker(userId: string, id: string): Promise<void> {
     await settleDays(
       userId,
       measured.map(({ date }) => date),
+      tx
+    )
+    // Its steps and the time on its phone went with it: the habits that count them are counted again without them.
+    await settleHabits(
+      userId,
+      [...walked, ...used].map(({ date }) => date),
       tx
     )
     await settleMeasuredTwice(tx, userId)
