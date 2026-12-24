@@ -11,6 +11,7 @@ import '../../app/providers.dart';
 import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/dates.dart';
+import '../../domain/time_view.dart' show focusMin, glanceSec;
 import '../../domain/weeks.dart';
 import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
@@ -211,6 +212,9 @@ class _WeekPageState extends ConsumerState<WeekPage> with Reloading {
                 facts: review.facts,
                 text: review.sections.where((section) => section.area == area).firstOrNull?.text,
               ),
+            // The phone and coding are a part of the page and no area of a review: those are a closed list an older app
+            // reads. A review without their numbers has no such part, whatever words came with it.
+            if (halvesOf(review.facts).isNotEmpty) WeekTimeCard(key: ValueKey('${review.monday}:time'), facts: review.facts, text: review.time),
             if (review.good.isNotEmpty || review.noticed.isNotEmpty || review.suggestions.isNotEmpty)
               AppCard(
                 child: Gaps(16, [
@@ -270,6 +274,74 @@ class _WeekPageState extends ConsumerState<WeekPage> with Reloading {
 
 const _dayMinutes = 1440;
 
+/// A bar for each day of the week that begins on [monday], with what is usual for the person as a band behind them.
+DayChart _dayBars(
+  LocalDate monday,
+  List<num?> values, {
+  required Color color,
+  required String label,
+  required String unit,
+  int digits = 0,
+  ({double low, double high})? usual,
+}) {
+  LocalDate dayAt(double minute) => addDays(monday, (minute / _dayMinutes).round());
+  return DayChart(
+    values,
+    every: _dayMinutes.toDouble(),
+    mark: DayMark.bars,
+    days: true,
+    color: color,
+    label: label,
+    unit: unit,
+    digits: digits,
+    band: usual,
+    bandLabel: t('assistant.week.usualBand'),
+    timeText: (minute) => capitalised(weekdayDayMonth(dayAt(minute))),
+    tickText: (minute) => weekdayShort(isoWeekday(dayAt(minute))),
+    tickEvery: _dayMinutes,
+    height: 170,
+  );
+}
+
+/// The numbers of a part of a week, two in a row: each with its name above, and under it what it is
+/// set against and the same number of the week before.
+class _Numbers extends StatelessWidget {
+  const _Numbers(this.numbers);
+  final List<WeekNumber> numbers;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Wrap(
+      runSpacing: 14,
+      children: [
+        for (final number in numbers)
+          SizedBox(
+            width: box.maxWidth / 2,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t('assistant.week.numbers.${number.key}'), style: context.smallMuted),
+                    Text(
+                      number.value,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: context.colors.highlighted, fontFeatures: tabular),
+                    ),
+                    if (number.aside case (:final kind, :final value))
+                      Text(t('assistant.week.aside.${kind.name}', {'value': value}), style: context.smallMuted.copyWith(fontFeatures: tabular)),
+                    if (number.before case final before?)
+                      Text(t('assistant.week.before', {'value': before}), style: context.smallMuted.copyWith(fontFeatures: tabular)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// One part of a week: the numbers the app counted, each next to the same number of the week before,
 /// the days as a small chart where the days are known, and under them what the model wrote about it.
 /// A part without a paragraph still has its numbers. Nothing is graded: sleep is hours next to what
@@ -290,30 +362,12 @@ class _WeekAreaCardState extends State<WeekAreaCard> {
   /// Which of the two numbers of food the bars show.
   bool _protein = false;
 
-  LocalDate _dayAt(double minute) => addDays(widget.facts.from, (minute / _dayMinutes).round());
-  String _dayText(double minute) => capitalised(weekdayDayMonth(_dayAt(minute)));
-  String _dayTick(double minute) => weekdayShort(isoWeekday(_dayAt(minute)));
-
   /// A bar for each day, for the parts whose days are known.
   Widget? _bars(BuildContext context) {
     final WeekAreaCard(:facts, :area) = widget;
     final monday = facts.from;
-    DayChart chart(List<num?> values, {required Color color, required String label, required String unit, int digits = 0, UsualHours? usual}) => DayChart(
-      values,
-      every: _dayMinutes.toDouble(),
-      mark: DayMark.bars,
-      days: true,
-      color: color,
-      label: label,
-      unit: unit,
-      digits: digits,
-      band: usual == null ? null : (low: usual.low, high: usual.high),
-      bandLabel: t('assistant.week.usualBand'),
-      timeText: _dayText,
-      tickText: _dayTick,
-      tickEvery: _dayMinutes,
-      height: 170,
-    );
+    DayChart chart(List<num?> values, {required Color color, required String label, required String unit, int digits = 0, UsualHours? usual}) =>
+        _dayBars(monday, values, color: color, label: label, unit: unit, digits: digits, usual: usual == null ? null : (low: usual.low, high: usual.high));
     if (area == WeekArea.nutrition) {
       if (facts.nutrition case final food?) {
         return chart(
@@ -373,37 +427,7 @@ class _WeekAreaCardState extends State<WeekAreaCard> {
       label: name,
       child: Gaps(16, [
         Semantics(header: true, child: Text(name, style: context.strong)),
-        if (numbers.isNotEmpty)
-          LayoutBuilder(
-            builder: (context, box) => Wrap(
-              runSpacing: 14,
-              children: [
-                for (final number in numbers)
-                  SizedBox(
-                    width: box.maxWidth / 2,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: MergeSemantics(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(t('assistant.week.numbers.${number.key}'), style: context.smallMuted),
-                            Text(
-                              number.value,
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: context.colors.highlighted, fontFeatures: tabular),
-                            ),
-                            if (number.aside case (:final kind, :final value))
-                              Text(t('assistant.week.aside.${kind.name}', {'value': value}), style: context.smallMuted.copyWith(fontFeatures: tabular)),
-                            if (number.before case final before?)
-                              Text(t('assistant.week.before', {'value': before}), style: context.smallMuted.copyWith(fontFeatures: tabular)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        if (numbers.isNotEmpty) _Numbers(numbers),
         if (area == WeekArea.habits)
           if (facts.habits case final habits? when habits.each.isNotEmpty) HabitDays(habits.each),
         if (training != null && training.sessions.isNotEmpty)
@@ -455,6 +479,98 @@ class _WeekAreaCardState extends State<WeekAreaCard> {
             height: 170,
           ),
         if (_note case final note?) Text(note, style: context.smallMuted),
+        if (text != null) ...[const Divider(), Text(text, style: context.body)],
+      ]),
+    );
+  }
+}
+
+/// The phone and coding in a week, as one more part of its page: minutes a day next to what is usual
+/// for the person and to the week before, what took the most time by the names the person knows it
+/// under, the days as bars, and under them what the model wrote. Like the areas, every number is the
+/// app's own count. These are measurements and nothing more: no grade, no aim, no limit, and no
+/// colour that says good or bad. A week with one of the two goes by its name alone.
+class WeekTimeCard extends StatefulWidget {
+  const WeekTimeCard({super.key, required this.facts, this.text});
+  final WeekFacts facts;
+
+  /// The paragraph of the model; null when it wrote none.
+  final String? text;
+
+  @override
+  State<WeekTimeCard> createState() => _WeekTimeCardState();
+}
+
+class _WeekTimeCardState extends State<WeekTimeCard> {
+  /// Which of the two the bars show: one at a time, each with its own usual range.
+  WeekHalf _picked = WeekHalf.screen;
+
+  @override
+  Widget build(BuildContext context) {
+    final WeekTimeCard(:facts, :text) = widget;
+    final time = facts.time;
+    final halves = halvesOf(facts);
+    if (time == null || halves.isEmpty) return const SizedBox.shrink();
+    final half = halves.contains(_picked) ? _picked : halves.first;
+    final coding = half == WeekHalf.coding;
+    final usual = coding ? time.coding?.usual : time.screen?.usual;
+    // The two go by one name, and one of them alone by its own.
+    final name = halves.length == 1 ? t('assistant.week.halves.${halves.single.name}') : t('assistant.week.areas.time');
+    final numbers = weekTimeNumbers(facts);
+    // What took the most time, by the names the person knows it under.
+    final named = [('apps', time.screen?.apps ?? const <WeekTimeName>[]), ('projects', time.coding?.projects ?? const <WeekTimeName>[])];
+    final note = [
+      t('assistant.week.notes.time'),
+      if (time.screen != null) t('assistant.week.notes.screen'),
+      if (time.coding?.focusMin != null) t('assistant.week.notes.focus', {'minutes': focusMin, 'seconds': glanceSec}),
+      if (time.screen?.usual != null || time.coding?.usual != null) t('assistant.week.notes.usualDays'),
+    ].join(' ');
+    return AppCard(
+      label: name,
+      child: Gaps(16, [
+        Semantics(header: true, child: Text(name, style: context.strong)),
+        if (numbers.isNotEmpty) _Numbers(numbers),
+        for (final (key, rows) in named)
+          if (rows.isNotEmpty)
+            Gaps(10, [
+              Semantics(
+                header: true,
+                child: Text(
+                  t('assistant.week.named.$key'),
+                  style: context.small.copyWith(fontWeight: FontWeight.w500, color: context.colors.highlighted),
+                ),
+              ),
+              Rows(gap: 8, [
+                for (final row in rows)
+                  MergeSemantics(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      spacing: 12,
+                      children: [
+                        Expanded(child: Text(row.name, style: context.body)),
+                        Text(formatMinutes(row.minutes), style: context.smallMuted.copyWith(fontFeatures: tabular)),
+                      ],
+                    ),
+                  ),
+              ]),
+            ]),
+        if (halves.length > 1)
+          Segments<WeekHalf>(
+            value: half,
+            options: {for (final each in halves) each: t('assistant.week.halves.${each.name}')},
+            onChanged: (picked) => setState(() => _picked = picked),
+          ),
+        _dayBars(
+          facts.from,
+          byDay(facts.from, time.days, date: (day) => day.date, value: (day) => coding ? day.codingMin : day.screenMin),
+          // The phone belongs to no area, so its bars have the colour of no area.
+          color: coding ? context.colors.organisation : context.colors.muted,
+          label: t('assistant.week.charts.${half.name}'),
+          unit: 'min',
+          usual: usual == null ? null : (low: usual.low, high: usual.high),
+        ),
+        Text(note, style: context.smallMuted),
         if (text != null) ...[const Divider(), Text(text, style: context.body)],
       ]),
     );
