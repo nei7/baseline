@@ -160,9 +160,11 @@ case "${1:-}" in
     E2E_API_ONLY=1 E2E_PORT=$api_port pnpm --filter @baseline/api exec tsx scripts/e2e-server.ts &
     server=$!
     # The scenarios install the app anew. The notification "now" needs a permission that a person gives
-    # in a window of Android, which a scenario cannot reach.
+    # in a window of Android, which a scenario cannot reach. Reading the use of the phone is allowed on
+    # a page of the settings, which it cannot reach either.
     while :; do
       adb -s "$serial" shell pm grant io.github.nei7.baseline android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+      adb -s "$serial" shell appops set io.github.nei7.baseline GET_USAGE_STATS allow >/dev/null 2>&1 || true
       sleep 2
     done &
     granting=$!

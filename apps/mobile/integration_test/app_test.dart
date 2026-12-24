@@ -9,7 +9,9 @@ import 'package:baseline/api/schema.g.dart';
 import 'package:baseline/app/alarms.dart';
 import 'package:baseline/app/app.dart';
 import 'package:baseline/app/health.dart';
+import 'package:baseline/app/router.dart';
 import 'package:baseline/app/session.dart';
+import 'package:baseline/app/usage.dart';
 import 'package:baseline/domain/content.dart';
 import 'package:baseline/domain/dates.dart';
 import 'package:baseline/domain/ids.dart';
@@ -23,10 +25,14 @@ import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/features/reminders/reminder_keeper.dart';
 import 'package:baseline/features/reminders/week_ready.dart';
 import 'package:baseline/features/scores/today_cards.dart';
+import 'package:baseline/features/screen/screen_store.dart';
+import 'package:baseline/features/time/time_page.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
 import 'package:baseline/offline/local_db.dart';
 import 'package:baseline/widgets/basics.dart';
+import 'package:baseline/widgets/day_timeline.dart';
+import 'package:baseline/widgets/inputs.dart';
 import 'package:baseline/widgets/night_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -151,8 +157,16 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens the app as a person does: what is kept on the phone is [secrets] and the databases.
-Future<void> _open(WidgetTester tester, _MemorySecrets secrets, {Alarms alarms = const NoAlarms(), HealthStore health = const NoHealth()}) async {
-  await tester.pumpWidget(await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server, alarms: alarms, health: health));
+Future<void> _open(
+  WidgetTester tester,
+  _MemorySecrets secrets, {
+  Alarms alarms = const NoAlarms(),
+  HealthStore health = const NoHealth(),
+  UsageStore usage = const NoUsage(),
+}) async {
+  await tester.pumpWidget(
+    await baseline(http.Client(), secrets, LocalDb('baseline-e2e-device.db'), server: _server, alarms: alarms, health: health, usage: usage),
+  );
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -682,6 +696,82 @@ void main() {
     await _tap(tester, find.widgetWithText(Btn, t('nav.signOut')));
     await _until(tester, find.widgetWithText(Btn, t('auth.login.submit')));
     await _untilShown(tester, 'reminders', gone: true);
+    await _kill(tester);
+  });
+
+  // The last scenario: it leaves a habit and a link with WakaTime on the server. Android lets an app
+  // read the use of the phone on a page of its settings; `pnpm mobile:e2e` allows it from outside.
+  testWidgets('a day stands on one clock from what Android and WakaTime know, and a rule over it keeps a habit', (tester) async {
+    _network.online = true;
+    final ala = await _ala();
+    final today = ala.today(DateTime.now());
+    const usage = PhoneUsage();
+    await _untilTrue(tester, () async => await usage.allowed() ?? false, 'the app may read the use of the phone');
+    // UsageReader.kt on a real Android: what it hands over names this app, which is in front right now.
+    final now = DateTime.now();
+    final records = await usage.read(from: now.subtract(const Duration(hours: 2)), to: now);
+    expect(records.screenNames.where((screen) => screen.startsWith('io.github.nei7.baseline')), isNotEmpty);
+    // The server asks a stand-in for WakaTime, which takes one token and has two hours of coding today.
+    final link = await ala.api.putCodingLink(body: const CodingLinkInput(token: 'waka_tok_e2e'));
+    expect((link.linked, link.problem), (true, null));
+    expect((await ala.api.getTimeDay(date: today)).coding?.seconds, 7200);
+
+    await _open(tester, _MemorySecrets(), usage: usage);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+
+    // The first screen says the coding of today and leads to the day on one clock.
+    final card = find.byType(TimeTodayCard);
+    await _until(tester, find.descendant(of: card, matching: find.textContaining('2 h')));
+    await _tap(tester, find.descendant(of: card, matching: find.text(t('time.open'))));
+    await _until(tester, find.byType(DayTimeline));
+    await _still(tester);
+
+    // This phone's own use, once switched on, goes to the server at once. A phone whose memory
+    // begins today sends nothing yet, because that day may be cut short.
+    final container = ProviderScope.containerOf(tester.element(find.byType(BaselineApp)));
+    expect(await container.read(screenProvider).switchOn(), isTrue);
+    final month = await ala.api.listTime(from: addDays(today, -30), to: today);
+    final withPhone = [
+      for (final day in month.days)
+        if (day.screenSec != null) day.date,
+    ];
+    if (withPhone.isNotEmpty) expect(withPhone, contains(today));
+
+    // A habit kept by a rule over that day: at least an hour of coding. The form tries the rule on
+    // the last four weeks before anything is saved.
+    Finder field(String label) => find.ancestor(of: find.text(label), matching: find.byType(Field)).first;
+    container.read(routerProvider).go('/habits/new');
+    await _until(tester, find.text(t('habits.rule.byRule')));
+    await tester.enterText(find.descendant(of: field(t('habits.form.name')), matching: find.byType(TextField)), 'Godzina kodu');
+    await _tap(tester, find.text(t('habits.rule.byRule')));
+    await _until(tester, find.text(t('habits.rule.source')));
+    tester.widget<DropdownButton<String>>(find.descendant(of: field(t('habits.rule.source')), matching: find.byType(DropdownButton<String>))).onChanged!(
+      'coding_minutes',
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.descendant(of: field(t('habits.rule.amount')), matching: find.byType(TextField)), '60');
+    await _until(tester, find.textContaining('Nawyk zaliczyłby się'));
+    await _tap(tester, find.widgetWithText(Btn, t('habits.create')));
+
+    // The rule keeps it from what WakaTime has for today, and the first screen has the habit.
+    await _untilTrue(tester, () async {
+      final kept = (await ala.api.getToday(date: today)).habits.where((item) => item.habit.name == 'Godzina kodu').firstOrNull;
+      return kept?.log?.status == HabitLogStatus.done && kept?.counted?.value == 120;
+    }, 'the rule kept the habit from the coding of today');
+    container.read(routerProvider).go('/');
+    await _until(tester, find.text('Godzina kodu'));
+
+    // The phone is left as it was found: nothing goes on reading it once the scenarios are over.
+    await container.read(screenProvider).switchOff();
+    await _tap(tester, find.byTooltip(t('nav.settings')));
+    await _until(tester, find.textContaining(t('coding.state.on')));
+    await _tap(tester, find.widgetWithText(Btn, t('nav.signOut')));
+    await _until(tester, find.widgetWithText(Btn, t('auth.login.submit')));
     await _kill(tester);
   });
 
