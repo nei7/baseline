@@ -1,23 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/schema.g.dart';
+import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../domain/content.dart';
 import '../../domain/dates.dart';
+import '../../domain/habit_rule_form.dart';
+import '../../domain/habit_rule_text.dart';
+import '../../domain/habit_rules.dart';
 import '../../domain/habits.dart';
 import '../../domain/words.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
+import 'rule_fields.dart';
+import 'rule_preview.dart';
 
 enum _Schedule { daily, weekdays, timesPerWeek }
 
-enum _Auto { none, workout, sleep, journal }
+/// The form of a unit that goes with a target: that of many ("kroków").
+const _many = 5;
 
-/// A habit, for creating and for editing. Besides what and how often, it asks for the two things
-/// that make a habit stick: after what and where it happens, and its smallest version.
-class HabitForm extends StatefulWidget {
+/// A habit, for creating and for editing. Besides what and how often, it asks how the habit gets
+/// kept (by hand, or by a rule over what the app already records) and for the two things that make
+/// a habit stick: after what and where it happens, and its smallest version.
+class HabitForm extends ConsumerStatefulWidget {
   const HabitForm({super.key, this.habit, this.template, required this.submitLabel, required this.onSubmit, this.loading = false});
 
   /// Editing: the habit as it is. Its kind cannot change.
@@ -30,14 +39,20 @@ class HabitForm extends StatefulWidget {
   final bool loading;
 
   @override
-  State<HabitForm> createState() => _HabitFormState();
+  ConsumerState<HabitForm> createState() => _HabitFormState();
 }
 
-class _HabitFormState extends State<HabitForm> {
+class _HabitFormState extends ConsumerState<HabitForm> {
   late final Habit? _source = widget.habit;
   late final HabitTemplate? _template = widget.template;
   late final HabitSchedule _given = _source?.schedule ?? _template?.schedule ?? const HabitScheduleDaily();
-  late final HabitAuto? _givenAuto = _source != null ? _source.auto : _template?.auto;
+  late final RuleTable _table = ref.read(contentProvider).ruleTable;
+
+  /// What keeps the habit by itself. One from the library, or saved before rules, has the rule its automatic keeping means.
+  late final HabitRule? _saved = _source != null ? (_source.rule ?? ruleOfAuto(_source.auto)) : ruleOfAuto(_template?.auto);
+
+  /// A rule this version of the app cannot read: it is shown as it is and stays on the server as it is.
+  late final HabitRule? _foreign = _saved != null && !readsRule(_table, _saved) ? _saved : null;
 
   late String _name = _source?.name ?? _template?.name ?? '';
   late HabitKind _kind = _source?.kind ?? _template?.kind ?? HabitKind.boolean;
@@ -62,69 +77,96 @@ class _HabitFormState extends State<HabitForm> {
   late String _cue = _source?.cue ?? '';
   late String _minimalLabel = _source?.minimalLabel ?? _template?.minimalLabel ?? '';
   // Kept by what is recorded elsewhere in the app, so it is not ticked twice.
-  late _Auto _auto = switch (_givenAuto) {
-    null => _Auto.none,
-    HabitAutoWorkout() => _Auto.workout,
-    HabitAutoSleep() => _Auto.sleep,
-    HabitAutoJournal() => _Auto.journal,
-  };
-  late double? _sleepHours = switch (_givenAuto) {
-    HabitAutoSleep(:final hours) => hours,
-    _ => 7,
-  };
-
-  /// A habit made from the library may be kept by one kind of entry; one set up here by any kind.
-  late final JournalKind? _journalKind = switch (_givenAuto) {
-    HabitAutoJournal(:final kind) => kind,
-    _ => null,
-  };
+  late RuleDraft _rule = draftOf(_table, _foreign != null ? null : _saved, _kind);
 
   Map<String, String> _errors = const {};
 
   bool get _counted => _kind != HabitKind.boolean;
-  bool get _hasMinimal => _kind == HabitKind.quantity || _kind == HabitKind.duration;
+
+  /// The rule the fields stand for, and the numbers in it that are no numbers.
+  ({HabitRule? rule, List<FieldProblem> problems}) get _drafted => readDraft(_table, _rule, _kind);
+  HabitRule? get _effective => _foreign ?? _drafted.rule;
+
+  /// A rule over a week is kept once a week and has no smaller version, so neither is asked for.
+  bool get _weekly => _effective?.weekly ?? false;
+
+  /// A habit kept by staying under something has nothing to be reminded of.
+  bool get _atMost => isAtMost(kind: _kind, rule: _effective);
+  bool get _hasMinimal => (_kind == HabitKind.quantity || _kind == HabitKind.duration) && !_weekly;
+
+  /// An amount counted by a rule is in the unit of what the rule counts, so the unit is not asked for.
+  String? get _ruleUnit {
+    if (!_counted || _drafted.rule == null) return null;
+    final name = _rule.all.first.of;
+    return t('habits.rule.units.${ruleUnitOf(name, _table.sources[name]!)}', const {}, _many);
+  }
+
+  /// The habit as far as its rule needs it, for the rule said in words. A rule with a number that is no number has no words.
+  Ruled get _ruled => (kind: _kind, target: _counted ? _target : null, rule: _drafted.problems.isNotEmpty ? null : _effective);
 
   static String? _orNull(String text) => text.trim().isEmpty ? null : text.trim();
 
-  HabitInput _build(LocalDate effectiveFrom) => HabitInput(
-    name: _name.trim(),
-    kind: _kind,
-    area: _area,
-    unit: _counted ? _orNull(_unit) : null,
-    target: _counted ? _target : null,
-    minimalTarget: _hasMinimal ? _minimalTarget : null,
-    schedule: switch (_schedule) {
-      _Schedule.daily => const HabitScheduleDaily(),
-      _Schedule.weekdays => HabitScheduleWeekdays(days: _days.toList()..sort()),
-      _Schedule.timesPerWeek => HabitScheduleTimesPerWeek(times: _times),
-    },
-    time: _time,
-    cue: _orNull(_cue),
-    minimalLabel: _orNull(_minimalLabel),
-    templateId: _source?.templateId ?? _template?.id,
-    auto: _counted
-        ? null
-        : switch (_auto) {
-            _Auto.none => null,
-            _Auto.workout => const HabitAutoWorkout(),
-            _Auto.sleep => HabitAutoSleep(hours: _sleepHours ?? 0),
-            _Auto.journal => HabitAutoJournal(kind: _journalKind),
-          },
-    archived: _source?.archivedAt != null,
-    position: null,
-    effectiveFrom: effectiveFrom,
-  );
+  HabitSchedule get _builtSchedule => _weekly
+      ? const HabitScheduleTimesPerWeek(times: 1)
+      : switch (_schedule) {
+          _Schedule.daily => const HabitScheduleDaily(),
+          _Schedule.weekdays => HabitScheduleWeekdays(days: _days.toList()..sort()),
+          _Schedule.timesPerWeek => HabitScheduleTimesPerWeek(times: _times),
+        };
+
+  HabitInput _build(LocalDate effectiveFrom) {
+    final rule = _effective;
+    return HabitInput(
+      name: _name.trim(),
+      kind: _kind,
+      area: _area,
+      unit: _counted ? (_ruleUnit ?? _orNull(_unit)) : null,
+      target: _counted ? _target : null,
+      minimalTarget: _hasMinimal ? _minimalTarget : null,
+      schedule: _builtSchedule,
+      time: _atMost ? null : _time,
+      cue: _orNull(_cue),
+      minimalLabel: _orNull(_minimalLabel),
+      templateId: _source?.templateId ?? _template?.id,
+      rule: rule,
+      // The same thing as an app from before rules reads it.
+      auto: _foreign != null ? _source?.auto : autoOfRule(_kind, rule),
+      archived: _source?.archivedAt != null,
+      position: null,
+      effectiveFrom: effectiveFrom,
+    );
+  }
 
   Map<String, String> _problems() {
-    final problem = habitTargetProblem(kind: _kind, target: _counted ? _target : null, minimalTarget: _hasMinimal ? _minimalTarget : null);
+    final habit = _build('');
+    final drafted = _drafted;
+    final problem = habitTargetProblem(kind: _kind, target: habit.target, minimalTarget: habit.minimalTarget);
+    // A rule of a later version is for the server to judge: this version does not know its sources.
+    final refused = _foreign != null || habit.rule == null || drafted.problems.isNotEmpty
+        ? null
+        : ruleProblem(_table, kind: _kind, rule: habit.rule, schedule: habit.schedule, minimalTarget: habit.minimalTarget);
     return {
-      if (_name.trim().isEmpty) 'name': t('habits.form.nameRequired'),
-      if (_counted && _unit.trim().isEmpty) 'unit': t('habits.form.unitRequired'),
+      if (habit.name.isEmpty) 'name': t('habits.form.nameRequired'),
+      if (_counted && habit.unit == null) 'unit': t('habits.form.unitRequired'),
       if (problem == HabitField.target) 'target': t('habits.form.targetInvalid'),
       if (problem == HabitField.minimalTarget) 'minimalTarget': t('habits.form.minimalTargetInvalid'),
-      if (_schedule == _Schedule.weekdays && _days.isEmpty) 'days': t('habits.form.daysRequired'),
-      if (!_counted && _auto == _Auto.sleep && (_sleepHours == null || _sleepHours! < 1 || _sleepHours! > 14)) 'sleepHours': t('habits.form.sleepHoursInvalid'),
+      if (!_weekly && _schedule == _Schedule.weekdays && _days.isEmpty) 'days': t('habits.form.daysRequired'),
+      for (final (:name, :key, :named) in drafted.problems) name: t(key, named ?? const {}),
+      if (refused != null)
+        if (fieldProblem(_table, refused, habit.rule!) case (:final name, :final key, :final named)) name: t(key, named ?? const {}),
     };
+  }
+
+  /// The habit as the preview asks about it. null while something the rule goes by is still wrong, or the rule is not ours to read.
+  TriedHabit? _tried() {
+    final drafted = _drafted;
+    final rule = drafted.rule;
+    if (_foreign != null || rule == null || drafted.problems.isNotEmpty) return null;
+    final (target, minimalTarget, schedule) = (_counted ? _target : null, _hasMinimal ? _minimalTarget : null, _builtSchedule);
+    if (schedule case HabitScheduleWeekdays(:final days) when days.isEmpty) return null;
+    if (habitTargetProblem(kind: _kind, target: target, minimalTarget: minimalTarget) != null) return null;
+    if (ruleProblem(_table, kind: _kind, rule: rule, schedule: schedule, minimalTarget: minimalTarget) != null) return null;
+    return (kind: _kind, rule: rule, target: target, minimalTarget: minimalTarget, schedule: schedule);
   }
 
   void _submit() {
@@ -151,6 +193,8 @@ class _HabitFormState extends State<HabitForm> {
           _kind = kind;
           // A walk is counted in minutes; saves typing the obvious.
           if (kind == HabitKind.duration && _unit.trim().isEmpty) _unit = t('habits.form.minutes');
+          // What the rule counts has to go with the new kind.
+          _rule = fittedDraft(_table, _rule, kind);
         }),
       ),
     ),
@@ -158,6 +202,7 @@ class _HabitFormState extends State<HabitForm> {
       t('habits.form.area'),
       child: Choice(value: _area, options: {for (final area in areaOrder) area: areaName(area)}, onChanged: (area) => setState(() => _area = area)),
     ),
+    RuleFields(draft: _rule, kind: _kind, ruled: _ruled, foreign: _foreign != null, errors: _errors, onChanged: (rule) => setState(() => _rule = rule)),
     if (_counted)
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,23 +210,37 @@ class _HabitFormState extends State<HabitForm> {
         children: [
           Expanded(
             child: Field(
-              t(_kind == HabitKind.limit ? 'habits.form.limit' : 'habits.form.target'),
+              t(
+                _kind == HabitKind.limit
+                    ? (_weekly ? 'habits.rule.limitWeek' : 'habits.form.limit')
+                    : _weekly
+                    ? 'habits.rule.targetWeek'
+                    : 'habits.form.target',
+              ),
               error: _errors['target'],
-              child: NumberBox(value: _target, onChanged: (value) => _target = value, label: t('habits.form.target')),
+              // The rule in words and the preview both say the target, so they follow it as it is typed.
+              child: NumberBox(value: _target, onChanged: (value) => setState(() => _target = value), label: t('habits.form.target')),
             ),
           ),
           Expanded(
-            child: Field(
-              t('habits.form.unit'),
-              error: _errors['unit'],
-              child: TextBox(
-                value: _unit,
-                onChanged: (value) => _unit = value,
-                placeholder: t('habits.form.unitPlaceholder'),
-                maxLength: 20,
-                capitalise: TextCapitalization.none,
+            child: switch (_ruleUnit) {
+              final unit? => Field(
+                t('habits.form.unit'),
+                help: t('habits.rule.unitFromRule'),
+                child: TextBox(value: unit, onChanged: (_) {}, readOnly: true, capitalise: TextCapitalization.none),
               ),
-            ),
+              null => Field(
+                t('habits.form.unit'),
+                error: _errors['unit'],
+                child: TextBox(
+                  value: _unit,
+                  onChanged: (value) => _unit = value,
+                  placeholder: t('habits.form.unitPlaceholder'),
+                  maxLength: 20,
+                  capitalise: TextCapitalization.none,
+                ),
+              ),
+            },
           ),
         ],
       ),
@@ -190,23 +249,27 @@ class _HabitFormState extends State<HabitForm> {
         t('habits.form.minimalTarget'),
         hint: t('common.optional'),
         error: _errors['minimalTarget'],
-        child: NumberBox(value: _minimalTarget, onChanged: (value) => _minimalTarget = value, label: t('habits.form.minimalTarget')),
+        child: NumberBox(value: _minimalTarget, onChanged: (value) => setState(() => _minimalTarget = value), label: t('habits.form.minimalTarget')),
       ),
-    Field(
-      t('habits.form.schedule'),
-      child: Choice(
-        value: _schedule,
-        options: {for (final type in _Schedule.values) type: t('habits.schedules.${type.name}')},
-        onChanged: (type) => setState(() => _schedule = type),
+    RulePreview(_tried()),
+    if (_weekly)
+      Text(t('habits.rule.onceAWeek'), style: context.smallMuted)
+    else
+      Field(
+        t('habits.form.schedule'),
+        child: Choice(
+          value: _schedule,
+          options: {for (final type in _Schedule.values) type: t('habits.schedules.${type.name}')},
+          onChanged: (type) => setState(() => _schedule = type),
+        ),
       ),
-    ),
-    if (_schedule == _Schedule.weekdays)
+    if (!_weekly && _schedule == _Schedule.weekdays)
       Field(
         t('habits.form.days'),
         error: _errors['days'],
         child: WeekdayPicker(value: _days, onChanged: (days) => setState(() => _days = days)),
       ),
-    if (_schedule == _Schedule.timesPerWeek)
+    if (!_weekly && _schedule == _Schedule.timesPerWeek)
       Field(
         t('habits.form.times'),
         child: Choice(
@@ -215,27 +278,14 @@ class _HabitFormState extends State<HabitForm> {
           onChanged: (times) => setState(() => _times = times),
         ),
       ),
-    Field(
-      t('habits.form.time'),
-      hint: t('common.optional'),
-      help: t('habits.form.timeHelp'),
-      child: TimeBox(value: _time, clearable: true, label: t('habits.form.time'), onChanged: (time) => setState(() => _time = time)),
-    ),
-    if (!_counted)
+    if (_atMost)
+      Text(t('habits.rule.noReminder'), style: context.smallMuted)
+    else
       Field(
-        t('habits.form.auto'),
-        help: t('habits.form.autoHelp'),
-        child: Choice(
-          value: _auto,
-          options: {for (final type in _Auto.values) type: t('habits.auto.${type.name}')},
-          onChanged: (type) => setState(() => _auto = type),
-        ),
-      ),
-    if (!_counted && _auto == _Auto.sleep)
-      Field(
-        t('habits.form.sleepHours'),
-        error: _errors['sleepHours'],
-        child: NumberBox(value: _sleepHours, onChanged: (value) => _sleepHours = value, label: t('habits.form.sleepHours'), max: 24),
+        t('habits.form.time'),
+        hint: t('common.optional'),
+        help: t('habits.form.timeHelp'),
+        child: TimeBox(value: _time, clearable: true, label: t('habits.form.time'), onChanged: (time) => setState(() => _time = time)),
       ),
     const Divider(),
     Heading(t('habits.form.plan'), hint: t('habits.form.planHint')),

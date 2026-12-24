@@ -19,6 +19,19 @@
     "needsHttps": "Aplikacja łączy się tylko z adresami, które zaczynają się od https.",
     "notBaseline": "Pod tym adresem nie ma serwera Baseline albo jest w starszej wersji."
   },
+  "habits": {
+    "rule": {
+      "about": {
+        "screen_minutes": "Czas, w którym telefon był odblokowany. Ta aplikacja przysyła go, gdy w Ustawieniach włączysz „Czytaj czas przed ekranem”.",
+        "unlocks": "Ile razy telefon został odblokowany. Ta aplikacja przysyła to, gdy w Ustawieniach włączysz „Czytaj czas przed ekranem”."
+      },
+      "preview": {
+        "needs": {
+          "screen": "czas przed ekranem z tego telefonu: włączysz go w Ustawieniach"
+        }
+      }
+    }
+  },
   "invite": {
     "open": "Mam zaproszenie",
     "label": "Link z zaproszenia",
