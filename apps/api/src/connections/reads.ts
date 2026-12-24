@@ -58,7 +58,7 @@ const APP_TOOLS: ConnectionTool[] = [
   fromApp(
     'get_habits',
     'Nawyki',
-    'Every active habit with its schedule, target, what it is attached to in the day and its smallest version. Look here before you add a habit, so that you do not add one the person already has. habitId names a habit for the tool that ticks one off. keptBy other than hand: the app ticks it off by itself, from what was recorded.'
+    'Every active habit with its schedule, target, what it is attached to in the day and its smallest version. Look here before you add a habit, so that you do not add one the person already has. habitId names a habit for the tool that ticks one off. keptBy other than hand: the app ticks it off by itself, from what was recorded, and rule says in words what it counts for that.'
   ),
   fromApp('get_training', 'Trening i postępy'),
   fromApp(

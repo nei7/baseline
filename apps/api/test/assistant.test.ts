@@ -10,7 +10,7 @@ import { sendable } from '../src/assistant/service'
 import { TOOL_DEFINITIONS, runTool } from '../src/assistant/tools'
 import { db } from '../src/db/client'
 import { assistantConversations, assistantMessages, assistantUsage } from '../src/db/schema'
-import { type Person, as, createPerson, nightOn, sendNights } from './helpers'
+import { type Person, as, createPerson, nightOn, sendNights, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, call, respond, strangeWords, text, thinking } from './setup/claude'
 import { at, coded, hours, phoneDay, sendScreen, train } from './time-days'
 
@@ -468,6 +468,49 @@ describe('the time of days', () => {
       required: ['from', 'to'],
       additionalProperties: false
     })
+  })
+})
+
+describe('answers that say more', () => {
+  it('says when each workout began and ended on the clock of the person', async () => {
+    const person = await createPerson()
+    await train(person, DAY, '16:00', '17:10')
+    const recent = async () => JSON.parse((await runTool({ userId: person.id, today: DAY, allow: EVERYTHING }, 'get_training', {})).content).recentWorkouts
+    expect(await recent()).toEqual([{ date: DAY, name: 'Nogi', began: '18:00', ended: '19:10', sets: 1, volumeKg: 480, finished: true }])
+    // Their clock, not that of the server.
+    expect((await as(person).put('/api/v1/me/profile', { ...validProfile, timeZone: 'America/New_York' })).status).toBe(200)
+    expect(await recent()).toMatchObject([{ began: '12:00', ended: '13:10' }])
+  })
+
+  it('says the rule of a habit in words, and names apps and projects only when they are shared', async () => {
+    const person = await createPerson()
+    await sendScreen(person, phoneDay(DAY, [at(21, 0, 30)], { apps: [{ id: 'org.mozilla.firefox', name: 'Firefox', seconds: hours({ 21: 1800 }) }] }))
+    const habit = { name: 'Spacer', kind: 'boolean', area: 'mind', unit: null, target: null, minimalTarget: null, cue: null, minimalLabel: null, schedule: { type: 'daily' }, templateId: null, effectiveFrom: DAY }
+    const keep = async (extra: Record<string, unknown>) => expect((await as(person).put(`/api/v1/habits/${newId()}`, { ...habit, ...extra })).status).toBe(200)
+    await keep({})
+    await keep({ name: 'Trening', rule: { weekly: false, all: [{ of: 'workouts', least: 1 }] } })
+    // An app the phone no longer has is counted, not named.
+    await keep({ name: 'Mniej telefonu w nocy', kind: 'limit', unit: 'min', target: 30, rule: { weekly: false, all: [{ of: 'screen_minutes', from: 22, to: 6, only: ['org.mozilla.firefox', 'com.example.gone'] }] } })
+    await keep({ name: 'Bez telefonu przed snem', rule: { weekly: false, all: [{ of: 'screen_minutes', near: 'bedtime', within: 60, most: 0 }] } })
+    await keep({ name: 'Tydzień pracy', schedule: { type: 'timesPerWeek', times: 1 }, rule: { weekly: true, all: [{ of: 'workouts', least: 3 }, { of: 'coding_minutes', only: ['baseline'], least: 300 }] } })
+
+    const habits = async (allow: Partial<typeof EVERYTHING> = {}): Promise<{ name: string, keptBy: string, rule?: string }[]> =>
+      JSON.parse((await runTool({ userId: person.id, today: DAY, allow: { ...EVERYTHING, ...allow } }, 'get_habits', {})).content)
+    const said = async (allow: Partial<typeof EVERYTHING> = {}) => Object.fromEntries((await habits(allow)).map(({ name, keptBy, rule }) => [name, [keptBy, rule]]))
+
+    expect(await said()).toEqual({
+      'Spacer': ['hand', undefined],
+      'Trening': ['workout', 'On a day: finished workouts, at least 1.'],
+      'Mniej telefonu w nocy': ['rule', 'On a day: minutes the phone was unlocked, between 22:00 and 06:00 over midnight, counted on the day it ends in, only in the apps "Firefox" and 1 more, at most 30.'],
+      'Bez telefonu przed snem': ['rule', 'On a day: minutes the phone was unlocked, in the 60 minutes before falling asleep, at most 0.'],
+      'Tydzień pracy': ['rule', 'From Monday to Sunday together: finished workouts, at least 3; and minutes of coding, only in the projects "baseline", at least 300.']
+    })
+    // The rule is of the habit and is said with the habits. Which apps and projects it is about belongs to the phone and to coding.
+    expect(await said({ screen: false, coding: false })).toMatchObject({
+      'Mniej telefonu w nocy': ['rule', 'On a day: minutes the phone was unlocked, between 22:00 and 06:00 over midnight, counted on the day it ends in, only in 2 chosen apps, at most 30.'],
+      'Tydzień pracy': ['rule', 'From Monday to Sunday together: finished workouts, at least 3; and minutes of coding, only in 1 chosen project, at least 300.']
+    })
+    expect(JSON.stringify(await habits({ screen: false, coding: false }))).not.toMatch(/Firefox|mozilla|baseline/)
   })
 })
 

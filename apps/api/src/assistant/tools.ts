@@ -37,6 +37,7 @@ import {
   TRACKING,
   addDays,
   claimsOf,
+  clockAt,
   diffDays,
   findJournalTemplate,
   findStall,
@@ -50,6 +51,8 @@ import {
   unitPrice
 } from '@baseline/shared'
 import { z } from 'zod'
+import { getProfile } from '../account/service'
+import { db } from '../db/client'
 import { listHabits } from '../habits/service'
 import { listJournal } from '../mind/service'
 import { proposedPortion } from '../nutrition/dish'
@@ -59,10 +62,12 @@ import { getDay, getFood, searchFoods } from '../nutrition/service'
 import { listOffers } from '../offers/service'
 import { getPlannerLayers, listPlanner } from '../planner/service'
 import { listShopping } from '../shopping/service'
+import { screenOn } from '../time/recorded'
 import { getToday } from '../today/service'
 import { getTrainingPack, getTrainingSummary, listExercises, listWorkouts } from '../training/service'
 import { ApiError } from '../http/errors'
 import { readPeriod } from './facts'
+import { appsNamed, ruleWords } from './rule-words'
 import { CLOCK_DAYS, readTime } from './time'
 
 export interface ToolContext {
@@ -196,7 +201,8 @@ const getTrainingTool = tool({
   strict: true,
   needs: 'training',
   run: async ({ userId, today }) => {
-    const [pack, summary, exercises] = await Promise.all([getTrainingPack(userId, today), getTrainingSummary(userId, today, 4), listExercises(userId)])
+    const [pack, summary, exercises, profile] = await Promise.all([getTrainingPack(userId, today), getTrainingSummary(userId, today, 4), listExercises(userId), getProfile(userId)])
+    const onTheClock = (moment: string) => clockAt(new Date(moment), profile?.timeZone ?? 'Europe/Warsaw')
     const names = new Map(exercises.map((exercise) => [exercise.id, exercise.namePl ?? exercise.name]))
     const history = new Map(pack.history.map((entry) => [entry.exerciseId, entry]))
     const program = pack.programs.find((candidate) => candidate.active)
@@ -225,7 +231,9 @@ const getTrainingTool = tool({
             }))
           }
         : null,
-      recentWorkouts: pack.recent.slice(0, 8).map(({ date, name, sets, volumeKg, finishedAt }) => ({ date, name, sets, volumeKg, finished: finishedAt !== null })),
+      recentWorkouts: pack.recent
+        .slice(0, 8)
+        .map(({ date, name, sets, volumeKg, startedAt, finishedAt }) => ({ date, name, began: onTheClock(startedAt), ended: finishedAt === null ? undefined : onTheClock(finishedAt), sets, volumeKg, finished: finishedAt !== null })),
       weeks: summary.weeks.map(({ weekStart, workouts, hardSets, muscles }) => ({ weekStart, workouts, hardSets, hardSetsPerMuscle: Object.fromEntries(muscles.map(({ muscle, sets }) => [muscle, sets])) })),
       bodyweightKg: pack.bodyweightKg
     })
@@ -250,18 +258,48 @@ const getPlanTool = tool({
   }
 })
 
+/** How far back the phone is looked through for the names of apps. */
+const APP_NAME_DAYS = 28
+
+/**
+ * What the person sees under the icons of some apps. A rule names an app by the id the phone has
+ * for it, which nobody reads. Each goes by the name it had last: apps are renamed.
+ */
+async function appNames(userId: string, today: LocalDate, ids: readonly string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  if (ids.length === 0) return names
+  for (const day of (await screenOn(db, userId, addDays(today, 1 - APP_NAME_DAYS), today)).values()) {
+    for (const app of day.apps) if (ids.includes(app.id)) names.set(app.id, app.name)
+  }
+  return names
+}
+
 const getHabitsTool = tool({
   name: 'get_habits',
   description: 'Every active habit with its schedule, target, what it is attached to in the day and its smallest version. Look here before proposing a new habit, so you do not propose one the person already has.',
   schema: z.object({}),
   strict: true,
   needs: 'habits',
-  run: async ({ userId, ids }) =>
-    say(
-      (await listHabits(userId))
-        .filter((habit) => habit.archivedAt === null)
-        .map(({ id, name, kind, area, unit, target, minimalTarget, cue, minimalLabel, schedule, auto }) => ({ habitId: ids ? id : undefined, name, kind, area, unit, target, minimalTarget, cue, minimalLabel, schedule, keptBy: auto?.type ?? 'hand' }))
+  run: async ({ userId, today, allow, ids }) => {
+    const habits = (await listHabits(userId)).filter((habit) => habit.archivedAt === null)
+    const names = { apps: allow.screen ? await appNames(userId, today, appsNamed(habits)) : null, projects: allow.coding }
+    return say(
+      habits.map(({ id, name, kind, area, unit, target, minimalTarget, cue, minimalLabel, schedule, auto, rule }) => ({
+        habitId: ids ? id : undefined,
+        name,
+        kind,
+        area,
+        unit,
+        target,
+        minimalTarget,
+        cue,
+        minimalLabel,
+        schedule,
+        keptBy: auto?.type ?? (rule ? 'rule' : 'hand'),
+        rule: ruleWords({ kind, target, rule }, names) ?? undefined
+      }))
     )
+  }
 })
 
 const getJournalTool = tool({
