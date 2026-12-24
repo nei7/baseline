@@ -454,16 +454,22 @@ export function knownSources(days: readonly TimeTotals[], day: TimeDay | null): 
   return { screen: Boolean(day?.screen) || days.some(({ screenSec }) => screenSec !== null), coding: Boolean(day?.coding) || days.some(({ codingSec }) => codingSec !== null) }
 }
 
+/** The message to say of each source that has sent nothing. null: there is nothing to say of it. */
+export interface TimeHints {
+  screen: string | null
+  coding: string | null
+}
+
 /**
  * What to say of a source that has sent nothing: how the phone starts, and where WakaTime is linked.
- * Somebody who linked it already is told that the days are still to come. While the link is not
- * known, nothing is said of it.
+ * Somebody who linked it and has no day yet is told that the days are still to come. Nothing is said
+ * of WakaTime while the link is not known, nor to somebody who has days of it from before.
  */
-export function sourceHints(known: TimeSources, link: CodingLink | null): string[] {
-  return [
-    ...(known.screen ? [] : ['time.hints.screen']),
-    ...(known.coding || !link ? [] : [link.linked ? 'time.hints.codingLater' : 'time.hints.coding'])
-  ]
+export function sourceHints(known: TimeSources, link: CodingLink | null): TimeHints {
+  return {
+    screen: known.screen ? null : 'time.hints.screen',
+    coding: known.coding || !link || link.days > 0 ? null : link.linked ? 'time.hints.codingLater' : 'time.hints.coding'
+  }
 }
 
 /** Why WakaTime could not be read, in words. A reason this app does not know yet is still said, as something that went wrong. */

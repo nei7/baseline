@@ -2273,6 +2273,22 @@
     }
   },
   "time": {
+    "title": "Czas",
+    "lead": "Sen, treningi, plan, kodowanie i telefon na jednym zegarze. To fakty obok tego, co u Ciebie zwykłe: bez ocen i bez celów.",
+    "about": "Czas przed ekranem telefonu i czas kodowania obok snu, treningów i planu dnia.",
+    "open": "Zobacz",
+    "openLabel": "Zobacz czas",
+    "previous": "Poprzedni dzień",
+    "next": "Następny dzień",
+    "goTo": "Przejdź do dnia",
+    "failedTitle": "Nie można teraz pokazać tego dnia",
+    "failedBody": "Tych danych nie trzymamy na urządzeniu, więc potrzebne jest połączenie z serwerem.",
+    "usual": "Zwykle {range}",
+    "usualNote": "„Zwykle” to zakres, w którym mieści się około 8 na 10 Twoich dni z poprzednich 4 tygodni.",
+    "usualLater": "Gdy zbierze się {n} dni z 4 tygodni, pokażemy też, co jest u Ciebie zwykłe.",
+    "unlocks": "{n} odblokowanie | {n} odblokowania | {n} odblokowań",
+    "done": "zrobione",
+    "toSettings": "Otwórz Ustawienia",
     "rows": {
       "sleep": "Sen",
       "workouts": "Trening",
@@ -2283,11 +2299,37 @@
       "otherProjects": "Kodowanie: inne projekty",
       "focus": "Skupienie"
     },
+    "clock": {
+      "title": "Dzień na zegarze",
+      "empty": "Tego dnia nie ma nic do pokazania na zegarze.",
+      "night": "Noc należy do dnia, w którym się kończy. Wieczorem widać początek następnej.",
+      "noHours": "Ten token WakaTime nie pozwala czytać godzin dnia, więc kodowania nie ma na zegarze."
+    },
+    "chart": {
+      "unread": "Bez odczytu",
+      "what": "Co",
+      "length": "Długość",
+      "unlocks": "Odblokowania"
+    },
     "until": {
       "soFar": "Do tej pory, stan na {time}.",
       "partial": "Odczyt sięga tylko do {time}."
     },
+    "figures": {
+      "screen": "Przed ekranem",
+      "unlocks": "Odblokowania",
+      "coding": "Kodowanie",
+      "focus": "Skupienie"
+    },
+    "screen": {
+      "title": "Telefon",
+      "empty": "Tego dnia żaden telefon nic nie wysłał.",
+      "phones": "To suma z {n} telefonów.",
+      "what": "Liczymy czas, w którym telefon był odblokowany, razem z ekranem głównym. Dlatego jest go trochę więcej niż w sumie aplikacji.",
+      "apps": "Najdłużej używane aplikacje"
+    },
     "around": {
+      "title": "Telefon wokół snu",
       "before": "W ciągu {span} przed zaśnięciem: {time}",
       "putDown": "Odłożony {time} przed zaśnięciem",
       "putDownNone": "W użyciu do chwili zaśnięcia",
@@ -2297,10 +2339,64 @@
       "pickedUpNone": "Pierwsze odblokowanie od razu po pobudce",
       "after": "W ciągu {span} po pobudce: {time}"
     },
+    "coding": {
+      "title": "Kodowanie",
+      "empty": "Tego dnia nie ma kodowania z WakaTime.",
+      "focusWhat": "Skupienie to nasza własna definicja: kodowanie przez co najmniej {minutes} minut, w którym telefon nie był odblokowany na dłużej niż {seconds} sekund.",
+      "focusNeeds": "Da się je policzyć tylko wtedy, gdy znamy i czas z telefonu, i godziny kodowania.",
+      "projects": "Projekty",
+      "languages": "Języki"
+    },
     "hints": {
       "screen": "Czas przed ekranem wysyła Baseline na Androidzie. Włącz to w telefonie, w Ustawieniach.",
-      "coding": "Czas kodowania czytamy z WakaTime. Połączysz je tutaj, w Ustawieniach.",
+      "coding": "Czas kodowania czytamy z WakaTime. Połączysz je w Ustawieniach.",
       "codingLater": "WakaTime jest połączone, ale nie ma jeszcze żadnego dnia z kodowaniem."
+    },
+    "kinds": {
+      "screen": "Telefon",
+      "coding": "Kodowanie",
+      "focus": "Skupienie"
+    },
+    "periods": {
+      "month": "30 dni",
+      "quarter": "12 tygodni"
+    },
+    "trends": {
+      "title": "W dłuższym czasie",
+      "failed": "Nie udało się wczytać dłuższego okresu",
+      "empty": "Wykres pojawi się po dwóch pełnych dniach.",
+      "names": {
+        "screen": "Czas przed ekranem telefonu",
+        "coding": "Czas kodowania",
+        "focus": "Skupienie"
+      },
+      "usual": "Zwykle u Ciebie",
+      "weekly": "Każdy punkt to średnia z jednego tygodnia.",
+      "whole": "Bez dzisiejszego dnia i bez dni, w których odczyt z telefonu nie sięga do końca.",
+      "wholeCoding": "Bez dzisiejszego dnia, bo jeszcze trwa.",
+      "byHour": "Średnio o każdej godzinie",
+      "byWeekday": "Średnio w każdy dzień tygodnia"
+    },
+    "training": {
+      "title": "Dni z treningiem i bez",
+      "trained": "Z treningiem",
+      "rest": "Bez treningu",
+      "days": "z {n} dnia | z {n} dni | z {n} dni",
+      "note": "To średnie z dni z treningiem i z dni bez treningu. Pokazują tylko, co szło w parze. Nie mówią, że jedno wynika z drugiego.",
+      "kinds": {
+        "screen": "Telefon",
+        "coding": "Kodowanie",
+        "focus": "Skupienie",
+        "sleep": "Sen"
+      }
+    },
+    "forget": {
+      "open": "Usuń czas z telefonu",
+      "title": "Usunąć czas z telefonu?",
+      "body": "Znikną wszystkie dni, które wysłały Twoje telefony. Telefon, w którym wysyłanie czasu jest nadal włączone, wyśle swoje dni jeszcze raz. Żeby tego nie robił, wyłącz je w telefonie, w Ustawieniach.",
+      "confirm": "Usuń",
+      "done": "Usunięto czas z telefonu z {n} dnia | Usunięto czas z telefonu z {n} dni | Usunięto czas z telefonu z {n} dni",
+      "none": "Nie było tu czasu z telefonu"
     }
   },
   "coding": {

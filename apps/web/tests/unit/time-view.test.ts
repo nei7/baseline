@@ -447,15 +447,20 @@ describe('what is not there yet', () => {
   })
 
   it('is told with how to begin: the switch in the phone, and the link with WakaTime', () => {
-    expect(sourceHints({ screen: false, coding: false }, link())).toEqual(['time.hints.screen', 'time.hints.coding'])
-    expect(sourceHints({ screen: true, coding: false }, link())).toEqual(['time.hints.coding'])
-    expect(sourceHints({ screen: false, coding: true }, link({ linked: true }))).toEqual(['time.hints.screen'])
-    expect(sourceHints({ screen: true, coding: true }, link())).toEqual([])
+    expect(sourceHints({ screen: false, coding: false }, link())).toEqual({ screen: 'time.hints.screen', coding: 'time.hints.coding' })
+    expect(sourceHints({ screen: true, coding: false }, link())).toEqual({ screen: null, coding: 'time.hints.coding' })
+    expect(sourceHints({ screen: false, coding: true }, link({ linked: true }))).toEqual({ screen: 'time.hints.screen', coding: null })
+    expect(sourceHints({ screen: true, coding: true }, link())).toEqual({ screen: null, coding: null })
   })
 
-  it('says of a link that is there only that its days are still to come, and nothing while the link is not known', () => {
-    expect(sourceHints({ screen: true, coding: false }, link({ linked: true }))).toEqual(['time.hints.codingLater'])
-    expect(sourceHints({ screen: false, coding: false }, null)).toEqual(['time.hints.screen'])
+  it('says of a link without a day that its days are still to come', () => {
+    expect(sourceHints({ screen: true, coding: false }, link({ linked: true }))).toEqual({ screen: null, coding: 'time.hints.codingLater' })
+  })
+
+  it('says nothing of WakaTime while the link is not known, nor to somebody who has days of it from before', () => {
+    expect(sourceHints({ screen: false, coding: false }, null)).toEqual({ screen: 'time.hints.screen', coding: null })
+    expect(sourceHints({ screen: true, coding: false }, link({ linked: true, days: 40, firstDay: '2026-09-01', lastDay: '2026-10-10' })).coding).toBeNull()
+    expect(sourceHints({ screen: true, coding: false }, link({ days: 12, firstDay: '2026-09-01', lastDay: '2026-09-12' })).coding).toBeNull()
   })
 
   it('has words for every reason WakaTime could not be read, and for one it does not know', () => {
@@ -478,8 +483,8 @@ describe('the words these rules name', () => {
       untilWords(0, true)!.key,
       untilWords(0, false)!.key,
       ...around.map(({ key }) => key),
-      ...sourceHints({ screen: false, coding: false }, { linked: false, hours: true, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null }),
-      ...sourceHints({ screen: true, coding: false }, { linked: true, hours: true, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null }),
+      ...Object.values(sourceHints({ screen: false, coding: false }, { linked: false, hours: true, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null })).flatMap(key => key ?? []),
+      ...Object.values(sourceHints({ screen: true, coding: false }, { linked: true, hours: true, problem: null, lastAt: null, days: 0, firstDay: null, lastDay: null })).flatMap(key => key ?? []),
       ...[...CODING_PROBLEMS, 'other'].map(problem => problemKey(problem)!)
     ]
     expect(new Set(keys).size).toBe(8 + 2 + 8 + 3 + 5)

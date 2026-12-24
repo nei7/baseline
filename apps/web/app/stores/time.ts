@@ -18,8 +18,6 @@ export const useTimeStore = defineStore('time', () => {
   const reports = ref<Partial<Record<TimePeriod, TimeReport>>>({})
   /** The link with WakaTime. null: not asked about yet. */
   const link = ref<CodingLink | null>(null)
-  /** Why the last day asked for is not there. */
-  const errorKey = ref<string | null>(null)
   /** Goes up when what is known stops being true: an answer asked for before that is not kept. */
   let turn = 0
 
@@ -29,10 +27,8 @@ export const useTimeStore = defineStore('time', () => {
     try {
       const day = await unwrap(api.GET('/api/v1/time/{date}', { params: { path: { date } } }))
       if (asked === turn) days.value = { ...days.value, [date]: day }
-      errorKey.value = null
       return true
-    } catch (error) {
-      if (days.value[date] === undefined) errorKey.value = problemMessageKey(error)
+    } catch {
       return days.value[date] !== undefined
     }
   }
@@ -112,8 +108,7 @@ export const useTimeStore = defineStore('time', () => {
   function reset() {
     forget()
     link.value = null
-    errorKey.value = null
   }
 
-  return { days, usuals, reports, link, errorKey, loadDay, loadUsual, loadReport, loadLink, saveToken, refresh, unlink, forgetScreen, reset }
+  return { days, usuals, reports, link, loadDay, loadUsual, loadReport, loadLink, saveToken, refresh, unlink, forgetScreen, reset }
 })
