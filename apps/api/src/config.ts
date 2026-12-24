@@ -15,7 +15,7 @@ const DEFAULT_MODEL = 'claude-sonnet-5-6'
 export const config = {
   port,
   /** Contract version; keep in step with package.json. */
-  version: '0.5.1',
+  version: '0.6.0',
   production,
   /** The development cluster started by `pnpm db:up` listens here. */
   databaseUrl: env.DATABASE_URL || 'postgres://baseline@127.0.0.1:5433/baseline',
