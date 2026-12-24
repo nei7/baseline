@@ -3,6 +3,11 @@
  * yesterday, and the days before them a week at a time, for as far back as WakaTime gives them
  * and at most a year.
  *
+ * The weeks are counted from today: the last seven days, the seven before them, and so on. The
+ * plans of WakaTime are cut the same way (a week of history, two weeks, all of it: its pricing
+ * page on 2026-12-24), so a week asked about lies within what a plan gives or outside it, not
+ * across its edge.
+ *
  * A reading belongs to one server at a time (`lease_until`). The moment its lease ends also stands
  * for the reading itself: once anybody else touched the link (a new token, a removal, a later
  * reading after this one took too long), that moment is not in the row any more, and nothing
@@ -27,8 +32,11 @@ const HOUR_MS = 3_600_000
 const AGAIN_MS = 10 * 60_000
 /** How far back days are read. */
 const BACK_DAYS = 365
-/** The most days one reading makes up for when the one before it was longer ago than yesterday. Past that the way back begins again. */
-const RECENT_DAYS = 14
+/**
+ * The most days one reading makes up for when the one before it was longer ago than yesterday: a week, which is
+ * the least any plan of WakaTime shows. Past that the way back begins again, from today.
+ */
+const RECENT_DAYS = 7
 /**
  * With no coding on this many days in a row, the oldest that were read, WakaTime was most likely not in use before
  * them. When an account began is not among the two things asked of it, so the days themselves have to tell.
@@ -143,9 +151,10 @@ interface Left extends Pick<Link, 'problem' | 'hours' | 'backTo' | 'backDone'> {
 
 /**
  * One reading for a link that is held. Today and yesterday come first, with the days since the
- * last reading when that was longer ago. Unless the person asked for it (`asked`), one more week
- * before the earliest day read so far follows, until WakaTime gives no older days, has had
- * nothing for EMPTY_DAYS days, or a year is reached. null: the link is not held for it any more.
+ * last reading when that was longer ago. Unless the person asked for it (`asked`), the next week
+ * of the way back follows: the one that ends today, then the one before it, and so on until
+ * WakaTime gives no older days, has had nothing for EMPTY_DAYS days, or a year is reached.
+ * null: the link is not held for it any more.
  */
 async function reading(link: Link, lease: Date, now: Date, asked: boolean): Promise<Left | null> {
   const token = unseal(link.token)
@@ -157,26 +166,32 @@ async function reading(link: Link, lease: Date, now: Date, asked: boolean): Prom
   const yesterday = addDays(today, -1)
 
   let { hours, backDone } = link
-  let backTo = link.backTo ?? yesterday
+  // The day the next week of the way back ends before. At first that is tomorrow: the week that ends today comes first.
+  let backTo = link.backTo ?? addDays(today, 1)
   const last = link.lastAt === null ? yesterday : localDateAt(link.lastAt, timeZone)
   let from = last < yesterday ? last : yesterday
   if (diffDays(from, today) >= RECENT_DAYS) {
     // The last reading that worked is long ago: the way back begins again, and goes over the days that were missed.
-    from = addDays(today, 1 - RECENT_DAYS)
-    backTo = from
+    from = yesterday
+    backTo = addDays(today, 1)
     backDone = false
   }
-  const recent = await readDays(reader, hours, from, today)
+  let recent = await readDays(reader, hours, from, today)
+  // The days that were missed may be more than the account is given at once. Today and yesterday are read all the same,
+  // or the link would stay where it is.
+  const tooMany = recent !== null && !recent.kept && (recent.why === 'refused' || recent.why === 'rights')
+  if (tooMany && from < yesterday) recent = await readDays(reader, hours, yesterday, today)
   if (recent === null) return null
   hours = recent.hours
-  const left = (problem: CodingProblem | null): Left => ({ problem, hours, backTo, backDone, read: recent.kept })
+  const read = recent.kept
+  const left = (problem: CodingProblem | null): Left => ({ problem, hours, backTo, backDone, read })
   if (recent.why !== null) return left(problemOf(recent.why))
   if (asked || backDone) return left(null)
 
-  if (diffDays(backTo, today) >= BACK_DAYS) {
+  const first = addDays(backTo, -7)
+  if (diffDays(first, today) > BACK_DAYS) {
     backDone = true
   } else {
-    const first = addDays(backTo, -7)
     const week = await readDays(reader, hours, first, addDays(backTo, -1))
     if (week === null) return null
     hours = week.hours

@@ -11,7 +11,7 @@ import { seal, unseal } from './sealed'
 import { problemOf, readNow, wakeCoding } from './sync'
 import { askDays, askHours } from './wakatime'
 
-/** The days WakaTime is asked about before a token is kept: enough to show something at once. */
+/** The days WakaTime is asked about before a token is kept: enough to show something at once, and no more than the least of its plans shows. */
 const FIRST_DAYS = 7
 /** How often a person may ask for a reading themselves. */
 const ASK_EVERY_MS = 60_000
@@ -48,7 +48,9 @@ export async function getCodingLink(userId: string): Promise<CodingLink> {
 export async function linkCoding(userId: string, token: string, now: Date = new Date()): Promise<CodingLink> {
   const timeZone = await timeZoneOf(userId)
   const { date: today, at: passed } = dayClock(timeZone)(now.getTime())
-  const totals = await askDays(token, addDays(today, 1 - FIRST_DAYS), today, timeZone)
+  let totals = await askDays(token, addDays(today, 1 - FIRST_DAYS), today, timeZone)
+  // An account that is not given a whole week: today alone tells whether the token is taken.
+  if (!totals.ok && totals.why === 'refused') totals = await askDays(token, today, today, timeZone)
   if (!totals.ok) return { ...(await standing(db, userId)), problem: problemOf(totals.why) }
   // The hours of one day tell whether the token may read them at all. Only a plain no settles it: anything else is left to the reading that follows.
   const hours = await askHours(token, today, timeZone)
@@ -63,8 +65,8 @@ export async function linkCoding(userId: string, token: string, now: Date = new 
       lastAt: now,
       // A reading that is going on with the token from before loses the link here, and writes nothing more.
       leaseUntil: null,
-      // Every reading takes yesterday and today, so the way back begins before them, also for a token that reaches further than the one before it.
-      backTo: addDays(today, -1),
+      // The way back begins with the week that was just read, for the hours of its days, also for a token that reaches further than the one before it.
+      backTo: addDays(today, 1),
       backDone: false
     }
     const [kept] = await tx

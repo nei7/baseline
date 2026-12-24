@@ -114,22 +114,23 @@ describe('linking WakaTime', () => {
     await linkCoding(person.id, GOOD, NOON)
     asked()
     expect(await look()).toBe(1)
-    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `hours ${day(1)}`, `days ${day(8)}..${day(2)}`, `hours ${day(4)}`])
+    // Today and yesterday, and then the week that ends today once more, for the hours of its days.
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `hours ${day(1)}`, `days ${day(6)}..${TODAY}`, `hours ${day(4)}`])
     expect((await kept())[day(1)]).toMatchObject({ seconds: 3600, spans: [{ at: 14 * H, seconds: 3600, project: 'baseline' }] })
     expect(Object.keys(await kept())).toEqual(dateRange(day(4), TODAY))
 
-    // The next look takes the next week. A day with coding turns up in it, so the days between are days without coding after all.
+    // The next look takes the week before. A day with coding turns up in it, so the days between are days without coding after all.
     expect(await look(later(1))).toBe(1)
-    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `days ${day(15)}..${day(9)}`, `hours ${day(10)}`])
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `days ${day(13)}..${day(7)}`, `hours ${day(10)}`])
     expect(Object.keys(await kept())).toEqual(dateRange(day(10), TODAY))
     expect((await kept())[day(7)]).toMatchObject({ until: 24 * H, seconds: 0, spans: [] })
     expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 4, firstDay: day(10), lastDay: TODAY, lastAt: later(1).toISOString() })
 
     // Eight weeks without any coding at the far end: WakaTime was not in use before them.
     for (const minutes of [2, 3, 4, 5, 6, 7, 8, 9]) expect(await look(later(minutes))).toBe(1)
-    expect(asked().filter((question) => !question.endsWith(`..${TODAY}`))).toEqual([22, 29, 36, 43, 50, 57, 64, 71].map((back) => `days ${day(back)}..${day(back - 6)}`))
+    expect(asked().filter((question) => !question.endsWith(`..${TODAY}`))).toEqual([20, 27, 34, 41, 48, 55, 62, 69].map((back) => `days ${day(back)}..${day(back - 6)}`))
     expect(Object.keys(await kept())).toEqual(dateRange(day(10), TODAY))
-    expect(await row()).toMatchObject({ backTo: day(71), backDone: true })
+    expect(await row()).toMatchObject({ backTo: day(69), backDone: true })
 
     // From then on today and yesterday, once an hour.
     expect(await look(later(10))).toBe(0)
@@ -138,6 +139,23 @@ describe('linking WakaTime', () => {
     expect(asked()).toEqual([`days ${day(1)}..${TODAY}`])
     expect((await kept())[TODAY]).toMatchObject({ until: 13 * H + 540, seconds: 7200 })
     expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 4, lastAt: later(69).toISOString() })
+  })
+
+  it('makes up for the days it missed: a few at once, more by going back again', async () => {
+    await linkCoding(person.id, GOOD, NOON)
+    // The way back is over, and the last reading that worked was so many days ago.
+    const away = (days: number) => db.update(codingLinks).set({ lastAt: new Date(NOON.getTime() - days * 24 * H * 1000), nextAt: NOON, backTo: day(69), backDone: true })
+    asked()
+    await away(3)
+    expect(await look()).toBe(1)
+    expect(asked()).toEqual([`days ${day(3)}..${TODAY}`, `hours ${day(1)}`])
+    expect(await row()).toMatchObject({ lastAt: NOON, backTo: day(69), backDone: true })
+
+    // More than a week is more than every plan of WakaTime gives at once: the way back begins again, from today.
+    await away(10)
+    expect(await look()).toBe(1)
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `days ${day(6)}..${TODAY}`, `hours ${day(4)}`])
+    expect(await row()).toMatchObject({ lastAt: NOON, backTo: day(6), backDone: false })
   })
 
   it('reads a day to its end once it is over', async () => {
@@ -218,7 +236,8 @@ describe('linking WakaTime', () => {
     await linkCoding(person.id, GOOD, NOON)
     for (let minutes = 0; minutes < 60; minutes++) await look(later(minutes))
     const asksFrom = stand.asked.flatMap(({ what, query }) => (what === 'summaries' ? [query.start!] : [])).sort()
-    expect(asksFrom[0]).toBe(day(365))
+    // Fifty-two weeks, today among them.
+    expect(asksFrom[0]).toBe(day(363))
     expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 19, firstDay: day(360), lastDay: TODAY })
     expect(await row()).toMatchObject({ backDone: true })
   })
@@ -317,7 +336,7 @@ describe('a token without the right to the hours of a day', () => {
     // Nobody asks for the hours again.
     await look()
     await look(later(1))
-    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `days ${day(8)}..${day(2)}`, `days ${day(1)}..${TODAY}`, `days ${day(15)}..${day(9)}`])
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `days ${day(6)}..${TODAY}`, `days ${day(1)}..${TODAY}`, `days ${day(13)}..${day(7)}`])
     expect(await getCodingLink(person.id)).toMatchObject({ hours: false, problem: null, days: 4 })
     const days = await kept()
     expect(days[day(10)]).toMatchObject({ seconds: 5400, spans: null })
@@ -344,7 +363,7 @@ describe('a token without the right to the hours of a day', () => {
     accounts[GOOD]!.hours = false
     asked()
     await look()
-    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `hours ${day(1)}`, `days ${day(8)}..${day(2)}`])
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `hours ${day(1)}`, `days ${day(6)}..${TODAY}`])
     expect(await getCodingLink(person.id)).toMatchObject({ linked: true, hours: false, problem: null, days: 3 })
     const days = await kept()
     expect(days[day(1)]).toMatchObject({ seconds: 3600, spans: null })
@@ -425,18 +444,38 @@ describe('when WakaTime does not answer', () => {
 
 describe('days WakaTime does not give', () => {
   it('end the way back, with no trouble to tell of', async () => {
-    // Its plan gives two weeks.
+    // Its plan gives two weeks, and both are read.
     accounts[GOOD]!.reach = 14
     await linkCoding(person.id, GOOD, NOON)
     await look()
-    asked()
     await look(later(1))
-    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `days ${day(15)}..${day(9)}`])
-    expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 3, firstDay: day(4), lastAt: later(1).toISOString() })
+    expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 4, firstDay: day(10) })
+    asked()
+    await look(later(2))
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `days ${day(20)}..${day(14)}`])
+    expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 4, firstDay: day(10), lastAt: later(2).toISOString() })
+    expect(await row()).toMatchObject({ backTo: day(13), backDone: true })
     // Nobody asks for older days again.
-    expect(await look(later(2))).toBe(0)
-    expect(await look(later(61))).toBe(1)
+    expect(await look(later(3))).toBe(0)
+    expect(await look(later(62))).toBe(1)
     expect(asked()).toEqual([`days ${day(1)}..${TODAY}`])
+  })
+
+  it('do not keep a token from being taken, when even a week is too much', async () => {
+    accounts[GOOD]!.reach = 3
+    expect(await linkCoding(person.id, GOOD, NOON)).toMatchObject({ linked: true, hours: true, problem: null, days: 1, firstDay: TODAY })
+    expect(asked()).toEqual([`days ${day(6)}..${TODAY}`, `days ${TODAY}..${TODAY}`, `hours ${TODAY}`])
+    // Yesterday comes with the reading that follows, and that is as far back as it goes.
+    await look()
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `hours ${day(1)}`, `days ${day(6)}..${TODAY}`])
+    expect(await getCodingLink(person.id)).toMatchObject({ problem: null, days: 2, firstDay: day(1), lastDay: TODAY })
+    expect(await row()).toMatchObject({ backDone: true })
+
+    // After days it missed, more of them than the account is given: today and yesterday are read all the same.
+    await db.update(codingLinks).set({ lastAt: new Date(NOON.getTime() - 5 * 24 * H * 1000), nextAt: later(1) })
+    await look(later(1))
+    expect(asked()).toEqual([`days ${day(5)}..${TODAY}`, `days ${day(1)}..${TODAY}`])
+    expect(await getCodingLink(person.id)).toMatchObject({ problem: null, lastAt: later(1).toISOString() })
   })
 
   it('leave a day without its hours when only those are refused, and the other days with theirs', async () => {
@@ -541,7 +580,7 @@ describe('a reading', () => {
       return null
     }
     expect(await look()).toBe(1)
-    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `hours ${day(1)}`, `days ${day(8)}..${day(2)}`, `hours ${day(4)}`])
+    expect(asked()).toEqual([`days ${day(1)}..${TODAY}`, `hours ${day(1)}`, `days ${day(6)}..${TODAY}`, `hours ${day(4)}`])
 
     // A server that went away in the middle holds the link until its lease is over.
     await db.update(codingLinks).set({ nextAt: NOON, leaseUntil: later(10) })
@@ -568,7 +607,7 @@ describe('a reading', () => {
     expect((await kept())[day(1)]).toMatchObject({ seconds: 600, projects: [{ name: 'elsewhere', seconds: 600 }] })
     const link = (await row())!
     expect(unseal(link.token)).toBe('waka_tok_other')
-    expect(link).toMatchObject({ leaseUntil: null, nextAt: later(1), lastAt: later(1), backTo: day(1), backDone: false, problem: null })
+    expect(link).toMatchObject({ leaseUntil: null, nextAt: later(1), lastAt: later(1), backTo: addDays(TODAY, 1), backDone: false, problem: null })
   })
 
   it('settles the habits of each day whose coding changed, and of the days that go with the link', async () => {
@@ -604,7 +643,7 @@ describe('a reading the person asks for', () => {
     expect((await kept())[TODAY]).toMatchObject({ until: 12.5 * H, seconds: 8100 })
     expect((await kept())[TODAY]!.spans).toHaveLength(3)
     // The reading of every hour is still due, with its way back to go.
-    expect(await row()).toMatchObject({ nextAt: NOON, backTo: day(1), backDone: false, leaseUntil: null })
+    expect(await row()).toMatchObject({ nextAt: NOON, backTo: addDays(TODAY, 1), backDone: false, leaseUntil: null })
   })
 
   it('is not done more often than once a minute', async () => {
@@ -662,10 +701,14 @@ describe('the stand-in of the browser tests', () => {
     expect(await linkCoding(person.id, WAKA_TOKEN, NOON)).toEqual({ linked: true, hours: true, problem: null, lastAt: NOON.toISOString(), days: 2, firstDay: day(1), lastDay: TODAY })
     expect((await kept())[day(1)]).toMatchObject({ seconds: 3600, spans: null })
 
-    // The first reading has the hours of yesterday and finds that there are no older days. After it only today goes on.
+    // The first reading has the hours of yesterday, and the one after it finds that there are no older days.
     expect(await look()).toBe(1)
-    expect(await row()).toMatchObject({ backDone: true, problem: null, hours: true, nextAt: later(60) })
-    expect(await kept()).toEqual({
+    const read = await kept()
+    expect(await look(later(1))).toBe(1)
+    expect(await row()).toMatchObject({ backDone: true, problem: null, hours: true, nextAt: later(61) })
+    // Between the two only today went on.
+    expect(await kept()).toEqual({ ...read, [TODAY]: { ...read[TODAY], until: 12 * H + 60 } })
+    expect(read).toEqual({
       [day(1)]: {
         until: 24 * H,
         seconds: 3600,
