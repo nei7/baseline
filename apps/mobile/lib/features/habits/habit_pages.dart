@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,8 @@ import '../../app/reloading.dart';
 import '../../app/theme.dart';
 import '../../domain/content.dart';
 import '../../domain/dates.dart';
+import '../../domain/habit_rule_text.dart';
+import '../../domain/habit_rules.dart';
 import '../../domain/ids.dart';
 import '../../domain/words.dart';
 import '../../i18n/day_names.dart';
@@ -16,9 +20,12 @@ import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../today/today_store.dart';
 import 'habit_form.dart';
 import 'habit_text.dart';
 import 'habits_data.dart';
+import 'rule_choices.dart';
+import 'rule_words.dart';
 
 class HabitsPage extends ConsumerWidget {
   const HabitsPage({super.key});
@@ -315,6 +322,8 @@ class _HabitPageState extends ConsumerState<HabitPage> {
         schedule: habit.schedule,
         templateId: habit.templateId,
         auto: habit.auto,
+        // What keeps the habit goes with it into the archive and back.
+        rule: habit.rule,
         time: habit.time,
         archived: archived,
         position: null,
@@ -374,6 +383,7 @@ class _HabitPageState extends ConsumerState<HabitPage> {
           Text(t('habits.statsNote'), style: context.smallMuted),
         ]),
       ),
+      if (habit.rule != null) _RuleCard(habit),
       AppCard(child: Gaps(16, [Heading(t('habits.last12Weeks')), _HistoryGrid(history)])),
       if (template != null)
         AppCard(
@@ -460,6 +470,58 @@ class _HabitPageState extends ConsumerState<HabitPage> {
         ]),
       ),
     ]);
+  }
+}
+
+/// The rule that keeps a habit, in words, and under it what the rule counted today so far.
+class _RuleCard extends ConsumerStatefulWidget {
+  const _RuleCard(this.habit);
+  final Habit habit;
+
+  @override
+  ConsumerState<_RuleCard> createState() => _RuleCardState();
+}
+
+class _RuleCardState extends ConsumerState<_RuleCard> {
+  @override
+  void initState() {
+    super.initState();
+    // What the rule counted comes with the day. Not during the build: the copy on the phone may change what the screen watches at once.
+    scheduleMicrotask(() {
+      if (mounted && ref.read(todayProvider).day == null) unawaited(ref.read(todayProvider).load());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final habit = widget.habit;
+    final table = ref.watch(contentProvider).ruleTable;
+    // The names of the apps a condition is narrowed to: the rule says them instead of their ids.
+    final named = habit.rule!.all.any((condition) => condition.only != null && table.sourceOf(condition.of)?.only == RuleOnly.apps);
+    final apps = named ? appNamesOf(ref.watch(ruleChoicesProvider).valueOrNull ?? noRuleChoices) : const <String, String>{};
+    // The habit on the list of today, which has what the rule counted so far.
+    final item = ref.watch(todayProvider).day?.habits.where((item) => item.habit.id == habit.id).firstOrNull;
+    // A line for each condition. Not next to a log by hand, which has the last word.
+    final lines = item == null || (item.log != null && !item.log!.auto)
+        ? const <String>[]
+        : [for (final words in todayWords(table, ruledOf(habit), item.counted)) wordsText(words, t)];
+    final running = item != null && lines.isNotEmpty && stillCounting(counted: item.counted, log: item.log);
+    return AppCard(
+      child: Gaps(12, [
+        Heading(t('habits.rule.title')),
+        RuleWords(ruledOf(habit), apps: apps),
+        if (lines.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text([t('today.title'), if (running) t('habits.rule.running')].join(' · '), style: context.tiny.copyWith(fontWeight: FontWeight.w500)),
+              for (final line in lines) Text(line, style: context.small.copyWith(fontFeatures: tabular)),
+            ],
+          ),
+        Text(t('habits.rule.notes.byHand'), style: context.smallMuted),
+      ]),
+    );
   }
 }
 

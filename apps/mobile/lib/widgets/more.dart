@@ -1,6 +1,8 @@
 /// Pieces used on several screens, a step above basics.dart.
 library;
 
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -58,7 +60,16 @@ class MoreMenu extends StatelessWidget {
 
 /// The round button that marks something as done, and takes that back.
 class RoundTick extends StatelessWidget {
-  const RoundTick({super.key, required this.on, required this.label, required this.onTap, this.off = false, this.icon, this.enabled = true});
+  const RoundTick({
+    super.key,
+    required this.on,
+    required this.label,
+    required this.onTap,
+    this.off = false,
+    this.icon,
+    this.enabled = true,
+    this.counting = false,
+  });
   final bool on;
 
   /// Set aside on purpose: neither done nor waiting.
@@ -66,28 +77,65 @@ class RoundTick extends StatelessWidget {
   final IconData? icon;
   final String label;
   final bool enabled;
+
+  /// It is being counted, not waiting to be done: while open it is no empty circle to tick, but a
+  /// broken one with a gauge in it.
+  final bool counting;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final open = counting && !on && !off;
+    final button = Material(
+      color: on ? c.primary : (off ? c.elevated : Colors.transparent),
+      shape: open ? const CircleBorder() : CircleBorder(side: BorderSide(width: 2, color: on ? c.primary : (off ? c.border : c.accented))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: 44,
+          child: on || off
+              ? Icon(icon ?? LucideIcons.check, size: 20, color: on ? c.onPrimary : c.muted)
+              : open
+              ? Icon(LucideIcons.gauge, size: 20, color: c.dimmed)
+              : null,
+        ),
+      ),
+    );
     return Semantics(
       container: true,
       label: label,
       button: true,
       toggled: on,
       enabled: enabled,
-      child: Material(
-        color: on ? c.primary : (off ? c.elevated : Colors.transparent),
-        shape: CircleBorder(side: BorderSide(width: 2, color: on ? c.primary : (off ? c.border : c.accented))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox.square(dimension: 44, child: on || off ? Icon(icon ?? LucideIcons.check, size: 20, color: on ? c.onPrimary : c.muted) : null),
-        ),
-      ),
+      child: open ? CustomPaint(foregroundPainter: _BrokenCircle(c.accented), child: button) : button,
     );
   }
+}
+
+/// The edge of a round button drawn in pieces.
+class _BrokenCircle extends CustomPainter {
+  const _BrokenCircle(this.color);
+  final Color color;
+
+  static const _pieces = 16;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final edge = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - 1);
+    const step = 2 * pi / _pieces;
+    for (var piece = 0; piece < _pieces; piece++) {
+      canvas.drawArc(edge, piece * step, step * 0.6, false, line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BrokenCircle old) => old.color != color;
 }
 
 /// A scale from one to five: five buttons in a row, with a word at each end. A second tap takes the answer back.

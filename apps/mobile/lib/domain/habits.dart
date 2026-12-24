@@ -16,14 +16,16 @@ bool isDueOn(HabitSchedule schedule, LocalDate date) => switch (schedule) {
   _ => true,
 };
 
-/// What one tap on an open habit records. A limit is kept by confirming the count so far; the
-/// others by reaching the target, or the minimal version on a [hard] day.
+/// What one tap on an open habit records. A limit is kept by confirming the count so far (what
+/// was logged, or else what its rule counted); the others by reaching the target, or the minimal
+/// version on a [hard] day.
 HabitLogInput tickOf(TodayHabit item, {required bool hard}) => item.habit.kind == HabitKind.limit
-    ? HabitLogInput(status: null, value: item.log?.value ?? 0)
+    ? HabitLogInput(status: null, value: item.log?.value ?? item.counted?.value ?? 0)
     : HabitLogInput(status: hard ? HabitLogAction.minimal : HabitLogAction.done, value: null);
 
 /// A day the server has not been asked about yet, worked out from the [last] one this phone
-/// knows: the same habits, and nothing done. Without a connection this is what gets ticked off.
+/// knows: the same habits, nothing done, and nothing counted by a rule, which only the server
+/// works out. Without a connection this is what gets ticked off.
 Today dayAfter(Today last, LocalDate date) {
   final sameWeek = startOfIsoWeek(last.date) == startOfIsoWeek(date);
   return last.copyWith(
@@ -32,7 +34,7 @@ Today dayAfter(Today last, LocalDate date) {
     checkin: null,
     habits: [
       for (final item in last.habits)
-        item.copyWith(due: isDueOn(item.habit.schedule, date), log: null, stats: sameWeek ? item.stats : item.stats.copyWith(keptThisWeek: 0)),
+        item.copyWith(due: isDueOn(item.habit.schedule, date), log: null, counted: null, stats: sameWeek ? item.stats : item.stats.copyWith(keptThisWeek: 0)),
     ],
   );
 }
