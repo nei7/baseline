@@ -3,6 +3,7 @@ import {
   type Equipment,
   type Exercise,
   type ExerciseHistory,
+  type ExerciseKind,
   type LocalDate,
   MAX_EXERCISE_STEPS,
   MAX_STEP_LENGTH,
@@ -25,6 +26,7 @@ import {
   type WorkoutRecord,
   type WorkoutSet,
   effectiveLoad,
+  exerciseKind,
   findStall,
   isWorkDone,
   lastSession,
@@ -52,6 +54,7 @@ export function stepsProblem(steps: readonly string[]): { key: string, n: number
 
 export interface ExerciseFilter {
   query: string
+  kind: ExerciseKind | null
   muscle: Muscle | null
   equipment: Equipment | null
 }
@@ -81,6 +84,7 @@ export function searchExercises(list: readonly Exercise[], filter: ExerciseFilte
   const scored: { exercise: Exercise, rank: number, name: string }[] = []
   for (const exercise of list) {
     if (exercise.archived) continue
+    if (filter.kind && exerciseKind(exercise) !== filter.kind) continue
     if (filter.muscle && !exercise.primaryMuscles.includes(filter.muscle)) continue
     if (filter.equipment && exercise.equipment !== filter.equipment) continue
     const name = normaliseText(exerciseName(exercise))

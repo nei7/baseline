@@ -543,6 +543,14 @@
       "next": "Następny: {name}",
       "open": "Otwórz"
     },
+    "kind": {
+      "label": "Rodzaj ćwiczenia",
+      "strength": "Siłowe",
+      "stretching": "Rozciąganie i mobilność",
+      "rolling": "Rolowanie",
+      "cardio": "Cardio",
+      "jumps": "Skoki i dynamika"
+    },
     "rest": {
       "label": "Przerwa",
       "less": "−15 s",
@@ -692,6 +700,7 @@
       "steps": "Jak je wykonać",
       "stepsHelp": "Każda linia to osobny krok.",
       "stepsPlaceholder": "Ustaw siedzisko.\nZłap uchwyty na wysokości klatki.",
+      "rollingHelp": "Z wałkiem jako sprzętem trafi do „Rolowanie”.",
       "stepsTooMany": "Zmieści się najwyżej {n} kroków. Połącz niektóre z nich.",
       "stepTooLong": "Krok {n} jest za długi. Podziel go na dwa.",
       "film": "Film na YouTube",

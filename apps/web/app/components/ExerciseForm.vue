@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EQUIPMENT, type Exercise, type ExerciseInput, MUSCLES, type Muscle, TRACKING, stepLines, youtubeLink } from '@baseline/shared'
+import { EQUIPMENT, type Exercise, type ExerciseInput, MUSCLES, type Muscle, OWN_EXERCISE_CATEGORIES, TRACKING, exerciseKind, stepLines, youtubeLink } from '@baseline/shared'
 import type { FormError, FormErrorEvent } from '@nuxt/ui'
 
 /**
@@ -22,6 +22,7 @@ const { t } = useI18n()
 
 const state = reactive({
   name: props.exercise?.name ?? props.suggestedName ?? '',
+  category: (OWN_EXERCISE_CATEGORIES.find(value => value === props.exercise?.category) ?? 'strength') as (typeof OWN_EXERCISE_CATEGORIES)[number],
   equipment: props.exercise?.equipment ?? 'machine',
   tracking: props.exercise?.tracking ?? 'weight_reps',
   primary: (props.exercise?.primaryMuscles[0] ?? 'chest') as Muscle,
@@ -39,6 +40,7 @@ onMounted(() => {
   if (props.describing) description.value?.scrollIntoView()
 })
 
+const categoryItems = computed(() => OWN_EXERCISE_CATEGORIES.map(value => ({ label: t(`training.kind.${exerciseKind({ name: '', category: value, equipment: 'other' })}`), value })))
 const equipmentItems = computed(() => EQUIPMENT.map(value => ({ label: t(`equipment.${value}`), value })))
 const trackingItems = computed(() => TRACKING.map(value => ({ label: t(`training.tracking.${value}`), value })))
 const muscleItems = computed(() => MUSCLES.map(value => ({ label: t(`muscles.${value}`), value })))
@@ -66,6 +68,7 @@ function onSubmit() {
   if (sending.value || validate().length > 0) return
   emit('submit', {
     name: state.name.trim(),
+    category: state.category,
     equipment: state.equipment,
     tracking: state.tracking,
     primaryMuscles: [state.primary],
@@ -95,6 +98,18 @@ function onSubmit() {
       <UInput
         v-model="state.name"
         maxlength="80"
+        class="w-full"
+      />
+    </UFormField>
+
+    <UFormField
+      name="category"
+      :label="t('training.kind.label')"
+      :help="state.category === 'stretching' ? t('training.exerciseForm.rollingHelp') : undefined"
+    >
+      <USelect
+        v-model="state.category"
+        :items="categoryItems"
         class="w-full"
       />
     </UFormField>

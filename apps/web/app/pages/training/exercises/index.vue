@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EQUIPMENT, type Equipment, type ExerciseInput, MUSCLES, type Muscle, newId } from '@baseline/shared'
+import { EQUIPMENT, type Equipment, type ExerciseInput, type ExerciseKind, MUSCLES, type Muscle, exerciseKind, newId } from '@baseline/shared'
 
 /** The exercise catalogue and the person's own exercises, with a search that works offline. */
 const { t } = useI18n()
@@ -14,6 +14,7 @@ onMounted(() => {
 })
 
 const query = ref('')
+const kind = ref<ExerciseKind | null>(null)
 const muscle = ref<Muscle | 'all'>('all')
 const equipment = ref<Equipment | 'all'>('all')
 
@@ -21,7 +22,7 @@ const muscleItems = computed(() => [{ label: t('training.picker.allMuscles'), va
 const equipmentItems = computed(() => [{ label: t('training.exercises.allEquipment'), value: 'all' as const }, ...EQUIPMENT.map(value => ({ label: t(`equipment.${value}`), value }))])
 
 const results = computed(() =>
-  searchExercises(store.exercises, { query: query.value, muscle: muscle.value === 'all' ? null : muscle.value, equipment: equipment.value === 'all' ? null : equipment.value }, 80)
+  searchExercises(store.exercises, { query: query.value, kind: kind.value, muscle: muscle.value === 'all' ? null : muscle.value, equipment: equipment.value === 'all' ? null : equipment.value }, 80)
 )
 
 const creating = ref(false)
@@ -80,6 +81,10 @@ async function create(input: ExerciseInput) {
           class="w-full"
         />
       </div>
+      <ExerciseKindFilter
+        v-model="kind"
+        class="mt-3"
+      />
 
       <USkeleton
         v-if="store.exercises.length === 0 && store.loading"
@@ -99,7 +104,7 @@ async function create(input: ExerciseInput) {
           >
             <span class="min-w-0 flex-1">
               <span class="block font-medium text-highlighted">{{ exerciseName(exercise) }}</span>
-              <span class="block text-sm text-muted">{{ t(`muscles.${exercise.primaryMuscles[0] ?? 'chest'}`) }} · {{ t(`equipment.${exercise.equipment}`) }}</span>
+              <span class="block text-sm text-muted">{{ t(`training.kind.${exerciseKind(exercise)}`) }} · {{ t(`muscles.${exercise.primaryMuscles[0] ?? 'chest'}`) }} · {{ t(`equipment.${exercise.equipment}`) }}</span>
             </span>
             <UBadge
               v-if="exercise.custom"

@@ -90,11 +90,11 @@ describe('exercise names and search', () => {
 
   it('ignores case and Polish letters', () => {
     expect(normaliseText('Ściąganie DRĄŻKA, łódź')).toBe('sciaganie drazka, lodz')
-    expect(searchExercises(all, { query: 'sciaganie drazka', muscle: null, equipment: null })).toEqual([pulldown])
+    expect(searchExercises(all, { query: 'sciaganie drazka', kind: null, muscle: null, equipment: null })).toEqual([pulldown])
   })
 
   it('finds by the Polish and by the English name, every word having to match', () => {
-    const found = (query: string) => searchExercises(all, { query, muscle: null, equipment: null }).map(exerciseName)
+    const found = (query: string) => searchExercises(all, { query, kind: null, muscle: null, equipment: null }).map(exerciseName)
     // "ławka" also finds "na ławce": the plain form of a word finds its other endings.
     expect(found('lawka')).toEqual(['Ławka z pauzą', 'Wyciskanie sztangi na ławce poziomej'])
     expect(found('sztanga')).toEqual(['Wyciskanie sztangi na ławce poziomej'])
@@ -107,16 +107,16 @@ describe('exercise names and search', () => {
   })
 
   it('puts the person\'s own exercises first, then the common ones, and hides removed ones', () => {
-    const names = searchExercises(all, { query: '', muscle: null, equipment: null }).map(exerciseName)
+    const names = searchExercises(all, { query: '', kind: null, muscle: null, equipment: null }).map(exerciseName)
     expect(names[0]).toBe('Ławka z pauzą')
     expect(names.at(-1)).toBe('Bench Press with Chains')
     expect(names).not.toContain('Ławka usunięta')
   })
 
   it('narrows by main muscle and by equipment', () => {
-    expect(searchExercises(all, { query: '', muscle: 'lats', equipment: null })).toEqual([pullups, pulldown])
-    expect(searchExercises(all, { query: '', muscle: 'lats', equipment: 'cable' })).toEqual([pulldown])
-    expect(searchExercises(all, { query: '', muscle: null, equipment: null }, 2)).toHaveLength(2)
+    expect(searchExercises(all, { query: '', kind: null, muscle: 'lats', equipment: null })).toEqual([pullups, pulldown])
+    expect(searchExercises(all, { query: '', kind: null, muscle: 'lats', equipment: 'cable' })).toEqual([pulldown])
+    expect(searchExercises(all, { query: '', kind: null, muscle: null, equipment: null }, 2)).toHaveLength(2)
   })
 })
 
