@@ -236,6 +236,13 @@ const lists = computed(() => groups.filter(group => (review.value?.[group].lengt
           :facts="review.facts"
           :text="paragraph(area)"
         />
+        <!-- The phone and coding are a part of the page and no area of a review: those are a closed list an older app reads. -->
+        <WeekAreaCard
+          v-if="review.facts.time"
+          area="time"
+          :facts="review.facts"
+          :text="review.time ?? null"
+        />
 
         <UCard v-if="lists.length > 0">
           <div class="grid gap-4">

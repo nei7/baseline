@@ -1,5 +1,12 @@
 import { type LocalDate, type WeekArea, type WeekFacts, addDays, dateRange } from '@baseline/shared'
 import { formatDecimal } from './numbers'
+import { formatMinutes } from './plan'
+
+/**
+ * A part of the page of a week: the areas of a review, and the phone with coding. Those two are no
+ * area, because the areas are a closed list an older app reads.
+ */
+export type WeekPart = WeekArea | 'time'
 
 /** `14–20 grudnia`, `30 listopada – 6 grudnia`. The year is said when the week does not end in this one; one that lies across two years names both by itself. */
 export function weekText(monday: LocalDate, today: LocalDate, locale = 'pl-PL'): string {
@@ -41,6 +48,15 @@ const ofFive = (value: number): string => `${formatDecimal(value, 1)}${TIE}/${TI
 /** A change with its sign, and a real minus. */
 const signed = (value: number, digits: number): string => `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatDecimal(Math.abs(value), digits)}`
 
+/** `1 h 30 min`, with no place for a line to break in it. */
+const minutes = (value: number): string => formatMinutes(value).replaceAll(' ', TIE)
+
+/** `45 min – 1 h 25 min`; one value when both ends read the same. A line may break at the dash and nowhere else. */
+export function minutesRange({ low, high }: { low: number, high: number }): string {
+  const [from, to] = [minutes(low), minutes(high)]
+  return from === to ? from : `${from} – ${to}`
+}
+
 /** `6,5–8 h`; one value when both ends read the same. */
 export function hoursRange({ low, high }: { low: number, high: number }): string {
   const [from, to] = [formatDecimal(low, 1), formatDecimal(high, 1)]
@@ -51,7 +67,7 @@ export function hoursRange({ low, high }: { low: number, high: number }): string
  * The numbers of one part of a week, each next to the same number of the week before where that
  * week has it. Nothing here compares or grades: two numbers stand side by side, and that is all.
  */
-export function weekNumbers(facts: WeekFacts, area: WeekArea): WeekNumber[] {
+export function weekNumbers(facts: WeekFacts, area: WeekPart): WeekNumber[] {
   const { before } = facts
   const list: WeekNumber[] = []
   const add = <Value>(key: string, value: Value | null | undefined, text: (value: Value) => string, earlier?: Value | null, aside: WeekNumber['aside'] = null) => {
@@ -87,6 +103,17 @@ export function weekNumbers(facts: WeekFacts, area: WeekArea): WeekNumber[] {
   } else if (area === 'movement') {
     add('steps', facts.steps?.perDay, whole, before?.steps?.perDay)
     add('stepDays', facts.steps?.days.length, whole, before?.steps?.days)
+  } else if (area === 'time') {
+    // A review from before the app knew of the phone and coding has no such part.
+    const { screen, coding } = facts.time ?? { screen: null, coding: null }
+    const usual = (range: { low: number, high: number } | null | undefined): WeekNumber['aside'] => (range ? { kind: 'usual', value: minutesRange(range) } : null)
+    add('screenPerDay', screen?.perDayMin, minutes, screen?.beforePerDayMin, usual(screen?.usual))
+    add('unlocksPerDay', screen?.unlocksPerDay, whole)
+    add('screenDays', screen?.days, whole)
+    add('codingPerDay', coding?.perDayMin, minutes, coding?.beforePerDayMin, usual(coding?.usual))
+    add('codingTotal', coding?.minutes, minutes)
+    add('focus', coding?.focusMin, minutes)
+    add('codingDays', coding?.days, whole)
   } else {
     add('mood', facts.mood?.mood, ofFive, before?.mood?.mood)
     add('energy', facts.mood?.energy, ofFive, before?.mood?.energy)

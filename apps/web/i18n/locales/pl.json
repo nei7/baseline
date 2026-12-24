@@ -2153,7 +2153,12 @@
         "nutrition": "Jedzenie",
         "sleep": "Sen",
         "movement": "Kroki",
-        "mood": "Samopoczucie"
+        "mood": "Samopoczucie",
+        "time": "Telefon i kodowanie"
+      },
+      "halves": {
+        "screen": "Telefon",
+        "coding": "Kodowanie"
       },
       "numbers": {
         "habits": "Zaliczone dni",
@@ -2176,7 +2181,14 @@
         "tension": "Napięcie",
         "typedSleep": "Sen z check-inów",
         "checkins": "Check-iny",
-        "journal": "Wpisy w dzienniku"
+        "journal": "Wpisy w dzienniku",
+        "screenPerDay": "Telefon dziennie",
+        "unlocksPerDay": "Odblokowania dziennie",
+        "screenDays": "Dni z telefonem",
+        "codingPerDay": "Kodowanie dziennie",
+        "codingTotal": "Kodowanie w tygodniu",
+        "focus": "Skupienie",
+        "codingDays": "Dni z kodowaniem"
       },
       "aside": {
         "target": "Cel: {value}",
@@ -2189,12 +2201,22 @@
         "protein": "Białko dzień po dniu",
         "sleep": "Sen noc po nocy",
         "steps": "Kroki dzień po dniu",
-        "mood": "Nastrój dzień po dniu"
+        "mood": "Nastrój dzień po dniu",
+        "screen": "Telefon dzień po dniu",
+        "coding": "Kodowanie dzień po dniu"
       },
       "usualBand": "Twój zwykły zakres",
       "notes": {
         "food": "Dzień bez słupka to dzień bez wpisu, nie dzień bez jedzenia.",
-        "sleep": "Noc stoi przy dniu, w którym się skończyła."
+        "sleep": "Noc stoi przy dniu, w którym się skończyła.",
+        "time": "Liczą się tylko dni odczytane do końca.",
+        "screen": "Czas telefonu to czas, gdy był odblokowany, razem z ekranem głównym.",
+        "focus": "Skupienie to kodowanie w odcinkach od {minutes} minut, w których telefon nie był odblokowany dłużej niż {seconds} sekund.",
+        "usualDays": "„Zwykle” to zakres, w którym mieści się około 8 na 10 Twoich dni z poprzednich 4 tygodni."
+      },
+      "named": {
+        "apps": "Najwięcej czasu w aplikacjach",
+        "projects": "Najwięcej czasu w projektach"
       },
       "habits": {
         "off": "nie na ten dzień",

@@ -1,6 +1,6 @@
 import { type PeriodFacts, WEEK_AREAS, type WeekFacts, areasOf, countedTo, weekAt } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { byDay, hoursRange, weekNumbers, weekText } from '../../app/utils/week'
+import { type WeekPart, byDay, hoursRange, minutesRange, weekNumbers, weekText } from '../../app/utils/week'
 
 /** A Wednesday. Its week runs from Monday the 21st to Sunday the 27th of December 2026. */
 const TODAY = '2026-12-23'
@@ -52,7 +52,7 @@ const full: WeekFacts = {
 
 /** A number is tied to its unit with a space no line breaks at; here it is written as a plain one. */
 const plain = (text: string) => text.replace(/\u00A0/g, ' ')
-const numbersOf = (facts: WeekFacts, area: (typeof WEEK_AREAS)[number]) =>
+const numbersOf = (facts: WeekFacts, area: WeekPart) =>
   Object.fromEntries(weekNumbers(facts, area).map(({ key, value, aside, before }) => [key, { value: plain(value), aside: aside && { ...aside, value: plain(aside.value) }, before: before && plain(before) }]))
 
 describe('the week of an address', () => {
@@ -196,5 +196,48 @@ describe('the numbers of a part', () => {
 
   it('are none for a part without numbers', () => {
     for (const area of WEEK_AREAS) expect(weekNumbers(nothing, area), area).toEqual([])
+  })
+})
+
+describe('the phone and coding of a week', () => {
+  const time: NonNullable<WeekFacts['time']> = {
+    days: [
+      { date: MONDAY, screenMin: 60, unlocks: 10, codingMin: 120, focusMin: 120 },
+      { date: '2026-12-22', screenMin: 100, unlocks: 20, codingMin: 60, focusMin: 60 }
+    ],
+    screen: { days: 2, perDayMin: 80, unlocksPerDay: 15, usual: { low: 45, high: 85 }, beforePerDayMin: 75, apps: [{ name: 'Firefox', minutes: 80 }] },
+    coding: { days: 2, minutes: 180, perDayMin: 90, usual: null, beforePerDayMin: null, projects: [{ name: 'baseline', minutes: 150 }], focusMin: 180 }
+  }
+
+  it('are minutes next to what is usual for the person and to the week before, and nothing else', () => {
+    expect(numbersOf({ ...nothing, time }, 'time')).toEqual({
+      screenPerDay: { value: '1 h 20 min', aside: { kind: 'usual', value: '45 min – 1 h 25 min' }, before: '1 h 15 min' },
+      unlocksPerDay: { value: '15', aside: null, before: null },
+      screenDays: { value: '2', aside: null, before: null },
+      codingPerDay: { value: '1 h 30 min', aside: null, before: null },
+      codingTotal: { value: '3 h', aside: null, before: null },
+      focus: { value: '3 h', aside: null, before: null },
+      codingDays: { value: '2', aside: null, before: null }
+    })
+  })
+
+  it('have the numbers of the half that was read, and none in a review from before them', () => {
+    expect(Object.keys(numbersOf({ ...nothing, time: { ...time, coding: null } }, 'time'))).toEqual(['screenPerDay', 'unlocksPerDay', 'screenDays'])
+    // Without the phone nobody knows which coding it broke into.
+    expect(Object.keys(numbersOf({ ...nothing, time: { ...time, screen: null, coding: { ...time.coding!, focusMin: null } } }, 'time'))).toEqual(['codingPerDay', 'codingTotal', 'codingDays'])
+    expect(weekNumbers(nothing, 'time')).toEqual([])
+    expect(weekNumbers({ ...nothing, time: null }, 'time')).toEqual([])
+  })
+
+  it('are no area of a review: the page shows them after the areas by itself', () => {
+    expect(areasOf({ ...nothing, time })).toEqual([])
+    expect(areasOf({ ...full, time })).toEqual([...WEEK_AREAS])
+  })
+
+  it('break a line only at the dash of a range', () => {
+    expect(minutesRange({ low: 45, high: 85 })).toBe('45\u00A0min – 1\u00A0h\u00A025\u00A0min')
+    expect(minutesRange({ low: 60, high: 60 })).toBe('1\u00A0h')
+    const texts = weekNumbers({ ...nothing, time }, 'time').flatMap(({ value, before }) => [value, before])
+    for (const text of texts) expect(text ?? '', text ?? '').not.toContain(' ')
   })
 })

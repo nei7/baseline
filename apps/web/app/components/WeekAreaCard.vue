@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { type LocalDate, type WeekArea, type WeekFacts, addDays } from '@baseline/shared'
+import { FOCUS_MIN, GLANCE_S, type LocalDate, type WeekFacts, addDays } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
+import type { WeekPart } from '~/utils/week'
 
 /**
  * One part of a week: the numbers the app counted, each next to the same number of the week before,
  * the days as a small chart where the days are known, and under them what the model wrote about it.
  * A part without a paragraph still has its numbers. Nothing is graded: sleep is hours next to what
  * is usual for the person, food stands next to their own target, and no colour says good or bad.
+ * The phone and coding are minutes next to what is usual for the person, and nothing more.
  */
 const props = defineProps<{
-  area: WeekArea
+  area: WeekPart
   facts: WeekFacts
   /** The paragraph of the model; null when it wrote none. */
   text: string | null
@@ -18,6 +20,31 @@ const props = defineProps<{
 const { t, d } = useI18n()
 
 const numbers = computed(() => weekNumbers(props.facts, props.area))
+
+// ---- the phone and coding -----------------------------------------------------------------------
+
+const HALVES = ['screen', 'coding'] as const
+/** Which of the two the chart shows: one at a time, each with its own usual range. */
+const picked = ref<(typeof HALVES)[number]>('screen')
+/** Those of the two this week has numbers of. */
+const halves = computed(() => (props.area === 'time' ? HALVES.filter(half => props.facts.time?.[half]) : []))
+const half = computed(() => (halves.value.includes(picked.value) ? picked.value : (halves.value[0] ?? null)))
+const halfTabs = computed(() => halves.value.map(value => ({ label: t(`assistant.week.halves.${value}`), value })))
+
+/** The two go by one name, and one of them alone by its own. */
+const title = computed(() => (halves.value.length === 1 ? t(`assistant.week.halves.${halves.value[0]}`) : t(`assistant.week.areas.${props.area}`)))
+
+/** The phone belongs to no area, so its bars have the colour of no area. */
+const PHONE_COLOR = 'var(--ui-text-muted)'
+
+/** What took the most time, by the names the person knows it under. */
+const named = computed(() => {
+  const time = props.area === 'time' ? props.facts.time : null
+  return [
+    { key: 'apps', rows: time?.screen?.apps ?? [] },
+    { key: 'projects', rows: time?.coding?.projects ?? [] }
+  ].filter(list => list.rows.length > 0)
+})
 
 // ---- a bar for each day -------------------------------------------------------------------------
 
@@ -45,6 +72,12 @@ const bars = computed(() => {
   if (area === 'movement' && facts.steps) {
     return { values: byDay(monday, facts.steps.days, day => day.steps), color: areaColor('strength'), label: t('assistant.week.charts.steps'), unit: t('signals.steps.unit'), digits: 0, band: null }
   }
+  if (area === 'time' && facts.time && half.value) {
+    const coding = half.value === 'coding'
+    const usual = facts.time[half.value]?.usual
+    const band = usual ? { ...usual, label: t('assistant.week.usualBand') } : null
+    return { values: byDay(monday, facts.time.days, day => (coding ? day.codingMin : day.screenMin)), color: coding ? areaColor('organisation') : PHONE_COLOR, label: t(`assistant.week.charts.${half.value}`), unit: 'min', digits: 0, band }
+  }
   return null
 })
 
@@ -53,6 +86,15 @@ const note = computed(() => {
   if (props.area === 'nutrition' && props.facts.nutrition) return t('assistant.week.notes.food')
   if (props.area === 'sleep' && props.facts.sleep) return [t('assistant.week.notes.sleep'), ...(props.facts.sleep.usual ? [t('nights.usualNote')] : [])].join(' ')
   if (props.area === 'mood' && props.facts.mood) return t('mind.mood.note')
+  if (props.area === 'time' && props.facts.time) {
+    const { screen, coding } = props.facts.time
+    return [
+      t('assistant.week.notes.time'),
+      ...(screen ? [t('assistant.week.notes.screen')] : []),
+      ...(coding && coding.focusMin !== null ? [t('assistant.week.notes.focus', { minutes: FOCUS_MIN, seconds: GLANCE_S })] : []),
+      ...(screen?.usual || coding?.usual ? [t('assistant.week.notes.usualDays')] : [])
+    ].join(' ')
+  }
   return null
 })
 
@@ -74,10 +116,10 @@ const dayLabel = (date: LocalDate) => d(noon(date), { weekday: 'long', day: 'num
 <template>
   <UCard
     as="section"
-    :aria-label="t(`assistant.week.areas.${area}`)"
+    :aria-label="title"
   >
     <h2 class="font-medium text-highlighted">
-      {{ t(`assistant.week.areas.${area}`) }}
+      {{ title }}
     </h2>
 
     <dl
@@ -141,7 +183,35 @@ const dayLabel = (date: LocalDate) => d(noon(date), { weekday: 'long', day: 'num
       </template>
     </template>
 
+    <template
+      v-for="list in named"
+      :key="list.key"
+    >
+      <h3 class="mt-5 text-sm font-medium text-highlighted">
+        {{ t(`assistant.week.named.${list.key}`) }}
+      </h3>
+      <ul class="mt-2 divide-y divide-default">
+        <li
+          v-for="(row, index) in list.rows"
+          :key="index"
+          class="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"
+        >
+          <span class="min-w-0 wrap-anywhere text-default">{{ row.name }}</span>
+          <span class="shrink-0 text-sm text-muted tabular-nums">{{ formatMinutes(row.minutes) }}</span>
+        </li>
+      </ul>
+    </template>
+
     <template v-if="bars">
+      <UTabs
+        v-if="halfTabs.length > 1"
+        v-model="picked"
+        :items="halfTabs"
+        :content="false"
+        color="neutral"
+        size="sm"
+        class="mt-4"
+      />
       <UTabs
         v-if="area === 'nutrition'"
         v-model="food"
