@@ -4,7 +4,7 @@
  * of its own and do nothing more.
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { SIGNALS, type Signal, type Tracker, type TrackerInput, type TrackerKey } from '@baseline/shared'
+import { PHONE_STEPS, SIGNALS, type Signal, type Tracker, type TrackerInput, type TrackerKey } from '@baseline/shared'
 import { and, count, eq, max, or, sql } from 'drizzle-orm'
 import type { Sender } from '../context'
 import { type Tx, db } from '../db/client'
@@ -59,8 +59,9 @@ function mainFor(groups: readonly Group[], signal: Signal): string | undefined {
 
 /**
  * The main one first, and after it the others in the order in which they stand in for it: first those
- * joined to it. The order is that of sleep. A phone that only counts steps, or only says how long it
- * was in use, does not stand in front of a strap because it was here before it.
+ * joined to it. The order is that of sleep. A phone that only counts steps does not stand in front
+ * of a strap because it was here before it. What only says how long a phone was in use is not
+ * listed at all: that is none of the three things this list is about.
  */
 export async function listTrackers(userId: string, tx: Tx = db): Promise<Tracker[]> {
   const has = (table: typeof stepDays | typeof heartDays | typeof workoutHearts | typeof screenDays) =>
@@ -73,11 +74,15 @@ export async function listTrackers(userId: string, tx: Tx = db): Promise<Tracker
     .where(eq(trackers.userId, userId))
     .groupBy(trackers.userId, trackers.id, leaders.userId, leaders.id)
     .orderBy(...mainFirst('sleep'))
-  const items = rows.map(({ tracker, leader, ...found }) => {
-    const measures = SIGNALS.filter((signal) => ({ sleep: found.nights > 0, steps: found.steps, heart: found.heartDay || found.heartWorkout })[signal])
-    // The time a phone was in use is none of the signals, but the phone that sends it is not one that has sent nothing yet.
-    return { tracker, leader, nights: found.nights, lastNight: found.lastNight, measures, silent: measures.length === 0 && !found.screen }
-  })
+  const items = rows
+    .map(({ tracker, leader, ...found }) => {
+      const measures = SIGNALS.filter((signal) => ({ sleep: found.nights > 0, steps: found.steps, heart: found.heartDay || found.heartWorkout })[signal])
+      // Nothing came from it yet, so nights may still come. Not so of a phone as itself, which never measures sleep, nor of what says how long a phone was in use.
+      const silent = measures.length === 0 && !found.screen && !tracker.id.startsWith(PHONE_STEPS)
+      return { tracker, leader, nights: found.nights, lastNight: found.lastNight, measures, silent }
+    })
+    // Left out: what sends only the time a phone was in use, and the phone that sent it once and nothing since it was forgotten.
+    .filter(({ tracker, measures, silent }) => measures.length > 0 || silent || tracker.keyHash !== null)
 
   const groups = new Map<string, Group>()
   for (const { tracker, leader, measures, silent } of items) {

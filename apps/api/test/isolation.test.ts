@@ -417,7 +417,8 @@ describe('the time on the phone and how days were spent', () => {
     expect([await phoneOf(a), await phoneOf(b)]).toEqual([[1800, [1800], 1], [null, [], 0]])
     await as(b).put('/api/v1/screen', screen(600))
     await as(b).delete(`/api/v1/trackers/${PHONE.id}`)
-    expect([await phoneOf(a), await phoneOf(b), (await trackersOf(a)).length]).toEqual([[1800, [1800], 1], [null, [], 0], 1])
+    // The days of a phone go away with its tracker, so those of A being there says that the tracker of A is.
+    expect([await phoneOf(a), await phoneOf(b)]).toEqual([[1800, [1800], 1], [null, [], 0]])
 
     expect((await as(null).put('/api/v1/screen', screen(600))).status).toBe(401)
     expect((await as(null).delete('/api/v1/screen')).status).toBe(401)

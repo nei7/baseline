@@ -76,8 +76,8 @@ describe('a day of a phone', () => {
     expect(await send(person, PHONE, { date: day(1), until: DAY_S, unlocks: hours(), sessions: [], apps: [] })).toEqual({ saved: 1 })
     expect((await keptOf(person)).map(({ localDate, totalS }) => [localDate, totalS])).toEqual([[DAY, 6000], [day(1), 0]])
 
-    // It measures none of the things trackers are chosen for.
-    expect(await trackersOf(person)).toMatchObject([{ id: PHONE.id, name: PHONE.name, measures: [], nights: 0 }])
+    // It measures none of the things trackers are listed for, so it is not among them.
+    expect(await trackersOf(person)).toEqual([])
   })
 
   it('is replaced only by a reading that goes at least as far into it', async () => {
@@ -113,15 +113,13 @@ describe('a day of a phone', () => {
     ])
   })
 
-  it('does not put its phone in front of what measures sleep', async () => {
+  it('does not put its phone among what measures sleep, steps and the pulse', async () => {
     const person = await createPerson()
-    // The phone was here first. It only says how long it was in use, so no night is expected of it.
+    // The phone was here first. It only says how long it was in use, which is none of the three.
     await send(person, PHONE, dayOf(DAY))
+    expect(await trackersOf(person)).toEqual([])
     await sendNights(person, [nightOn(DAY)])
-    expect((await trackersOf(person)).map(({ id, main, measures, mainFor }) => [id, main, measures, mainFor])).toEqual([
-      [EDGE.id, true, ['sleep'], ['sleep']],
-      [PHONE.id, false, [], []]
-    ])
+    expect((await trackersOf(person)).map(({ id, main, measures, mainFor }) => [id, main, measures, mainFor])).toEqual([[EDGE.id, true, ['sleep'], ['sleep']]])
   })
 
   it('is refused when no phone could have recorded it', async () => {
@@ -154,8 +152,8 @@ describe('forgetting the time on the phone', () => {
     // Two days, though three rows.
     expect(await forget(person)).toEqual({ days: 2 })
     expect(await keptOf(person)).toEqual([])
-    // The phone may count steps, and those stay.
-    expect(Object.fromEntries((await trackersOf(person)).map(({ id, measures }) => [id, measures]))).toEqual({ [PHONE.id]: ['steps'], [TABLET.id]: [] })
+    // The phone may count steps, and those stay. The tablet sent nothing else: no night is expected of it now.
+    expect(Object.fromEntries((await trackersOf(person)).map(({ id, measures }) => [id, measures]))).toEqual({ [PHONE.id]: ['steps'] })
     expect(await read<{ items: { total: number }[] }>(as(person).get(`/api/v1/steps?from=${DAY}&to=${DAY}`))).toMatchObject({ items: [{ total: 900 }] })
     // It answers the same when there is nothing.
     expect(await forget(person)).toEqual({ days: 0 })
