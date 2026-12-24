@@ -11,6 +11,8 @@ import {
   type WeekFacts,
   type WeekText,
   WeekTextSchema,
+  type WeekTimeText,
+  WeekTimeTextSchema,
   addDays,
   areasOf,
   localDateAt,
@@ -26,7 +28,8 @@ import { countRecords, getTrainingSummary } from '../training/service'
 import { FALLBACK, claude } from './claude'
 import { assertReady } from './consent'
 import { hasFacts, isDoneBy, readPeriod } from './facts'
-import { WEEK_INSTRUCTIONS } from './prompt'
+import { WEEK_INSTRUCTIONS, WEEK_TIME_INSTRUCTIONS } from './prompt'
+import { readWeekTime } from './time'
 import { modelProblem, recordUsage } from './usage'
 
 /** Room for the model's reasoning as well as the review. */
@@ -56,6 +59,8 @@ export async function readWeek(userId: string, monday: LocalDate, to: LocalDate,
     allow.training ? getTrainingSummary(userId, monday, 1) : null,
     allow.training ? countRecords(userId, monday, to) : 0
   ])
+  // After the others and not among them: it asks the database a good deal by itself.
+  const time = await readWeekTime(userId, monday, to, allow)
   const { facts: totals } = period
   const tasks = period.plan.filter((item) => item.kind === 'task')
   const done = tasks.filter((task) => isDoneBy(task, to))
@@ -89,7 +94,9 @@ export async function readWeek(userId: string, monday: LocalDate, to: LocalDate,
       sleepHours: totals.mood.sleepHours
     },
     journal: totals.journal,
-    before: hasFacts(before.facts) ? before.facts : null
+    before: hasFacts(before.facts) ? before.facts : null,
+    // The phone and coding are here only in a week that has numbers of them: every other week reads as it did before the app knew of them.
+    ...(time ? { time } : {})
   }
 
   const notes = days.map(({ date, note }) => ({ date, note })).filter(({ note }) => note)
@@ -114,8 +121,15 @@ const few = (lines: string[]): string[] =>
     .filter(Boolean)
     .slice(0, LIMITS.lines)
 
+/** The words of a review, with the paragraph about the phone and coding in a week that was asked for one. */
+type Written = WeekText | WeekTimeText
+
+/** What the model is held to: a week with numbers of the phone or of coding is asked for one paragraph more. */
+const textFor = (facts: WeekFacts) => (facts.time ? WeekTimeTextSchema : WeekTextSchema)
+
 /** The words as the page takes them: one paragraph for each part that has numbers, in a fixed order, and nothing longer than there is room for. */
-function tidy(written: WeekText, facts: WeekFacts): WeekText {
+function tidy(written: Written, facts: WeekFacts): Written {
+  const time = facts.time && 'time' in written ? written.time.trim().slice(0, LIMITS.section) : ''
   return {
     headline: written.headline.trim().slice(0, LIMITS.headline),
     overview: written.overview.trim().slice(0, LIMITS.overview),
@@ -126,15 +140,17 @@ function tidy(written: WeekText, facts: WeekFacts): WeekText {
     }),
     good: few(written.good),
     noticed: few(written.noticed),
-    suggestions: few(written.suggestions)
+    suggestions: few(written.suggestions),
+    // The same holds for the paragraph about the phone and coding, which is no section: the areas of a page are a closed list.
+    ...(time ? { time } : {})
   }
 }
 
 /** The review in an answer that ended by itself; null when it is not what was asked for. */
-function reviewIn(message: BetaMessage): WeekText | null {
+function reviewIn(message: BetaMessage, asked: ReturnType<typeof textFor>): Written | null {
   if (message.stop_reason !== 'end_turn') return null
   try {
-    return WeekTextSchema.parse(JSON.parse(message.content.map((block) => (block.type === 'text' ? block.text : '')).join('')))
+    return asked.parse(JSON.parse(message.content.map((block) => (block.type === 'text' ? block.text : '')).join('')))
   } catch {
     return null
   }
@@ -153,6 +169,7 @@ export async function writeWeek(userId: string, date: LocalDate, now: Date = new
 
   // The numbers as the page has them, only without the ids of habits, and the person's words.
   const { facts } = week
+  const asked = textFor(facts)
   const data = { ...facts, habits: facts.habits && { ...facts.habits, each: facts.habits.each.map(({ id: _, ...habit }) => habit) }, ...week.words }
   // An answer that was cut short costs as much: it is written down before it is looked into.
   let message: BetaMessage
@@ -162,15 +179,16 @@ export async function writeWeek(userId: string, date: LocalDate, now: Date = new
       betas: [...FALLBACK.betas],
       model: config.assistant.summaryModel,
       max_tokens: MAX_TOKENS,
-      output_config: { effort: 'medium', format: betaZodOutputFormat(WeekTextSchema) },
-      system: WEEK_INSTRUCTIONS,
+      output_config: { effort: 'medium', format: betaZodOutputFormat(asked) },
+      // The instructions say more only in a week that has those numbers, so that every other week is asked for as before.
+      system: facts.time ? `${WEEK_INSTRUCTIONS}\n\n${WEEK_TIME_INSTRUCTIONS}` : WEEK_INSTRUCTIONS,
       messages: [{ role: 'user', content: JSON.stringify(data) }]
     })
   } catch (error) {
     throw modelProblem(error)
   }
   await recordUsage(userId, 'summary', message)
-  const written = reviewIn(message)
+  const written = reviewIn(message, asked)
   if (!written) {
     console.warn(`[assistant] the model wrote no review of the week (${message.stop_reason ?? 'no reason given'})`)
     throw new ApiError(503, 'unavailable', 'The model did not write a review.')

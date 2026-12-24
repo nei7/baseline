@@ -1,15 +1,17 @@
 /** The review of a week: the numbers the app counts for it, the words of a scripted model, and the job that writes it on Monday. */
 import Anthropic from '@anthropic-ai/sdk'
-import { type AssistantSummary, type WeekReview, addDays, dateRange, newId, weekDue } from '@baseline/shared'
+import { type AssistantSummary, HOUR_S, type PeriodFacts, type WeekFacts, type WeekReview, type WeekText, addDays, dateRange, newId, weekDue } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
+import { WEEK_INSTRUCTIONS, WEEK_TIME_INSTRUCTIONS } from '../src/assistant/prompt'
 import { writeDueWeeks } from '../src/assistant/weekly'
 import { db } from '../src/db/client'
-import { assistantSettings, assistantUsage } from '../src/db/schema'
+import { assistantSettings, assistantSummaries, assistantUsage } from '../src/db/schema'
 import { replaceSender } from '../src/reminders/push'
 import { EDGE, type Person, as, createPerson, nightOn, sendNights, validProfile } from './helpers'
 import { type Reply, type SentRequest, respond, text } from './setup/claude'
+import { coded, hours, phoneDay, sendScreen, at as stretch } from './time-days'
 
 /** A week of June 2026 in Warsaw, two hours ahead of UTC; the day of the people here starts at 3. */
 const MONDAY = '2026-06-08'
@@ -214,6 +216,132 @@ describe('the review of a week', () => {
   })
 })
 
+describe('the phone and coding in the review of a week', () => {
+  const TUESDAY = '2026-06-09'
+  const NOON = 12 * HOUR_S
+  const FIREFOX = { id: 'org.mozilla.firefox', name: 'Firefox' }
+  const MAIL = { id: 'com.example.mail', name: 'Poczta' }
+  /** What the request holds the model to. */
+  const heldTo = (request: SentRequest | undefined) => (request?.output_config as { format: { schema: { properties: Record<string, unknown>, required: string[] } } }).format.schema
+  const write = (person: Person) => as(person).put(`/api/v1/assistant/summaries/week/${SUNDAY}`)
+
+  /**
+   * Eleven days before the week with the phone five minutes longer on each, and one of them with
+   * coding. In the week the phone and the editor were read to the end of Monday and of Tuesday,
+   * and on Wednesday only until noon.
+   */
+  async function recorded(person: Person) {
+    const earlier = dateRange(addDays(MONDAY, -11), addDays(MONDAY, -1))
+    await sendScreen(person, ...earlier.map((date, index) => phoneDay(date, [stretch(12, 0, 40 + 5 * index)])))
+    await coded(person, '2026-06-02', 6000)
+    await sendScreen(
+      person,
+      phoneDay(MONDAY, [stretch(12, 0, 60)], { unlocks: { 12: 10 }, apps: [{ ...FIREFOX, seconds: hours({ 12: 3000 }) }] }),
+      phoneDay(TUESDAY, [stretch(12, 0, 100)], { unlocks: { 12: 20 }, apps: [{ ...FIREFOX, seconds: hours({ 12: 1800 }) }, { ...MAIL, seconds: hours({ 13: 1200 }) }] }),
+      phoneDay(WEDNESDAY, [stretch(8, 0, 30)], { until: NOON, unlocks: { 8: 5 }, apps: [{ ...MAIL, seconds: hours({ 8: 600 }) }] })
+    )
+    await coded(person, MONDAY, 7200, { spans: [[9 * HOUR_S, 7200, 'baseline']], projects: [{ name: 'baseline', seconds: 7200 }] })
+    await coded(person, TUESDAY, 3600, { spans: [[20 * HOUR_S, 3600, 'dotfiles']], projects: [{ name: 'dotfiles', seconds: 3600 }] })
+    await coded(person, WEDNESDAY, 1800, { until: NOON, spans: [[10 * HOUR_S, 1800, 'baseline']], projects: [{ name: 'baseline', seconds: 1800 }] })
+  }
+
+  /** What the app counts of that: the Wednesday is in no mean, but its apps and projects were in front too. */
+  const SCREEN = { days: 2, perDayMin: 80, unlocksPerDay: 15, usual: { low: 45, high: 85 }, beforePerDayMin: 75, apps: [{ name: 'Firefox', minutes: 80 }, { name: 'Poczta', minutes: 30 }] }
+  const CODING = { days: 2, minutes: 180, perDayMin: 90, usual: null, beforePerDayMin: 100, projects: [{ name: 'baseline', minutes: 150 }, { name: 'dotfiles', minutes: 60 }], focusMin: 180 }
+  const TIME = {
+    days: [
+      { date: MONDAY, screenMin: 60, unlocks: 10, codingMin: 120, focusMin: 120 },
+      { date: TUESDAY, screenMin: 100, unlocks: 20, codingMin: 60, focusMin: 60 }
+    ],
+    screen: SCREEN,
+    coding: CODING
+  }
+
+  it('have their numbers on the page and a paragraph of their own, from days read to their end', async () => {
+    const person = await personWith()
+    await recorded(person)
+    // A review without the paragraph it was asked for is not a review.
+    script = [answer(), answer({ ...review, time: '  Telefon był odblokowany krócej niż zwykle.  ' })]
+    expect((await write(person)).status).toBe(503)
+    const short = await write(person)
+    expect(short.status).toBe(200)
+    // The card of the week is as it was.
+    expect(await short.json()).not.toHaveProperty('time')
+
+    const week = await weekOf(person)
+    expect(week.facts.time).toEqual(TIME)
+    expect(week.time).toBe('Telefon był odblokowany krócej niż zwykle.')
+    // Nothing else was written down in this week: the phone and coding alone are something to write about, and they are no section.
+    expect(week.sections).toEqual([])
+
+    // The model got the same numbers, was told what they are, and was held to one paragraph more.
+    const request = requests.at(-1)
+    expect(sent(request).time).toEqual(TIME)
+    expect(request!.system).toBe(`${WEEK_INSTRUCTIONS}\n\n${WEEK_TIME_INSTRUCTIONS}`)
+    expect(heldTo(request).required).toContain('time')
+    // Minutes next to what is usual for the person: no score and no aim among them.
+    expect(JSON.stringify(sent(request).time)).not.toMatch(/score|target|goal|aim|limit/i)
+  })
+
+  it('change nothing in a week without their numbers: the same request and the same review', async () => {
+    // Nothing recorded, recorded but kept back, and recorded only on a day that was not read to its end.
+    const [without, kept, early] = [await personWith(), await personWith({ screen: false, coding: false }), await personWith()]
+    await recorded(kept)
+    await sendScreen(early, phoneDay(MONDAY, [stretch(8, 0, 30)], { until: NOON, apps: [{ ...FIREFOX, seconds: hours({ 8: 600 }) }] }))
+    for (const person of [without, kept, early]) {
+      await checkin(person, MONDAY, 4)
+      // A model that writes the paragraph without being asked for it is not heard.
+      script = [answer({ ...review, time: 'Nieproszony akapit.' })]
+      expect((await write(person)).status).toBe(200)
+      const request = requests.at(-1)
+      expect(request!.system).toBe(WEEK_INSTRUCTIONS)
+      expect(Object.keys(heldTo(request).properties)).toEqual(['headline', 'overview', 'sections', 'good', 'noticed', 'suggestions'])
+      expect(sent(request)).not.toHaveProperty('time')
+      expect(JSON.stringify(sent(request))).not.toMatch(/Firefox|Poczta|baseline|dotfiles/)
+      const week = await weekOf(person)
+      expect(week).not.toHaveProperty('time')
+      expect(week.facts).not.toHaveProperty('time')
+    }
+  })
+
+  it('are read each with its own switch', async () => {
+    const [unseen, uncoded] = [await personWith({ screen: false }), await personWith({ coding: false })]
+    for (const person of [unseen, uncoded]) await recorded(person)
+    script = [answer({ ...review, time: 'Kodowanie.' }), answer({ ...review, time: '  ' })]
+
+    await write(unseen)
+    // Without the phone nobody knows which coding it broke into.
+    expect(await weekOf(unseen)).toMatchObject({ time: 'Kodowanie.', facts: { time: { days: [{ date: MONDAY, screenMin: null, unlocks: null, codingMin: 120, focusMin: null }, { date: TUESDAY, screenMin: null, codingMin: 60 }], screen: null, coding: { ...CODING, focusMin: null } } } })
+    expect(JSON.stringify(sent(requests[0]))).not.toMatch(/Firefox|Poczta/)
+
+    await write(uncoded)
+    const week = await weekOf(uncoded)
+    expect(week.facts.time).toEqual({ days: [{ date: MONDAY, screenMin: 60, unlocks: 10, codingMin: null, focusMin: null }, { date: TUESDAY, screenMin: 100, unlocks: 20, codingMin: null, focusMin: null }], screen: SCREEN, coding: null })
+    expect(JSON.stringify(sent(requests[1]))).not.toMatch(/baseline|dotfiles/)
+    // The numbers stand without a paragraph the model left empty.
+    expect(week).not.toHaveProperty('time')
+  })
+
+  it('leave a review from before them as it was', async () => {
+    const person = await personWith()
+    // As a server from before wrote it down: nothing of the phone and coding among the numbers or the words.
+    const mood = { mood: 4, energy: null, stress: null, sleepHours: null }
+    const period: PeriodFacts = { from: MONDAY, to: SUNDAY, habits: null, tasks: null, training: null, weight: null, nutrition: null, mood: { checkins: 1, ...mood }, journal: null, sleep: null, steps: null }
+    const facts: WeekFacts = { from: MONDAY, to: SUNDAY, over: true, habits: null, tasks: null, training: null, weight: null, nutrition: null, sleep: null, steps: null, mood: { days: [{ date: MONDAY, mood: 4, energy: null, stress: null }], ...mood }, journal: null, before: null }
+    const words: WeekText = { headline: review.headline, overview: review.overview, sections: [{ area: 'mood', text: 'Nastrój był równy.' }], good: ['a'], noticed: [], suggestions: [] }
+    await db.insert(assistantSummaries).values({ userId: person.id, kind: 'week', periodStart: MONDAY, text: { headline: review.headline, good: ['a'], noticed: [], suggestions: [] }, facts: period, detail: { text: words, facts, crisis: false } })
+    // What was recorded since changes nothing in it: a review is of what was counted when it was written.
+    await recorded(person)
+
+    const response = await as(person).get(`/api/v1/assistant/weeks/${MONDAY}`)
+    expect(response.status).toBe(200)
+    const week = (await response.json()) as WeekReview
+    expect(week).toMatchObject({ monday: MONDAY, ...words, facts, crisis: false })
+    expect(week).not.toHaveProperty('time')
+    expect(week.facts).not.toHaveProperty('time')
+  })
+})
+
 describe('the review written by itself', () => {
   const at = (now: Date) => writeDueWeeks(() => now)
 
@@ -258,6 +386,15 @@ describe('the review written by itself', () => {
     script = [answer({ ...review, headline: 'Kolejny tydzień.' })]
     expect(await at(new Date(NEXT_MONDAY.getTime() + 7 * 24 * HOUR))).toBe(1)
     expect(await (await as(person).get('/api/v1/assistant/weeks')).json()).toMatchObject({ items: [{ monday: '2026-06-15', headline: 'Kolejny tydzień.' }, { monday: MONDAY }] })
+  })
+
+  it('has the phone and coding in it too, in a week that has their numbers', async () => {
+    const person = await personWith()
+    await sendScreen(person, phoneDay(SUNDAY, [stretch(12, 0, 45)], { unlocks: { 12: 9 } }))
+    await weekly(person, true)
+    script = [answer({ ...review, time: 'Telefon w niedzielę.' })]
+    expect(await at(NEXT_MONDAY)).toBe(1)
+    expect(await weekOf(person)).toMatchObject({ time: 'Telefon w niedzielę.', facts: { over: true, time: { days: [{ date: SUNDAY, screenMin: 45, unlocks: 9 }], screen: { days: 1, perDayMin: 45, unlocksPerDay: 9, usual: null, beforePerDayMin: null, apps: [] }, coding: null } } })
   })
 
   it('tells the browsers that it is there, and nothing of what is in it', async () => {

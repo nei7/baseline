@@ -3,12 +3,13 @@
  * create something as A, then try everything on it as B.
  */
 import Anthropic from '@anthropic-ai/sdk'
-import { addDays, newId } from '@baseline/shared'
+import { addDays, newId, startOfIsoWeek } from '@baseline/shared'
 import { eq, inArray } from 'drizzle-orm'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { replaceClaude } from '../src/assistant/claude'
 import { runTool } from '../src/assistant/tools'
+import { readWeek } from '../src/assistant/week'
 import { replaceWakaTime } from '../src/coding/wakatime'
 import { db } from '../src/db/client'
 import { codingDays, connectionActions, leafletSettings, leaflets, offerPictures, remindersSent } from '../src/db/schema'
@@ -20,6 +21,7 @@ import { type Reply, type SentRequest, call, respond, text } from './setup/claud
 import { PRODUCTS } from './setup/products'
 import { SHOPS } from './setup/shops'
 import { wakaTime } from './setup/wakatime'
+import { at, coded, hours, phoneDay, sendScreen } from './time-days'
 
 describe('profiles and progress', () => {
   it('belong to the person who is logged in', async () => {
@@ -760,6 +762,21 @@ describe('the assistant', () => {
       expect((await runTool(context, 'propose_program', program)).proposal !== undefined).toBe(mine)
       expect((await runTool(context, 'propose_recipe', recipe)).proposal !== undefined).toBe(mine)
     }
+  })
+
+  it('reads the time of days only of its person, for a question and for the review of a week', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    await sendScreen(a, phoneDay(DAY, [at(21, 0, 30)], { apps: [{ id: 'org.mozilla.firefox', name: 'Tajna aplikacja', seconds: hours({ 21: 1800 }) }] }))
+    await coded(a, DAY, 3600, { projects: [{ name: 'tajny projekt', seconds: 3600 }] })
+
+    const told = async (person: Person) => JSON.parse((await runTool({ userId: person.id, today: DAY, allow }, 'get_time', { from: DAY, to: DAY })).content)
+    expect(await told(a)).toMatchObject({ days: [{ date: DAY, coding: { minutes: 60, projects: [{ name: 'tajny projekt' }] }, phone: { minutes: 30, apps: [{ name: 'Tajna aplikacja' }] } }] })
+    expect(await told(b)).toEqual({ from: DAY, to: DAY, days: [], notShared: [] })
+
+    const factsOf = async (person: Person) => (await readWeek(person.id, startOfIsoWeek(DAY), DAY, allow, false)).facts
+    expect((await factsOf(a)).time).toMatchObject({ screen: { days: 1, perDayMin: 30 }, coding: { days: 1, minutes: 60 } })
+    expect(await factsOf(b)).not.toHaveProperty('time')
   })
 
   it('keeps conversations, proposals, summaries and the bill to their person', async () => {

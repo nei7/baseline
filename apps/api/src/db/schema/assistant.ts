@@ -1,6 +1,6 @@
 /** The assistant: consent, conversations as they went to the model, proposals, cost and summaries. */
 import { bigint, boolean, date, index, integer, json, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import type { AssistantAllow, AssistantProposal, PeriodFacts, SummaryText, WeekFacts, WeekText } from '@baseline/shared'
+import type { AssistantAllow, AssistantProposal, PeriodFacts, SummaryText, WeekFacts, WeekText, WeekTimeText } from '@baseline/shared'
 import { users } from './auth'
 
 const owner = () =>
@@ -138,8 +138,8 @@ export const assistantSummaries = pgTable(
     periodStart: date({ mode: 'string' }).notNull(),
     text: jsonb().$type<SummaryText>().notNull(),
     facts: jsonb().$type<PeriodFacts>().notNull(),
-    /** The review of a week in full, next to its short form above; null for a day, and for a week from before reviews. */
-    detail: jsonb().$type<{ text: WeekText, facts: WeekFacts, crisis: boolean }>(),
+    /** The review of a week in full, next to its short form above; null for a day, and for a week from before reviews. Its words have a paragraph about the phone and coding only in a week that has numbers of them. */
+    detail: jsonb().$type<{ text: WeekText | WeekTimeText, facts: WeekFacts, crisis: boolean }>(),
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },
