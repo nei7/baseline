@@ -312,10 +312,13 @@ object Notices {
         return view
     }
 
+    /**
+     * Opens the app at [path]. The number of the notification tells these apart for Android. No address
+     * is put into the intent: Flutter would take it for a link and look for a screen of that name.
+     */
     private fun open(context: Context, id: Int, path: String): PendingIntent {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
             .setAction(NowNotice.OPEN)
-            .setData(Uri.parse("baseline://open/$id"))
             .putExtra("path", path)
         return PendingIntent.getActivity(context, id, intent, FLAGS)
     }
@@ -366,11 +369,14 @@ object Notices {
     /**
      * Sends what a button of a notification on the screen sends under a finger, for the scenarios on
      * the emulator: the button with this word, or the step of a scale that writes down this line.
+     * With neither it is the notification itself, which opens the app.
      * False when the notification is not there or has no such button.
      */
     private fun tap(context: Context, id: Int, label: String?, index: Int, tick: String?): Boolean {
         val shown = notifications(context).activeNotifications.firstOrNull { it.id == id } ?: return false
-        val touch = if (tick == null) {
+        val touch = if (tick == null && label == null) {
+            shown.notification.contentIntent
+        } else if (tick == null) {
             shown.notification.actions?.firstOrNull { it.title.toString() == label }?.actionIntent
         } else {
             NowNotice.tickOn(context, id * NowNotice.BUTTONS + index, tick)

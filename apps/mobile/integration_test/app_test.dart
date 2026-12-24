@@ -27,6 +27,9 @@ import 'package:baseline/features/reminders/week_ready.dart';
 import 'package:baseline/features/scores/today_cards.dart';
 import 'package:baseline/features/screen/screen_store.dart';
 import 'package:baseline/features/time/time_page.dart';
+import 'package:baseline/features/training/rest_timer.dart';
+import 'package:baseline/features/training/training_store.dart';
+import 'package:baseline/features/training/workout_page.dart';
 import 'package:baseline/i18n/texts.dart';
 import 'package:baseline/main.dart';
 import 'package:baseline/offline/local_db.dart';
@@ -607,6 +610,34 @@ void main() {
     await _tap(tester, find.widgetWithText(Btn, t('reminders.switchOff')));
     await _untilShown(tester, 'reminders', gone: true);
     await ala.api.putHabitReminders(body: const HabitReminders(on: false, names: false));
+    await _kill(tester);
+  });
+
+  // The way back to the workout goes through Android: the notification sends its intent to the open app.
+  testWidgets('a touch on the notification of the workout leads back to the workout', (tester) async {
+    _network.online = true;
+    final alarms = PhoneAlarms();
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets, alarms: alarms);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    await _until(tester, find.text(t('nav.training')));
+    final app = ProviderScope.containerOf(tester.element(find.byType(BaselineApp)));
+    final training = app.read(trainingProvider);
+    await training.load();
+    final workout = training.active ?? await training.start(null, t('training.freeWorkout'));
+    app.read(restTimerProvider).start(300, workoutId: workout.id);
+    await _becomes(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    final rest = (await _untilShown(tester, 'timers', title: t('training.rest.label'), frames: false))!;
+    expect(await alarms.press(rest['id']! as int), isTrue);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    await _becomes(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await _until(tester, find.byType(WorkoutPage));
+    app.read(restTimerProvider).stop();
     await _kill(tester);
   });
 

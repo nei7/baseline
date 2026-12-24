@@ -271,6 +271,7 @@ class PhoneAlarms implements Alarms {
 
   /// Sends what a finger on a button of the notification [id] sends: the button that says [label],
   /// or the step of its scale that writes down [tick], which is the [index]th thing to touch there.
+  /// With neither, a finger on the notification itself, which opens the app.
   /// False when Android shows no such button. For the scenarios on the emulator too: nobody can
   /// reach into the notifications of Android from inside the app.
   Future<bool> press(int id, {String? label, String? tick, int index = 0}) async =>

@@ -65,6 +65,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: _root,
     refreshListenable: session,
     redirect: (context, state) => _whereTo(session, state.uri),
+    // A place this version does not know: the day is a better answer than an error in English.
+    onException: (_, _, router) => router.go('/'),
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
