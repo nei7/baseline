@@ -22,9 +22,9 @@ import {
 import { and, asc, eq, gte, lte } from 'drizzle-orm'
 import { eatenOn, targetsUpTo } from '../aims/facts'
 import type { Tx } from '../db/client'
-import { stepDays, trackers, userProfiles, workouts } from '../db/schema'
+import { stepDays, trackers, workouts } from '../db/schema'
 import { countedNights, itsLeader, leaders, mainFirst } from '../nights/counted'
-import { type SinceMidnight, sinceMidnight } from '../time/clock'
+import { type SinceMidnight, sinceMidnight, timeZoneOf } from '../time/clock'
 import { codingOn, screenOn } from '../time/recorded'
 import { journalKindsOn, showedUp, sleepHoursOn } from './facts'
 
@@ -44,8 +44,7 @@ export interface PersonClock {
 }
 
 export async function clockOf(tx: Tx, userId: string, now: Date): Promise<PersonClock> {
-  const [profile] = await tx.select({ timeZone: userProfiles.timeZone }).from(userProfiles).where(eq(userProfiles.userId, userId))
-  const timeZone = profile?.timeZone ?? 'Europe/Warsaw'
+  const timeZone = await timeZoneOf(userId, tx)
   const secondsInto = sinceMidnight(timeZone)
   const dayOf = (moment: Date): LocalDate => localDateAt(moment, timeZone)
   const today = dayOf(now)

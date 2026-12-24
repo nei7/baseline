@@ -5,7 +5,7 @@ import { type Tx, db } from '../db/client'
 import { codingDays, codingLinks } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { oneAtATime } from '../nights/trackers'
-import { dayClock, timeZoneOf } from './clock'
+import { dayClock, timeZoneOf } from '../time/clock'
 import { keepDays, readAt, settleCoding } from './days'
 import { seal, unseal } from './sealed'
 import { problemOf, readNow, wakeCoding } from './sync'
@@ -83,7 +83,6 @@ export async function linkCoding(userId: string, token: string, now: Date = new 
 
 /** Forgets the token. With the days: removes them as well, and settles the habits they kept. Done twice it changes nothing. */
 export async function unlinkCoding(userId: string, withDays: boolean): Promise<CodingLink> {
-  const today = localDateAt(new Date(), await timeZoneOf(userId))
   return db.transaction(async (tx) => {
     await oneAtATime(tx, userId)
     // A reading that is going on loses the link here, and writes nothing more.
@@ -93,8 +92,7 @@ export async function unlinkCoding(userId: string, withDays: boolean): Promise<C
       await settleCoding(
         tx,
         userId,
-        gone.map(({ date }) => date),
-        today
+        gone.map(({ date }) => date)
       )
     }
     return standing(tx, userId)

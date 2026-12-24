@@ -17,7 +17,7 @@
  */
 import { type CodingProblem, DAY_S, type LocalDate, isLocalDate } from '@baseline/shared'
 import type { StoredName } from '../db/schema'
-import { dayClock } from './clock'
+import { dayClock } from '../time/clock'
 
 const API = 'https://api.wakatime.com/api/v1/'
 const PATIENCE_MS = 15_000

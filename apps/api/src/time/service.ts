@@ -32,13 +32,13 @@ import {
 } from '@baseline/shared'
 import { and, asc, eq, gte, lte } from 'drizzle-orm'
 import { db } from '../db/client'
-import { userProfiles, workouts } from '../db/schema'
+import { workouts } from '../db/schema'
 import { loadDayFacts, showedUp } from '../habits/facts'
 import { ApiError } from '../http/errors'
 import { countedNights } from '../nights/counted'
 import { listPlanner } from '../planner/service'
 import { listSteps } from '../signals/service'
-import { type SinceMidnight, sinceMidnight } from './clock'
+import { sinceMidnight, timeZoneOf } from './clock'
 import { type CodingRecorded, type ScreenRecorded, codingOn, screenOn } from './recorded'
 
 const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0)
@@ -49,11 +49,6 @@ const mostFirst = <Named extends NamedSeconds>(named: readonly Named[]): Named[]
 
 /** The reading goes to the end of its day: its numbers will not grow. */
 const whole = (reading: { until: number } | null): boolean => reading !== null && reading.until >= DAY_S
-
-async function clockOf(userId: string): Promise<SinceMidnight> {
-  const [profile] = await db.select({ timeZone: userProfiles.timeZone }).from(userProfiles).where(eq(userProfiles.userId, userId))
-  return sinceMidnight(profile?.timeZone ?? 'Europe/Warsaw')
-}
 
 /** Workouts in the order they began. The same rule as for their points and for the habits they keep: finished, with at least one set done. */
 async function workoutsOn(userId: string, from: LocalDate, to: LocalDate) {
@@ -109,7 +104,7 @@ function nextToSleep(night: SleepSpan, day: ScreenRecorded | null, dayBefore: Sc
 }
 
 export async function readTimeDay(userId: string, date: LocalDate): Promise<TimeDay> {
-  const at = await clockOf(userId)
+  const at = sinceMidnight(await timeZoneOf(userId))
   const [night] = await countedNights(db, userId, date, date)
   const sleep = night ? { from: at(date, night.startedAt), to: at(date, night.endedAt), hours: sleepHoursOf(night) } : null
   const trained = await workoutsOn(userId, date, date)

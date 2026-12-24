@@ -12,7 +12,7 @@ import { DAY_S, type LocalDate, addDays, dateRange } from '@baseline/shared'
 import { and, eq, gt, inArray, min } from 'drizzle-orm'
 import type { Tx } from '../db/client'
 import { codingDays } from '../db/schema'
-import { settleAutoHabits } from '../habits/service'
+import { settleHabits } from '../habits/service'
 import type { CodedDay, Span } from './wakatime'
 
 /** A day as it was read. Without `spans`, its hours were not asked for this time. */
@@ -50,13 +50,12 @@ const written = (day: Kept): string => JSON.stringify([day.until, day.totalS, da
 const earlier = (date: LocalDate | null, other: LocalDate): LocalDate => (date !== null && date < other ? date : other)
 
 /**
- * Settles the habits of the days whose coding changed, in order. The day after each is settled as
- * well, because hours that run over midnight ("from 22 to 2") count the evening before; never a
- * day that has not begun.
+ * Settles the habits of the days whose coding changed, all at once. What depends on such a day
+ * follows by itself there: the day after it for hours that run over midnight, and the rest of its
+ * week for a rule over a week.
  */
-export async function settleCoding(tx: Tx, userId: string, changed: readonly LocalDate[], today: LocalDate): Promise<void> {
-  const after = changed.map((date) => addDays(date, 1)).filter((date) => date <= today)
-  for (const date of [...new Set([...changed, ...after])].sort()) await settleAutoHabits(userId, date, tx)
+export async function settleCoding(tx: Tx, userId: string, changed: readonly LocalDate[]): Promise<void> {
+  await settleHabits(userId, changed, tx)
 }
 
 /**
@@ -110,6 +109,6 @@ export async function keepDays(tx: Tx, userId: string, days: readonly ReadDay[],
       .returning({ date: codingDays.localDate })
     changed.push(...added.map(({ date }) => date))
   }
-  await settleCoding(tx, userId, changed, today)
+  await settleCoding(tx, userId, changed)
   return changed
 }
