@@ -16,7 +16,7 @@ import { wordsOf } from './words'
 export type ProductRow = typeof shopProducts.$inferSelect
 
 /** The columns with what the shop says, without what is worked out of it. */
-const { known: _, knownBy: __, foodId: ___, twinOf: ____, score: _____, claims: ______, hasList: _______, proteinPerZloty: ________, thing: _________, ...told } = getTableColumns(shopProducts)
+const { known: _, knownBy: __, foodId: ___, twinOf: ____, score: _____, claims: ______, hasList: _______, proteinPerZloty: ________, thing: _________, chains: __________, ...told } = getTableColumns(shopProducts)
 type ToldRow = Pick<ProductRow, keyof typeof told>
 
 export function toProduct(row: ToldRow): ShopProduct {

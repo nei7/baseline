@@ -112,6 +112,8 @@ describe('what is known of the products', () => {
     const [other] = await productsOf(['Drugi'])
     await putProducts([{ ...other!, per100: { ...other!.per100!, kcal: 64 } }])
     expect(await workOut()).toBe(2)
+    // In how many chains it is does not change when one of them is read again.
+    expect((await rowOf('drugi-70')).chains).toBe(2)
     expect((await rowOf('pierwszy-7')).known?.per100?.kcal).toBe(64)
   })
 
