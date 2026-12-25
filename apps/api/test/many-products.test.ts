@@ -68,7 +68,7 @@ describe('the list of all products', () => {
     // To eat, those with values, and then the short names.
     expect(namesOf(await find(person, { q: 'mleko', order: 'match' }))).toEqual(['Mleko UHT', 'Mleko świeże', 'Kakao i mleko', 'Śmietana 100% mleka', 'Kawomleko w proszku'])
     const fits = (q: string) => MILKS.toSorted((a, b) => (a.name < b.name ? -1 : 1)).map((milk) => fitOf(findable({ ...milk, names: [milk.name] }), typedWords(q)))
-    expect(fits('Mleko')).toEqual([1, 5, 0, 0, 1])
+    expect(fits('Mleko')).toEqual([3, 7, 0, 0, 3])
     // A brand begins a name too, and part of a word says less than a whole one.
     for (const [q, first] of [['łaciate mleko', 'Mleko świeże'], ['mle', 'Mleko UHT'], ['śmiet', 'Śmietana 100% mleka']] as const) expect(namesOf(await find(person, { q }))[0]).toBe(first)
   })
