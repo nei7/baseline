@@ -11,7 +11,7 @@ const values = (kcal: number, proteinG: number): NonNullable<ShopProduct['per100
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
   id: `lidl-${name}`, sameAs: [], chain: 'Lidl', shop: null, name, brand: null, url: `https://shop.test/${extra.chain}/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
-  priceGr: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: null, liquid: false,
+  priceGr: null, priceFrom: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: null, liquid: false,
   per100: null, per100From: extra.per100 ? 'label' : null, per100Page: null, ingredients: null, ingredientsFrom: extra.ingredients ? 'label' : null, ingredientsPage: null, score: null, ...extra
 })
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
@@ -36,7 +36,7 @@ function server(products: readonly ShopProduct[], filters: ShelfFilters): ShopPr
   const { q, chains, aisle, claims, priced, confirmed, rated, withList, order } = questionOf(filters, TODAY)
   const words = typedWords(q ?? '')
   const textOf = ({ name, brand, chain }: ShopProduct) => normaliseText([name, brand, chain].filter(Boolean).join(' '))
-  const holds = ({ priceGr, priceTo }: ShopProduct) => priceGr !== null && (priceTo === null || priceTo >= TODAY)
+  const holds = ({ priceGr, priceFrom, priceTo }: ShopProduct) => priceGr !== null && (priceFrom === null || priceFrom <= TODAY) && (priceTo === null || priceTo >= TODAY)
   const claimed = ({ per100, per100From, liquid }: ShopProduct) => (per100 && per100From !== 'alike' ? claimsOf(per100, liquid) : [])
   const last = Infinity
   const first: Record<typeof order, (product: ShopProduct) => Key> = {
@@ -88,6 +88,7 @@ const things = Array.from({ length: 90 }, (_, index) => {
     unit: 'g',
     listedBy,
     priceGr: listedBy === 'brand' ? null : oneOf([null, 199, 299, 299, 1299]),
+    priceFrom: index % 9 === 0 ? '2026-12-22' : null,
     priceTo: oneOf([null, null, '2026-12-22', '2026-12-20']),
     per100: oneOf([null, values(60, 3), values(90, 18)]),
     per100From: oneOf(['label', 'alike']),

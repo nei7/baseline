@@ -8,7 +8,7 @@ const per100 = { kcal: 60, proteinG: 3, fatG: 2, carbsG: 5, fiberG: null, sugars
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
   id: `lidl-${name}`, sameAs: [], chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
-  priceGr: null, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
+  priceGr: null, priceFrom: null, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
 })
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
   id: `offer-${name}`, chain: 'Dino', name, product: name.toLowerCase(), category: 'dairy_eggs', amount: null, unit: null, priceGr: 500, regularPriceGr: null, condition: null,

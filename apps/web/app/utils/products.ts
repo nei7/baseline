@@ -101,8 +101,8 @@ function lastPaid(prices: readonly Price[]): Map<string, Price> {
 
 /** Who has the price of a product outside offers, and of which day it is. A copy kept by an earlier version knew only the site. */
 const siteSource = ({ pricedBy, pricedOn, readOn }: ShopProduct) => ({ source: pricedBy ?? 'site', seenOn: pricedOn ?? readOn }) as const
-/** What the site of the chain, or somebody who delivers, asks for it on a day. What it costs after the last day of a price nobody knows. A copy kept by an earlier version says of no last day. */
-const siteAsks = ({ priceGr, priceTo }: ShopProduct, day: LocalDate) => priceGr !== null && (priceTo ?? day) >= day
+/** What the site of the chain, or somebody who delivers, asks for it on a day. Of a price for some days only nobody knows what the thing costs before the first and after the last. A copy kept by an earlier version says of no such days. */
+const siteAsks = ({ priceGr, priceFrom, priceTo }: ShopProduct, day: LocalDate) => priceGr !== null && (priceFrom ?? day) <= day && (priceTo ?? day) >= day
 
 /** Which of two rows of numbers comes first: the first number that differs tells. */
 function compareRanks(a: readonly number[], b: readonly number[]): number {
@@ -374,10 +374,10 @@ export const wordsIn = (cards: readonly ShelfCard[]): WordCounts => countWords(c
 
 /** The price on the page of a product, which was read on one day. One with a last day is an offer until then. */
 function sitePricesOf(product: ShopProduct): PastPrice[] {
-  const { id, priceGr, priceTo, amount, unit, loose, readOn } = product
+  const { id, priceGr, priceFrom, priceTo, amount, unit, loose, readOn } = product
   if (priceGr === null) return []
   const price = { id: `site:${id}`, priceGr, amount, unit, loose }
-  return [priceTo ? { ...price, source: 'offer', from: readOn, to: priceTo, condition: null } : priceOfDay({ ...price, ...siteSource(product) })]
+  return [priceTo ? { ...price, source: 'offer', from: priceFrom ?? readOn, to: priceTo, condition: null } : priceOfDay({ ...price, ...siteSource(product) })]
 }
 
 /**

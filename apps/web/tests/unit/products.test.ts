@@ -11,7 +11,7 @@ const score = (value: number, basis: FoodScore['basis'] = 'counted'): FoodScore 
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
   id: `lidl-${name}`, sameAs: [], chain: 'Lidl', shop: null, name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
-  priceGr: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, per100Page: null, ingredients: null, ingredientsFrom: null, ingredientsPage: null, score: null, ...extra
+  priceGr: null, priceFrom: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, per100Page: null, ingredients: null, ingredientsFrom: null, ingredientsPage: null, score: null, ...extra
 })
 
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
@@ -152,6 +152,11 @@ describe('the cards of the products page', () => {
     expect(until('2026-12-20', [paid('Masło', 649, '2026-12-01')])).toMatchObject({ priceGr: 649, source: 'paid' })
     // Most have no last day, and a copy kept by an earlier version does not say.
     expect([until(null), until(undefined)]).toEqual([expect.objectContaining({ priceGr: 699, until: null }), expect.objectContaining({ priceGr: 699, until: null })])
+  })
+
+  it('take the price of the site from its first day on, and none before that', () => {
+    const from = (priceFrom: string | null | undefined) => cardsOf([product('Masło', { priceGr: 699, priceFrom: priceFrom as null, priceTo: '2026-12-31' })], [], [], TODAY)[0]!.price?.priceGr ?? null
+    expect([from('2026-12-28'), from('2026-12-22'), from(TODAY), from('2026-12-18'), from(null), from(undefined)]).toEqual([null, null, 699, 699, 699, 699])
   })
 
   it('take the values the person chose, then those of the label, then what was matched by the name', () => {
@@ -443,8 +448,9 @@ describe('what the device knows a thing has cost', () => {
     expect(known([product('Kasza')], [], [])).toEqual([])
   })
 
-  it('has a price of the site with a last day as an offer until then', () => {
+  it('has a price of the site with a last day as an offer until then, from its first day or from the day it was read', () => {
     expect(known([product('Masło', { priceGr: 699, priceTo: '2026-12-24' })], [], [])).toEqual([['offer', 699, '2026-12-20', '2026-12-24']])
+    expect(known([product('Masło', { priceGr: 699, priceFrom: '2026-12-18', priceTo: '2026-12-24' })], [], [])).toEqual([['offer', 699, '2026-12-18', '2026-12-24']])
   })
 
   it('is noted down with its plain name, by which the shopping list finds it, unless that is all there is', () => {
