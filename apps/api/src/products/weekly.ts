@@ -1,7 +1,8 @@
 /**
  * Once a week the server looks at the shops by itself (refresh.ts, lists.ts), and at the makers of what they sell
  * (maker-refresh.ts). It asks only those that somebody has looked through by hand once, with a script: a server
- * nobody did that on asks nobody. Then what is new is worked out (worked.ts).
+ * nobody did that on asks nobody. Of the chains without a list it puts in what Open Food Facts knows of
+ * (own-brand-refresh.ts). Then what is new is worked out (worked.ts).
  */
 import { type LocalDate, addDays, localDateAt } from '@baseline/shared'
 import { LISTED_SHOPS } from './chains'
@@ -9,6 +10,7 @@ import { SHOP_SITES } from './facts'
 import { refreshList } from './lists'
 import { isMakersDue, refreshMakerProducts } from './maker-refresh'
 import { takeOverFile } from './older-file'
+import { OWN_BRANDS, refreshOwnBrands } from './own-brand-refresh'
 import { reason } from './patience'
 import { SOURCES, type Source, refreshShopProducts } from './refresh'
 import { forgetWordCounts } from './service'
@@ -44,6 +46,13 @@ export async function listsDue(today: LocalDate, now: Date = new Date()): Promis
     const look = known.get(chain)
     return look !== undefined && !look.busy && isWeekOver(look.asOf, today)
   })
+}
+
+/** Whether it is time for the own brands of the chains without a list: as soon as somebody has looked at any shop, and then once a week. */
+export async function areOwnBrandsDue(today: LocalDate, now: Date = new Date()): Promise<boolean> {
+  const known = await looks(now)
+  const look = known.get(OWN_BRANDS)
+  return look ? !look.busy && isWeekOver(look.asOf, today) : [...known.values()].some(({ asOf }) => asOf !== null)
 }
 
 const tell = (text: string) => console.log(`[products] ${text}`)
@@ -91,8 +100,8 @@ export function startShopProducts(): () => void {
       const today = localDateAt(new Date(), 'Europe/Warsaw')
       // A shop that does not answer is asked again tomorrow.
       if (triedOn === today) return
-      const [sources, lists] = [await sourcesDue(today), await listsDue(today)]
-      const isAnybodyDue = sources.length > 0 || lists.length > 0 || isMakersDue(today)
+      const [sources, lists, ownBrands] = [await sourcesDue(today), await listsDue(today), await areOwnBrandsDue(today)]
+      const isAnybodyDue = sources.length > 0 || lists.length > 0 || ownBrands || isMakersDue(today)
       if (!isAnybodyDue) return
       triedOn = today
       if (sources.length > 0) {
@@ -100,6 +109,10 @@ export function startShopProducts(): () => void {
         if (done) tell(`${done.products} products, ${done.read} pages read, ${done.pictures} new photographs`)
       }
       await readLists(lists, today)
+      if (ownBrands) {
+        const products = await refreshOwnBrands(today)
+        if (products !== null) tell(`${products} products of the chains without a list, from Open Food Facts`)
+      }
       if (isMakersDue(today)) {
         const { products, read, asked } = await refreshMakerProducts(today)
         tell(`${products} products by their makers and barcodes, ${read} pages read, ${asked} barcodes asked for`)

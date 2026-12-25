@@ -4,6 +4,7 @@
  * there for some weeks is gone. What only the page of a product says, mostly what it is made of, is
  * read once, and again after some months, a part of the pages every week: there are tens of thousands of them, and
  * a shop is asked for one thing a second. Photographs are not fetched here, but when somebody first looks (photos.ts).
+ * Then what only Open Food Facts knows of the own brands of the shop comes in next to all that (own-brand-refresh.ts).
  */
 import { type LocalDate, addDays } from '@baseline/shared'
 import { type Get, asked, askedInPieces, unlessGone } from '../http/asking'
@@ -11,6 +12,7 @@ import { picturedAt } from '../nutrition/product-catalog'
 import { type ShopProduct, keyOf, plainChain, pricesWith, sitePrices, withOffer } from './facts'
 import { forgetPicturesOf } from './folder'
 import { shareWords } from './maker-match'
+import { putOwnBrandsOf } from './own-brand-refresh'
 import { patience } from './patience'
 import { photoElsewhere } from './pictures'
 import { beginLooks, endLooks, everyOne, goOnLooking, leaveProducts, putProducts } from './store'
@@ -50,7 +52,13 @@ export async function refreshList(shop: ListedShop, today: LocalDate, tell: (tex
     const tiles = await shop.list(ask, say)
     const { products, gone } = await putList(shop, tiles, today)
     say(`${products} products listed`)
-    const read = await readPages(shop, ask, today, pages, say)
+    let read = 0
+    try {
+      read = await readPages(shop, ask, today, pages, say)
+    } finally {
+      // Some shops say only on the pages which barcode a product has.
+      say(`${await putOwnBrandsOf(chain, today)} products of its own brands from Open Food Facts`)
+    }
     seenThrough = true
     return { chain, products, gone, read }
   } finally {
@@ -152,7 +160,7 @@ async function readPages({ chain, page }: ListedShop, ask: Get, today: LocalDate
   if (!page) return 0
   const longAgo = addDays(today, -REREAD_DAYS)
   const due = [...(await everyOne(chain)).values()]
-    .filter(({ product: { readOn, pageReadOn }, goneOn }) => goneOn === null && readOn === today && (pageReadOn === undefined || pageReadOn <= longAgo))
+    .filter(({ product: { listedBy, readOn, pageReadOn }, goneOn }) => goneOn === null && listedBy !== 'brand' && readOn === today && (pageReadOn === undefined || pageReadOn <= longAgo))
     .map(({ product }) => product)
     .toSorted((a, b) => ((a.pageReadOn ?? '') < (b.pageReadOn ?? '') ? -1 : (a.pageReadOn ?? '') > (b.pageReadOn ?? '') ? 1 : 0))
   const attempt = patience(chain)
