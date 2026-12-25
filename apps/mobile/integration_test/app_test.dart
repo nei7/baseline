@@ -855,7 +855,9 @@ void main() {
     final ala = await _ala();
     Finder inSheet(Finder what) => find.descendant(of: find.byType(BottomSheet).last, matching: what);
     Future<void> to(String page) async {
-      await _tap(tester, find.text(t('nav.nutrition')));
+      await _until(tester, find.text(t('nav.nutrition')));
+      // "Dziś" has a card with the same word: the bar below comes last.
+      await _tap(tester, find.text(t('nav.nutrition')).last);
       await _tap(tester, find.widgetWithText(Btn, t(page)));
     }
 
