@@ -60,13 +60,16 @@ describe('what somebody typed', () => {
     expect(findable({ names: ['Jabłka'], brand: null, chain: 'Lidl', amount: 1000, unit: 'g', loose: true }).text).toBe('| jablka | lidl |')
   })
 
-  it('is answered best by its own words, then by one that begins so, then by a part of one, and in each first by what begins with it', () => {
+  it('is answered best by a name that says just that, then by its own words, by one that begins so, by a part of one, and in each first by what begins with it', () => {
     const words = typedWords('ser')
-    expect(['Ser gouda', 'Tosty ser szynka', 'Serek wiejski', 'Biały serek', 'Deser'].map((name) => fitOf(thing(name), words))).toEqual([0, 1, 2, 3, 5])
+    expect(['Ser 1 kg', 'Ser gouda', 'Tosty ser szynka', 'Serek wiejski', 'Biały serek', 'Deser'].map((name) => fitOf(thing(name), words))).toEqual([0, 2, 3, 4, 5, 7])
     // The brand begins a name as well, wherever the shop has it.
-    expect([thing('Skyr naturalny', 'Piątnica'), thing('Piątnica skyr naturalny')].map((one) => fitOf(one, typedWords('piątnica skyr')))).toEqual([0, 0])
+    expect([thing('Skyr naturalny', 'Piątnica'), thing('Piątnica skyr naturalny')].map((one) => fitOf(one, typedWords('piątnica skyr')))).toEqual([2, 2])
+    expect(fitOf(thing('Skyr', 'Piątnica'), typedWords('skyr piątnica'))).toBe(0)
     expect(fitOf(thing('Świeże jaja'), typedWords('jajka'))).toBe(0)
-    expect(fitOf(thing('Coca-Cola'), typedWords('cola'))).toBe(1)
+    expect(fitOf(thing('Coca-Cola'), typedWords('cola'))).toBe(3)
+    // A number that was typed has to be there, but it is no name.
+    expect([fitOf(thing('Mleko 2%'), typedWords('mleko 2%')), fitOf(thing('Sok 100%'), typedWords('100%'))]).toEqual([0, 3])
     expect(fitOf(thing('cokolwiek'), [])).toBe(0)
   })
 

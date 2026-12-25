@@ -126,10 +126,10 @@ const hasStem = ({ stems }: Findable, { stem }: TypedWord): boolean => stem !== 
 export const isAnswer = (thing: Findable, words: readonly TypedWord[]): boolean => words.every((typed) => thing.text.includes(typed.word) || hasStem(thing, typed))
 
 /**
- * How well something answers what was typed, the lower the better: 0 where all of that are words of it, 2 where some only
- * begin one, as "ser" does "Serek", and 4 where one stands within a word, as in "deser". One more where the name, or the
- * brand, does not begin with the first of them, as in "Kakao i mleko". The server puts products in this order too
- * (apps/api/src/products/service.ts).
+ * How well something answers what was typed, the lower the better: 0 where its name says nothing else, as "Banany 1 kg" does not,
+ * 2 where all of that are words of it, as in "Banany suszone", 4 where some only begin one, as "ser" does "Serek", and 6 where one
+ * stands within a word, as in "deser". One more where the name, or the brand, does not begin with the first of them, as
+ * in "Kakao i mleko". The server puts products in this order too (apps/api/src/products/service.ts).
  */
 export function fitOf(thing: Findable, words: readonly TypedWord[]): number {
   const [first] = words
@@ -138,5 +138,7 @@ export function fitOf(thing: Findable, words: readonly TypedWord[]): number {
   const isWord = (typed: TypedWord) => text.includes(` ${typed.word} `) || hasStem(thing, typed)
   const begins = (typed: TypedWord) => text.includes(` ${typed.word}`) || hasStem(thing, typed)
   const isFirst = text.includes(`| ${first.word}`) || (first.stem !== null && stems.values().next().value === first.stem)
-  return (words.every(isWord) ? 0 : words.every(begins) ? 2 : 4) + (isFirst ? 0 : 1)
+  const said = new Set(words.flatMap(({ stem }) => stem ?? []))
+  const isJustThat = said.size > 0 && [...stems].every((stem) => said.has(stem))
+  return (words.every(isWord) ? (isJustThat ? 0 : 2) : words.every(begins) ? 4 : 6) + (isFirst ? 0 : 1)
 }

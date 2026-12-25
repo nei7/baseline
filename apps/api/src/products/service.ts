@@ -1,6 +1,6 @@
 /** The products of the shops, as the app shows them. The same for everybody, but for which chains go first, and for those somebody's offers are about. */
 import { BAND_FROM, LISTED_BY, type LocalDate, type NutrientsInside, type PictureFrom, type ProductOrder, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProductQuery, type ShopProducts, type ShopProductsLike, type SimilarProductList, type Twin, type TypedWord, type WordCounts, addDays, areOfAKind, calledBy, chainOfShop, firstIn, inCommon, kindIn, listName, nameKey, normaliseText, typedWords } from '@baseline/shared'
-import { type SQL, and, arrayContains, arrayOverlaps, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
+import { type SQL, and, arrayContained, arrayContains, arrayOverlaps, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '../db/client'
 import { followedShops, offers, prices, shopLooks, shopProducts } from '../db/schema'
@@ -122,7 +122,9 @@ function fit(query: string): SQL[] {
   const areWords = and(...words.map((typed) => or(saysLike(`% ${literally(typed.word)} %`), hasStem(typed))))
   const beginWords = and(...words.map((typed) => or(saysLike(`% ${literally(typed.word)}%`), hasStem(typed))))
   const isFirst = or(saysLike(`%| ${literally(first.word)}%`), first.stem === null ? undefined : sql`${shopProducts.stems}[1] = ${first.stem}`)
-  return [sql`(case when ${areWords} then 0 when ${beginWords} then 2 else 4 end) + (case when ${isFirst} then 0 else 1 end)`]
+  const said = words.flatMap(({ stem }) => stem ?? [])
+  const isJustThat = said.length === 0 ? sql`false` : arrayContained(shopProducts.stems, said)
+  return [sql`(case when ${areWords} then (case when ${isJustThat} then 0 else 2 end) when ${beginWords} then 4 else 6 end) + (case when ${isFirst} then 0 else 1 end)`]
 }
 
 export const holdsOn = (date: LocalDate, { priceGr, priceFrom, priceTo }: Products = shopProducts): SQL =>
