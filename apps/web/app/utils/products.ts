@@ -1,4 +1,4 @@
-import { type Aisle, BAND_FROM, type Claim, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, aisleOf, claimsOf, listName, nameKey, nameStems, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, unitPrice } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -14,6 +14,8 @@ export interface CardPrice {
   seenOn: LocalDate | null
   /** The last day of a price of the site, where the site names one. */
   until: LocalDate | null
+  /** The one shop of the chain that asks for it, where each has prices of its own. */
+  shop: string | null
 }
 
 /** A price the person typed in, as much as is needed to put it right. */
@@ -64,7 +66,16 @@ export interface ShelfCard {
   text: string
 }
 
-const entryOf = (chain: string, name: string) => `${normaliseText(chain)}|${normaliseText(name)}`
+/** Asked about every card, while there are only so many shops. */
+const chainNames = new Map<string, string>()
+/** The chain a shop is of: a price or an offer typed in may name the shop as the map does, "Carrefour Express". */
+export function chainOf(shop: string): string {
+  const chain = chainNames.get(shop) ?? chainOfShop(shop)
+  chainNames.set(shop, chain)
+  return chain
+}
+
+const entryOf = (chain: string, name: string) => `${normaliseText(chainOf(chain))}|${normaliseText(name)}`
 
 /** The same product under other numbers of its shop. A copy kept on the device by an earlier version knows none of them, or only the numbers. */
 export const twinsOf = ({ sameAs }: ShopProduct): Twin[] => (sameAs ?? []).filter(twin => typeof twin === 'object')
@@ -113,8 +124,8 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
   function outsideOffers(own: Price | null, product: ShopProduct | null): CardPrice | null {
     const site = product !== null && siteAsks(product, today) ? product : null
     // What the person saw at the till counts until the site has something newer.
-    if (own && (!site || own.seenOn >= siteSource(site).seenOn)) return { priceGr: own.priceGr, amount: own.amount, unit: own.unit, source: 'paid', seenOn: own.seenOn, until: null }
-    return site && { priceGr: site.priceGr!, amount: site.amount, unit: site.unit, ...siteSource(site), until: site.priceTo ?? null }
+    if (own && (!site || own.seenOn >= siteSource(site).seenOn)) return { priceGr: own.priceGr, amount: own.amount, unit: own.unit, source: 'paid', seenOn: own.seenOn, until: null, shop: null }
+    return site && { priceGr: site.priceGr!, amount: site.amount, unit: site.unit, ...siteSource(site), until: site.priceTo ?? null, shop: site.shop ?? null }
   }
 
   /**
@@ -125,8 +136,8 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
   function priceOf(offer: Offer | null, outside: () => CardPrice | null): CardPrice | null {
     if (!offer) return outside()
     const over = isOver(offer, today)
-    if (!over && offer.priceGr !== null) return { priceGr: offer.priceGr, amount: offer.amount, unit: offer.unit, source: 'offer', seenOn: null, until: null }
-    const before = offer.regularPriceGr === null ? null : { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before' as const, seenOn: over ? offer.validFrom : null, until: null }
+    if (!over && offer.priceGr !== null) return { priceGr: offer.priceGr, amount: offer.amount, unit: offer.unit, source: 'offer', seenOn: null, until: null, shop: null }
+    const before = offer.regularPriceGr === null ? null : { priceGr: offer.regularPriceGr, amount: offer.amount, unit: offer.unit, source: 'before' as const, seenOn: over ? offer.validFrom : null, until: null, shop: null }
     return over ? outside() ?? before : before ?? outside()
   }
 
@@ -240,17 +251,25 @@ export function otherNameOf({ offer, product }: Pick<ShelfCard, 'offer' | 'produ
 
 const namesakesIn = oncePerList(cards => namesakeFinder(cards.flatMap(card => fullNames(card).map(name => ({ card, name }))), ({ name }) => name))
 
-/** What other chains sell under just the same name, whatever its size. */
-export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCard[] {
-  const find = namesakesIn(cards)
-  const named = new Set(fullNames(card).flatMap(name => find(name).map(({ card: other }) => other)))
-  return [...named].filter(({ chain }) => chain !== card.chain).sort((a, b) => byName.compare(a.chain, b.chain))
-}
-
 /** What a kilogram or a litre of it costs today. An offer that has not begun asks for nothing yet, and a piece weighs what it weighs. */
 function perMeasure({ price, later }: ShelfCard): UnitPrice | null {
   const unit = price && !(later && price.source === 'offer') ? unitPrice(price) : null
   return unit?.per === 'piece' ? null : unit
+}
+
+/** What other chains sell under just the same name, whatever its size: first what can be compared, the cheapest by the kilogram or the litre in front, then what only has a price. */
+export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCard[] {
+  const find = namesakesIn(cards)
+  const named = new Set(fullNames(card).flatMap(name => find(name).map(({ card: other }) => other)))
+  const per = perMeasure(card)?.per
+  return [...named]
+    .filter(({ chain }) => chainOf(chain) !== chainOf(card.chain))
+    .map((other) => {
+      const its = perMeasure(other)
+      return { other, gr: its && (per === undefined || its.per === per) ? its.gr : Infinity }
+    })
+    .sort((a, b) => (a.gr === b.gr ? 0 : a.gr - b.gr) || Number(a.other.price === null) - Number(b.other.price === null) || byName.compare(a.other.chain, b.other.chain))
+    .map(({ other }) => other)
 }
 
 /** The name rules pass over it, but it costs more for a reason. */
@@ -266,41 +285,11 @@ export function savedThere(card: ShelfCard, other: ShelfCard): UnitPrice | null 
 /** In plain words, where they are known: a brand says nothing about what a thing is like. */
 const plainName = ({ product, offer }: ShelfCard): string => product?.name ?? offer!.product
 
-/** What comes after it is what a thing has in it or is meant for, not what it is: a biscuit with butter is no butter. */
-const PHRASE = /[,:]|\s(?:z|ze|w|we|o|na|do)\s/u
-
-interface Called {
-  card: ShelfCard
-  /** All its words, and how much fat or cocoa it says it has. */
-  words: Set<string>
-  /** Those that say what it is. */
-  itself: Set<string>
-  /** Of those, the one that most names of its category begin with, for the first one may be a brand: "masło" of "Łaciate masło ekstra". */
-  kind: string | undefined
+/** What a card is called and of what kind it is, by how things are called in all. */
+function callingOf(card: ShelfCard, words: WordCounts) {
+  const called = calledBy(plainName(card))
+  return { called, kind: kindIn(card.category, called, words) }
 }
-
-/** How all the cards are called, and how much a word in common says: the fewer things have it, the more. */
-const callingsIn = oncePerList((cards) => {
-  const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1)
-  const holders = new Map<string, number>()
-  const firsts = new Map<string, number>()
-  const called = cards.map((card): Called => {
-    const name = plainName(card)
-    const said = name.split(PHRASE)[0]!
-    const stems = nameStems(name)
-    const itself = said === name ? stems : nameStems(said)
-    const words = new Set([...stems, ...[...name.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map(([, share]) => `${Number(share!.replace(',', '.'))}%`)])
-    for (const word of words) count(holders, word)
-    const [kind] = itself
-    if (kind !== undefined) count(firsts, `${card.category} ${kind}`)
-    return { card, words, itself, kind }
-  })
-  for (const one of called) {
-    const timesFirst = (word: string) => firsts.get(`${one.card.category} ${word}`) ?? 0
-    for (const word of one.itself) if (timesFirst(word) > timesFirst(one.kind!)) one.kind = word
-  }
-  return { called, weightOf: (word: string) => Math.log(1 + cards.length / holders.get(word)!) }
-})
 
 /** Milk and condensed milk share a name, but one has less than half the energy of the other. */
 function isFarInEnergy(a: ShelfCard, b: ShelfCard): boolean {
@@ -319,24 +308,22 @@ const leastCommon = (a: ShelfCard, b: ShelfCard) => (a.aisle === b.aisle ? LEAST
 const LEAST_OF_MOST = 0.35
 
 /**
- * Things of the same kind in any chain, the most alike in name first, then the better rated. Two
- * are of a kind when the kind of one stands in what the other is called. Tried on 2026-12-22 on the
+ * Things of the same kind in any chain, the most alike in name first, then the better rated. The server
+ * finds the products (GET /shop-products/like), and the offers of the person come between them by the same rule. Tried on 2026-12-22 on the
  * 2030 things of three chains that have a category: 86 in 100 have something alike. Read for 30 of
  * them taken at random, 118 of the 129 shown first were what a person would call alike.
+ * @param words how the things are called in all, not only these.
  */
-export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCard[] {
-  const { called, weightOf } = callingsIn(cards)
-  const mine = called.find(one => one.card.id === card.id)
-  if (card.category === null || !mine?.kind) return []
-  const weigh = (words: Iterable<string>) => [...words].reduce((sum, word) => sum + weightOf(word), 0)
+export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[], words: WordCounts): ShelfCard[] {
+  const mine = callingOf(card, words)
+  if (card.category === null || mine.kind === null) return []
   const same = new Set(elsewhere(card, cards))
   const found: { other: ShelfCard, common: number }[] = []
-  for (const its of called) {
-    const other = its.card
-    if (its === mine || other.category !== card.category || !its.kind || !(its.itself.has(mine.kind) || mine.itself.has(its.kind))) continue
-    if (same.has(other) || isFarInEnergy(card, other)) continue
-    const both = weigh([...mine.words].filter(word => its.words.has(word)))
-    const common = both / (weigh(mine.words) + weigh(its.words) - both)
+  for (const other of cards) {
+    if (other.id === card.id || other.category !== card.category || same.has(other) || isFarInEnergy(card, other)) continue
+    const its = callingOf(other, words)
+    if (!areOfAKind(mine, its)) continue
+    const common = inCommon(mine.called, its.called, words)
     if (common >= leastCommon(card, other)) found.push({ other, common })
   }
   const most = Math.max(0, ...found.map(({ common }) => common))
@@ -346,6 +333,9 @@ export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[]): ShelfC
     .sort((a, b) => step(b.common) - step(a.common) || (b.other.score?.value ?? 0) - (a.other.score?.value ?? 0) || byName.compare(a.other.name, b.other.name))
     .map(({ other }) => other)
 }
+
+/** How the things on these cards are called: all there is to go by when the server cannot be asked. */
+export const wordsIn = (cards: readonly ShelfCard[]): WordCounts => countWords(cards.map(card => ({ category: card.category, called: calledBy(plainName(card)) })))
 
 /** The price on the page of a product, which was read on one day. One with a last day is an offer until then. */
 function sitePricesOf(product: ShopProduct): PastPrice[] {
@@ -437,6 +427,12 @@ export function isPictureBorrowed(card: Pictured): boolean {
  */
 export const isUnconfirmed = ({ product, offer, paid }: Pick<ShelfCard, 'product' | 'offer' | 'paid'>): boolean => product?.listedBy === 'brand' && offer === null && paid === null
 
+/** Its chain says no more than what it is called: no price, no photograph, nothing of what is in it. */
+export const isNameAlone = ({ product, offer, paid }: Pick<ShelfCard, 'product' | 'offer' | 'paid'>): boolean =>
+  product !== null && offer === null && paid === null
+  && product.listedBy === 'site' && product.priceGr === null && product.barcode === null
+  && product.pictureFrom !== 'shop' && product.per100From !== 'label' && product.ingredientsFrom !== 'label'
+
 /** Something on the card is of Open Food Facts, or an estimate made of its products: their terms ask for a word about them. What was matched and has no barcode is of the app's own catalogue. */
 export const isOfOpenFoodFacts = ({ offer, more, product, factsFrom, ingredientsFrom, score }: ShelfCard): boolean =>
   [offer, ...more.map(other => other.offer)].some(one => one?.matched?.barcode)
@@ -471,31 +467,128 @@ export const noFilters = (): ShelfFilters => ({ query: '', chains: [], onOffer: 
 
 export const proteinOfCard = ({ price, facts }: ShelfCard): number | null => (price && facts ? proteinPerZloty(price, facts.per100.proteinG) : null)
 
-/** The cards that fit, in the order asked for; equal ones by name. What the order says nothing about comes last. */
-export function chosenCards(cards: readonly ShelfCard[], filters: ShelfFilters): ShelfCard[] {
-  const words = normaliseText(filters.query).split(/\s+/).filter(Boolean)
-  const fits = (card: ShelfCard) =>
-    words.every(word => card.text.includes(word))
-    && (filters.chains.length === 0 || filters.chains.includes(card.chain))
-    && (!filters.onOffer || (card.offer !== null && !card.ended))
-    && (!filters.priced || card.price !== null)
-    && (!filters.confirmed || !isUnconfirmed(card))
-    && (!filters.rated || (card.score !== null && card.score.value >= BAND_FROM.often))
-    && (!filters.withList || card.ingredients !== null)
-    && (filters.aisle === 'all' || card.aisle === filters.aisle)
-    && filters.claims.every(claim => card.claims.includes(claim))
+/** On offer today, or soon. */
+const isOnOffer = ({ offer, ended }: ShelfCard) => offer !== null && !ended
 
-  const rank: Record<ShelfOrder, (card: ShelfCard) => number> = {
-    // Offers that hold, those that begin soon, products with a price, the rest, and those the shops may not have any more; a thing whose offer is over is a product.
-    offers: card => (card.offer && !card.ended ? (card.later ? 1 : 0) : card.price ? 2 : isUnconfirmed(card) ? 4 : 3),
-    score: card => -(card.score?.value ?? -Infinity),
-    price: card => card.price?.priceGr ?? Infinity,
-    name: () => 0,
-    protein: card => -(proteinOfCard(card) ?? -Infinity)
+/** Whether a card is what is looked for. The server goes by the same conditions (apps/api/src/products/service.ts), but for the offers: of those it knows nothing here. */
+function fitsIn({ query, chains, onOffer, priced, confirmed, rated, withList, aisle, claims }: ShelfFilters): (card: ShelfCard) => boolean {
+  const words = typedWords(query)
+  return card =>
+    words.every(word => card.text.includes(word))
+    && (chains.length === 0 || chains.includes(chainOf(card.chain)))
+    && (!onOffer || isOnOffer(card))
+    && (!priced || card.price !== null)
+    && (!confirmed || !isUnconfirmed(card))
+    && (!rated || (card.score !== null && card.score.value >= BAND_FROM.often))
+    && (!withList || card.ingredients !== null)
+    && (aisle === 'all' || card.aisle === aisle)
+    && claims.every(claim => card.claims.includes(claim))
+}
+
+interface Queued {
+  card: ShelfCard
+  /** What the order goes by, the lower the further in front. What it says nothing about comes last. */
+  ranks: readonly number[]
+  /** Equal ones go by name. */
+  name: string
+}
+
+/** Where a card stands. The products of the server come in this very order, so it may only change together with that. */
+function queuedBy({ order, query }: ShelfFilters): (card: ShelfCard) => Queued {
+  const words = typedWords(query)
+  const ranks: Record<ShelfOrder, (card: ShelfCard) => number[]> = {
+    // Offers that hold, those that begin soon, then the rest: a thing whose offer is over is a product. In each what is called as was typed is in front.
+    // Then products with a price, those without, and those the shops may not have any more.
+    offers: card => [isOnOffer(card) ? Number(card.later) : 2, fitOf(card.text, words), isOnOffer(card) || card.price ? 0 : isUnconfirmed(card) ? 2 : 1],
+    score: card => [-(card.score?.value ?? -Infinity)],
+    price: card => [card.price?.priceGr ?? Infinity],
+    name: () => [],
+    protein: card => [-(proteinOfCard(card) ?? -Infinity)]
   }
-  return cards
-    .filter(fits)
-    .map(card => ({ card, rank: rank[filters.order](card) }))
-    .sort((a, b) => (a.rank === b.rank ? 0 : a.rank < b.rank ? -1 : 1) || byName.compare(a.card.name, b.card.name))
-    .map(({ card }) => card)
+  return card => ({ card, ranks: ranks[order](card), name: sortNameOf(card.name) })
+}
+
+function inTurn(a: Queued, b: Queued): number {
+  const at = a.ranks.findIndex((rank, index) => rank !== b.ranks[index])
+  if (at >= 0) return a.ranks[at]! < b.ranks[at]! ? -1 : 1
+  if (a.name !== b.name) return a.name < b.name ? -1 : 1
+  return a.card.id === b.card.id ? 0 : a.card.id < b.card.id ? -1 : 1
+}
+
+const queueOf = (cards: readonly ShelfCard[], filters: ShelfFilters): Queued[] => cards.filter(fitsIn(filters)).map(queuedBy(filters)).sort(inTurn)
+
+/** The cards that fit, in the order asked for. */
+export const chosenCards = (cards: readonly ShelfCard[], filters: ShelfFilters): ShelfCard[] => queueOf(cards, filters).map(({ card }) => card)
+
+// ---- the list of the server ---------------------------------------------------------------------
+
+/** What to ask the server for, to get the products these filters mean. */
+export function questionOf({ query, chains, priced, confirmed, rated, withList, aisle, claims, order }: ShelfFilters, date: LocalDate) {
+  const flag = (on: boolean) => (on ? 'true' as const : undefined)
+  return {
+    date,
+    q: query.trim() || undefined,
+    chains: chains.join(',') || undefined,
+    aisle: aisle === 'all' ? undefined : aisle,
+    claims: claims.join(',') || undefined,
+    priced: flag(priced),
+    confirmed: flag(confirmed),
+    rated: flag(rated),
+    withList: flag(withList),
+    order: order === 'offers' ? 'shelf' as const : order
+  }
+}
+
+/** What the server has for some filters, as far as it was asked for, in its order. */
+export interface Served {
+  items: readonly ShopProduct[]
+  /** How many there are in all. */
+  total: number
+  /** The last of them is here. */
+  whole: boolean
+}
+
+/** The person has something of their own to say about it: an offer, over or not, or what they paid. The server knows nothing of that here. */
+export const isOwn = ({ offer, paid }: Pick<ShelfCard, 'offer' | 'paid'>): boolean => offer !== null || paid !== null
+
+/** The list grows under the eyes of the person: what is on it already is not made again each time. */
+const plainCards = new WeakMap<ShopProduct, { today: LocalDate, card: ShelfCard }>()
+/** A product as the server has it. */
+function plainCard(product: ShopProduct, today: LocalDate): ShelfCard {
+  const made = plainCards.get(product)
+  if (made?.today === today) return made.card
+  const card = cardsOf([product], [], [], today)[0]!
+  plainCards.set(product, { today, card })
+  return card
+}
+
+/**
+ * The list of the server with the cards of the person in it. Its products stay as they came, and each own card
+ * goes where the same order puts it, instead of the product that is on it. One that belongs after the last
+ * product that is here waits: what comes before it is not here yet.
+ * @param own all the cards that are the person's own (isOwn), also those the filters leave out.
+ * @returns the cards, and how many there will be once all of them are here.
+ */
+export function putAmong(own: readonly ShelfCard[], served: Served, filters: ShelfFilters, today: LocalDate): { cards: ShelfCard[], total: number } {
+  const queued = queuedBy(filters)
+  const waiting = queueOf(own, filters)
+  const all = waiting.length
+  const theirs = own.flatMap(({ product }) => product ?? [])
+  const taken = new Set(theirs.flatMap(product => [product, ...twinsOf(product)]).map(({ id }) => id))
+  const cards: ShelfCard[] = []
+  for (const product of served.items) {
+    const its = queued(plainCard(product, today))
+    while (waiting.length > 0 && inTurn(waiting[0]!, its) < 0) cards.push(waiting.shift()!.card)
+    if (!taken.has(product.id)) cards.push(its.card)
+  }
+  const last = waiting.map(({ card }) => card)
+  if (served.whole) {
+    cards.push(...last)
+    return { cards, total: cards.length }
+  }
+  // Nothing of the server comes before an offer, so those need not wait even for its first answer.
+  if (filters.order === 'offers') cards.push(...last.filter(isOnOffer))
+  // The server has counted the products that are on own cards too, where they fit by themselves.
+  const counted = theirs.map(product => plainCard(product, today)).filter(fitsIn(filters)).length
+  return { cards, total: served.total - counted + all }
 }

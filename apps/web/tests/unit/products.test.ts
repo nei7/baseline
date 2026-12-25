@@ -1,6 +1,6 @@
-import type { FoodScore, Offer, Price, ReadyRecipe, Recipe, ShopProduct, Twin } from '@baseline/shared'
+import { type FoodScore, type Offer, type Price, type ReadyRecipe, type Recipe, type ShopProduct, type Twin, type WordCounts } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { type ShelfCard, alikeCards, cardAt, cardsOf, chosenCards, elsewhere, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere } from '../../app/utils/products'
+import { type ShelfCard, alikeCards, cardAt, cardsOf, chosenCards, elsewhere, isNameAlone, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere, wordsIn } from '../../app/utils/products'
 import { recipeRows } from '../../app/utils/recipes'
 
 const TODAY = '2026-12-21'
@@ -10,8 +10,8 @@ const values = (kcal: number, proteinG: number): NonNullable<ShopProduct['per100
 const score = (value: number, basis: FoodScore['basis'] = 'counted'): FoodScore => ({ value, raises: [], lowers: [], industrial: [], basis })
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
-  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
-  priceGr: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
+  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', shop: null, name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
+  priceGr: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, per100Page: null, ingredients: null, ingredientsFrom: null, ingredientsPage: null, score: null, ...extra
 })
 
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
@@ -109,7 +109,7 @@ describe('the cards of the products page', () => {
     expect(priceOf([product('Masło', { priceGr: 699, amount: 200, unit: 'g' })], [offer('Masło', over)], [paid('Masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 699, source: 'site', seenOn: '2026-12-20' })
     // A price in the book is of this very butter: "Masło" there, from the shopping list, may be of any other.
     expect(priceOf([], [offer('Pilos Masło ekstra', { ...over, product: 'masło' })], [paid('pilos masło ekstra', 649, '2026-12-19'), paid('Masło', 100, '2026-12-20')], TODAY)).toMatchObject({ priceGr: 649, source: 'paid', seenOn: '2026-12-19' })
-    expect(priceOf([], [offer('Masło', over)], [], TODAY)).toEqual({ priceGr: 599, amount: null, unit: null, source: 'before', seenOn: '2026-12-14', until: null })
+    expect(priceOf([], [offer('Masło', over)], [], TODAY)).toEqual({ priceGr: 599, amount: null, unit: null, source: 'before', seenOn: '2026-12-14', until: null, shop: null })
     expect(priceOf([], [offer('Masło', { ...over, regularPriceGr: null })], [paid('Masło', 649, '2026-12-19', { chain: 'Dino' })], TODAY)).toBeNull()
     // While it holds, the price is that of the offer, as ever.
     expect(priceOf([], [offer('Masło', { ...over, validTo: TODAY })], [paid('Masło', 649, '2026-12-19')], TODAY)).toMatchObject({ priceGr: 399, source: 'offer' })
@@ -125,6 +125,16 @@ describe('the cards of the products page', () => {
     expect(cardsOf([again], [], [paid('Masło ekstra 82% (Pilos)', 640, TODAY)], TODAY)[0]).toMatchObject({ price: { priceGr: 640, source: 'paid' }, priced: 'Masło (Pilos)' })
     // The same thing in another shop is another price.
     expect(cardsOf([product('Masło')], [], [paid('Masło', 650, TODAY, { chain: 'Dino' })], TODAY)[0]!.price).toBeNull()
+    // On the map, and so in the price book, a shop may be called otherwise than its chain.
+    expect(cardsOf([product('Masło', { chain: 'Carrefour' })], [], [paid('Masło', 650, TODAY, { chain: 'Carrefour Express' })], TODAY)[0]!.price).toMatchObject({ priceGr: 650, source: 'paid' })
+  })
+
+  it('say which shop asks for it, where each shop of the chain has prices of its own', () => {
+    const inWarsaw = product('Masło', { priceGr: 699, shop: 'Warszawa, Bielany' })
+    const shopOf = (offers: Offer[], prices: Price[] = []) => cardsOf([inWarsaw], offers, prices, TODAY)[0]!.price!.shop
+    expect([shopOf([]), shopOf([offer('Masło')]), shopOf([], [paid('Masło', 650, TODAY)])]).toEqual(['Warszawa, Bielany', null, null])
+    // A copy kept by an earlier version does not know of any.
+    expect(cardsOf([{ ...inWarsaw, shop: undefined as unknown as null }], [], [], TODAY)[0]!.price!.shop).toBeNull()
   })
 
   it('know the last price the person typed in, whichever price they show', () => {
@@ -372,6 +382,16 @@ describe('looking for a product', () => {
   })
 })
 
+describe('what a chain says of its products', () => {
+  it('may be no more than the name', () => {
+    const nameAlone = (extra: Partial<ShopProduct>, offers: Offer[] = []) => isNameAlone(cardsOf([product('Herbata', extra)], offers, [], TODAY)[0]!)
+    expect([nameAlone({}), nameAlone({ hasPicture: true, pictureFrom: 'same', per100: values(1, 0), per100From: 'same' })]).toEqual([true, true])
+    const more: Partial<ShopProduct>[] = [{ priceGr: 599 }, { hasPicture: true }, { barcode: '5900000000015' }, { per100: values(1, 0) }, { ingredients: 'herbata', ingredientsFrom: 'label' }, { listedBy: 'brand' }]
+    expect(more.map(extra => nameAlone(extra))).toEqual(Array(more.length).fill(false))
+    expect(nameAlone({}, [offer('Herbata')])).toBe(false)
+  })
+})
+
 describe('the size of a pack', () => {
   it('is not said twice', () => {
     expect(nameSaysSize('Masło ekstra 200 g', 200, 'g')).toBe(true)
@@ -433,10 +453,13 @@ describe('what stands around a product on its page', () => {
     const cards = cardsOf([...products, ...rest], offers, [], TODAY)
     return [cardAt(cards, (products[0] ?? offers[0]!).id)!, cards]
   }
-  const alikeTo = (...args: Parameters<typeof shown>) => names(alikeCards(...shown(...args)))
+  const alikeTo = (...args: Parameters<typeof shown>) => {
+    const [card, cards] = shown(...args)
+    return names(alikeCards(card, cards, wordsIn(cards)))
+  }
   const sameAs = (...args: Parameters<typeof shown>) => elsewhere(...shown(...args)).map(({ chain, name }) => [chain, name])
 
-  it('names what other chains sell under the same name, in the order of the chains', () => {
+  it('names what other chains sell under the same name, in the order of the chains where none has a price', () => {
     expect(sameAs([
       product('Ogórki konserwowe 920 g', { chain: 'Biedronka', brand: 'Krakus' }),
       product('Ogórki konserwowe Krakus 450g', { chain: 'Lidl' }),
@@ -448,6 +471,17 @@ describe('what stands around a product on its page', () => {
     expect(sameAs([product('Śmietana 18%', { chain: 'Dino' }), product('Śmietana 12%', { chain: 'Lidl' })])).toEqual([])
     // Once, although both the shop and its leaflet call it so.
     expect(sameAs([product('Masło ekstra', { id: 'dino-1', chain: 'Dino' }), product('Masło ekstra')], [offer('Masło ekstra')])).toEqual([['Lidl', 'Masło ekstra']])
+  })
+
+  it('puts the cheapest by the kilogram first, then what cannot be compared, then what has no price', () => {
+    const at = (chain: string, priceGr: number | null, extra: Partial<ShopProduct> = {}) => product('Marchew', { chain, id: chain, priceGr, amount: 1000, unit: 'g', ...extra })
+    const shops = [at('Aldi', null), at('Auchan', 150, { amount: 1, unit: 'piece' }), at('Kaufland', 598, { amount: 2000 }), at('Netto', 199, { amount: 500 }), at('Żabka', 449), at('Spar', 299)]
+    // The bag of two kilograms costs as much for a kilogram as the one in Spar.
+    expect(sameAs([at('Lidl', 399), ...shops]).map(([chain]) => chain)).toEqual(['Kaufland', 'Spar', 'Netto', 'Żabka', 'Auchan', 'Aldi'])
+    // Where this one has no price, any that can be told by weight or volume goes first.
+    expect(sameAs([at('Lidl', null), ...shops]).map(([chain]) => chain)).toEqual(['Kaufland', 'Spar', 'Netto', 'Żabka', 'Auchan', 'Aldi'])
+    // A shop of this very chain, as the map calls it, is not elsewhere.
+    expect(sameAs([at('Carrefour', 399), at('Dino', 299)], [offer('Marchew', { chain: 'Carrefour Express', amount: 500, unit: 'g' })])).toEqual([['Dino', 'Marchew']])
   })
 
   it('says how much less a kilogram or a litre costs elsewhere, and only when the two can be compared', () => {
@@ -517,6 +551,14 @@ describe('what stands around a product on its page', () => {
     expect(alikeTo([product('Ser gouda'), product('Ser edamski', { category: 'meals' }), product('Jogurt')])).toEqual([])
     // Nothing but numbers and short words is left of its name.
     expect(alikeTo([product('7up 330 ml'), product('Woda 330 ml')])).toEqual([])
+  })
+
+  it('goes by the counts of the server, which has far more names than are here', () => {
+    const cards = cardsOf([product('Łaciate masło ekstra'), product('Masło klarowane'), product('Łaciate mleko')], [], [], TODAY)
+    const alikeBy = (words: WordCounts) => names(alikeCards(cards.find(({ name }) => name === 'Łaciate masło ekstra')!, cards, words))
+    // Two of these three begin with the brand, which so looks like what they are.
+    expect(alikeBy(wordsIn(cards))).toContain('Łaciate mleko')
+    expect(alikeBy({ of: 1000, holders: { masl: 60, mlek: 90, laciat: 8 }, firsts: { 'dairy_eggs masl': 50, 'dairy_eggs mlek': 80, 'dairy_eggs laciat': 8 } })).toEqual(['Masło klarowane'])
   })
 
   it('goes by the plain words of an offer nobody has found the product of', () => {
