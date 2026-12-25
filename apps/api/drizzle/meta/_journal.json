@@ -239,6 +239,13 @@
       "when": 1798196267227,
       "tag": "0033_shopping_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798196834236,
+      "tag": "0034_meal_plans",
+      "breakpoints": true
     }
   ]
 }

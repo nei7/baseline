@@ -3598,6 +3598,206 @@ final class NutritionTargetsInput {
   NutritionTargetsInput copyWith({int? kcal, int? proteinG, int? fatG, int? carbsG, int? fiberG, Object? method = _keep, String? effectiveFrom}) => NutritionTargetsInput(kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: fiberG ?? this.fiberG, method: identical(method, _keep) ? this.method : method as TargetMethod?, effectiveFrom: effectiveFrom ?? this.effectiveFrom);
 }
 
+final class MealPlanList {
+  const MealPlanList({required this.items});
+  factory MealPlanList.fromJson(Json json) => MealPlanList(items: [for (final item in json['items'] as List) MealPlan.fromJson(item as Json)]);
+  final List<MealPlan> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  MealPlanList copyWith({List<MealPlan>? items}) => MealPlanList(items: items ?? this.items);
+}
+
+final class MealPlan {
+  const MealPlan({required this.id, required this.rev, required this.name, required this.days, required this.score, required this.updatedAt});
+  factory MealPlan.fromJson(Json json) => MealPlan(id: json['id'] as String, rev: (json['rev'] as num).toInt(), name: json['name'] as String, days: [for (final item in json['days'] as List) MealPlanDay.fromJson(item as Json)], score: json['score'] == null ? null : PlanScore.fromJson(json['score'] as Json), updatedAt: json['updatedAt'] as String);
+  final String id;
+  final int rev;
+  final String name;
+  final List<MealPlanDay> days;
+  final PlanScore? score;
+  final String updatedAt;
+  Json toJson() => {'id': id, 'rev': rev, 'name': name, 'days': [for (final item in days) item.toJson()], 'score': score == null ? null : score!.toJson(), 'updatedAt': updatedAt};
+  MealPlan copyWith({String? id, int? rev, String? name, List<MealPlanDay>? days, Object? score = _keep, String? updatedAt}) => MealPlan(id: id ?? this.id, rev: rev ?? this.rev, name: name ?? this.name, days: days ?? this.days, score: identical(score, _keep) ? this.score : score as PlanScore?, updatedAt: updatedAt ?? this.updatedAt);
+}
+
+final class MealPlanDay {
+  const MealPlanDay({required this.id, required this.items});
+  factory MealPlanDay.fromJson(Json json) => MealPlanDay(id: json['id'] as String, items: [for (final item in json['items'] as List) MealPlanItem.fromJson(item as Json)]);
+  final String id;
+  final List<MealPlanItem> items;
+  Json toJson() => {'id': id, 'items': [for (final item in items) item.toJson()]};
+  MealPlanDay copyWith({String? id, List<MealPlanItem>? items}) => MealPlanDay(id: id ?? this.id, items: items ?? this.items);
+}
+
+final class MealPlanItem {
+  const MealPlanItem({required this.id, required this.meal, required this.foodId, required this.name, required this.portions, required this.grams, required this.macros});
+  factory MealPlanItem.fromJson(Json json) => MealPlanItem(id: json['id'] as String, meal: MealSlot.of(json['meal']), foodId: json['foodId'] as String, name: json['name'] as String, portions: json['portions'] == null ? null : (json['portions'] as num).toDouble(), grams: (json['grams'] as num).toDouble(), macros: Macros.fromJson(json['macros'] as Json));
+  final String id;
+  final MealSlot meal;
+  final String foodId;
+  final String name;
+  final double? portions;
+  final double grams;
+  final Macros macros;
+  Json toJson() => {'id': id, 'meal': meal.wire, 'foodId': foodId, 'name': name, 'portions': portions == null ? null : _number(portions!), 'grams': _number(grams), 'macros': macros.toJson()};
+  MealPlanItem copyWith({String? id, MealSlot? meal, String? foodId, String? name, Object? portions = _keep, double? grams, Macros? macros}) => MealPlanItem(id: id ?? this.id, meal: meal ?? this.meal, foodId: foodId ?? this.foodId, name: name ?? this.name, portions: identical(portions, _keep) ? this.portions : (portions as num?)?.toDouble(), grams: grams ?? this.grams, macros: macros ?? this.macros);
+}
+
+final class PlanScore {
+  const PlanScore({required this.value, required this.raisedBy, required this.loweredBy, required this.leftOut, required this.estimated});
+  factory PlanScore.fromJson(Json json) => PlanScore(value: (json['value'] as num).toInt(), raisedBy: [for (final item in json['raisedBy'] as List) item as String], loweredBy: [for (final item in json['loweredBy'] as List) item as String], leftOut: [for (final item in json['leftOut'] as List) item as String], estimated: json['estimated'] as bool);
+  final int value;
+  final List<String> raisedBy;
+  final List<String> loweredBy;
+  final List<String> leftOut;
+  final bool estimated;
+  Json toJson() => {'value': value, 'raisedBy': raisedBy, 'loweredBy': loweredBy, 'leftOut': leftOut, 'estimated': estimated};
+  PlanScore copyWith({int? value, List<String>? raisedBy, List<String>? loweredBy, List<String>? leftOut, bool? estimated}) => PlanScore(value: value ?? this.value, raisedBy: raisedBy ?? this.raisedBy, loweredBy: loweredBy ?? this.loweredBy, leftOut: leftOut ?? this.leftOut, estimated: estimated ?? this.estimated);
+}
+
+final class MealPlanRating {
+  const MealPlanRating({required this.score, required this.days, required this.targets, required this.nutrients});
+  factory MealPlanRating.fromJson(Json json) => MealPlanRating(score: json['score'] == null ? null : PlanScore.fromJson(json['score'] as Json), days: [for (final item in json['days'] as List) MealPlanDayRating.fromJson(item as Json)], targets: json['targets'] == null ? null : NutritionTargets.fromJson(json['targets'] as Json), nutrients: json['nutrients'] == null ? null : PlanNutrients.fromJson(json['nutrients'] as Json));
+  final PlanScore? score;
+  final List<MealPlanDayRating> days;
+  final NutritionTargets? targets;
+  final PlanNutrients? nutrients;
+  Json toJson() => {'score': score == null ? null : score!.toJson(), 'days': [for (final item in days) item.toJson()], 'targets': targets == null ? null : targets!.toJson(), 'nutrients': nutrients == null ? null : nutrients!.toJson()};
+  MealPlanRating copyWith({Object? score = _keep, List<MealPlanDayRating>? days, Object? targets = _keep, Object? nutrients = _keep}) => MealPlanRating(score: identical(score, _keep) ? this.score : score as PlanScore?, days: days ?? this.days, targets: identical(targets, _keep) ? this.targets : targets as NutritionTargets?, nutrients: identical(nutrients, _keep) ? this.nutrients : nutrients as PlanNutrients?);
+}
+
+final class MealPlanDayRating {
+  const MealPlanDayRating({required this.id, required this.totals, required this.score});
+  factory MealPlanDayRating.fromJson(Json json) => MealPlanDayRating(id: json['id'] as String, totals: Macros.fromJson(json['totals'] as Json), score: json['score'] == null ? null : PlanScore.fromJson(json['score'] as Json));
+  final String id;
+  final Macros totals;
+  final PlanScore? score;
+  Json toJson() => {'id': id, 'totals': totals.toJson(), 'score': score == null ? null : score!.toJson()};
+  MealPlanDayRating copyWith({String? id, Macros? totals, Object? score = _keep}) => MealPlanDayRating(id: id ?? this.id, totals: totals ?? this.totals, score: identical(score, _keep) ? this.score : score as PlanScore?);
+}
+
+final class PlanNutrients {
+  const PlanNutrients({required this.low, required this.enough, required this.unknown, required this.leftOut});
+  factory PlanNutrients.fromJson(Json json) => PlanNutrients(low: [for (final item in json['low'] as List) PlanLowNutrient.fromJson(item as Json)], enough: (json['enough'] as num).toInt(), unknown: [for (final item in json['unknown'] as List) ReferenceKey.of(item)], leftOut: [for (final item in json['leftOut'] as List) item as String]);
+  final List<PlanLowNutrient> low;
+  final int enough;
+  final List<ReferenceKey> unknown;
+  final List<String> leftOut;
+  Json toJson() => {'low': [for (final item in low) item.toJson()], 'enough': enough, 'unknown': [for (final item in unknown) item.wire], 'leftOut': leftOut};
+  PlanNutrients copyWith({List<PlanLowNutrient>? low, int? enough, List<ReferenceKey>? unknown, List<String>? leftOut}) => PlanNutrients(low: low ?? this.low, enough: enough ?? this.enough, unknown: unknown ?? this.unknown, leftOut: leftOut ?? this.leftOut);
+}
+
+final class PlanLowNutrient {
+  const PlanLowNutrient({required this.key, required this.amount, required this.reference, required this.richIn});
+  factory PlanLowNutrient.fromJson(Json json) => PlanLowNutrient(key: ReferenceKey.of(json['key']), amount: (json['amount'] as num).toDouble(), reference: (json['reference'] as num).toDouble(), richIn: [for (final item in json['richIn'] as List) PlanRichFood.fromJson(item as Json)]);
+  final ReferenceKey key;
+  final double amount;
+  final double reference;
+  final List<PlanRichFood> richIn;
+  Json toJson() => {'key': key.wire, 'amount': _number(amount), 'reference': _number(reference), 'richIn': [for (final item in richIn) item.toJson()]};
+  PlanLowNutrient copyWith({ReferenceKey? key, double? amount, double? reference, List<PlanRichFood>? richIn}) => PlanLowNutrient(key: key ?? this.key, amount: amount ?? this.amount, reference: reference ?? this.reference, richIn: richIn ?? this.richIn);
+}
+
+final class PlanRichFood {
+  const PlanRichFood({required this.name, required this.grams, required this.amount});
+  factory PlanRichFood.fromJson(Json json) => PlanRichFood(name: json['name'] as String, grams: (json['grams'] as num).toDouble(), amount: (json['amount'] as num).toDouble());
+  final String name;
+  final double grams;
+  final double amount;
+  Json toJson() => {'name': name, 'grams': _number(grams), 'amount': _number(amount)};
+  PlanRichFood copyWith({String? name, double? grams, double? amount}) => PlanRichFood(name: name ?? this.name, grams: grams ?? this.grams, amount: amount ?? this.amount);
+}
+
+final class MealPlanDays {
+  const MealPlanDays({required this.date, required this.days});
+  factory MealPlanDays.fromJson(Json json) => MealPlanDays(date: json['date'] as String, days: [for (final item in json['days'] as List) MealPlanDayInput.fromJson(item as Json)]);
+  final String date;
+  final List<MealPlanDayInput> days;
+  Json toJson() => {'date': date, 'days': [for (final item in days) item.toJson()]};
+  MealPlanDays copyWith({String? date, List<MealPlanDayInput>? days}) => MealPlanDays(date: date ?? this.date, days: days ?? this.days);
+}
+
+final class MealPlanDayInput {
+  const MealPlanDayInput({required this.id, required this.items});
+  factory MealPlanDayInput.fromJson(Json json) => MealPlanDayInput(id: json['id'] as String, items: [for (final item in json['items'] as List) MealPlanItemInput.fromJson(item as Json)]);
+  final String id;
+  final List<MealPlanItemInput> items;
+  Json toJson() => {'id': id, 'items': [for (final item in items) item.toJson()]};
+  MealPlanDayInput copyWith({String? id, List<MealPlanItemInput>? items}) => MealPlanDayInput(id: id ?? this.id, items: items ?? this.items);
+}
+
+final class MealPlanItemInput {
+  const MealPlanItemInput({required this.id, required this.meal, required this.foodId, required this.portions, required this.grams});
+  factory MealPlanItemInput.fromJson(Json json) => MealPlanItemInput(id: json['id'] as String, meal: MealSlot.of(json['meal']), foodId: json['foodId'] as String, portions: json['portions'] == null ? null : (json['portions'] as num).toDouble(), grams: json['grams'] == null ? null : (json['grams'] as num).toDouble());
+  final String id;
+  final MealSlot meal;
+  final String foodId;
+  final double? portions;
+  final double? grams;
+  Json toJson() => {'id': id, 'meal': meal.wire, 'foodId': foodId, 'portions': portions == null ? null : _number(portions!), 'grams': grams == null ? null : _number(grams!)};
+  MealPlanItemInput copyWith({String? id, MealSlot? meal, String? foodId, Object? portions = _keep, Object? grams = _keep}) => MealPlanItemInput(id: id ?? this.id, meal: meal ?? this.meal, foodId: foodId ?? this.foodId, portions: identical(portions, _keep) ? this.portions : (portions as num?)?.toDouble(), grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble());
+}
+
+final class MealPlanProposal {
+  const MealPlanProposal({required this.days, required this.kcal, required this.ownTargets});
+  factory MealPlanProposal.fromJson(Json json) => MealPlanProposal(days: [for (final item in json['days'] as List) MealPlanDay.fromJson(item as Json)], kcal: (json['kcal'] as num).toDouble(), ownTargets: json['ownTargets'] as bool);
+  final List<MealPlanDay> days;
+  final double kcal;
+  final bool ownTargets;
+  Json toJson() => {'days': [for (final item in days) item.toJson()], 'kcal': _number(kcal), 'ownTargets': ownTargets};
+  MealPlanProposal copyWith({List<MealPlanDay>? days, double? kcal, bool? ownTargets}) => MealPlanProposal(days: days ?? this.days, kcal: kcal ?? this.kcal, ownTargets: ownTargets ?? this.ownTargets);
+}
+
+final class MealPlanProposalInput {
+  const MealPlanProposalInput({required this.date, required this.days, required this.meatless, required this.seed});
+  factory MealPlanProposalInput.fromJson(Json json) => MealPlanProposalInput(date: json['date'] as String, days: [for (final item in json['days'] as List) MealPlanDayInput.fromJson(item as Json)], meatless: json['meatless'] as bool, seed: (json['seed'] as num).toInt());
+  final String date;
+  final List<MealPlanDayInput> days;
+  final bool meatless;
+  final int seed;
+  Json toJson() => {'date': date, 'days': [for (final item in days) item.toJson()], 'meatless': meatless, 'seed': seed};
+  MealPlanProposalInput copyWith({String? date, List<MealPlanDayInput>? days, bool? meatless, int? seed}) => MealPlanProposalInput(date: date ?? this.date, days: days ?? this.days, meatless: meatless ?? this.meatless, seed: seed ?? this.seed);
+}
+
+final class MealPlanIngredients {
+  const MealPlanIngredients({required this.days});
+  factory MealPlanIngredients.fromJson(Json json) => MealPlanIngredients(days: [for (final item in json['days'] as List) PlanDayIngredients.fromJson(item as Json)]);
+  final List<PlanDayIngredients> days;
+  Json toJson() => {'days': [for (final item in days) item.toJson()]};
+  MealPlanIngredients copyWith({List<PlanDayIngredients>? days}) => MealPlanIngredients(days: days ?? this.days);
+}
+
+final class PlanDayIngredients {
+  const PlanDayIngredients({required this.id, required this.lines});
+  factory PlanDayIngredients.fromJson(Json json) => PlanDayIngredients(id: json['id'] as String, lines: [for (final item in json['lines'] as List) PlanIngredient.fromJson(item as Json)]);
+  final String id;
+  final List<PlanIngredient> lines;
+  Json toJson() => {'id': id, 'lines': [for (final item in lines) item.toJson()]};
+  PlanDayIngredients copyWith({String? id, List<PlanIngredient>? lines}) => PlanDayIngredients(id: id ?? this.id, lines: lines ?? this.lines);
+}
+
+final class PlanIngredient {
+  const PlanIngredient({required this.foodId, required this.name, required this.category, required this.grams, required this.measure, required this.factor});
+  factory PlanIngredient.fromJson(Json json) => PlanIngredient(foodId: json['foodId'] as String, name: json['name'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), grams: (json['grams'] as num).toDouble(), measure: json['measure'] == null ? null : KitchenMeasure.fromJson(json['measure'] as Json), factor: (json['factor'] as num).toDouble());
+  final String foodId;
+  final String name;
+  final FoodCategory? category;
+  final double grams;
+  final KitchenMeasure? measure;
+  final double factor;
+  Json toJson() => {'foodId': foodId, 'name': name, 'category': category == null ? null : category!.wire, 'grams': _number(grams), 'measure': measure == null ? null : measure!.toJson(), 'factor': _number(factor)};
+  PlanIngredient copyWith({String? foodId, String? name, Object? category = _keep, double? grams, Object? measure = _keep, double? factor}) => PlanIngredient(foodId: foodId ?? this.foodId, name: name ?? this.name, category: identical(category, _keep) ? this.category : category as FoodCategory?, grams: grams ?? this.grams, measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?, factor: factor ?? this.factor);
+}
+
+final class MealPlanInput {
+  const MealPlanInput({required this.rev, required this.name, required this.days});
+  factory MealPlanInput.fromJson(Json json) => MealPlanInput(rev: (json['rev'] as num).toInt(), name: json['name'] as String, days: [for (final item in json['days'] as List) MealPlanDayInput.fromJson(item as Json)]);
+  final int rev;
+  final String name;
+  final List<MealPlanDayInput> days;
+  Json toJson() => {'rev': rev, 'name': name, 'days': [for (final item in days) item.toJson()]};
+  MealPlanInput copyWith({int? rev, String? name, List<MealPlanDayInput>? days}) => MealPlanInput(rev: rev ?? this.rev, name: name ?? this.name, days: days ?? this.days);
+}
+
 final class Shopping {
   const Shopping({required this.lists, required this.items});
   factory Shopping.fromJson(Json json) => Shopping(lists: [for (final item in json['lists'] as List) NamedList.fromJson(item as Json)], items: [for (final item in json['items'] as List) ShoppingItem.fromJson(item as Json)]);
@@ -5245,6 +5445,12 @@ abstract final class ApiPath {
   static String deleteDiaryEntry({required String id}) => '/api/v1/diary/${_segment(id)}';
   static String getNutritionTargets({required String date}) => _withQuery('/api/v1/nutrition/targets', {'date': date});
   static String putNutritionTargets() => '/api/v1/nutrition/targets';
+  static String listMealPlans() => '/api/v1/meal-plans';
+  static String rateMealPlan() => '/api/v1/meal-plans/rating';
+  static String proposeMealPlan() => '/api/v1/meal-plans/proposal';
+  static String getMealPlanIngredients() => '/api/v1/meal-plans/ingredients';
+  static String putMealPlan({required String id}) => '/api/v1/meal-plans/${_segment(id)}';
+  static String deleteMealPlan({required String id}) => '/api/v1/meal-plans/${_segment(id)}';
   static String getShopping() => '/api/v1/shopping';
   static String putShoppingList({required String id}) => '/api/v1/shopping/lists/${_segment(id)}';
   static String deleteShoppingList({required String id}) => '/api/v1/shopping/lists/${_segment(id)}';
@@ -5511,6 +5717,18 @@ abstract class ApiCalls {
   Future<NutritionTargetsState> getNutritionTargets({required String date}) async => NutritionTargetsState.fromJson(await send('GET', ApiPath.getNutritionTargets(date: date)) as Json);
   /// Set the daily targets from a day on; earlier days keep theirs.
   Future<NutritionTargets> putNutritionTargets({required NutritionTargetsInput body}) async => NutritionTargets.fromJson(await send('PUT', ApiPath.putNutritionTargets(), body.toJson()) as Json);
+  /// The person's meal plans, with what is in them and how good each is for health.
+  Future<MealPlanList> listMealPlans() async => MealPlanList.fromJson(await send('GET', ApiPath.listMealPlans()) as Json);
+  /// How good days of eating are for health, and how they fit the targets of the person; nothing is saved.
+  Future<MealPlanRating> rateMealPlan({required MealPlanDays body}) async => MealPlanRating.fromJson(await send('POST', ApiPath.rateMealPlan(), body.toJson()) as Json);
+  /// Dishes for the empty meals, picked from recipes by the targets of the person, without any model; nothing is saved.
+  Future<MealPlanProposal> proposeMealPlan({required MealPlanProposalInput body}) async => MealPlanProposal.fromJson(await send('POST', ApiPath.proposeMealPlan(), body.toJson()) as Json);
+  /// What goes into the dishes of the days, for the shopping list; nothing is saved.
+  Future<MealPlanIngredients> getMealPlanIngredients({required MealPlanDays body}) async => MealPlanIngredients.fromJson(await send('POST', ApiPath.getMealPlanIngredients(), body.toJson()) as Json);
+  /// Save a plan whole, as the device has it; one that is not newer than what is stored changes nothing.
+  Future<MealPlan> putMealPlan({required String id, required MealPlanInput body}) async => MealPlan.fromJson(await send('PUT', ApiPath.putMealPlan(id: id), body.toJson()) as Json);
+  /// Remove a plan; answers the same whether or not there was one.
+  Future<Removed> deleteMealPlan({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deleteMealPlan(id: id)) as Json);
   /// All the shopping lists: what to buy on each, and what is in the basket already.
   Future<Shopping> getShopping() async => Shopping.fromJson(await send('GET', ApiPath.getShopping()) as Json);
   /// Begin a list or rename it; the id is chosen by the client.

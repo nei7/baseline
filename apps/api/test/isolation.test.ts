@@ -638,6 +638,31 @@ describe('recipes and the shopping list', () => {
     expect(await (await as(a).get('/api/v1/shopping')).json()).toMatchObject({ lists: [{ id: listId, name: 'Lista tylko A' }], items: [{ id: itemId, listId }] })
   })
 
+  it('meal plans are seen and changed by nobody else, and tell nothing of their dishes', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const { items } = (await (await as(a).get('/api/v1/foods?q=jajko')).json()) as { items: { id: string }[] }
+    const [planId, recipeId] = [newId(), newId()]
+    await as(a).put(`/api/v1/recipes/${recipeId}`, { name: 'Danie tylko A', ingredients: [{ foodId: items[0]!.id, grams: 400, measure: null }], steps: [], minutes: null, cookedG: null, servings: 1 })
+    const days = [{ id: newId(), items: [{ id: newId(), meal: 'lunch', foodId: recipeId, portions: 1, grams: null }] }]
+    const plan = { rev: 1, name: 'Plan tylko A', days }
+    expect((await as(a).put(`/api/v1/meal-plans/${planId}`, plan)).status).toBe(200)
+
+    expect(await (await as(b).get('/api/v1/meal-plans')).json()).toEqual({ items: [] })
+    expect((await as(b).put(`/api/v1/meal-plans/${planId}`, { rev: 9, name: 'Przejęty', days: [{ id: newId(), items: [] }] })).status).toBe(404)
+    // To B the dish of A is a food that is not there.
+    expect((await as(b).put(`/api/v1/meal-plans/${newId()}`, plan)).status).toBe(422)
+    for (const [path, more] of [['rating', {}], ['ingredients', {}], ['proposal', { meatless: false, seed: 1 }]] as const) {
+      expect((await as(a).post(`/api/v1/meal-plans/${path}`, { date: '2026-06-10', days, ...more })).status, path).toBe(200)
+      expect((await as(b).post(`/api/v1/meal-plans/${path}`, { date: '2026-06-10', days, ...more })).status, path).toBe(422)
+    }
+    // Nor is it ever proposed to B.
+    const empty = Array.from({ length: 14 }, () => ({ id: newId(), items: [] }))
+    expect(await (await as(b).post('/api/v1/meal-plans/proposal', { date: '2026-06-10', days: empty, meatless: false, seed: 1 })).text()).not.toContain('tylko A')
+    expect((await as(b).delete(`/api/v1/meal-plans/${planId}`)).status).toBe(200)
+    expect(await (await as(a).get('/api/v1/meal-plans')).json()).toMatchObject({ items: [{ id: planId, name: 'Plan tylko A' }] })
+  })
+
   it('new recipes are never made of a food of somebody else', async () => {
     const a = await createPerson('A')
     const b = await createPerson('B')

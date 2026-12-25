@@ -1,7 +1,7 @@
 /** Foods (the shared catalogue and each person's own), the meal diary and daily targets. */
 import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import type { FoodCategory, MealSlot, Measure, RecipeStep, TargetMethod } from '@baseline/shared'
+import type { FoodCategory, MealPlanDayInput, MealSlot, Measure, RecipeStep, TargetMethod } from '@baseline/shared'
 import { users } from './auth'
 import { pictures } from './pictures'
 
@@ -86,6 +86,23 @@ export const recipes = pgTable(
     meatless: boolean().notNull().default(false),
     cookedG: doublePrecision(),
     servings: integer().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [index().on(table.userId)]
+)
+
+/** Days of eating under a name, without dates. One document, sent whole by a device; its values and its score are worked out when it is read. */
+export const mealPlans = pgTable(
+  'meal_plans',
+  {
+    id: uuid().primaryKey(),
+    userId: owner(),
+    name: text().notNull(),
+    days: jsonb().$type<MealPlanDayInput[]>().notNull(),
+    /** The highest revision received from a device; older ones are ignored. */
+    rev: integer().notNull(),
+    deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },

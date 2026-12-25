@@ -77,6 +77,10 @@
       "description": "Foods, recipes, the meal diary and daily targets"
     },
     {
+      "name": "meal plans",
+      "description": "Days of eating under a name: what is in them, how good they are for health, and dishes for the empty meals"
+    },
+    {
       "name": "pictures",
       "description": "Photographs of the person's own exercises, dishes and steps of recipes"
     },
@@ -8722,6 +8726,627 @@
           "fiberG",
           "method",
           "effectiveFrom"
+        ]
+      },
+      "MealPlanList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlan"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "MealPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDay"
+            }
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+          }
+        },
+        "required": [
+          "id",
+          "rev",
+          "name",
+          "days",
+          "score",
+          "updatedAt"
+        ]
+      },
+      "MealPlanDay": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanItem"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "items"
+        ]
+      },
+      "MealPlanItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "meal": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "foodId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "portions": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams": {
+            "type": "number"
+          },
+          "macros": {
+            "$ref": "#/components/schemas/Macros"
+          }
+        },
+        "required": [
+          "id",
+          "meal",
+          "foodId",
+          "name",
+          "portions",
+          "grams",
+          "macros"
+        ]
+      },
+      "PlanScore": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "raisedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "loweredBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "estimated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value",
+          "raisedBy",
+          "loweredBy",
+          "leftOut",
+          "estimated"
+        ]
+      },
+      "MealPlanRating": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDayRating"
+            }
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NutritionTargets"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nutrients": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanNutrients"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "score",
+          "days",
+          "targets",
+          "nutrients"
+        ]
+      },
+      "MealPlanDayRating": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Macros"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "totals",
+          "score"
+        ]
+      },
+      "PlanNutrients": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanLowNutrient"
+            }
+          },
+          "enough": {
+            "type": "integer"
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "vit_a",
+                "vit_c",
+                "vit_d",
+                "vit_e",
+                "vit_k",
+                "b1",
+                "b2",
+                "b5",
+                "b6",
+                "folate",
+                "b12",
+                "ca",
+                "fe",
+                "mg",
+                "p",
+                "k",
+                "zn",
+                "cu",
+                "mn",
+                "se"
+              ]
+            }
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "low",
+          "enough",
+          "unknown",
+          "leftOut"
+        ]
+      },
+      "PlanLowNutrient": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "vit_a",
+              "vit_c",
+              "vit_d",
+              "vit_e",
+              "vit_k",
+              "b1",
+              "b2",
+              "b5",
+              "b6",
+              "folate",
+              "b12",
+              "ca",
+              "fe",
+              "mg",
+              "p",
+              "k",
+              "zn",
+              "cu",
+              "mn",
+              "se"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "reference": {
+            "type": "number"
+          },
+          "richIn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanRichFood"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "amount",
+          "reference",
+          "richIn"
+        ]
+      },
+      "PlanRichFood": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "grams": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "grams",
+          "amount"
+        ]
+      },
+      "MealPlanDays": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDayInput"
+            },
+            "minItems": 1,
+            "maxItems": 14
+          }
+        },
+        "required": [
+          "date",
+          "days"
+        ]
+      },
+      "MealPlanDayInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanItemInput"
+            },
+            "maxItems": 40
+          }
+        },
+        "required": [
+          "id",
+          "items"
+        ]
+      },
+      "MealPlanItemInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "meal": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "foodId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "portions": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.25,
+            "maximum": 20
+          },
+          "grams": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.1,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "id",
+          "meal",
+          "foodId",
+          "portions",
+          "grams"
+        ]
+      },
+      "MealPlanProposal": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDay"
+            }
+          },
+          "kcal": {
+            "type": "number"
+          },
+          "ownTargets": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "days",
+          "kcal",
+          "ownTargets"
+        ]
+      },
+      "MealPlanProposalInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDayInput"
+            },
+            "minItems": 1,
+            "maxItems": 14
+          },
+          "meatless": {
+            "type": "boolean"
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "date",
+          "days",
+          "meatless",
+          "seed"
+        ]
+      },
+      "MealPlanIngredients": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanDayIngredients"
+            }
+          }
+        },
+        "required": [
+          "days"
+        ]
+      },
+      "PlanDayIngredients": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanIngredient"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "lines"
+        ]
+      },
+      "PlanIngredient": {
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vegetables",
+              "fruits",
+              "dairy_eggs",
+              "poultry",
+              "beef",
+              "pork",
+              "lamb_game",
+              "sausages",
+              "fish",
+              "legumes",
+              "nuts_seeds",
+              "grains",
+              "baked",
+              "fats_oils",
+              "sweets",
+              "snacks",
+              "beverages",
+              "soups_sauces",
+              "spices",
+              "meals",
+              null
+            ]
+          },
+          "grams": {
+            "type": "number"
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KitchenMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "factor": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "foodId",
+          "name",
+          "category",
+          "grams",
+          "measure",
+          "factor"
+        ]
+      },
+      "MealPlanInput": {
+        "type": "object",
+        "properties": {
+          "rev": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDayInput"
+            },
+            "minItems": 1,
+            "maxItems": 14
+          }
+        },
+        "required": [
+          "rev",
+          "name",
+          "days"
         ]
       },
       "Shopping": {
@@ -21677,6 +22302,440 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NutritionTargets"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans": {
+      "get": {
+        "tags": [
+          "meal plans"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "listMealPlans",
+        "summary": "The person's meal plans, with what is in them and how good each is for health",
+        "responses": {
+          "200": {
+            "description": "The plans, in the order they were begun",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans/rating": {
+      "post": {
+        "tags": [
+          "meal plans"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "rateMealPlan",
+        "summary": "How good days of eating are for health, and how they fit the targets of the person; nothing is saved",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanDays"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The scores, the sums and the vitamins there are few of",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanRating"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans/proposal": {
+      "post": {
+        "tags": [
+          "meal plans"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "proposeMealPlan",
+        "summary": "Dishes for the empty meals, picked from recipes by the targets of the person, without any model; nothing is saved",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanProposalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What to add to the days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanProposal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans/ingredients": {
+      "post": {
+        "tags": [
+          "meal plans"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getMealPlanIngredients",
+        "summary": "What goes into the dishes of the days, for the shopping list; nothing is saved",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanDays"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ingredients of each day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanIngredients"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans/{id}": {
+      "put": {
+        "tags": [
+          "meal plans"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "putMealPlan",
+        "summary": "Save a plan whole, as the device has it; one that is not newer than what is stored changes nothing",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The id belongs to a plan of somebody else",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan was removed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the contract",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "meal plans"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "deleteMealPlan",
+        "summary": "Remove a plan; answers the same whether or not there was one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removed"
                 }
               }
             }

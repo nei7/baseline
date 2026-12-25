@@ -23,6 +23,17 @@ export const BARRETT_2024: Source = {
   url: 'https://doi.org/10.1038/s43016-024-01053-3'
 }
 
+/**
+ * The same for a whole diet: the middle of the scores of the foods, weighed by energy. 47,999 adults in
+ * the United States, by the first version of the score: 35.5 on average, 99.5 in 100 of them below 70, and a lower risk
+ * of dying of any cause with a diet that scored 10.9 points higher (hazard ratio 0.93, 0.89 to 0.96).
+ * Read in Europe PMC (PMC9681774) on 2026-12-25. What a meal plan scores is counted so.
+ */
+export const OHEARN_2022: Source = {
+  citation: 'O’Hearn M., Erndt-Marino J., Gerber S. i in. (2022). Validation of Food Compass with a healthy diet, cardiometabolic health, and mortality among U.S. adults, 1999–2018. Nature Communications 13:7066.',
+  url: 'https://doi.org/10.1038/s41467-022-34195-8'
+}
+
 /** NOVA: which ingredients and additives mark a food as ultra-processed. */
 export const MONTEIRO_2019: Source = {
   citation: 'Monteiro C.A. i in. (2019). Ultra-processed foods: what they are and how to identify them. Public Health Nutrition 22(5):936–941.',
@@ -64,5 +75,8 @@ export const HU_2012: Source = {
   url: 'https://doi.org/10.1136/bmj.e1454'
 }
 
-/** In the order in which the screen speaks of them. */
+/** Those of a meal plan. */
+export const PLAN_SCORE_SOURCES: Source[] = [OHEARN_2022, BARRETT_2024, MONTEIRO_2019]
+
+/** In the order in which the screen of a food or a dish speaks of them. */
 export const FOOD_SCORE_SOURCES: Source[] = [BARRETT_2024, MONTEIRO_2019, AUNE_2016, SWAMINATHAN_2021, HUANG_2021, HU_2012]

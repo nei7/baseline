@@ -1432,6 +1432,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meal-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The person's meal plans, with what is in them and how good each is for health */
+        get: operations["listMealPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meal-plans/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How good days of eating are for health, and how they fit the targets of the person; nothing is saved */
+        post: operations["rateMealPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meal-plans/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dishes for the empty meals, picked from recipes by the targets of the person, without any model; nothing is saved */
+        post: operations["proposeMealPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meal-plans/ingredients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What goes into the dishes of the days, for the shopping list; nothing is saved */
+        post: operations["getMealPlanIngredients"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meal-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save a plan whole, as the device has it; one that is not newer than what is stored changes nothing */
+        put: operations["putMealPlan"];
+        post?: never;
+        /** Remove a plan; answers the same whether or not there was one */
+        delete: operations["deleteMealPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shopping": {
         parameters: {
             query?: never;
@@ -3968,6 +4054,115 @@ export interface components {
             fiberG: number;
             method: components["schemas"]["TargetMethod"] | null;
             effectiveFrom: string;
+        };
+        MealPlanList: {
+            items: components["schemas"]["MealPlan"][];
+        };
+        MealPlan: {
+            id: string;
+            rev: number;
+            name: string;
+            days: components["schemas"]["MealPlanDay"][];
+            score: components["schemas"]["PlanScore"] | null;
+            updatedAt: string;
+        };
+        MealPlanDay: {
+            id: string;
+            items: components["schemas"]["MealPlanItem"][];
+        };
+        MealPlanItem: {
+            id: string;
+            /** @enum {string} */
+            meal: "breakfast" | "lunch" | "dinner" | "snack";
+            foodId: string;
+            name: string;
+            portions: number | null;
+            grams: number;
+            macros: components["schemas"]["Macros"];
+        };
+        PlanScore: {
+            value: number;
+            raisedBy: string[];
+            loweredBy: string[];
+            leftOut: string[];
+            estimated: boolean;
+        };
+        MealPlanRating: {
+            score: components["schemas"]["PlanScore"] | null;
+            days: components["schemas"]["MealPlanDayRating"][];
+            targets: components["schemas"]["NutritionTargets"] | null;
+            nutrients: components["schemas"]["PlanNutrients"] | null;
+        };
+        MealPlanDayRating: {
+            id: string;
+            totals: components["schemas"]["Macros"];
+            score: components["schemas"]["PlanScore"] | null;
+        };
+        PlanNutrients: {
+            low: components["schemas"]["PlanLowNutrient"][];
+            enough: number;
+            unknown: ("vit_a" | "vit_c" | "vit_d" | "vit_e" | "vit_k" | "b1" | "b2" | "b5" | "b6" | "folate" | "b12" | "ca" | "fe" | "mg" | "p" | "k" | "zn" | "cu" | "mn" | "se")[];
+            leftOut: string[];
+        };
+        PlanLowNutrient: {
+            /** @enum {string} */
+            key: "vit_a" | "vit_c" | "vit_d" | "vit_e" | "vit_k" | "b1" | "b2" | "b5" | "b6" | "folate" | "b12" | "ca" | "fe" | "mg" | "p" | "k" | "zn" | "cu" | "mn" | "se";
+            amount: number;
+            reference: number;
+            richIn: components["schemas"]["PlanRichFood"][];
+        };
+        PlanRichFood: {
+            name: string;
+            grams: number;
+            amount: number;
+        };
+        MealPlanDays: {
+            date: string;
+            days: components["schemas"]["MealPlanDayInput"][];
+        };
+        MealPlanDayInput: {
+            id: string;
+            items: components["schemas"]["MealPlanItemInput"][];
+        };
+        MealPlanItemInput: {
+            id: string;
+            /** @enum {string} */
+            meal: "breakfast" | "lunch" | "dinner" | "snack";
+            foodId: string;
+            portions: number | null;
+            grams: number | null;
+        };
+        MealPlanProposal: {
+            days: components["schemas"]["MealPlanDay"][];
+            kcal: number;
+            ownTargets: boolean;
+        };
+        MealPlanProposalInput: {
+            date: string;
+            days: components["schemas"]["MealPlanDayInput"][];
+            meatless: boolean;
+            seed: number;
+        };
+        MealPlanIngredients: {
+            days: components["schemas"]["PlanDayIngredients"][];
+        };
+        PlanDayIngredients: {
+            id: string;
+            lines: components["schemas"]["PlanIngredient"][];
+        };
+        PlanIngredient: {
+            foodId: string;
+            name: string;
+            /** @enum {string|null} */
+            category: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals" | null;
+            grams: number;
+            measure: components["schemas"]["KitchenMeasure"] | null;
+            factor: number;
+        };
+        MealPlanInput: {
+            rev: number;
+            name: string;
+            days: components["schemas"]["MealPlanDayInput"][];
         };
         Shopping: {
             lists: components["schemas"]["NamedList"][];
@@ -10409,6 +10604,326 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NutritionTargets"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMealPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans, in the order they were begun */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPlanList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rateMealPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealPlanDays"];
+            };
+        };
+        responses: {
+            /** @description The scores, the sums and the vitamins there are few of */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPlanRating"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    proposeMealPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealPlanProposalInput"];
+            };
+        };
+        responses: {
+            /** @description What to add to the days */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPlanProposal"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMealPlanIngredients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealPlanDays"];
+            };
+        };
+        responses: {
+            /** @description The ingredients of each day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPlanIngredients"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putMealPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealPlanInput"];
+            };
+        };
+        responses: {
+            /** @description The plan as stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPlan"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to a plan of somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan was removed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteMealPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
                 };
             };
             /** @description Not logged in */

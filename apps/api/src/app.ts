@@ -201,6 +201,7 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'time', description: 'How a day was spent: the time a phone was in use, coding as WakaTime counts it, and both on one clock with sleep, workouts, the plan and steps' },
       { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
+      { name: 'meal plans', description: 'Days of eating under a name: what is in them, how good they are for health, and dishes for the empty meals' },
       { name: 'pictures', description: "Photographs of the person's own exercises, dishes and steps of recipes" },
       { name: 'shopping', description: 'The shopping lists' },
       { name: 'shops', description: 'Shops nearby, from OpenStreetMap, and the ones the person goes to' },

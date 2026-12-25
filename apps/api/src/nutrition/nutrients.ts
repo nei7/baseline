@@ -23,7 +23,7 @@ const SMALL = 'nasion|chia|orzech|orzesz|migdał|siemię|pest(ki|ek)|tahini|rodz
 const SMALL_GRAMS = 30
 
 /** Common foods with the most of a nutrient in a helping: the ones with a Polish name, which is what makes them common here. */
-async function richFoods(key: ReferenceKey): Promise<{ name: string, grams: number, amount: number }[]> {
+export async function richFoods(key: ReferenceKey): Promise<{ name: string, grams: number, amount: number }[]> {
   const grams = sql<number>`case when ${foods.namePl} ~* ${SMALL} then ${SMALL_GRAMS}::float else (${JSON.stringify(HELPINGS)}::jsonb->>${foods.category})::float end`
   const amount = sql<number>`(${foods.nutrients}->>${key}::text)::float * ${grams} / 100`
   const rows = await db
