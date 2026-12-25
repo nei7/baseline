@@ -1,10 +1,10 @@
 /** Tens of thousands of products of many chains: nobody gets them all, so each asks for those that matter to them. */
-import { type Food, type Price, type ShopChainList, type SitePrice, type ShopProduct as ShownProduct, type ShopProductList, type ShopProducts, type ShopProductsLike, fitOf, newId, typedWords } from '@baseline/shared'
+import { type Food, type Price, type ShopChainList, type SitePrice, type ShopProduct as ShownProduct, type ShopProductList, type ShopProducts, type ShopProductsLike, findable, fitOf, newId, typedWords } from '@baseline/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { shopFoodId } from '../src/nutrition/shop-foods'
 import type { ShopProduct } from '../src/products/facts'
 import { replaceShopCatalog } from '../src/shops/catalog'
-import { wordsOf } from '../src/products/words'
+import { sameWords } from '../src/products/words'
 import { type Person, as, createPerson } from './helpers'
 import { emptyShelf, putShelf, shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
@@ -35,26 +35,42 @@ describe('the list of all products', () => {
   it('is looked through by all the words, or parts of them, whatever their order and letters', async () => {
     const person = await createPerson()
     await putShelf(MILKS)
-    expect(namesOf(await find(person, { q: 'mleko', order: 'name' }))).toEqual(['Kakao i mleko', 'Kawomleko w proszku', 'Mleko świeże', 'Mleko UHT'])
+    expect(namesOf(await find(person, { q: 'mleko', order: 'name' }))).toEqual(['Kakao i mleko', 'Kawomleko w proszku', 'Mleko świeże', 'Mleko UHT', 'Śmietana 100% mleka'])
     expect(namesOf(await find(person, { q: 'LACIATE mle' }))).toEqual(['Mleko świeże'])
     expect(namesOf(await find(person, { q: 'mleko kaufland', order: 'name' }))).toEqual(['Kawomleko w proszku', 'Mleko UHT'])
     // Signs that mean something to the database mean nothing here.
     expect(namesOf(await find(person, { q: '0% m' }))).toEqual(['Śmietana 100% mleka'])
-    for (const q of ['m%o', 'm_eko', 'mleko\\']) expect((await find(person, { q })).total).toBe(0)
+    expect((await find(person, { q: 'm%o' })).total).toBe(0)
+    expect(namesOf(await find(person, { q: 'mlek_ uht\\' }))).toEqual(['Mleko UHT'])
+  })
+
+  it('is looked through whatever the ending of a word, and however a size or a brand is written', async () => {
+    const person = await createPerson()
+    await putShelf([
+      of('Frisco', '1', 'Jaja z wolnego wybiegu', { amount: 10, unit: 'piece' }),
+      of('Frisco', '2', 'Makaron z jajkami'),
+      of('Kaufland', '3', 'Chipsy solone', { brand: "Lay's", amount: 1500, unit: 'g' }),
+      of('Kaufland', '4', 'Coca-Cola zero', { amount: 1500, unit: 'ml' })
+    ])
+    const names = async (q: string) => namesOf(await find(person, { q }))
+    for (const q of ['jajka', 'jaja']) expect(await names(q)).toEqual(['Jaja z wolnego wybiegu', 'Makaron z jajkami'])
+    expect(await names('jajko 10 szt.')).toEqual(['Jaja z wolnego wybiegu'])
+    for (const q of ['lays', "lay's 1,5 kg"]) expect(await names(q)).toEqual(['Chipsy solone'])
+    for (const q of ['coca cola', 'cola 1.5l', 'coca-cola 1500 ml']) expect(await names(q)).toEqual(['Coca-Cola zero'])
   })
 
   it('has first what is called as was typed, by the same rule as the app', async () => {
     const person = await createPerson()
     await putShelf(MILKS)
     // On the page those with a price are first, but a whole word goes before that.
-    expect(namesOf(await find(person, { q: 'mleko' }))).toEqual(['Mleko UHT', 'Mleko świeże', 'Kakao i mleko', 'Kawomleko w proszku'])
+    expect(namesOf(await find(person, { q: 'mleko' }))).toEqual(['Mleko UHT', 'Mleko świeże', 'Kakao i mleko', 'Śmietana 100% mleka', 'Kawomleko w proszku'])
     expect(namesOf(await find(person, {}))).toEqual(['Kakao i mleko', 'Kawomleko w proszku', 'Mleko UHT', 'Mleko świeże', 'Śmietana 100% mleka'])
     // To eat, those with values, and then the short names.
-    expect(namesOf(await find(person, { q: 'mleko', order: 'match' }))).toEqual(['Mleko UHT', 'Mleko świeże', 'Kakao i mleko', 'Kawomleko w proszku'])
-    const texts = ['mleko uht kaufland', 'mleko swieze laciate frisco', 'kakao i mleko frisco', 'kawomleko w proszku kaufland']
-    expect(texts.map((text) => fitOf(text, typedWords('Mleko')))).toEqual([0, 0, 1, 3])
-    expect(fitOf(texts[1]!, typedWords('łaciate mleko'))).toBe(1)
-    expect(fitOf(texts[1]!, [])).toBe(0)
+    expect(namesOf(await find(person, { q: 'mleko', order: 'match' }))).toEqual(['Mleko UHT', 'Mleko świeże', 'Kakao i mleko', 'Śmietana 100% mleka', 'Kawomleko w proszku'])
+    const fits = (q: string) => MILKS.toSorted((a, b) => (a.name < b.name ? -1 : 1)).map((milk) => fitOf(findable({ ...milk, names: [milk.name] }), typedWords(q)))
+    expect(fits('Mleko')).toEqual([1, 5, 0, 0, 1])
+    // A brand begins a name too, and part of a word says less than a whole one.
+    for (const [q, first] of [['łaciate mleko', 'Mleko świeże'], ['mle', 'Mleko UHT'], ['śmiet', 'Śmietana 100% mleka']] as const) expect(namesOf(await find(person, { q }))[0]).toBe(first)
   })
 
   it('is narrowed down by what is asked for, all of it at once', async () => {
@@ -200,7 +216,7 @@ describe('one thing in several chains', () => {
   })
 
   it('is known by its words whether the size stands in its name or next to it', () => {
-    const words = (name: string, amount: number | null, unit: ShopProduct['unit'], brand: string | null = null) => wordsOf({ chain: 'Lidl', name, brand, amount, unit }).wordsKey
+    const words = (name: string, amount: number | null, unit: ShopProduct['unit'], brand: string | null = null) => sameWords({ name, brand, amount, unit })
     expect(words('Mleko UHT 3,2% 1 l', 1000, 'ml', 'Łaciate')).toBe(words('Łaciate mleko UHT 3.2 %', 1000, 'ml'))
     expect(words('Baton Snickers 150 g (3 x 50 g)', 150, 'g')).toBe('baton snickers')
     expect(words('Baton Snickers 3×50g', 150, 'g')).toBe('baton snickers')

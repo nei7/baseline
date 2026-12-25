@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { type LocalDate, type OfferUnit, nameKey, nameStems, normaliseText } from '@baseline/shared'
+import { type LocalDate, type OfferUnit, nameKey, nameStems, normaliseText, plainWords, typedWords } from '@baseline/shared'
 import { inDataFolder } from '../products/folder'
 
 /** barcode, name, brand, quantity as printed, then per 100 g: kcal, protein, fat, carbohydrate, fibre, sugars, saturated fat, salt; and the name of the picture of the front, where there is one. */
@@ -196,21 +196,21 @@ const LEAST_LETTERS = 3
 
 /**
  * The products with every word of the query in their name or brand, as somebody types it: "czek
- * gorz" finds "Czekolada gorzka". First those where the words begin a word, then the shortest
+ * gorz" finds "Czekolada gorzka", and "jajka" are "Jaja" too. First those where the words begin a word, then the shortest
  * names, which have the least besides; those with a photograph before the others. Many are there
  * more than once, under barcodes of older packs: of one name and size only the first is taken.
  */
 export function productsNamed(query: string, most: number, isWanted: (barcode: string) => boolean = () => true): ProductRow[] {
-  const words = normaliseText(query).split(/[^\p{L}\p{N}%]+/u).filter(Boolean)
-  if (words.join('').length < LEAST_LETTERS) return []
   const known = catalog()
-  const texts = (known.texts ??= known.rows.map(([, name, brand]) => ` ${normaliseText(`${name} ${brand ?? ''}`)}`))
+  const words = typedWords(query).map(({ word, stem }) => ({ word, holders: new Set(stem === null ? [] : known.holders.get(stem)) }))
+  if (words.map(({ word }) => word).join('').length < LEAST_LETTERS) return []
+  const texts = (known.texts ??= known.rows.map(([, name, brand]) => ` ${plainWords(`${name} ${brand ?? ''}`)}`))
   const twice = new Set<string>()
   return known.rows
     .flatMap((row, at) => {
       const text = texts[at]!
-      if (!words.every((word) => text.includes(word)) || !isWanted(row[0])) return []
-      return [{ row, inside: words.filter((word) => !text.includes(` ${word}`)).length, length: text.length }]
+      if (!words.every(({ word, holders }) => text.includes(word) || holders.has(at)) || !isWanted(row[0])) return []
+      return [{ row, inside: words.filter(({ word, holders }) => !text.includes(` ${word}`) && !holders.has(at)).length, length: text.length }]
     })
     .sort((a, b) => a.inside - b.inside || Number(a.row[12] === null) - Number(b.row[12] === null) || a.length - b.length || a.row[0].localeCompare(b.row[0]))
     .filter(({ row: [, name, brand, quantity] }) => {

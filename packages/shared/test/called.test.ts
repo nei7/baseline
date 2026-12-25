@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areOfAKind, calledBy, chainOfShop, countWords, fitOf, inCommon, kindIn, typedWords } from '../src'
+import { type OfferUnit, areOfAKind, calledBy, chainOfShop, countWords, findable, fitOf, inCommon, isAnswer, isOfferFor, kindIn, plainWords, typedWords } from '../src'
 
 const things = ['Łaciate masło ekstra 82%', 'Masło klarowane', 'Masło roślinne z oliwą', 'Bułka z masłem', 'Ser gouda w plastrach', 'Ser edamski', 'Mleko 2%'].map((name) => ({ category: name.startsWith('Bułka') ? 'baked' : 'dairy_eggs', called: calledBy(name) }))
 const counts = countWords(things)
@@ -33,12 +33,45 @@ describe('how things are called', () => {
 })
 
 describe('what somebody typed', () => {
-  it('is found best in a name that begins with it, then in one with it as a word, then in a part of a word', () => {
-    expect(typedWords('  Ser  ŻÓŁTY ')).toEqual(['ser', 'zolty'])
+  const thing = (name: string, brand: string | null = null, amount: number | null = null, unit: OfferUnit | null = null) => findable({ names: [name], brand, chain: 'Lidl', amount, unit, loose: false })
+  const finds = (typed: string, ...of: Parameters<typeof thing>) => isAnswer(thing(...of), typedWords(typed))
+
+  it.each([
+    ["Lay's Chipsy", 'lays chipsy'],
+    ['M&M’s', 'mms'],
+    ['Jabłko&mięta', 'jablko mieta'],
+    ['Coca-Cola ZERO', 'coca cola zero'],
+    ['Budyń Dr.Oetker (waniliowy)', 'budyn dr oetker waniliowy'],
+    ['Woda 6 x 1,5 L.', 'woda 6x1.5l'],
+    ['Mleko 3,2 % 500 ml', 'mleko 3.2% 500ml'],
+    ['Jaja 10 sztuk', 'jaja 10szt'],
+    ['Pasta 1:2, 5 lat', 'pasta 1 2 5 lat']
+  ])('%s is %s in plain words', (written, plain) => expect(plainWords(written)).toBe(plain))
+
+  it('is there in another form of the word, in the brand or the chain, and as the size', () => {
+    expect(typedWords(' Ser  ŻÓŁTY 2% ')).toEqual([{ word: 'ser', stem: 'ser' }, { word: 'zolty', stem: 'zolt' }, { word: '2%', stem: null }])
+    for (const [typed, name] of [['jajka', 'Jaja z wolnego wybiegu'], ['jogurty', 'Jogurt naturalny'], ['ogórek', 'Ogórki kiszone'], ['pomid', 'Pomidory'], ['coca-cola', 'Coca Cola Zero']] as const) expect(finds(typed, name)).toBe(true)
+    expect(finds('masło', 'Bułka maślana')).toBe(false)
+    expect(finds('lays lidl', 'Chipsy solone', "Lay's")).toBe(true)
+    for (const typed of ['woda 1,5l', 'woda 1.5 l', 'woda 1500 ml']) expect(finds(typed, 'Woda niegazowana', null, 1500, 'ml')).toBe(true)
+    expect(finds('woda 1 l', 'Woda niegazowana', null, 1500, 'ml')).toBe(false)
+    expect(finds('jajka 10 szt.', 'Jaja klasa M', null, 10, 'piece')).toBe(true)
+    // How much of what is weighed its price is for says nothing about a pack.
+    expect(findable({ names: ['Jabłka'], brand: null, chain: 'Lidl', amount: 1000, unit: 'g', loose: true }).text).toBe('| jablka | lidl |')
+  })
+
+  it('is answered best by its own words, then by one that begins so, then by a part of one, and in each first by what begins with it', () => {
     const words = typedWords('ser')
-    expect(['ser gouda', 'serek wiejski', 'tosty ser szynka', 'deser'].map((name) => fitOf(name, words))).toEqual([0, 0, 1, 3])
-    expect(fitOf('serwetki i chleb', typedWords('ser leb'))).toBe(2)
-    expect(fitOf('cokolwiek', [])).toBe(0)
+    expect(['Ser gouda', 'Tosty ser szynka', 'Serek wiejski', 'Biały serek', 'Deser'].map((name) => fitOf(thing(name), words))).toEqual([0, 1, 2, 3, 5])
+    // The brand begins a name as well, wherever the shop has it.
+    expect([thing('Skyr naturalny', 'Piątnica'), thing('Piątnica skyr naturalny')].map((one) => fitOf(one, typedWords('piątnica skyr')))).toEqual([0, 0])
+    expect(fitOf(thing('Świeże jaja'), typedWords('jajka'))).toBe(0)
+    expect(fitOf(thing('Coca-Cola'), typedWords('cola'))).toBe(1)
+    expect(fitOf(thing('cokolwiek'), [])).toBe(0)
+  })
+
+  it('says nothing of the thing with how many are in a pack', () => {
+    expect(isOfferFor('Jajka 10 szt.', 'Jaja klasa M')).toBe(true)
   })
 })
 

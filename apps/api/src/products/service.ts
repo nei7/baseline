@@ -1,5 +1,5 @@
 /** The products of the shops, as the app shows them. The same for everybody, but for which chains go first, and for those somebody's offers are about. */
-import { BAND_FROM, LISTED_BY, type LocalDate, type NutrientsInside, type PictureFrom, type ProductOrder, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProductQuery, type ShopProducts, type ShopProductsLike, type SimilarProductList, type Twin, type WordCounts, addDays, areOfAKind, calledBy, chainOfShop, firstIn, inCommon, kindIn, listName, nameKey, normaliseText, typedWords } from '@baseline/shared'
+import { BAND_FROM, LISTED_BY, type LocalDate, type NutrientsInside, type PictureFrom, type ProductOrder, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProductQuery, type ShopProducts, type ShopProductsLike, type SimilarProductList, type Twin, type TypedWord, type WordCounts, addDays, areOfAKind, calledBy, chainOfShop, firstIn, inCommon, kindIn, listName, nameKey, normaliseText, typedWords } from '@baseline/shared'
 import { type SQL, and, arrayContains, arrayOverlaps, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '../db/client'
@@ -110,14 +110,19 @@ export async function getShopProduct(key: string): Promise<ShownProduct> {
 /** The signs that mean something to LIKE are taken as they are. */
 const literally = (word: string) => word.replace(/[\\%_]/g, '\\$&')
 const saysLike = (pattern: string, { searchText }: Products = shopProducts): SQL => sql`${searchText} like ${pattern}`
-const namedWith = (query: string, products: Products): SQL[] => typedWords(query).map((word) => saysLike(`%${literally(word)}%`, products))
+const hasStem = ({ stem }: TypedWord, { stems }: Products = shopProducts) => (stem === null ? undefined : arrayContains(stems, [stem]))
+/** It has all that was typed (isAnswer). */
+const namedWith = (query: string, products: Products) => typedWords(query).map((typed) => or(saysLike(`%${literally(typed.word)}%`, products), hasStem(typed, products)))
 
 /** How well the name answers what was typed (fitOf). */
 function fit(query: string): SQL[] {
-  const words = typedWords(query).map(literally)
-  if (words.length === 0) return []
-  const beginWords = and(...words.map((word) => or(saysLike(`${word}%`), saysLike(`% ${word}%`))))
-  return [sql`(case when ${beginWords} then 0 else 2 end) + (case when ${saysLike(`${words[0]}%`)} then 0 else 1 end)`]
+  const words = typedWords(query)
+  const [first] = words
+  if (first === undefined) return []
+  const areWords = and(...words.map((typed) => or(saysLike(`% ${literally(typed.word)} %`), hasStem(typed))))
+  const beginWords = and(...words.map((typed) => or(saysLike(`% ${literally(typed.word)}%`), hasStem(typed))))
+  const isFirst = or(saysLike(`%| ${literally(first.word)}%`), first.stem === null ? undefined : sql`${shopProducts.stems}[1] = ${first.stem}`)
+  return [sql`(case when ${areWords} then 0 when ${beginWords} then 2 else 4 end) + (case when ${isFirst} then 0 else 1 end)`]
 }
 
 export const holdsOn = (date: LocalDate, { priceGr, priceFrom, priceTo }: Products = shopProducts): SQL =>

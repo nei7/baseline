@@ -1,9 +1,9 @@
 /** What a product is looked for by: made of its name when it is written, by the same rules the app compares names with. */
-import { calledBy, listName, nameHead, nameKey, normaliseText, sortNameOf, wordsKey } from '@baseline/shared'
+import { calledBy, findable, listName, nameHead, nameKey, normaliseText, sortNameOf, wordsKey } from '@baseline/shared'
 import { packed } from '../leaflets/sources'
 import type { ShopProduct } from './facts'
 
-type Named = Pick<ShopProduct, 'chain' | 'name' | 'brand' | 'amount' | 'unit'>
+type Named = Pick<ShopProduct, 'chain' | 'name' | 'brand' | 'amount' | 'unit' | 'loose'>
 
 /** With the brand, as a leaflet has it. */
 export const wholeName = ({ brand, name }: Pick<ShopProduct, 'name' | 'brand'>): string => `${brand ?? ''} ${name}`
@@ -17,14 +17,14 @@ const withoutSize = ({ name, amount, unit }: Pick<Named, 'name' | 'amount' | 'un
   })
 
 /** The same for one thing, whoever names it: every word counts, in any order, but the size. */
-export const sameWords = (product: Omit<Named, 'chain'>): string => wordsKey({ brand: product.brand, name: withoutSize(product) })
+export const sameWords = (product: Omit<Named, 'chain' | 'loose'>): string => wordsKey({ brand: product.brand, name: withoutSize(product) })
 
 export function wordsOf(product: Named) {
-  const { chain, name, brand } = product
+  const { name } = product
   const onList = listName(product)
   const { words, itself } = calledBy(name)
   return {
-    searchText: normaliseText([name, brand, chain].filter(Boolean).join(' ')),
+    searchText: findable({ ...product, names: [name] }).text,
     sortName: sortNameOf(name),
     nameKey: nameKey(wholeName(product)),
     wordsKey: sameWords(product),

@@ -3,7 +3,7 @@
  * a cheese and a roll with cheese. The server looks through tens of thousands of products with it, and
  * the app puts what it found next to the offers it knows. Web only for now, like offers.ts: there is no version in Dart yet.
  */
-import { nameStems } from './offers'
+import { type OfferUnit, nameStems } from './offers'
 import { normaliseText } from './text'
 
 /** What comes after it is what a thing has in it or is meant for, not what it is: a biscuit with butter is no butter. */
@@ -68,16 +68,75 @@ export function inCommon(a: Called, b: Called, { of, holders }: WordCounts): num
 
 // ---- what somebody typed ------------------------------------------------------------------------
 
-/** What was typed, word by word, in small plain letters. */
-export const typedWords = (query: string): string[] => normaliseText(query).split(/\s+/).filter(Boolean)
+/** One way of writing for names and for what somebody types: "Lay's" is "lays", "Coca-Cola" "coca cola", "M&M's" "mms", and "1,5 L" is "1.5l". */
+export const plainWords = (text: string): string =>
+  normaliseText(text)
+    .replace(/['’‘]/g, '')
+    .replace(/(?<![\p{L}\d])(\p{L})&(?=\p{L})/gu, '$1')
+    .replace(/(\d),(?=\d)/g, '$1.')
+    .replace(/(?:[^\p{L}\d.%]|\.(?!\d)|(?<!\d)\.)+/gu, ' ')
+    .replace(/(\d) ?szt(?:uk\p{L}*)?(?!\p{L})/gu, '$1szt')
+    .replace(/(\d) ?x ?(?=\d)/g, '$1x')
+    .replace(/(\d) (?=(?:kg|dag|g|ml|cl|l)(?![\p{L}\d])|%)/gu, '$1')
+    .trim()
+
+export interface TypedWord {
+  word: string
+  /** Without its ending, as nameStems has it; null for a number, and for a word that says nothing. */
+  stem: string | null
+}
+
+export const typedWords = (query: string): TypedWord[] =>
+  plainWords(query).split(' ').filter(Boolean).map((word) => ({ word, stem: [...nameStems(word)][0] ?? null }))
+
+/** What a thing is looked for by. */
+export interface Findable {
+  /** In plain words, each part of it between bars: "| skyr naturalny | piatnica | lidl | 450g 0.45kg |". */
+  text: string
+  /** The words of its names, without their endings. */
+  stems: ReadonlySet<string>
+}
+
+interface Named {
+  /** The first is what it is called; it may have others. */
+  names: readonly string[]
+  brand: string | null
+  chain: string
+  amount: number | null
+  unit: OfferUnit | null
+  loose: boolean
+}
+
+/** How much is in a pack, as people write it: a third of all names do not say it. */
+function sizeWords({ amount, unit, loose }: Named): string {
+  if (amount === null || unit === null || loose) return ''
+  if (unit === 'piece') return `${amount}szt`
+  return `${amount}${unit} ${amount / 1000}${unit === 'g' ? 'kg' : 'l'}`
+}
+
+export function findable(thing: Named): Findable {
+  const { names, brand, chain } = thing
+  const parts = [...names, brand ?? '', chain].map(plainWords)
+  return { text: `| ${[...parts, sizeWords(thing)].filter(Boolean).join(' | ')} |`, stems: new Set(names.flatMap((name) => [...nameStems(name)])) }
+}
+
+const hasStem = ({ stems }: Findable, { stem }: TypedWord): boolean => stem !== null && stems.has(stem)
+
+/** Whether it has all that was typed. A part of a word is enough, and so is another ending: "jajka" are "Jaja" too, and "jogurty" a "Jogurt". */
+export const isAnswer = (thing: Findable, words: readonly TypedWord[]): boolean => words.every((typed) => thing.text.includes(typed.word) || hasStem(thing, typed))
 
 /**
- * How well a name with all the words answers them, the lower the better: 0 where it begins with the first
- * and each begins a word of it, as "Mleko świeże 2%" does "mleko", 1 where they only begin words, as in "Kakao i mleko", and
- * 2 or 3 where one of them is but a part of a word. The server puts products in this order too.
- * @param text the name, what follows it may be the brand and the chain, in small plain letters.
+ * How well something answers what was typed, the lower the better: 0 where all of that are words of it, 2 where some only
+ * begin one, as "ser" does "Serek", and 4 where one stands within a word, as in "deser". One more where the name, or the
+ * brand, does not begin with the first of them, as in "Kakao i mleko". The server puts products in this order too
+ * (apps/api/src/products/service.ts).
  */
-export function fitOf(text: string, words: readonly string[]): number {
-  if (words.length === 0) return 0
-  return (words.every((word) => text.startsWith(word) || text.includes(` ${word}`)) ? 0 : 2) + (text.startsWith(words[0]!) ? 0 : 1)
+export function fitOf(thing: Findable, words: readonly TypedWord[]): number {
+  const [first] = words
+  if (first === undefined) return 0
+  const { text, stems } = thing
+  const isWord = (typed: TypedWord) => text.includes(` ${typed.word} `) || hasStem(thing, typed)
+  const begins = (typed: TypedWord) => text.includes(` ${typed.word}`) || hasStem(thing, typed)
+  const isFirst = text.includes(`| ${first.word}`) || (first.stem !== null && stems.values().next().value === first.stem)
+  return (words.every(isWord) ? 0 : words.every(begins) ? 2 : 4) + (isFirst ? 0 : 1)
 }

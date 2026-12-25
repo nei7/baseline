@@ -37,7 +37,7 @@ function stem(word: string): string {
 const stems = (words: string): Set<string> => new Set(words.split(' ').map(stem))
 
 /** Words that say nothing about which product it is: its state, its quality, its packaging. */
-const IDLE = stems('oraz bez dla kolo okolo swieze surowe suche obrane odsaczone cale kurze luz luzem polskie krajowe eko bio ekologiczne wolny wybieg uht klasa duze male niesolone kuchenna jodowana uniwersalna skora skorka kosci tluszczu sztuka sztuki opakowanie rozne rodzaje wybrane extra premium')
+const IDLE = stems('oraz bez dla kolo okolo swieze surowe suche obrane odsaczone cale kurze luz luzem polskie krajowe eko bio ekologiczne wolny wybieg uht klasa duze male niesolone kuchenna jodowana uniwersalna skora skorka kosci tluszczu sztuka sztuki szt opakowanie opak rozne rodzaje wybrane extra premium')
 
 /**
  * Words that make another product of it. Peanut butter is no butter, and tinned tomatoes are not
@@ -146,7 +146,7 @@ export function goesInto(wanted: string, { name, aisle }: OnHand): boolean {
 }
 
 /** How a thing is sold or cut, which changes nothing about which product it is. */
-const PACKING = stems('waga wage plastry pakowany prozniowo paczkowane opak szt deserowa mega paka')
+const PACKING = stems('waga wage plastry pakowany prozniowo paczkowane deserowa mega paka')
 
 /** What the names of one product have in common: just its words, in any order, its share of fat or cocoa ("3,2%") and the type of a flour ("typ 500"). null when it has no words. */
 export function nameKey(name: string): string | null {
