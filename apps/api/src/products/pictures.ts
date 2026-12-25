@@ -12,13 +12,13 @@
  */
 import { small } from '../leaflets/picture'
 import { askForPicture, keepProductPicture } from '../nutrition/open-food-facts'
-import { pictureAddress, productOf, sameProducts } from '../nutrition/product-catalog'
+import { pictureAddress, productUnder, sameProducts } from '../nutrition/product-catalog'
 import type { ShopProduct } from './facts'
 
 type Named = Pick<ShopProduct, 'name' | 'brand' | 'amount' | 'unit' | 'barcode'>
 
 function byBarcode({ barcode }: Named): string | null {
-  const picture = barcode === null ? null : productOf(barcode)?.[12]
+  const picture = barcode === null ? null : productUnder(barcode)?.[12]
   return barcode !== null && picture ? pictureAddress(barcode, picture, 400) : null
 }
 function byName({ name, brand, amount, unit }: Named): string | null {

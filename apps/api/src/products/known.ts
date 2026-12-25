@@ -13,7 +13,7 @@ import { sameRecipe, valuesLike } from '../nutrition/alike'
 import { asOnLabel } from '../nutrition/ingredient-shares'
 import { canHave, isBySpoon, isNotRated, plainFood } from '../nutrition/plain-food'
 import { isBalanced } from '../nutrition/printed-list'
-import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, sameProducts } from '../nutrition/product-catalog'
+import { type ProductRow, amountOf, ingredientsUnder, listedProducts, productUnder, sameProducts } from '../nutrition/product-catalog'
 import { scoreOf } from '../nutrition/rated'
 import type { ShopProduct } from './facts'
 import { LISEK, lisekPage } from './lisek'
@@ -39,7 +39,7 @@ const macrosOf = ([, , , , kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFat
 
 /** A list with a gap, or in pieces, may still say what things are alike, but it is not shown as that of a product. */
 function wholeListOf(barcode: string): string | null {
-  const list = ingredientsOf(barcode)
+  const list = ingredientsUnder(barcode)
   return list !== null && isBalanced(list) ? list : null
 }
 
@@ -99,7 +99,7 @@ export function workedOut(product: ToKnow, { maker, lisek, others, openFoodFacts
   const { name, what, brand, amount, unit, category, aisle, barcode, per100: label, ingredients: listed = null } = product
   const right = <Values extends Macros>(values: Values | null | undefined): Values | null => (values && canHave(values, { name, category }) ? values : null)
   const isRight = (row: ProductRow) => right(macrosOf(row)) !== null
-  const found = barcode === null ? undefined : productOf(barcode)
+  const found = barcode === null ? undefined : productUnder(barcode)
   const byBarcode = found && isRight(found) ? found : null
   // What is said of this very product, the surest first. One of them may know only the list, and another only the values.
   // Under one barcode there is one thing: at a name of several its list would be of one of them.

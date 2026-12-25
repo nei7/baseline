@@ -9,7 +9,7 @@ import { type LocalDate, addDays, barcodeOf } from '@baseline/shared'
 import { type Get, asked, unlessGone } from '../http/asking'
 import { plain } from '../leaflets/sources'
 import { askForLabel, isOpenFoodFactsAsked } from '../nutrition/open-food-facts'
-import { ingredientsOf, productOf } from '../nutrition/product-catalog'
+import { ingredientsUnder, productUnder } from '../nutrition/product-catalog'
 import { SHOP_SITES, type ShopProduct, isOwnNumber } from './facts'
 import { possible } from './labels'
 import { LISEK, lisek } from './lisek'
@@ -199,7 +199,7 @@ export async function refreshMakerProducts(today: LocalDate, tell: (text: string
     return facts && { name: facts.name, ingredients: facts.ingredients, per100: facts.per100 }
   }).catch(missed(LISEK))
 
-  const isTold = (barcode: string, part: Part) => Boolean(answers.lisek[barcode]?.[part]) || (part === 'ingredients' ? ingredientsOf(barcode) !== null : productOf(barcode) !== undefined)
+  const isTold = (barcode: string, part: Part) => Boolean(answers.lisek[barcode]?.[part]) || (part === 'ingredients' ? ingredientsUnder(barcode) !== null : productUnder(barcode) !== undefined)
   if (isOpenFoodFactsAsked()) {
     const barcodes = barcodesOpen(products, isTold).filter((barcode) => !isOwnNumber(barcode) || IS_OF_LIDL.test(barcode))
     await askFor('Open Food Facts', barcodes, answers.openFoodFacts, async (barcode) => {

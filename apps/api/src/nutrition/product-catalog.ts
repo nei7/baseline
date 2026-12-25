@@ -4,12 +4,14 @@
  * scripts/build-product-catalog.ts. Like the shops they have no table, and are read into memory
  * when somebody first looks at an offer. They answer which products an offer may be about: names
  * are all there is to go by, so the answer is a few candidates, never the product. And which one a
- * product of a shop surely is, by its barcode or by all the words of its name.
+ * product of a shop surely is, by its barcode or by all the words of its name. What is sold here without being marked
+ * for Poland there stands in a file of its own, in the data folder of the server.
  */
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type LocalDate, type OfferUnit, nameKey, nameStems, normaliseText } from '@baseline/shared'
+import { inDataFolder } from '../products/folder'
 
 /** barcode, name, brand, quantity as printed, then per 100 g: kcal, protein, fat, carbohydrate, fibre, sugars, saturated fat, salt; and the name of the picture of the front, where there is one. */
 export type ProductRow = [barcode: string, name: string, brand: string | null, quantity: string | null, kcal: number, proteinG: number, fatG: number, carbsG: number, fiberG: number | null, sugarsG: number | null, satFatG: number | null, saltG: number | null, picture: string | null]
@@ -103,11 +105,50 @@ export const ingredientsOf = (barcode: string): string | null => catalog().lists
 export const listedProducts = (): Map<string, string> => catalog().lists
 export const productsAsOf = (): LocalDate => catalog().asOf
 
-/** The same for the same catalogue, also after a restart: what was worked out of it holds for as long as that. */
+/** The same for the same catalogue and its supplement, also after a restart: what was worked out of them holds for as long as that. */
 export function catalogDigest(): string {
   const known = catalog()
-  return (known.digest ??= createHash('sha1').update(JSON.stringify([known.rows, [...known.lists]])).digest('hex'))
+  known.digest ??= createHash('sha1').update(JSON.stringify([known.rows, [...known.lists]])).digest('hex')
+  const { digest } = supplement()
+  return digest === null ? known.digest : `${known.digest} ${digest}`
 }
+
+// ---- what else is sold here ---------------------------------------------------------------------
+
+/**
+ * What stands under the barcodes of things the shops here sell, though nobody has marked them as sold in Poland: pasta
+ * from Italy, chocolate from Germany. Which ones those are is known from the lists of the shops, so this is not in the
+ * repository: scripts/build-product-supplement.ts puts it in the data folder, and without it the app works as before.
+ *
+ * The values are as good as those of the others. On 2026-12-25 the shops had values of their own for 1260 of these things,
+ * and 90 in 100 were about the same; of those marked for Poland it was 89 in 100 of 4290. But the names are in any
+ * language, so nothing is looked for by them here, nor shown: these are found by the barcode alone.
+ */
+export type SupplementFile = ProductFile & Pick<IngredientListFile, 'lists'>
+
+export const supplementPath = (): string => inDataFolder('product-supplement.json')
+
+interface Supplement extends Pick<Catalog, 'byBarcode' | 'lists' | 'digest'> {
+  /** The file it was read from, and when that was written. */
+  at: string
+}
+let supplemented: Supplement | null = null
+
+/** Read again when the file has changed. */
+function supplement(): Supplement {
+  const path = supplementPath()
+  const at = existsSync(path) ? `${path} ${statSync(path).mtimeMs}` : path
+  if (supplemented?.at !== at) {
+    const text = at === path ? null : readFileSync(path, 'utf8')
+    const { products, lists } = text === null ? { products: [], lists: [] } : (JSON.parse(text) as SupplementFile)
+    supplemented = { at, byBarcode: new Map(products.map((row) => [row[0], row])), lists: new Map(lists), digest: text && createHash('sha1').update(text).digest('hex') }
+  }
+  return supplemented
+}
+
+/** As productOf, but for the name: also what is sold here without being marked for Poland. */
+export const productUnder = (barcode: string): ProductRow | undefined => productOf(barcode) ?? supplement().byBarcode.get(barcode)
+export const ingredientsUnder = (barcode: string): string | null => ingredientsOf(barcode) ?? supplement().lists.get(barcode) ?? null
 
 /** Without spaces, dots and accents, as brands are written in many ways. */
 export const squeezed = (text: string): string => normaliseText(text).replace(/[^\p{L}\p{N}]/gu, '')
