@@ -64,11 +64,13 @@ test('a thing that all the chains sell is there once, and its page says what eac
   await logIn(page)
   await page.goto('/nutrition/products')
   await page.getByLabel('Szukaj produktu').fill('sadownik')
-  await expect(cards(page)).toHaveCount(1)
-  // Of the twenty the one that costs the least.
-  await expect(cards(page)).toContainText('Aldi')
-  await expect(cards(page)).toContainText('Także w 19 sieciach')
-  await expect(cards(page)).toContainText(/4,99\szł/)
+  // What many chains have comes first, and of the twenty the one that costs the least.
+  await expect(cards(page)).toHaveCount(2)
+  const drink = cards(page).first()
+  await expect(drink).toContainText('Aldi')
+  await expect(drink).toContainText('Także w 19 sieciach')
+  await expect(drink).toContainText(/4,99\szł/)
+  await expect(cards(page).last()).not.toContainText('Także')
   await chooseChains(page, 'Kaufland', 'Carrefour')
   await expect(cards(page)).toHaveCount(1)
   // Kaufland says itself what it costs, and Carrefour has it only from those who deliver.
@@ -76,20 +78,31 @@ test('a thing that all the chains sell is there once, and its page says what eac
   await openCard(page, cards(page), DRINK)
   const shops = page.getByRole('region', { name: 'Gdzie kupić' })
   await expect(shops).toContainText('Kaufland pokazuje to na swojej stronie.')
-  const others = shops.getByRole('list').last().getByRole('listitem')
+  // The very same thing by the pack, and a larger bottle of that name, which stands apart, by the litre.
+  const [others, namesakes] = [shops.getByRole('list').first().getByRole('listitem'), shops.getByRole('list').last().getByRole('listitem')]
+  await expect(shops.getByRole('heading', { level: 3 })).toHaveText(['To samo w innych sieciach', 'Inne o tej samej nazwie'])
   await expect(others).toHaveCount(3)
-  await expect(others.first()).toContainText(/Aldi[\s\S]*4,99\szł[\s\S]*Taniej o 1,00\szł\/l/)
+  await expect(others.first()).toContainText(/Aldi[\s\S]*4,99\szł[\s\S]*Taniej o 1,00\szł(?!\/)/)
+  await expect(namesakes).toHaveCount(1)
+  await expect(namesakes).toContainText(/Selgros[\s\S]*7,99\szł[\s\S]*Taniej o 1,99\szł\/l/)
   await shops.getByRole('button', { name: 'Pokaż wszystkie (19)' }).click()
   await expect(others).toHaveCount(19)
   await fitsTheScreen(page)
   await page.screenshot({ path: 'test-results/screens/product-elsewhere.png', fullPage: true })
 
-  // Whoever delivers asks more than the shop does: the page says whose price it is, and calls nothing cheaper because of it.
+  // Of some chains whoever delivers asks what the shop does.
   await others.filter({ hasText: 'Carrefour' }).getByRole('link').click()
   const main = page.getByRole('main')
   await expect(shops).toContainText('Carrefour sprzedaje to przez Glovo.')
   await expect(main).toContainText(/5,19\szł/)
-  await expect(main).toContainText('cena przy dostawie przez Glovo, 20.12')
+  await expect(main).toContainText('cena w Glovo, 20.12')
+  await expect(main).not.toContainText('W sklepie może być taniej.')
+  await expect(others.first()).toContainText(/Aldi[\s\S]*Taniej o 0,20\szł/)
+  // Of the others they mostly ask more: the page says whose price it is, and calls nothing cheaper because of it.
+  await shops.getByRole('button', { name: 'Pokaż wszystkie (19)' }).click()
+  await others.filter({ hasText: 'Lewiatan' }).getByRole('link').click()
+  await expect(shops).toContainText('Lewiatan sprzedaje to przez Pyszne.pl.')
+  await expect(main).toContainText('cena przy dostawie przez Pyszne.pl, 20.12')
   await expect(main).toContainText('W sklepie może być taniej.')
   await expect(others.first()).toContainText('Aldi')
   await expect(shops).not.toContainText('Taniej o')
@@ -102,6 +115,7 @@ test('a thing that all the chains sell is there once, and its page says what eac
   await expect(main).toContainText('W innych sklepach tej sieci cena może być inna.')
   await toProducts(page)
   await expect(cards(page)).toHaveCount(1)
+  await expect(page.getByLabel('Szukaj produktu')).toHaveValue('sadownik')
 })
 
 test('a product no list has shown is at its address, and without a signal the device has what was looked at', async ({ page, context }) => {
@@ -139,8 +153,8 @@ test('what the shops sell is found as food, each thing once', async ({ page }) =
   const dialog = page.getByRole('dialog')
   const shops = dialog.getByRole('region', { name: 'Ze sklepów i gazetek' })
   await dialog.getByLabel('Szukaj produktu').fill('sadownik')
-  await expect(shops.getByRole('listitem')).toHaveCount(1)
-  await expect(shops.getByRole('listitem')).toContainText(/ i 19 innych sieci · Sadownik/)
+  await expect(shops.getByRole('listitem')).toHaveCount(2)
+  await expect(shops.getByRole('listitem').first()).toContainText(/ i 19 innych sieci · Sadownik/)
   // More than fits is there: another word finds the rest sooner.
   await dialog.getByLabel('Szukaj produktu').fill('zygzaki')
   await expect(shops.getByRole('listitem')).toHaveCount(8)
