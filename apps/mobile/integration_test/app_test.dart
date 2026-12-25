@@ -290,7 +290,9 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'wyciskanie sztangi');
     await _tap(tester, find.text(t('training.picker.allMuscles')));
     await _still(tester);
-    await _tap(tester, find.text(t('muscleParts.upper_chest')).last);
+    // Where it stands on the open list: scrolled to, it would hide under the bar of the page, as the list opens over its field.
+    await tester.tap(find.text(t('muscleParts.upper_chest')).last);
+    await _still(tester);
     await _tap(tester, find.text('Wyciskanie sztangi na ławce skośnej'));
     await _until(tester, find.text(t('training.muscleMap.title')));
     await tester.ensureVisible(find.text(t('training.muscleMap.parts')));
