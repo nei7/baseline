@@ -50,6 +50,10 @@ describe('a tile of a shop', () => {
     ['Herbata', 'opakowanie', null, null],
     ['Herbata malinowa 20*1,5g', null, 30, 'g'],
     ['Kasza jaglana', '4 × 100 g', 400, 'g'],
+    ['Herbata czarna 100 torebek x 2 g', null, 200, 'g'],
+    ['Herbata czarna 25tx2g', null, 50, 'g'],
+    ['Lizaki 80 szt. x 8g', null, 640, 'g'],
+    ['Tortilla 280 g (4 szt x 25 cm)', '280 g', 280, 'g'],
     // A weight says more than a count, unless the name has a weight as well: that may be of one, or of all.
     ['Cebula 6-8 szt.', '1 kg', 1000, 'g'],
     ['Baton 30 g 24 szt.', '30 g', 24, 'piece'],
@@ -83,6 +87,19 @@ describe('a tile of a shop', () => {
     expect(takenFrom(tile('1', 'Ser gouda 150 g', { priceGr: 499, offerFrom: '2026-12-22', offerTo: '2026-12-27' }), TODAY)).toMatchObject({ facts: { priceGr: 499, priceFrom: '2026-12-22', priceTo: '2026-12-27' }, offer: null })
     expect(facts(tile('1', 'Ser gouda 150 g', { priceGr: 499, offerTo: '2026-12-24' }))?.priceGr).toBeNull()
     expect(facts(tile('1', 'Pomidory 500 g', { byWeight: true, priceGr: 1299 }))).toMatchObject({ amount: 1000, unit: 'g', loose: true, priceGr: 1299 })
+  })
+
+  it('has no price that nobody would pay', () => {
+    expect([49900, 99900, 99990, 999900].map((priceGr) => facts(tile('1', 'Ser gouda 150 g', { priceGr }))?.priceGr)).toEqual([49900, null, null, null])
+  })
+
+  it('has no size that its price speaks against', () => {
+    const size = (name: string, priceGr: number, more: Partial<Tile> = {}) => facts(tile('1', name, { priceGr, ...more }))?.amount
+    // Of one sachet, of nobody knows how many.
+    expect([size('Herbata czarna 2 g', 1199), size('Szafran 2 g', 13134), size('Herbata czarna 100 g', 1199)]).toEqual([null, 2, 100])
+    // A comma that has moved, and the price of one lollipop.
+    expect([size('Algi suszone 2.7 kg', 169), size('Lizaki 2400 g', 229), size('Cukier 1 kg', 149)]).toEqual([null, null, 1000])
+    expect([size('Woda źródlana 5 l', 199, { path: ['Napoje', 'Woda'] }), size('Ziemniaki 5 kg', 399, { path: ['Warzywa'] })]).toEqual([5000, 5000])
   })
 
   it('says only what can be true', () => {

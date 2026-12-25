@@ -120,8 +120,10 @@ const UNITS: [RegExp, (count: number) => string][] = [
   [/(\d+(?:[.,]\d+)?)\s*(?:gram(?:ów|y)?|gr)(?!\p{L})/giu, (count) => `${count} g`],
   [/(\d+(?:[.,]\d+)?)\s*sztuk[ai]?(?!\p{L})/giu, (count) => `${count} szt`]
 ]
+/** "100 torebek x 2 g", "25tx2g", "88szt.*2g" */
+const COUNTED = /(\d+)\s*(?:szt|sasz|toreb|kopert|kaps|tabl|porcj|opak|kost[ek]|tb|t)\p{L}*\.?\s*[x×*]\s*(?=\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)(?!\p{L}))/giu
 /** Every size in the units the app knows: "25 dag" is 250 g, and "20*2g" is 20 x 2g. */
-const inUnits = (text: string): string => UNITS.reduce((all, [unit, say]) => all.replace(unit, (_, count: string) => say(Math.round(Number(count.replace(',', '.')) * 1000) / 1000)), text.replace(/(?<=\d)\s?[*×]\s?(?=\d)/g, ' x '))
+const inUnits = (text: string): string => UNITS.reduce((all, [unit, say]) => all.replace(unit, (_, count: string) => say(Math.round(Number(count.replace(',', '.')) * 1000) / 1000)), text.replace(COUNTED, '$1 x ').replace(/(?<=\d)\s?[*×]\s?(?=\d)/g, ' x '))
 
 /** "880 g / 430 g" is what is in the tin, and what is left without the juice. */
 const WITH_JUICE = /(\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l))\s*\/\s*\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)\s*$/i
@@ -188,7 +190,13 @@ export function nameAndBrand(name: string, said: string | null | undefined): Pic
   return { name: bare.charAt(0).toUpperCase() + bare.slice(1), brand: kept.brand }
 }
 
-const grosze = (price: number | null | undefined): number | null => (typeof price === 'number' && Number.isFinite(price) && price > 0 ? Math.round(price) : null)
+/** For what a shop does not want to sell now it may ask 999 zł, or 9999. */
+const NOT_ASKED = /^999\d{2,}$/
+function grosze(price: number | null | undefined): number | null {
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null
+  const whole = Math.round(price)
+  return NOT_ASKED.test(String(whole)) ? null : whole
+}
 
 /** What the tile says of the price: outside an offer, and in one. An offer without a last day is no price anybody could go by. */
 function pricesOf({ priceGr, regularPriceGr, offerFrom, offerTo }: Tile, today: LocalDate): Pick<ProductFacts, 'priceGr' | 'priceFrom' | 'priceTo'> & { offerGr: number | null } {
@@ -197,6 +205,22 @@ function pricesOf({ priceGr, regularPriceGr, offerFrom, offerTo }: Tile, today: 
   // On offer, and what it costs else nobody says: a price for those days.
   if (always === null) return ends === null ? { priceGr: offerTo ? null : now, offerGr: null } : { priceGr: now, priceFrom: offerFrom ?? today, priceTo: ends, offerGr: null }
   return { priceGr: always, offerGr: ends !== null && now !== null && now < always ? now : null }
+}
+
+/**
+ * In grosze for a gram. What is dearer has the size of one of its sachets, and what is cheaper than any sugar a slip of the pen ("2.7kg" for 2.7 g), or
+ * the price of one out of a box of them. Seen on 2026-12-25 on 166,000 prices: above it stood 46 teas and sweets and the four things
+ * named here, below it 8 slips.
+ */
+const DEAREST = 450
+const DEARER_THAN_THAT = /szafran|wanili|trufl|matcha/i
+const CHEAPEST = 0.125
+const MAY_BE_CHEAPER: ReadonlySet<string | null> = new Set(['beverages', 'vegetables', 'fruits'])
+
+function isSizeOfAll({ name, amount, unit, loose, category }: Pick<ProductFacts, 'name' | 'amount' | 'unit' | 'loose' | 'category'>, priceGr: number | null): boolean {
+  if (priceGr === null || amount === null || unit === 'piece' || loose) return true
+  const each = priceGr / amount
+  return (each <= DEAREST || DEARER_THAN_THAT.test(name)) && (each >= CHEAPEST || MAY_BE_CHEAPER.has(category))
 }
 
 /** What a product is called, and how much of it there is. */
@@ -211,9 +235,10 @@ export function takenFrom(tile: Tile, today: LocalDate): Taken | null {
   if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(tile.name)) return null
   const place = placeOn(tile.path, tile.name)
   if (place === null) return null
-  const called = calledIn(tile)
-  const { amount, unit } = called
   const { offerGr, ...price } = pricesOf(tile, today)
+  const said = calledIn(tile)
+  const called = isSizeOfAll({ ...said, category: place.category }, price.priceGr) ? said : { ...said, amount: null, unit: null }
+  const { amount, unit } = called
   const facts: ProductFacts = {
     id: tile.id,
     ...(tile.listedBy && { listedBy: tile.listedBy }),
