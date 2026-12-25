@@ -17,6 +17,7 @@
  * 318 products of the shops it was tried on.
  */
 import { type ListedIngredient, nameStems, normaliseText, readIngredients } from '@baseline/shared'
+import { inParts } from '../in-parts'
 import { isAsServed } from './as-served'
 import { type LabelValues, type Share, roughSharesOf } from './ingredient-shares'
 import { canHave, isMade, isStaple } from './plain-food'
@@ -94,18 +95,6 @@ function allRecipes(): Recipes {
   for (;;) {
     const { done, value } = read.next()
     if (done) return value
-  }
-}
-
-/** At most this long at a time, in milliseconds. */
-const AT_ONCE = 20
-
-/** Does the work in small parts, so that the server goes on answering in between. */
-export async function inParts(work: Iterator<unknown>): Promise<void> {
-  for (;;) {
-    const until = performance.now() + AT_ONCE
-    while (performance.now() < until) if (work.next().done) return
-    await new Promise((resolve) => setImmediate(resolve))
   }
 }
 

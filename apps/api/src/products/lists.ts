@@ -8,6 +8,7 @@
  */
 import { type LocalDate, addDays } from '@baseline/shared'
 import { type Get, asked, askedInPieces, unlessGone } from '../http/asking'
+import { eachInParts } from '../in-parts'
 import { picturedAt } from '../nutrition/product-catalog'
 import { type ShopProduct, keyOf, plainChain, pricesWith, sitePrices, withOffer } from './facts'
 import { forgetPicturesOf } from './folder'
@@ -116,23 +117,27 @@ function onList(chain: string, taken: Taken, before: ShopProduct | undefined, to
 
 /**
  * Puts in what the lists of a shop have today. Throws when that is less than half of what they had the last
- * time: then the site has changed, and nothing of it is gone.
+ * time: then the site has changed, and nothing of it is gone. Throws as well when the shop has been looked at since,
+ * for lists kept in a file (scripts/take-shop-lists.ts) would put back what was there before.
  * @param still the numbers of what stands on no list, but is still there.
  */
 export async function putList({ chain, keptDays = KEPT_DAYS }: Pick<ListedShop, 'chain' | 'keptDays'>, tiles: Iterable<Tile>, today: LocalDate, still: ReadonlySet<string> = new Set()): Promise<{ products: number, gone: number }> {
   const before = await everyOne(chain)
-  // One may stand on several shelves: that one counts that says what kind of thing it is.
-  const taken = new Map<string, Taken>()
-  for (const tile of tiles) {
-    const one = takenFrom(tile, today)
-    if (one && (taken.get(one.facts.id)?.facts.category ?? null) === null) taken.set(one.facts.id, one)
-  }
   const standing = [...before.values()].filter(({ product, goneOn }) => goneOn === null && product.listedBy !== 'brand')
   const lastRead = standing.reduce((last, { product }) => (product.readOn > last ? product.readOn : last), '')
+  if (today < lastRead) throw new Error(`${chain} has been looked at since, on ${lastRead}`)
+  // One may stand on several shelves: that one counts that says what kind of thing it is.
+  const taken = new Map<string, Taken>()
+  await eachInParts(tiles, (tile) => {
+    const one = takenFrom(tile, today)
+    if (one && (taken.get(one.facts.id)?.facts.category ?? null) === null) taken.set(one.facts.id, one)
+  })
   const missing = standing.flatMap(({ product }) => (taken.has(product.id) ? [] : [product]))
   const staying = missing.filter(({ id }) => still.has(id)).map((product) => ({ ...product, readOn: today }))
   if (taken.size === 0 || (taken.size + staying.length) * 2 < standing.filter(({ product }) => product.readOn === lastRead).length) throw new Error(`${chain} lists far less than before`)
-  await putProducts([...taken.values()].map((one) => onList(chain, one, before.get(keyOf({ chain, id: one.facts.id }))?.product, today)))
+  const listed: ShopProduct[] = []
+  await eachInParts(taken.values(), (one) => void listed.push(onList(chain, one, before.get(keyOf({ chain, id: one.facts.id }))?.product, today)))
+  await putProducts(listed)
   await putProducts(staying)
   const longAgo = addDays(today, -keptDays)
   const left = missing.filter(({ id, readOn }) => !still.has(id) && readOn <= longAgo).map(keyOf)

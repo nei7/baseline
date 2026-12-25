@@ -9,7 +9,8 @@ import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { foods, offers } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { inParts, readRecipes } from '../nutrition/alike'
+import { eachInParts } from '../in-parts'
+import { readRecipes } from '../nutrition/alike'
 import { type Held, heldByKnown, heldIn, heldInCatalogue } from '../nutrition/inside'
 import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, productsAsOf, similarProducts } from '../nutrition/product-catalog'
 import { scoreOf } from '../nutrition/rated'
@@ -98,11 +99,7 @@ export async function workOutByName(offers: readonly Named[]): Promise<void> {
   const todo = offers.filter((offer) => offer.category !== null && !named.has(askedOf(offer)))
   if (todo.length === 0) return
   await readRecipes()
-  await inParts(
-    (function* () {
-      for (const offer of todo) yield knownByName(offer)
-    })()
-  )
+  await eachInParts(todo, knownByName)
 }
 
 // ---- foods of the catalogue -------------------------------------------------------------------

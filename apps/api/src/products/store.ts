@@ -9,6 +9,7 @@ import { type LocalDate, addDays, nameKey } from '@baseline/shared'
 import { type SQL, and, asc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { type Tx, db } from '../db/client'
 import { shopLooks, shopPagesWithout, shopProducts } from '../db/schema'
+import { eachInParts } from '../in-parts'
 import { type SeenPrice, type ShopProduct, keyOf } from './facts'
 import type { KnownProduct } from './known'
 import { wordsOf } from './words'
@@ -89,7 +90,9 @@ const toRow = (product: ShopProduct): typeof shopProducts.$inferInsert => ({
 })
 
 const CHUNK = 500
-const inChunks = <T>(items: readonly T[]): T[][] => Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, at) => items.slice(at * CHUNK, (at + 1) * CHUNK))
+const inChunks = <T>(items: readonly T[], size = CHUNK): T[][] => Array.from({ length: Math.ceil(items.length / size) }, (_, at) => items.slice(at * size, (at + 1) * size))
+/** Whole products, whose statement alone takes a while to be put together. */
+const WRITTEN_AT_ONCE = 100
 
 const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`).replace(/(?<=[a-z])(?=\d)/g, '')
 const written = Object.keys(told).filter((name) => !['id', 'createdAt', 'updatedAt'].includes(name))
@@ -120,8 +123,12 @@ export async function putProducts(products: readonly ShopProduct[], tx: Tx = db)
   if (products.length === 0) return
   await isStale(tx)
   // The last word on each: one statement cannot write a row twice.
-  const rows = [...new Map(products.map((product) => [keyOf(product), toRow(product)])).values()]
-  for (const some of inChunks(rows)) await tx.insert(shopProducts).values(some).onConflictDoUpdate({ target: shopProducts.id, set: asWritten })
+  const last = [...new Map(products.map((product) => [keyOf(product), product])).values()]
+  for (const some of inChunks(last, WRITTEN_AT_ONCE)) {
+    const rows: (typeof shopProducts.$inferInsert)[] = []
+    await eachInParts(some, (product) => void rows.push(toRow(product)))
+    await tx.insert(shopProducts).values(rows).onConflictDoUpdate({ target: shopProducts.id, set: asWritten })
+  }
 }
 
 /** Notes on which day the pages of products were read, where somebody else has read them. */
@@ -182,14 +189,20 @@ export interface ToWorkOut {
   thing: string | null
 }
 
-/** The listed products of a chain, a few hundred at a time. */
-export async function* toWorkOut(chain: string): AsyncGenerator<ToWorkOut[]> {
-  for (let after = ''; ; ) {
-    const rows = await db.select({ ...told, knownBy: shopProducts.knownBy, thing: shopProducts.thing }).from(shopProducts).where(and(isListed, eq(shopProducts.chain, chain), gt(shopProducts.id, after))).orderBy(asc(shopProducts.id)).limit(CHUNK)
+/** Those of a chain, a few hundred at a time, in the order of their keys. */
+async function* rowsOf(chain: string, where: SQL | undefined): AsyncGenerator<(ToldRow & Pick<ProductRow, 'knownBy' | 'thing'>)[]> {
+  // The beginning of all its keys: those of other chains are not gone through.
+  for (let after = keyOf({ chain, id: '' }); ; ) {
+    const rows = await db.select({ ...told, knownBy: shopProducts.knownBy, thing: shopProducts.thing }).from(shopProducts).where(and(eq(shopProducts.chain, chain), where, gt(shopProducts.id, after))).orderBy(asc(shopProducts.id)).limit(CHUNK)
     if (rows.length === 0) return
-    yield rows.map((row) => ({ product: toProduct(row), knownBy: row.knownBy, thing: row.thing }))
+    yield rows
     after = rows.at(-1)!.id
   }
+}
+
+/** The listed products of a chain, a few hundred at a time. */
+export async function* toWorkOut(chain: string): AsyncGenerator<ToWorkOut[]> {
+  for await (const rows of rowsOf(chain, isListed)) yield rows.map((row) => ({ product: toProduct(row), knownBy: row.knownBy, thing: row.thing }))
 }
 
 /** A listed product with all that is worked out of it. */
@@ -231,6 +244,11 @@ export async function goOnLooking(names: readonly string[], now: Date = new Date
   await db.update(shopLooks).set({ busyUntil: busyFrom(now) }).where(inArray(shopLooks.name, [...names]))
 }
 
+/** Notes when they were looked at before this database was there. */
+export async function noteLooks(seen: readonly { name: string, asOf: LocalDate | null }[]): Promise<void> {
+  await db.insert(shopLooks).values([...seen]).onConflictDoNothing()
+}
+
 /** @param asOf null where it did not come to an end: the day of the last time stays. */
 export async function endLooks(names: readonly string[], asOf: LocalDate | null): Promise<void> {
   if (names.length > 0) await db.update(shopLooks).set({ busyUntil: null, ...(asOf !== null && { asOf }) }).where(inArray(shopLooks.name, [...names]))
@@ -243,13 +261,9 @@ export async function endLooks(names: readonly string[], asOf: LocalDate | null)
  * @param keys only these.
  */
 export async function everyOne(chain: string, keys?: readonly string[]): Promise<Map<string, { product: ShopProduct, goneOn: LocalDate | null }>> {
-  const rows = await db.select(told).from(shopProducts).where(and(eq(shopProducts.chain, chain), keys && inArray(shopProducts.id, [...keys]))).orderBy(asc(shopProducts.id))
-/** Notes when they were looked at before this database was there. */
-export async function noteLooks(seen: readonly { name: string, asOf: LocalDate | null }[]): Promise<void> {
-  await db.insert(shopLooks).values([...seen]).onConflictDoNothing()
-}
-
-  return new Map(rows.map((row) => [row.id, { product: toProduct(row), goneOn: row.goneOn }]))
+  const all = new Map<string, { product: ShopProduct, goneOn: LocalDate | null }>()
+  for await (const rows of rowsOf(chain, keys && inArray(shopProducts.id, [...keys]))) for (const row of rows) all.set(row.id, { product: toProduct(row), goneOn: row.goneOn })
+  return all
 }
 
 /** A page of a product that had no food on it, or was not there any more. */

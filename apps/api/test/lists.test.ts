@@ -211,6 +211,14 @@ describe('the list of a shop', () => {
     expect(await names()).toHaveLength(5)
   })
 
+  it('does not go back to a list that was read before the last one', async () => {
+    await putList(shop, [tile('1', 'Ser gouda 150 g', { priceGr: 649 })], TODAY)
+    await expect(putList(shop, [tile('1', 'Ser gouda 150 g', { priceGr: 599 })], addDays(TODAY, -3))).rejects.toThrow(`looked at since, on ${TODAY}`)
+    expect((await productsOf(['Testowy']))[0]?.priceGr).toBe(649)
+    // The same one twice is no harm.
+    expect(await putList(shop, [tile('1', 'Ser gouda 150 g', { priceGr: 649 })], TODAY)).toEqual({ products: 1, gone: 0 })
+  })
+
   it('has a photograph of Open Food Facts for as long as the shop shows none', async () => {
     replaceProductCatalog(PRODUCTS)
     try {
