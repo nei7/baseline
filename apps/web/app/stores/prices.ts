@@ -75,7 +75,7 @@ export const usePricesStore = defineStore('prices', () => {
   /** The server could not be asked the last time. */
   const isLost = ref(false)
 
-  async function load() {
+  async function askAll() {
     askedOn = today.currentDate()
     await read()
     void askWaiting()
@@ -89,6 +89,9 @@ export const usePricesStore = defineStore('prices', () => {
       askedOn = null
     }
   }
+  let asking: Promise<void> | null = null
+  /** Asked once, also when the page and something on it want them in the same moment. */
+  const load = () => (asking ??= askAll().finally(() => (asking = null)))
   /** For whatever is one of many on the screen that need them. */
   async function ensure() {
     if (askedOn !== today.currentDate()) await load()

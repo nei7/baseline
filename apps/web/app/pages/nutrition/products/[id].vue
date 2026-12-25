@@ -239,12 +239,10 @@ const forgetCard = () => leaveWithout(forget(card.value!))
             class="text-sm text-muted tabular-nums"
           >
             {{ origin }}
-            <template v-if="delivererOf(card)">
-              {{ t('productPage.deliveredPrice') }}
-            </template>
-            <template v-else-if="card.price?.shop">
-              {{ t('productPage.priceOfShop') }}
-            </template>
+            <span
+              v-if="delivererOf(card) || card.price?.shop"
+              class="block"
+            >{{ delivererOf(card) ? t('productPage.deliveredPrice') : t('productPage.priceOfShop') }}</span>
           </p>
           <p
             v-if="card.offer"
