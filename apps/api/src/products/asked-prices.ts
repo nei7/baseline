@@ -5,7 +5,7 @@
  * bear's garlic is a spice. So the shelf has a say as well: the one the name speaks of ("z puszki"), or the one where most
  * chains have what goes by just that name. Tried on 2026-12-25 on forty things that people buy, in twelve chains.
  */
-import { type Aisle, type LocalDate, PRICED_AS_ON_THE_SHELF, type SitePrice, byStanding, calledBy, chainOfShop, kitchenName, listName, nameFinder, nameHead, nameKey, nameStems, normaliseText } from '@baseline/shared'
+import { type Aisle, type LocalDate, PRICED_AS_ON_THE_SHELF, type SitePrice, addDays, byStanding, calledBy, chainOfShop, kitchenName, listName, nameFinder, nameHead, nameKey, nameStems, normaliseText } from '@baseline/shared'
 import { and, arrayContained, arrayContains, asc, eq, inArray, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { shopProducts } from '../db/schema'
@@ -88,6 +88,9 @@ function hasBesides(name: string, wanted: string): boolean {
   return [...words].some((word) => !itself.has(word) && !asked.has(word) && !FORMS.has(word) && !word.endsWith('%'))
 }
 
+/** A shop is looked at once a week, and who delivers shows now these things and now those: what was seen within that many days of the newest is as good as new. */
+const AS_NEW_DAYS = 14
+
 /**
  * Prices read on the day or later: of each chain and each name the one that counts, by the rule the app has (byStanding).
  * They go by the name a product has on the shopping list, and are of the shop that was asked about. One whose last day is
@@ -109,9 +112,12 @@ export async function sitePricesOf(shops: readonly string[], names: readonly str
       if (row.chain !== chainOfShop(shop) || row.priceGr === null || pricedBy === null || pricedOn === null || pricedOn < since) return []
       return [{ aisle: row.aisle, price: { id: `site:${row.id}`, chain: shop, name: listName(row), product: null, foodId: null, priceGr: row.priceGr, amount: row.amount, unit: row.unit, loose: row.loose, source: pricedBy, seenOn: pricedOn, shopId: null, askedAs: '' } }]
     })
+    const asNew = addDays(its.reduce((newest, { price }) => (price.seenOn > newest ? price.seenOn : newest), since), -AS_NEW_DAYS)
     const find = nameFinder(its, ({ price }) => price.name)
     return all.flatMap(({ asked, name, aisle }) => {
-      const by = byStanding(name)
+      const standing = byStanding(name)
+      const ofAge = (price: SitePrice) => (price.seenOn < asNew ? price : { ...price, seenOn: today })
+      const by = (a: SitePrice, b: SitePrice) => standing(ofAge(a), ofAge(b))
       const saying = aisle && SAID_ON[aisle]
       const found = [...onShelf(find(name), aisle), ...(saying ? find(name + saying) : [])]
       const [first] = found.map(({ price }) => ({ price, besides: Number(hasBesides(price.name, name)) })).sort((a, b) => a.besides - b.besides || by(a.price, b.price))

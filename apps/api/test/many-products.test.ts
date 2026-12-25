@@ -412,6 +412,23 @@ describe('what the sites of the chains ask', () => {
     }
   })
 
+  it('is of what is called the most plainly, seen today or some days ago, but not weeks ago', async () => {
+    replaceShopCatalog(SHOPS)
+    try {
+      const person = await createPerson()
+      await as(person).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })
+      await putShelf([
+        of('Lidl', '1', 'Masło klarowane w słoiku', { amount: 500, unit: 'g', priceGr: 1999, readOn: TODAY }),
+        of('Lidl', '2', 'Masło ekstra', { amount: 200, unit: 'g', priceGr: 499, readOn: '2026-12-18' }),
+        of('Lidl', '3', 'Masło polskie', { amount: 200, unit: 'g', priceGr: 399, readOn: '2026-11-20' })
+      ])
+      const { items } = (await (await as(person).post('/api/v1/prices/of-names', { date: TODAY, names: ['masło'] })).json()) as { items: Price[] }
+      expect(items.map(({ name, priceGr, seenOn }) => [name, priceGr, seenOn])).toEqual([['Masło ekstra', 499, '2026-12-18']])
+    } finally {
+      replaceShopCatalog(null)
+    }
+  })
+
   it('is of who delivers from it only where that is what the shop asks', async () => {
     replaceShopCatalog(SHOPS)
     try {
