@@ -4,23 +4,25 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Food, type ShopProductList, addDays } from '@baseline/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { replaceLeafletSites } from '../src/leaflets/sources'
+import { replaceSites } from '../src/http/asking'
 import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { shopFoodId } from '../src/nutrition/shop-foods'
 import { knownByName } from '../src/offers/products'
-import { type ShopProduct, type ShopValues, keyOf, useShopProductsIn, writeShopProducts } from '../src/products/file'
-import { knownOf } from '../src/products/known'
+import type { ShopProduct, ShopValues } from '../src/products/facts'
+import { useDataFolder } from '../src/products/folder'
+import { workedOut } from '../src/products/known'
 import { lisekPage } from '../src/products/lisek'
 import { type BarcodeAnswer, type MakerPage, makerProducts, writeMakerProducts } from '../src/products/maker-file'
 import { isMakersDue, refreshMakerProducts } from '../src/products/maker-refresh'
 import { makers, replaceMakers } from '../src/products/makers'
+import { workOut } from '../src/products/worked'
 import { as, createPerson } from './helpers'
 import { leafletSites } from './setup/leaflets'
 import { BABY, DAIRY, type MakerSays, lisekPageWith, makerPage, mapOf } from './setup/makers'
 import { openFoodFacts } from './setup/open-food-facts'
 import { PRODUCTS } from './setup/products'
-import { shopProduct } from './setup/shop-products'
+import { emptyShelf, shopProduct, stock } from './setup/shop-products'
 
 const TODAY = '2026-12-21'
 const LIST = 'mleko, śmietanka, cukier, żelatyna wieprzowa, kultury bakterii'
@@ -29,25 +31,27 @@ const [CODE, OTHER_CODE] = ['5900000000206', '5900000000213']
 const NOTHING: Omit<BarcodeAnswer, 'readOn'> = { name: null, ingredients: null, per100: null }
 
 let folder: string
-beforeEach(() => {
+beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), 'maker-products-'))
-  useShopProductsIn(folder)
+  useDataFolder(folder)
+  await emptyShelf()
   replaceProductCatalog(PRODUCTS)
   replaceMakers([DAIRY, BABY])
   replaceOpenFoodFacts({ contact: null, fetch: () => Promise.reject(new Error('there is no Open Food Facts here')) })
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
-afterEach(() => {
-  useShopProductsIn(null)
+afterEach(async () => {
+  useDataFolder(null)
   replaceProductCatalog(null)
   replaceMakers(null)
-  replaceLeafletSites(null)
+  replaceSites(null)
   replaceOpenFoodFacts(null)
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true, force: true })
+  await emptyShelf()
 })
 
-const sell = (...products: ShopProduct[]) => writeShopProducts({ asOf: TODAY, busyUntil: null, products, notFood: [], past: {} })
+const sell = (...products: ShopProduct[]) => stock(products, TODAY)
 const pageAt = (path: string) => `https://${DAIRY.host}/produkty/${path}`
 
 describe('the list of makers', () => {
@@ -73,7 +77,7 @@ describe('a look at the makers', () => {
   })
   const look = async (day: string, more?: Record<string, string | (() => Response)>) => {
     const stand = leafletSites(sites(more))
-    replaceLeafletSites(stand)
+    replaceSites(stand)
     return { ...(await refreshMakerProducts(day)), of: stand.asked }
   }
 
@@ -106,10 +110,10 @@ describe('a look at the makers', () => {
   })
 
   it('does not say which app asks, neither to a maker nor to Lisek', async () => {
-    sell(shopProduct({ id: '1', name: 'Chleb', barcode: CODE, chain: 'Dino' }))
+    await sell(shopProduct({ id: '1', name: 'Chleb', barcode: CODE, chain: 'Dino' }))
     const stand = leafletSites(sites({ [pageAt('deser')]: makerPage({ name: 'Deser' }) }))
     const told = new Map<string, unknown>()
-    replaceLeafletSites({ ...stand, fetch: (url, init) => (told.set(new URL(url).host, init.headers), stand.fetch(url)) })
+    replaceSites({ ...stand, fetch: (url, init) => (told.set(new URL(url).host, init.headers), stand.fetch(url)) })
     await refreshMakerProducts(TODAY)
     expect([...told.keys()].toSorted()).toEqual(['bobas.test', 'lisek.app', 'mleczarnia.test'])
     for (const headers of told.values()) expect(headers).toEqual({ 'User-Agent': 'grocery-list/1.0' })
@@ -149,7 +153,7 @@ describe('a look at the makers', () => {
 
   it('then asks Lisek and Open Food Facts for the barcodes of what is still open, each once in 90 days', async () => {
     const [own, both, unknown, shops, copied] = ['5900000000237', '5900000000244', '5900000000251', '20000004', '5900000000046']
-    sell(
+    await sell(
       // The maker has the list and the values.
       shopProduct({ id: '1', name: 'Deser śmietankowy Mleczarnia Testowa', barcode: CODE, chain: 'Dino' }),
       shopProduct({ id: '2', name: 'Mleko smakowe', barcode: own, chain: 'Dino' }),
@@ -187,7 +191,7 @@ describe('a look at the makers', () => {
   })
 
   it('takes no answer of Open Food Facts for one', async () => {
-    sell(shopProduct({ id: '2', name: 'Mleko smakowe', barcode: CODE, chain: 'Dino' }))
+    await sell(shopProduct({ id: '2', name: 'Mleko smakowe', barcode: CODE, chain: 'Dino' }))
     replaceOpenFoodFacts({ contact: 'a', fetch: () => Promise.reject(new Error('no network')) })
     await look(TODAY, { [pageAt('deser')]: makerPage({ name: 'Deser' }) })
     expect(makerProducts().openFoodFacts).toEqual({})
@@ -209,7 +213,7 @@ describe('what a maker, Lisek or Open Food Facts says of a product', () => {
   }
   const known = (name: string, changes: Partial<ShopProduct> = {}) => {
     const product = shopProduct({ id: name, name, ...changes })
-    const { ingredients, ingredientsFrom, ingredientsPage } = knownOf(keyOf(product), product)
+    const { ingredients, ingredientsFrom, ingredientsPage } = workedOut(product)
     return ingredients === null ? null : [ingredientsFrom, ingredients, ingredientsPage?.name ?? null]
   }
   const [ITS, NAME] = [['maker', LIST, 'Mleczarnia Testowa'], 'Deser śmietankowy Mleczarnia Testowa']
@@ -296,13 +300,13 @@ describe('what a maker, Lisek or Open Food Facts says of a product', () => {
   it('may be the values alone, and one can be of the shop and the other of the maker', () => {
     tell([{ name: 'Deser śmietankowy', list: LIST }], { openFoodFacts: { [CODE]: { name: 'Deser', per100 } } })
     const product = shopProduct({ id: '1', name: NAME, barcode: CODE })
-    expect(knownOf(keyOf(product), product)).toMatchObject({ per100, per100From: 'barcode', per100Page: null, ingredients: LIST, ingredientsFrom: 'maker', ingredientsPage: { name: 'Mleczarnia Testowa', url: 'https://mleczarnia.test/Deser śmietankowy' }, score: { basis: 'counted' } })
+    expect(workedOut(product)).toMatchObject({ per100, per100From: 'barcode', per100Page: null, ingredients: LIST, ingredientsFrom: 'maker', ingredientsPage: { name: 'Mleczarnia Testowa', url: 'https://mleczarnia.test/Deser śmietankowy' }, score: { basis: 'counted' } })
   })
 
   it('of food for small children is told, but the food is not scored, though its name does not say whose it is', () => {
     tell([{ name: 'Bobas Jabłko z gruszką 125 g', amount: 125, list: 'jabłka, gruszki', host: BABY.host }])
     const product = shopProduct({ id: '1', name: 'Bobas Jabłko z gruszką 125g', amount: 125, unit: 'g', category: 'fruits' })
-    expect(knownOf(keyOf(product), product)).toMatchObject({ ingredients: 'jabłka, gruszki', ingredientsFrom: 'maker', per100: null, score: null })
+    expect(workedOut(product)).toMatchObject({ ingredients: 'jabłka, gruszki', ingredientsFrom: 'maker', per100: null, score: null })
   })
 
   it('is told of an offer nobody has found the product of as well', () => {
@@ -315,16 +319,21 @@ describe('what a maker, Lisek or Open Food Facts says of a product', () => {
 
   it('gets to the app with the name and the address of the page', async () => {
     tell([{ name: 'Deser śmietankowy', list: LIST, url: pageAt('deser') }])
-    sell(shopProduct({ id: '1', name: NAME }))
-    const { items } = (await (await as(await createPerson()).get('/api/v1/shop-products')).json()) as ShopProductList
+    await sell(shopProduct({ id: '1', name: NAME }))
+    await workOut()
+    const { items } = (await (await as(await createPerson()).get(`/api/v1/shop-products?date=${TODAY}`)).json()) as ShopProductList
     expect(items).toMatchObject([{ ingredients: LIST, ingredientsFrom: 'maker', ingredientsPage: { name: 'Mleczarnia Testowa', url: pageAt('deser') }, per100Page: null }])
   })
 
   it('puts the product among the foods once the values are known, though the shop says nothing new, but not one for small children', async () => {
     const [pudding, purée] = [shopProduct({ id: '1', name: NAME }), shopProduct({ id: '2', name: 'Bobas Jabłko z gruszką 125g', amount: 125, unit: 'g', category: 'fruits' })]
-    sell(pudding, purée)
+    await sell(pudding, purée)
     const person = as(await createPerson())
-    const foodIds = async () => ((await (await person.get('/api/v1/shop-products')).json()) as ShopProductList).items.map(({ foodId }) => foodId)
+    const foodIds = async () => {
+      await workOut()
+      const { items } = (await (await person.get(`/api/v1/shop-products?date=${TODAY}`)).json()) as ShopProductList
+      return items.toSorted((a, b) => (a.id < b.id ? -1 : 1)).map(({ foodId }) => foodId)
+    }
     const found = async () => ((await (await person.get(`/api/v1/foods?q=${encodeURIComponent('deser śmietankowy')}`)).json()) as { items: Food[] }).items.map(({ id, kcal }) => [id, kcal])
     tell([])
     expect(await foodIds()).toEqual([null, null])

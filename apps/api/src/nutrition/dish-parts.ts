@@ -4,17 +4,17 @@
  * typed in, or another dish, which is its own ingredients.
  */
 import { type FoodCategory, type Macros, normaliseText } from '@baseline/shared'
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Tx } from '../db/client'
-import { foods, recipes } from '../db/schema'
-import { shopProducts } from '../products/file'
-import { type KnownProduct, type ToKnow, knownOf, rememberedProducts } from '../products/known'
+import { foods, recipes, shopProducts } from '../db/schema'
+import { type KnownProduct, type ToKnow, rememberedProducts } from '../products/known'
+import { knownOfRow, toProduct } from '../products/store'
 import { CATALOGUE_WORDS } from './catalogue-words'
 import { type Composition, COMPOSITION_KEYS, type CompositionKey, type Known, MICRONUTRIENTS, REFERENCE_OF, knownByNumber } from './composition'
 import { ofFactories } from './food-processing'
 import { plainFood } from './plain-food'
 import { type Brought, examine } from './product-rating'
-import { SHOP_SOURCES } from './shop-foods'
+import { SHOP_SOURCE } from './shop-foods'
 
 export type FoodRow = typeof foods.$inferSelect
 
@@ -61,19 +61,52 @@ function ofKnown(known: KnownProduct, product: Omit<Product, 'ingredients' | 'pe
   return looked.get(known)!
 }
 
-const own = rememberedProducts(2000)
+interface Sold {
+  product: ToKnow
+  known: KnownProduct
+}
+
+const MOST_KEPT = 2000
+const own = rememberedProducts(MOST_KEPT)
+
+const isOfShop = ({ userId, source }: Pick<FoodRow, 'userId' | 'source'>) => userId === null && source === SHOP_SOURCE
+
+/** The products that foods are, for as long as somebody holds the food. */
+const sold = new WeakMap<FoodRow, Sold>()
+/** The same object for the same product until something is said of it that was not before, so that it is looked at once. */
+const kept = new Map<string, Sold>()
 
 /**
- * What products/known.ts has of a product: of one of a shop, and of one the person typed in from a
- * label, whose barcode may tell what it is made of. null for one without a barcode and for one the
- * shop no longer lists: of these there is the label alone.
+ * Finds the products of the shops that some of the foods are. It has to be done before anything is counted of
+ * them: what they are made of stands with the product. Of several that are one food, the one with a list tells the most.
  */
-export function knownOfFood(food: FoodRow): { product: ToKnow, known: KnownProduct } | null {
-  if (food.userId === null) {
-    const key = `${food.source}-${food.sourceId}`
-    const product = shopProducts().byKey.get(key)
-    return product ? { product, known: knownOf(key, product) } : null
+export async function withProducts(tx: Tx, rows: readonly FoodRow[]): Promise<void> {
+  const ids = rows.filter(isOfShop).map(({ id }) => id)
+  if (ids.length === 0) return
+  const { id, foodId, goneOn, hasList, known } = shopProducts
+  const found = await tx
+    .selectDistinctOn([foodId])
+    .from(shopProducts)
+    .where(inArray(foodId, [...new Set(ids)]))
+    .orderBy(asc(foodId), sql`${goneOn} is not null`, desc(hasList), sql`array_position(array['label', 'maker', 'elsewhere', 'barcode', 'same', 'table'], ${known} ->> 'per100From')`, asc(id))
+  const byFood = new Map(found.map((row) => [row.foodId, row]))
+  if (kept.size > MOST_KEPT) kept.clear()
+  for (const food of rows) {
+    const row = isOfShop(food) ? byFood.get(food.id) : undefined
+    if (!row) continue
+    const key = `${row.id} ${row.knownBy}`
+    const its = kept.get(key) ?? { product: toProduct(row), known: knownOfRow(row) }
+    kept.set(key, its)
+    sold.set(food, its)
   }
+}
+
+/**
+ * What products/known.ts has of a product: of one of a shop (withProducts), and of one the person typed in from a
+ * label, whose barcode may tell what it is made of. null for one without a barcode: of that there is the label alone.
+ */
+export function knownOfFood(food: FoodRow): Sold | null {
+  if (food.userId === null) return sold.get(food) ?? null
   if (food.barcode === null) return null
   const product: ToKnow = { name: food.name, brand: food.brand, category: food.category as FoodCategory | null, amount: null, unit: null, aisle: 'other', barcode: food.barcode, per100: macrosOf(food), ingredients: null }
   return { product, known: own.of(food.id, product) }
@@ -166,7 +199,7 @@ function ofCatalogue(food: FoodRow): Told | null {
 /** What is known of a food as an ingredient; null for one nobody knows enough of, and for a dish, which is its own ingredients. */
 export function toldOf(food: FoodRow): Told | null {
   if (food.source === 'recipe') return null
-  return food.userId !== null || SHOP_SOURCES.includes(food.source) ? ofLabelled(food) : ofCatalogue(food)
+  return food.userId !== null || isOfShop(food) ? ofLabelled(food) : ofCatalogue(food)
 }
 
 // ---- what goes into a dish --------------------------------------------------------------------
@@ -240,6 +273,7 @@ async function gather(tx: Tx, userId: string | null, ids: readonly string[]): Pr
     for (const { id, lines, cookedG } of made) inside.set(id, { lines, weight: cookedG ?? lines.reduce((sum, { grams }) => sum + grams, 0) })
     wanted = [...new Set(made.flatMap(({ lines }) => lines.map(({ foodId }) => foodId)))].filter((id) => !rows.has(id))
   }
+  await withProducts(tx, [...rows.values()])
   return { rows, inside }
 }
 

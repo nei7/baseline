@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type OfferForPrice, type PriceEntry, TAP_WATER, cheapestSplit, listCosts, packCost, priceFinder, recipeCost, shareCost } from '../src'
+import { type OfferForPrice, type PriceEntry, TAP_WATER, byStanding, cheapestSplit, listCosts, packCost, priceFinder, recipeCost, shareCost } from '../src'
 
 const offer = (fields: Partial<OfferForPrice> & Pick<OfferForPrice, 'chain' | 'product' | 'priceGr'>): OfferForPrice => ({
   id: `${fields.chain}-${fields.product}`,
@@ -65,6 +65,22 @@ describe('shareCost', () => {
   it('cannot compare grams with pieces, or anything with an unknown amount', () => {
     expect(shareCost({ grams: 100, measure: null }, { priceGr: 999, amount: 10, unit: 'piece' })).toBeNull()
     expect(shareCost({ grams: 100, measure: null }, { priceGr: 499, amount: null, unit: null })).toBeNull()
+  })
+})
+
+describe('byStanding', () => {
+  const first = (name: string, ...prices: PriceEntry[]) => prices.sort(byStanding(name))[0]?.name
+
+  it('takes just the name that is asked for before anything like it, also when that is older', () => {
+    expect(first('Masło ekstra', price({ chain: 'Frisco', name: 'Masło', priceGr: 599, seenOn: '2026-12-24', source: 'site' }), price({ chain: 'Frisco', name: 'Masło ekstra', priceGr: 899, seenOn: '2026-12-01', source: 'site' }))).toBe('Masło ekstra')
+    // Also under the plain name an offer had.
+    expect(first('masło', price({ chain: 'Frisco', name: 'Masło klarowane', priceGr: 599, source: 'leaflet' }), price({ chain: 'Frisco', name: 'Mlekovita Wydojone', product: 'masło', priceGr: 699, source: 'leaflet' }))).toBe('Mlekovita Wydojone')
+  })
+
+  it('takes the plainest of a hundred kinds a site has on one day, and then the cheapest', () => {
+    const kinds = ['Masło orzechowe z solą i miodem 500 g', 'Masło ekstra 200 g', 'Masło śmietankowe z solą 200 g'].map((name, at) => price({ chain: 'Frisco', name, priceGr: 500 + at, seenOn: '2026-12-24', source: 'site' }))
+    expect(first('Masło', ...kinds)).toBe('Masło ekstra 200 g')
+    expect(first('Masło', ...[899, 799].map((priceGr) => price({ chain: 'Frisco', name: `Masło ${priceGr === 799 ? 'ekstra' : 'solone'} 200 g`, priceGr, seenOn: '2026-12-24', source: 'site' })))).toBe('Masło ekstra 200 g')
   })
 })
 

@@ -1,21 +1,22 @@
 /**
  * What a shopping list or a recipe costs in the shops a person goes to: from the offers that
  * hold, and otherwise from the last price known in that chain, which is one the person typed in,
- * one from the site of the chain or from Glovo, the price before an offer, or one of Open Prices. Pure
+ * one from the site of the chain or of who delivers from it, the price before an offer, or one of Open Prices. Pure
  * functions, web only for now, like offers.ts: there is no version in Dart yet.
  *
  * Nothing here is exact. A pack is bought whole, a loose thing is weighed, and a price may be
  * months old: a screen says "about" and where each price comes from.
  */
 import type { LocalDate } from '../dates'
-import { type OfferLike, type Priced, isValidOn, nameFinder, offerFinder } from './offers'
+import { type OfferLike, type Priced, byPrice, isValidOn, nameFinder, nameStems, offerFinder } from './offers'
+import { DELIVERERS, type Deliverer } from './shop-products'
 import type { Measure } from './recipes'
 import { TAP_WATER } from './shopping'
 import { kitchenName } from './recipes'
 import { normaliseText } from './text'
 
-/** Where a price outside an offer comes from: the person, the site of the chain, its shop at Glovo, the price before an offer in a leaflet, Open Prices. */
-export const PRICE_SOURCES = ['paid', 'site', 'glovo', 'leaflet', 'open_prices'] as const
+/** Where a price outside an offer comes from: the person, the site of the chain, somebody who delivers from its shops, the price before an offer in a leaflet, Open Prices. */
+export const PRICE_SOURCES = ['paid', 'site', ...DELIVERERS, 'leaflet', 'open_prices'] as const
 export type PriceSource = (typeof PRICE_SOURCES)[number]
 
 /** A price known outside an offer. */
@@ -100,15 +101,35 @@ export function shareCost(need: Need, priced: Priced): number | null {
 
 // ---- where a price comes from -----------------------------------------------------------------
 
-const RANK: Record<PriceSource, number> = { paid: 0, site: 1, glovo: 2, leaflet: 3, open_prices: 4 }
+const RANK: Record<Exclude<PriceSource, Deliverer>, number> = { paid: 0, site: 1, leaflet: 3, open_prices: 4 }
+const isDeliverer = (source: PriceSource): source is Deliverer => (DELIVERERS as readonly string[]).includes(source)
+const rankOf = (source: PriceSource): number => (isDeliverer(source) ? 2 : RANK[source])
+
+type NamedPrice = Pick<PriceEntry, 'name' | 'product' | 'source' | 'seenOn' | 'shopId' | 'priceGr' | 'amount' | 'unit'>
+const namesOf = ({ name, product }: Pick<PriceEntry, 'name' | 'product'>): string[] => (product ? [name, product] : [name])
+
+/** How many words one of two names has that the other one does not. */
+function wordsApart(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  const both = [...a].filter((word) => b.has(word)).length
+  return a.size + b.size - 2 * both
+}
 
 /**
- * Looks up the price of a thing in a chain. An offer that holds on the day comes first, the
- * cheapest of them. Otherwise a price known in the chain: one under just this name, its own or the
- * plain one, before those of things like it, then the newest; on the same day one the person paid,
- * then the site of the chain, then Glovo, then the price before an offer, then Open Prices, of the person's
- * own shop first.
+ * Of the prices of things a name may mean, the one that counts comes first: one under just this name, its own or
+ * the plain one, before those of things like it, then the newest; on the same day one the person paid, then the
+ * site of the chain, then whoever delivers, then the price before an offer, then Open Prices, of the person's own shop first.
+ * A site has the prices of a hundred kinds of butter on one day: of these the plainest name counts, and then the cheapest.
  */
+export function byStanding(name: string, myShops: ReadonlySet<string> = new Set()): (a: NamedPrice, b: NamedPrice) => number {
+  const plain = normaliseText(name)
+  const wanted = nameStems(kitchenName(name))
+  const other = (price: NamedPrice) => (namesOf(price).some((its) => normaliseText(its) === plain) ? 0 : 1)
+  const mine = ({ shopId }: NamedPrice) => (shopId !== null && myShops.has(shopId) ? 0 : 1)
+  const apart = (price: NamedPrice) => Math.min(...namesOf(price).map((its) => wordsApart(wanted, nameStems(its))))
+  return (a, b) => other(a) - other(b) || b.seenOn.localeCompare(a.seenOn) || rankOf(a.source) - rankOf(b.source) || mine(a) - mine(b) || apart(a) - apart(b) || byPrice(a, b)
+}
+
+/** Looks up the price of a thing in a chain. An offer that holds on the day comes first, the cheapest of them, and otherwise the first of the prices known in the chain (byStanding). */
 export function priceFinder(offers: readonly OfferForPrice[], prices: readonly PriceEntry[], date: LocalDate, myShops: ReadonlySet<string> = new Set()): (name: string, chain: string) => FoundPrice | null {
   const chainKey = (chain: string) => normaliseText(chain)
   const offersIn = new Map<string, (name: string) => OfferForPrice[]>()
@@ -119,14 +140,10 @@ export function priceFinder(offers: readonly OfferForPrice[], prices: readonly P
     return groups
   }
   for (const [chain, list] of group(offers.filter((offer) => isValidOn(offer, date) && offer.priceGr !== null))) offersIn.set(chain, offerFinder(list))
-  const namesOf = ({ name, product }: PriceEntry) => (product ? [name, product] : [name])
   for (const [chain, list] of group(prices.filter((price) => price.priceGr !== null))) {
     const find = nameFinder(list.flatMap((price) => namesOf(price).map((name) => ({ name, price }))), ({ name }) => name)
     pricesIn.set(chain, (name) => [...new Set(find(name).map(({ price }) => price))])
   }
-
-  const mine = (price: PriceEntry) => (price.shopId !== null && myShops.has(price.shopId) ? 0 : 1)
-  const newest = (a: PriceEntry, b: PriceEntry) => b.seenOn.localeCompare(a.seenOn) || RANK[a.source] - RANK[b.source] || mine(a) - mine(b)
 
   return (name, chain) => {
     if (name === TAP_WATER) return null
@@ -134,9 +151,8 @@ export function priceFinder(offers: readonly OfferForPrice[], prices: readonly P
     const key = chainKey(chain)
     const offer = offersIn.get(key)?.(wanted)[0]
     if (offer) return { kind: 'offer', chain, offer }
-    const other = (entry: PriceEntry) => (namesOf(entry).some((its) => normaliseText(its) === normaliseText(name)) ? 0 : 1)
-    const price = pricesIn.get(key)?.(wanted).sort((a, b) => other(a) - other(b) || newest(a, b))[0]
-    return price ? { kind: 'regular', chain, price, inMyShop: mine(price) === 0 } : null
+    const price = pricesIn.get(key)?.(wanted).sort(byStanding(name, myShops))[0]
+    return price ? { kind: 'regular', chain, price, inMyShop: price.shopId !== null && myShops.has(price.shopId) } : null
   }
 }
 

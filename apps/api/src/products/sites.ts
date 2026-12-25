@@ -18,10 +18,11 @@
  * owner's decision of 2026-12-23: the data are for their own use. What keeps programs out does.
  */
 import { type Aisle, type FoodCategory, type LocalDate, aisleOf, localDateAt, normaliseText, soldLoose } from '@baseline/shared'
-import { type DinoProduct, LIDL_FOOD, type LidlProduct, Refused, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isDinoForChildren, isLidlFood, lidlCategory, lidlName, lidlParts, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, unlessGone, whole } from '../leaflets/sources'
-import { productOf } from '../nutrition/product-catalog'
+import { Refused, unlessGone } from '../http/asking'
+import { type DinoProduct, LIDL_FOOD, type LidlProduct, barcodesOf, dinoBarcodes, dinoListed, dinoPhoto, dinoPlace, dinoPrice, dinoProductOn, dinoSize, isDinoFood, isDinoForChildren, isLidlFood, lidlCategory, lidlName, lidlParts, lidlPrice, nuxtData, packed, pageOf, placeWith, plain, whole } from '../leaflets/sources'
+import { productOf, squeezed } from '../nutrition/product-catalog'
 import { showsOnly, showsRather } from './captions'
-import type { ProductFacts, ShopSite, ShopValues } from './file'
+import type { ProductFacts, ShopSite, ShopValues } from './facts'
 import { type ReadValues, ingredientsIn, possible, textOf, valuesIn } from './labels'
 import { type LinkedData, brandNamed, first, linkedData } from './linked-data'
 
@@ -52,9 +53,6 @@ interface Site {
   /** It names what it wants to show now: what it does not name may still be sold. */
   passing?: true
 }
-
-/** Without spaces, dots and accents, as brands are written in many ways. */
-export const squeezed = (text: string) => normaliseText(text).replace(/[^\p{L}\p{N}]/gu, '')
 
 /**
  * The shops write the brand before the name, now and then in another way ("Gusto Bello Sos" of

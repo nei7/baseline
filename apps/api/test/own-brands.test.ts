@@ -3,28 +3,27 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Food, type ShopProductList, barcodeOf } from '@baseline/shared'
-import { inArray } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from '../src/db/client'
-import { foods } from '../src/db/schema'
-import { replaceLeafletSites } from '../src/leaflets/sources'
+import { replaceSites } from '../src/http/asking'
 import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
 import { type ProductRow, pictureAddress, productOf, replaceProductCatalog } from '../src/nutrition/product-catalog'
-import { SHOP_SOURCES, seedShopFoods, shopFoodId } from '../src/nutrition/shop-foods'
-import { type ShopProduct, shopProducts, useShopProductsIn, writeShopProducts } from '../src/products/file'
+import { shopFoodId } from '../src/nutrition/shop-foods'
+import { type ShopProduct, keyOf } from '../src/products/facts'
+import { useDataFolder } from '../src/products/folder'
 import { makerProducts, writeMakerProducts } from '../src/products/maker-file'
 import { refreshMakerProducts } from '../src/products/maker-refresh'
 import { replaceMakers } from '../src/products/makers'
-import { ownBrandBarcodes, ownBrandProducts, replaceOwnBrands } from '../src/products/own-brand-products'
+import { ownBrandProducts, replaceOwnBrands } from '../src/products/own-brand-products'
 import { type ExportedProduct, ownBrandRows, placeFinder, polishNames } from '../src/products/own-brand-sieve'
 import { type FoundWhere, chainOf } from '../src/products/own-brands'
-import { refreshShopProducts } from '../src/products/refresh'
+import { refreshShopProducts as lookAtShops } from '../src/products/refresh'
+import { workOut } from '../src/products/worked'
 import { as, createPerson } from './helpers'
 import { LIDL_MAP, leafletSites, lidlMap, lidlPageOf, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { openFoodFacts } from './setup/open-food-facts'
 import { BABY_FOOD, CHICKEN, KEFIR, NEWER_KEFIR, OWN_BRANDS, PICKLES, SKYR, WITH_OWN_BRANDS } from './setup/own-brands'
-import { shopProduct } from './setup/shop-products'
+import { type Kept, emptyShelf, shelfNow, shopProduct, stock } from './setup/shop-products'
 
 const TODAY = '2026-12-21'
 const NEXT_WEEK = '2026-12-28'
@@ -114,26 +113,34 @@ describe('the products of the export', () => {
 })
 
 let folder: string
-beforeEach(() => {
+beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), 'own-brands-'))
-  useShopProductsIn(folder)
+  useDataFolder(folder)
+  await emptyShelf()
   replaceProductCatalog(WITH_OWN_BRANDS)
   replaceOwnBrands(OWN_BRANDS)
   replaceOpenFoodFacts({ contact: null, fetch: () => Promise.reject(new Error('there is no Open Food Facts here')) })
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
 afterEach(async () => {
-  useShopProductsIn(null)
+  useDataFolder(null)
   replaceProductCatalog(null)
   replaceOwnBrands(null)
-  replaceLeafletSites(null)
+  replaceSites(null)
   replaceOpenFoodFacts(null)
   replaceMakers(null)
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true, force: true })
-  // One database for all the tests, and others count the catalogue.
-  await db.delete(foods).where(inArray(foods.source, SHOP_SOURCES))
+  await emptyShelf()
 })
+
+/** What is kept of the shops, as the last look at them left it. */
+let kept: Kept
+async function refreshShopProducts(...asked: Parameters<typeof lookAtShops>) {
+  const done = await lookAtShops(...asked)
+  kept = await shelfNow()
+  return done!
+}
 
 describe('the products of own brands', () => {
   const idsOf = (chain: 'Biedronka' | 'Lidl' | 'Dino', ...there: ShopProduct[]) => ownBrandProducts(chain, there).map(({ id }) => id)
@@ -187,11 +194,9 @@ describe('the products of own brands', () => {
   it('all stand in the catalogue of products, with a chain and the day of a photograph', () => {
     replaceProductCatalog(null)
     replaceOwnBrands(null)
-    const all = ownBrandBarcodes()
-    expect(all.length).toBeGreaterThan(1000)
-    expect(all.filter(({ id }) => barcodeOf(id) !== id || !productOf(id)?.[12])).toEqual([])
     const shown = (['Biedronka', 'Lidl', 'Dino'] as const).flatMap((chain) => ownBrandProducts(chain, []))
     expect(shown.length).toBeGreaterThan(1000)
+    expect(shown.filter(({ id }) => barcodeOf(id) !== id || !productOf(id)?.[12])).toEqual([])
     expect(shown.filter(({ name, photographedOn }) => name.trim() === '' || !/^202[4-9]-\d\d-\d\d$/.test(photographedOn ?? ''))).toEqual([])
   })
 })
@@ -201,7 +206,7 @@ describe('next to the products of the shops', () => {
   /** Lidl with these products, while the other shops do not answer. */
   const lidl = (...products: { id: string, name: string, pack?: string, eans?: string[] }[]) => {
     const site = leafletSites({ [LIDL_MAP]: lidlMap(...products.map(({ id }) => id)), ...Object.fromEntries(products.map(({ id, name, pack = '200 g', eans }) => [lidlPageOf(id), lidlProductPage(lidlProduct(id, name, { brand: 'PILOS', price: { packaging: { text: pack } } }), eans)])) })
-    replaceLeafletSites(site)
+    replaceSites(site)
     return site
   }
   const BUTTER = { id: '11000001', name: 'Masło ekstra' }
@@ -215,26 +220,23 @@ describe('next to the products of the shops', () => {
     } })
     return asked
   }
-  const begin = (...products: ShopProduct[]) => writeShopProducts({ asOf: null, busyUntil: null, products })
-  const keys = () => shopProducts().products.map(({ chain, id }) => `${chain.toLowerCase()}-${id}`).toSorted()
+  const keys = () => kept.products.map(keyOf).toSorted()
   const ALL = [`biedronka-${CHICKEN}`, `biedronka-${PICKLES}`, `lidl-${NEWER_KEFIR}`, `lidl-${SKYR}`, `lidl-${BABY_FOOD}`]
 
   it('they come in with every look at the shops, and nobody is asked for more than their photographs', async () => {
-    begin()
     lidl(BUTTER)
     const asked = await pictures()
     expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 6, pictures: 5, missed: ['Biedronka', 'Dino', 'Glovo'] })
     expect(keys()).toEqual([...ALL, 'lidl-11000001'].toSorted())
     expect(asked.toSorted()).toEqual([CHICKEN, PICKLES, NEWER_KEFIR, SKYR, BABY_FOOD].map((code) => pictureAddress(code, 'front_pl.5', 400)).toSorted())
-    expect(shopProducts().byKey.get(`lidl-${SKYR}`)).toMatchObject({ listedBy: 'brand', photographedOn: '2025-03-10', readOn: TODAY, priceGr: null, picture: pictureAddress(SKYR, 'front_pl.5', 400) })
-    expect(shopProducts().byKey.get(`lidl-${SKYR}`)).not.toHaveProperty('prices')
+    expect(kept.byKey.get(`lidl-${SKYR}`)).toMatchObject({ listedBy: 'brand', photographedOn: '2025-03-10', readOn: TODAY, priceGr: null, picture: pictureAddress(SKYR, 'front_pl.5', 400) })
+    expect(kept.byKey.get(`lidl-${SKYR}`)).not.toHaveProperty('prices')
     asked.length = 0
     expect(await refreshShopProducts(NEXT_WEEK)).toMatchObject({ products: 6, pictures: 0 })
     expect(asked).toEqual([])
   })
 
   it('they do not make a shop look as if it listed far less than before', async () => {
-    begin()
     lidl(BUTTER)
     await refreshShopProducts(TODAY)
     // Four of Lidl, of which its site names one.
@@ -242,7 +244,6 @@ describe('next to the products of the shops', () => {
   })
 
   it('they go when the shop lists the same, with their photographs, and when nobody knows of them any more', async () => {
-    begin()
     lidl(BUTTER)
     await pictures()
     await refreshShopProducts(TODAY)
@@ -258,11 +259,11 @@ describe('next to the products of the shops', () => {
   })
 
   it('they are shown with who tells of them and when they were photographed, with what their barcodes say of them', async () => {
-    begin()
     lidl()
     await pictures()
     await refreshShopProducts(TODAY)
-    const { items } = (await (await as(await createPerson()).get('/api/v1/shop-products')).json()) as ShopProductList
+    await workOut()
+    const { items } = (await (await as(await createPerson()).get(`/api/v1/shop-products?date=${TODAY}&limit=100`)).json()) as ShopProductList
     const shown = (id: string) => items.find((item) => item.id === id)
     expect(shown(`lidl-${SKYR}`)).toMatchObject({ chain: 'Lidl', listedBy: 'brand', photographedOn: '2025-03-10', priceGr: null, pricedBy: null, pictureFrom: 'barcode', per100From: 'barcode', per100: { kcal: 60 }, foodId: shopFoodId({ chain: 'Lidl', id: SKYR }), score: { basis: expect.any(String) as string } })
     expect(items.every(({ photographedOn }) => photographedOn !== null)).toBe(true)
@@ -273,22 +274,20 @@ describe('next to the products of the shops', () => {
   it('they are found as food once, also after the shop lists them', async () => {
     const person = await createPerson()
     const search = async () => ((await (await as(person).get('/api/v1/foods?q=kefir%20pilos')).json()) as { items: Food[] }).items.map(({ id }) => id).filter((id) => [KEFIR, NEWER_KEFIR, '11000002'].some((its) => shopFoodId({ chain: 'Lidl', id: its }) === id))
-    const seed = () => db.transaction((tx) => seedShopFoods(tx))
-    begin()
     lidl()
     await refreshShopProducts(TODAY)
-    await seed()
+    await workOut()
     expect(await search()).toEqual([shopFoodId({ chain: 'Lidl', id: NEWER_KEFIR })])
     // By its barcode, and the older pack of the same thing does not come in its place.
     lidl({ id: '11000002', name: 'Kefir naturalny', pack: '400 g', eans: [NEWER_KEFIR] })
     await refreshShopProducts(NEXT_WEEK)
-    await seed()
+    await workOut()
     expect(await search()).toEqual([shopFoodId({ chain: 'Lidl', id: '11000002' })])
     // It comes back when the shop does not have it any more.
     lidl()
-    writeShopProducts({ ...shopProducts(), products: [] })
+    await stock([])
     await refreshShopProducts('2027-01-04')
-    await seed()
+    await workOut()
     expect(await search()).toContain(shopFoodId({ chain: 'Lidl', id: NEWER_KEFIR }))
   })
 
@@ -296,10 +295,10 @@ describe('next to the products of the shops', () => {
     replaceMakers([])
     writeMakerProducts({ busyUntil: null, looked: {}, pages: [], lisek: {}, openFoodFacts: {} })
     const site = leafletSites({})
-    replaceLeafletSites(site)
+    replaceSites(site)
     const open = openFoodFacts({})
     replaceOpenFoodFacts({ contact: 'ktos@example.test', fetch: open.fetch })
-    begin(...ownBrandProducts('Lidl', []).map((facts) => ({ chain: 'Lidl' as const, ...facts, readOn: TODAY, picture: null })), shopProduct({ id: '11000001', name: 'Dżem', barcode: '5900000000602' }))
+    await stock([...ownBrandProducts('Lidl', []).map((facts) => ({ chain: 'Lidl' as const, ...facts, readOn: TODAY, picture: null })), shopProduct({ id: '11000001', name: 'Dżem', barcode: '5900000000602' })])
     expect(await refreshMakerProducts(TODAY)).toMatchObject({ asked: 2 })
     expect(Object.keys(makerProducts().lisek)).toEqual(['5900000000602'])
     expect(open.requests).toHaveLength(1)

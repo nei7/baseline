@@ -47,8 +47,8 @@ describe('ownership', () => {
       join information_schema.constraint_column_usage ccu on ccu.constraint_name = tc.constraint_name and ccu.table_schema = tc.table_schema
       where tc.constraint_type = 'FOREIGN KEY' and tc.table_schema = 'public'
         and kcu.column_name = 'user_id' and ccu.table_name = 'users' and rc.delete_rule = 'CASCADE'`)
-    // Tables that hold no personal rows are listed here on purpose (shared catalogues, later).
-    const shared = ['users', 'verifications']
+    // Tables that hold no personal rows are listed here on purpose: what the shops sell is the same for everybody.
+    const shared = ['users', 'verifications', 'shop_looks', 'shop_pages_without', 'shop_products']
     const unowned = tables.filter((table) => !shared.includes(table) && !owned.includes(table))
     expect(unowned, 'these tables need `user_id uuid not null references users(id) on delete cascade`').toEqual([])
   })

@@ -4,7 +4,7 @@
  * are looked for wherever they stand. Numbers that cannot be true are not taken.
  */
 import { plain } from '../leaflets/sources'
-import type { ShopValues } from './file'
+import type { ShopValues } from './facts'
 
 /** The words of a piece of a page, with its lines kept apart by " / ". */
 export const textOf = (html: string): string =>

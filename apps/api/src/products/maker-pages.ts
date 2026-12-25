@@ -8,7 +8,7 @@
 import { type OfferUnit, normaliseText } from '@baseline/shared'
 import { barcodesOf, packed } from '../leaflets/sources'
 import { isWholeList } from '../nutrition/printed-list'
-import type { ShopValues } from './file'
+import type { ShopValues } from './facts'
 import { type Element, attributeOf, blocksOf, isMark, linesOf, textIn, treeOf, within } from './html'
 import { valuesIn } from './labels'
 import { brandNamed, linkedData } from './linked-data'

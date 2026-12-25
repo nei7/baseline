@@ -8,7 +8,7 @@ import { ApiError } from '../http/errors'
 import { forgetPictures, knownPictures } from '../pictures/service'
 import { readRecipes } from './alike'
 import { dishFields, saidInPart, weightOf } from './dish'
-import { partsOfDishes } from './dish-parts'
+import { partsOfDishes, withProducts } from './dish-parts'
 import { dishScores } from './dish-score'
 import { heldByFood, heldInDish, toldTo } from './inside'
 import { personAiming } from './nutrients'
@@ -116,6 +116,7 @@ export async function nutrientsOfFood(userId: string, id: string, date: LocalDat
     const [parts] = await partsOfDishes(db, userId, [row.recipe.ingredients])
     return toldTo(person, heldInDish(parts!), 100, 100 / weightOf(row.recipe))
   }
+  await withProducts(db, [row.food])
   const held = heldByFood(row.food)
   return held && toldTo(person, held, 100)
 }

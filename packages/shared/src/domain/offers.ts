@@ -73,6 +73,12 @@ function wordsOf(name: string): Words | null {
   return head === undefined ? null : { head, all: new Set(words) }
 }
 
+/**
+ * The word of a name that says what a thing is, without its ending. Of two names with different
+ * ones neither is for the other (isOfferFor), so a long list is looked through by it first.
+ */
+export const nameHead = (name: string): string | null => wordsOf(name)?.head ?? null
+
 const within = (inner: Set<string>, outer: Set<string>): boolean => [...inner].every((word) => outer.has(word))
 
 function isFor(wanted: Words, offered: Words): boolean {
@@ -197,7 +203,7 @@ export function proteinPerZloty({ priceGr, amount, unit }: Priced, proteinPer100
 }
 
 /** Those priced by weight or volume first, then by the piece, then the rest; the cheapest of each first. */
-function byPrice(a: Priced, b: Priced): number {
+export function byPrice(a: Priced, b: Priced): number {
   const key = (offer: Priced): [number, number] => {
     const unit = unitPrice(offer)
     if (unit) return [unit.per === 'piece' ? 1 : 0, unit.gr]

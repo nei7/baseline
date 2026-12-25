@@ -108,10 +108,10 @@ const ENUM_NAMES: Record<string, string> = {
   'counted|estimated|alike': 'ScoreBasis',
   'ingredients|table|alike': 'NutrientsFrom',
   'fiberG|sugarsG|satFatG|saltG': 'OptionalMacro',
-  'offer|paid|site|glovo|leaflet|open_prices': 'PastPriceSource',
-  'paid|site|glovo|leaflet|open_prices': 'PriceSource',
-  'site|glovo|brand': 'ListedBy',
-  'site|glovo': 'PricedBy',
+  'offer|paid|site|glovo|wolt|pyszne|bolt|leaflet|open_prices': 'PastPriceSource',
+  'paid|site|glovo|wolt|pyszne|bolt|leaflet|open_prices': 'PriceSource',
+  'site|glovo|wolt|pyszne|bolt|brand': 'ListedBy',
+  'site|glovo|wolt|pyszne|bolt': 'PricedBy',
   'produce|bakery|dairy|meat|fish|dry|canned|seasoning|sweets|drinks|frozen|other': 'ShopAisle',
   'add|edit': 'ChangeKind',
   'low|mid|high': 'LevelBand',
@@ -167,7 +167,9 @@ const OBJECT_NAMES: Record<string, string> = {
   'WeekFacts.mood.days[]': 'WeekMoodDay',
   'WeekFacts.journal': 'JournalFacts',
   'WeekReview.sections[]': 'WeekSection',
-  'NightsInput.complete': 'DaySpan'
+  'NightsInput.complete': 'DaySpan',
+  'ShopChainList.items[]': 'ShopChain',
+  'ShopProductsLike.words': 'WordCounts'
 }
 
 /** Unions written in place. */

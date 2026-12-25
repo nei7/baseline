@@ -1,11 +1,87 @@
 /** Made-up products of the shops, for the API tests and the end-to-end server. */
-import type { ShopProduct } from '../../src/products/file'
+import type { LocalDate } from '@baseline/shared'
+import { SHOP_SITES, type SeenPrice, type ShopProduct, keyOf } from '../../src/products/facts'
+import type { PageWithout } from '../../src/products/store'
+
+const PAGES: Record<string, (id: string) => string> = {
+  Lidl: (id) => `https://www.lidl.pl/p/x/p${id}`,
+  Biedronka: (id) => `https://zakupy.biedronka.pl/x-${id}.html`,
+  Dino: (id) => `https://marketdino.pl/produkt/x-${id}`
+}
 
 /** One of Lidl, with a photograph and nothing else, changed as a test needs it. */
 export const shopProduct = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'id' | 'name'>): ShopProduct => {
   const chain = changes.chain ?? 'Lidl'
-  const url = { Lidl: `https://www.lidl.pl/p/x/p${changes.id}`, Biedronka: `https://zakupy.biedronka.pl/x-${changes.id}.html`, Dino: `https://marketdino.pl/produkt/x-${changes.id}` }[chain]
+  const url = PAGES[chain]?.(changes.id) ?? `https://sklep.test/${changes.id}`
   return { chain, brand: null, url, photo: `${url}.jpg`, picture: `${url}.jpg`, category: null, aisle: 'other', amount: null, unit: null, loose: false, barcode: null, priceGr: null, per100: null, ingredients: null, readOn: '2026-12-20', ...changes }
+}
+
+/** A person without shops, offers or anything else. */
+export const NOBODY = '00000000-0000-7000-8000-000000000000'
+
+/** What is kept of the first three chains, as a look at them leaves it. */
+export interface Kept {
+  asOf: LocalDate | null
+  glovoAsOf: LocalDate | null
+  products: ShopProduct[]
+  byKey: Map<string, ShopProduct>
+  notFood: PageWithout[]
+  /** What those that are gone have cost. */
+  past: Record<string, SeenPrice[]>
+}
+
+// The modules of the app are loaded below, not above: the end-to-end server has to say first which database it is.
+
+export async function shelfNow(): Promise<Kept> {
+  const { looks, shelfOf } = await import('../../src/products/store')
+  const [{ products, past, notFood }, looked] = await Promise.all([shelfOf(SHOP_SITES), looks()])
+  // Of several that were looked at together, the one looked at the longest ago.
+  const days = SHOP_SITES.map((chain) => looked.get(chain)?.asOf ?? null)
+  return {
+    asOf: days.includes(null) ? null : days.sort()[0]!,
+    glovoAsOf: looked.get('Glovo')?.asOf ?? null,
+    products,
+    byKey: new Map(products.map((product) => [keyOf(product), product])),
+    notFood,
+    past: Object.fromEntries(past)
+  }
+}
+
+/** Nothing of any shop, and none of their food: there is one database for all the tests. */
+export async function emptyShelf(): Promise<void> {
+  const { inArray } = await import('drizzle-orm')
+  const { db } = await import('../../src/db/client')
+  const { foods, shopLooks, shopPagesWithout, shopProducts } = await import('../../src/db/schema')
+  const { SHOP_SOURCE } = await import('../../src/nutrition/shop-foods')
+  const { forgetWordCounts } = await import('../../src/products/service')
+  await db.delete(shopProducts)
+  await db.delete(shopLooks)
+  await db.delete(shopPagesWithout)
+  await db.delete(foods).where(inArray(foods.source, [SHOP_SOURCE]))
+  forgetWordCounts()
+}
+
+/** These products and no others, as if the shops had been looked through on the day. What is known of them is worked out later. */
+export async function stock(products: readonly ShopProduct[], asOf: LocalDate | null = null): Promise<void> {
+  const { db } = await import('../../src/db/client')
+  const { shopLooks, shopProducts } = await import('../../src/db/schema')
+  const { beginLooks, endLooks, putProducts } = await import('../../src/products/store')
+  await db.delete(shopProducts)
+  await db.delete(shopLooks)
+  await putProducts(products)
+  if (asOf === null) return
+  const looked = [...new Set([...SHOP_SITES, 'Glovo', ...products.map(({ chain }) => chain)])]
+  await beginLooks(looked)
+  await endLooks(looked, asOf)
+}
+
+/** The same, with all that is known of them. */
+export async function putShelf(products: readonly ShopProduct[], asOf: LocalDate | null = null): Promise<void> {
+  const { forgetWordCounts } = await import('../../src/products/service')
+  const { workOut } = await import('../../src/products/worked')
+  await stock(products, asOf)
+  await workOut()
+  forgetWordCounts()
 }
 
 /**

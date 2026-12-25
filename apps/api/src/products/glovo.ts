@@ -16,12 +16,12 @@
 import { createHash } from 'node:crypto'
 import { type Aisle, type FoodCategory, type LocalDate, addDays, aisleOf, nameStems, namesakeFinder, normaliseText, wordsKey } from '@baseline/shared'
 import { barcodesOf, jsonAt, packed, pageOf } from '../leaflets/sources'
-import { ingredientsOf, productOf } from '../nutrition/product-catalog'
-import { type ProductFacts, type SeenPrice, type ShopProduct, keyOf, pricesWith, sitePrices } from './file'
+import { ingredientsOf, productOf, squeezed } from '../nutrition/product-catalog'
+import { type ProductFacts, type SeenPrice, type ShopProduct, keyOf, pricesWith, sitePrices } from './facts'
 import { saysTheSame } from './maker-match'
 import { carriedIn } from './maker-pages'
 import { patience } from './patience'
-import { apart, sizeOf, squeezed } from './sites'
+import { apart, sizeOf } from './sites'
 
 const SHOP = 'https://glovoapp.com/pl/pl/warszawa/stores/biedronka-waw'
 /** The page of a part, for a person to look at as well. */

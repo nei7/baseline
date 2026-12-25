@@ -1692,6 +1692,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prices/of-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What the sites of the chains of one's shops ask for things on a list or in a recipe. Nothing is saved: there are too many names for an address */
+        post: operations["findSitePrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prices/history/{id}": {
         parameters: {
             query?: never;
@@ -1734,10 +1751,78 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Food from the sites of Biedronka, Lidl and Dino, on offer or not, with what is known of it; the same for everybody, and empty where nobody loaded it */
+        /** Food of the chains, on offer or not, with what is known of it, a part at a time; empty where nobody loaded it */
         get: operations["listShopProducts"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-products/chains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chains there are products of */
+        get: operations["listShopChains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-products/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The products the person's offers of the last three months may be about, and the prices they have paid */
+        get: operations["listMyShopProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-products/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same thing in other chains, what has the same name there, and what is of the same kind in any chain */
+        get: operations["listShopProductsLike"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-products/of-foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The products of the shops that some foods of the app are. Nothing is saved: there are too many of them for an address */
+        post: operations["findShopProductsOfFoods"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1753,6 +1838,23 @@ export interface paths {
         };
         /** Products of Open Food Facts by the words of their names, without those among the products of the shops: nobody knows who sells them, nor for how much */
         get: operations["listOtherProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One product, by any number its shop has it under */
+        get: operations["getShopProduct"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4274,9 +4376,16 @@ export interface components {
             product: string | null;
             foodId: string | null;
             /** @enum {string} */
-            source: "paid" | "site" | "glovo" | "leaflet" | "open_prices";
+            source: "paid" | "site" | "glovo" | "wolt" | "pyszne" | "bolt" | "leaflet" | "open_prices";
             seenOn: string;
             shopId: string | null;
+        };
+        SitePrices: {
+            items: components["schemas"]["Price"][];
+        };
+        NamesToPrice: {
+            date: string;
+            names: string[];
         };
         PriceHistory: {
             items: components["schemas"]["PastPrice"][];
@@ -4284,7 +4393,7 @@ export interface components {
         PastPrice: {
             id: string;
             /** @enum {string} */
-            source: "offer" | "paid" | "site" | "glovo" | "leaflet" | "open_prices";
+            source: "offer" | "paid" | "site" | "glovo" | "wolt" | "pyszne" | "bolt" | "leaflet" | "open_prices";
             priceGr: number;
             amount: number | null;
             /** @enum {string|null} */
@@ -4308,14 +4417,18 @@ export interface components {
         };
         ShopProductList: {
             items: components["schemas"]["ShopProduct"][];
-            asOf: string | null;
+            total: number;
+            elsewhere: {
+                [key: string]: number;
+            };
         };
         ShopProduct: {
             id: string;
             sameAs: components["schemas"]["ShopProductTwin"][];
             chain: string;
+            shop: string | null;
             /** @enum {string} */
-            listedBy: "site" | "glovo" | "brand";
+            listedBy: "site" | "glovo" | "wolt" | "pyszne" | "bolt" | "brand";
             photographedOn: string | null;
             name: string;
             brand: string | null;
@@ -4331,7 +4444,7 @@ export interface components {
             barcode: string | null;
             priceGr: number | null;
             /** @enum {string|null} */
-            pricedBy: "site" | "glovo" | null;
+            pricedBy: "site" | "glovo" | "wolt" | "pyszne" | "bolt" | null;
             pricedOn: string | null;
             priceTo: string | null;
             readOn: string;
@@ -4368,6 +4481,32 @@ export interface components {
             industrial: string[];
             /** @enum {string} */
             basis: "counted" | "estimated" | "alike";
+        };
+        ShopChainList: {
+            items: {
+                chain: string;
+                products: number;
+                asOf: string | null;
+            }[];
+        };
+        ShopProducts: {
+            items: components["schemas"]["ShopProduct"][];
+        };
+        ShopProductsLike: {
+            elsewhere: components["schemas"]["ShopProduct"][];
+            alike: components["schemas"]["ShopProduct"][];
+            words: {
+                of: number;
+                holders: {
+                    [key: string]: number;
+                };
+                firsts: {
+                    [key: string]: number;
+                };
+            };
+        };
+        FoodIds: {
+            foodIds: string[];
         };
         SimilarProductList: {
             items: components["schemas"]["ProductFacts"][];
@@ -9474,6 +9613,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                shops?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -9481,7 +9621,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description At most 30 foods, the likeliest first, each with its values per 100 g */
+            /** @description At most 30 foods, the likeliest first, each with its values per 100 g; with shops=false without what only shops sell and the person has never eaten */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11727,6 +11867,57 @@ export interface operations {
             };
         };
     };
+    findSitePrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamesToPrice"];
+            };
+        };
+        responses: {
+            /** @description Of each chain and each name the price that counts for it, where there is one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePrices"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getPriceHistory: {
         parameters: {
             query: {
@@ -11909,6 +12100,67 @@ export interface operations {
     };
     listShopProducts: {
         parameters: {
+            query: {
+                date: string;
+                q?: string;
+                chains?: string;
+                aisle?: "produce" | "bakery" | "dairy" | "meat" | "fish" | "dry" | "canned" | "seasoning" | "sweets" | "drinks" | "frozen" | "other";
+                claims?: string;
+                priced?: "true" | "false";
+                confirmed?: "true" | "false";
+                rated?: "true" | "false";
+                withList?: "true" | "false";
+                once?: "true" | "false";
+                order?: "shelf" | "match" | "score" | "price" | "name" | "protein";
+                offset?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As many of those wanted as were asked for, and how many there are in all */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopProductList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listShopChains: {
+        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -11916,13 +12168,166 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description All of them */
+            /** @description The one with the most products first */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShopProductList"];
+                    "application/json": components["schemas"]["ShopChainList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMyShopProducts: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Which offer is about which of them says the app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopProducts"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listShopProductsLike: {
+        parameters: {
+            query: {
+                name: string;
+                plain: string;
+                chain: string;
+                category?: "vegetables" | "fruits" | "dairy_eggs" | "poultry" | "beef" | "pork" | "lamb_game" | "sausages" | "fish" | "legumes" | "nuts_seeds" | "grains" | "baked" | "fats_oils" | "sweets" | "snacks" | "beverages" | "soups_sauces" | "spices" | "meals";
+                id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The most alike first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopProductsLike"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    findShopProductsOfFoods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodIds"];
+            };
+        };
+        responses: {
+            /** @description In no order; several chains may have the same food */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopProducts"];
                 };
             };
             /** @description Not logged in */
@@ -11976,6 +12381,64 @@ export interface operations {
             };
             /** @description Not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getShopProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopProduct"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such product */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12112,6 +12575,15 @@ export interface operations {
             };
             /** @description Unexpected error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The shop has not sent it yet: a moment later it may be here */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

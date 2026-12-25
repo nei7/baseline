@@ -35,7 +35,7 @@ import { getExpenditure, getRecipe, listReadyRecipes, listRecipes, nutrientsOfFo
 import { getDay, getFood, getTargets, removeEntry, removeFood, saveEntry, saveFood, saveTargets, searchFoods } from './service'
 
 export const searchFoodsHandler: RouteHandler<typeof searchFoodsRoute, AppEnv> = async (c) =>
-  ok(c, FoodListSchema, { items: await searchFoods(c.get('user').id, c.req.valid('query').q) })
+  ok(c, FoodListSchema, { items: await searchFoods(c.get('user').id, c.req.valid('query').q, c.req.valid('query').shops === 'true') })
 
 export const lookUpBarcodeHandler: RouteHandler<typeof lookUpBarcodeRoute, AppEnv> = async (c) =>
   ok(c, BarcodeLookupSchema, await lookUpBarcode(c.get('user').id, c.req.valid('param').barcode))

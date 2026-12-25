@@ -26,7 +26,7 @@ export const foods = pgTable(
     /** Catalogue: derived from the source and its key. Own: chosen by the client. */
     id: uuid().primaryKey(),
     userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
-    /** usda_foundation, usda_sr, a shop (biedronka, lidl or dino), custom or recipe. */
+    /** usda_foundation, usda_sr, shop (nutrition/shop-foods.ts), custom or recipe. */
     source: text().notNull(),
     sourceId: text(),
     /** English for catalogue rows, the person's own words for theirs. */
@@ -59,7 +59,12 @@ export const foods = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },
-  (table) => [unique('foods_source_source_id_unique').on(table.source, table.sourceId), index().on(table.userId), index().on(table.userId, table.barcode)]
+  (table) => [
+    unique('foods_source_source_id_unique').on(table.source, table.sourceId),
+    index().on(table.userId),
+    index().on(table.userId, table.barcode),
+    index('foods_search_text_index').using('gin', sql`${table.searchText} gin_trgm_ops`)
+  ]
 )
 
 /**

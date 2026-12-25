@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type Aisle, type FoodCategory, type LocalDate, nameKey, namesakeFinder, sameSize } from '@baseline/shared'
 import { type ProductFile, amountOf, productOf } from '../nutrition/product-catalog'
-import type { ProductFacts, ShopSite } from './file'
+import type { ProductFacts, ShopSite } from './facts'
 import { textOf } from './labels'
 import { ownBrand, without } from './own-brands'
 import { apart } from './sites'
@@ -118,6 +118,3 @@ export function ownBrandProducts(chain: ShopSite, there: readonly Named[]): Prod
     return same[0] === facts && !isListed.get(facts) && !same.some((other) => other.amount === facts.amount && isListed.get(other))
   })
 }
-
-/** All the barcodes the file has: what stands there for one of them may have to go (shop-foods.ts). */
-export const ownBrandBarcodes = (): { chain: ShopSite, id: string }[] => file().products.map(([id, chain]) => ({ chain, id }))

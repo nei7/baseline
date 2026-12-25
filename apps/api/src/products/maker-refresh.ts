@@ -2,14 +2,15 @@
  * Reads what the makers say of their products (makers.ts), and then asks Lisek and Open Food Facts for the barcodes
  * of which that and the shops leave something open. The first time it is run by hand (scripts/build-maker-products.ts),
  * as it asks for some thousands of pages; after that it is a part of the weekly look at the shops
- * (refresh.ts), and only what is new is asked for. A page read once, with something on it or not,
+ * (weekly.ts), and only what is new is asked for. A page read once, with something on it or not,
  * is not asked for again for 90 days, nor is a barcode. Where nobody ran the script the server asks nobody.
  */
 import { type LocalDate, addDays, barcodeOf } from '@baseline/shared'
-import { type Get, asked, plain, unlessGone } from '../leaflets/sources'
+import { type Get, asked, unlessGone } from '../http/asking'
+import { plain } from '../leaflets/sources'
 import { askForLabel, isOpenFoodFactsAsked } from '../nutrition/open-food-facts'
 import { ingredientsOf, productOf } from '../nutrition/product-catalog'
-import { shopProducts } from './file'
+import { SHOP_SITES, type ShopProduct, isOwnNumber } from './facts'
 import { possible } from './labels'
 import { LISEK, lisek } from './lisek'
 import { type BarcodeAnswer, haveMakerProducts, makerProducts, writeMakerProducts } from './maker-file'
@@ -17,6 +18,7 @@ import { isOfSeveral, makerPageOf } from './maker-match'
 import { readMakerPage } from './maker-pages'
 import { type Maker, makers } from './makers'
 import { patience, reason } from './patience'
+import { productsOf } from './store'
 
 const EVERY_DAYS = 7
 const REREAD_DAYS = 90
@@ -83,19 +85,17 @@ async function pagesOf({ lists, more, page }: Maker, get: Get): Promise<string[]
 
 // ---- what is still not known --------------------------------------------------------------------
 
-/** Numbers a shop gives itself: at another shop they are of something else. */
-const IS_OWN_NUMBER = /^2(?:\d{7}|\d{12})$/
-/** Those of Lidl are the same in all its countries, so Open Food Facts knows them. Under one of Dino it has something else (29006106: carrots here, coconut sugar there). */
+/** The numbers Lidl gives its things itself are the same in all its countries, so Open Food Facts knows them. Under one of Dino it has something else (29006106: carrots here, coconut sugar there). */
 const IS_OF_LIDL = /^20\d{6}$/
 
 type Part = 'ingredients' | 'per100'
 
 /**
- * The barcodes of the products of the shops of which the list or the values are open: neither the shop, nor the maker, nor whoever else is given tells them.
+ * The barcodes of the products of which the list or the values are open: neither the shop, nor the maker, nor whoever else is given tells them.
  * Not of those only Open Food Facts knows of: they have what stands there, and nobody else is asked for a thing that may not be sold any more.
  */
-function barcodesOpen(isTold: (barcode: string, part: Part) => boolean = () => false): string[] {
-  const open = shopProducts().products.flatMap((product) => {
+function barcodesOpen(products: readonly ShopProduct[], isTold: (barcode: string, part: Part) => boolean = () => false): string[] {
+  const open = products.flatMap((product) => {
     const { barcode, listedBy } = product
     if (barcode === null || listedBy === 'brand' || isOfSeveral(product.name)) return []
     const maker = makerPageOf(product)?.facts
@@ -174,6 +174,9 @@ export async function refreshMakerProducts(today: LocalDate, tell: (text: string
   )
   save()
 
+  // Of the other chains nobody is asked: they say it themselves, or somebody else says it of the same barcode.
+  const products = await productsOf(SHOP_SITES)
+  const sold = new Set(products.map(({ barcode }) => barcode))
   const askFor = async (name: string, barcodes: string[], known: Record<string, BarcodeAnswer>, ask: (barcode: string) => Promise<Omit<BarcodeAnswer, 'readOn'> | null>) => {
     const attempt = patience(name)
     const todo = barcodes.filter((barcode) => !isFresh(known[barcode]))
@@ -186,20 +189,19 @@ export async function refreshMakerProducts(today: LocalDate, tell: (text: string
       saveNowAndThen()
     }
     // Of what no shop has any more nothing is kept for ever.
-    const sold = new Set(shopProducts().products.map(({ barcode }) => barcode))
     for (const [barcode, answer] of Object.entries(known)) if (!sold.has(barcode) && !isFresh(answer)) delete known[barcode]
     save()
   }
 
   const askLisek = lisek()
-  await askFor(LISEK, barcodesOpen().filter((barcode) => !IS_OWN_NUMBER.test(barcode)), answers.lisek, async (barcode) => {
+  await askFor(LISEK, barcodesOpen(products).filter((barcode) => !isOwnNumber(barcode)), answers.lisek, async (barcode) => {
     const facts = await askLisek(barcode)
     return facts && { name: facts.name, ingredients: facts.ingredients, per100: facts.per100 }
   }).catch(missed(LISEK))
 
   const isTold = (barcode: string, part: Part) => Boolean(answers.lisek[barcode]?.[part]) || (part === 'ingredients' ? ingredientsOf(barcode) !== null : productOf(barcode) !== undefined)
   if (isOpenFoodFactsAsked()) {
-    const barcodes = barcodesOpen(isTold).filter((barcode) => !IS_OWN_NUMBER.test(barcode) || IS_OF_LIDL.test(barcode))
+    const barcodes = barcodesOpen(products, isTold).filter((barcode) => !isOwnNumber(barcode) || IS_OF_LIDL.test(barcode))
     await askFor('Open Food Facts', barcodes, answers.openFoodFacts, async (barcode) => {
       const answer = await askForLabel(barcode)
       if (answer.outcome === 'unknown') return null

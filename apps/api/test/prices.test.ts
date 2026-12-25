@@ -1,7 +1,4 @@
 /** Prices outside offers: those paid, those before an offer in a leaflet, and the copy of Open Prices. */
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { type OfferInput, type PastPrice, type Price, type PriceHistory, type PriceInput, newId } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
@@ -9,12 +6,12 @@ import { db } from '../src/db/client'
 import { offers } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceOpenPrices } from '../src/prices/open-prices'
-import { type ShopProduct, useShopProductsIn, writeShopProducts } from '../src/products/file'
+import type { ShopProduct } from '../src/products/facts'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { type Person, as, createPerson } from './helpers'
 import { OPEN_PRICES } from './setup/open-prices'
 import { PRODUCTS } from './setup/products'
-import { shopProduct } from './setup/shop-products'
+import { emptyShelf, putShelf, shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
 
 const DAY = '2026-12-20'
@@ -87,14 +84,9 @@ describe('prices', () => {
 describe('the price history', () => {
   const milkOf = (changes: Partial<OfferInput> = {}): OfferInput => ({ chain: 'Lidl', name: 'Mleko świeże 3,2% Pilos', product: 'mleko', category: 'dairy_eggs', amount: 1000, unit: 'ml', priceGr: 299, regularPriceGr: 389, condition: null, validFrom: '2026-12-14', validTo: '2026-12-20', ...changes })
 
-  const shelve = (...products: ShopProduct[]) => {
-    const folder = mkdtempSync(join(tmpdir(), 'price-history-'))
-    useShopProductsIn(folder)
-    writeShopProducts({ asOf: DAY, busyUntil: null, products })
-    onTestFinished(() => {
-      useShopProductsIn(null)
-      rmSync(folder, { recursive: true, force: true })
-    })
+  const shelve = async (...products: ShopProduct[]) => {
+    onTestFinished(emptyShelf)
+    await putShelf(products, DAY)
   }
   const offered = async (who: Person, ...offers: OfferInput[]) => {
     const ids = offers.map(() => newId())
@@ -109,7 +101,7 @@ describe('the price history', () => {
   const told = (items: PastPrice[]) => items.map(({ source, priceGr, from, to }) => `${source} ${priceGr} ${from.slice(5)}–${to.slice(5)}`).sort()
 
   it('has everything known of a product: every offer, the prices before them, its site, Open Prices and the person', async () => {
-    shelve(
+    await shelve(
       shopProduct({ id: '11000009', name: 'Mleko świeże 3,2%', brand: 'Pilos', amount: 1000, unit: 'ml', barcode: '5900000000015', priceGr: 399, prices: [{ priceGr: 379, amount: 1000, unit: 'ml', from: '2026-11-02', to: '2026-11-30' }, { priceGr: 399, amount: 1000, unit: 'ml', from: '2026-12-07', to: '2026-12-20' }] }),
       shopProduct({ id: '11000010', name: 'Mleko świeże 2%', brand: 'Pilos', amount: 1000, unit: 'ml', priceGr: 349 })
     )
@@ -152,7 +144,7 @@ describe('the price history', () => {
 
   it('is one for a product its shop lists twice, at the address of either', async () => {
     const twice = shopProduct({ id: '11000011', name: 'Kefir', brand: 'Pilos', amount: 400, unit: 'g', priceGr: 249, ingredients: 'mleko, kultury bakterii', prices: [{ priceGr: 219, amount: 400, unit: 'g', from: '2026-10-05', to: '2026-11-30' }, { priceGr: 249, amount: 400, unit: 'g', from: '2026-12-07', to: '2026-12-20' }] })
-    shelve(twice, { ...twice, id: '11000012', prices: [{ priceGr: 249, amount: 400, unit: 'g', from: '2026-12-14', to: '2026-12-20' }] })
+    await shelve(twice, { ...twice, id: '11000012', prices: [{ priceGr: 249, amount: 400, unit: 'g', from: '2026-12-14', to: '2026-12-20' }] })
     const person = await createPerson()
     await offered(person, milkOf({ name: 'Kefir Pilos', product: 'kefir', amount: 400, unit: 'g', priceGr: 199, regularPriceGr: null }))
     for (const id of ['lidl-11000011', 'lidl-11000012']) expect(told(await historyOf(person, id))).toEqual(['offer 199 12-14–12-20', 'site 219 10-05–11-30', 'site 249 12-07–12-20', 'site 249 12-14–12-20'])
@@ -160,7 +152,7 @@ describe('the price history', () => {
 
   it('knows what was typed in under the name of the other of the two', async () => {
     const one = shopProduct({ chain: 'Biedronka', id: '0000000011', name: 'Kefir 400 g', brand: 'Mleczko', category: 'dairy_eggs', amount: 400, unit: 'g', ingredients: 'mleko, kultury bakterii' })
-    shelve(one, { ...one, id: '0000000012', name: 'Kefir Mleczko 400 g' })
+    await shelve(one, { ...one, id: '0000000012', name: 'Kefir Mleczko 400 g' })
     const person = await createPerson()
     const typed = { ...milk, foodId: null, amount: 400, unit: 'g', paidOn: DAY }
     await as(person).put(`/api/v1/prices/${newId()}`, { ...typed, name: 'Kefir 400 g (Mleczko)', priceGr: 311 })
@@ -169,7 +161,7 @@ describe('the price history', () => {
   })
 
   it('is as it was known on the day, and one offer that begins on it is there', async () => {
-    shelve(shopProduct({ id: '11000013', name: 'Kefir', brand: 'Pilos', amount: 400, unit: 'g', priceGr: 259, prices: [{ priceGr: 249, amount: 400, unit: 'g', from: '2026-12-07', to: '2026-12-21' }, { priceGr: 259, amount: 400, unit: 'g', from: '2026-12-28', to: '2026-12-28' }] }))
+    await shelve(shopProduct({ id: '11000013', name: 'Kefir', brand: 'Pilos', amount: 400, unit: 'g', priceGr: 259, prices: [{ priceGr: 249, amount: 400, unit: 'g', from: '2026-12-07', to: '2026-12-21' }, { priceGr: 259, amount: 400, unit: 'g', from: '2026-12-28', to: '2026-12-28' }] }))
     const person = await createPerson()
     await offered(person, milkOf({ name: 'Kefir Pilos', product: 'kefir', amount: 400, unit: 'g', priceGr: 199, regularPriceGr: null, validFrom: DAY, validTo: '2026-12-23' }))
     await as(person).put(`/api/v1/prices/${newId()}`, { ...milk, chain: 'Lidl', name: 'Kefir (Pilos)', priceGr: 269, amount: 400, unit: 'g', paidOn: '2026-12-21' })
@@ -180,7 +172,7 @@ describe('the price history', () => {
   it('takes from its product how much is in a pack, and whether it is weighed', async () => {
     replaceOpenPrices({ ...OPEN_PRICES, prices: [[201, 'Lidl', 'node/1', 'Szynka', '5900000000688', 999, 500, 'g', 0, '2026-12-10'], [202, 'Biedronka', 'way/2', 'Szynka', '5900000000688', 1099, 450, 'g', 0, '2026-12-11']] })
     onTestFinished(() => replaceOpenPrices(OPEN_PRICES))
-    shelve(
+    await shelve(
       shopProduct({ id: '11000014', name: 'Szynka gotowana', brand: 'Pikok', category: 'sausages', amount: 450, unit: 'g', barcode: '5900000000688' }),
       shopProduct({ id: '11000015', name: 'Papryka żółta', category: 'vegetables', amount: 1000, unit: 'g', loose: true })
     )

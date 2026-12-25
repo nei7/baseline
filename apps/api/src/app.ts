@@ -206,7 +206,7 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'shopping', description: 'The shopping lists' },
       { name: 'shops', description: 'Shops nearby, from OpenStreetMap, and the ones the person goes to' },
       { name: 'offers', description: 'Offers of shops: typed in, or read from the pages of a leaflet' },
-      { name: 'shop products', description: 'What Biedronka and Lidl sell, on offer or not, from their own sites' },
+      { name: 'shop products', description: 'What the chains sell, on offer or not, from their own sites and those who deliver from their shops' },
       { name: 'prices', description: 'Prices outside offers: those paid, those on the site of a chain, those before an offer, and a copy of Open Prices' },
       { name: 'planner', description: 'Tasks and events, and what else falls on the days of a calendar' },
       { name: 'assistant', description: 'Conversations with the model, what it proposes, and the summaries it writes' },

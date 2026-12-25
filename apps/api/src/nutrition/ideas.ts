@@ -18,6 +18,7 @@ import { foods } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { type GenericFood, genericFoods } from '../offers/products'
 import { proposedPortion } from './dish'
+import { withProducts } from './dish-parts'
 import { scoreOfFoods } from './dish-score'
 
 type FoodRow = typeof foods.$inferSelect
@@ -82,6 +83,8 @@ async function foodsOf(userId: string, ids: readonly string[]): Promise<Map<stri
     .select()
     .from(foods)
     .where(and(inArray(foods.id, [...new Set(ids)]), or(isNull(foods.userId), eq(foods.userId, userId)), isNull(foods.deletedAt)))
+  // What a product of a shop is made of counts in the score of the dish.
+  await withProducts(db, rows)
   return new Map(rows.map((row) => [row.id, row]))
 }
 

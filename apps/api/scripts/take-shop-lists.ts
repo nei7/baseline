@@ -1,0 +1,82 @@
+/**
+ * Puts lists that have been read before into the database of this server, so that no shop is asked for the same
+ * twice: the first time a chain is added, or on another server.
+ *
+ *   pnpm --filter @baseline/api catalog:take-lists --day 2026-12-25 ../../.data/shop-lists/*.jsonl
+ *
+ * One product a line, as the readers of src/products/chains give them (Tile), with the chain and, where the page of the
+ * product was read as well, the day of that. All files of a chain have to be there at once: what is in none
+ * of them is taken for sold out. The shops let their content be kept for one's own use, not passed on, so the files
+ * are not in the repository. From then on the server looks at these shops by itself once a week (src/products/weekly.ts).
+ */
+import { createReadStream } from 'node:fs'
+import { createInterface } from 'node:readline'
+import type { LocalDate } from '@baseline/shared'
+import { closeDb } from '../src/db/client'
+import { runMigrations } from '../src/db/migrate'
+import { LISTED_SHOPS } from '../src/products/chains'
+import { putList } from '../src/products/lists'
+import { takeOverFile } from '../src/products/older-file'
+import { reason } from '../src/products/patience'
+import { beginLooks, endLooks, everyOne, putProducts } from '../src/products/store'
+import type { Tile } from '../src/products/tiles'
+import { workOut } from '../src/products/worked'
+
+type Line = Tile & { chain: string, pageReadOn?: LocalDate | null }
+
+const words = process.argv.slice(2)
+const day = words[0] === '--day' ? words[1] : undefined
+const files = words.slice(2)
+if (!day || !/^\d{4}-\d\d-\d\d$/.test(day) || files.length === 0) {
+  console.error('Say the day they were read, and where they are: --day 2026-12-25 ../../.data/shop-lists/*.jsonl')
+  process.exit(1)
+}
+
+const linesOf = (file: string) => createInterface({ input: createReadStream(file), crlfDelay: Infinity })
+const chainOf = (line: string) => /"chain":"([^"]+)"/.exec(line)?.[1]
+
+const filesOf = new Map<string, Set<string>>()
+for (const file of files) {
+  for await (const line of linesOf(file)) {
+    const chain = chainOf(line)
+    if (chain) filesOf.set(chain, (filesOf.get(chain) ?? new Set()).add(file))
+  }
+}
+
+/** One chain at a time, as all of them together are too much to hold. */
+async function take(chain: string, theirs: Iterable<string>): Promise<string> {
+  const tiles: Line[] = []
+  for (const file of theirs) for await (const line of linesOf(file)) if (chainOf(line) === chain) tiles.push(JSON.parse(line) as Line)
+  const pages = new Map(tiles.flatMap(({ id, pageReadOn }) => (pageReadOn ? [[id, pageReadOn] as const] : [])))
+  const keptDays = LISTED_SHOPS.find((shop) => shop.chain === chain)?.keptDays
+  const { products } = await putList({ chain, ...(keptDays && { keptDays }) }, tiles, day!)
+  const read = [...(await everyOne(chain)).values()].flatMap(({ product }) => (pages.has(product.id) ? [{ ...product, pageReadOn: pages.get(product.id)! }] : []))
+  await putProducts(read)
+  return `${tiles.length} lines, ${products} products, ${read.length} with their pages`
+}
+
+await runMigrations()
+const taken = await takeOverFile()
+if (taken !== null) console.log(`${taken} products taken over from the file`)
+
+const missed: string[] = []
+for (const [chain, theirs] of filesOf) {
+  if (!(await beginLooks([chain]))) {
+    missed.push(chain)
+    continue
+  }
+  let isIn = false
+  try {
+    console.log(`${chain}: ${await take(chain, theirs)}`)
+    isIn = true
+  } catch (error) {
+    console.error(`${chain}: ${reason(error)}`)
+    missed.push(chain)
+  } finally {
+    await endLooks([chain], isIn ? day : null)
+  }
+}
+await workOut((text) => console.log(text))
+if (missed.length > 0) console.error(`Not taken: ${missed.join(', ')}.`)
+await closeDb()
+process.exit(missed.length === 0 ? 0 : 1)

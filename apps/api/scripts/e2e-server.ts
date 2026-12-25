@@ -100,20 +100,15 @@ replaceShopCatalog(SHOPS)
 const { replaceOpenPrices } = await import('../src/prices/open-prices')
 replaceOpenPrices(OPEN_PRICES)
 
-// A few made-up products of the shops, looked through today: the weekly look does not begin.
-const { writePicture, writeShopProducts } = await import('../src/products/file')
-const lookedOn = new Date().toISOString().slice(0, 10)
 const pack = await drawn(300, 300, '<rect x="90" y="40" width="120" height="220" rx="16" fill="#d08a3c"/><rect x="106" y="110" width="88" height="70" fill="#fff"/>').webp().toBuffer()
-writeShopProducts({ asOf: lookedOn, glovoAsOf: lookedOn, busyUntil: null, products: SHELF })
-for (const product of SHELF) if (product.picture) writePicture(product, pack)
 
 // One chain has a leaflet of three pages, of which the last names its product; no site of a shop is ever asked.
-const { replaceLeafletSites } = await import('../src/leaflets/sources')
+const { replaceSites } = await import('../src/http/asking')
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 // A tub of cheese with its price, at the place the stand-in for the model names (BOX in e2e-claude.ts), and another offer next to it.
 const page = await drawn(900, 1200, '<rect width="900" height="110" fill="#f2c230"/><rect x="150" y="190" width="260" height="200" rx="24" fill="#dbe9f7" stroke="#3b82c4" stroke-width="10"/><rect x="190" y="250" width="180" height="70" fill="#3b82c4"/><rect x="110" y="420" width="200" height="110" fill="#c62f2f"/><circle cx="680" cy="300" r="110" fill="#e08a2e"/><rect x="560" y="440" width="200" height="90" fill="#c62f2f"/>').png().toBuffer()
 const CURD = { id: 31, name: 'Twaróg chudy 250g mix' }
-replaceLeafletSites(
+replaceSites(
   leafletSites({
     [DINO]: dinoList({ id: 1, name: 'Gazetka testowa', from: inDays(-2), to: inDays(5), pages: ['p1', 'p2', 'named'], spots: { named: [CURD] } }),
     [dinoPage('p1')]: page,
@@ -129,8 +124,12 @@ replaceWakaTime(wakaTime({ [WAKA_TOKEN]: WAKA_ACCOUNT }))
 
 const { runMigrations } = await import('../src/db/migrate')
 await runMigrations()
-// As the server does a moment after its start: those with values are food everybody finds.
-await (await import('../src/products/service')).listShopProducts()
+
+// A few made-up products of the shops, looked through today: the weekly look does not begin. Those with values are food everybody finds.
+const { putShelf } = await import('../test/setup/shop-products')
+const { writePicture } = await import('../src/products/folder')
+await putShelf(SHELF, new Date().toISOString().slice(0, 10))
+for (const product of SHELF) if (product.picture) writePicture(product, pack)
 
 // The first person, who then invites the others from inside the app.
 const { auth } = await import('../src/auth/auth')

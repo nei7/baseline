@@ -41,8 +41,8 @@ export const searchFoodsRoute = createRoute({
   path: '/api/v1/foods',
   operationId: 'searchFoods',
   summary: 'Foods matching what was typed; with nothing typed, the foods logged most recently',
-  request: { query: z.object({ q: z.string().max(80).default('') }) },
-  responses: { 200: json(FoodListSchema, 'At most 30 foods, the likeliest first, each with its values per 100 g'), ...sessionProblems }
+  request: { query: z.object({ q: z.string().max(80).default(''), shops: z.enum(['true', 'false']).default('true') }) },
+  responses: { 200: json(FoodListSchema, 'At most 30 foods, the likeliest first, each with its values per 100 g; with shops=false without what only shops sell and the person has never eaten'), ...sessionProblems }
 })
 
 export const lookUpBarcodeRoute = createRoute({

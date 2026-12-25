@@ -1,23 +1,21 @@
 /** How good a dish is for health: counted from what goes into it, as one food (src/nutrition/dish-score.ts). */
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { type DishScore, type Macros, readIngredients } from '@baseline/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { db } from '../src/db/client'
 import type { foods } from '../src/db/schema'
 import { type CatalogFood, catalogFoodId, foodCatalog } from '../src/nutrition/catalog'
 import { CATALOGUE_WORDS } from '../src/nutrition/catalogue-words'
 import { knownAs } from '../src/nutrition/composition'
-import { toldOf } from '../src/nutrition/dish-parts'
+import { toldOf, withProducts } from '../src/nutrition/dish-parts'
 import { LEAST_KNOWN, dishScore, scoreOfFoods } from '../src/nutrition/dish-score'
 import { additiveKinds, additivesIn } from '../src/nutrition/food-processing'
 import { type ScoredFood, foodScore, mixScore } from '../src/nutrition/food-score'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
-import { shopFoodId } from '../src/nutrition/shop-foods'
-import { type ShopProduct, keyOf, useShopProductsIn, writeShopProducts } from '../src/products/file'
-import { knownOf } from '../src/products/known'
+import { SHOP_SOURCE, shopFoodId } from '../src/nutrition/shop-foods'
+import type { ShopProduct } from '../src/products/facts'
+import { workedOut } from '../src/products/known'
 import { PRODUCTS } from './setup/products'
-import { shopProduct } from './setup/shop-products'
+import { emptyShelf, putShelf, shopProduct } from './setup/shop-products'
 
 type FoodRow = typeof foods.$inferSelect
 
@@ -42,19 +40,17 @@ const CUBE = shopProduct({ id: '21000004', name: 'Kostka rosołowa drobiowa', ca
 const NUTS = shopProduct({ id: '21000005', name: 'Pasta z orzechów arachidowych 100 %', category: 'nuts_seeds', aisle: 'dry', amount: 350, unit: 'g', per100: label(610, 26, 50, 12, { fiberG: 8, sugarsG: 5, satFatG: 7, saltG: 0.01 }), ingredients: 'orzechy arachidowe 100 %' })
 const NUTS_MADE = shopProduct({ ...NUTS, id: '21000006', name: 'Pasta z orzechów arachidowych gładka', ingredients: 'orzechy arachidowe 99 %, emulgator: lecytyny' })
 const SHELF = [PASTA, SAUCE, SYRUP, CUBE, NUTS, NUTS_MADE]
-const shopRow = (product: ShopProduct): FoodRow => ({ id: shopFoodId(product), userId: null, source: product.chain.toLowerCase(), sourceId: product.id, name: product.name, namePl: null, brand: product.brand, category: product.category, ...product.per100!, nutrients: {}, servingLabel: null, servingG: null, barcode: null, searchText: '', deletedAt: null, createdAt: AT, updatedAt: AT })
+const rows = new Map(SHELF.map((product): [string, FoodRow] => [product.id, { id: shopFoodId(product), userId: null, source: SHOP_SOURCE, sourceId: null, name: product.name, namePl: null, brand: product.brand, category: product.category, ...product.per100!, nutrients: {}, servingLabel: null, servingG: null, barcode: null, searchText: '', deletedAt: null, createdAt: AT, updatedAt: AT }]))
+const shopRow = ({ id }: ShopProduct): FoodRow => rows.get(id)!
 
-let folder: string
-beforeAll(() => {
-  folder = mkdtempSync(join(tmpdir(), 'dish-score-'))
-  useShopProductsIn(folder)
+beforeAll(async () => {
   replaceProductCatalog(PRODUCTS)
-  writeShopProducts({ asOf: '2026-12-23', busyUntil: null, products: SHELF })
+  await putShelf(SHELF)
+  await withProducts(db, [...rows.values()])
 })
-afterAll(() => {
-  useShopProductsIn(null)
+afterAll(async () => {
   replaceProductCatalog(null)
-  rmSync(folder, { recursive: true, force: true })
+  await emptyShelf()
 })
 
 const SOUP: [string, number][] = [['Soczewica czerwona, sucha', 200], ['Marchew, surowa', 150], ['Cebula, surowa', 80], ['Oliwa z oliwek', 15], ['Woda z kranu', 1200]]
@@ -74,7 +70,7 @@ describe('a dish', () => {
 
   it('of one product scores as the product does', () => {
     for (const product of [PASTA, SAUCE, SYRUP]) {
-      const { score } = knownOf(keyOf(product), product)
+      const { score } = workedOut(product)
       expect(score, product.name).not.toBeNull()
       expect(dish([shopRow(product), 80]), product.name).toMatchObject({ value: score!.value, raises: score!.raises, lowers: score!.lowers, industrial: score!.industrial, basis: score!.basis })
     }
@@ -116,7 +112,7 @@ describe('a dish', () => {
   })
 
   it('counts the salt of what has no score of its own', () => {
-    expect(knownOf(keyOf(CUBE), CUBE).score).toBeNull()
+    expect(workedOut(CUBE).score).toBeNull()
     const soup = dish(...SOUP)!
     const salted = dish(...SOUP, [shopRow(CUBE), 20])!
     expect(salted.value).toBeLessThan(soup.value)

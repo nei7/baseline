@@ -4,7 +4,7 @@
  * marked as not checked by anybody. Off until it is switched on, because it costs. What the site
  * of a chain itself has on offer is saved the same way, without the model.
  */
-import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, kindOf, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
+import { type LeafletSettings, type Leaflets, type LeafletChain, type LeafletProblem, type LocalDate, addDays, kindOf, localDateAt, sameSize } from '@baseline/shared'
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { hasClaude } from '../assistant/claude'
@@ -12,14 +12,14 @@ import { spentThisMonth } from '../assistant/usage'
 import { config } from '../config'
 import { derivedId } from '../db/catalog-id'
 import { db } from '../db/client'
-import { foods, leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
+import { leafletSettings, leaflets, offerPictures, offers, userProfiles } from '../db/schema'
 import { ApiError } from '../http/errors'
 import { picturedAt, productOf } from '../nutrition/product-catalog'
-import { SHOP_SOURCE } from '../nutrition/shop-foods'
 import { type PageImage, type ReadOffer, readPage } from '../offers/leaflet'
 import { type ToMatch, matchOffers, waitingOffers } from '../offers/link'
 import { SEEN_DAYS } from '../offers/service'
-import { readPicture, shopProducts } from '../products/file'
+import { readPicture } from '../products/folder'
+import { namesakesIn } from '../products/store'
 import { cut } from './picture'
 import { type Compared, type SavedOffer, sameInPrint, sameOffer } from './site'
 import { type Leaflet, fetchPage, fetchPhoto, leafletsOf, siteOffersOf } from './sources'
@@ -265,29 +265,25 @@ async function keepSite(userId: string, chain: LeafletChain, today: LocalDate, o
  * none. One of Open Food Facts stays with the product, where the word about them stands next to it.
  */
 async function lendPhotos(userId: string, chain: LeafletChain, today: LocalDate): Promise<void> {
-  const pictured = shopProducts().products.filter(({ chain: its, picture }) => its === chain && picture !== null && picturedAt(picture) === null)
-  if (pictured.length === 0) return
-  const namesakes = namesakeFinder(pictured, ({ brand, name }) => `${brand ?? ''} ${name}`)
-  for (const offer of await offersOf(userId, chain, today)) {
-    if (offer.removed || offer.hasPicture) continue
-    const product = namesakes(offer.name).find((one) => sameSize(offer, one))
-    const webp = product && (await readPicture(product))
+  const bare = (await offersOf(userId, chain, today)).filter(({ removed, hasPicture }) => !removed && !hasPicture)
+  const namesakes = await namesakesIn(chain, bare.map(({ name }) => name))
+  for (const offer of bare) {
+    const product = namesakes(offer.name).find((one) => one.picture !== null && picturedAt(one.picture) === null && sameSize(offer, one))
+    const webp = product && (await readPicture(product.id))
     if (webp) await db.insert(offerPictures).values({ offerId: offer.id, userId, webp }).onConflictDoNothing()
   }
 }
 
 /** Offers of Biedronka that carry the name of a product of its shop are about that product. What the person chose stays. */
 async function linkShopFoods(userId: string, today: LocalDate, now: Date): Promise<void> {
-  const products = await db.select({ id: foods.id, name: sql<string>`concat_ws(' ', ${foods.brand}, ${foods.name})` }).from(foods).where(and(eq(foods.source, SHOP_SOURCE), isNull(foods.deletedAt))).orderBy(asc(foods.id))
-  if (products.length === 0) return
-  const namesakes = namesakeFinder(products, ({ name }) => name)
   const waiting = await db
     .select({ id: offers.id, name: offers.name })
     .from(offers)
     .where(and(eq(offers.userId, userId), eq(offers.chain, 'Biedronka'), isNull(offers.deletedAt), isNull(offers.productBy), gte(offers.validTo, today)))
+  const namesakes = await namesakesIn('Biedronka', waiting.map(({ name }) => name))
   for (const { id, name } of waiting) {
-    const [product] = namesakes(name)
-    if (product) await db.update(offers).set({ productFoodId: product.id, productBy: 'chain', productTriedAt: now }).where(and(eq(offers.id, id), eq(offers.userId, userId), isNull(offers.productBy)))
+    const foodId = namesakes(name).find((product) => product.foodId !== null)?.foodId
+    if (foodId) await db.update(offers).set({ productFoodId: foodId, productBy: 'chain', productTriedAt: now }).where(and(eq(offers.id, id), eq(offers.userId, userId), isNull(offers.productBy)))
   }
 }
 

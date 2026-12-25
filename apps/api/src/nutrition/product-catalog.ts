@@ -6,6 +6,7 @@
  * are all there is to go by, so the answer is a few candidates, never the product. And which one a
  * product of a shop surely is, by its barcode or by all the words of its name.
  */
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type LocalDate, type OfferUnit, nameKey, nameStems, normaliseText } from '@baseline/shared'
@@ -37,6 +38,10 @@ interface Catalog {
   weights: Float32Array
   /** The names with their brands, to be looked through letter by letter. Made when somebody first does. */
   texts: string[] | null
+  /** Another one for another catalogue. Made when somebody first asks. */
+  digest: string | null
+  /** How a brand is written, by its letters alone. Made when somebody first asks. */
+  brands: Map<string, string> | null
 }
 
 const PICTURES = 'https://images.openfoodfacts.org/images/products/'
@@ -80,7 +85,7 @@ function read({ meta, products: rows }: ProductFile, { lists }: Pick<IngredientL
     const key = keyOf(row[1], row[2])
     if (key !== null) byName.set(key, [...(byName.get(key) ?? []), row])
   }
-  return { asOf: meta.asOf, rows, byBarcode: new Map(rows.map((row) => [row[0], row])), byName, lists: new Map(lists), holders, weights, texts: null }
+  return { asOf: meta.asOf, rows, byBarcode: new Map(rows.map((row) => [row[0], row])), byName, lists: new Map(lists), holders, weights, texts: null, digest: null, brands: null }
 }
 
 let loaded: Catalog | null = null
@@ -97,6 +102,31 @@ export const ingredientsOf = (barcode: string): string | null => catalog().lists
 /** Everything of which both the values and the ingredients are known. It is the same map until the catalogue is replaced. */
 export const listedProducts = (): Map<string, string> => catalog().lists
 export const productsAsOf = (): LocalDate => catalog().asOf
+
+/** The same for the same catalogue, also after a restart: what was worked out of it holds for as long as that. */
+export function catalogDigest(): string {
+  const known = catalog()
+  return (known.digest ??= createHash('sha1').update(JSON.stringify([known.rows, [...known.lists]])).digest('hex'))
+}
+
+/** Without spaces, dots and accents, as brands are written in many ways. */
+export const squeezed = (text: string): string => normaliseText(text).replace(/[^\p{L}\p{N}]/gu, '')
+
+/** The way most people write a brand that a shop shouts: "COCA-COLA" is "Coca-Cola". null for one nobody there knows, or everybody shouts. */
+export function brandAsWritten(brand: string): string | null {
+  const known = catalog()
+  if (!known.brands) {
+    const ways = new Map<string, Map<string, number>>()
+    for (const [, , written] of known.rows) {
+      if (written === null || written === written.toUpperCase() || written === written.toLowerCase()) continue
+      const key = squeezed(written)
+      const counts = ways.get(key) ?? new Map<string, number>()
+      ways.set(key, counts.set(written, (counts.get(written) ?? 0) + 1))
+    }
+    known.brands = new Map([...ways].map(([key, counts]) => [key, [...counts].sort(([a, many], [b, more]) => more - many || (a < b ? -1 : 1))[0]![0]]))
+  }
+  return known.brands.get(squeezed(brand)) ?? null
+}
 
 /** "4 x 125 g" is 500 g, "0,5 l" is 500 ml. */
 export function amountOf(quantity: string | null): { amount: number, unit: 'g' | 'ml' } | null {

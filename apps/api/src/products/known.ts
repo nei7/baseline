@@ -4,6 +4,9 @@
  * silent, that of the maker may tell (maker-match.ts), then whoever knows the barcode: another shop, whose copy of the
  * label is newer than what people typed into Open Food Facts, and then those. After them comes a product of
  * just this name there, or of just these ingredients. An apple is what every apple is. Only then come estimates, and they say so.
+ *
+ * It takes some milliseconds for one product, so for those of the shops it is done in the background and kept
+ * in the database (worked.ts).
  */
 import { type FoodScore, type IngredientsFrom, type Macros, type SourcePage, type ValuesFrom, normaliseText } from '@baseline/shared'
 import { sameRecipe, valuesLike } from '../nutrition/alike'
@@ -12,7 +15,7 @@ import { canHave, isBySpoon, isNotRated, plainFood } from '../nutrition/plain-fo
 import { isBalanced } from '../nutrition/printed-list'
 import { type ProductRow, amountOf, ingredientsOf, listedProducts, productOf, sameProducts } from '../nutrition/product-catalog'
 import { scoreOf } from '../nutrition/rated'
-import type { ShopProduct } from './file'
+import type { ShopProduct } from './facts'
 import { LISEK, lisekPage } from './lisek'
 import { type BarcodeAnswer, type MakerProductFile, makerProducts } from './maker-file'
 import { type PageSays, isOfSeveral, makerPageOf, shareWords } from './maker-match'
@@ -26,8 +29,8 @@ export interface KnownProduct {
   /** The pages of the maker or of another shop the values and the list are from, where that is so. */
   per100Page: SourcePage | null
   ingredientsPage: SourcePage | null
-  /** The same product in the copy of Open Food Facts. */
-  row: ProductRow | null
+  /** How much is in a pack, as the same product in the copy of Open Food Facts has it printed. */
+  quantity: string | null
   /** Food for small children, by the shelf it stands on or by its maker. */
   forChildren: boolean
 }
@@ -74,19 +77,25 @@ interface Said {
   page?: SourcePage
 }
 
-/** What the maker, the shop Lisek and Open Food Facts itself say of a product, as far as they were asked. */
-interface Asked {
-  maker: PageSays | null
-  lisek: BarcodeAnswer | null
-  openFoodFacts: BarcodeAnswer | null
-}
-function askedAbout(product: ToKnow): Asked {
-  const { lisek, openFoodFacts } = makerProducts()
-  const under = (answers: Record<string, BarcodeAnswer>) => (product.barcode === null ? null : (answers[product.barcode] ?? null))
-  return { maker: makerPageOf(product), lisek: under(lisek), openFoodFacts: under(openFoodFacts) }
+/** What another chain says of the product with the same barcode. */
+export interface ElsewhereSays extends Pick<BarcodeAnswer, 'name' | 'ingredients' | 'per100'> {
+  page: SourcePage
 }
 
-export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Asked = askedAbout(product)): KnownProduct {
+/** What the maker, the shop Lisek, other chains and Open Food Facts itself say of a product, as far as they were asked. */
+export interface Asked {
+  maker: PageSays | null
+  lisek: BarcodeAnswer | null
+  others: readonly ElsewhereSays[]
+  openFoodFacts: BarcodeAnswer | null
+}
+export function askedAbout(product: ToKnow, others: readonly ElsewhereSays[] = []): Asked {
+  const { lisek, openFoodFacts } = makerProducts()
+  const under = (answers: Record<string, BarcodeAnswer>) => (product.barcode === null ? null : (answers[product.barcode] ?? null))
+  return { maker: makerPageOf(product), lisek: under(lisek), others, openFoodFacts: under(openFoodFacts) }
+}
+
+export function workedOut(product: ToKnow, { maker, lisek, others, openFoodFacts }: Asked = askedAbout(product)): KnownProduct {
   const { name, what, brand, amount, unit, category, aisle, barcode, per100: label, ingredients: listed = null } = product
   const right = <Values extends Macros>(values: Values | null | undefined): Values | null => (values && canHave(values, { name, category }) ? values : null)
   const isRight = (row: ProductRow) => right(macrosOf(row)) !== null
@@ -95,7 +104,7 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
   // What is said of this very product, the surest first. One of them may know only the list, and another only the values.
   // Under one barcode there is one thing: at a name of several its list would be of one of them.
   const several = isOfSeveral(name)
-  const said = (from: IngredientsFrom, says: BarcodeAnswer | null, page?: SourcePage): Said => {
+  const said = (from: IngredientsFrom, says: Omit<BarcodeAnswer, 'readOn'> | null, page?: SourcePage): Said => {
     const isIt = says !== null && !several && (says.name === null || shareWords(`${brand ?? ''} ${name}`, says.name))
     return { from, list: isIt ? says.ingredients : null, values: isIt ? right(says.per100) : null, page }
   }
@@ -103,6 +112,7 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
     { from: 'label', list: listed, values: right(label) },
     { from: 'maker', list: maker?.facts.ingredients ?? null, values: right(maker?.facts.per100), page: maker ? { name: maker.maker.name, url: maker.url } : undefined },
     said('elsewhere', lisek, barcode === null ? undefined : { name: LISEK, url: lisekPage(barcode) }),
+    ...others.map((other) => said('elsewhere', other, other.page)),
     { from: 'barcode', list: byBarcode && !several ? wholeListOf(byBarcode[0]) : null, values: byBarcode && macrosOf(byBarcode) },
     said('barcode', openFoodFacts)
   ]
@@ -127,7 +137,7 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
     score: isUntold(product, { forChildren, per100, ingredients }) ? null : scoreOf({ name, what, brand, ingredients, per100, category, amount, unit, estimated: from === 'alike' }),
     per100Page: values?.page ?? null,
     ingredientsPage: list?.page ?? null,
-    row,
+    quantity: row?.[3] ?? null,
     forChildren
   })
   if (values) return whole(values.values, values.from)
@@ -139,7 +149,7 @@ export function workedOut(product: ToKnow, { maker, lisek, openFoodFacts }: Aske
   return whole(guess && rounded(guess), 'alike')
 }
 
-const askedOf = ({ name, what, brand, amount, unit, category, aisle, barcode, per100, ingredients, forChildren }: ToKnow) => JSON.stringify([name, what, brand, amount, unit, category, aisle, barcode, per100, ingredients, forChildren])
+export const askedOf = ({ name, what, brand, amount, unit, category, aisle, barcode, per100, ingredients, forChildren }: ToKnow): string => JSON.stringify([name, what, brand, amount, unit, category, aisle, barcode, per100, ingredients, forChildren])
 
 interface Remembered {
   asked: string
@@ -149,7 +159,7 @@ interface Remembered {
   answer: KnownProduct
 }
 
-/** The same again needs no working out: that is done once, and again only when somebody says something else, or there is another catalogue to look in. */
+/** What is known of what an offer names, or a person typed in. The same again needs no working out: that is done once, and again only when somebody says something else, or there is another catalogue to look in. */
 export function rememberedProducts(most = Infinity) {
   let known: { by: Map<string, string>, answers: Map<string, Remembered> } | null = null
   const has = (key: string) => known !== null && known.by === listedProducts() && known.answers.get(key)?.file === makerProducts()
@@ -169,9 +179,5 @@ export function rememberedProducts(most = Infinity) {
   return { has, of }
 }
 
-const known = rememberedProducts()
-
-export const knownOf = (key: string, product: ShopProduct): KnownProduct => known.of(key, product)
-
 /** The size of a pack, where the shop does not give it. */
-export const sizeIn = ({ row }: KnownProduct): { amount: number, unit: 'g' | 'ml' } | null => (row ? amountOf(row[3]) : null)
+export const sizeIn = ({ quantity }: KnownProduct): { amount: number, unit: 'g' | 'ml' } | null => amountOf(quantity)

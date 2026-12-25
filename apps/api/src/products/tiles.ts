@@ -1,0 +1,196 @@
+/**
+ * What the lists of the shops say, each in its own way, made into one kind of product. A file for each
+ * chain (chains/) reads its site into tiles, in the words of the shop; from here on all are treated
+ * alike: the brand goes from the name, the size becomes a number, the shelf one of ours, and what cannot be
+ * true, or is not whole, is left out.
+ */
+import { type Deliverer, type LocalDate, type OfferUnit, barcodeOf } from '@baseline/shared'
+import type { Get } from '../http/asking'
+import { packed } from '../leaflets/sources'
+import { isWholeList } from '../nutrition/printed-list'
+import { brandAsWritten } from '../nutrition/product-catalog'
+import { type ProductFacts, type SeenPrice, type ShopValues, isOwnNumber } from './facts'
+import { possible } from './labels'
+import { placeOn } from './shelves'
+import { apart, spoken } from './sites'
+
+/** A product as the list of a shop has it. What the shop does not say is null, or missing. */
+export interface Tile {
+  /** Its number in the shop, the same every week: letters without accents, digits, "-" and "_", 80 at most. */
+  id: string
+  /** With the brand in front of it or without, and with the size at the end or without. */
+  name: string
+  brand?: string | null
+  /** Its page, or where there is none the list it stands in: for a person to look at. */
+  url: string
+  photo?: string | null
+  /** The shelves it stands on, as the shop calls them, the widest first. */
+  path: readonly string[]
+  /** As written: "6 x 330 ml", "1,5 kg". Where the name ends with one, that one counts. */
+  size?: string | null
+  /** The price is for a kilogram of it, whatever a piece weighs. */
+  byWeight?: boolean
+  /** What it costs today, in grosze. */
+  priceGr?: number | null
+  /** What it costs without the offer it is on today. */
+  regularPriceGr?: number | null
+  /** The days of the offer, where the shop names them. */
+  offerFrom?: LocalDate | null
+  offerTo?: LocalDate | null
+  barcode?: string | null
+  /** As written, all of it. */
+  ingredients?: string | null
+  /** In 100 g, or in 100 ml, of what is in the pack. */
+  per100?: { [Row in keyof ShopValues]?: number | null } | null
+  /** Sold as food for small children. */
+  forChildren?: boolean
+  /** Which of its shops it is from, where each has a range and prices of its own: "Warszawa, Bielany". */
+  shop?: string | null
+  /** Who delivers from the shop and shows this, where it is not the shop itself. The price is theirs then. */
+  listedBy?: Deliverer | null
+}
+
+/** What only the page of a product says. */
+export type PageSays = Pick<Tile, 'brand' | 'barcode' | 'ingredients' | 'per100' | 'photo' | 'forChildren'>
+
+/** Asks a shop for a page, as text; or for a file that holds all of it, in pieces. */
+export interface Ask extends Get {
+  inPieces: (url: string, take: (piece: Buffer) => void) => Promise<void>
+}
+
+/** A shop whose lists say almost all of its products (chains/). */
+export interface ListedShop {
+  /** As in the list of shops (chainOfShop). */
+  chain: string
+  /** The only hosts asked for lists and pages. */
+  hosts: readonly string[]
+  /** The hosts its photographs are on. */
+  photos: readonly string[]
+  /** How many times longer than usual to wait before each question, where the site asks for that. */
+  pace?: number
+  /**
+   * All the food it has. What is no food is left out here, where the shelves alone say so.
+   * Throws where a list cannot be read to its end: half of them would look as if the rest were gone.
+   * @param tell how far it is, for whoever has started it by hand.
+   */
+  list(ask: Ask, tell: (text: string) => void): Promise<Iterable<Tile>>
+  /** What a list does not say: mostly what is in it, now and then the barcode. */
+  page?: {
+    /** The address to ask for, on one of the hosts; null for one whose page would say nothing more. */
+    of(product: ProductFacts): string | null
+    /** null where it is the page of no product any more. */
+    read(html: string, product: ProductFacts): PageSays | null
+  }
+  /** After so many days without it on a list a product is gone: longer than usual where the lists have only what is on offer. */
+  keptDays?: number
+}
+
+/** A product made of a tile, and the price it has for some days only, next to the one it has always. */
+export interface Taken {
+  facts: ProductFacts
+  offer: SeenPrice | null
+}
+
+const NUMBER = /^[A-Za-z0-9](?:[\w-]{0,79})$/
+
+/** "MLEKO UHT 3,2% 1L" is not to be shouted. Units keep the way they are written. */
+const calm = (name: string): string => {
+  const letters = name.replace(/[^\p{L}]/gu, '')
+  return letters.length > 5 && letters.replace(/[^\p{Lu}]/gu, '').length > 0.8 * letters.length ? name.toLowerCase() : name
+}
+
+/** "*ANDECHSER Jogurt" and "Jabłka BIO 1 kg #": the shop means something by them, but does not say what. */
+const unmarked = (name: string): string => name.replace(/\s+/g, ' ').replace(/^[\s*#]+|[\s*#]+$/g, '')
+
+const UNITS: [RegExp, (count: number) => string][] = [
+  [/(\d+(?:[.,]\d+)?)\s*(?:dag|dkg)(?!\p{L})/giu, (count) => `${count * 10} g`],
+  [/(\d+(?:[.,]\d+)?)\s*cl(?!\p{L})/giu, (count) => `${count * 10} ml`],
+  [/(\d+(?:[.,]\d+)?)\s*(?:litr(?:y|ów|a)?|ltr)(?!\p{L})/giu, (count) => `${count} l`],
+  [/(\d+(?:[.,]\d+)?)\s*(?:gram(?:ów|y)?|gr)(?!\p{L})/giu, (count) => `${count} g`],
+  [/(\d+(?:[.,]\d+)?)\s*sztuk[ai]?(?!\p{L})/giu, (count) => `${count} szt`]
+]
+/** Every size in the units the app knows: "25 dag" is 250 g. */
+const inUnits = (text: string): string => UNITS.reduce((all, [unit, say]) => all.replace(unit, (_, count: string) => say(Math.round(Number(count.replace(',', '.')) * 1000) / 1000)), text)
+
+/** "880 g / 430 g" is what is in the tin, and what is left without the juice. */
+const WITH_JUICE = /(\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l))\s*\/\s*\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)\s*$/i
+const AT_END = /(?:(?:\d+\s*x\s*)?(?<![\d.,])\d+(?:[.,]\d+)?)\s*(?:kg|g|ml|l|szt\.?)\s*$/i
+
+/** How much is in a pack, by the end of its name or, where that says nothing, by the size next to it. */
+export function amountOf(name: string, size: string | null | undefined): { amount: number, unit: OfferUnit } | { amount: null, unit: null } {
+  for (const text of [name, size ?? '']) {
+    const said = inUnits(text)
+    const whole = WITH_JUICE.exec(said)?.[1] ?? AT_END.exec(said)?.[0] ?? (text === name ? '' : said)
+    const read = packed(whole)
+    if (read.amount !== null) return read
+  }
+  return { amount: null, unit: null }
+}
+
+const TEN_GRAMS = 10
+/** A size nobody sells, which is a slip of the pen: a gram, or a ton. */
+const isSold = ({ amount, unit }: { amount: number | null, unit: OfferUnit | null }): boolean => amount !== null && (unit === 'piece' ? amount <= 1000 : amount >= TEN_GRAMS / 10 && amount <= 50_000)
+
+const LONGEST_LIST = 3000
+/** What it is made of, without the word that says so. null for what is not a whole list: people with allergies go by it. */
+export function listOf(text: string | null | undefined): string | null {
+  const list = text?.replace(/\s+/g, ' ').replace(/^\W*(?:lista )?(?:składniki|skład)(?: produktu)?\s*[:-]\s*/iu, '').trim() ?? ''
+  return list.length > 2 && list.length <= LONGEST_LIST && isWholeList(list) ? list : null
+}
+
+/** null when it is no number of a maker: shops number what they weigh themselves. */
+export function makersBarcode(text: string | null | undefined): string | null {
+  const barcode = text ? barcodeOf(text) : null
+  return barcode === null || isOwnNumber(barcode) ? null : barcode
+}
+
+/** null for values that cannot be, or of which one of the four that matter is missing. */
+export const valuesOf = (per100: Tile['per100']): ShopValues | null => (per100 ? possible(per100) : null)
+
+/** A brand that is shouted, or whispered, is written as people write it. */
+function writtenBrand(brand: string | null | undefined): string | null {
+  const given = brand?.replace(/\s+/g, ' ').trim() || null
+  if (given === null || (given !== given.toUpperCase() && given !== given.toLowerCase())) return given
+  return brandAsWritten(given) ?? spoken(given)?.replace(/(?<=[-.&/])\p{Ll}/gu, (letter) => letter.toUpperCase()) ?? null
+}
+
+const grosze = (price: number | null | undefined): number | null => (typeof price === 'number' && Number.isFinite(price) && price > 0 ? Math.round(price) : null)
+
+/** What the tile says of the price: outside an offer, and in one. An offer without a last day is no price anybody could go by. */
+function pricesOf({ priceGr, regularPriceGr, offerFrom, offerTo }: Tile, today: LocalDate): Pick<ProductFacts, 'priceGr' | 'priceFrom' | 'priceTo'> & { offerGr: number | null } {
+  const [now, always] = [grosze(priceGr), grosze(regularPriceGr)]
+  const ends = offerTo && offerTo >= today ? offerTo : null
+  // On offer, and what it costs else nobody says: a price for those days.
+  if (always === null) return ends === null ? { priceGr: offerTo ? null : now, offerGr: null } : { priceGr: now, priceFrom: offerFrom ?? today, priceTo: ends, offerGr: null }
+  return { priceGr: always, offerGr: ends !== null && now !== null && now < always ? now : null }
+}
+
+/** null for what is no food, and for what has no number or no name. */
+export function takenFrom(tile: Tile, today: LocalDate): Taken | null {
+  const name = calm(unmarked(tile.name))
+  if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(name)) return null
+  const place = placeOn(tile.path, tile.name)
+  if (place === null) return null
+  const said = amountOf(name, tile.size)
+  const size = tile.byWeight ? ({ amount: 1000, unit: 'g' } as const) : isSold(said) ? said : { amount: null, unit: null }
+  const { offerGr, ...price } = pricesOf(tile, today)
+  const facts: ProductFacts = {
+    id: tile.id,
+    ...(tile.listedBy && { listedBy: tile.listedBy }),
+    ...(tile.shop && { shop: tile.shop }),
+    ...apart(name, writtenBrand(tile.brand)),
+    url: tile.url,
+    photo: tile.photo ?? null,
+    category: place.category,
+    aisle: place.aisle,
+    ...size,
+    loose: tile.byWeight === true,
+    barcode: makersBarcode(tile.barcode),
+    ...price,
+    per100: valuesOf(tile.per100),
+    ingredients: listOf(tile.ingredients),
+    ...((tile.forChildren || place.forChildren) && { forChildren: true as const })
+  }
+  const offer: SeenPrice | null = offerGr === null ? null : { priceGr: offerGr, amount: size.amount, unit: size.unit, from: tile.offerFrom && tile.offerFrom <= today ? tile.offerFrom : today, to: tile.offerTo!, onOffer: true }
+  return { facts, offer }
+}

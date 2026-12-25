@@ -81,7 +81,7 @@ const isFood = (offer: Named): offer is Named & { category: string } => offer.ca
  */
 export function knownByName(offer: Named): OfferKnown | null {
   if (!isFood(offer)) return null
-  const { row: _, forChildren: __, ...known } = named.of(askedOf(offer), asProduct(offer))
+  const { quantity: _, forChildren: __, ...known } = named.of(askedOf(offer), asProduct(offer))
   return { liquid: isLiquid(offer.unit as OfferUnit | null, null, offer.category), ...known }
 }
 

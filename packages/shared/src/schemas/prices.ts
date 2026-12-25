@@ -65,6 +65,16 @@ export const PriceListSchema = z
   .meta({ id: 'PriceList' })
 export type PriceList = z.infer<typeof PriceListSchema>
 
+/** The most things on a list, or in a recipe, to be asked about at once. */
+export const MOST_NAMES = 200
+/** What somebody wants to buy, as it stands on their list or in a recipe. */
+export const NamesToPriceSchema = z.object({ date: LocalDateSchema, names: z.array(z.string().trim().min(1).max(120)).min(1).max(MOST_NAMES) }).meta({ id: 'NamesToPrice' })
+export type NamesToPrice = z.infer<typeof NamesToPriceSchema>
+
+/** Prices the chains have for things: there are too many of them for a list of all. */
+export const SitePricesSchema = z.object({ items: z.array(PriceSchema) }).meta({ id: 'SitePrices' })
+export type SitePrices = z.infer<typeof SitePricesSchema>
+
 export const PastPriceSchema = z
   .object({
     id: z.string(),

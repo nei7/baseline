@@ -153,10 +153,10 @@ import { deleteMealPlanRoute, listMealPlansRoute, mealPlanIngredientsRoute, prop
 import { deleteMealPlanHandler, listMealPlansHandler, mealPlanIngredientsHandler, proposeMealPlanHandler, putMealPlanHandler, rateMealPlanHandler } from './meal-plans/handlers'
 import { deleteShoppingItemRoute, deleteShoppingListRoute, getShoppingRoute, listShoppingRoute, putShoppingItemRoute, putShoppingListRoute } from './shopping/contract'
 import { deleteShoppingItemHandler, deleteShoppingListHandler, getShoppingHandler, listShoppingHandler, putShoppingItemHandler, putShoppingListHandler } from './shopping/handlers'
-import { listShopProductsRoute, otherProductsRoute, shopProductNutrientsRoute, shopProductPictureRoute } from './products/contract'
-import { listShopProductsHandler, otherProductsHandler, shopProductNutrientsHandler, shopProductPictureHandler } from './products/handlers'
-import { deletePriceRoute, listPricesRoute, priceHistoryRoute, putPriceRoute } from './prices/contract'
-import { deletePriceHandler, listPricesHandler, priceHistoryHandler, putPriceHandler } from './prices/handlers'
+import { findShopProductsOfFoodsRoute, getShopProductRoute, listMyShopProductsRoute, listProductsLikeRoute, listShopChainsRoute, listShopProductsRoute, otherProductsRoute, shopProductNutrientsRoute, shopProductPictureRoute } from './products/contract'
+import { findShopProductsOfFoodsHandler, getShopProductHandler, listMyShopProductsHandler, listProductsLikeHandler, listShopChainsHandler, listShopProductsHandler, otherProductsHandler, shopProductNutrientsHandler, shopProductPictureHandler } from './products/handlers'
+import { deletePriceRoute, findSitePricesRoute, listPricesRoute, priceHistoryRoute, putPriceRoute } from './prices/contract'
+import { deletePriceHandler, findSitePricesHandler, listPricesHandler, priceHistoryHandler, putPriceHandler } from './prices/handlers'
 import { getPictureRoute, putPictureRoute } from './pictures/contract'
 import { getPictureHandler, putPictureHandler } from './pictures/handlers'
 import { deleteShopRoute, findPlacesRoute, findShopsRoute, listShopsRoute, putShopRoute } from './shops/contract'
@@ -349,11 +349,18 @@ export const endpoints: Endpoint[] = [
   endpoint(putShopRoute, putShopHandler),
   endpoint(deleteShopRoute, deleteShopHandler),
   endpoint(listPricesRoute, listPricesHandler),
+  endpoint(findSitePricesRoute, findSitePricesHandler),
   endpoint(priceHistoryRoute, priceHistoryHandler),
   endpoint(putPriceRoute, putPriceHandler),
   endpoint(deletePriceRoute, deletePriceHandler),
   endpoint(listShopProductsRoute, listShopProductsHandler),
+  endpoint(listShopChainsRoute, listShopChainsHandler),
+  endpoint(listMyShopProductsRoute, listMyShopProductsHandler),
+  endpoint(listProductsLikeRoute, listProductsLikeHandler),
+  endpoint(findShopProductsOfFoodsRoute, findShopProductsOfFoodsHandler),
   endpoint(otherProductsRoute, otherProductsHandler),
+  // After those with a word in its place.
+  endpoint(getShopProductRoute, getShopProductHandler),
   endpoint(shopProductNutrientsRoute, shopProductNutrientsHandler),
   endpoint(shopProductPictureRoute, shopProductPictureHandler),
 

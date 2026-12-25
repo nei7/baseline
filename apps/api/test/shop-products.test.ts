@@ -3,29 +3,32 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { type Food, type FoodScore, type Offer, type Price, type ShopProductList, type SimilarProductList, newId } from '@baseline/shared'
-import { eq, inArray } from 'drizzle-orm'
+import { type Food, type FoodScore, type Offer, type Price, type ShopProductList, ShopProductQuerySchema, type SimilarProductList, newId } from '@baseline/shared'
+import { and, eq, isNull } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/client'
 import { foods, leafletSettings, offers } from '../src/db/schema'
+import { replaceSites } from '../src/http/asking'
 import { loadSites } from '../src/leaflets/service'
-import { replaceLeafletSites } from '../src/leaflets/sources'
 import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
 import { type ProductRow, pictureAddress, replaceProductCatalog } from '../src/nutrition/product-catalog'
-import { SHOP_SOURCES, seedShopFoods, shopFoodId } from '../src/nutrition/shop-foods'
-import { type ShopProduct, keyOf, shopProducts, useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
-import { knownOf, workedOut } from '../src/products/known'
+import { SHOP_SOURCE, shopFoodId } from '../src/nutrition/shop-foods'
+import type { ShopProduct } from '../src/products/facts'
+import { useDataFolder, writePicture } from '../src/products/folder'
 import { listedAtGlovo } from '../src/products/glovo'
-import { refreshShopProducts, sitesDue } from '../src/products/refresh'
+import { workedOut } from '../src/products/known'
+import { refreshShopProducts as lookAtShops } from '../src/products/refresh'
 import { listShopProducts } from '../src/products/service'
 import { apart, spoken, valuesOf } from '../src/products/sites'
+import { sourcesDue } from '../src/products/weekly'
+import { workOut } from '../src/products/worked'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
 import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, BIEDRONKA_NO_PHOTO, DINO, DINO_MAP, GLOVO, type GlovoTile, LIDL_FOOD, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoMap, dinoPageOf, dinoPhoto, dinoProductPage, glovoFront, glovoPage, glovoPageOf, glovoPhoto, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPart, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { openFoodFacts } from './setup/open-food-facts'
 import { PRODUCTS } from './setup/products'
-import { shopProduct } from './setup/shop-products'
+import { type Kept, NOBODY, emptyShelf, putShelf, shelfNow, shopProduct, stock } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
 
 const TODAY = '2026-12-21'
@@ -33,23 +36,37 @@ const ROLLS: [string, string][] = [['Wartość energetyczna kcal', '441 kcal'], 
 const ROLLS_PER_100 = { kcal: 441, fatG: 15, satFatG: 1.6, carbsG: 63, sugarsG: 5.3, fiberG: 3.8, proteinG: 12, saltG: 1.5 }
 
 let folder: string
-beforeEach(() => {
+beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), 'shop-products-'))
-  useShopProductsIn(folder)
+  useDataFolder(folder)
+  await emptyShelf()
   replaceProductCatalog(PRODUCTS)
   replaceOpenFoodFacts({ contact: null, fetch: () => Promise.reject(new Error('there is no Open Food Facts here')) })
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
 afterEach(async () => {
-  useShopProductsIn(null)
+  useDataFolder(null)
   replaceProductCatalog(null)
-  replaceLeafletSites(null)
+  replaceSites(null)
   replaceOpenFoodFacts(null)
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true, force: true })
-  // One database for all the tests, and others count the catalogue.
-  await db.delete(foods).where(inArray(foods.source, SHOP_SOURCES))
+  await emptyShelf()
 })
+
+/** What is kept of the shops, as the last look at them left it. */
+let kept: Kept
+const shopProducts = () => kept
+async function refreshShopProducts(...asked: Parameters<typeof lookAtShops>) {
+  const done = await lookAtShops(...asked)
+  kept = await shelfNow()
+  return done
+}
+/** As the app is given them. */
+async function allShown() {
+  await workOut()
+  return (await listShopProducts(NOBODY, ShopProductQuerySchema.parse({ date: TODAY, order: 'name', limit: '100' }))).items
+}
 
 describe('the values on the page of a product of Biedronka', () => {
   it('are read in all the ways the shop writes them', () => {
@@ -133,7 +150,7 @@ async function shops(more: Parameters<typeof leafletSites>[0] = {}) {
     ...glovo(),
     ...more
   })
-  replaceLeafletSites(site)
+  replaceSites(site)
   return site
 }
 
@@ -141,7 +158,7 @@ describe('a look at the shops', () => {
   it('finds the food, with what each of them says of it', async () => {
     const site = await shops()
     expect(await refreshShopProducts(TODAY)).toEqual({ products: 7, read: 9, pictures: 7, missed: [] })
-    expect(shopProducts()).toMatchObject({ asOf: TODAY, glovoAsOf: TODAY, busyUntil: null })
+    expect(shopProducts()).toMatchObject({ asOf: TODAY, glovoAsOf: TODAY })
     const found = Object.fromEntries(shopProducts().products.map(({ chain, id, url: _, photo: __, picture: ___, readOn: ____, prices: _____, ...rest }) => [`${chain} ${id}`, rest]))
     const nothing = { barcode: null, priceGr: null, per100: null, ingredients: null }
     expect(found).toEqual({
@@ -434,8 +451,6 @@ describe('a look at the shops', () => {
     await shops(butter(6.99))
     await refreshShopProducts(TODAY)
     expect(prices()).toEqual([[699, 200, TODAY, TODAY]])
-    // A file of an earlier version has only the price of that day.
-    writeShopProducts({ ...shopProducts(), products: shopProducts().products.map(({ prices: _, ...rest }) => rest) })
     await shops(butter(6.99))
     await refreshShopProducts('2026-12-28')
     expect(prices()).toEqual([[699, 200, TODAY, '2026-12-28']])
@@ -481,23 +496,12 @@ describe('a look at the shops', () => {
     expect(now().prices).toEqual([{ ...price, from: '2026-12-21', to: '2026-12-23', onOffer: true }, { ...price, from: '2026-12-28', to: '2026-12-30', onOffer: true }, { ...price, from: '2027-01-04', to: '2027-01-04' }])
   })
 
-  it('reads once more what it read before it cared for the ingredients', async () => {
-    await shops()
-    await refreshShopProducts(TODAY)
-    const { asOf, busyUntil, products } = shopProducts()
-    writeShopProducts({ asOf, busyUntil, products: products.map(({ ingredients, ...rest }) => (rest.id === '1' ? (rest as typeof products[number]) : { ...rest, ingredients })) })
-    const site = await shops()
-    await refreshShopProducts('2026-12-22')
-    expect(site.asked.filter((url) => url.endsWith('.html'))).toEqual([biedronkaPageOf('1')])
-    expect(shopProducts().byKey.get('biedronka-1')).toMatchObject({ ingredients: expect.stringContaining('olej') as string, readOn: '2026-12-22' })
-  })
-
   it('goes on from where it was stopped, and leaves a shop that does not answer as it was', async () => {
     const down = Object.fromEntries(['1', '2', '3'].map((id) => [biedronkaPageOf(id), () => new Response('', { status: 500 })]))
     await shops(down)
     // Two of the five do not come, but not five in a row. What Glovo has of Biedronka is there without them.
     expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 5, missed: [] })
-    writeShopProducts({ ...shopProducts(), asOf: '2026-12-14' })
+    await stock(shopProducts().products, '2026-12-14')
     const site = await shops({ [BIEDRONKA_MAP]: () => new Response('', { status: 500 }) })
     expect(await refreshShopProducts(TODAY)).toMatchObject({ products: 5, read: 2, missed: ['Biedronka'] })
     expect(shopProducts().asOf).toBe('2026-12-14')
@@ -564,7 +568,7 @@ describe('the shop of Biedronka at Glovo', () => {
       // What is no part any more leads to the front page.
       [glovoPageOf('napoje-sc.60/soki-c.61')]: glovoFront(CURDS)
     })
-    replaceLeafletSites(site)
+    replaceSites(site)
     const listed = (await listedAtGlovo(['Mleczna Dolina'])).map(({ id, listedBy, per100, ingredients, ...rest }) => rest)
     const pack = { brand: null, loose: false, forChildren: undefined, barcode: null }
     const curds = { ...pack, url: glovoPageOf(CURDS), category: 'dairy_eggs', aisle: 'dairy' }
@@ -585,7 +589,7 @@ describe('the shop of Biedronka at Glovo', () => {
 
   it('gives a barcode only where it is clear which one it is', async () => {
     const barcodeOf = async (name: string, eans: string) => {
-      replaceLeafletSites(leafletSites(glovo({ id: '9', name, price: 1, eans })))
+      replaceSites(leafletSites(glovo({ id: '9', name, price: 1, eans })))
       return (await listedAtGlovo([])).find(({ photo }) => photo === glovoPhoto('9'))!.barcode
     }
     // One of a small pack has 8 digits.
@@ -622,7 +626,7 @@ describe('the shop of Biedronka at Glovo', () => {
     expect(site.asked).not.toContain(glovoPhoto('4600000000000000003'))
     expect((await as(await createPerson()).get(`/api/v1/shop-products/${CURD_KEY}/picture`)).status).toBe(200)
     // The app is told who has the price, and who the product.
-    const { items } = await listShopProducts()
+    const items = await allShown()
     expect(items.find(({ id }) => id === 'biedronka-1')).toMatchObject({ listedBy: 'site', pricedBy: 'glovo', pricedOn: TODAY })
     // Its barcode says what is in it.
     expect(items.find(({ id }) => id === CURD_KEY)).toMatchObject({ listedBy: 'glovo', per100: { kcal: 115 }, per100From: 'barcode', ingredientsFrom: 'barcode' })
@@ -678,7 +682,7 @@ describe('the shop of Biedronka at Glovo', () => {
   })
 
   it('that has one name for two things at two prices says nothing of either', async () => {
-    replaceLeafletSites(leafletSites(glovo({ id: '9', name: 'Napój gazowany 330 ml', price: 4.99, eans: '05900000000046' }, { id: '8', name: 'Napój gazowany 330 ml', price: 4.49, eans: '' })))
+    replaceSites(leafletSites(glovo({ id: '9', name: 'Napój gazowany 330 ml', price: 4.99, eans: '05900000000046' }, { id: '8', name: 'Napój gazowany 330 ml', price: 4.49, eans: '' })))
     const drinks = (await listedAtGlovo([])).filter(({ name }) => name.startsWith('Napój'))
     expect(drinks).toMatchObject([{ priceGr: null, barcode: null, photo: glovoPhoto('8') }])
   })
@@ -695,14 +699,14 @@ describe('the shop of Biedronka at Glovo', () => {
     expect(shopProducts()).toMatchObject({ asOf: '2027-03-29', glovoAsOf: TODAY })
     expect(known()).toEqual([{ ...before[0], readOn: '2027-03-29' }, before[1]])
     expect(historyOf('biedronka-1')).toEqual([[799, TODAY, TODAY, 'glovo']])
-    expect(sitesDue('2027-03-29')).toEqual([])
+    expect(await sourcesDue('2027-03-29')).toEqual(['Glovo'])
 
     const site = await shops(glovo(curd({ price: 4.79 })))
-    expect(await refreshShopProducts('2027-03-30', undefined, sitesDue('2027-03-30')!)).toMatchObject({ read: 0, missed: [] })
+    expect(await refreshShopProducts('2027-03-30', undefined, await sourcesDue('2027-03-30'))).toMatchObject({ read: 0, missed: [] })
     expect(site.asked.filter((url) => !url.startsWith('https://glovo'))).toEqual([])
     expect(shopProducts()).toMatchObject({ asOf: '2027-03-29', glovoAsOf: '2027-03-30' })
     expect(historyOf(CURD_KEY)).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2027-03-30', '2027-03-30', 'glovo']])
-    expect([sitesDue('2027-03-31'), sitesDue('2027-04-05')?.length]).toEqual([null, 3])
+    expect([await sourcesDue('2027-03-31'), await sourcesDue('2027-04-05')]).toEqual([[], ['Biedronka', 'Lidl', 'Dino', 'Glovo']])
   })
 
   it('that has far less than before is not believed', async () => {
@@ -850,7 +854,7 @@ describe('a product its shop has no photograph of', () => {
   /** A cheese of Biedronka with this photograph, with the page that says who makes it. */
   const cheese = (photo: string, brand = 'Mleczarnia Testowa') => ({ [biedronkaPart('mrozone')]: biedronkaTiles({ ...CHEESE, photo }), [biedronkaPageOf(CHEESE.id)]: biedronkaPage(brand) })
   const pictureOf = (key: string) => shopProducts().byKey.get(key)!.picture
-  const fromOf = async (key: string) => (await listShopProducts()).items.find(({ id }) => id === key)!.pictureFrom
+  const fromOf = async (key: string) => (await allShown()).find(({ id }) => id === key)!.pictureFrom
 
   it('gets that of Open Food Facts, by the barcode, and the app is told whose it is', async () => {
     const jam = lidlProduct('11000009', 'Dżem', { category: 'Spiżarnia/Dżemy' })
@@ -892,7 +896,7 @@ describe('a product its shop has no photograph of', () => {
     expect(open.asked()).toEqual([])
 
     const again = async (brand?: string) => {
-      rmSync(join(folder, 'shop-products.json'))
+      await emptyShelf()
       await shops(cheese(BIEDRONKA_NO_PHOTO, brand))
       await refreshShopProducts(TODAY)
       return pictureOf(`biedronka-${CHEESE.id}`)
@@ -986,13 +990,13 @@ describe('what is known of a product', () => {
   beforeEach(() => replaceProductCatalog({ ...PRODUCTS, products: [...PRODUCTS.products, ...LISTED.map(([row]) => row), ...EMPTY], lists: [...PRODUCTS.lists, ...LISTED.map(([, list]) => list)] }))
   const known = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'name'>) => {
     const product = shopProduct({ id: '1', ...changes })
-    const { per100, per100From, ingredients, ingredientsFrom, score } = knownOf(keyOf(product), product)
+    const { per100, per100From, ingredients, ingredientsFrom, score } = workedOut(product)
     // A list is from the page of the product where that has one, and always says where it is from.
     expect(ingredientsFrom === null).toBe(ingredients === null)
     expect(ingredientsFrom === 'label').toBe(changes.ingredients != null)
     return { kcal: per100?.kcal ?? null, from: per100From, ingredients, basis: score?.basis ?? null }
   }
-  const valuesFor = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'name'>) => knownOf('lidl-values', shopProduct({ id: '1', ...changes })).per100
+  const valuesFor = (changes: Partial<ShopProduct> & Pick<ShopProduct, 'name'>) => workedOut(shopProduct({ id: '1', ...changes })).per100
   const BARCODE = '5900000000046'
   const LIST = 'mleko pasteryzowane, kultury bakterii mlekowych'
   const per100 = { kcal: 120, proteinG: 17, fatG: 5, carbsG: 3.5, fiberG: null, sugarsG: 3.5, satFatG: 3, saltG: 0.1 }
@@ -1129,40 +1133,41 @@ describe('what is known of a product', () => {
 describe('the products', () => {
   const milk = shopProduct({ chain: 'Biedronka', id: '0000000001', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', per100: { kcal: 60, proteinG: 3, fatG: 3.2, carbsG: 4.7, fiberG: null, sugarsG: 4.7, satFatG: 2, saltG: 0.1 } })
   const butter = shopProduct({ id: '11000001', name: 'Masło ekstra', brand: 'PILOS', category: 'dairy_eggs', aisle: 'dairy', barcode: '5900000000015', priceGr: 499, picture: null })
-  const load = (...products: (typeof milk)[]) => writeShopProducts({ asOf: TODAY, busyUntil: null, products })
+  const load = (...products: (typeof milk)[]) => putShelf(products, TODAY)
+  const ALL = `/api/v1/shop-products?date=${TODAY}&order=name`
+  /** How many foods there are of the shops. */
+  const foodsThere = async () => (await db.select({ id: foods.id }).from(foods).where(and(eq(foods.source, SHOP_SOURCE), isNull(foods.deletedAt)))).length
 
   it('are the same for everybody with a session, and are sent again only when they have changed', async () => {
-    expect((await as(null).get('/api/v1/shop-products')).status).toBe(401)
+    expect((await as(null).get(ALL)).status).toBe(401)
     const person = await createPerson()
-    expect(await (await as(person).get('/api/v1/shop-products')).json()).toEqual({ items: [], asOf: null })
+    expect(await (await as(person).get(ALL)).json()).toEqual({ items: [], total: 0 })
 
-    // The file of an earlier version does not say whether there are ingredients.
-    const { ingredients: _, ...older } = butter
-    load(milk, older as typeof butter)
-    const answer = await as(person).get('/api/v1/shop-products')
-    const { items, asOf } = (await answer.json()) as ShopProductList
-    expect(asOf).toBe(TODAY)
-    expect(items).toEqual([
-      { id: 'biedronka-0000000001', sameAs: [], chain: 'Biedronka', listedBy: 'site', photographedOn: null, name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, pricedBy: null, pricedOn: null, priceTo: null, readOn: '2026-12-20', hasPicture: true, pictureFrom: 'shop', foodId: shopFoodId(milk), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
+    await load(milk, butter)
+    const answer = await as(person).get(ALL)
+    const { items, total } = (await answer.json()) as ShopProductList
+    expect(total).toBe(2)
+    // By name: butter before milk.
+    expect(items.toReversed()).toEqual([
+      { id: 'biedronka-0000000001', sameAs: [], chain: 'Biedronka', shop: null, listedBy: 'site', photographedOn: null, name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, pricedBy: null, pricedOn: null, priceTo: null, readOn: '2026-12-20', hasPicture: true, pictureFrom: 'shop', foodId: shopFoodId(milk), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
       // Its values and its size come from the copy of Open Food Facts, by the barcode.
-      { id: 'lidl-11000001', sameAs: [], chain: 'Lidl', listedBy: 'site', photographedOn: null, name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, pricedBy: 'site', pricedOn: '2026-12-20', priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: shopFoodId(butter), liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
+      { id: 'lidl-11000001', sameAs: [], chain: 'Lidl', shop: null, listedBy: 'site', photographedOn: null, name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, pricedBy: 'site', pricedOn: '2026-12-20', priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: shopFoodId(butter), liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
     ])
-    expect(items.map(({ score }) => score!.value > 30)).toEqual([true, false])
+    expect(items.map(({ score }) => score!.value > 30)).toEqual([false, true])
     const same = { 'If-None-Match': answer.headers.get('ETag')! }
-    expect((await as(person).get('/api/v1/shop-products', same)).status).toBe(304)
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    load(milk)
-    expect((await as(person).get('/api/v1/shop-products', same)).status).toBe(200)
+    expect((await as(person).get(ALL, same)).status).toBe(304)
+    await load(milk)
+    expect((await as(person).get(ALL, same)).status).toBe(200)
   })
 
   it('are squeezed on the way, and still sent again only when they have changed', async () => {
     const person = await createPerson()
-    load(milk, butter)
+    await load(milk, butter)
     const squeezed = { 'Accept-Encoding': 'gzip' }
-    const answer = await as(person).get('/api/v1/shop-products', squeezed)
+    const answer = await as(person).get(ALL, squeezed)
     expect(answer.headers.get('Content-Encoding')).toBe('gzip')
     expect((JSON.parse(gunzipSync(Buffer.from(await answer.arrayBuffer())).toString()) as ShopProductList).items).toHaveLength(2)
-    expect((await as(person).get('/api/v1/shop-products', { ...squeezed, 'If-None-Match': answer.headers.get('ETag')! })).status).toBe(304)
+    expect((await as(person).get(ALL, { ...squeezed, 'If-None-Match': answer.headers.get('ETag')! })).status).toBe(304)
   })
 
   it('of Open Food Facts are found by the words of their names, but for those a shop has', async () => {
@@ -1174,21 +1179,21 @@ describe('the products', () => {
     expect(await found('TWARÓG tłusty')).toEqual(['Twaróg półtłusty 250 g'])
     expect(await found('sad')).toEqual(['Ser gouda null', 'Sok jabłkowy 1 l'])
     for (const none of ['', 'se', 'maslo sad']) expect(await found(none)).toEqual([])
-    load(milk, butter)
+    await load(milk, butter)
     expect(await found('maslo ekstra')).toEqual(['Masło ekstra 300 g'])
   })
 
   it('for small children are not food everybody finds, and have no score', async () => {
     const person = await createPerson()
-    load(milk, { ...milk, id: '0000000002', name: 'Mus jabłko banan 100 g', category: null, aisle: 'other', amount: 100, unit: 'g', forChildren: true })
-    expect(await db.transaction((tx) => seedShopFoods(tx))).toBe(1)
-    const { items } = (await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList
+    await load(milk, { ...milk, id: '0000000002', name: 'Mus jabłko banan 100 g', category: null, aisle: 'other', amount: 100, unit: 'g', forChildren: true })
+    expect(await foodsThere()).toBe(1)
+    const { items } = (await (await as(person).get(ALL)).json()) as ShopProductList
     expect(items.map(({ foodId, per100From, score }) => [foodId, per100From, score === null])).toEqual([[shopFoodId(milk), 'label', false], [null, 'label', true]])
   })
 
   it('show their photographs', async () => {
     const person = await createPerson()
-    load(milk, butter)
+    await load(milk, butter)
     writePicture(milk, Buffer.from('webp'))
     const picture = await as(person).get('/api/v1/shop-products/biedronka-0000000001/picture')
     expect([picture.status, picture.headers.get('Content-Type'), await picture.text()]).toEqual([200, 'image/webp', 'webp'])
@@ -1201,16 +1206,16 @@ describe('the products', () => {
     const person = await createPerson()
     // A dessert that only the photographs tell apart, and one of its flavours listed again.
     const [vanilla, chocolate, again] = ['0000000005', '0000000006', '0000000007'].map((id) => ({ ...milk, id, name: 'Deser testowy z sosem 200 g', brand: 'Zott', amount: 200, unit: 'g' as const, per100: null }))
-    load(milk, vanilla!, chocolate!, { ...again!, per100: milk.per100 })
     for (const [product, photograph] of [[vanilla, 'vanilla'], [chocolate, 'chocolate'], [again, 'vanilla']] as const) writePicture(product!, Buffer.from(photograph))
-    const { items } = (await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList
+    await load(milk, vanilla!, chocolate!, { ...again!, per100: milk.per100 })
+    const { items } = (await (await as(person).get(ALL)).json()) as ShopProductList
     // It says more, for it has values.
-    expect(items.map(({ id, sameAs }) => [id, ...sameAs.map((twin) => twin.id)])).toEqual([['biedronka-0000000001'], ['biedronka-0000000006'], ['biedronka-0000000007', 'biedronka-0000000005']])
+    expect(items.map(({ id, sameAs }) => [id, ...sameAs.map((twin) => twin.id)])).toEqual([['biedronka-0000000006'], ['biedronka-0000000007', 'biedronka-0000000005'], ['biedronka-0000000001']])
     for (const id of ['0000000005', '0000000007']) expect(await (await as(person).get(`/api/v1/shop-products/biedronka-${id}/picture`)).text()).toBe('vanilla')
 
-    load({ ...milk, ingredients: 'mleko' }, { ...milk, id: '0000000009', ingredients: 'Mleko.' })
-    expect(await db.transaction((tx) => seedShopFoods(tx))).toBe(2)
-    const once = (await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList
+    await load({ ...milk, ingredients: 'mleko' }, { ...milk, id: '0000000009', ingredients: 'Mleko.' })
+    expect(await foodsThere()).toBe(2)
+    const once = (await (await as(person).get(ALL)).json()) as ShopProductList
     // The other one is still known by its own name, page and food.
     expect(once.items.map(({ id, sameAs, foodId }) => [id, sameAs, foodId])).toEqual([['biedronka-0000000001', [{ id: 'biedronka-0000000009', name: milk.name, brand: milk.brand, url: milk.url, foodId: shopFoodId({ ...milk, id: '0000000009' }) }], shopFoodId(milk)]])
   })
@@ -1219,32 +1224,31 @@ describe('the products', () => {
     replaceShopCatalog(SHOPS)
     try {
       const person = await createPerson()
-      load(milk, butter, { ...butter, id: '11000002', readOn: '2026-05-01' })
-      const prices = async () => ((await (await as(person).get(`/api/v1/prices?date=${TODAY}`)).json()) as { items: Price[] }).items.filter(({ source }) => source === 'site')
-      expect(await prices()).toEqual([])
+      await load(milk, butter, { ...butter, id: '11000002', readOn: '2026-05-01' })
+      const prices = async (...names: string[]) => ((await (await as(person).post('/api/v1/prices/of-names', { date: TODAY, names })).json()) as { items: Price[] }).items
+      expect(await prices('masło')).toEqual([])
       await as(person).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })
-      expect(await prices()).toEqual([{ id: 'site:lidl-11000001', chain: 'Lidl', name: 'Masło ekstra (PILOS)', product: null, foodId: null, priceGr: 499, amount: null, unit: null, loose: false, source: 'site', seenOn: '2026-12-20', shopId: null }])
+      for (const name of ['masło', 'Masło ekstra (PILOS)']) expect(await prices(name, 'mleko')).toEqual([{ id: 'site:lidl-11000001', chain: 'Lidl', name: 'Masło ekstra (PILOS)', product: null, foodId: null, priceGr: 499, amount: null, unit: null, loose: false, source: 'site', seenOn: '2026-12-20', shopId: null }])
       // One that names its last day holds until then.
-      load({ ...butter, priceFrom: '2026-12-14', priceTo: '2026-12-20' }, { ...butter, id: '11000002', name: 'Masło klarowane', priceFrom: '2026-12-18', priceTo: TODAY })
-      expect((await prices()).map(({ id }) => id)).toEqual(['site:lidl-11000002'])
-      expect(((await (await as(person).get('/api/v1/shop-products')).json()) as ShopProductList).items.map(({ priceTo }) => priceTo).sort()).toEqual(['2026-12-20', TODAY])
+      await load({ ...butter, priceFrom: '2026-12-14', priceTo: '2026-12-20' }, { ...butter, id: '11000002', name: 'Masło klarowane', priceFrom: '2026-12-18', priceTo: TODAY })
+      expect((await prices('masło')).map(({ id }) => id)).toEqual(['site:lidl-11000002'])
+      expect(((await (await as(person).get(ALL)).json()) as ShopProductList).items.map(({ priceTo }) => priceTo).sort()).toEqual(['2026-12-20', TODAY])
     } finally {
       replaceShopCatalog(null)
     }
   })
 
   it('with values are food everybody finds, loaded again without a second row, and are what an offer of that name is about', async () => {
-    const seed = (...products: (typeof milk)[]) => {
-      load(...products)
-      return db.transaction((tx) => seedShopFoods(tx))
+    const seed = async (...products: (typeof milk)[]) => {
+      await load(...products)
+      return foodsThere()
     }
-    expect(await db.transaction((tx) => seedShopFoods(tx))).toBe(0)
+    expect(await foodsThere()).toBe(0)
     // The butter has the values of its barcode. A guess after similar products is not enough to count a day with, and food for children is not in the search.
     const biscuits = { ...butter, id: '11000002', name: 'Herbatniki maślane', brand: null, category: 'sweets' as const, barcode: null }
     expect(await seed(milk, butter, biscuits, { ...milk, id: '0000000002', name: 'Mleczko testowe', forChildren: true })).toBe(2)
     const butters = (await (await as(await createPerson()).get(`/api/v1/foods?q=${encodeURIComponent('masło ekstra pilos')}`)).json()) as { items: Food[] }
     expect(butters.items[0]).toMatchObject({ id: shopFoodId(butter), brand: 'PILOS', kcal: 748, source: 'custom', custom: false })
-    await new Promise((resolve) => setTimeout(resolve, 5))
     expect(await seed({ ...milk, per100: { ...milk.per100!, kcal: 61 } })).toBe(1)
     const person = await createPerson()
     const found = (await (await as(person).get(`/api/v1/foods?q=${encodeURIComponent('mleko testowe')}`)).json()) as { items: Food[] }
@@ -1256,7 +1260,7 @@ describe('the products', () => {
     expect(await seed({ ...milk, per100: { ...milk.per100!, kcal: 61 } })).toBe(1)
     expect(await search()).toContainEqual([shopFoodId(milk), 61])
 
-    replaceLeafletSites(leafletSites({}))
+    replaceSites(leafletSites({}))
     const offer = { chain: 'Biedronka', product: 'mleko', category: 'dairy_eggs', amount: 1000, unit: 'ml', priceGr: 299, regularPriceGr: null, condition: null, validFrom: '2026-12-20', validTo: '2026-12-23' }
     const [same, other] = [newId(), newId()]
     await as(person).put('/api/v1/offers', { items: [{ id: same, offer: { ...offer, name: 'Mleko testowe Mleczna Dolina, 1 l' } }, { id: other, offer: { ...offer, name: 'Mleko bez laktozy Mleczna Dolina, 1 l' } }] })

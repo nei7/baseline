@@ -11,20 +11,21 @@ import { replaceClaude } from '../src/assistant/claude'
 import { config } from '../src/config'
 import { db } from '../src/db/client'
 import { assistantUsage, leafletSettings, offerPictures } from '../src/db/schema'
+import { replaceSites } from '../src/http/asking'
 import { cut, fitted } from '../src/leaflets/picture'
 import { forgetPictures, loadDueLeaflets, saveLeafletSettings } from '../src/leaflets/service'
 import { sameInPrint, sameOffer } from '../src/leaflets/site'
-import { type SiteOffer, dayOfWeek, dinoPlace, dinoProductOn, dinoSize, fetchPage, isDinoFood, leafletsOf, nearest, replaceLeafletSites, siteOffersOf } from '../src/leaflets/sources'
+import { type SiteOffer, dayOfWeek, dinoPlace, dinoProductOn, dinoSize, fetchPage, isDinoFood, leafletsOf, nearest, siteOffersOf } from '../src/leaflets/sources'
 import { pictureAddress, replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { replaceGenericFoods } from '../src/offers/products'
 import { SEEN_DAYS } from '../src/offers/service'
-import { useShopProductsIn, writePicture, writeShopProducts } from '../src/products/file'
+import { useDataFolder, writePicture } from '../src/products/folder'
 import { foods, offers } from '../src/db/schema'
 import { type Person, as, createPerson, validProfile } from './helpers'
 import { type Block, type Reply, type SentRequest, respond, text } from './setup/claude'
 import { DINO, type DinoLeaflet, LIDL_FOOD, PICTURE, dinoList, dinoPage, dinoPageOf, dinoPhoto, dinoProductPage, leafletSites, lidlPage, lidlPart, lidlPhoto, lidlProduct } from './setup/leaflets'
 import { PRODUCTS } from './setup/products'
-import { shopProduct } from './setup/shop-products'
+import { emptyShelf, putShelf, shopProduct } from './setup/shop-products'
 
 const TODAY = '2026-12-20'
 const NOON = new Date('2026-12-20T11:00:00Z')
@@ -39,12 +40,12 @@ async function offersOn(site: AsyncIterable<SiteOffer>): Promise<SiteOffer[]> {
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined))
 afterEach(() => {
   vi.restoreAllMocks()
-  replaceLeafletSites(null)
+  replaceSites(null)
 })
 
 describe('the sites of the chains', () => {
   const listed = (chain: LeafletChain, sites: Record<string, string>) => {
-    replaceLeafletSites(leafletSites(sites))
+    replaceSites(leafletSites(sites))
     return leafletsOf(chain, TODAY)
   }
 
@@ -107,7 +108,7 @@ describe('the sites of the chains', () => {
       [dinoPageOf(5)]: dinoProductPage(5, 'Woda źródlana 1,5l', { price: '' }),
       [dinoPageOf(6)]: dinoProductPage(6, 'Ciecz do szyb 1l', { shelf: ['Chemia', 'Okna'] })
     })
-    replaceLeafletSites(site)
+    replaceSites(site)
     const days = { validFrom: week.from, validTo: week.to }
     const found = await offersOn(siteOffersOf('Dino', TODAY))
     expect(found).toEqual([
@@ -217,7 +218,7 @@ describe('the sites of the chains', () => {
       // The same one stands on several pages.
       'https://www.lidl.pl/h/owoce-i-warzywa/h10071012': lidlPage(lidlProduct('4', 'Coca-Cola', { category: 'Napoje/Napoje bezalkoholowe', price: { price: 23.96, packaging: { text: 'Czterosztuk, 4 x 1,5 L' } } }))
     })
-    replaceLeafletSites(site)
+    replaceSites(site)
     const days = { validFrom: '2026-12-21', validTo: '2026-12-23' }
     const found = await offersOn(siteOffersOf('Lidl', TODAY))
     expect(found.map(({ draft }) => draft)).toEqual([
@@ -229,7 +230,7 @@ describe('the sites of the chains', () => {
     expect(found[0]).toMatchObject({ key: '1:2026-12-23', url: 'https://www.lidl.pl/p/x/p1', photo: lidlPhoto('1') })
     // Nothing says that there is more in any of the lists.
     for (const url of site.asked) expect(url).not.toMatch(/[?]/)
-    replaceLeafletSites(leafletSites({ [LIDL_FOOD]: '<html>Nowa strona</html>' }))
+    replaceSites(leafletSites({ [LIDL_FOOD]: '<html>Nowa strona</html>' }))
     await expect(offersOn(siteOffersOf('Lidl', TODAY))).rejects.toThrow('no offers')
   })
 
@@ -238,7 +239,7 @@ describe('the sites of the chains', () => {
     const second = `${LIDL_FOOD}?offset=2`
     const lists = async (parts: Record<string, string>) => {
       const site = leafletSites(parts)
-      replaceLeafletSites(site)
+      replaceSites(site)
       const found = await offersOn(siteOffersOf('Lidl', TODAY))
       return [found.map(({ draft }) => draft.name), site.asked.filter((url) => url.startsWith(LIDL_FOOD))]
     }
@@ -300,7 +301,7 @@ describe('the sites of the chains', () => {
 
   it('are reported when nothing is found on them', async () => {
     await expect(listed('Dino', { [DINO]: '<html>Nowa strona</html>' })).rejects.toThrow('no data')
-    replaceLeafletSites(leafletSites({ [DINO]: dinoList({ id: 1, name: 'Gazetka', from: TODAY, to: '2026-12-23', pages: ['a'] }) }))
+    replaceSites(leafletSites({ [DINO]: dinoList({ id: 1, name: 'Gazetka', from: TODAY, to: '2026-12-23', pages: ['a'] }) }))
     await expect(offersOn(siteOffersOf('Dino', TODAY))).rejects.toThrow('no products')
     await expect(listed('Stokrotka', { 'https://stokrotka.pl/oferta/gazetki-promocyjne/': '<html></html>' })).rejects.toThrow('no leaflets')
   })
@@ -308,7 +309,7 @@ describe('the sites of the chains', () => {
   it('never send the server anywhere else', async () => {
     const away = 'https://169.254.169.254/latest/meta-data'
     const site = leafletSites({ [dinoPage('a')]: () => new Response(null, { status: 302, headers: { location: away } }), [dinoPage('b')]: '<html>', [dinoPage('c')]: () => new Response(null, { status: 302, headers: { location: dinoPage('d') } }), [dinoPage('d')]: PICTURE, [dinoPage('e')]: () => new Response(null, { status: 301, headers: { location: dinoPage('d').replace('https:', 'http:') } }) })
-    replaceLeafletSites(site)
+    replaceSites(site)
     await expect(fetchPage('Dino', away)).rejects.toThrow('not a host')
     await expect(fetchPage('Dino', 'http://marketdino.pl/')).rejects.toThrow('not a host')
     await expect(fetchPage('Dino', dinoPage('a'))).rejects.toThrow('not a host')
@@ -434,7 +435,7 @@ describe('a round', () => {
     const pages = Object.fromEntries(leaflets.flatMap(({ pages }) => pages.map((page) => [dinoPage(page), PICTURE])))
     const named = leaflets.map((leaflet) => ({ ...leaflet, pages: [...leaflet.pages, 'named'], spots: { named: [{ id: 1, name: 'Masło' }], ...leaflet.spots } }))
     const site = leafletSites({ [DINO]: dinoList(...named), ...pages, ...more })
-    replaceLeafletSites(site)
+    replaceSites(site)
     return site
   }
   const switchOn = (chains: LeafletChain[] = ['Dino'], everyDays = 2, now = NOON) => saveLeafletSettings(person.id, { on: true, everyDays, chains }, now)
@@ -545,7 +546,7 @@ describe('a round', () => {
         [leafletPage]: PICTURE,
         ...more
       })
-      replaceLeafletSites(site)
+      replaceSites(site)
       return site
     }
     const butter = lidlProduct('1', 'Masło ekstra', { brand: 'PILOS' })
@@ -654,14 +655,14 @@ describe('a round', () => {
 
     it('and photographs of the products this server keeps, for offers of the same name and size', async () => {
       const folder = mkdtempSync(join(tmpdir(), 'shop-products-'))
-      useShopProductsIn(folder)
+      useDataFolder(folder)
       try {
         const milk = { chain: 'Biedronka', brand: 'Mleczna Dolina', amount: 1000, unit: 'ml' } as const
         const products = [shopProduct({ ...milk, id: '1', name: 'Mleko bez laktozy 1 l' }), shopProduct({ ...milk, id: '2', name: 'Mleko 1 l' }), shopProduct({ ...milk, id: '3', name: 'Kefir 1 l', picture: null }), shopProduct({ ...milk, id: '4', name: 'Maślanka 1 l', photo: null, picture: pictureAddress('5900000000060', 'front_pl.3', 400) })]
-        writeShopProducts({ asOf: '2026-12-20', busyUntil: null, products })
+        await putShelf(products, '2026-12-20')
         for (const product of products.filter(({ picture }) => picture !== null)) writePicture(product, await drawn())
         const site = leafletSites({})
-        replaceLeafletSites(site)
+        replaceSites(site)
         const offer = { ...printed, chain: 'Biedronka', amount: 1000, unit: 'ml', validFrom: '2026-12-20', validTo: '2026-12-23' }
         const sizes = { 'Mleko Mleczna Dolina, 1 l': 1000, 'Mleko łaciate': 1000, 'Kefir Mleczna Dolina': 1000, 'Mleko bez laktozy Mleczna Dolina': 500, 'Maślanka Mleczna Dolina': 1000 }
         await as(person).put('/api/v1/offers', { items: Object.entries(sizes).map(([name, amount]) => ({ id: newId(), offer: { ...offer, name, amount } })) })
@@ -671,8 +672,9 @@ describe('a round', () => {
         // Not the last one, for its photograph is of Open Food Facts, and an offer does not say so. The shop itself is not asked for them.
         expect(site.asked.filter((url) => url.includes('zakupy.biedronka.pl'))).toEqual([])
       } finally {
-        useShopProductsIn(null)
+        useDataFolder(null)
         rmSync(folder, { recursive: true, force: true })
+        await emptyShelf()
       }
     })
   })
@@ -702,7 +704,7 @@ describe('a round', () => {
   it('takes the days from the page, and leaves out an offer whose end nobody knows', async () => {
     const url = 'https://gazetki.polomarket.pl/gazetki/oferta-od-16-12/'
     const picture = (page: number) => `${url}files/assets/common/page-html5-substrates/page000${page}_4.jpg`
-    replaceLeafletSites(leafletSites({ 'https://polomarket.pl/gazetka': `{name:"Gazetka",link:"${url}",availabilityDateRange:an}`, [url]: '<a href="./2/"><a href="./3/">', [picture(1)]: PICTURE, [picture(2)]: PICTURE, [picture(3)]: PICTURE }))
+    replaceSites(leafletSites({ 'https://polomarket.pl/gazetka': `{name:"Gazetka",link:"${url}",availabilityDateRange:an}`, [url]: '<a href="./2/"><a href="./3/">', [picture(1)]: PICTURE, [picture(2)]: PICTURE, [picture(3)]: PICTURE }))
     const pages = [
       answer({ ...printed, name: 'Bez dat' }),
       answer({ ...printed, name: 'Z datami', validFrom: '2026-12-20', validTo: '2026-12-21' }, { ...printed, name: 'Skończona', validTo: '2026-12-18' }, { ...printed, name: 'Bez ceny', priceGr: null, validTo: '2026-12-21' }),

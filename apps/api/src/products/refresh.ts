@@ -1,36 +1,36 @@
 /**
- * Keeps the products of the shops up to date. The first time it is run by hand
- * (scripts/build-shop-products.ts), as it asks for well over two thousand pages and photographs,
- * one a second. After that the server looks once a week, by itself, and only for what is new:
- * the lists, the pages of products it does not know, those that carry a price, and the
- * photographs that are missing. Where a shop has none, that of the same product in Open Food Facts
+ * Keeps the products of Biedronka, Lidl and Dino up to date; those of the other chains are kept by
+ * lists.ts. The first time it is run by hand (scripts/build-shop-products.ts), as it asks for well over two
+ * thousand pages and photographs, one a second. After that the server looks once a week, by itself (weekly.ts),
+ * and only for what is new: the lists, the pages of products it does not know, those that carry a price, and
+ * the photographs that are missing. Where a shop has none, that of the same product in Open Food Facts
  * is kept (pictures.ts). A page found to have no food on it is known as well, but for those of
- * Lidl. Where nobody ran the script the server asks nobody. What Dino names comes and goes with its
- * leaflets, so its products gather week by week, and one not seen for long is forgotten. After the site
- * of Biedronka its shop at Glovo is looked at (glovo.ts), for prices, barcodes and what the site does not
- * list. Products of the own brands of the chains that none of them lists come from a file
- * (own-brand-products.ts), anew every time. After the shops the makers are looked at (maker-refresh.ts),
- * where that was begun by hand as well.
+ * Lidl. What Dino names comes and goes with its leaflets, so its products gather week by week, and one not seen
+ * for long is forgotten. After the site of Biedronka its shop at Glovo is looked at (glovo.ts), for prices,
+ * barcodes and what the site does not list. Products of the own brands of the chains that none of them lists come
+ * from a file (own-brand-products.ts), anew every time.
  */
-import { type LocalDate, addDays, localDateAt, namesakeFinder, sameSize } from '@baseline/shared'
+import { type LocalDate, addDays, namesakeFinder, sameSize } from '@baseline/shared'
 import { fetchPhoto } from '../leaflets/sources'
 import { picturedAt } from '../nutrition/product-catalog'
-import { type PageWithout, type ProductFacts, SHOP_SITES, type ShopProduct, type ShopProductFile, type ShopSite, forgetPictures, haveShopProducts, keptPrices, keyOf, pricesWith, shopProducts, sitePrices, writePicture, writeShopProducts } from './file'
+import { type ProductFacts, SHOP_SITES, type ShopProduct, type ShopSite, keptPrices, keyOf, plainChain, pricesWith, sitePrices } from './facts'
+import { forgetPicturesOf, writePicture } from './folder'
 import { keepingGlovo, listedAtGlovo, withGlovo } from './glovo'
-import { isMakersDue, refreshMakerProducts } from './maker-refresh'
 import { ownBrandProducts } from './own-brand-products'
 import { patience, reason } from './patience'
 import { pictureElsewhere } from './pictures'
-import { listShopProducts } from './service'
 import { type Listed, apart, isPassing, isPriced, isRemembered, listedAt, productAt } from './sites'
+import { type PageWithout, beginLooks, endLooks, goOnLooking, leaveProducts, putPagesWithout, putProducts, shelfOf } from './store'
+import { wholeName } from './words'
 
-const EVERY_DAYS = 7
+/** All that is looked at here, each with a day of its own. */
+export const SOURCES = [...SHOP_SITES, 'Glovo'] as const
+export type Source = (typeof SOURCES)[number]
+
 /** What 100 g of a product has seldom changes: its page is read again after this long. One that is not named any more, by a shop that names what comes and goes, is kept as long. */
 const REREAD_DAYS = 90
-/** The file is written this often, so that a stop in between loses little. */
+/** What was found is put down this often, so that a stop in between loses little. */
 const SAVED_EVERY = 25
-/** Longer than it takes from one writing to the next. */
-const BUSY_MS = 15 * 60_000
 
 export interface Refreshed {
   products: number
@@ -38,19 +38,32 @@ export interface Refreshed {
   read: number
   pictures: number
   /** Shops that could not be looked through to the end. */
-  missed: (ShopSite | 'Glovo')[]
+  missed: Source[]
 }
 
-/** @param sites those whose own site is looked at. Glovo is looked at every time: without a site, it alone. */
-export async function refreshShopProducts(today: LocalDate, tell: (text: string) => void = () => undefined, sites: readonly ShopSite[] = SHOP_SITES): Promise<Refreshed> {
-  const { asOf, products: before, notFood: without = [], past: gone = {} } = shopProducts()
-  let { glovoAsOf } = shopProducts()
+/** @param sources those that are looked at. null when somebody else is at them already. */
+export async function refreshShopProducts(today: LocalDate, tell: (text: string) => void = () => undefined, sources: readonly Source[] = SOURCES): Promise<Refreshed | null> {
+  // All of them are held, also where one alone is looked at: what Glovo has goes to the products of Biedronka.
+  if (!(await beginLooks(SOURCES))) return null
+  const seenThrough = new Set<Source>()
+  try {
+    const refreshed = await look(today, tell, sources)
+    for (const source of sources) if (!refreshed.missed.includes(source)) seenThrough.add(source)
+    return refreshed
+  } finally {
+    // One that did not answer is asked again tomorrow, and the others next week.
+    await endLooks([...seenThrough], today)
+    await endLooks(SOURCES.filter((source) => !seenThrough.has(source)), null)
+  }
+}
+
+async function look(today: LocalDate, tell: (text: string) => void, sources: readonly Source[]): Promise<Refreshed> {
+  const { products: before, past: gone, notFood: without } = await shelfOf(SHOP_SITES)
   const done: Refreshed = { products: 0, read: 0, pictures: 0, missed: [] }
   const now = new Map<string, ShopProduct>(before.map((product) => [keyOf(product), product]))
   const notFood = new Map<string, PageWithout>(without.map((page) => [keyOf(page), page]))
-  const past = new Map(Object.entries(gone).flatMap(([key, prices]) => (keptPrices(prices, today).length === 0 ? [] : [[key, prices] as const])))
+  const past = new Map([...gone].map(([key, prices]) => [key, keptPrices(prices, today)]))
   const longAgo = addDays(today, -REREAD_DAYS)
-  const written = (busyUntil: string | null): ShopProductFile => ({ asOf, busyUntil, products: [...now.values()], notFood: [...notFood.values()], past: Object.fromEntries(past), ...(glovoAsOf && { glovoAsOf }) })
   /** A product as its shop has it today. */
   const put = (chain: ShopSite, facts: ProductFacts, isOnCard = false) => {
     const key = keyOf({ chain, id: facts.id })
@@ -62,16 +75,36 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
   /** What it has cost stays, for it may come back. */
   const leave = (key: string) => {
     const known = now.get(key)
-    if (known && sitePrices(known).length > 0) past.set(key, sitePrices(known))
+    if (known) past.set(key, sitePrices(known))
     now.delete(key)
   }
-  const save = () => writeShopProducts(written(new Date(Date.now() + BUSY_MS).toISOString()))
-  save()
-  const show = (key: string, picture: string, webp: Buffer) => {
+
+  // What is in the database by now. Shops are looked at side by side, and written down one after another.
+  const kept = new Map(now)
+  let pagesKept = new Map(notFood)
+  let writing = Promise.resolve()
+  const write = async () => {
+    const [changed, left] = [[...now].filter(([key, product]) => kept.get(key) !== product), [...kept.keys()].filter((key) => !now.has(key))]
+    const pages = new Map(notFood)
+    await putProducts(changed.map(([, product]) => product))
+    await leaveProducts(left, today)
+    for (const [key, product] of changed) kept.set(key, product)
+    for (const key of left) kept.delete(key)
+    for (const chain of SHOP_SITES) {
+      const its = (all: Map<string, PageWithout>) => [...all.values()].filter((page) => page.chain === chain)
+      const [known, next] = [its(pagesKept), its(pages)]
+      if (next.length !== known.length || next.some((page, at) => page !== known[at])) await putPagesWithout(chain, next)
+    }
+    pagesKept = pages
+    await goOnLooking(SOURCES)
+  }
+  const save = (): Promise<void> => (writing = writing.then(write))
+
+  const show = async (key: string, picture: string, webp: Buffer) => {
     const product = { ...now.get(key)!, picture }
     writePicture(product, webp)
     now.set(key, product)
-    if (++done.pictures % SAVED_EVERY === 0) save()
+    if (++done.pictures % SAVED_EVERY === 0) await save()
     if (done.pictures % 100 === 0) tell(`${done.pictures} photographs`)
   }
   /** What the shops have no photograph of. */
@@ -87,7 +120,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     return keys.filter((key) => now.get(key)!.picture === null)
   }
 
-  const look = async (chain: ShopSite) => {
+  const lookAt = async (chain: ShopSite) => {
     const attempt = patience(chain)
     const had = before.filter(isOnSiteOf(chain))
     const all = await listedAt(chain, had)
@@ -104,9 +137,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       if (listed.whole) continue
       const key = keyOf({ chain, id: listed.id })
       const known = now.get(key)
-      // One read before the ingredients were of any use is read once more.
-      const whole = known !== undefined && known.ingredients !== undefined
-      if (whole && !isPriced(chain, known) && known.readOn > longAgo) {
+      if (known && !isPriced(chain, known) && known.readOn > longAgo) {
         now.set(key, keepingGlovo(withList(known, listed), known))
         keep(listed.id)
         continue
@@ -115,7 +146,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       const none = notFood.get(key)
       if (none && listed.facts === null && none.readOn > longAgo) continue
       // Read already before it was stopped.
-      if (whole && known.readOn === today) {
+      if (known?.readOn === today) {
         keep(listed.id)
         continue
       }
@@ -134,13 +165,13 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
         put(chain, facts)
       }
       if (found.length === 0 && isRemembered(chain, page === null)) notFood.set(key, { chain, id: listed.id, readOn: today })
-      if (++since % SAVED_EVERY === 0) save()
+      if (++since % SAVED_EVERY === 0) await save()
       if ((at + 1) % 100 === 0) tell(`${chain}: ${at + 1} of ${all.length} looked at`)
     }
     // One without a page of its own may be one that has a page: the same words and size. Then it is the page that tells about it.
-    const paged = namesakeFinder([...now].flatMap(([key, product]) => (product.chain === chain && seen.has(key) ? [product] : [])), nameOf)
+    const paged = namesakeFinder([...now].flatMap(([key, product]) => (product.chain === chain && seen.has(key) ? [product] : [])), wholeName)
     for (const { id, whole: facts } of all) {
-      if (!facts || paged(nameOf(facts)).some((product) => sameSize(facts, product))) continue
+      if (!facts || paged(wholeName(facts)).some((product) => sameSize(facts, product))) continue
       seen.add(keyOf({ chain, id }))
       put(chain, facts, true)
     }
@@ -149,12 +180,12 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
     // A page without food that the shop does not list any more is forgotten, unless it comes and goes.
     const listedNow = new Set(all.map(({ id }) => keyOf({ chain, id })))
     for (const [key, page] of notFood) if (page.chain === chain && !listedNow.has(key) && (!isPassing(chain) || page.readOn <= longAgo)) notFood.delete(key)
-    save()
+    await save()
 
     for (const [key, { photo, picture }] of [...now].filter(([, product]) => isOnSiteOf(chain)(product))) {
       const wanted = photo === picture ? null : photo
       const webp = wanted === null ? null : await attempt(wanted, () => fetchPhoto(chain, wanted))
-      if (wanted !== null && webp) show(key, wanted, webp)
+      if (wanted !== null && webp) await show(key, wanted, webp)
       // Not one that did not come: next time it may.
       else if (webp === null && picture === null) bare.push(key)
     }
@@ -173,7 +204,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       now.set(key, product)
       past.delete(key)
     }
-    save()
+    await save()
 
     const attempt = patience('Glovo')
     const photos = new Map(tiles.map(({ id, photo }) => [id, photo]))
@@ -182,40 +213,36 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
       // The shop's own is of its product for certain, and one of Open Food Facts gives way to that of a shop.
       const isWanted = photo !== null && photo !== picture && (listedBy === 'glovo' || picture === null || picturedAt(picture) !== null)
       const webp = isWanted ? await attempt(photo, () => fetchPhoto('Biedronka', photo)) : null
-      if (webp) show(key, photo!, webp)
+      if (webp) await show(key, photo!, webp)
       else if (webp === null && picture === null && listedBy === 'glovo') bare.push(key)
     }
-    glovoAsOf = today
   }
 
-  const missed = (name: ShopSite | 'Glovo') => (error: unknown) => {
+  const missed = (name: Source) => (error: unknown) => {
     done.missed.push(name)
     console.warn(`[products] ${name}: ${reason(error)}`)
   }
   // Each shop is asked one thing at a time, and they do not wait for each other.
   await Promise.all(
     SHOP_SITES.map(async (chain) => {
-      if (sites.includes(chain)) await look(chain).catch(missed(chain))
-      if (chain === 'Biedronka') await lookAtGlovo().catch(missed('Glovo'))
+      if (sources.includes(chain)) await lookAt(chain).catch(missed(chain))
+      if (chain === 'Biedronka' && sources.includes('Glovo')) await lookAtGlovo().catch(missed('Glovo'))
     })
   )
   for (const chain of SHOP_SITES) bare.push(...putOwnBrands(chain))
   // Glovo has another number for some of them by now, and photographs.
   for (const [at, key] of bare.filter((key) => now.get(key)?.picture === null).entries()) {
-    if (at % SAVED_EVERY === 0) save()
+    if (at % SAVED_EVERY === 0) await save()
     const found = await pictureElsewhere(now.get(key)!).catch((error: unknown) => console.warn(`[products] ${key}: a photograph is skipped: ${reason(error)}`))
-    if (found) show(key, found.address, found.webp)
-    else tell(`no photograph of ${key}, ${nameOf(now.get(key)!)}`)
+    if (found) await show(key, found.address, found.webp)
+    else tell(`no photograph of ${key}, ${wholeName(now.get(key)!)}`)
   }
-  // Next time comes in a week, unless a shop did not answer. Glovo has a day of its own: for it alone the shops are not asked again.
-  const areAllSeen = sites.length === SHOP_SITES.length && done.missed.every((name) => name === 'Glovo')
-  writeShopProducts({ ...written(null), asOf: areAllSeen ? today : asOf })
-  forgetPictures([...now.values()])
+  await save()
+  const pictured = new Set([...now].flatMap(([key, { picture }]) => (picture === null ? [] : [key])))
+  for (const chain of SHOP_SITES) forgetPicturesOf(plainChain(chain), pictured)
   done.products = now.size
   return done
 }
-
-const nameOf = ({ brand, name }: Pick<ShopProduct, 'brand' | 'name'>) => `${brand ?? ''} ${name}`
 
 /** Whether the chain lists it itself: what others say it has does not go when its site does not name it. */
 const isOnSiteOf = (chain: ShopSite) => (product: ShopProduct): boolean => product.chain === chain && product.listedBy === undefined
@@ -232,55 +259,3 @@ function pictureOf({ photo, kindOf }: ProductFacts, known: ShopProduct | undefin
 }
 
 const withList = (known: ShopProduct, { url, facts }: Listed): ShopProduct => (facts ? { ...known, ...facts, ...apart(facts.name, known.brand), url } : { ...known, url })
-
-const LOOK_MS = 60 * 60_000
-/** What is known of the products is worked out this long after the start, so that the first one to open them does not wait and the search for food knows them. */
-const WARM_UP_MS = 10_000
-const warmUp = () => void listShopProducts().catch((error: unknown) => console.error('[products] working out what is known of them failed', error))
-
-const isWeekOver = (day: LocalDate | null | undefined, today: LocalDate) => !day || day <= addDays(today, -EVERY_DAYS)
-
-/** The sites to look at today: all of them, or none where Glovo alone did not answer the last time. null: nobody is to be asked. */
-export function sitesDue(today: LocalDate): readonly ShopSite[] | null {
-  const { asOf, glovoAsOf } = shopProducts()
-  return isWeekOver(asOf, today) ? SHOP_SITES : isWeekOver(glovoAsOf, today) ? [] : null
-}
-
-/** Looks every hour whether a week has passed, for as long as the server runs. */
-export function startShopProducts(): () => void {
-  let busy = false
-  let triedOn: LocalDate | null = null
-  const look = async () => {
-    const today = localDateAt(new Date(), 'Europe/Warsaw')
-    if (busy || triedOn === today || !haveShopProducts()) return
-    const { busyUntil } = shopProducts()
-    // The script is at it, or another server.
-    if (busyUntil !== null && busyUntil > new Date().toISOString()) return
-    const sites = sitesDue(today)
-    if (sites === null && !isMakersDue(today)) return
-    busy = true
-    // A shop that does not answer is asked again tomorrow.
-    triedOn = today
-    try {
-      if (sites !== null) {
-        const { products, read, pictures } = await refreshShopProducts(today, undefined, sites)
-        console.log(`[products] ${products} products, ${read} pages read, ${pictures} new photographs`)
-      }
-      if (isMakersDue(today)) {
-        const { products, read, asked } = await refreshMakerProducts(today)
-        console.log(`[products] ${products} products by their makers and barcodes, ${read} pages read, ${asked} barcodes asked for`)
-      }
-      warmUp()
-    } catch (error) {
-      console.error('[products] looking at the shops failed', error)
-    } finally {
-      busy = false
-    }
-  }
-  const [warm, soon, timer] = [setTimeout(warmUp, WARM_UP_MS), setTimeout(() => void look(), 60_000), setInterval(() => void look(), LOOK_MS)]
-  return () => {
-    clearTimeout(warm)
-    clearTimeout(soon)
-    clearInterval(timer)
-  }
-}

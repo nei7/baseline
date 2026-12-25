@@ -19,6 +19,7 @@ import { EDGE, EVERYTHING, type Person, as, connected, connectionOf, createInvit
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { type Reply, type SentRequest, call, respond, text } from './setup/claude'
 import { PRODUCTS } from './setup/products'
+import { emptyShelf, putShelf, shopProduct } from './setup/shop-products'
 import { SHOPS } from './setup/shops'
 import { wakaTime } from './setup/wakatime'
 import { at, coded, hours, phoneDay, sendScreen } from './time-days'
@@ -748,6 +749,22 @@ describe('prices', () => {
     expect((await as(b).put(`/api/v1/prices/${id}`, { ...price, name: 'Przejęta' })).status).toBe(404)
     expect((await as(b).delete(`/api/v1/prices/${id}`)).status).toBe(200)
     expect(await (await as(a).get('/api/v1/prices?date=2026-06-10')).json()).toMatchObject({ items: [{ id, name: 'Cena tylko A' }] })
+  })
+
+  it('and offers say which products of the shops a person is given, and nobody learns of the products of others', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    await putShelf([shopProduct({ id: '1', name: 'Kefir tylko A' }), shopProduct({ id: '2', name: 'Maślanka tylko A' }), shopProduct({ id: '3', name: 'Mleko' })])
+    try {
+      const offer = { chain: 'Lidl', name: 'Kefir tylko A', product: 'kefir', category: null, amount: null, unit: null, priceGr: 499, regularPriceGr: null, condition: null, validFrom: '2026-06-10', validTo: '2026-06-10' }
+      expect((await as(a).put('/api/v1/offers', { items: [{ id: newId(), offer }] })).status).toBe(200)
+      expect((await as(a).put(`/api/v1/prices/${newId()}`, { chain: 'Lidl', name: 'Maślanka tylko A', foodId: null, priceGr: 399, amount: null, unit: null, loose: false, paidOn: '2026-06-10' })).status).toBe(200)
+      const mine = async (person: typeof a) => ((await (await as(person).get('/api/v1/shop-products/mine?date=2026-06-11')).json()) as { items: { name: string }[] }).items.map(({ name }) => name)
+      expect(await mine(a)).toEqual(['Kefir tylko A', 'Maślanka tylko A'])
+      expect(await mine(b)).toEqual([])
+    } finally {
+      await emptyShelf()
+    }
   })
 })
 

@@ -3,6 +3,7 @@
  * once, with what is known from both. Pure functions, web only for now, like offers.ts: there is
  * no version in Dart yet.
  */
+import { chainOfShop } from './chains'
 import type { Macros } from './nutrition'
 import { type OfferUnit, nameKey, namesakeFinder } from './offers'
 import { normaliseText } from './text'
@@ -65,11 +66,19 @@ export const PICTURES_FROM = ['shop', 'barcode', 'same'] as const
 export type PictureFrom = (typeof PICTURES_FROM)[number]
 
 /**
- * Who says that a chain has a product, the surest first: the site of the chain; Glovo, which
+ * Who delivers from the shops of a chain and shows what they have, for the chains whose own sites show little or refuse
+ * programs. The price is what they ask, and that is mostly more than in the shop: on 2026-12-25 the
+ * half of 3,546 products of E.Leclerc cost at least 15% more there than in the shop's own one on the net.
+ */
+export const DELIVERERS = ['glovo', 'wolt', 'pyszne', 'bolt'] as const
+export type Deliverer = (typeof DELIVERERS)[number]
+
+/**
+ * Who says that a chain has a product, the surest first: the site of the chain; somebody who
  * delivers from its shops; and Open Food Facts, where it is of a brand only that chain has, or
  * somebody noted that it was bought there. The last knows nothing of whether it is still sold.
  */
-export const LISTED_BY = ['site', 'glovo', 'brand'] as const
+export const LISTED_BY = ['site', ...DELIVERERS, 'brand'] as const
 export type ListedBy = (typeof LISTED_BY)[number]
 
 /** What stands on a shelf: a product, an offer, or an offer with the product it is about. Other offers about the same thing stand with it, in `more`. */
@@ -98,7 +107,7 @@ const numbersIn = (name: string) => [...new Set((name.match(/\d+(?:[.,]\d+)?/g) 
  * whatever their order and endings, the numbers in it and the size. Offers of one kind are the
  * same thing, read from two pages, at two prices or in two weeks. The server groups by it too.
  */
-export const kindOf = ({ chain, name, amount, unit }: Pick<OfferAbout, 'chain' | 'name' | 'amount' | 'unit'>): string => [chain, nameKey(name) ?? name.toLowerCase(), numbersIn(name), amount, unit].join('\u0000')
+export const kindOf = ({ chain, name, amount, unit }: Pick<OfferAbout, 'chain' | 'name' | 'amount' | 'unit'>): string => [chainOfShop(chain), nameKey(name) ?? name.toLowerCase(), numbersIn(name), amount, unit].join('\u0000')
 
 /**
  * Every offer, with the product it is about when that is certain: the site of the chain has it on
@@ -109,8 +118,15 @@ export const kindOf = ({ chain, name, amount, unit }: Pick<OfferAbout, 'chain' |
  */
 export function shelf<Product extends ProductLike, Offer extends OfferAbout>(products: readonly Product[], offers: readonly Offer[], first?: (a: Offer, b: Offer) => number): OnShelf<Product, Offer>[] {
   const known = products.flatMap((product) => [product, ...(product.sameAs ?? [])].map(({ name, brand, url, foodId }) => ({ product, name, brand, url, foodId })))
-  const byUrl = new Map(known.map(({ url, product }) => [url, product]))
-  const byFood = new Map(known.flatMap(({ foodId, product }) => (foodId === null ? [] : [[foodId, product] as const])))
+  const byUrl = new Map<string, Product | null>()
+  // One food may be sold by several chains.
+  const byFood = new Map<string, Product>()
+  const inChain = (chain: string, foodId: string) => `${chain} ${foodId}`
+  for (const { product, url, foodId } of known) {
+    // An address that several products have, as that of a whole offer does, says nothing about which of them is meant.
+    byUrl.set(url, (byUrl.get(url) ?? product) === product && byUrl.get(url) !== null ? product : null)
+    if (foodId !== null) byFood.set(inChain(product.chain, foodId), product)
+  }
   const chains = new Map<string, (name: string) => { product: Product }[]>()
   const namesakes = (chain: string, name: string): Product[] => {
     let find = chains.get(chain)
@@ -124,12 +140,14 @@ export function shelf<Product extends ProductLike, Offer extends OfferAbout>(pro
     return find(name).map(({ product }) => product)
   }
   const productOf = (offer: Offer): Product | null => {
+    // An offer somebody typed in may be of "Carrefour Express": what that sells are the products of Carrefour.
+    const chain = chainOfShop(offer.chain)
     const page = offer.productUrl ?? offer.leafletUrl
     const read = page === null ? undefined : byUrl.get(page)
-    if (read && read.chain === offer.chain) return read
-    const food = offer.matched?.foodId ? byFood.get(offer.matched.foodId) : undefined
-    if (food && food.chain === offer.chain && sameSize(offer, food)) return food
-    return namesakes(offer.chain, offer.name).find((product) => sameSize(offer, product)) ?? null
+    if (read && read.chain === chain) return read
+    const food = offer.matched?.foodId ? byFood.get(inChain(chain, offer.matched.foodId)) : undefined
+    if (food && sameSize(offer, food)) return food
+    return namesakes(chain, offer.name).find((product) => sameSize(offer, product)) ?? null
   }
   const together = new Map<Product | string, { offer: Offer, product: Product | null }[]>()
   for (const offer of offers) {
@@ -150,6 +168,8 @@ export function shelf<Product extends ProductLike, Offer extends OfferAbout>(pro
 /** A product of a shop with all that may tell it from another one of the same name. */
 export interface ListedProduct extends ProductLike {
   id: string
+  /** Which shop of the chain it is from, where each has a range and prices of its own. */
+  shop?: string | null
   barcode: string | null
   priceGr: number | null
   hasPicture: boolean
@@ -199,8 +219,11 @@ const differ = (a: string | number | null, b: string | number | null): boolean =
 function isOneProduct<Product extends ListedProduct>(a: Product, b: Product, samePhoto: (a: Product, b: Product) => boolean): boolean {
   const [values, otherValues] = [ownValues(a), ownValues(b)]
   const [list, otherList] = [ownList(a), ownList(b)]
+  if (differ(a.barcode, b.barcode) || differ(list, otherList)) return false
+  // In two shops of a chain the same words are the same thing, at another price.
+  if (a.shop && b.shop && a.shop !== b.shop) return true
   // Of two prices, or one, either product left out would take something away.
-  if (a.priceGr !== b.priceGr || differ(a.barcode, b.barcode) || differ(list, otherList)) return false
+  if (a.priceGr !== b.priceGr) return false
   if (values && otherValues && (Object.keys(values) as (keyof Macros)[]).some((nutrient) => differ(values[nutrient], otherValues[nutrient]))) return false
   return (a.barcode !== null && a.barcode === b.barcode) || (list !== null && list === otherList) || (a.per100From === 'table' && b.per100From === 'table') || samePhoto(a, b)
 }
@@ -227,6 +250,25 @@ function shownAgain<Product extends ListedProduct>(products: readonly Product[])
   })
 }
 
+type InShop = Pick<ListedProduct, 'brand' | 'name' | 'shop' | 'barcode'>
+
+/** Whether two names, with their brands, have a word in common. */
+const shareAWord = (a: InShop, b: InShop): boolean => {
+  const words = new Set(wordsKey(a).split(' ').filter((word) => /\p{L}{3}/u.test(word)))
+  return wordsKey(b).split(' ').some((word) => words.has(word))
+}
+
+/**
+ * A chain whose shops have ranges and prices of their own may be read in several of them. There a barcode
+ * is enough to know a product again, as long as the names have a word in common: each shop writes them in its own way, and has
+ * its own price.
+ */
+export function soldInSeveral<Product extends InShop>(products: readonly Product[]): Product[][] {
+  const byBarcode = new Map<string, Product[]>()
+  for (const product of products) if (product.shop && product.barcode !== null) byBarcode.set(product.barcode, [...(byBarcode.get(product.barcode) ?? []), product])
+  return [...byBarcode.values()].filter((group) => new Set(group.map(({ shop }) => shop)).size > 1)
+}
+
 const sureness = (from: ValuesFrom | null): number => (from === null ? VALUES_FROM.length : VALUES_FROM.indexOf(from))
 
 /** First the one whose values are the surest, then its list, then one with a photograph and a barcode. Of equals the lower number, so that every week it is the same one. */
@@ -238,8 +280,8 @@ const saysMore = (a: ListedProduct, b: ListedProduct): number =>
   || (a.id < b.id ? -1 : 1)
 
 /**
- * Every product once: Biedronka lists some under two numbers, and so does Dino. The one that says more
- * stays, with what the others are known by in `sameAs`. When in doubt both stay: the same thing twice is a smaller
+ * Every product once: Biedronka lists some under two numbers, and so does Dino, and two shops of one chain have
+ * much in common. The one that says more stays, with what the others are known by in `sameAs`. When in doubt both stay: the same thing twice is a smaller
  * mistake than a thing that is not there. Whether two photographs are one, only the server can see.
  */
 export function withoutDoubles<Product extends ListedProduct>(products: readonly Product[], samePhoto: (a: Product, b: Product) => boolean): (Product & { sameAs: Twin[] })[] {
@@ -250,7 +292,11 @@ export function withoutDoubles<Product extends ListedProduct>(products: readonly
     sameAs.set(stays, [...(sameAs.get(stays) ?? []), { id, name, brand, url, foodId }, ...(sameAs.get(product) ?? [])])
     leftOut.add(product)
   }
-  for (const group of namedTheSame(products)) {
+  for (const group of soldInSeveral(products)) {
+    const [stays, ...others] = [...group].sort(saysMore)
+    for (const product of others) if (product.shop !== stays!.shop && shareAWord(product, stays!)) leaveOut(product, stays!)
+  }
+  for (const group of namedTheSame(products.filter((product) => !leftOut.has(product)))) {
     const kept: Product[] = []
     for (const product of [...group].sort(saysMore)) {
       const same = kept.find((other) => isOneProduct(other, product, samePhoto))

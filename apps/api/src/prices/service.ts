@@ -1,14 +1,15 @@
 /**
  * Prices outside offers: the person's own, typed in at the shopping list; the prices before an
  * offer in their leaflets, worked out from the offers each time, so a corrected offer corrects
- * them too; and, of the chains of their shops, those on the site of the chain and Open Prices.
+ * them too; and, of the chains of their shops, Open Prices and those on the site of the chain. Of the
+ * last there are tens of thousands, so they are given for what somebody wants to buy, not all at once.
  */
-import { type LocalDate, type PastPrice, type Price, type PriceHistory, type PriceInput, type PriceList, addDays, listName, normaliseText, priceOfDay, pricesOfOffer, shelf, soldLoose } from '@baseline/shared'
+import { IdSchema, type LocalDate, type NamesToPrice, type PastPrice, type Price, type PriceHistory, type PriceInput, type PriceList, type SitePrices, addDays, chainOfShop, listName, normaliseText, priceOfDay, pricesOfOffer, shelf, soldLoose } from '@baseline/shared'
 import { and, asc, eq, gte, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { followedShops, foods, offers, prices } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { listShopProducts, sitePricesOf, sitePricesOfOne } from '../products/service'
+import { shopProductsAbout, sitePricesOf, sitePricesOfOne } from '../products/service'
 import { openPricesOf, openPricesOfProduct } from './open-prices'
 
 type Row = typeof prices.$inferSelect
@@ -19,6 +20,15 @@ const KEPT_DAYS = 180
 const toPrice = ({ id, chain, name, product, foodId, priceGr, amount, unit, loose, paidOn }: Row): Price => ({ id, chain, name, product, foodId, priceGr, amount, unit, loose, source: 'paid', seenOn: paidOn, shopId: null })
 
 const own = (userId: string) => and(eq(prices.userId, userId), isNull(prices.deletedAt))
+
+/** The chains of the shops a person goes to, as the map calls them. */
+async function chainsOf(userId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ chain: followedShops.chain })
+    .from(followedShops)
+    .where(and(eq(followedShops.userId, userId), isNull(followedShops.deletedAt)))
+  return rows.map(({ chain }) => chain).sort()
+}
 
 export async function listPrices(userId: string, today: LocalDate): Promise<PriceList> {
   const since = addDays(today, -KEPT_DAYS)
@@ -32,12 +42,7 @@ export async function listPrices(userId: string, today: LocalDate): Promise<Pric
     .from(offers)
     .where(and(eq(offers.userId, userId), isNull(offers.deletedAt), isNotNull(offers.regularPriceGr), gte(offers.validFrom, since)))
     .orderBy(asc(offers.validFrom), asc(offers.id))
-  const chains = await db
-    .selectDistinct({ chain: followedShops.chain })
-    .from(followedShops)
-    .where(and(eq(followedShops.userId, userId), isNull(followedShops.deletedAt)))
-  const theirs = chains.map(({ chain }) => chain)
-  const open = openPricesOf(theirs)
+  const open = openPricesOf(await chainsOf(userId))
   return {
     items: [
       ...paid.map(toPrice),
@@ -57,11 +62,15 @@ export async function listPrices(userId: string, today: LocalDate): Promise<Pric
           shopId: null
         })
       ),
-      ...sitePricesOf(theirs, since, today),
       ...open.items
     ],
     openPricesAsOf: open.asOf
   }
+}
+
+/** What the sites of the chains of a person's shops ask for some things now. */
+export async function findSitePrices(userId: string, { date, names }: NamesToPrice): Promise<SitePrices> {
+  return { items: await sitePricesOf(await chainsOf(userId), names, addDays(date, -KEPT_DAYS), date) }
 }
 
 /**
@@ -71,15 +80,16 @@ export async function listPrices(userId: string, today: LocalDate): Promise<Pric
  * page has, so that what stands on one card has one history; a product the shop lists twice too.
  */
 export async function pricesOfThing(userId: string, id: string, today: LocalDate): Promise<PriceHistory> {
-  const { items: products } = await listShopProducts()
-  const isOffer = !/^[a-z]+-\d+$/.test(id)
-  const isIt = (product: (typeof products)[number] | null) => product !== null && [product, ...product.sameAs].some((one) => one.id === id)
+  const isOffer = IdSchema.safeParse(id).success
+  const isIt = (product: { id: string, sameAs: readonly { id: string }[] } | null) => product !== null && [product, ...product.sameAs].some((one) => one.id === id)
   const theirs = and(eq(offers.userId, userId), isNull(offers.deletedAt))
-  const [named] = isOffer ? await db.select({ chain: offers.chain }).from(offers).where(and(theirs, eq(offers.id, id))) : products.filter(isIt)
+  const [named] = isOffer ? await db.select({ chain: offers.chain }).from(offers).where(and(theirs, eq(offers.id, id))) : await shopProductsAbout(id, [])
   const unknown = () => new ApiError(404, 'not_found', 'There is no such product and no such offer.')
   if (!named) throw unknown()
-  const { chain } = named
-  const ofChain = await db.select().from(offers).where(and(theirs, eq(offers.chain, chain)))
+  const chain = chainOfShop(named.chain)
+  // An offer somebody typed in may name the shop as the map does.
+  const ofChain = (await db.select().from(offers).where(theirs)).filter((offer) => chainOfShop(offer.chain) === chain)
+  const products = await shopProductsAbout(isOffer ? null : id, ofChain.map((offer) => ({ ...offer, foodId: offer.productFoodId })))
   const thing = shelf(
     products.filter((product) => product.chain === chain),
     ofChain.map((offer) => ({ ...offer, matched: { foodId: offer.productFoodId } }))
@@ -90,16 +100,17 @@ export async function pricesOfThing(userId: string, id: string, today: LocalDate
   const about = [thing.offer, ...thing.more].filter((offer) => offer !== null)
   const listed = product ? [product, ...product.sameAs] : []
   const names = new Set([...listed.map((one) => listName(one)), ...about.map(({ name }) => listName({ name, brand: null }))].map(normaliseText))
-  const paid = (await db.select().from(prices).where(own(userId))).filter((entry) => normaliseText(entry.chain) === normaliseText(chain) && names.has(normaliseText(entry.name)))
+  const paid = (await db.select().from(prices).where(own(userId))).filter((entry) => normaliseText(chainOfShop(entry.chain)) === normaliseText(chain) && names.has(normaliseText(entry.name)))
   // The word of the chain or of the person counts: the model may have taken a product like it.
   const barcode = product?.barcode ?? about.find(({ productBarcode, productBy }) => productBarcode !== null && productBy !== 'model')?.productBarcode ?? null
   // One barcode is one pack, however much of it somebody has typed in there.
   const pack = product && product.barcode !== null && product.amount !== null && !product.loose ? { amount: product.amount, unit: product.unit } : {}
+  const onSite = await Promise.all(
+    listed.map(async ({ id: key }) => (await sitePricesOfOne(key)).map(({ onOffer, by, ...seen }): PastPrice => ({ id: `site:${key}:${seen.from}`, source: onOffer ? 'offer' : (by ?? 'site'), loose: product!.loose, condition: null, ...seen })))
+  )
   const items = [
     ...about.flatMap((offer) => pricesOfOffer(offer, product?.loose)),
-    ...listed.flatMap(({ id: key }) =>
-      sitePricesOfOne(key).map(({ onOffer, by, ...seen }): PastPrice => ({ id: `site:${key}:${seen.from}`, source: onOffer ? 'offer' : (by ?? 'site'), loose: product!.loose, condition: null, ...seen }))
-    ),
+    ...onSite.flat(),
     ...paid.map((entry) => priceOfDay(toPrice(entry))),
     ...(barcode === null ? [] : openPricesOfProduct(chain, barcode)).map((price) => priceOfDay({ ...price, ...pack }))
   ]

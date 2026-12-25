@@ -31,6 +31,15 @@ describe('shelf', () => {
     expect(named([milk], [offer('Napój mleczny', { matched: { foodId: 'milk' }, amount: 500, unit: 'ml' })])).toEqual([['Napój mleczny', null], [null, 'Mleko UHT 3,2%']])
   })
 
+  it('knows an offer of one shop of a chain for one of the chain', () => {
+    const butter = product('Masło ekstra', { chain: 'Carrefour', foodId: 'butter' })
+    for (const more of [{}, { name: 'Cokolwiek', leafletUrl: butter.url }, { name: 'Cokolwiek', matched: { foodId: 'butter' } }]) {
+      expect(shelf([butter], [offer('Masło ekstra', { chain: 'Carrefour Express', ...more })])).toMatchObject([{ product: butter }])
+    }
+    const seen = [offer('Ser gouda', { chain: 'Carrefour Express' }), offer('Ser gouda', { chain: 'Carrefour' })]
+    expect(shelf([], seen).map(({ more }) => more.length)).toEqual([1])
+  })
+
   it('does not mix shops, sizes or things that only sound alike', () => {
     const cola = product('Cola', { amount: 330, unit: 'ml' })
     expect(named([cola], [offer('Cola', { chain: 'Lidl' })])).toEqual([['Cola', null], [null, 'Cola']])
@@ -105,6 +114,15 @@ describe('withoutDoubles', () => {
     ...product(name, { url: `https://shop.test/${id}`, amount: 200, unit: 'g' }), id, barcode: null, priceGr: null, hasPicture: true, per100: null, per100From: null, ingredients: null, ingredientsFrom: null, ...extra
   })
   const label = (ingredients: string) => ({ ingredients, ingredientsFrom: 'label' as const })
+  it('of two shops of one chain are once, whatever each asks for them, by the barcode or the very same words and size', () => {
+    const [here, there] = [{ shop: 'Warszawa, Bielany', priceGr: 499 }, { shop: 'Warszawa, Ursynów', priceGr: 529 }]
+    expect(once([listed('1', 'Ser gouda', { ...here, barcode: '1' }), listed('2', 'Gouda ser żółty', { ...there, barcode: '1' })])).toEqual([['1', '2']])
+    expect(once([listed('1', 'Ser gouda', here), listed('2', 'Ser gouda', there)])).toEqual([['1', '2']])
+    // In one shop two prices are two things.
+    expect(once([listed('1', 'Ser gouda', here), listed('2', 'Ser gouda', { ...there, shop: here.shop })])).toHaveLength(2)
+    expect(once([listed('1', 'Ser gouda', { ...here, barcode: '1' }), listed('2', 'Ser gouda', { ...there, barcode: '2' })])).toHaveLength(2)
+  })
+
   /** What is left, with what it stands for. */
   const once = (products: ListedProduct[], samePhoto = false) => withoutDoubles(products, () => samePhoto).map(({ id, sameAs }) => [id, ...sameAs.map((twin) => twin.id)])
 

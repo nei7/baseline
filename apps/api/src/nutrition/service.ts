@@ -17,7 +17,7 @@ import {
   portionOf,
   sumMacros
 } from '@baseline/shared'
-import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNotNull, isNull, lte, ne, not, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type Tx, db } from '../db/client'
 import { diaryEntries, foodUsage, foods, nutritionTargets, recipes } from '../db/schema'
@@ -26,12 +26,14 @@ import { ApiError } from '../http/errors'
 import { forgetPictures } from '../pictures/service'
 import { recordActivity, revokeActivity } from '../progress/service'
 import { settleDay, settleDays } from '../progress/settle'
-import { SHOP_SOURCES } from './shop-foods'
+import { SHOP_SOURCE } from './shop-foods'
 
 type FoodRow = typeof foods.$inferSelect
 type EntryRow = typeof diaryEntries.$inferSelect
 
 const SEARCH_LIMIT = 30
+/** Of what only shops sell an answer has this many at most: there are tens of thousands of such foods, and they would push out what the app itself knows more of. */
+const MOST_OF_SHOPS = 20
 /** How alike what was typed and a name have to be for a match that is not a plain "contains". */
 const SIMILARITY = 0.4
 
@@ -41,7 +43,7 @@ export function toFood(row: FoodRow, lastGrams: number | null = null): Food {
   return {
     id: row.id,
     // An app installed earlier does not know the products of the shops. It only has to tell a recipe from the rest.
-    source: SHOP_SOURCES.includes(row.source) ? 'custom' : (row.source as Food['source']),
+    source: row.source === SHOP_SOURCE ? 'custom' : (row.source as Food['source']),
     name: row.name,
     namePl: row.namePl,
     brand: row.brand,
@@ -80,34 +82,66 @@ async function recentFoods(userId: string): Promise<Food[]> {
   return rows.map((row) => toFood(row.food, row.lastGrams))
 }
 
-/**
- * Foods matching what was typed. A name matches when it contains every word, or when it is
- * alike enough: Polish words change their endings ("pierś", "piersi"), and people misspell.
- * Foods the person logged before, their own products and foods with a Polish name come first.
- */
-export async function searchFoods(userId: string, query: string): Promise<Food[]> {
-  // The wildcards of LIKE are taken out: a search for "100%" is a search for "100".
-  const typed = query.trim().toLowerCase().replace(/[%_\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
-  if (typed.length < 2) return recentFoods(userId)
+/** The foods of the app and of the person, with whatever they have eaten before; or the rest of what shops sell. */
+type Whose = 'ours' | 'shops'
 
+interface NamedFood {
+  food: Food
+  /** The higher, the likelier it is meant. */
+  rank: number
+}
+
+/**
+ * The foods whose names have every word and, where `loosely`, those alike enough: Polish words change their endings
+ * ("pierś", "piersi"), and people misspell. Those the person logged before, their own and those with a Polish name come first.
+ * Both ways the index on the names is used, or this would read each of tens of thousands.
+ */
+async function foodsNamed(tx: Tx, userId: string, typed: string, whose: Whose, loosely: boolean): Promise<NamedFood[]> {
   const needle = sql`f_unaccent(${typed})`
   const hasWord = (word: string) => sql`${foods.searchText} like '%' || f_unaccent(${word}) || '%'`
   const hasEveryWord = and(...typed.split(' ').slice(0, 6).map(hasWord))
-  const alike = sql<number>`word_similarity(${needle}, ${foods.searchText})`
-  const rank = sql`(case when ${hasEveryWord} then 1 else 0 end)
+  const rank = sql<number>`(case when ${hasEveryWord} then 1 else 0 end)
     + (case when ${foodUsage.foodId} is not null then 0.4 else 0 end)
     + (case when ${foods.userId} is not null then 0.3 else 0 end)
     + (case when ${foods.namePl} is not null then 0.2 else 0 end)
-    + ${alike}`
-
-  const rows = await db
-    .select({ food: foods, lastGrams: foodUsage.lastGrams })
+    + word_similarity(${needle}, ${foods.searchText})`.mapWith(Number)
+  const isOurs = or(ne(foods.source, SHOP_SOURCE), isNotNull(foodUsage.foodId))!
+  const rows = await tx
+    .select({ food: foods, lastGrams: foodUsage.lastGrams, rank })
     .from(foods)
     .leftJoin(foodUsage, usageOf(userId))
-    .where(and(visibleTo(userId), isNull(foods.deletedAt), or(hasEveryWord, sql`${alike} >= ${SIMILARITY}`)))
+    .where(and(visibleTo(userId), isNull(foods.deletedAt), whose === 'ours' ? isOurs : not(isOurs), loosely ? or(hasEveryWord, sql`${foods.searchText} %> ${needle}`) : hasEveryWord))
     .orderBy(desc(rank), asc(sql`length(${foods.searchText})`), asc(foods.id))
-    .limit(SEARCH_LIMIT)
-  return rows.map((row) => toFood(row.food, row.lastGrams))
+    .limit(whose === 'ours' ? SEARCH_LIMIT : 3 * MOST_OF_SHOPS)
+  return rows.map((row) => ({ food: toFood(row.food, row.lastGrams), rank: row.rank }))
+}
+
+/** What several chains sell under one name and brand is one line. */
+function withoutCopies(found: readonly NamedFood[]): NamedFood[] {
+  const seen = new Set<string>()
+  return found.filter(({ food: { name, brand } }) => {
+    const called = `${name}|${brand ?? ''}`.toLowerCase()
+    return !seen.has(called) && seen.add(called)
+  })
+}
+
+/**
+ * Foods matching what was typed. What only shops sell is looked through loosely only when nothing of it has the words.
+ * @param withShops whether that is wanted at all: the web app asks for the products of the shops themselves (products/service.ts).
+ */
+export async function searchFoods(userId: string, query: string, withShops = true): Promise<Food[]> {
+  // The wildcards of LIKE are taken out: a search for "100%" is a search for "100".
+  const typed = query.trim().toLowerCase().replace(/[%_\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+  if (typed.length < 2) return recentFoods(userId)
+  const found = await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('pg_trgm.word_similarity_threshold', ${String(SIMILARITY)}, true)`)
+    const ours = await foodsNamed(tx, userId, typed, 'ours', true)
+    if (!withShops) return ours
+    const named = await foodsNamed(tx, userId, typed, 'shops', false)
+    const theirs = named.length > 0 ? named : await foodsNamed(tx, userId, typed, 'shops', true)
+    return [...ours, ...withoutCopies(theirs).slice(0, MOST_OF_SHOPS)]
+  })
+  return found.sort((a, b) => b.rank - a.rank).slice(0, SEARCH_LIMIT).map(({ food }) => food)
 }
 
 async function visibleFood(tx: Tx, userId: string, id: string): Promise<FoodRow | undefined> {

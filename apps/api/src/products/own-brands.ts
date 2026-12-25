@@ -12,7 +12,7 @@
  * of a maker that Dino has, unless it is "Targ Rybny Lidla".
  */
 import { normaliseText } from '@baseline/shared'
-import type { ShopSite } from './file'
+import type { ShopSite } from './facts'
 
 /** As the chain writes them, for that is how they are shown. The longer name of a part of a brand stands on its own, as it does on the site. */
 const BRANDS: Record<ShopSite, readonly string[]> = {

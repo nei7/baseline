@@ -13,17 +13,23 @@
 import { small } from '../leaflets/picture'
 import { askForPicture, keepProductPicture } from '../nutrition/open-food-facts'
 import { pictureAddress, productOf, sameProducts } from '../nutrition/product-catalog'
-import type { ShopProduct } from './file'
+import type { ShopProduct } from './facts'
 
-async function addressOf({ name, brand, amount, unit, barcode }: ShopProduct): Promise<string | null> {
-  if (barcode !== null) {
-    const picture = productOf(barcode)?.[12]
-    const address = picture ? pictureAddress(barcode, picture, 400) : await askForPicture(barcode)
-    if (address) return address
-  }
+type Named = Pick<ShopProduct, 'name' | 'brand' | 'amount' | 'unit' | 'barcode'>
+
+function byBarcode({ barcode }: Named): string | null {
+  const picture = barcode === null ? null : productOf(barcode)?.[12]
+  return barcode !== null && picture ? pictureAddress(barcode, picture, 400) : null
+}
+function byName({ name, brand, amount, unit }: Named): string | null {
   const [same, ...others] = brand === null ? [] : sameProducts({ name, brand, amount, unit })
   return same?.[12] && others.length === 0 ? pictureAddress(same[0], same[12], 400) : null
 }
+
+/** The address of one as far as the copy of Open Food Facts here says, so that nobody is asked for it. */
+export const photoElsewhere = (product: Named): string | null => byBarcode(product) ?? byName(product)
+
+const addressOf = async (product: ShopProduct): Promise<string | null> => byBarcode(product) ?? (product.barcode === null ? null : await askForPicture(product.barcode)) ?? byName(product)
 
 /** The address, and the small WebP that is kept. null where there is none to be had. */
 export async function pictureElsewhere(product: ShopProduct): Promise<{ address: string, webp: Buffer } | null> {

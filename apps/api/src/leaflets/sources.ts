@@ -15,12 +15,10 @@
  * as well. What keeps programs out does decide. The pages of Dino carry a key its own site asks its
  * server with: it is not ours to use. What else the shops have is in products/sites.ts.
  */
-import { request } from 'node:https'
-import { Readable } from 'node:stream'
-import { gunzipSync } from 'node:zlib'
 import { type Aisle, type FoodCategory, type LeafletChain, type LocalDate, type OfferDraft, type OfferUnit, addDays, aisleOf, barcodeOf, isLocalDate, localDateAt } from '@baseline/shared'
+import { type Get, LARGEST_PICTURE, ask, asked, photographAt, typeOfPicture, unlessGone } from '../http/asking'
 import type { PageImage } from '../offers/leaflet'
-import { fitted, small } from './picture'
+import { fitted } from './picture'
 
 export interface Leaflet {
   /** The same for as long as the leaflet is the same. */
@@ -46,8 +44,6 @@ export interface SiteOffer {
   barcode: string | null
 }
 
-export type Get = (url: string) => Promise<string>
-
 interface Source {
   /** Its leaflets may have nothing left to read: the rest of them is among its offers. */
   readBySite?: true
@@ -61,96 +57,9 @@ interface Source {
 /** Whether an offer with this key, from the page at this address, was found before: the page need not be asked for again. */
 type IsKnown = (key: string, url: string) => boolean
 
-// ---- asking -----------------------------------------------------------------------------------
-
-interface Connection {
-  fetch: (url: string, init: { headers: Record<string, string>, signal: AbortSignal }) => Promise<Response>
-  /** Between two questions, so that a shop's server is not hurried. */
-  pauseMs: number
-}
-
-/** Like `fetch` without following redirects, for sites with longer headers than the 16 kB it puts up with: the policy of Lidl alone has 21. */
-const patient: Connection['fetch'] = (url, { headers, signal }) =>
-  new Promise((resolve, reject) => {
-    request(url, { headers, signal, maxHeaderSize: 65_536 }, (answer) => {
-      const { statusCode = 500, headers: { location } } = answer
-      const empty = statusCode === 204 || statusCode === 304
-      if (empty) answer.resume()
-      resolve(new Response(empty ? null : (Readable.toWeb(answer) as ReadableStream<Uint8Array>), { status: statusCode, headers: location ? { location } : {} }))
-    })
-      .on('error', reject)
-      .end()
-  })
-const real: Connection = { fetch: patient, pauseMs: 1000 }
-let connection = real
-
-/** Tests answer in place of the shops. */
-export function replaceLeafletSites(stand: Connection | null): void {
-  connection = stand ?? real
-}
-
-/** What the shops, the makers of food and Lisek are told of who asks. The name of this app is nobody else's business. */
-const WHO_ASKS = 'grocery-list/1.0'
-
-const PATIENCE_MS = 20_000
-const MOST_REDIRECTS = 3
-const LARGEST_PAGE = 8_000_000
-/** Unpacked. */
-const LARGEST_MAP = 32_000_000
-/** Made lighter before it goes to the model, when it has to be. */
-const LARGEST_PICTURE = 16_000_000
-
-export class Refused extends Error {
-  constructor(host: string, readonly status: number) {
-    super(`${host} answered ${status}`)
-  }
-}
-
-/** A page that is not there any more is an empty one. */
-export function unlessGone(error: unknown): string {
-  if (error instanceof Refused && (error.status === 404 || error.status === 410)) return ''
-  throw error
-}
-
-async function ask(address: string, hosts: string[], largest: number, pace = 1): Promise<Buffer> {
-  let url = new URL(address)
-  for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects++) {
-    if (url.protocol !== 'https:' || !hosts.includes(url.hostname)) throw new Error(`${url.hostname} is not a host of this chain`)
-    if (connection.pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, connection.pauseMs * pace))
-    const response = await connection.fetch(url.href, { headers: { 'User-Agent': WHO_ASKS }, signal: AbortSignal.timeout(PATIENCE_MS) })
-    const next = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
-    if (next) {
-      await response.body?.cancel()
-      url = new URL(next, url)
-      // Some pages of Dino send to http:// for a slash at the end, and that sends back: it is asked under https:// at once.
-      if (url.protocol === 'http:') url.protocol = 'https:'
-      continue
-    }
-    if (!response.ok || !response.body) {
-      await response.body?.cancel()
-      throw new Refused(url.hostname, response.status)
-    }
-    const parts: Uint8Array[] = []
-    let size = 0
-    for await (const part of response.body) {
-      size += part.length
-      if (size > largest) throw new Error(`${url.hostname} sent more than ${largest} bytes`)
-      parts.push(part)
-    }
-    return Buffer.concat(parts)
-  }
-  throw new Error(`${url.hostname} redirects too many times`)
-}
-
-function typeOf(picture: Buffer): PageImage['type'] | null {
-  if (picture[0] === 0xff && picture[1] === 0xd8) return 'image/jpeg'
-  if (picture.toString('latin1', 1, 4) === 'PNG') return 'image/png'
-  return picture.toString('latin1', 0, 4) === 'RIFF' && picture.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null
-}
-
 async function pictureAt(chain: LeafletChain, url: string): Promise<Required<Pick<PageImage, 'type'>> & { picture: Buffer }> {
-  const picture = await ask(url, SOURCES[chain].hosts, LARGEST_PICTURE)
-  const type = typeOf(picture)
+  const picture = await ask(url, { hosts: SOURCES[chain].hosts, largest: LARGEST_PICTURE })
+  const type = typeOfPicture(picture)
   if (!type) throw new Error(`a page of ${chain} is not a picture`)
   return { picture, type }
 }
@@ -160,11 +69,7 @@ export async function fetchPage(chain: LeafletChain, url: string): Promise<Requi
   return fitted(picture, type)
 }
 
-/** The photograph of one product, as the small WebP that is kept. null when it is not there, or is no photograph: that is an answer as well, and says nothing of the next one. */
-export async function fetchPhoto(chain: LeafletChain, url: string): Promise<Buffer | null> {
-  const picture = await ask(url, SOURCES[chain].hosts, LARGEST_PICTURE).catch((error: unknown) => Buffer.from(unlessGone(error)))
-  return typeOf(picture) === null ? null : small(picture)
-}
+export const fetchPhoto = (chain: LeafletChain, url: string): Promise<Buffer | null> => photographAt(url, SOURCES[chain].hosts)
 
 // ---- reading what they answer -----------------------------------------------------------------
 
@@ -815,17 +720,6 @@ export async function leafletsOf(chain: LeafletChain, today: LocalDate): Promise
   if (all.length === 0 && !readBySite) throw new Error(`no leaflets found at ${chain}`)
   const day = (date: LocalDate | null) => (isLocalDate(date) ? date : null)
   return all.map((leaflet) => ({ ...leaflet, title: leaflet.title.slice(0, 120), validFrom: day(leaflet.validFrom), validTo: day(leaflet.validTo) })).filter((leaflet) => !NOT_GROCERIES.test(leaflet.title) && isCurrent(leaflet, today))
-}
-
-/**
- * Pages of these hosts as text, one after another.
- * @param pace how many times longer than usual to wait before each, where a site asks for that.
- */
-export const asked = (hosts: string[], pace?: number): Get => async (url) => {
-  const answer = await ask(url, hosts, LARGEST_PAGE, pace)
-  // The maps of a site come packed, as files.
-  const packedFile = answer[0] === 0x1f && answer[1] === 0x8b
-  return (packedFile ? gunzipSync(answer, { maxOutputLength: LARGEST_MAP }) : answer).toString('utf8')
 }
 
 /** A page of a chain as text, asked for as everything here is: slowly, and only of its own hosts. */

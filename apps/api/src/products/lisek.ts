@@ -4,7 +4,7 @@
  * its maker say nothing of: 48 of 200 were known to it on 2026-12-22, 37 of them with a list. Its shelves are not
  * looked through. Its robots.txt lets programs read these pages.
  */
-import { asked, unlessGone } from '../leaflets/sources'
+import { asked, unlessGone } from '../http/asking'
 import type { MakerFacts } from './maker-pages'
 import { carriedIn, readMakerPage } from './maker-pages'
 

@@ -1,7 +1,4 @@
 /** The vitamins and minerals in a product and in a dish, worked out from what they are made of (src/nutrition/inside.ts). */
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { KEYS_INSIDE, type Macros, type NutrientsInside, type ReferenceKey, newId, referenceFor } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -12,11 +9,11 @@ import { type DishIngredient, partOf } from '../src/nutrition/dish-parts'
 import { USUAL_KCAL, addedIn, heldByKnown, heldIn, heldInCatalogue, heldInDish, toldTo } from '../src/nutrition/inside'
 import { type ProductFile, type ProductRow, replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { shopFoodId } from '../src/nutrition/shop-foods'
-import { keyOf, useShopProductsIn, writeShopProducts } from '../src/products/file'
-import { knownOf } from '../src/products/known'
+import { keyOf } from '../src/products/facts'
+import { workedOut } from '../src/products/known'
 import { as, createPerson, validProfile } from './helpers'
 import { PRODUCTS } from './setup/products'
-import { shopProduct } from './setup/shop-products'
+import { emptyShelf, putShelf, shopProduct } from './setup/shop-products'
 
 type FoodRow = typeof foods.$inferSelect
 
@@ -36,17 +33,13 @@ const MUESLI_UNLISTED = shopProduct({ id: '31000002', name: 'Musli chrupkie', ca
 const COFFEE = shopProduct({ id: '31000003', name: 'Kawa mielona', category: 'beverages', aisle: 'drinks', amount: 250, unit: 'g' })
 const SHELF = [PASTA, MUESLI_UNLISTED, COFFEE]
 
-let folder: string
-beforeAll(() => {
-  folder = mkdtempSync(join(tmpdir(), 'inside-'))
-  useShopProductsIn(folder)
+beforeAll(async () => {
   replaceProductCatalog(COPY)
-  writeShopProducts({ asOf: '2026-12-23', busyUntil: null, products: SHELF })
+  await putShelf(SHELF)
 })
-afterAll(() => {
-  useShopProductsIn(null)
+afterAll(async () => {
   replaceProductCatalog(null)
-  rmSync(folder, { recursive: true, force: true })
+  await emptyShelf()
 })
 
 const wanted = { brand: null, ingredients: null, per100: null, category: null, estimated: false }
@@ -137,7 +130,7 @@ describe('a product', () => {
   })
 
   it('without a list is told by those like it, and only what they agree on', () => {
-    const known = knownOf(keyOf(MUESLI_UNLISTED), MUESLI_UNLISTED)
+    const known = workedOut(MUESLI_UNLISTED)
     expect(known.ingredients).toBeNull()
     const like = heldByKnown(MUESLI_UNLISTED, known)!
     expect(like).toMatchObject({ from: 'alike', added: [], leftOut: [] })

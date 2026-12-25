@@ -8,7 +8,7 @@ import { startCoding } from './coding/sync'
 import { endpoints } from './endpoints'
 import { countDaysBeforeCounts } from './habits/backfill'
 import { startLeaflets } from './leaflets/service'
-import { startShopProducts } from './products/refresh'
+import { startShopProducts } from './products/weekly'
 import { startReminders } from './reminders/service'
 
 if (config.authSecret === '') {

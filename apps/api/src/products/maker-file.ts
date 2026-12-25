@@ -1,13 +1,13 @@
 /**
  * What the makers say of their products, and what Lisek and Open Food Facts said of single barcodes, in the
- * data folder of this server: maker-products.json, made by maker-refresh.ts and kept like the
- * products of the shops (file.ts). It is not in the repository either. Without it the app works as
- * before, and nobody is asked. Pages with nothing on them are in it too, so that they are not asked
- * for again every week.
+ * data folder of this server (folder.ts): maker-products.json, made by maker-refresh.ts. It is not in the
+ * repository. Without it the app works as before, and nobody is asked. Pages with nothing on them are in it
+ * too, so that they are not asked for again every week.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import type { LocalDate } from '@baseline/shared'
-import { type ShopValues, inDataFolder, writeWhole } from './file'
+import type { ShopValues } from './facts'
+import { inDataFolder, writeWhole } from './folder'
 import type { MakerFacts } from './maker-pages'
 
 export interface MakerPage {
@@ -47,9 +47,12 @@ let loaded: { at: string, file: MakerProductFile } | null = null
 
 export const haveMakerProducts = (): boolean => existsSync(path())
 
+/** Another one when the file has changed, and the same after a restart. */
+export const makersStamp = (): string => (haveMakerProducts() ? `${path()} ${statSync(path()).mtimeMs}` : path())
+
 /** What is in the file now; nothing without a file. It is the same object until the file changes. */
 export function makerProducts(): MakerProductFile {
-  const at = haveMakerProducts() ? `${path()} ${statSync(path()).mtimeMs}` : path()
+  const at = makersStamp()
   if (loaded?.at !== at) loaded = { at, file: at === path() ? EMPTY : (JSON.parse(readFileSync(path(), 'utf8')) as MakerProductFile) }
   return loaded.file
 }
