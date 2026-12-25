@@ -79,7 +79,7 @@ describe('a tile of a shop', () => {
 
   it('says that its price is for a kilogram elsewhere than in its name', () => {
     const weighed = (name: string, byWeight = true) => facts(tile('1', name, { byWeight }))?.name
-    expect(['Jabłka (kg)', 'SZYNKA WIEP.KG. ', 'Kiełbasa lisiecka kg Dobre Pole', 'Ser 1,5 kg', 'Raki 21 szt./kg'].map((name) => weighed(name))).toEqual(['Jabłka', 'Szynka wiep.', 'Kiełbasa lisiecka Dobre Pole', 'Ser 1,5 kg', 'Raki 21 szt./kg'])
+    expect(['Jabłka (kg)', 'SZYNKA WIEP.KG. ', 'Kiełbasa lisiecka kg Dobre Pole', 'Ser 1,5 kg', 'Raki 21 szt./kg', 'Krówka mleczna, luz', 'Mango suszone kg luz Nux'].map((name) => weighed(name))).toEqual(['Jabłka', 'Szynka wiep.', 'Kiełbasa lisiecka Dobre Pole', 'Ser 1,5 kg', 'Raki 21 szt./kg', 'Krówka mleczna', 'Mango suszone Nux'])
     expect(weighed('Ser na kg', false)).toBe('Ser na kg')
   })
 

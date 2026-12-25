@@ -249,8 +249,8 @@ function isSizeOfAll({ name, amount, unit, loose, category }: Pick<ProductFacts,
   return (each <= DEAREST || DEARER_THAN_THAT.test(name)) && (each >= CHEAPEST || MAY_BE_CHEAPER.has(category))
 }
 
-/** "Jabłka (kg)", "KIEŁBASA LISIECKA KG WOLAREK": what the price is for, and no part of the name. */
-const FOR_A_KILOGRAM = /[\s(]*(?<![\d\p{L}/]|\d )kg(?!\p{L})[).\s]*/giu
+/** "Jabłka (kg)", "KIEŁBASA LISIECKA KG WOLAREK", "Krówka mleczna, luz": what the price is for, and no part of the name. */
+const FOR_A_KILOGRAM = /[\s(,]*(?<![\d\p{L}/]|\d )(?:kg|luz(?:em)?)(?!\p{L})[).\s]*/giu
 
 /** What a product is called, and how much of it there is. */
 export function calledIn(tile: Pick<Tile, 'name' | 'brand' | 'size' | 'byWeight'>): Pick<ProductFacts, 'name' | 'brand' | 'amount' | 'unit' | 'loose'> {
