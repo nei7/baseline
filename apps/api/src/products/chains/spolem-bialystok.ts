@@ -1,7 +1,7 @@
 /**
  * Społem in Białystok (esklep.spolembialystok.pl), a shop made with PrestaShop. On 25 December 2026 its 76 shelves of food had 361
  * pages of 16 things, the one number it gives. A wide shelf has most of what stands on those below it once more, but not all, and
- * a few things of its own, so all of them are read. Names are in capitals, and say how much the price is for: "(KG)", "(100g)".
+ * a few things of its own, so all of them are read. Names are in capitals, and say what is weighed.
  * The barcode is on the lists, and in the description on the page of a product what is in it.
  */
 import { barcodeOf } from '@baseline/shared'
@@ -48,8 +48,10 @@ function shelvesOf(html: string): Shelf[] {
 
 // ---- what stands on them ------------------------------------------------------------------------
 
-/** What is weighed, with how much of it the price is for. */
-const WEIGHED = /\s*\((kg|100 ?g)\)/i
+/** What is weighed. The price is that of 100 g, also where the name says "(KG)": apples for 0.36 zł, and a smoked eel for 12. */
+const WEIGHED = /\s*\((?:kg|100 ?g)\)/i
+/** "CHLEB Z ŻURAWINĄ LUZ", "TORT ŚMIETANOWY (NA WAGĘ)": how much of it the price is for stands nowhere. */
+const OF_ANY_WEIGHT = /(?<!\p{L})(?:luz|na wagę)(?!\p{L})/iu
 /** How many come in a box: "JOGURT SKYR JAGODA 150G/12 PIĄTNICA" */
 const IN_A_BOX = /(?<=[\p{L}%.]) ?\/ ?\d{1,3}(?=\s|$)/gu
 
@@ -65,10 +67,10 @@ function tileOf(html: string, path: string[]): Tile | null {
   if (!id || !url || !title) return null
   const name = textOf(title)
   if (isNoFood(name)) return null
-  const weighed = WEIGHED.exec(name)?.[1]
+  const isWeighed = WEIGHED.test(name)
   const [always, now] = [/<span class="regular-price"/, /<span class="price"/].map((mark) => {
     const price = groszeIn(pieceOf(html, mark, '</span>'))
-    return price && weighed?.startsWith('100') ? price * 10 : price
+    return !isWeighed && OF_ANY_WEIGHT.test(name) ? null : price && isWeighed ? price * 10 : price
   })
   return {
     id: `bialystok-${id}`,
@@ -78,7 +80,7 @@ function tileOf(html: string, path: string[]): Tile | null {
     photo: /data-full-size-image-url\s*=\s*"([^"]+)"/.exec(html)?.[1] ?? null,
     path,
     size: sizeIn(name),
-    byWeight: weighed !== undefined,
+    byWeight: isWeighed,
     priceGr: now ?? null,
     ...(always && { regularPriceGr: always }),
     // What the shop weighs or makes itself has a short number of its own there.

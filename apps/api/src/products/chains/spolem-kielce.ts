@@ -36,7 +36,7 @@ const vagueness = (shelf: string): number => 1 + VAGUE.findIndex((words) => word
 // ---- what stands on them ------------------------------------------------------------------------
 
 /** "Filet z kurczaka kg", "Szynka z beczki kg JBB Bałdyga" */
-const FOR_A_KILOGRAM = /(?<!\d)\s+kg\.?(?=\s|$)/iu
+const FOR_A_KILOGRAM = /(?<!\d)\skg\.?(?=\s|$)/i
 
 /** The classes of a tile name all its shelves. */
 function tileOf(html: string, names: ReadonlyMap<string, string>): Tile | null {
@@ -54,7 +54,7 @@ function tileOf(html: string, names: ReadonlyMap<string, string>): Tile | null {
   const photos = [...(/srcset="([^"]*)"/.exec(html)?.[1] ?? '').matchAll(/(\S+) (\d+)w/g)].toSorted((a, b) => Number(b[2]) - Number(a[2]))
   return {
     id: `kielce-${id}`,
-    name: name.replace(FOR_A_KILOGRAM, ''),
+    name,
     url,
     photo: photos[0]?.[1] ?? /<img\s[^>]*src="([^"]+)"/.exec(html)?.[1] ?? null,
     path: shelves.toSorted((a, b) => vagueness(a) - vagueness(b)).slice(0, 1),

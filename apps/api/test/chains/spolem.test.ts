@@ -53,6 +53,12 @@ const inTown = async (town: string, sites: object): Promise<Tile[]> => (await li
 // ---- the lists ----------------------------------------------------------------------------------
 
 describe('the lists of Społem', () => {
+  it('has no sign of its own in front of vegetables in Warsaw', async () => {
+    const [address, page] = Object.entries(warsaw)[0]!
+    const tiles = await inTown('Warszawa, Hale Banacha', { [address]: page.replace('Masło ekstra 200 g', 'w BURAKI KG. ').replace('SZT', 'KG') })
+    expect(factsOf(tiles[0])).toMatchObject({ name: 'Buraki', loose: true })
+  })
+
   it('come from three towns, each with numbers of its own', async () => {
     const { tiles } = await listed()
     expect(tiles).toEqual([
@@ -96,7 +102,8 @@ describe('Kielce', () => {
         kielceThing(3, 'Ser żółty 1 kg', { price: '<bdi>39,27<span>zł</span></bdi>', each: '39,27 zł / kg' })
       ])
     })
-    expect(tiles.map(({ name, byWeight }) => [name, byWeight])).toEqual([['Twaróg wiejski Dobre Pole', true], ['Ser żółty', true], ['Ser żółty 1 kg', false]])
+    expect(tiles.map(({ name, byWeight }) => [name, byWeight])).toEqual([['Twaróg wiejski kg Dobre Pole', true], ['Ser żółty', true], ['Ser żółty 1 kg', false]])
+    expect(factsOf(tiles[0])).toMatchObject({ name: 'Twaróg wiejski Dobre Pole', amount: 1000, unit: 'g', priceGr: 3927 })
   })
 
   it('has the price without the offer, and says what is for small children', async () => {
@@ -120,16 +127,19 @@ describe('Białystok', () => {
     expect(tiles.filter(({ shop }) => shop === 'Białystok').map(({ id, path }) => [id, path])).toEqual([['bialystok-1', ['Nabiał', 'Masło']], ['bialystok-2', ['Nabiał', 'Masło']], ['bialystok-3', ['Nabiał']]])
   })
 
-  it('says how much the price of a weighed thing is for', async () => {
-    const [ham, neck] = await inTown('Białystok', {
+  it('has the price of 100 g of what it weighs, whatever the name says', async () => {
+    const [ham, neck, cake] = await inTown('Białystok', {
       [`${BIALYSTOK}/3-maslo`]: bialystokList([
-        bialystokThing(1, 'SZYNKA WIEJSKA (KG)', { code: '1234', price: '<span class="regular-price">49,90 zł</span><span class="price">39,90 zł</span>' }),
-        bialystokThing(2, 'KARKÓWKA (100g) 230', { code: '230', price: '<span class="price">2,49 zł</span>' })
+        bialystokThing(1, 'SZYNKA WIEJSKA (KG)', { code: '1234', price: '<span class="regular-price">4,99 zł</span><span class="price">3,99 zł</span>' }),
+        bialystokThing(2, 'KARKÓWKA (100g) 230', { code: '230', price: '<span class="price">2,49 zł</span>' }),
+        bialystokThing(3, 'TORT ŚMIETANOWY (NA WAGĘ)', { code: '231', price: '<span class="price">10,00 zł</span>' })
       ])
     })
     expect(ham).toMatchObject({ name: 'SZYNKA WIEJSKA', byWeight: true, priceGr: 3990, regularPriceGr: 4990, barcode: null })
     expect(neck).toMatchObject({ name: 'KARKÓWKA 230', byWeight: true, priceGr: 2490 })
     expect(factsOf(neck)).toMatchObject({ amount: 1000, unit: 'g', loose: true, priceGr: 2490 })
+    // Of a cake nobody says that.
+    expect(cake).toMatchObject({ byWeight: false, priceGr: null })
   })
 
   it('takes a brand only where the name has it too', async () => {

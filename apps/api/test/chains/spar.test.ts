@@ -81,10 +81,15 @@ describe('the list of SPAR', () => {
     expect(factsOf(tiles[0])).toMatchObject({ priceGr: 799 })
   })
 
-  it('has the price of a kilogram of what is weighed, and no brand where there is a country in its place', async () => {
+  it('has the price of a kilogram of what is weighed', async () => {
     const [pear] = await listed(item(1, 'Gruszka konferencja', FRUIT, { unit: 'KG', brand: 'Polska', pack_count: '1,000', photos: [{ url: 'https://img.e-spar.pl/brak.png', width: 600 }] }))
-    expect(pear).toMatchObject({ byWeight: true, brand: null, photo: null })
+    expect(pear).toMatchObject({ byWeight: true, photo: null })
     expect(factsOf(pear)).toMatchObject({ amount: 1000, unit: 'g', loose: true })
+  })
+
+  it('has no brand where a country, a shelf or anybody at all stands in its place', async () => {
+    const tiles = await listed(...['Polska', 'HISZPANIA', 'Ow', 'Producent warzyw', '', 'Dobre Pole'].map((brand, at) => item(at + 1, 'Gruszka konferencja', FRUIT, { brand })))
+    expect(tiles.map(({ brand }) => brand)).toEqual([null, null, null, null, null, 'Dobre Pole'])
   })
 
   it.each([

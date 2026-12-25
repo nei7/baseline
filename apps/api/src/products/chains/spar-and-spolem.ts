@@ -63,8 +63,11 @@ const pathsOf = (shelves: readonly Shelf[], above: readonly string[] = []): [num
     return [[id, path], ...pathsOf(below ?? [], path)]
   })
 
-/** What stands in place of a brand: a country, "producer of meat", "other producers". */
-const NO_BRAND = /^(?:|brak|pozostali producenci|producent \p{L}+|polska|mix brands|import)$/iu
+/** What stands in place of a brand: a shelf, "producer of meat", "other producers", or a country, as with most fruit. */
+const NO_BRAND = /^(?:|brak|ow|owoce|warzywa|pozostali producenci|producent \p{L}+|mix brands|import)$/iu
+const COUNTRY = /^(?:polska|hiszpania|włochy|grecja|holandia|niemcy|francja|turcja|maroko|egipt|izrael|rpa|chiny|indie|tajlandia|wietnam|brazylia|chile|peru|ekwador|kolumbia|kostaryka|meksyk|argentyna)$/i
+/** "w BURAKI KG.", "W KIWI SZT.": a sign for vegetables and fruit, which people do not need. */
+const SIGN = /^[wW] (?=\p{Lu}{2})/u
 
 /** One price is below the other when it is on offer. Of what the leaflet has at one price alone nobody says how long it costs that, or what it costs else. */
 function pricesOf({ current_price: now, old_price: always, flags }: Item): Pick<Tile, 'priceGr' | 'regularPriceGr'> {
@@ -77,8 +80,8 @@ function tileOf(item: Item, path: string[], { site, shop, mark = '' }: TownShop)
   const photos = (item.photos ?? []).filter(({ url }) => !/\/brak\w*\.\w+$/.test(url)).toSorted((a, b) => Number(b.width) - Number(a.width))
   return {
     id: `${mark}${item.product_id}`,
-    name: item.name,
-    brand: NO_BRAND.test(brand) ? null : brand,
+    name: item.name.replace(SIGN, ''),
+    brand: NO_BRAND.test(brand) || COUNTRY.test(brand) ? null : brand,
     url: `${site}${item.url}`,
     photo: photos[0]?.url ?? null,
     path,
