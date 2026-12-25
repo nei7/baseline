@@ -17,11 +17,11 @@ const width = (sets: number) => `${Math.max(2, Math.round((sets / most.value) * 
 </script>
 
 <template>
-  <ul class="grid gap-2">
+  <ul class="grid gap-3">
     <li
       v-for="row in muscles"
       :key="row.muscle"
-      class="grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-3 text-sm"
+      class="grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-x-3 gap-y-0.5 text-sm"
     >
       <span class="truncate text-default">{{ t(`muscles.${row.muscle}`) }}</span>
       <span
@@ -32,7 +32,7 @@ const width = (sets: number) => `${Math.max(2, Math.round((sets / most.value) * 
       <span class="text-right text-muted tabular-nums">{{ formatDecimal(row.sets, 1) }}</span>
       <span
         v-if="row.parts?.length"
-        class="col-span-full -mt-1 text-muted"
+        class="col-span-full text-muted"
       >{{ row.parts.map(({ part, sets }) => t('training.week.setsOf', { n: formatDecimal(sets, 1), muscle: t(`muscleParts.${part}`) })).join(' · ') }}</span>
     </li>
   </ul>
