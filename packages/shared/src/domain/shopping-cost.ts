@@ -126,10 +126,10 @@ function shareApart(wanted: readonly number[], name: string): number {
 
 /**
  * Of the prices of things a name may mean, the one that counts comes first: one under just this name, its own or
- * the plain one, before those of things like it, then the newest; on the same day one the person paid, then the
- * site of the chain, then whoever delivers, then the price before an offer, then Open Prices, of the person's own shop first.
- * A site has the prices of a hundred kinds of butter on one day: of these the one with as much fat counts, where the name
- * says how much, then the plainest name, and then the cheapest.
+ * the plain one, before those of things like it; where the name says how much fat, one with as much; then the newest; on
+ * the same day one the person paid, then the site of the chain, then whoever delivers, then the price before an offer, then
+ * Open Prices, of the person's own shop first. A site has the prices of a hundred kinds of butter on one day: of these the
+ * one with the plainest name counts, and then the cheapest.
  */
 export function byStanding(name: string, myShops: ReadonlySet<string> = new Set()): (a: NamedPrice, b: NamedPrice) => number {
   const plain = normaliseText(name)
@@ -138,7 +138,7 @@ export function byStanding(name: string, myShops: ReadonlySet<string> = new Set(
   const mine = ({ shopId }: NamedPrice) => (shopId !== null && myShops.has(shopId) ? 0 : 1)
   const share = (price: NamedPrice) => Math.min(...namesOf(price).map((its) => shareApart(shares, its)))
   const apart = (price: NamedPrice) => Math.min(...namesOf(price).map((its) => wordsApart(wanted, nameStems(its))))
-  return (a, b) => other(a) - other(b) || b.seenOn.localeCompare(a.seenOn) || rankOf(a.source) - rankOf(b.source) || mine(a) - mine(b) || share(a) - share(b) || apart(a) - apart(b) || byPrice(a, b)
+  return (a, b) => other(a) - other(b) || share(a) - share(b) || b.seenOn.localeCompare(a.seenOn) || rankOf(a.source) - rankOf(b.source) || mine(a) - mine(b) || apart(a) - apart(b) || byPrice(a, b)
 }
 
 /** Looks up the price of a thing in a chain. An offer that holds on the day comes first, the cheapest of them, and otherwise the first of the prices known in the chain (byStanding). */

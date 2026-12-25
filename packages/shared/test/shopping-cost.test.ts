@@ -88,6 +88,10 @@ describe('byStanding', () => {
     expect(first('Śmietana 18%', ...cream('Śmietana 12 % 200 g', 'Śmietana kremowa gęsta 18,0 % 400 g', 'Śmietana 200 g'))).toBe('Śmietana kremowa gęsta 18,0 % 400 g')
     expect(first('Śmietana 18%', ...cream('Śmietana 12 % 200 g', 'Śmietana ukraińska 200 g'))).toBe('Śmietana ukraińska 200 g')
     expect(first('Śmietana', ...cream('Śmietana 12 % 200 g', 'Śmietana 18 % 200 g'))).toBe('Śmietana 12 % 200 g')
+    // Also before a newer price, or one from the site of the chain, of another one.
+    const milk = [price({ chain: 'Kaufland', name: 'Mleko pełne 4% 1 l', priceGr: 619, seenOn: '2026-12-24', source: 'site' }), price({ chain: 'Kaufland', name: 'Mleko UHT 2% 1 l', priceGr: 429, seenOn: '2026-12-23', source: 'glovo' })]
+    expect(first('Mleko 2%', ...milk)).toBe('Mleko UHT 2% 1 l')
+    expect(first('Mleko', ...milk)).toBe('Mleko pełne 4% 1 l')
   })
 })
 
