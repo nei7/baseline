@@ -252,7 +252,7 @@ export function calledIn(tile: Pick<Tile, 'name' | 'brand' | 'size' | 'byWeight'
 
 /** null for what is no food, and for what has no number or no name. */
 export function takenFrom(tile: Tile, today: LocalDate): Taken | null {
-  if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(tile.name)) return null
+  if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(withoutDeposit(tile.name))) return null
   const place = placeOn(tile.path, tile.name)
   if (place === null) return null
   const { offerGr, ...price } = pricesOf(tile, today)

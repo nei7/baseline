@@ -1,6 +1,6 @@
 /**
- * Kaufland. What its shops sell all the year is on no page of its: the site shows what is on offer in a week, all of it on
- * one page, which carries it as JSON for its own scripts. On 25 December 2026 these were 491 things, 220 of them food, of the
+ * Kaufland. What its shops sell all the year is on no page of its, so that is read at Glovo, which delivers from them (glovo.ts). Its own
+ * site shows what is on offer in a week, with the days, all of it on one page, which carries it as JSON for its own scripts. On 25 December 2026 these were 491 things, 220 of them food, of the
  * shop in Wrocław that whoever has chosen none is shown. In twelve other shops the same food was on offer for the same prices.
  *
  * What is in a thing the site does not say, and one photograph in fifteen is called by its barcode.
@@ -10,6 +10,8 @@ import { jsonAt } from '../../leaflets/sources'
 import { ITS_USE, sized, withKind } from '../kinds'
 import { isOfSeveral } from '../maker-match'
 import type { Ask, ListedShop, Tile } from '../tiles'
+import { kauflandAtGlovo as delivered } from './glovo'
+import { together } from './together'
 
 const OFFERS = 'https://sklep.kaufland.pl/oferta/przeglad.html'
 
@@ -120,7 +122,7 @@ function tileOf(offer: Offer, { offerCategoryId, displayName }: Category): Tile 
   }
 }
 
-/** What its own site has. Whoever delivers from its shops lists far more, and says less of it. */
+/** What its own site has. */
 export async function kauflandOwn(ask: Ask, tell: (text: string) => void): Promise<Tile[]> {
   const food = categoriesOn(await ask(OFFERS)).filter(({ main, displayName }) => main && !NO_FOOD_THERE.test(displayName))
   const tiles = food.flatMap((category) => category.offers.flatMap((offer) => tileOf(offer, category) ?? []))
@@ -129,11 +131,14 @@ export async function kauflandOwn(ask: Ask, tell: (text: string) => void): Promi
   return tiles
 }
 
+/** Both have the numbers that the chain gives its things. What is only on offer this week is sold all the same next week, so it stays for a while (keptDays). */
 export const kaufland: ListedShop = {
-  chain: 'Kaufland',
-  hosts: ['sklep.kaufland.pl'],
-  photos: ['kaufland.media.schwarz', 'media.kaufland.com'],
-  list: kauflandOwn,
-  // Next week other things are on offer, and these are sold all the same.
-  keptDays: 90
+  ...delivered,
+  hosts: ['sklep.kaufland.pl', ...delivered.hosts],
+  photos: ['kaufland.media.schwarz', 'media.kaufland.com', ...delivered.photos],
+  async list(ask, tell) {
+    // One question before a thousand others.
+    const own = await kauflandOwn(ask, tell)
+    return together([...(await delivered.list(ask, tell))], own, true)
+  }
 }

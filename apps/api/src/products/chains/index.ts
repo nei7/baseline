@@ -8,11 +8,19 @@
  */
 import type { ListedShop } from '../tiles'
 import { aldi } from './aldi'
+import { auchan } from './auchan'
 import { bee } from './bee'
+import { boltMarket } from './bolt'
 import { delio } from './delio'
 import { frisco } from './frisco'
+import { circleK } from './glovo'
+import { kaufland } from './kaufland'
 import { leclerc } from './leclerc'
 import { lisek } from './lisek'
 import { netto } from './netto'
+import { carrefour, zabka } from './pyszne'
+import { spar } from './spar'
+import { stokrotka } from './stokrotka'
+import { chataPolska, groszek, lewiatan } from './wolt'
 
-export const LISTED_SHOPS: readonly ListedShop[] = [aldi, bee, delio, frisco, leclerc, lisek, netto]
+export const LISTED_SHOPS: readonly ListedShop[] = [aldi, auchan, bee, boltMarket, carrefour, chataPolska, circleK, delio, frisco, groszek, kaufland, leclerc, lewiatan, lisek, netto, spar, stokrotka, zabka]

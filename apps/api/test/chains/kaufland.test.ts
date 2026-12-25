@@ -1,8 +1,11 @@
-/** The page with the offers of Kaufland, in the shape it had on 2026-12-25. What it says is made up. */
+/** The page with the offers of Kaufland, and its shops at Glovo, in the shape they had on 2026-12-25. What they say is made up. */
 import { describe, expect, it } from 'vitest'
-import { kaufland } from '../../src/products/chains/kaufland'
+import { kaufland as both, kauflandOwn } from '../../src/products/chains/kaufland'
 import { factsOf, readFrom, refusal } from '../setup/discount-shops'
+import { carriedPage } from '../setup/online-shops'
 
+/** Its own site alone. */
+const kaufland = { ...both, list: kauflandOwn }
 const OFFERS = 'https://sklep.kaufland.pl/oferta/przeglad.html'
 const CHEESE = 'Nabiał'
 
@@ -135,5 +138,31 @@ describe('the offers of Kaufland', () => {
     await expect(readFrom(kaufland, { [OFFERS]: whole.slice(0, whole.indexOf('Serowar')) })).rejects.toThrow('cut off')
     await expect(readFrom(kaufland, { [OFFERS]: '<html><body>Zapraszamy</body></html>' })).rejects.toThrow('no offers')
     await expect(read(category('Kosmetyki, Chemia', [offer('6', 'Reks', 'Karma dla psów', 'Reks')]))).rejects.toThrow('no food')
+  })
+})
+
+describe('Kaufland', () => {
+  it('is read at Glovo, and its own site adds the offers of the week', async () => {
+    const shown = (part: string | null, ...groups: unknown[]) => carriedPage(JSON.stringify({ store: { id: 1 }, initialStoreContent: { data: { ...(part && { activeElementSlug: part }), body: groups.map((data) => ({ type: 'GRID', data })) } } }))
+    const thing = (externalId: string, name: string, price: number) => ({ type: 'PRODUCT_TILE', data: { externalId, name, price, promotions: [] } })
+    const front = shown(null, { title: CHEESE, elements: [{ type: 'COLLECTION_TILE', data: { title: 'Sery', slug: 'sery-c.11' }, actions: [{ data: { path: '/v4/stores/1/content/main?nodeType=DEEP_LINK&link=nabial-sc.10/sery-c.11' } }] }] })
+    const shelf = shown('sery-c.11', { title: 'Sery żółte', elements: [thing('00065316', 'Serowar Ser testowy w plastrach 200 g', 7.49), thing('00065317', 'Serowar Ser gouda 200 g', 6.49)] })
+    const own = page(category(CHEESE, [
+      offer('00065316', 'Serowar', 'Ser testowy', 'Serowar\nw plastrach'),
+      offer('00065318', 'Serowar', 'Ser dojrzewający', 'Serowar', { formattedOldPrice: '9,99', perishability: 'B' })
+    ]))
+    const { tiles, asked } = await readFrom(both, new Proxy({}, {
+      get: (_, url) => {
+        if (url === OFFERS) return own
+        const { searchParams } = new URL(String(url))
+        return searchParams.has('content') ? shelf : searchParams.has('search') ? shown(null) : front
+      }
+    }))
+    expect(asked[0]).toBe(OFFERS)
+    expect(tiles.map((tile) => [tile.id, tile.listedBy, tile.priceGr, tile.regularPriceGr, tile.offerTo])).toEqual([
+      ['00065316', 'glovo', 499, 749, '2026-12-31'],
+      ['00065317', 'glovo', 649, undefined, undefined],
+      ['00065318', undefined, 499, 999, '2026-12-31']
+    ])
   })
 })
