@@ -11,11 +11,12 @@ import {
   type NutritionTargetsInput,
   addDays,
   newId,
-  normaliseText,
   portionOf,
-  sumMacros
+  sumMacros,
+  typedWords
 } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
+import { isCalled } from '~/utils/foods'
 
 const RECENT_KEY = 'nutrition:recent'
 const dayKey = (date: LocalDate) => `nutrition:day:${date}`
@@ -94,8 +95,8 @@ export const useNutritionStore = defineStore('nutrition', () => {
     try {
       return { items: (await unwrap(api.GET('/api/v1/foods', { params: { query: { q: query.slice(0, 80), shops: withShops ? 'true' : 'false' } }, signal }))).items, offline: false }
     } catch {
-      const words = normaliseText(query).split(/\s+/).filter(Boolean)
-      return { items: recent.value.filter(food => words.every(word => normaliseText(`${food.namePl ?? ''} ${food.name} ${food.brand ?? ''}`).includes(word))), offline: true }
+      const words = typedWords(query)
+      return { items: recent.value.filter(food => isCalled(food, words)), offline: true }
     }
   }
 

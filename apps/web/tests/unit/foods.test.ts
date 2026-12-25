@@ -122,23 +122,13 @@ describe('asking for food', () => {
     expect(asked).toEqual(['foods Mleko', 'shops Mleko'])
   })
 
-  it('asks the shops again for the roots of the words when none has them, unless the person has a card with them', async () => {
-    const { ask, asked } = server({ foods: { mlekami: [food('Milk')] }, products: { mlekam: [milk] } })
-    expect(await findFood('mlekami', ask, [])).toMatchObject({ words: 'mlekam', foods: [{ name: 'Milk' }], products: [milk] })
-    expect(asked).toEqual(['foods mlekami', 'shops mlekami', 'shops mlekam'])
+  it('forgives mistakes only where nothing is called so: no thing of a shop, no card of the person and no food', async () => {
     const own = server({})
-    expect(await findFood('jogurty', own.ask, cards([], [offer('Jogurty owocowe')]))).toMatchObject({ words: 'jogurty', products: [] })
-    expect(own.asked).toHaveLength(2)
-    // A short word has no other root.
-    const short = server({ foods: { ser: [food('Ser gouda')] } })
-    await findFood('ser', short.ask, [])
-    expect(short.asked).toEqual(['foods ser', 'shops ser'])
-  })
-
-  it('forgives mistakes at last, when no food is called so either', async () => {
+    expect(await findFood('jogurty', own.ask, cards([], [offer('Jogurt owocowy')]))).toMatchObject({ words: 'jogurty', products: [] })
+    expect(own.asked).toEqual(['foods jogurty', 'shops jogurty'])
     const wrong = server({ foods: { 'skyrr malinwy': [food('Maliny')] }, loose: { 'skyrr malinwy': [food('Skyr malinowy'), food('Maliny')] } })
     expect((await findFood('skyrr malinwy', wrong.ask, [])).foods.map(({ name }) => name)).toEqual(['Skyr malinowy', 'Maliny'])
-    expect(wrong.asked).toEqual(['foods skyrr malinwy', 'shops skyrr malinwy', 'shops skyr malinw', 'loose skyrr malinwy'])
+    expect(wrong.asked).toEqual(['foods skyrr malinwy', 'shops skyrr malinwy', 'loose skyrr malinwy'])
     // Nobody sells a boiled egg, and here it is.
     const right = server({ foods: { 'jajka gotowane': [food('Egg', { namePl: 'Jajko gotowane' })] } })
     expect((await findFood('jajka gotowane', right.ask, [])).foods).toHaveLength(1)

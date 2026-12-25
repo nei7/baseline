@@ -1,4 +1,4 @@
-import { type Aisle, BAND_FROM, type Claim, DELIVERERS, type Deliverer, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, PRICED_AS_ON_THE_SHELF, type PastPrice, type Price, type PriceMeasure, type ProductFacts, type ShopProduct, type ShopProductsLike, type SourcePage, type Twin, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, LISTED_BY, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, DELIVERERS, type Deliverer, type EarlierOffers, type Findable, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, PRICED_AS_ON_THE_SHELF, type PastPrice, type Price, type PriceMeasure, type ProductFacts, type ShopProduct, type ShopProductsLike, type SourcePage, type Twin, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, findable, fitOf, inCommon, isAnswer, kindIn, LISTED_BY, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -62,8 +62,8 @@ export interface ShelfCard {
   listed: string
   /** Its name in the price book, in full: "Masło" on the list is any butter, and a price is of this one. */
   priced: string
-  /** What it can be found by. */
-  text: string
+  /** What it is looked for by. */
+  looked: Findable
 }
 
 /** Asked about every card, while there are only so many shops. */
@@ -135,6 +135,12 @@ const inFront = (today: LocalDate) => (a: Offer, b: Offer): number =>
   || Number(a.leafletUrl !== null) - Number(b.leafletUrl !== null)
   || ((a.priceGr ?? Infinity) - (b.priceGr ?? Infinity) || 0)
 
+/** How much there is of it, as its shop says, or else its leaflet. */
+function sizeOn({ product, offer }: Pick<ShelfCard, 'product' | 'offer'>) {
+  const { amount, unit } = product ?? offer!
+  return { amount, unit, loose: product?.loose ?? false }
+}
+
 /** Every offer and every product of the shops as a card. A product on offer is there once, with its offers. */
 export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer[], prices: readonly Price[], today: LocalDate): ShelfCard[] {
   const paid = lastPaid(prices)
@@ -201,7 +207,12 @@ export function cardsOf(products: readonly ShopProduct[], offers: readonly Offer
       ...list,
       score: matched?.score ?? product?.score ?? known?.score ?? null,
       claims: facts && factsFrom !== 'alike' ? claimsOf(facts.per100, facts.liquid) : [],
-      text: normaliseText([named.name, offer?.product, ...on.more.map(({ name }) => name), product?.name, product?.brand, named.chain].filter(Boolean).join(' '))
+      looked: findable({
+        names: [...new Set([named.name, offer?.product, ...on.more.map(({ name }) => name), product?.name].filter(name => name !== undefined))],
+        brand: product?.brand ?? null,
+        chain: named.chain,
+        ...sizeOn(on)
+      })
     }
   })
 }
@@ -291,9 +302,9 @@ function perPack(card: ShelfCard): PerMeasure | null {
 }
 
 /** How much of it is in a pack; null where nobody says. */
-function packOf({ product, offer }: ShelfCard): string | null {
-  const { amount, unit } = product ?? offer!
-  return product?.loose ? 'loose' : amount === null ? null : `${amount} ${unit}`
+function packOf(card: ShelfCard): string | null {
+  const { amount, unit, loose } = sizeOn(card)
+  return loose ? 'loose' : amount === null ? null : `${amount} ${unit}`
 }
 
 /** The name rules pass over it, but it costs more for a reason. */
@@ -557,7 +568,7 @@ export const chainsOf = ({ product }: Pick<ShelfCard, 'product'>): number => pro
 function fitsIn({ query, chains, onOffer, priced, confirmed, rated, withList, aisle, claims }: ShelfFilters): (card: ShelfCard) => boolean {
   const words = typedWords(query)
   return card =>
-    words.every(word => card.text.includes(word))
+    isAnswer(card.looked, words)
     && (chains.length === 0 || chains.includes(chainOf(card.chain)))
     && (!onOffer || isOnOffer(card))
     && (!priced || card.price !== null)
@@ -583,8 +594,8 @@ function queuedBy({ order, query }: ShelfFilters): (card: ShelfCard) => Queued {
     // Offers that hold, those that begin soon, then the rest: a thing whose offer is over is a product. In each what is called as was typed is in front.
     // Then products with a price, those without, and those the shops may not have any more. What many chains have is what people buy.
     offers: card => isOnOffer(card)
-      ? [Number(card.later), fitOf(card.text, words)]
-      : [2, fitOf(card.text, words), card.price ? 0 : isUnconfirmed(card) ? 2 : 1, -chainsOf(card)],
+      ? [Number(card.later), fitOf(card.looked, words)]
+      : [2, fitOf(card.looked, words), card.price ? 0 : isUnconfirmed(card) ? 2 : 1, -chainsOf(card)],
     score: card => [-(card.score?.value ?? -Infinity)],
     price: card => [card.price?.priceGr ?? Infinity],
     name: () => [],

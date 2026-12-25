@@ -1,4 +1,4 @@
-import { BAND_FROM, type FoodScore, type Offer, type Price, type ShopProduct, claimsOf, fitOf, normaliseText, proteinPerZloty, sortNameOf, typedWords } from '@baseline/shared'
+import { BAND_FROM, type FoodScore, type Offer, type Price, type ShopProduct, claimsOf, findable, fitOf, isAnswer, proteinPerZloty, sortNameOf, typedWords } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
 import { SHELF_ORDERS, type Served, type ShelfCard, type ShelfFilters, cardsOf, chosenCards, isOwn, noFilters, putAmong, questionOf } from '../../app/utils/products'
 
@@ -35,19 +35,19 @@ const compare = (a: Key, b: Key): number => {
 function server(products: readonly ShopProduct[], filters: ShelfFilters): ShopProduct[] {
   const { q, chains, aisle, claims, priced, confirmed, rated, withList, order } = questionOf(filters, TODAY)
   const words = typedWords(q ?? '')
-  const textOf = ({ name, brand, chain }: ShopProduct) => normaliseText([name, brand, chain].filter(Boolean).join(' '))
+  const lookedOf = (product: ShopProduct) => findable({ ...product, names: [product.name] })
   const holds = ({ priceGr, priceFrom, priceTo }: ShopProduct) => priceGr !== null && (priceFrom === null || priceFrom <= TODAY) && (priceTo === null || priceTo >= TODAY)
   const claimed = ({ per100, per100From, liquid }: ShopProduct) => (per100 && per100From !== 'alike' ? claimsOf(per100, liquid) : [])
   const last = Infinity
   const first: Record<typeof order, (product: ShopProduct) => Key> = {
-    shelf: its => [fitOf(textOf(its), words), holds(its) ? 0 : its.listedBy === 'brand' ? 2 : 1, -its.chains],
+    shelf: its => [fitOf(lookedOf(its), words), holds(its) ? 0 : its.listedBy === 'brand' ? 2 : 1, -its.chains],
     score: its => [its.score ? -its.score.value : last],
     price: its => [holds(its) ? its.priceGr! : last],
     name: () => [],
     protein: its => [holds(its) && its.per100 ? -(proteinPerZloty(its, its.per100.proteinG) ?? -last) : last]
   }
   return products
-    .filter(its => words.every(word => textOf(its).includes(word))
+    .filter(its => isAnswer(lookedOf(its), words)
       && (!chains || chains.split(',').includes(its.chain))
       && (!aisle || its.aisle === aisle)
       && (!claims || claims.split(',').every(claim => (claimed(its) as string[]).includes(claim)))
