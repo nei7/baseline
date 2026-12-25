@@ -187,7 +187,7 @@ async function readPages({ chain, page }: ListedShop, ask: Get, today: LocalDate
       if (read >= most) break
       const address = waiting.has(product.id) ? page.of(product) : null
       if (address === null) continue
-      const html = await attempt(address, () => ask(address).catch(unlessGone))
+      const html = await attempt(address, () => ask(address, page.headers && { headers: page.headers(product) }).catch(unlessGone))
       if (html === undefined) continue
       read++
       put(product.id, html === '' ? null : page.read(html, product))

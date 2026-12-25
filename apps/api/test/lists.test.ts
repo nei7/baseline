@@ -216,6 +216,14 @@ describe('looking at a listed shop', () => {
     expect((await productsOf(['Testowy'])).map(({ pageReadOn }) => pageReadOn)).toEqual([addDays(TODAY, 90), TODAY])
   })
 
+  it('says more than the address where a page needs it', async () => {
+    const site = leafletSites({ [LIST]: list, [page('1')]: 'mleko, sól', [page('2')]: 'mleko' })
+    const said: [string, string | undefined][] = []
+    replaceSites({ pauseMs: 0, fetch: (url, init) => (said.push([url, init.headers.Cookie]), site.fetch(url)) })
+    await refreshList({ ...shop, page: { ...shop.page!, headers: ({ id }) => ({ Cookie: `punkt=${id}` }) } }, TODAY)
+    expect(said).toEqual([[LIST, undefined], [page('1'), 'punkt=1'], [page('2'), 'punkt=2']])
+  })
+
   it('takes the photograph the page has before that of Open Food Facts', async () => {
     replaceProductCatalog(PRODUCTS)
     try {

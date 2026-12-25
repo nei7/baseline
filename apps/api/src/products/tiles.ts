@@ -78,6 +78,8 @@ export interface ListedShop {
   page?: {
     /** The address to ask for, on one of the hosts; null for one whose page would say nothing more. */
     of(product: ProductFacts): string | null
+    /** What to say besides the address: which of its shops is meant, or that the answer may come packed. */
+    headers?(product: ProductFacts): Record<string, string>
     /** null where it is the page of no product any more. */
     read(html: string, product: ProductFacts): PageSays | null
     /** Where the page says as much of others too, that by their numbers: theirs are not asked for then. */
