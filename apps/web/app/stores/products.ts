@@ -57,6 +57,8 @@ export const useProductsStore = defineStore('products', () => {
   function remember(products: readonly ShopProduct[]) {
     for (const product of products) for (const { id } of [product, ...twinsOf(product)]) got.set(id, product)
   }
+  /** Also what was only found on the way to something else: to look through while the server does not answer. */
+  const everything = (): ShopProduct[] => [...new Set(got.values())]
 
   const keepSeen = useDebounceFn(async () => {
     const local = db()
@@ -228,5 +230,5 @@ export const useProductsStore = defineStore('products', () => {
     isWanted = false
   }
 
-  return { mine, chains, loaded, problem, cards, own, soldAs, load, look, remember, open, likeOf, askFoods, reset }
+  return { mine, chains, loaded, problem, cards, own, soldAs, load, look, remember, everything, open, likeOf, askFoods, reset }
 })

@@ -21,7 +21,7 @@ export function useFoodSearch({ withRecent }: { withRecent: boolean }) {
   const found = computed(() => {
     const { foods, products: theirs } = answer.value
     const sold = foods.flatMap(({ id }) => products.soldAs.get(id)?.product ?? [])
-    return foundBy(answer.value, theirs ? withOwn(products.own, [...theirs, ...sold], offers.day) : products.cards)
+    return foundBy(answer.value, withOwn(products.own, theirs ? [...theirs, ...sold] : products.everything(), offers.day))
   })
   /** What is there is for no words: nothing was typed, or the answer to it has not come yet. */
   const isForNothing = computed(() => answer.value.words === '')
