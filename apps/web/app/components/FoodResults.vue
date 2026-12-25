@@ -45,10 +45,71 @@ function cardText(card: ShelfCard): string {
   const price = offer && !ended ? [priceText(offer) ?? offer.condition, datesText(offer)].filter(Boolean).join(', ') : null
   return [others > 0 ? t('nutrition.add.chains', { chain, n: others }, others) : chain, brand, price].filter(Boolean).join(' · ')
 }
+
+/** Whichever of the two answers better comes first, also for whoever goes through them with a keyboard. */
+const [DefineShops, Shops] = createReusableTemplate()
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
+    <DefineShops>
+      <section
+        v-if="found.shops.length > 0"
+        :aria-label="t('nutrition.add.shops')"
+      >
+        <h3 class="text-sm font-medium text-highlighted">
+          {{ t('nutrition.add.shops') }}
+        </h3>
+        <ul class="divide-y divide-default">
+          <li
+            v-for="card in found.shops.slice(0, most.shops)"
+            :key="card.id"
+            class="flex items-center gap-1"
+          >
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
+              :class="{ 'opacity-60': opening === card.id }"
+              :disabled="!!opening"
+              @click="emit('open', card)"
+            >
+              <ProductPicture
+                :sources="picturesOf(card)"
+                class="size-12"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block font-medium text-highlighted">{{ card.name }}</span>
+                <span class="block text-sm text-default tabular-nums">{{ cardText(card) }}</span>
+                <span class="block text-sm text-muted tabular-nums">{{ card.facts ? shortText(card.facts, card.factsFrom) : t('nutrition.add.noValues') }}</span>
+              </span>
+            </button>
+            <UButton
+              :to="productPath(card)"
+              icon="i-lucide-info"
+              color="neutral"
+              variant="ghost"
+              :aria-label="t('nutrition.add.page', { name: card.name })"
+            />
+          </li>
+        </ul>
+        <UButton
+          v-if="found.shops.length > most.shops"
+          :label="t('nutrition.add.moreShops')"
+          color="neutral"
+          variant="link"
+          size="sm"
+          class="px-0"
+          @click="most.shops += 2 * STEP"
+        />
+        <p
+          v-else-if="answer.isMore"
+          class="py-2.5 text-sm text-muted"
+        >
+          {{ t('nutrition.add.narrow') }}
+        </p>
+      </section>
+    </DefineShops>
+    <Shops v-if="found.shopsFirst" />
     <div v-if="found.foods.length > 0">
       <ul class="divide-y divide-default">
         <li
@@ -112,61 +173,6 @@ function cardText(card: ShelfCard): string {
       />
     </div>
 
-    <section
-      v-if="found.shops.length > 0"
-      :aria-label="t('nutrition.add.shops')"
-      :class="{ 'order-first': found.shopsFirst }"
-    >
-      <h3 class="text-sm font-medium text-highlighted">
-        {{ t('nutrition.add.shops') }}
-      </h3>
-      <ul class="divide-y divide-default">
-        <li
-          v-for="card in found.shops.slice(0, most.shops)"
-          :key="card.id"
-          class="flex items-center gap-1"
-        >
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
-            :class="{ 'opacity-60': opening === card.id }"
-            :disabled="!!opening"
-            @click="emit('open', card)"
-          >
-            <ProductPicture
-              :sources="picturesOf(card)"
-              class="size-12"
-            />
-            <span class="min-w-0 flex-1">
-              <span class="block font-medium text-highlighted">{{ card.name }}</span>
-              <span class="block text-sm text-default tabular-nums">{{ cardText(card) }}</span>
-              <span class="block text-sm text-muted tabular-nums">{{ card.facts ? shortText(card.facts, card.factsFrom) : t('nutrition.add.noValues') }}</span>
-            </span>
-          </button>
-          <UButton
-            :to="productPath(card)"
-            icon="i-lucide-info"
-            color="neutral"
-            variant="ghost"
-            :aria-label="t('nutrition.add.page', { name: card.name })"
-          />
-        </li>
-      </ul>
-      <UButton
-        v-if="found.shops.length > most.shops"
-        :label="t('nutrition.add.moreShops')"
-        color="neutral"
-        variant="link"
-        size="sm"
-        class="px-0"
-        @click="most.shops += 2 * STEP"
-      />
-      <p
-        v-else-if="answer.isMore"
-        class="py-2.5 text-sm text-muted"
-      >
-        {{ t('nutrition.add.narrow') }}
-      </p>
-    </section>
+    <Shops v-if="!found.shopsFirst" />
   </div>
 </template>

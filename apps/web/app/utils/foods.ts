@@ -1,4 +1,4 @@
-import { type Food, type FoodInput, type ShopProduct, normaliseText, typedWords } from '@baseline/shared'
+import { type Food, type FoodInput, type ShopProduct, fitOf, normaliseText, typedWords } from '@baseline/shared'
 import type { Page } from './parts'
 import { type ShelfCard, byFood, chainsOf } from './products'
 
@@ -48,7 +48,6 @@ export const LEAST_TYPED = 2
 /** Polish words change their endings: "jogurty" finds a yoghurt. */
 const rootsOf = (words: readonly string[]) => words.map(word => (word.length > 4 ? word.slice(0, -1) : word))
 const saysAll = (text: string, words: readonly string[]) => words.every(word => text.includes(word))
-const startsAWord = (name: string, word: string) => name.startsWith(word) || name.includes(` ${word}`)
 
 /** Those with all the words. What is not food, as far as its shop or its leaflet says, cannot be eaten. */
 const cardsWith = (words: readonly string[], cards: readonly ShelfCard[]) => cards.filter(card => card.category !== null && saysAll(card.text, words))
@@ -86,10 +85,7 @@ export function cardsFor(query: string, cards: readonly ShelfCard[]): ShelfCard[
   if (query.trim().length < LEAST_TYPED || words.length === 0) return []
   const roots = rootsOf(words)
   const found = cardsWith(words, cards)
-  const rank = (card: ShelfCard) => {
-    const name = normaliseText(card.name)
-    return (roots.every(word => startsAWord(name, word)) ? 0 : 4) + (name.startsWith(roots[0]!) ? 0 : 2) + (card.facts ? 0 : 1)
-  }
+  const rank = (card: ShelfCard) => 2 * fitOf(normaliseText(card.name), roots) + (card.facts ? 0 : 1)
   return (found.length > 0 ? found : cardsWith(roots, cards))
     .map(card => ({ card, rank: rank(card), offered: card.offer !== null && !card.ended }))
     .sort((a, b) => a.rank - b.rank || Number(b.offered) - Number(a.offered) || chainsOf(b.card) - chainsOf(a.card) || a.card.name.length - b.card.name.length || a.card.name.localeCompare(b.card.name, 'pl'))
