@@ -28,8 +28,8 @@ describe('things from the shops in the search for food', () => {
     expect(names(cardsFor('JOGURT nat', all))).toEqual(['Jogurt naturalny'])
     expect(names(cardsFor('dino jogurt', all))).toEqual(['Jogurt grecki'])
     // What many chains have is what people mostly mean, however long its name is.
-    const milks = cards([product('Mleko 2%'), product('Mleko łaciate 3,2%', { chains: 12 }), product('Kakao i mleko', { chains: 20 })])
-    expect(names(cardsFor('mleko', milks))).toEqual(['Mleko łaciate 3,2%', 'Mleko 2%', 'Kakao i mleko'])
+    const milks = cards([product('Mleko kozie'), product('Mleko łaciate 3,2%', { chains: 12 }), product('Kakao i mleko', { chains: 20 })])
+    expect(names(cardsFor('mleko', milks))).toEqual(['Mleko łaciate 3,2%', 'Mleko kozie', 'Kakao i mleko'])
     // Another ending of the word.
     expect(names(cardsFor('jogurty', all))).toContain('Jogurt naturalny')
     for (const nothing of ['', ' ', 'j', 'kawa']) expect(cardsFor(nothing, all)).toEqual([])
@@ -40,7 +40,7 @@ describe('things from the shops in the search for food', () => {
     const answer = [food('Yogurt', { namePl: 'Skyr' }), food('Skyr z Dino', { id: 'mine', custom: true, source: 'custom' }), food('Skyr naturalny', { id: 'skyr' })]
     const found = foundBy('skyr', answer, all)
     // The offer the person has chosen their own product for is that product.
-    expect(found.foods.map(({ food: { id }, card }) => [id, card?.name])).toEqual([['food-Yogurt', undefined], ['mine', 'Skyr pitny']])
+    expect(found.foods.map(({ food: { id }, card }) => [id, card?.name])).toEqual([['mine', 'Skyr pitny'], ['food-Yogurt', undefined]])
     expect([names(found.shops), found.shopsFirst]).toEqual([['Skyr naturalny', 'Skyr waniliowy'], false])
 
     // Eaten before, it is one of the foods of the person, with the picture of the shop.
@@ -74,6 +74,19 @@ describe('foods and shops together', () => {
     // Another ending is the same word.
     expect(foundBy('skyry', [food('Yogurt', { namePl: 'Skyr' })], all).shopsFirst).toBe(false)
     expect(foundBy('skyr', [food('Yogurt', { namePl: 'Skyr' })], []).shopsFirst).toBe(false)
+  })
+
+  it('have the foods with every word, those of the person first, then what is called just so', () => {
+    const called = (words: string, foods: Food[]) => foundBy(words, foods, []).foods.map(one => one.food.namePl)
+    const egg = (namePl: string, extra: Partial<Food> = {}) => food('Egg', { id: namePl, namePl, ...extra })
+    const eggs = [egg('Jajka w proszku'), egg('Białko jajka'), egg('Jajko kurze całe, surowe'), egg('Jajko na twardo', { lastGrams: 60 }), egg('Jajecznica', { custom: true }), egg('Jajko sadzone')]
+    expect(called('jajka', eggs)).toEqual(['Jajko na twardo', 'Jajko kurze całe, surowe', 'Jajka w proszku', 'Jajko sadzone', 'Białko jajka'])
+    // Cocoa has one word of the two.
+    const natural = [egg('Kakao naturalne, proszek'), egg('Jogurt naturalny 0%'), egg('Jogurt grecki naturalny')]
+    expect(called('jogurty naturalne', natural)).toEqual(['Jogurt naturalny 0%', 'Jogurt grecki naturalny'])
+    // Of two words that nothing has together, each says something.
+    expect(called('jogurty kakaowe', natural)).toHaveLength(3)
+    expect(called('', eggs)).toHaveLength(6)
   })
 
   it('leave out what is only written much alike when the shops know the word', () => {

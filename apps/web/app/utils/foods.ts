@@ -48,9 +48,21 @@ export const LEAST_TYPED = 2
 /** Those with all the words. What is not food, as far as its shop or its leaflet says, cannot be eaten. */
 const cardsWith = (words: readonly TypedWord[], cards: readonly ShelfCard[]) => cards.filter(card => card.category !== null && isAnswer(card.looked, words))
 
+const lookedOf = (names: readonly string[], brand: string | null) => findable({ names, brand, chain: '', amount: null, unit: null, loose: false })
+
 /** Whether that is what a food is called. */
-export const isCalled = ({ name, namePl, brand }: Food, words: readonly TypedWord[]): boolean =>
-  isAnswer(findable({ names: namePl ? [namePl, name] : [name], brand, chain: '', amount: null, unit: null, loose: false }), words)
+export const isCalled = ({ name, namePl, brand }: Food, words: readonly TypedWord[]): boolean => isAnswer(lookedOf(namePl ? [namePl, name] : [name], brand), words)
+
+/**
+ * The foods that have every word: those of the person first, then what is called just so. The server forgives mistakes, so it sends
+ * what is only written much alike too, for "jogurty naturalne" cocoa, and ham in natural juice. That helps where nothing has the words.
+ */
+function likeliest(foods: readonly Food[], words: readonly TypedWord[]): readonly Food[] {
+  const called = words.length === 0 ? [] : foods.filter(food => isCalled(food, words))
+  if (called.length === 0) return foods
+  const rankOf = ({ name, namePl, brand, custom, lastGrams }: Food) => (custom || lastGrams !== null ? -1 : fitOf(lookedOf([namePl ?? name], brand), words))
+  return called.map(food => ({ food, rank: rankOf(food) })).sort((a, b) => a.rank - b.rank).map(({ food }) => food)
+}
 
 /**
  * Asks about the foods and the shops side by side, and where neither know the words, for whatever is written much alike:
@@ -93,7 +105,7 @@ export function foundBy({ words: typed, foods }: Pick<FoodAnswer, 'words' | 'foo
   const chosen = new Map(cards.flatMap(card => (card.matched?.by === 'person' && card.matched.foodId ? [[card.matched.foodId, card] as const] : [])))
   const isOfShop = (food: Food) => !food.custom && food.lastGrams === null && sold.has(food.id)
 
-  const kept = foods.filter(food => !isOfShop(food)).map(food => ({ food, card: sold.get(food.id) ?? (food.custom ? chosen.get(food.id) : undefined) ?? null }))
+  const kept = likeliest(foods.filter(food => !isOfShop(food)), words).map(food => ({ food, card: sold.get(food.id) ?? (food.custom ? chosen.get(food.id) : undefined) ?? null }))
   const shown = new Set(kept.map(({ card }) => card?.id))
   const eaten = new Set(kept.map(({ food }) => food.id))
   const own = new Set(kept.filter(({ food }) => food.custom).map(({ food }) => calledOf(food)))
@@ -105,7 +117,7 @@ export function foundBy({ words: typed, foods }: Pick<FoodAnswer, 'words' | 'foo
   // The likeliest food comes first. Where even that lacks a word, only the shops know what was meant.
   const isFoodMeant = kept.length > 0 && (isMisspelt ? !isOfShop(foods[0]!) : isCalled(kept[0]!.food, words))
   const shopsFirst = shops.length > 0 && !isFoodMeant
-  // What is only written much alike helps somebody who has misspelt, and nobody else: for "skyr" that is starch and apricots.
+  // Of what is only written much alike nothing is left when the shops know the words: for "skyr" that is starch and apricots.
   return { foods: shopsFirst && !isMisspelt ? kept.filter(({ food }) => words.some(word => isCalled(food, [word]))) : kept, shops, shopsFirst }
 }
 
