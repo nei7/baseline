@@ -24,6 +24,7 @@ import '../../widgets/overlays.dart';
 import '../nutrition/nutrients_inside.dart';
 import '../nutrition/nutrition_store.dart';
 import 'kitchen_text.dart';
+import 'shopping_lists.dart';
 import 'shopping_store.dart';
 
 String _amountOf(RecipeIngredient ingredient, double factor) {
@@ -287,16 +288,25 @@ class _BuyState extends ConsumerState<_Buy> {
           (foodId: ingredient.foodId, name: kitchenName(ingredient.name), category: ingredient.category, grams: amount.grams, measure: amount.measure),
   ];
   final Set<int> _atHome = {};
+  final _picker = GlobalKey<ListPickerState>();
   bool _saving = false;
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final safe = await ref.read(shoppingProvider).addFoods([
+    final store = ref.read(shoppingProvider);
+    final wanted = [
       for (final (index, row) in _rows.indexed)
         if (!_atHome.contains(index)) row,
-    ]);
+    ];
+    final to = await _picker.currentState!.settle();
+    if (to == null) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+    final safe = await store.addFoods(wanted, to);
     if (mounted) Navigator.pop(context);
-    if (safe) toast(t('recipes.buy.added'), icon: LucideIcons.check, actionLabel: t('recipes.buy.open'), onAction: () => openPath('/nutrition/shopping'));
+    if (!safe) return;
+    toast(t('recipes.buy.added'), icon: LucideIcons.check, actionLabel: t('recipes.buy.open'), onAction: () => openPath('/nutrition/shopping?list=$to'));
   }
 
   @override
@@ -310,6 +320,7 @@ class _BuyState extends ConsumerState<_Buy> {
           onChanged: (wanted) => setState(() => wanted ? _atHome.remove(index) : _atHome.add(index)),
         ),
     ], gap: 2),
+    ListPicker(key: _picker),
     Btn(t('recipes.buy.confirm'), icon: LucideIcons.shoppingBasket, block: true, loading: _saving, onPressed: _atHome.length == _rows.length ? null : _save),
   ]);
 }

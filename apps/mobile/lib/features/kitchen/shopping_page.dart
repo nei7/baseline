@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,11 +16,15 @@ import '../../widgets/inputs.dart';
 import '../../widgets/overlays.dart';
 import '../today/sync_notice.dart';
 import 'kitchen_text.dart';
+import 'shopping_lists.dart';
 import 'shopping_store.dart';
 
-/// The shopping list, in the order of a shop. What is in the basket moves to the end.
+/// The shopping lists, one at a time, in the order of a shop. What is in the basket moves to the end.
 class ShoppingPage extends ConsumerStatefulWidget {
-  const ShoppingPage({super.key});
+  const ShoppingPage({super.key, this.list});
+
+  /// The list the address names, such as from "Otwórz listę": an id or [mainList]. Without one it is the one that was open last.
+  final String? list;
 
   @override
   ConsumerState<ShoppingPage> createState() => _ShoppingPageState();
@@ -27,8 +33,35 @@ class ShoppingPage extends ConsumerStatefulWidget {
 class _ShoppingPageState extends ConsumerState<ShoppingPage> with Reloading {
   String _typed = '';
 
+  /// The list still to be opened because the address names it. Only once: coming back to the app must
+  /// not take the person away from the one they have chosen since.
+  late String? _asked = widget.list;
+
   @override
-  Future<void> load() => ref.read(shoppingProvider).load();
+  void didUpdateWidget(ShoppingPage old) {
+    super.didUpdateWidget(old);
+    if (old.list == widget.list) return;
+    _asked = widget.list;
+    // Not during the build: the screen watches what this changes.
+    scheduleMicrotask(() {
+      if (mounted) unawaited(load());
+    });
+  }
+
+  @override
+  Future<void> load() async {
+    final store = ref.read(shoppingProvider);
+    await store.restore();
+    // At once when the phone knows it; one begun elsewhere comes with the answer.
+    if (store.loaded && (_asked == mainList || store.has(_asked))) _open(_asked);
+    await store.load();
+    if (store.loaded && _asked != null) _open(_asked);
+  }
+
+  void _open(String? id) {
+    _asked = null;
+    if (mounted) unawaited(ref.read(shoppingProvider).open(id));
+  }
 
   void _add() {
     final name = _typed.trim();
@@ -60,6 +93,7 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> with Reloading {
       description: t('shopping.lead'),
       onRefresh: load,
       children: [
+        ShoppingLists(onOpen: _open),
         Row(
           spacing: 8,
           children: [

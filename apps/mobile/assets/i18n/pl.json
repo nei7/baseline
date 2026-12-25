@@ -1280,6 +1280,20 @@
     "take": "W koszyku: {name}",
     "putBack": "Jeszcze do kupienia: {name}",
     "remove": "Usuń z listy: {name}",
+    "lists": {
+      "main": "Główna lista",
+      "which": "Lista zakupów",
+      "new": "Nowa lista",
+      "newOne": "Nowa lista…",
+      "name": "Nazwa listy",
+      "nameLead": "Na przykład „Impreza” albo „Na weekend”.",
+      "nameRequired": "Podaj nazwę listy.",
+      "rename": "Zmień nazwę",
+      "remove": "Usuń listę",
+      "more": "Więcej: {name}",
+      "removeTitle": "Usunąć listę „{name}”?",
+      "removeLead": "Zniknie razem ze wszystkim, co na niej jest."
+    },
     "aisles": {
       "produce": "Warzywa i owoce",
       "bakery": "Pieczywo i wypieki",

@@ -112,7 +112,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: '/nutrition/targets', builder: (_, _) => const TargetsPage()),
           GoRoute(path: '/nutrition/nutrients', builder: (_, _) => const NutrientsPage()),
-          GoRoute(path: '/nutrition/shopping', builder: (_, _) => const ShoppingPage()),
+          GoRoute(
+            path: '/nutrition/shopping',
+            builder: (_, state) => ShoppingPage(list: state.uri.queryParameters['list']),
+          ),
           GoRoute(path: '/nutrition/recipes', builder: (_, _) => const RecipesPage()),
           GoRoute(
             path: '/nutrition/recipes/new',

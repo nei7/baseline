@@ -117,7 +117,7 @@ void main() {
     'GET /api/v1/foods': {
       'items': [_rice.toJson()],
     },
-    'GET /api/v1/shopping/items': {'items': <Object>[]},
+    'GET /api/v1/shopping': {'lists': <Object>[], 'items': <Object>[]},
     'GET /api/v1/recipes/dish': _dish.toJson(),
   };
 

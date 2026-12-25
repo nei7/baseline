@@ -86,8 +86,15 @@ ShoppingItemInput _add(ShoppingItemInput entry, WantedFood wanted) {
   );
 }
 
-ShoppingItemInput shoppingInput(ShoppingItem item) =>
-    ShoppingItemInput(name: item.name, foodId: item.foodId, category: item.category, grams: item.grams, measure: item.measure, done: item.done);
+ShoppingItemInput shoppingInput(ShoppingItem item) => ShoppingItemInput(
+  listId: item.listId,
+  name: item.name,
+  foodId: item.foodId,
+  category: item.category,
+  grams: item.grams,
+  measure: item.measure,
+  done: item.done,
+);
 
 /// What the list has to become to hold the wanted foods too, by the id of the row: only the rows
 /// that are new or that changed. A food that still waits to be bought gets more of it; one already
