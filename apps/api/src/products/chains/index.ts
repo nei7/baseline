@@ -22,7 +22,8 @@ import { netto } from './netto'
 import { polomarket } from './polomarket'
 import { carrefour, zabka } from './pyszne'
 import { spar } from './spar'
+import { spolem } from './spolem'
 import { stokrotka } from './stokrotka'
 import { chataPolska, groszek, lewiatan } from './wolt'
 
-export const LISTED_SHOPS: readonly ListedShop[] = [aldi, auchan, bee, boltMarket, carrefour, chataPolska, circleK, delio, frisco, groszek, intermarche, kaufland, leclerc, lewiatan, lisek, netto, polomarket, spar, stokrotka, zabka]
+export const LISTED_SHOPS: readonly ListedShop[] = [aldi, auchan, bee, boltMarket, carrefour, chataPolska, circleK, delio, frisco, groszek, intermarche, kaufland, leclerc, lewiatan, lisek, netto, polomarket, spar, spolem, stokrotka, zabka]
