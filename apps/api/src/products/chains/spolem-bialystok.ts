@@ -6,12 +6,12 @@
  */
 import { barcodeOf } from '@baseline/shared'
 import { plain } from '../../leaflets/sources'
-import { type Element, attributeOf, textIn, treeOf } from '../html'
+import { treeOf } from '../html'
 import { sizeIn } from '../kinds'
 import { textOf } from '../labels'
 import type { Ask, PageSays, Tile } from '../tiles'
 import { groszeIn, insideOf, isNoFood, pieceOf, typedIn } from './in-words'
-import { thingsOn } from './shelf-by-shelf'
+import { type Place, shelvesIn, thingsOn } from './shelf-by-shelf'
 
 const SITE = 'https://esklep.spolembialystok.pl'
 
@@ -22,24 +22,8 @@ const FOR_CHILDREN = /dla dzieci/i
 /** Most of what stands there stands on a shelf of its kind as well. */
 const HEALTHY = /^zdrowa/i
 
-interface Shelf {
-  address: string
-  path: string[]
-}
-
-/** From the menu, which every page has: lists one in another. The narrow shelves come before the wide ones. */
-function shelvesIn(menu: Element, above: readonly string[] = []): Shelf[] {
-  return menu.children.flatMap((item) => {
-    if (typeof item === 'string' || item.tag !== 'li') return []
-    const [link, below] = ['a', 'ul'].map((tag) => item.children.find((child): child is Element => typeof child !== 'string' && child.tag === tag))
-    if (!link) return []
-    const path = [...above, textIn(link)]
-    return [...(below ? shelvesIn(below, path) : []), { address: attributeOf(link, 'href')!, path }]
-  })
-}
-
-/** Where a thing stands on several, the first of them is its path: one of its kind before a healthy one, and a narrow one before a wide one. */
-function shelvesOf(html: string): Shelf[] {
+/** From the menu, which every page has. Where a thing stands on several, the first of them is its path: one of its kind before a healthy one, and a narrow one before a wide one. */
+function shelvesOf(html: string): Place[] {
   const menu = treeOf(pieceOf(html, /<ul class="tree dhtml">/, '</div>'))
   return shelvesIn(menu)
     .filter(({ path }) => !NO_FOOD.test(path[0]!))

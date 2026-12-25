@@ -7,7 +7,7 @@ import { isWholeList } from '../../nutrition/printed-list'
 import { linesOf, treeOf } from '../html'
 import { textOf } from '../labels'
 import { type Hint, readMakerPage } from '../maker-pages'
-import type { PageSays } from '../tiles'
+import type { PageSays, Tile } from '../tiles'
 
 /** A piece of a page from behind one mark up to another, or to its end. '' where the first is not there. */
 export function pieceOf(html: string, from: RegExp, upto: string): string {
@@ -24,6 +24,17 @@ export const tablesIn = (html: string): string => (html.match(/<table[\s\S]*?<\/
 export function groszeIn(text: string | null | undefined): number | null {
   const [, whole, parts] = /(\d[\d\s]*),(\d\d)(?!\d)/.exec(textOf(text ?? '')) ?? []
   return whole === undefined ? null : Number(whole.replace(/\s/g, '')) * 100 + Number(parts)
+}
+
+/** "12x Napój owsiany 1l" */
+const IN_A_BOX = /^(\d+) ?x (?=\p{Lu})/u
+/** What is in a box, and how much of it there is in all, as the price is that of the box. */
+export function boxOf(name: string, size: string | null): Pick<Tile, 'name' | 'size'> {
+  const [front, count] = IN_A_BOX.exec(name) ?? []
+  if (front === undefined || size === null) return { name, size }
+  // "12x Sok 12x250ml" says it twice. Of "8x Spody do pizzy 2 x 150g" nobody could tell.
+  const inAll = size.replace(/\s/g, '').startsWith(`${count}x`) ? size : size.includes('x') ? null : `${count} x ${size}`
+  return { name: name.slice(front.length).replace(size, ' ').replace(/\s+/g, ' ').trim(), size: inAll }
 }
 
 /** What goes with food and stands among it: what sushi is rolled and eaten with, filters, sets with a cup. */

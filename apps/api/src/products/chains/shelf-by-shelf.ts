@@ -1,7 +1,25 @@
 /** Shops whose shelves have to be read one after another, page by page, as a person would leaf through them. */
 import { unlessGone } from '../../http/asking'
+import { type Element, attributeOf, textIn } from '../html'
 import { again } from '../patience'
 import type { Ask } from '../tiles'
+
+/** A shelf in a menu: its address as it stands there, and its name behind those of the shelves it is on. */
+export interface Place {
+  address: string
+  path: string[]
+}
+
+/** From a menu of lists one in another. The narrow shelves come before the wide ones. */
+export function shelvesIn(menu: Element, above: readonly string[] = []): Place[] {
+  return menu.children.flatMap((item) => {
+    if (typeof item === 'string' || item.tag !== 'li') return []
+    const [link, below] = ['a', 'ul'].map((tag) => item.children.find((child): child is Element => typeof child !== 'string' && child.tag === tag))
+    if (!link) return []
+    const path = [...above, textIn(link)]
+    return [...(below ? shelvesIn(below, path) : []), { address: attributeOf(link, 'href')!, path }]
+  })
+}
 
 export interface Shelf<Thing> {
   /** Pages are counted from 1. */
