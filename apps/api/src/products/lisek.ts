@@ -1,8 +1,8 @@
 /**
  * Lisek, a shop whose page has the list from the label of what it sells. By the decision of the owner of this app
  * it is asked about single barcodes, at the address it has for them, and only those that the shop of a product and
- * its maker say nothing of: 48 of 200 were known to it on 2026-12-22, 37 of them with a list. Its shelves are not
- * looked through. Its robots.txt lets programs read these pages.
+ * its maker say nothing of: 48 of 200 were known to it on 2026-12-22, 37 of them with a list. What it sells itself is
+ * read from its shelves by chains/lisek.ts. Its robots.txt lets programs read these pages.
  */
 import { asked, unlessGone } from '../http/asking'
 import type { MakerFacts } from './maker-pages'
