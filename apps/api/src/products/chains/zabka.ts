@@ -1,6 +1,6 @@
 /**
- * Żabka shows on its own site only what is its own: its brands, the bread and the cakes it bakes, and its menu of hot food and
- * drinks. All else it sells is at Pyszne.pl (pyszne.ts), which has a part of this as well.
+ * Żabka. What its shops sell is read at Pyszne.pl (pyszne.ts), which delivers from them. Its own site shows only what is its own:
+ * its brands, the bread and the cakes it bakes, and its menu of hot food and drinks. Pyszne.pl has a part of this as well.
  *
  * On 25 December 2026 that was 262 things on 14 pages and in the 15 tabs of the menu. None has a page of its own, a number,
  * a barcode or a list of ingredients, and only what is on the menu has a price. Next to that often stands a lower one, for
@@ -10,8 +10,10 @@ import { normaliseText } from '@baseline/shared'
 import { unlessGone } from '../../http/asking'
 import { type Element, attributeOf, linesOf, textIn, treeOf, within } from '../html'
 import { withKind } from '../kinds'
-import { again } from '../patience'
-import type { Ask, Tile } from '../tiles'
+import { again, patience } from '../patience'
+import type { Ask, ListedShop, Tile } from '../tiles'
+import { zabka as delivered } from './pyszne'
+import { together } from './together'
 
 const SITE = 'https://www.zabka.pl'
 const MENU = `${SITE}/zabka-menu/`
@@ -144,7 +146,6 @@ function inItsCup(tile: Tile, _: number, all: readonly Tile[]): Tile {
   return hasTwoPrices ? { ...tile, size: sizeBy(SIZE_OF_FILE, photo) ?? size } : tile
 }
 
-/** What Żabka itself shows (www.zabka.pl, with photographs at cdn.zabka.pl and www.zabka.pl), to be put together with what Pyszne.pl has of it. */
 export async function zabkaOwn(ask: Ask, tell: (text: string) => void): Promise<Tile[]> {
   const map = await again(ask, `${SITE}/brand-sitemap.xml`)
   const brands = [...map.matchAll(/<loc>\s*(https:\/\/www\.zabka\.pl\/marki-wlasne\/[\w-]+\/)\s*<\/loc>/g)].map(([, url]) => url!)
@@ -157,4 +158,17 @@ export async function zabkaOwn(ask: Ask, tell: (text: string) => void): Promise<
   const all = tiles.map(inItsCup).map(numbered)
   // Now and then a page has the same thing twice.
   return all.filter(({ id }, at) => all.findIndex((other) => other.id === id) === at)
+}
+
+/** One thing at Pyszne.pl and here goes by the same words and the same size there: with one word more it is there twice. */
+export const zabka: ListedShop = {
+  ...delivered,
+  hosts: ['www.zabka.pl', ...delivered.hosts],
+  photos: ['cdn.zabka.pl', 'www.zabka.pl', ...delivered.photos],
+  async list(ask, tell) {
+    // That is one thing in twenty. When its pages have changed the others need not wait for somebody to look at them, and what it had stays for a while.
+    const own = await patience('Żabka')('its own site', () => zabkaOwn(ask, tell))
+    return together([...(await delivered.list(ask, tell))], own ?? [])
+  },
+  keptDays: 90
 }

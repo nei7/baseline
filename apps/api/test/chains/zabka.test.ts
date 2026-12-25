@@ -1,8 +1,8 @@
 /** What Żabka shows of its own, in the shape it had on 2026-12-25. What it says is made up. */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asked, askedInPieces, replaceSites } from '../../src/http/asking'
-import { zabkaOwn } from '../../src/products/chains/zabka'
-import type { Tile } from '../../src/products/tiles'
+import { zabka, zabkaOwn } from '../../src/products/chains/zabka'
+import type { ListedShop, Tile } from '../../src/products/tiles'
 import { factsOf } from '../setup/online-shops'
 
 const SITE = 'https://www.zabka.pl'
@@ -38,10 +38,18 @@ const button = (kind: string, title: string): string => `<button type="button" c
 const page = (title: string, ...parts: string[]): string => `<!DOCTYPE html><html lang="pl-PL"><head><title>${title}</title></head><body><button class="filter-slider__btn active">Wszystko</button>${parts.join('\n')}</body></html>`
 const menuPart = (heading: string, infobox: boolean, tabs: Record<string, string>): string => `<section class="cafe-products block_1" data-per-page=8> <h2 class="wp-block-heading">${heading}</h2> ${Object.entries(tabs).map(([kind, title]) => button(kind, title)).join('')} <div class="splide" data-taxonomy="cafe_category" data-enable-product-infobox="${infobox}"></div> </section>`
 
-interface Site { brands?: Record<string, string>, bread?: string, cakes?: string, menu?: string, tabs?: Record<string, string[]> }
+const DELIVERED = 'https://globalmenucdn.eu-central-1.production.jet-external.com/zabka-jush-ursus-warszawa-sosnkowskiego_pl'
+/** What Pyszne.pl has in two files, all of it for the same price. */
+const filesWith = (...names: string[]): Record<string, string> => ({
+  [`${DELIVERED}_manifest.json`]: JSON.stringify({ Menus: [{ Categories: [{ Id: '1', Name: 'DANIA GOTOWE', ItemIds: names }] }] }),
+  [`${DELIVERED}_items.json`]: JSON.stringify({ Items: names.map((Name) => ({ Id: Name, Name, Variations: [{ BasePrice: 12.49 }] })) })
+})
+
+interface Site { brands?: Record<string, string>, bread?: string, cakes?: string, menu?: string, tabs?: Record<string, string[]>, files?: Record<string, string> }
 let questions: string[] = []
-async function shown({ brands = { 'zielona-miska': page('Zielona Miska | Żabka', ofBrand('Sałatka z serem', '200 g')) }, bread = page('Pieczywo', ofBrand('Bułka z ziarnem', '80g')), cakes = page('Ciasta', cake('Sernik', '120g')), menu, tabs = { zapiekanki: [onMenu('Zapiekanka z serem', '11,50')] } }: Site = {}): Promise<Tile[]> {
+async function shown({ brands = { 'zielona-miska': page('Zielona Miska | Żabka', ofBrand('Sałatka z serem', '200 g')) }, bread = page('Pieczywo', ofBrand('Bułka z ziarnem', '80g')), cakes = page('Ciasta', cake('Sernik', '120g')), menu, tabs = { zapiekanki: [onMenu('Zapiekanka z serem', '11,50')] }, files }: Site = {}, { list, hosts }: Pick<ListedShop, 'list' | 'hosts'> = { list: zabkaOwn, hosts: ['www.zabka.pl'] }): Promise<Tile[]> {
   const pages: Record<string, string | undefined> = {
+    ...files,
     [`${SITE}/brand-sitemap.xml`]: `<urlset>${Object.keys(brands).map((slug) => `<url> <loc>${SITE}/marki-wlasne/${slug}/</loc> <image:image> <image:loc>${UPLOADS}/logo.png</image:loc> </image:image> </url>`).join('')}</urlset>`,
     ...Object.fromEntries(Object.entries(brands).map(([slug, html]) => [`${SITE}/marki-wlasne/${slug}/`, html || undefined])),
     [`${SITE}/wypiekane-pieczywo/`]: bread,
@@ -58,10 +66,12 @@ async function shown({ brands = { 'zielona-miska': page('Zielona Miska | Żabka'
       return new Response(answer, { status: answer === undefined ? 404 : 200 })
     }
   })
-  const hosts = ['www.zabka.pl']
-  return zabkaOwn(Object.assign(asked(hosts), { inPieces: askedInPieces(hosts) }), () => undefined)
+  return [...(await list(Object.assign(asked(hosts), { inPieces: askedInPieces(hosts) }), () => undefined))]
 }
-afterEach(() => replaceSites(null))
+afterEach(() => {
+  replaceSites(null)
+  vi.restoreAllMocks()
+})
 
 const underBrand = async (slug: string, title: string, ...cards: string[]): Promise<Tile[]> => (await shown({ brands: { [slug]: page(`${title} | Żabka`, button('salatki', 'Sałatki'), ...cards) } })).filter(({ url }) => url.includes(slug))
 const onTab = async (...cards: string[]): Promise<Tile[]> => (await shown({ tabs: { dania: cards } })).filter(({ url }) => url === MENU)
@@ -140,6 +150,16 @@ describe('what Żabka shows of its own', () => {
     expect(await underBrand('zielona-miska', 'Zielona Miska', salad, ofBrand('Sok z buraka', '250 ml'), salad, ofBrand('Sok z buraka', '250ml'))).toHaveLength(2)
     const cups = await onTab(onMenu('Kawa różana', '13,99', { beside: '200 ml', file: 'kawa-rozana-400ml-v1.jpg' }), onMenu('Kawa różana', '9,99', { beside: '200 ml', file: 'kawa-rozana-200ml-v2.jpg' }))
     expect(cups.map(({ id, size, priceGr }) => [id, size, priceGr])).toEqual([['own-menu-kawa-rozana-400-ml', '400 ml', 1399], ['own-menu-kawa-rozana-200-ml', '200 ml', 999]])
+  })
+
+  it('stands next to what Pyszne.pl has of the chain, and what both have is one thing', async () => {
+    const tiles = await shown({ files: filesWith('Baton testowy 40 g', 'Zielona Miska Sałatka z serem 200 g') }, zabka)
+    expect(tiles.map(({ name, listedBy }) => [name, listedBy])).toEqual([['Baton testowy 40 g', 'pyszne'], ['Zielona Miska Sałatka z serem 200 g', 'pyszne'], ['Bułka z ziarnem', undefined], ['Sernik', undefined], ['Zapiekanka z serem', undefined]])
+    expect(tiles[1]).toMatchObject({ brand: 'Zielona Miska', priceGr: 1249, photo: `${UPLOADS}/rzecz-540x540.png` })
+    // Its pages have changed.
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await shown({ files: filesWith('Baton testowy 40 g'), brands: {} }, zabka)).toHaveLength(1)
+    expect(warned).toHaveBeenCalledExactlyOnceWith('[products] Żabka: its own site is skipped: Żabka names no brands of its own')
   })
 
   it('does without a brand that is gone, but not without a page that has changed', async () => {
