@@ -1,6 +1,8 @@
 /** The pages of makers, in the shapes theirs had on 2026-12-22. What they say is made up. */
 import { describe, expect, it } from 'vitest'
+import { readLisekPage } from '../src/products/lisek'
 import { readMakerPage } from '../src/products/maker-pages'
+import { lisekPageWith } from './setup/makers'
 
 const page = (body: string, head = '') => `<!DOCTYPE html><html><head><title>Sklep | Mleczarnia</title>${head}</head><body><nav><a href="/">Produkty</a><a href="/przepisy">Przepisy</a></nav>${body}<footer>Skład redakcji: Anna i Jan</footer></body></html>`
 const linked = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`
@@ -97,5 +99,23 @@ describe('the page of a product of a maker', () => {
     // Nothing where the maker is known to give the values of something else: of the infusion on the pages of its teas, and only on those.
     const of = (shelf: string) => readMakerPage(page(`<div class="${shelf}"><h1>Malina</h1>${table(['', 'w 100 ml'], ([, all]) => [all])}</div>`), { values: /class="herbaty"()/ })[0]!.per100
     expect([of('herbaty'), of('syropy')]).toEqual([null, PER_100])
+  })
+})
+
+describe('the page of a product of Lisek', () => {
+  const CODE = '5900000000206'
+  const valuesOf = (values: string, name = 'Ser Gouda 150g') => readLisekPage(lisekPageWith(CODE, { name, list: LIST, values }), CODE)?.per100
+
+  it('has a table of 100 g, whether it says so or not', () => {
+    expect(readLisekPage(lisekPageWith(CODE, { name: 'Ser Gouda 150g', list: LIST }), CODE)).toMatchObject({ name: 'Ser Gouda 150g', amount: 150, unit: 'g', ingredients: LIST, per100: { kcal: 60 } })
+    expect(valuesOf(table([], ([, all]) => [all]))).toEqual(PER_100)
+    expect(valuesOf(`<p>${ROWS.map(([name, all]) => `${name}: ${all}`).join('<br>')}</p>`)).toEqual(PER_100)
+  })
+
+  it('has no values where they are of a portion, or of the drink made of a powder', () => {
+    expect(valuesOf(table(['', 'w porcji 30 g'], ([, , portion]) => [portion]))).toBeNull()
+    expect(valuesOf(table(['', 'w 100 g', 'w porcji 30 g'], ([, all, portion]) => [all, portion]))).toEqual(PER_100)
+    expect(valuesOf(table(['', 'w 100 ml'], ([, all]) => [all]))).toBeNull()
+    expect(valuesOf(table(['', 'w 100 ml'], ([, all]) => [all]), 'Napój 330ml')).toEqual(PER_100)
   })
 })

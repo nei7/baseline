@@ -34,7 +34,9 @@ export function readLisekPage(html: string, barcode: string): MakerFacts | null 
   // "Wartość energetyczna (kcal) - 477"
   const values = inPlace(nutrition, carried).replace(/\((kJ|kcal)\) - (\d+(?:[.,]\d+)?)/g, '$2 $1')
   const page = `<body><h1>${headline}</h1><main>${inPlace(ingredients, carried)}</main><aside>${values}</aside></body>`
-  const [facts = null] = readMakerPage(page, { ingredients: /<main>([\s\S]*)<\/main>/, values: /<aside>([\s\S]*)<\/aside>/ })
+  // Of 650 tables 394 had no word of how much they are of on 2026-12-25, and that is 100 g. One that speaks of a portion has to say it.
+  const isOf100 = !/porcj/i.test(values)
+  const [facts = null] = readMakerPage(page, { ingredients: /<main>([\s\S]*)<\/main>/, values: /<aside>([\s\S]*)<\/aside>/, ...(isOf100 && { per100: true }) })
   // 100 ml of what is sold by the gram is the drink made of it.
   return facts && { ...facts, per100: facts.unit === 'g' && /100 ?ml/i.test(values) ? null : facts.per100 }
 }
