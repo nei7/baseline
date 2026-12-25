@@ -14,6 +14,7 @@ const BY_NAME: [string, FoodCategory, Aisle][] = [
   ['Banany luz', 'fruits', 'produce'],
   ['Ananas w syropie plastry 565 g', 'fruits', 'canned'],
   ['Śliwki suszone bez pestek 200 g', 'fruits', 'dry'],
+  ['Jagody goji 100 g', 'fruits', 'dry'],
   ['Mleko UHT 3,2% 1 l', 'dairy_eggs', 'dairy'],
   ['Jaja z wolnego wybiegu M 10 szt.', 'dairy_eggs', 'dairy'],
   ['Jogurt typu greckiego 400 g', 'dairy_eggs', 'dairy'],
@@ -30,6 +31,7 @@ const BY_NAME: [string, FoodCategory, Aisle][] = [
   ['Fasola czerwona w puszce 400 g', 'legumes', 'canned'],
   ['Orzechy włoskie łuskane 200 g', 'nuts_seeds', 'dry'],
   ['Masło orzechowe kremowe 350 g', 'nuts_seeds', 'dry'],
+  ['Dynia pestki 100 g', 'nuts_seeds', 'dry'],
   ['Płatki owsiane górskie 500 g', 'grains', 'dry'],
   ['Makaron świderki 500 g', 'grains', 'dry'],
   ['Mąka pszenna typ 550 1 kg', 'grains', 'dry'],
@@ -45,6 +47,8 @@ const BY_NAME: [string, FoodCategory, Aisle][] = [
   ['Kawa mielona 250 g', 'beverages', 'drinks'],
   ['Ketchup łagodny 480 g', 'soups_sauces', 'seasoning'],
   ['Mleczko kokosowe 400 ml', 'soups_sauces', 'canned'],
+  ['Produkt kokosowy 18% tłuszczu 400 ml', 'soups_sauces', 'canned'],
+  ['Pasta zielone curry 100 g', 'soups_sauces', 'seasoning'],
   ['Pieprz czarny mielony 20 g', 'spices', 'seasoning'],
   ['Bazylia świeża w doniczce', 'spices', 'produce'],
   ['Drożdże piekarskie 100 g', 'spices', 'dairy'],
@@ -137,11 +141,19 @@ describe('a shelf', () => {
     expect(placeOn(['Mięso', 'Wieprzowina'], 'Szynka bez kości')?.category).toBe('pork')
     expect(placeOn(['Mięso', 'Wieprzowina'], 'Szynka gotowana')?.category).toBe('sausages')
     expect(placeOn(['Mięso'], 'Polędwica sopocka')?.category).toBe('sausages')
+    expect(placeOn(['Mięso', 'Pakowane'], 'Kabanosy z szynki 120 g')?.category).toBe('sausages')
+  })
+
+  it('of raw meat has slices for bread on it, which weigh little and are not called fresh', () => {
+    expect(placeOn(['Mięso', 'Pakowane'], 'Pierś z indyka 100 g')?.category).toBe('sausages')
+    expect(placeOn(['Mięso', 'Pakowane'], 'Pierś z indyka 500 g')?.category).toBe('poultry')
+    expect(placeOn(['Mięso', 'Drobiowe'], 'Filet z kurczaka świeży (100g)')?.category).toBe('poultry')
   })
 
   it('of milk has drinks of oats on it, which are drinks', () => {
     expect(placeOn(['Nabiał', 'Napoje mleczne'], 'Napój owsiany 1 l')).toEqual({ category: 'beverages', aisle: 'drinks' })
     expect(placeOn(['Nabiał', 'Napoje mleczne'], 'Kakaowy 250 ml')).toEqual({ category: 'dairy_eggs', aisle: 'dairy' })
+    expect(placeOn(['Nabiał', 'Napoje mleczne i kawowe'], 'Kawa zbożowa 150 g')).toEqual({ category: 'beverages', aisle: 'drinks' })
   })
 
   it('of dishes from a packet is in the dry aisle', () => {
@@ -162,6 +174,11 @@ describe('a shelf', () => {
     expect(placeOn(['Ryby', 'Przetwory rybne'], 'Śledź w śmietanie')).toEqual({ category: 'fish', aisle: 'fish' })
   })
 
+  it('of groats has lentils on it, and one of spices has cubes for a soup', () => {
+    expect(placeOn(['Produkty sypkie', 'Kasze i ryż'], 'Soczewica zielona 400 g')).toEqual({ category: 'legumes', aisle: 'dry' })
+    expect(placeOn(['Produkty sypkie', 'Przyprawy'], 'Rosół drobiowy 60 g')).toEqual({ category: 'soups_sauces', aisle: 'seasoning' })
+  })
+
   it('of things to bake at home has powders, not cakes', () => {
     expect(placeOn(['Ciasta w proszku'], 'Sernik na zimno 200 g')).toEqual({ category: 'grains', aisle: 'dry' })
     expect(placeOn(['Cukiernia'], 'Sernik krakowski')).toEqual({ category: 'baked', aisle: 'bakery' })
@@ -178,6 +195,8 @@ describe('no food', () => {
     ['Przysmak dla psa z kurczakiem'],
     ['Suplement diety magnez 60 tabletek'],
     ['Odżywka białkowa czekoladowa 700 g'],
+    ['Koncentrat białek serwatkowych 700 g'],
+    ['Żel energetyczny o smaku cytryny 40 g'],
     ['Szampon do włosów z miodem 400 ml'],
     ['Pasta do zębów miętowa 75 ml'],
     ['Płyn do mycia naczyń cytrynowy 900 ml'],

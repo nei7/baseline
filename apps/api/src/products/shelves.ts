@@ -7,8 +7,8 @@
  * Where the two disagree, the head of the name is right more often than the shelf, unless it is a word that can also be a taste ("czekolada") or
  * what a thing is made of ("pomidor").
  *
- * Seen on 25 December 2026 on 182 thousand products of 26 chains: 94 in 100 of the 20 thousand barcodes that two or more chains sell are in one category
- * in all of them, and 97 in 100 of those that the first three chains sell too are in theirs. By the name alone a product is where its shelf puts it 95 times
+ * Seen on 25 December 2026 on 182 thousand products of 26 chains: 95 in 100 of the 20 thousand barcodes that two or more chains sell are in one category
+ * in all of them, and 98 in 100 of those that the first three chains sell too are in theirs. By the name alone a product is where its shelf puts it 96 times
  * in 100. A change of a word is to be tried on all of them: it is seldom true of one product only.
  */
 import { type Aisle, type FoodCategory, aisleOf, normaliseText } from '@baseline/shared'
@@ -30,7 +30,7 @@ const ROWS: readonly Row[] = [
   [3, 4, 'no food', /sol (?:do (?:kap|zmyw|stop|pran|akwar)|fizjol|emska|drogow)|filtry\b|filtr\w* (?:papier|do )|plyn[uy]?\b (?:do|na|uniw|czyszcz|micel|dezyn|hamul|po |wielof|prze|chlod)|pasta (?:do (?:zeb|but|podl|czyszcz|prot|rak|sutk)|wybiel|bhp)|krem\w* (?:do (?:rak|twarz|stop|cial|golen|opal|depil|skory|wlos|piel|mas\b|masaz|biust|but|paznok)|pod oczy|pod prysz|na (?:dzien|noc|odpar|odlez|slon|zmarszcz)|przeciw|nawil|ochron|odzywcz|[bc]{2}\b|spf|intens|regener|wyglad|ujedr|koj|tlust|poltl|pielegn|brazu|matuj)|mleczko (?:do (?!kaw)|ochr|nawil|z filt|w spr|po op)|masl\w+ do (?:cial|rak|kap)|woda (?:toalet|perfum|kolons|utlen|micel|po gol|termal|destyl|demineral)|tonik (?:do|nawil|oczyszcz|micel|mat|lagodz)|proszek (?:do pran|uniw|czyszcz)|kapsulki (?:do (?:pran|zmyw)|z olej|zel)|platki (?:kosm|hig|pod ocz|do dem|kolag|bawel)|papier (?:toal|do piecz|do pak|sniad|kser|pakow|perg|scier|foto|ozd|prez)|syrop (?:na |od |przeciw|praw|z babki)|olej (?:siln|motor|do pil)|olejek (?:do (?:cial|kap|opal|wlos|mas|brod)|eteryczn|rycyn)|nasiona (?:traw|kwiat|ogrod)|cebulki kwiat|kwiaty? (?:ciet|donicz|sztucz)|ziemia (?:do|uniw|ogrod)|podloze|kart\w* (?:podar|upomin|prezent)|foli[ae] (?:alum|spoz|do|kuch|strecz|bab)|bukiet (?:kwiatow\b|roz|tulip)|emulsj\w* (?:do|nawil|mycz|oczyszcz|ochron)|mgielk\w* (?:do|nawil|zapach)|pokarm\w* (?:dla|ryb|ptak|roslin)|gryzak\w* (?:sil|gum|wod|z wod|dla)|(?<!dobra )karm[aey]\b (?:\w+ )?(?:such|mokr|dla|pelno|byt|uzup|puszk)|witamin\w* (?:[abcdek]\d{0,2}\b|mus|w tabl|w krop|w zel|prenat|dla)|pomadk\w* (?:do|ochron|nawil|kolor)|bon\w* (?:podar|upomin|towar)/],
   [4, 2, 'dairy_eggs', /mullermilch|smakija|belriso|wege siostry (?!sos|osel)|monte snack/],
   [4, 0, 'sweets', /platki (?:\w+ ){0,2}w form\w+ baton/],
-  [4, 3, 'beverages', /kaw[aey] (?:ziarn|mielon|rozpuszcz|palon|kapsul|parzon)/],
+  [4, 3, 'beverages', /kaw[aey] (?:ziarn|mielon|rozpuszcz|palon|kapsul|parzon|zboz)/],
   [4, 0, 'soups_sauces', /vegeta (?:\w+ )?(?:rosol|bulion)/],
   [4, 0, 'fats_oils', /przyprawa na bazie oliw/],
   [4, 0, 'meals', /vegeta nood/, 'dry'],
@@ -40,31 +40,31 @@ const ROWS: readonly Row[] = [
   [4, 3, 'beverages', /nap\w* (?:\w+ )?(?:owsian|migdal|sojow|ryzow|orkisz|rosl|konop|gryczan|jaglan)/],
   [4, 2, 'meals', /bezmies|salatk\w* (?:\w+ ){0,2}(?:tuncz|surimi|sledz|rybn|losos|makrel)/],
   [4, 2, 'sausages', /jack link|keski piwn/],
-  [3, 2, 'nuts_seeds', /masl\w+ (?:z )?(?:orzech|orzesz|migdal|nerkow|pistac|arach|fistasz|slonecz|sezam)|past\w+ (?:\d+%? )?(?:z )?(?:praz\w+ )?(?:orzech|orzesz|migdal|nerkow|pistac|sezam|tahin|slonecz)|tahin|mieszank\w+ (?:studen|orzech|bakali|nasion|ziaren|nerkow)|babk\w* (?:plesz|jajow|lancet)|plesznik|psyllium|platki migdal|migdal\w* (?:w )?platk|wiorki kokos|kokos\w* wiork|(?:orzesz|orzech|migdal|pistacj|nerkow)\w* (?:\w+ )?(?:praz|solon|w skorup|ziem|w chrup|panier|niesol|lusk|blansz)|nic ?nac/],
+  [3, 2, 'nuts_seeds', /masl\w+ (?:z )?(?:orzech|orzesz|migdal|nerkow|pistac|arach|fistasz|slonecz|sezam)|past\w+ (?:\d+%? )?(?:z )?(?:praz\w+ )?(?:orzech|orzesz|migdal|nerkow|pistac|sezam|tahin|slonecz)|tahin|mieszank\w+ (?:studen|orzech|bakali|nasion|ziaren|nerkow)|babk\w* (?:plesz|jajow|lancet)|plesznik|psyllium|platki migdal|migdal\w* (?:w )?platk|(?:wiorki|platki|plastry) kokos|kokos\w* wiork|(?:orzesz|orzech|migdal|pistacj|nerkow)\w* (?:\w+ )?(?:praz|solon|w skorup|ziem|w chrup|panier|niesol|lusk|blansz)|nic ?nac/],
   [3, 3, 'spices', /drozdze (?:\w+ )?(?:suszon|instant|such)/],
   [3, 3, 'sausages', /suszon\w+ (?:kurcz|indy|wolow|filet|mies)|(?:kurcz|indyk|wolow|mies)\w* suszon/],
   [3, 2, 'fruits', /kokos\w* (?:mlod|drink|bial|brazow|swiez|easy)/],
-  [3, 3, 'fruits', /suszon\w+ (?:owoc|morel|sliwk|zurawin|figi|figa|daktyl|mango|jabl|banan|grusz|jagod|ananas|brzoskw|wisni|czeres|aroni|goji|morw|kantalup|papaj|truskaw|malin)|skork\w* (?:\w+ )?(?:pomar|cytr)|(?:owoc|morel|sliwk|zurawin|figi|mango|jabl|banan|grusz|jagod|ananas|brzoskw|wisni|aroni|morw|kantalup|papaj|truskaw|malin)\w* (?:\w+ )?(?:suszon|liofil|kandyz)|liofiliz\w+ (?:owoc|mango|jabl|banan|truskaw|malin|jagod|wisni)|rodzynk|daktyle|morwa/, 'dry'],
+  [3, 3, 'fruits', /goji\b|suszon\w+ (?:plastr\w* )?(?:owoc|kaki|melon|kiwi|porzecz|morel|sliwk|zurawin|figi|figa|daktyl|mango|jabl|banan|grusz|jagod|ananas|brzoskw|wisni|czeres|aroni|goji|morw|kantalup|papaj|truskaw|malin)|skork\w* (?:\w+ )?(?:pomar|cytr)|(?:owoc|morel|sliwk|zurawin|figi|mango|jabl|banan|grusz|jagod|ananas|brzoskw|wisni|aroni|morw|kantalup|papaj|truskaw|malin)\w* (?:\w+ )?(?:suszon|liofil|kandyz)|liofiliz\w+ (?:owoc|mango|jabl|banan|truskaw|malin|jagod|wisni)|(?:kaki|melon|kiwi|porzecz)\w* suszon|rodzynk|daktyle|morwa/, 'dry'],
   [3, 3, 'vegetables', /suszon\w+ (?:grzyb|borowik|podgrzyb|pieczar|shii)|(?:grzyb|borowik|podgrzyb|prawdziw|shii?take|pieczar)\w* (?:\w+ )?suszon|grzyb\w* mun/, 'dry'],
-  [3, 3, 'spices', /(?:bazyli|mieta|miety|natka|koperek|szczypior|kolendr|rozmaryn|szalwi|tymian|oregan|lubczyk|melis)\w* (?:\w+ )?(?:w donic|donic|swiez|pecz|ciet)|ziol\w* (?:w donic|swiez|donic|ciet)|swiez\w+ ziol/, 'produce'],
+  [3, 3, 'spices', /(?:bazyli|mieta|miety|natka|koperek|szczypior|kolendr|rozmaryn|szalwi|tymian|oregan|lubczyk|melis)\w* (?:\w+ )?(?:, )?(?:w donic|donic|swiez|pecz|ciet)|ziol\w* (?:w donic|swiez|donic|ciet)|swiez\w+ ziol/, 'produce'],
   [3, 3, 'beverages', /(?:mieta|melis|rumian|szalwi|pokrzyw|lipa|skrzyp|dziuraw)\w* (?:\w+ )?(?:fix|ex\b|\d+ ?(?:sasz|tor|t\b)|do zaparz|ekspres|toreb|saszet)|verdin|fix suplement/],
   [3, 2, 'fats_oils', /masl\w+ (?:rosl|wegan|kakaow|kokos)|margaryn|miks? tluszcz|mix tluszcz|tluszcz\w* (?:do smar|do piecz|mlecz|rosl)|miks do smar|mix do smar|masmix|finuu|delma\b|rama\b|benecol|kasia\b|flora\b|optima\b|slynne\b|lumiko|smarowidl\w* rosl/, 'dairy'],
   [3, 0, 'sweets', /peanut butter (?:\w+ )?(?:czekol|cup|baton|cookie)|schogetten|kul\w+ mocy|energy balls|pepero\b/],
   [2, 2, 'nuts_seeds', /peanut butter|orzech\w* (?:wlosk|lask|brazyl|pekan|makadam|macadam|piniow)/],
-  [2, 3, 'soups_sauces', /mlek\w+ kokos|krem kokos\w* (?:\w+ )?(?:\d+ ?(?:ml|%)|uht)|smietank\w+ kokos|kokos\w+ (?:mlecz|smietan)|ekstrakt z kokos|wyciag z kokos|coconut (?:milk|cream)/, 'canned'],
+  [2, 3, 'soups_sauces', /mlek\w+ kokos|smietank\w+ kokos|kokos\w+ (?:mlecz|smietan)|ekstrakt z (?:miazszu )?kokos|wyciag z kokos|coconut (?:milk|cream)/, 'canned'],
   [3, 3, 'sweets', /(?:kanapk|baton|tort|rozek|rozk|ciast|deser|kubecz|przekask|kostk)\w* lodow[aey]\b|mochi\b/, 'frozen'],
   [3, 3, 'beverages', /lod\w* w kostk|lod krusz|kostk\w* lodu/, 'frozen'],
   [3, 3, 'sweets', /ptasie mlecz|mleczk\w+ (?:wanil|smietan|czekol|cytryn|w czek|owoc|smak|alpej|pomar|truskaw)|(?:krolewskie|alpejskie) mlecz|jaj\w+ (?:z )?(?:niespodz|czekol|kinder)|mleczna kanapk|kanapka mlecz|maxi king|blok czekol|kalendarz ad[wv]|chleb\w* marcep|syrop\w* (?:klon|z agaw|agaw|daktyl|cukrow|glukoz|kukurydz|z cykor)|platki sniadaniow\w+ (?:\w+ )?w form|makaronik|sos\w* (?:o smaku )?(?:czekol|karmel|toffi|wanil|slony karm)|wat[ay] cukr|sniezynki cukr|perelki (?:cukr|srebr|zlot)|pisak\w* (?:zel|kolor|past|dekor|cukr)|bakla[wv]|k[oa]z[iy]na[kc]|bez[ay]\b|beziki|opla?tk\w* kolor|serca torun|kostk\w* domino|rurk[ia] (?:smak|czekol|waflow|z krem|kukurydz|kakao|nadziew|cynam)/],
   [3, 3, 'beverages', /mlek\w+ (?:rosl|sojow|owsi|migdal|ryzow|orkisz|konop|z owsa|z migd|orzech)|czekolad\w+ (?:do pic|na gorac|pitn|w proszk|rozpuszcz|instant|w sasz)|goraca czekol|pitna czekol|(?:mieta|melis\w*|pokrzyw\w*|rumian\w*) lisc|ziola mnicha|zielnik polski|kawa zboz|mocca fix|happy cola/],
   [3, 4, 'dairy_eggs', /mullermilch|napoj\w* (?:\w+ )?(?:mleczn|jogurt|kefir|maslan|serwatk|ferment)|mleczn\w* napoj/],
   [3, 2, 'dairy_eggs', /(?<!di )riso\b(?! gallo)|violife|mus protein|protein\w* mus\b|cocogh?urt|vegangurt|almighurt|zottorell|dziugas|kiri\b|pik nik|milk tiger|frischkas|puding|kostka topion/],
-  [3, 3, 'soups_sauces', /produkt\w* rosl\w* z\w* (?:\w+ )?kokos|mleczk\w+ kokos/, 'canned'],
+  [3, 3, 'soups_sauces', /produkt\w* kokos\w* (?:, )?(?:\d+ ?(?:ml|%)|do gotow)|krem kokos\w* (?:o zawartosci tluszczu |\w+ )?(?:\d+ ?(?:ml|%)|uht)|napoj kokos\w* w puszce|mlecz kokos|produkt\w* rosl\w* z\w* (?:\w+ )?kokos|mleczk\w+ kokos/, 'canned'],
   [3, 3, 'dairy_eggs', /jogurt\w* (?:pitn|do pic)|koktajl\w* (?:mlecz|protein|jogurt)|zsiadle|bialk\w+ jaj|produkt\w* (?:sojow|kokos|owsian|rosl)|ser (?:zolty )?salami|deser\w* (?:mlecz|jogurt|sojow|serow)|rolad\w* (?:ustrz|ser|kozi|plesn)|deser\w* (?:\w+ )?(?:ryz|owocowo ryz)|pudding\w* (?:protein|wysokobial)|protein pudding|ser\w* (?:\w+ )?tost|tost\w* (?:ser|plast)/],
-  [3, 2, 'baked', /wafl\w+ (?:\w+ )?(?:ryz|kukur|zboz|jaglan|grycz|orkisz|pelnoz|wieloz|soczew|z ryz|z kukur)|chleb\w* (?:chrup|ryz|kukur)|pieczyw\w* chrup|chrupkie pieczyw|ciast[oa]? (?:francus|filo|kruche\b|drozdz|na pierog|do pizz|na pizz|pizz|na piern)|spod\w* (?:do|na)|papier ryz|grosz\w* ptys|bulk\w* (?:do )?(?:hot|hamb|burg)|krazki ryz|slone wafl|pandor|baz[ay] (?:do )?pizz|base pizza|placki (?:pszen|wieloz|do tort)|paluch\w* (?:chleb|slod|z mak|z ser)|wrap\w* (?:pszen|bezgl|peln|wielo|klas|orig)/],
-  [3, 3, 'grains', /klusk\w+ (?:do zup|tart|lane|jaj)|zbozow\w+ (?:kul|musz|podus|krazk|kolk|platk|liter|gwiazd)|podusz\w* (?:zboz|czek)|kul\w+ (?:kakao|czekol)|piegolak|mlekolak|kul\w+ zboz|mieszank\w+ (?:do (?:\w+ )?(?:wyp|ciast|piecz|przyg|smaz)|na (?:muffin|chleb|ciast|nalesn|gofr|pancak|racuch|brown|pizz)|chlebow|piekarn|mak\b)|miksy? (?:wypiek|do (?:\w+ )?wypiek|(?:do|na) (?:ciast|chleb|pizz|nalesn))|pizza mix|supermusli|ciast\w* (?:\w+ )?w proszk|mak\w* do wypiek/],
+  [3, 2, 'baked', /wafl\w+ (?:\w+ )?(?:ryz|kukur|zboz|jaglan|grycz|orkisz|pelnoz|wieloz|soczew|z ryz|z kukur)|chleb\w* (?:chrup|ryz|kukur)|pieczyw\w* chrup|chrupkie pieczyw|ciast[oa]? (?:francus|filo|kruche\b|drozdz|na pierog|do pizz|na pizz|pizz|na piern)|spod\w* (?:do|na|tort)|papier ryz|grosz\w* ptys|bulk\w* (?:do )?(?:hot|hamb|burg)|krazki ryz|slone wafl|pandor|baz[ay] (?:do )?pizz|base pizza|placki (?:pszen|wieloz|do tort)|paluch\w* (?:chleb|slod|z mak|z ser)|wrap\w* (?:pszen|bezgl|peln|wielo|klas|orig)/],
+  [3, 3, 'grains', /klusk\w+ (?:do zup|tart|lane|jaj)|zbozow\w+ (?:kul|musz|podus|krazk|kolk|platk|liter|gwiazd)|podusz\w* (?:zboz|czek)|piegolak|mlekolak|kul\w+ zboz|mieszank\w+ (?:do (?:\w+ )?(?:wyp|ciast|piecz|przyg|smaz)|na (?:muffin|chleb|ciast|nalesn|gofr|pancak|racuch|brown|pizz)|chlebow|piekarn|mak\b)|miksy? (?:wypiek|do (?:\w+ )?wypiek|(?:do|na) (?:ciast|chleb|pizz|nalesn))|pizza mix|supermusli|ciast\w* (?:\w+ )?w proszk|mak\w* do wypiek/],
   [3, 3, 'grains', /bulk\w* (?:\w+ )?tart/],
   [2, 2, 'meals', /ziemniaczk/],
-  [2, 2, 'grains', /kul\w+ (?:miod|owsian|choco|sniad|ryz)/],
+  [2, 2, 'grains', /kul\w+ (?:miod|owsian|choco|sniad|ryz|kakao|czekol)/],
   [2, 3, 'vegetables', /kimchi/, 'canned'],
   [3, 3, 'snacks', /tortill\w* (?:chips|czips)|drobne pieczyw|chips\w* tortill/],
   [3, 3, 'grains', /makaron\w* (?:do |typu )?ramen|makaron\w* (?:\w+ ){0,3}(?:gnocchi|klusk|lazank|uszka)/],
@@ -75,12 +75,12 @@ const ROWS: readonly Row[] = [
   [3, 3, 'fish', /watrob\w* (?:z )?dorsz/, 'canned'],
   [2, 2, 'meat', /rolad\w* (?:wieprz|drob|wolow|slask|miesn|schab|z (?:kurcz|indyk|schab|szynk))|mies\w+ (?:garmaz|mielon|gulasz)|sztuk\w* mies/],
   [3, 3, 'sausages', /(?:konserw|przetwor)\w* (?:\w+ )?(?:mies|wieprz|wolow|drob|turyst|tyrol|sapers|snia)|gulasz ang|mielonk|luncheon|pasztet podl/, 'canned'],
-  [3, 1, 'vegetables', /(?:konserw|przetwor|przecier|koncentrat|puree)\w* (?:\w+ )?(?:warzyw|pomid|ogork|z pomid|strac)|passat|pomidor\w* (?:suszon|krojon|bez skor|w kaw|cale|pelati|siekan)|suszon\w+ pomid|korniszon|oliwk|oliwek|kapary|kaparow|kaparki|(?:marchew|kapust|burac)\w* (?:\w+ )?zasmaz|burac\w* (?:\w+ )?(?:tart|wiork)|pelati|polpa|pulpa pomid|paprykarz warz|ped\w+ bambus|salatk\w+ (?:szwedz|obiad|szlach|ksiez|z (?:selera|bial|ogork|burac|czerw|kapus|patis|cukin)|wielowarz)|(?:ogork|ogork|ogorek|kapust|papryk|burac|grzyb|pieczar|cebul|seler|patison|dyni|dynia|czosn|imbir|kielk|bambus|warzyw)\w* (?:\w+ )?(?:konserw|marynow|kisz|kwasz|w zalew|w occ|malosol|kanapk|kozack|po kasz|po wies)|ogor\w* \w+ w (?:zalew|curry|chili)|kiszonk/, 'canned'],
+  [3, 1, 'vegetables', /(?:konserw|przetwor|przecier|koncentrat|puree)\w* (?:\w+ )?(?:warzyw|pomid|ogork|z pomid|strac)|passat|pomidor\w* (?:suszon|krojon|bez skor|w kaw|cale|pelati|siekan)|suszon\w+ pomid|korniszon|oliwk|oliwek|kapary|kaparow|kaparki|(?:marchew|kapust|burac)\w* (?:\w+ )?zasmaz|burac\w* (?:\w+ )?(?:tart|wiork)|pelati|polpa|pulpa pomid|paprykarz warz|ped\w+ bambus|salatk\w+ (?:szwedz|obiad|szlach|ksiez|z (?:selera|bial|ogork|burac|czerw|kapus|patis|cukin)|wielowarz)|(?:ogork|ogork|ogorek|kapust|papryk|burac|grzyb|pieczar|cebul|seler|patison|dyni|dynia|czosn|imbir|kielk|bambus|rzodk|kukuryd|warzyw)\w* (?:\w+ )?(?:konserw|marynow|kisz|kwasz|w zalew|w occ|malosol|kanapk|kozack|po kasz|po wies)|ogor\w* \w+ w (?:zalew|curry|chili)|kiszonk/, 'canned'],
   [3, 1, 'vegetables', /szczaw(?!iow)/, 'canned'],
   [3, 1, 'fruits', /(?:konserw|przetwor|przecier)\w* (?:\w+ )?owoc|przecier\w* (?:banan|jabl|trusk|malin|mang|grusz|sliw|wieloow)|(?:owoc|ananas|brzoskw|morel|gruszk|mandaryn|sliwk|wisni|czeres|jabl)\w* (?:\w+ )?(?:konserw|w pusz|w zalew|w soku|w occ|w lekk)|jabl\w+ praz|frutt/, 'canned'],
   [3, 3, 'fruits', /(?:owoc|ananas|brzoskw|morel|gruszk|mandaryn|sliwk|wisni|czeres|jabl)\w* (?:\w+ )?w syrop/, 'canned'],
   [3, 3, 'beverages', /mus\b (?:[\w%]+ ){0,2}(?:owoc|wieloowoc|jabl|truskaw|banan|mango|grusz|malin|jagod|brzoskw|w tub|w sasz)|musy\b/],
-  [3, 3, 'soups_sauces', /koncentrat\w* barszcz|barszcz\w* (?:\w+ )?koncentrat|kostk\w+ (?:rosol|bulion|warzyw|do rosol)|rosol\w* (?:\w+ )?(?:w kostk|kostk)|past[ay] (?:curry|tom\b|miso|srirach|chil|sojow|z chil|z papry|laksa|tikka|butter|nasi|bulgog|kung|korma|masala|z tamar|suree|harissa|kimchi|satay|gochu|teriyak|chrzan|wasabi|papryk|ssam|haris|katon|panang|do (?:dan|potraw|zup|curry))|kostk\w+ mies|(?:krem|glazura) balsam|krem na bazie oct|krem chrzan|rosol\w* (?:\w+ ){0,5}(?:, )?\d+ (?:x ?\d+ ?g|kost|szt)|baz[ay] (?:pomidor|do (?:zup|sos|dan))/],
+  [3, 3, 'soups_sauces', /koncentrat\w* barszcz|barszcz\w* (?:\w+ )?koncentrat|kostk\w+ (?:rosol|bulion|warzyw|do rosol)|rosol\w* (?:\w+ )?(?:w kostk|kostk)|past[ay] (?:(?:czerwon|zielon|zolt)\w* )?(?:curry|tom\b|miso|srirach|chil|sojow|z chil|z papry|laksa|tikka|butter|nasi|bulgog|kung|korma|masala|z tamar|suree|harissa|kimchi|satay|gochu|teriyak|chrzan|wasabi|papryk|ssam|haris|katon|panang|do (?:dan|potraw|zup|curry))|kostk\w+ mies|(?:krem|glazura) balsam|krem na bazie oct|krem chrzan|rosol\w* (?:\w+ ){0,5}(?:, )?\d+ (?:x ?\d+ ?g|kost|szt)|baz[ay] (?:pomidor|do (?:zup|sos|dan))/],
   [3, 3, 'spices', /(?:kotanyi|prymat|kamis|galeo|appetita) (?!musztard|ketchup|majonez|sos|ocet|bulion|chrzan|zurek|barszcz)(?:\w+ )?(?:suszon|pomid|czosn|cebul|papryk|warzyw|ziol|bazyl|mieta|imbir|chil|natka|koper|marynat|gorczyc)/],
   [3, 3, 'spices', /cukier (?:wanil|z wanil|cynam)|proszek do piecz|proszk\w* do piecz|soda (?:oczyszcz|spozyw|do piecz)|zelatyn|agar\b|zelfix|agartyn|jalow\w+ (?:owoc|suszon)|dzemix|pektyn|past\w+ wanil|ekstrakt\w* (?:natur|wanil)|smietan\w* fix|mieszank\w* do ogor|aromat\b|aromaty\b|olejek (?:do ciast|spoz|wanil|migdal|rum|cytr|pomar|arak)|platki (?:chil|drozdz)|papryka (?:slodka m|ostra m|wedz|mielon|chil|w prosz|czerwona miel)|czosnek (?:granul|suszon|mielon|w prosz)|czosn\w* niedzw\w* (?:\w+ )?(?:susz|otart|lisc)|cebul\w* (?:suszon|granul|mielon|praz|smaz)|kwasek|kwas\w* cytryn|barwnik\w*|srodek zel|sol czosn|wloszczyzn\w* suszon|susz warzyw|warzyw\w* suszon/],
   [3, 3, 'spices', /(?:pieprz|kurkum|cynamon|oregan|tymian|majeran|kmin|kminek|imbir|papryk|kolendr|chil|chilli|gorczyc|gozdzik|kardamon|galk|czosnek|cebul|bazyli|natka|koper|lubczyk|rozmaryn|estragon|szalwi|mieta)\w* (?:\w+ )?(?:mielon|mlet|otart|rozdrob|w prosz|w ziarn|cal[yae]\b|granul)|ziola (?:do|prowans|wlosk|tosk)|gochugar/],
@@ -122,7 +122,7 @@ const ROWS: readonly Row[] = [
   [3, 3, 'sweets', /lodow\b|lod\b|sorbet|gelato|ice cream/, 'frozen'],
   [2, 3, 'sweets', /algida|cornetto|ben jerry|ben and jerry|haagen|grycan|big (?:milk|rozek)/, 'frozen'],
   [1, 3, 'sweets', /magnum/, 'frozen'],
-  [3, 3, 'sweets', /pralin(?!ow)|bombonier|baton\b|batony|batonik|wafelk|wafelek|wafel\b|wafer|wafle|andrut|herbatnik|biszkopt|piernik|pierniczk|delicj|markiz|cukierk|cukierek|draze|zelk|zelek|zelki|lizak|gum[ay]\b|landryn|karmelk|krowk|michalk|chalw|sezamk|marcepan|nugat|pianki\b|marshmal|irysy|dzem|konfitur|marmolad|powidl|kisiel|budyn(?!iow)|galaretk|pastylk|dropsy|smiejzelk|petitk|cantuccin|marmalad|sponge cake|karma (?:bars|zadbaj)|ciastecz|ciastk|tabliczk|figurk|figurek|rachatl|kokosank|propolis|jelly bean|babciank|lokum|pismani|oblat/],
+  [3, 3, 'sweets', /pralin(?!ow)|bombonier|baton\b|batony|batonik|wafelk|wafelek|wafel\b|wafer|wafle|andrut|herbatnik|biszkopt(?!ow)|belvita|piernik|pierniczk|delicj|markiz|cukierk|cukierek|draze|zelk|zelek|zelik|lizak|gum[ay]\b|landryn|karmelk|krowk|michalk|chalw|sezamk|marcepan|nugat|pianki\b|marshmal|irysy|dzem|konfitur|marmolad|powidl|kisiel|budyn(?!iow)|galaretk|pastylk|dropsy|smiejzelk|petitk|cantuccin|marmalad|sponge cake|karma (?:bars|zadbaj)|ciastecz|ciastk|tabliczk|figurk|figurek|rachatl|kokosank|propolis|jelly bean|babciank|lokum|pismani|oblat/],
   [2, 3, 'sweets', /czekolad(?!ow|zie)|czekoladk|toffi|toffee|trufl|torcik|papier jadal|cannol|churros|profiterol|tartalet|fondant|sople\b|szyszk|miod\b|miody\b|miodu\b|miodow\b|cookie/],
   [1, 1, 'sweets', /krem\b|kremy\b/],
   [1, 3, 'sweets', /nutella|m ?m ?s\b|halls|mentos|chupa chups|tic tac|orbit|haribo|nimm2|skittles|snickers|mars\b|twix|bounty|milky way|kitkat|kit kat|princess|prince polo|grzesk|knoppers|kinder|ferrero|rafael|raffael|merci|toffifee|lindt|lindor|milka|wedel|wawel|goplana|ritter|toblerone|oreo|jezyk|goralki|pryncy|krakuski|pieguski|lakotk|kardynalk|petit beur|leibniz|bahlsen|lambertz|kopernik\b|mieszko|solidarnosc|lubisi|werther|sniezka|jutrzenk|roshen|vobro|lion\b|frulove|fitking|nutlove|mikolaj/],
@@ -133,7 +133,7 @@ const ROWS: readonly Row[] = [
   [2, 3, 'snacks', /paluszk|paluchy\b|precel|precl|paleczk\w* (?:\w+ )?kukur|bruschet|krazki chleb/],
   [1, 1, 'snacks', /snack|snak|przekas/],
   // Bread and cakes.
-  [3, 2, 'baked', /chleb(?!ow)|bulk[ai]\b|bulek|bulecz|bagiet|polbag|rogal|kajzer|grahamk|croissant|paczek|paczki\b|drozdzowk|pieczyw|tost\b|tosty|toast|tortill|pita\b|lawasz|naan|focac|ciabat|suchar|paszteci|obwarzan|chalk|grzank|bajg|bochen|bochn|faworki|jagodziank|brioch|brioszk|muffin|babeczk|strucl|panetton|stollen|magdalenk|made?leine|donut|burek|borek|cynamonk|podplomyk|pumpern|cebularz|chaczapur|piadin|wrapy\b|wraps\b/],
+  [3, 2, 'baked', /chleb(?!ow)|bulk[ai]\b|bulek|bulecz|bagiet|polbag|rogal|kajzer|grahamk|croissant|paczek|paczki\b|drozdzowk|pieczyw|tost\b|tosty|toast|tortill|pitt?[ay]\b|lawasz|naan|focac|ciabat|suchar|paszteci|obwarzan|chalk|grzank|bajg|bochen|bochn|faworki|jagodziank|brioch|brioszk|muffin|babeczk|strucl|panetton|stollen|magdalenk|made?leine|donut|burek|borek|cynamonk|podplomyk|pumpern|cebularz|chaczapur|piadin|wrapy\b|wraps\b/],
   [2, 2, 'baked', /ciasto\b|ciasta\b|ciast\b|ciacho|sernik(?!ow)|szarlotk|makowiec|babk[ai]\b|rolad|tort\b|torty|tart[ay]\b|brownie|keks|mazurek|ekler|ptys|tiramis|placek|gofr|pins[ay]\b|rozek|racuch|piekarni(?!k)|wypiek|sekacz|tacos?\b|rwaniec|buchta|miodownik|bajaderk|karpatka|kopiec kret/],
   // Dry goods.
   [3, 2, 'grains', /mak[ai]\b|platki|platkow\b|granol|owsiank|jaglank|otreb|bulka tart|bulki tart|panier\b|panierk|kleik|skrobi|peczak|jagly\b|corn flakes|cheerios|chocapic|cini minis|semolin/],
@@ -153,7 +153,7 @@ const ROWS: readonly Row[] = [
   [3, 3, 'spices', /drozdze/, 'dairy'],
   [0, 1, 'spices', /do (?:ciast|wypiek|piecz|deser)\w*(?: (?:i|,) \w+)?/],
   // Dishes.
-  [3, 3, 'meals', /pierog|pierozk|kopytk|knedl|pyzy|nalesnik|golabk|bigos|flaki|flaczk|gulasz(?!ow)|zup[ay]\b|zup\b|krupnik|zalewajk|barszcz|zurek|zur\b|kapusniak|zapiekank|kanapk(?!ow)|sandwich|hot ?dog|hamburger|cheeseburger|falafel|sushi|salatk(?!ow)|surow(?:k|ek\b)|grochowk|nugget|kotlet|schabowy\b|klops|pulpet|risott|paella|danie\b|dania\b|dan gotow|frytk|hummus|humus|tofu|tempeh|krokiet|pizz|wrap\b|burrito|tortellin|raviol|pad thai|lunch|sajgon|spring roll|gyoza|dim sum|uszka|gnocchi|strips|pielmien|chinkal|khinkal|manty\b|fasolka po|zraz|leczo|ratatou|moussak|musak|tazin|seitan|kwasnic|kostki soj|potrawk|tteokbok\w*(?! sauce)|gotow\w+ potraw|potraw\w* gotow|onigiri|posilek|posilk|strogon|stroganow|kaszott|kartacz/],
+  [3, 3, 'meals', /pierog|pierozk|kopytk|knedl|pyzy|nalesnik|golabk|bigos|flaki|flaczk|gulasz(?!ow)|zup[ay]\b|zup\b|krupnik|zalewajk|barszcz|zurek|zur\b|kapusniak|zapiekank|kanapk(?!ow)|sandwich|hot ?dog|hamburger|cheeseburger|falafel|sushi|salatk(?!ow)|surow(?:k|ek\b)|grochowk|nugget|kotlet|schabowy\b|klops|pulpet|risott|paella|danie\b|dania\b|dan gotow|frytk|hummus|humus|tofu|tempeh|krokiet|pizz|wrap\b|burrito|tortellin|raviol|pad thai|lunch|sajgon|spring roll|gyoza|dim sum|uszka|gnocchi|strips|pielmien|chinkal|khinkal|manty\b|fasolka po|zraz|leczo|ratatou|moussak|musak|tazin|seitan|kwasnic|(?:kostki|granulat\w*) soj|potrawk|tteokbok\w*(?! sauce)|gotow\w+ potraw|potraw\w* gotow|onigiri|posilek|posilk|strogon|stroganow|kaszott|kartacz/],
   [2, 3, 'meals', /chlodnik|baba ghan|obiad\b|nasi gor|bami gor|lazani|mini ?burg|pancake|burger(?!ow)|kebab|kebap|gyros|klusk|rosol(?!ow)|lazank/],
   [1, 1, 'meals', /sznyc|(?:grochow|pomidorow|ogorkow|jarzynow|fasolow|grzybow|pieczarkow|cebulow|szczawiow|kalafiorow|brokulow|dyniow)a\b/],
   [0, 3, 'meals', /obiad|garmaz/],
@@ -161,7 +161,7 @@ const ROWS: readonly Row[] = [
   // Meat made to be eaten as it is, then fish.
   [3, 2, 'sausages', /kielbas|parowk|parowecz|kabanos|salami|minisal|baleron|pasztet|mortadel|kaszank|salceson|metka|frankfurt|wedlin|wedzonk|kindziuk|pepperon|chorizo|prosciut|jamon|serrano|iberico|salchich|serdelk|suszona wolow|jerky|berlinki|fuet\b|miesiw|nduja|guancial|pancett|bresaol|spianat|salsicc|foie gras|rillet|balleron|przysmak (?:sniad|drwal|wojsk)/],
   [2, 2, 'sausages', /hajduk|krakowska\b|szynk|szynecz|speck\b|coppa\b|konserwa\b|swiezonk|bekon|boczek|boczk[iu]|poledwic(?!zk)/],
-  [2, 2, 'fish', /losos|sledz|tunczyk|makrel|dorsz|pstrag|halibut|mintaj|morszcz|karp\b|karpia|szprot|sardyn|ancho[iv]|krewet|malz|kalmar|osmiorn|surimi|kawior|matwy\b|matwa\b|ikra\b|paprykarz|ryb[ay]\b|rybn|rybk|tilapi|pang[ai]\b|fladr|wegorz|sandacz|rolmops|omulk|omulek|mule\b|koreczk|mirun|plamiak|czarniak|szczupak|ustrz(?:yg|yk)|matjas|matias|bismarck|moskalik|krab\b|kraby|raki\b|rakow|kalamarn|limanda/],
+  [2, 2, 'fish', /losos|sledz|tunczyk|makrel|dorsz|pstrag|halibut|mintaj|morszcz|karp\b|karpia|szprot|sardyn|ancho[iv]|krewet|malz|kalmar|osmiorn|surimi|kawior|matwy\b|matwa\b|ikra\b|paprykarz|ryb[ay]\b|rybn|rybk|tilapi|pang[ai]\b|fladr|wegorz|sandacz|rolmops|omulk|omulek|mule\b|koreczk|mirun|plamiak|czarniak|szczupak|ustrz(?:yg|yk)|matjas|matias|bismarck|moskalik|krab\b|kraby|byczki|raki\b|rakow|kalamarn|limanda/],
 
   // What a thing is made of, or what it tastes of: true of the thing itself only when nothing else says what it is.
   [1, 2, 'meat', /mies[oa]\b|miesn|podrob|watrob|serca\b|ozor|kosci\b/],
@@ -169,10 +169,11 @@ const ROWS: readonly Row[] = [
   [1, 2, 'beef', /wolow|antrykot|rostbef|ligawa|stek\b|steki|befszt|ciele|angus|tatar|szponder|rozbratel/],
   [1, 2, 'pork', /wieprz|schab|karkow|karczek|golonk|zeberk|zeberek|zebra\b|lopatk|poledwiczk|slonin|podgardl/],
   [1, 2, 'lamb_game', /jagnie|baran|dzik|jelen|sarni|kroli[kc]|dziczyz|kozleci/],
+  [3, 2, 'legumes', /soczewic\w* (?:czerwon|zielon|brazow|czarn|zolt)/],
   [2, 2, 'legumes', /fasola\b|fasoli\b|groch\b|ciecierzyc|cieciork|soczewic/],
   [1, 2, 'legumes', /fasol|groch|ciecierz|soja\b|soi\b|bob\b(?! snail)|straczk/],
   [2, 2, 'nuts_seeds', /chia\b|orzechy|orzeszk|migdaly|pistacje|nerkowce/],
-  [3, 0, 'nuts_seeds', /dyni\w* luskan|pestk\w* (?:z )?dyni/],
+  [3, 0, 'nuts_seeds', /dyni\w* (?:luskan|pestk)|pestk\w* (?:z )?(?:dyni|slonecz)|peanut butter (?:\w+ )?(?:smoo|crun|creamy|\d)/],
   [1, 2, 'nuts_seeds', /nerkowc|slonecznik|pestki|siemi|sezam|mak\b|ziarna|ziarno|ziaren|wiork|fistasz|nasion/],
   [1, 0, 'nuts_seeds', /bakali/],
   [1, 1, 'nuts_seeds', /orzech|orzesz|migdal|pistacj|nerkow|pestk(?!ow)|kasztan|ostropest|len\b/],
@@ -192,7 +193,7 @@ const ROWS: readonly Row[] = [
   [0, 2, null, /superfood|bakali|mrozonk|konserwy|przetwory/],
 
   // Things that are no food.
-  [3, 4, 'no food', /szampon|odzywk|mydl|mydel|dezodor|antyperspir|perfum|peeling|serum\b|szczotk[aiy]\b|szczotecz|podpask|tampon|wkladk|pieluch|pieluszk|chustecz|recznik|serwet|scier|zmywak|gabk|worki|rekawic|odplam|odswiezacz|swiec[ae]\b|swieczk|znicz|zapalk|zapalnicz|bateri|zarowk|garnek|patelnia|talerz|sztucc|zabawk|klocki|lego\b|puzzle|kredk|zeszyt|dlugopis|papieros|tyton|zwirek|kreatyn|bcaa|wp[ci]\b|tabletki\b|kosmety|higien|chemia|tulipan|storczyk|poinsecj|chryzant|balsam(?!ic| z oct)|mask[ai]\b|maseczk|lakier|szmink|zmywacz|waciki|patyczki (?:hig|kosm|do usz)|prezerwat|nawoz|trocin|zwacz|kolagen\b|zel\w* energet|elektrolit\w* (?:\w+ )?(?:w |tabl|sasz|prosz|musuj|\d+ ?(?:tabl|sasz|szt))/],
+  [3, 4, 'no food', /szampon|odzywk|mydl|mydel|dezodor|antyperspir|perfum|peeling|serum\b|szczotk[aiy]\b|szczotecz|podpask|tampon|wkladk|pieluch|pieluszk|chustecz|recznik|serwet|scier|zmywak|gabk|worki|rekawic|odplam|odswiezacz|swiec[ae]\b|swieczk|znicz|zapalk|zapalnicz|bateri|zarowk|garnek|patelnia|talerz|sztucc|zabawk|klocki|lego\b|puzzle|kredk|zeszyt|dlugopis|papieros|tyton|zwirek|kreatyn|bcaa|wp[ci]\b|proteina z serwat|bial\w+ serwatk|tabletki\b|kosmety|higien|chemia|tulipan|storczyk|poinsecj|chryzant|balsam(?!ic| z oct)|mask[ai]\b|maseczk|lakier|szmink|zmywacz|waciki|patyczki (?:hig|kosm|do usz)|prezerwat|nawoz|trocin|zwacz|kolagen\b|zel\w* energet|zel (?:o )?smak|elektrolit\w* (?:\w+ )?(?:w |tabl|sasz|prosz|musuj|\d+ ?(?:tabl|sasz|szt))/],
   // By law a supplement, on the shelf a bottle of syrup.
   [2, 0, 'beverages', /suplement(?=\w* diety (?:\w+ ){1,6}\d{3} ml)/],
   [2, 2, 'no food', /suplement|whey/],
@@ -311,7 +312,7 @@ const ADJECTIVE = /^[a-z]+(?:ow[aey]|owych|[^i]n[ye]|[^i]nych)(?: |$)/
 /** "Z wieprzowiną", "bez cukru", "puszka" say nothing of what the thing is. */
 const SILENT = /^(?:w|we|z|ze|o|na|bez(?! gluten)) (?!piekarn)|^(?:puszk|sloik|butelk|karton|saszet)\w*$/
 /** Nor does what the things of a shelf are for: "dodatki do zup i sosów". */
-const FOR_WHAT = /(?:^| )do (?:zup|sos|mies|ryb|salat|kaw|dan|grill|sushi)\w*(?: (?:i|,) \w+)*/g
+const FOR_WHAT = /(?:^| )do (?:zup|sos|mies|drob|ryb|salat|kaw|dan|grill|sushi)\w*(?: (?:i|,) \w+)*/g
 
 /** "Desery, napoje i serki" under "Nabiał": first what the wider shelf says too. */
 function sorted(said: Row[], wider: readonly string[]): Row[] {
@@ -388,18 +389,25 @@ const ANIMALS: readonly [RegExp, FoodCategory][] = [
 const animalIn = (words: string): FoodCategory | null => ANIMALS.find(([one]) => one.test(words))?.[1] ?? null
 
 const COOKED = /(?:^| )(?:wedzon|z (?:\w+ )?wedzarn|pieczon|(?<!wolno )gotowan|parzon|dojrzew|suszon|podsusz|maslan|sopock|konserw)/
+/** A breast that weighs so little is cut for bread. */
+const SLICED = /(?:^| )(?:piers|schab|filet|karkow)\w* (?:\S+ )*(?:[5-9]\d|1[0-6]\d) ?g(?: |$)/
+/** Sold by weight, with the price of 100 grams in the name. */
+const RAW = /(?:^| )(?:swiez|surow|peklowan)/
 const JELLIED = /(?:^| )w (?:\w+ )?galare/
 /** A ham among raw meat is a raw one, unless it says what was done to it. */
 const HAMS = /(?:^| )(?:szynk|boczek|boczk|poledwic)/
-const READY = /wedz(?:on|arn)|sopock|lososi|maslan|pieczon|gotowan|parzon|dojrzew|suszon|plast|konserw|wedlin|krakow|tost|kanapk/
+const READY = /wedz(?:on|arn)|sopock|lososi|maslan|pieczon|gotowan|parzon|dojrzew|suszon|plast|konserw|wedlin|krakow|tost|kanapk|(?:^| )(?:[5-9]\d|1\d\d|2[0-4]\d) ?g(?: |$)/
 /** A dinner with what goes with it, and meat dressed in something. */
 const WITH_A_SIDE = /(?:^| )(?:z (?:\w+ )?(?:ryzem|makaronem|kasza|kaszotto|ziemniak\w+|puree|frytkami|klusk\w+|kluseczk\w+|kopytkami|gnocchi|kuskusem|bulgurem|penne|tagliatelle|spaghetti)|na (?:\w+ )?(?:makaronie|ryzu|kaszy|puree))(?: |$)/
 const DRESSED = /(?:^| )(?:w (?:\w+ )?sosie|panier|w (?:\w+ )?panierc|nadziew|faszer|cordon)/
 
 /** A ham of peas is a dinner without meat, as tofu is. */
-const WITHOUT_MEAT = /(?:^| )(?:bezmies|bezryb|wegan|wegetar|wege\b|vege\b|(?<!olej\w* |tluszcz\w* )roslinn|sojow|seitan|zamiast)/
+const WITHOUT_MEAT = /(?:^| )(?:well well|lunter|vemondo|bezmies|bezryb|wegan|wegetar|wege\b|vege\b|(?<!olej\w* |tluszcz\w* )roslinn|sojow|seitan|zamiast)/
 /** A shelf "Bez glutenu, wegańskie" has all kinds of things on it. */
 const SHELF_OF_DIETS = /zdrow|diet|spec|gluten/
+
+/** Cubes of it stand among the spices. */
+const BOUILLON = /(?:^| )rosol(?: |$)/
 
 const IN_CHOCOLATE = /(?:^| )(?:(?:w|z) (?:\w+ ){0,2}(?:czekol|polew)|obl\w+ czekol|czekoladow\w+ polew|w (?:\w+ )?karmel)/
 const WAFERS = /(?:^| )(?:wafl|krazk)/
@@ -469,7 +477,9 @@ function madeOf(row: Row, thing: Thing): FoodCategory | null {
   const category = kind as FoodCategory
   switch (category) {
     case 'sausages':
-      return HAMS.test(words) && !READY.test(words) && isAmongRawMeat(thing) ? animalIn(words) ?? 'pork' : category
+      return says === 2 && HAMS.test(words) && !READY.test(words) && isAmongRawMeat(thing) ? animalIn(words) ?? 'pork' : category
+    case 'spices':
+      return BOUILLON.test(words) ? 'soups_sauces' : category
     case 'fish': case 'soups_sauces': case 'vegetables': case 'legumes':
       return WITH_A_SIDE.test(words) ? 'meals' : category
     case 'nuts_seeds': case 'fruits': case 'snacks':
@@ -493,7 +503,7 @@ const isBakedAtHome = (thing: Thing): boolean => TO_BAKE.test(thing.words) || is
 function ofMeat(kind: Kind, thing: Thing): FoodCategory | null {
   const { words, shelves, shelf } = thing
   if (JELLIED.test(words) || WITH_A_SIDE.test(words) || (DRESSED.test(words) && !shelf.some((row) => MEATS.has(row[2])))) return 'meals'
-  if (COOKED.test(words) || isOn(thing, TINNED)) return 'sausages'
+  if (COOKED.test(words) || (kind !== 'beef' && SLICED.test(words) && !RAW.test(words)) || isOn(thing, TINNED)) return 'sausages'
   const animal = animalIn(words)
   if (animal !== null || kind !== 'meat') return animal ?? kind as FoodCategory
   // "Mięso, drób, wędliny" has no animal to say of what the thing is.
