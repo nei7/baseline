@@ -241,6 +241,15 @@ describe('looking at a listed shop', () => {
     }
   })
 
+  it('asks for no page of what another page has said already', async () => {
+    const site = leafletSites({ [LIST]: list, [page('1')]: 'mleko, sól' })
+    replaceSites(site)
+    const talkative: ListedShop = { ...shop, page: { ...shop.page!, others: () => new Map([['2', { ingredients: 'mleko, sól, annato' }], ['3', { ingredients: 'woda' }]]) } }
+    expect(await refreshList(talkative, TODAY)).toMatchObject({ read: 1 })
+    expect(site.asked).toEqual([LIST, page('1')])
+    expect(await productsOf(['Testowy'])).toMatchObject([{ ingredients: 'mleko, sól', pageReadOn: TODAY }, { ingredients: 'mleko, sól, annato', pageReadOn: TODAY }])
+  })
+
   it('leaves everything as it was when the site does not answer', async () => {
     replaceSites(leafletSites({ [LIST]: list }))
     await refreshList(shop, TODAY)

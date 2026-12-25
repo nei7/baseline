@@ -167,6 +167,7 @@ async function readPages({ chain, page }: ListedShop, ask: Get, today: LocalDate
     .filter(({ product: { listedBy, readOn, pageReadOn }, goneOn }) => goneOn === null && listedBy !== 'brand' && readOn === today && (pageReadOn === undefined || pageReadOn <= longAgo))
     .map(({ product }) => product)
     .toSorted((a, b) => ((a.pageReadOn ?? '') < (b.pageReadOn ?? '') ? -1 : (a.pageReadOn ?? '') > (b.pageReadOn ?? '') ? 1 : 0))
+  const waiting = new Map(due.map((product) => [product.id, product]))
   const attempt = patience(chain)
   let found: ShopProduct[] = []
   let read = 0
@@ -175,17 +176,24 @@ async function readPages({ chain, page }: ListedShop, ask: Get, today: LocalDate
     found = []
     await goOnLooking([chain])
   }
+  const put = (id: string, says: PageSays | null) => {
+    const product = waiting.get(id)
+    if (!product) return
+    waiting.delete(id)
+    found.push(withPage(product, says, today))
+  }
   try {
     for (const product of due) {
       if (read >= most) break
-      const address = page.of(product)
+      const address = waiting.has(product.id) ? page.of(product) : null
       if (address === null) continue
       const html = await attempt(address, () => ask(address).catch(unlessGone))
       if (html === undefined) continue
       read++
-      found.push(withPage(product, html === '' ? null : page.read(html, product), today))
+      put(product.id, html === '' ? null : page.read(html, product))
+      for (const [id, says] of page.others?.(html) ?? []) put(id, says)
       if (found.length >= SAVED_EVERY) await save()
-      if (read % 100 === 0) tell(`${read} of ${Math.min(due.length, most)} pages read`)
+      if (read % 100 === 0) tell(`${read} of ${Math.min(read + waiting.size, most)} pages read`)
     }
   } finally {
     await save()

@@ -80,6 +80,8 @@ export interface ListedShop {
     of(product: ProductFacts): string | null
     /** null where it is the page of no product any more. */
     read(html: string, product: ProductFacts): PageSays | null
+    /** Where the page says as much of others too, that by their numbers: theirs are not asked for then. */
+    others?(html: string): ReadonlyMap<string, PageSays>
   }
   /** After so many days without it on a list a product is gone: longer than usual where the lists have only what is on offer. */
   keptDays?: number
