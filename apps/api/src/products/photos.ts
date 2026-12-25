@@ -10,7 +10,7 @@ import { shopProducts } from '../db/schema'
 import { Refused, photographAt } from '../http/asking'
 import { ApiError } from '../http/errors'
 import { small } from '../leaflets/picture'
-import { fetchProductPicture } from '../nutrition/open-food-facts'
+import { keepProductPicture } from '../nutrition/open-food-facts'
 import { picturedAt } from '../nutrition/product-catalog'
 import { LISTED_SHOPS } from './chains'
 import { writePicture } from './folder'
@@ -41,7 +41,7 @@ const photosOf = (chain: string): readonly string[] => {
 /** Whether a photograph that is not here yet can be had for whoever wants to see it. */
 export function isWithinReach({ chain, photo }: Pick<Pictured, 'chain' | 'photo'>): boolean {
   if (photo === null) return false
-  return picturedAt(photo) !== null || photosOf(chain).includes(new URL(photo).hostname)
+  return picturedAt(photo) !== null || (URL.canParse(photo) && photosOf(chain).includes(new URL(photo).hostname))
 }
 
 /** Of each host, the last wanted at the end. */
@@ -70,7 +70,7 @@ async function fetchOne({ id, chain, number, photo }: Wanted): Promise<Buffer | 
   return webp
 }
 async function ofOpenFoodFacts(address: string): Promise<Buffer | null> {
-  const picture = await fetchProductPicture(address)
+  const picture = await keepProductPicture(address)
   return picture && small(Buffer.from(picture))
 }
 

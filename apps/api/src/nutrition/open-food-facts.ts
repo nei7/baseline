@@ -5,6 +5,7 @@
  */
 import type { BarcodeProduct } from '@baseline/shared'
 import { config } from '../config'
+import { Refused } from '../http/asking'
 import { throttle } from '../http/throttle'
 import { wholeListIn } from './printed-list'
 import { pictureNamed } from './product-catalog'
@@ -22,7 +23,7 @@ interface Connection {
   fetch: typeof fetch
   /** Before a lookup nobody waits for. */
   pauseMs?: number
-  /** Before a picture nobody waits for: plain files, of which the server may want a thousand at once. */
+  /** Before a picture that is kept: plain files, of which the server may want a thousand at once. */
   picturePauseMs?: number
 }
 const real: Connection = { contact: config.openFoodFacts.contact, fetch: (...request) => fetch(...request), pauseMs: 10_000, picturePauseMs: 1000 }
@@ -78,15 +79,20 @@ export function toProduct(answer: unknown): BarcodeProduct | null {
 
 const LARGEST_PICTURE = 500_000
 
-/** A picture of a product, for the browser, which connects to nobody but this server. They are plain files and, unlike the lookups, need no address to write to. */
-export async function fetchProductPicture(address: string): Promise<Uint8Array<ArrayBuffer> | null> {
+/** null where there is no small JPEG. They are plain files and, unlike the lookups, need no address to write to. */
+async function pictureAt(address: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const { contact, fetch: send } = connection
+  const response = await send(address, { headers: { 'User-Agent': `Baseline/${config.version}${contact ? ` (${contact})` : ''}` }, redirect: 'error', signal: AbortSignal.timeout(PATIENCE_MS) })
+  if (response.status === 404 || response.status === 410) return null
+  if (!response.ok) throw new Refused(new URL(address).hostname, response.status)
+  const picture = new Uint8Array(await response.arrayBuffer())
+  return picture[0] === 0xff && picture[1] === 0xd8 && picture.length <= LARGEST_PICTURE ? picture : null
+}
+
+/** A picture of a product, for the browser, which connects to nobody but this server. null also when they do not answer. */
+export async function fetchProductPicture(address: string): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
-    const response = await send(address, { headers: { 'User-Agent': `Baseline/${config.version}${contact ? ` (${contact})` : ''}` }, redirect: 'error', signal: AbortSignal.timeout(PATIENCE_MS) })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const picture = new Uint8Array(await response.arrayBuffer())
-    if (picture[0] !== 0xff || picture[1] !== 0xd8 || picture.length > LARGEST_PICTURE) throw new Error('that is not a small JPEG')
-    return picture
+    return await pictureAt(address)
   } catch (error) {
     console.warn(`Open Food Facts sent no picture: ${error instanceof Error ? error.message : String(error)}`)
     return null
@@ -129,10 +135,10 @@ async function unhurried(): Promise<void> {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** A picture for the server itself, which nobody waits for. */
+/** A picture that the server keeps. null where they have none there. Throws when they do not answer: another time they may. */
 export async function keepProductPicture(address: string): Promise<Uint8Array<ArrayBuffer> | null> {
   await pause(connection.picturePauseMs ?? 0)
-  return fetchProductPicture(address)
+  return pictureAt(address)
 }
 
 /**

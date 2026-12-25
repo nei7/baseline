@@ -3,10 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
+import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/client'
 import { shopProducts } from '../src/db/schema'
 import { replaceSites } from '../src/http/asking'
+import { replaceOpenFoodFacts } from '../src/nutrition/open-food-facts'
 import { pictureAddress, replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { useDataFolder } from '../src/products/folder'
 import { fetchPhotographs, isWithinReach, photographOf } from '../src/products/photos'
@@ -31,6 +33,7 @@ afterEach(async () => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   replaceSites(null)
+  replaceOpenFoodFacts(null)
   await emptyShelf()
   useDataFolder(null)
   rmSync(folder, { recursive: true, force: true })
@@ -74,6 +77,28 @@ describe('a photograph', () => {
     expect(await pictureOf('2')).toEqual({ photo: null, picture: null })
     for (const id of ['3', '4']) expect((await as(person).get(`/api/v1/shop-products/testowy-${id}/picture`)).status).toBe(404)
     expect(isWithinReach({ chain: 'Testowy', photo: photo('x', 'obcy.test') })).toBe(false)
+  })
+
+  it('whose address leads nowhere is none, and does not stand in the way of the others', async () => {
+    const person = await createPerson()
+    await putShelf([of('1', '/zdjecia/kefir.jpg'), of('2', photo('kefir'))])
+    const { items } = (await (await as(person).get('/api/v1/shop-products?date=2026-12-25&order=name')).json()) as { items: { hasPicture: boolean }[] }
+    expect(items.map(({ hasPicture }) => hasPicture)).toEqual([false, true])
+    expect((await as(person).get('/api/v1/shop-products/testowy-1/picture')).status).toBe(404)
+  })
+
+  it('that Open Food Facts does not have is none, but one that has not come may come another day', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const jpeg = await sharp({ create: { width: 300, height: 400, channels: 3, background: 'green' } }).jpeg().toBuffer()
+    const at = (name: string) => pictureAddress('5900000000015', name, 400)
+    await putShelf([of('1', at('front_pl.1')), of('2', at('front_pl.2')), of('3', at('front_pl.3'))])
+    const answers: Record<string, () => Response> = { [at('front_pl.1')]: () => new Response(null, { status: 404 }), [at('front_pl.2')]: () => new Response(new Uint8Array(jpeg)) }
+    replaceOpenFoodFacts({ contact: null, fetch: (input) => Promise.resolve(answers[String(input)]?.() ?? new Response('busy', { status: 503 })) })
+    expect(await photographOf(asked('1', at('front_pl.1')))).toBeNull()
+    expect(await pictureOf('1')).toEqual({ photo: null, picture: null })
+    expect(await photographOf(asked('2', at('front_pl.2')))).not.toBeNull()
+    await expect(photographOf(asked('3', at('front_pl.3')))).rejects.toMatchObject({ status: 503 })
+    expect(await pictureOf('3')).toEqual({ photo: at('front_pl.3'), picture: null })
   })
 
   it('that the shop does not have after all is that of Open Food Facts the next time', async () => {
