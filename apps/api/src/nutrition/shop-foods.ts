@@ -39,8 +39,8 @@ const listed = (from: string) => sql.raw(COLUMNS.map((name) => `${from}.${name}`
 /**
  * Writes them to `foods`, of several products that are one food the one whose values are the surest. Nothing is ever
  * deleted: somebody may have eaten it. But what no product is any more, for its values cannot be, or it is
- * food for small children, or a shop lists it now under a number of its own, is found no more. What a shop has only
- * stopped listing stays.
+ * food for small children, or a shop lists it now under a number of its own, is found no more, unless somebody has eaten
+ * it: then it is still among what they had last. What a shop has only stopped listing stays.
  */
 export async function seedShopFoods(tx: Tx = db): Promise<void> {
   await tx.execute(sql`
@@ -56,5 +56,7 @@ export async function seedShopFoods(tx: Tx = db): Promise<void> {
     where (${listed('foods')}) is distinct from (${listed('excluded')})`)
   await tx.execute(sql`
     update foods set deleted_at = now()
-    where source = ${SHOP_SOURCE} and deleted_at is null and not exists (select 1 from shop_products where shop_products.food_id = foods.id)`)
+    where source = ${SHOP_SOURCE} and deleted_at is null
+      and not exists (select 1 from shop_products where shop_products.food_id = foods.id)
+      and not exists (select 1 from food_usage where food_usage.food_id = foods.id)`)
 }

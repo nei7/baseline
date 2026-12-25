@@ -6,7 +6,7 @@ import { addDays } from '@baseline/shared'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/client'
-import { foods, shopProducts } from '../src/db/schema'
+import { foodUsage, foods, shopProducts } from '../src/db/schema'
 import { replaceProductCatalog } from '../src/nutrition/product-catalog'
 import { shopFoodId } from '../src/nutrition/shop-foods'
 import type { ShopProduct } from '../src/products/facts'
@@ -15,6 +15,7 @@ import { takeOverFile } from '../src/products/older-file'
 import { beginLooks, endLooks, forgetLongGone, leaveProducts, looks, productsOf, putProducts, shelfOf } from '../src/products/store'
 import { listsDue, sourcesDue } from '../src/products/weekly'
 import { workOut } from '../src/products/worked'
+import { createPerson } from './helpers'
 import { PRODUCTS } from './setup/products'
 import { emptyShelf, putShelf, shopProduct, stock } from './setup/shop-products'
 
@@ -65,7 +66,6 @@ describe('the file of an older version', () => {
     expect(await productsOf(['Lidl'])).toHaveLength(1)
   })
 
-  it('may not be there', async () => {
   it('is put in from its beginning where the first time was cut short', async () => {
     const products = ['1', '2', '3'].map((id) => shopProduct({ id, name: `Kefir ${id}` }))
     file({ asOf: '2026-12-22', products })
@@ -77,6 +77,7 @@ describe('the file of an older version', () => {
     expect(await takeOverFile()).toBeNull()
   })
 
+  it('may not be there', async () => {
     expect(await takeOverFile()).toBeNull()
     expect(await sourcesDue(TODAY)).toEqual([])
   })
@@ -111,9 +112,9 @@ describe('what is known of the products', () => {
     expect(await db.select({ name: foods.name }).from(foods).where(eq(foods.source, 'shop'))).toEqual([{ name: 'Kefir naturalny 400 g' }])
     const [other] = await productsOf(['Drugi'])
     await putProducts([{ ...other!, per100: { ...other!.per100!, kcal: 64 } }])
-    expect(await workOut()).toBe(2)
     // In how many chains it is does not change when one of them is read again.
     expect((await rowOf('drugi-70')).chains).toBe(2)
+    expect(await workOut()).toBe(2)
     expect((await rowOf('pierwszy-7')).known?.per100?.kcal).toBe(64)
   })
 
@@ -136,6 +137,16 @@ describe('a product that is not listed any more', () => {
     expect((await rowOf('lidl-1')).goneOn).toBe(TODAY)
     await forgetLongGone(addDays(TODAY, 730))
     expect(await rowOf('lidl-1')).toBeUndefined()
+  })
+
+  it('is still among what somebody has eaten, also when it went before there was a database of the shops', async () => {
+    const { id: userId } = await createPerson()
+    const [eaten, never] = ['7', '8'].map((id) => ({ id: shopFoodId({ chain: 'Lidl', id }), source: 'shop', name: `Kefir ${id}`, kcal: 50, proteinG: 3, fatG: 2, carbsG: 5 }))
+    await db.insert(foods).values([eaten!, never!])
+    await db.insert(foodUsage).values({ userId, foodId: eaten!.id, lastGrams: 200 })
+    await putShelf([valued('1', 'Maślanka 500 g')])
+    const isFound = async (id: string) => (await db.select().from(foods).where(eq(foods.id, id)))[0]?.deletedAt === null
+    expect([await isFound(eaten!.id), await isFound(never!.id)]).toEqual([true, false])
   })
 })
 
