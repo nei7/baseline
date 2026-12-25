@@ -178,8 +178,11 @@ function brandInFront(name: string, brands: ReadonlySet<string>): string | null 
 
 /** What one of them weighs, more or less, and what is good about it: "Banan (średnia waga ok. 0,3 kg) – słodki owoc". The price is for a kilogram. */
 const EACH_WEIGHS = /\s*\([^)]*wa(?:ga|ży) .*$|\s+ok\.? ?[\d.,]+ ?kg$/i
-/** How it lies in the shop: "Rzodkiewka folia 125 g", "Ziemniaki luz". The film around a radish is no foil for the kitchen. */
-const PACKED = /\s+(?:folia|luz)(?=\s|$)/i
+/** How it lies in the shop: "Rzodkiewka folia 125 g", "Ziemniaki luz", "Czosnek szt." The film around a radish is no foil for the kitchen. */
+const PACKED = /(?<!\d)\s+(?:folia|luz|szt\.?|sztuka)(?=\s|$)/i
+/** Where a mango, a head of lettuce and a bunch of dill are, each for its price. How many heads of garlic are in a net, nobody says. */
+const ONE_BY_ONE = 'WARZYWA I OWOCE'
+const IN_A_NET = /siatka/i
 const NOT_EATEN = /suplement\w* diety|pałeczki \d+ par|mata bambusowa|woreczki na |(?:siatka|nici) wędliniarsk|^rózga|(?<!\p{L})ozdobna|pedigree/iu
 
 function tileOf({ on, filed, shelf, brands }: { on: Shelved | undefined, filed: Filed | undefined, shelf: string[], brands: ReadonlySet<string> }): Tile | null {
@@ -191,6 +194,7 @@ function tileOf({ on, filed, shelf, brands }: { on: Shelved | undefined, filed: 
   // Of the others only a shelf says if the price is that of one or of a kilogram.
   if (!on && !byWeight && size === null) return null
   const name = (byWeight ? thing.name.replace(EACH_WEIGHS, '') : thing.name).replace(PACKED, '')
+  const isOne = !byWeight && path[0] === ONE_BY_ONE && !IN_A_NET.test(name)
   return {
     id: thing.id,
     name: on?.hasKinds && !isOfSeveral(name) ? `${name} (różne smaki)` : name,
@@ -198,7 +202,7 @@ function tileOf({ on, filed, shelf, brands }: { on: Shelved | undefined, filed: 
     url: `${SITE}/produkt/${thing.slug}.html`,
     photo: thing.photo,
     path,
-    size,
+    size: size ?? (isOne ? '1 szt.' : null),
     byWeight,
     priceGr: thing.priceGr,
     regularPriceGr: thing.regularPriceGr,

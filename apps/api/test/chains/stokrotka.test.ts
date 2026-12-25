@@ -131,6 +131,19 @@ describe('the lists of Stokrotka', () => {
     expect(tiles.map(factsOf)).toMatchObject([{ name: 'Banan', amount: 1000, unit: 'g', loose: true }, { name: 'Filet z kurczaka', amount: 1000, priceGr: 1399, loose: true }, { name: 'Ziemniaki', loose: true }])
   })
 
+  it('have lettuce by the head, and do not say how many heads of garlic are in a net', async () => {
+    const path = 'WARZYWA I OWOCE > Warzywa'
+    const names = ['Sałata lodowa', 'Czosnek szt.', 'Czosnek siatka']
+    const tiles = await listed({ file: names.map((name, at) => filed(at + 1, name, { path })), shelves: shelfOf(...names.map((name, at) => onShelf(at + 1, name)), onShelf(4, 'Jaja 10 szt. L'), onShelf(5, 'Herbata czarna')) })
+    expect(tiles.map(factsOf)).toMatchObject([
+      { name: 'Sałata lodowa', amount: 1, unit: 'piece' },
+      { name: 'Czosnek', amount: 1, unit: 'piece' },
+      { name: 'Czosnek siatka', amount: null },
+      { name: 'Jaja 10 szt. L', amount: 10, unit: 'piece' },
+      { name: 'Herbata czarna', amount: null }
+    ])
+  })
+
   it('do not say which of several kinds a barcode is of', async () => {
     const [tile] = await listed({ shelves: shelfOf(onShelf(1, 'Mus owocowy 100 g', { kind: 'Smak: jabłko' })), file: [filed(1, 'Mus owocowy 100 g', { barcode: '5900000000015' })] })
     expect(tile).toMatchObject({ name: 'Mus owocowy 100 g (różne smaki)', size: '100 g', barcode: null })
