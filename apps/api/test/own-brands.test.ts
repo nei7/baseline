@@ -29,6 +29,7 @@ const TODAY = '2026-12-21'
 const NEXT_WEEK = '2026-12-28'
 
 describe('the chain that has a product', () => {
+  const none = 'null null'
   const of = (found: Partial<FoundWhere>) => {
     const { chain, brand } = chainOf({ barcode: '5900000000701', name: 'Produkt', brands: '', stores: '', ...found }) ?? { chain: null, brand: null }
     return `${chain} ${brand}`
@@ -48,8 +49,23 @@ describe('the chain that has a product', () => {
     expect(of({ brands: 'Biedronka' })).toBe('Biedronka null')
   })
 
+  it('is told of any other chain in the same way', () => {
+    expect(['K-Classik', 'MILSANI', 'Comptor du Grain', 'Tomcio Paluch', 'Auchan, Pewni Dobrego', 'Auchan'].map((brands) => of({ brands }))).toEqual([
+      'Kaufland K-Classic', 'Aldi Milsani', 'E.Leclerc Comptoir du Grain', 'Żabka Tomcio Paluch', 'Auchan Pewni Dobrego', 'Auchan Auchan'
+    ])
+    // The longer name is of another chain than the shorter one.
+    expect([of({ brands: 'Rzeźnik' }), of({ brands: 'Rzeźnik Szymon' })]).toEqual(['Lidl Rzeźnik', 'POLOmarket Rzeźnik Szymon'])
+    expect([of({ barcode: '5903760700001' }), of({ barcode: '28000001' }), of({ brands: 'Zott', stores: 'Carrefour Express' })]).toEqual(['Lewiatan null', 'Aldi null', 'Carrefour null'])
+  })
+
+  it('is not told by a word that means something else as well, unless somebody typed it as the brand', () => {
+    expect([of({ name: 'Chleb codzienny' }), of({ name: 'Ser gouda 300 g netto' }), of({ name: 'Herbatniki Stokrotka', brands: 'Zott' })]).toEqual([none, none, none])
+    expect([of({ brands: 'Codzienny' }), of({ brands: 'Netto' }), of({ brands: 'Stokrotka' })]).toEqual(['Delikatesy Centrum Codzienny', 'Netto null', 'Stokrotka null'])
+    // That is another company.
+    expect(of({ brands: 'Netto Marken-Discount' })).toBe(none)
+  })
+
   it('is nobody where nothing tells, or two things tell differently', () => {
-    const none = 'null null'
     expect(of({ brands: 'Zott' })).toBe(none)
     // The beginning of another brand, and brands that others have as well.
     expect([of({ brands: 'Top Fruit' }), of({ brands: 'Castello' }), of({ brands: 'Dolina Dobra' })]).toEqual([none, none, none])
@@ -58,6 +74,7 @@ describe('the chain that has a product', () => {
     expect(of({ brands: 'Pilos', stores: 'Biedronka' })).toBe(none)
     expect(of({ brands: 'Aldi', barcode: '4056489000001' })).toBe(none)
     expect(of({ name: 'Lidl Dżem truskawkowy Rapsodia' })).toBe(none)
+    expect([of({ brands: 'K-Classic', barcode: '4056489000001' }), of({ brands: 'Pilos', name: 'Skyr Milsani' })]).toEqual([none, none])
   })
 })
 
@@ -104,6 +121,15 @@ describe('the products of the export', () => {
       exported('Śmietana łagodna', { values: [700, 3, 90, 90, null, null, null, null] })
     )).toEqual([])
     expect(rows(exported('Piwo bezalkoholowe jasne pełne', { brands: 'Lidl' }, 1))).toEqual([['5900000000001', 'Lidl', '2025-03-10', null, null, 'other']])
+  })
+
+  it('are not those Carrefour has made for its shops in France, though what Auchan has made there is sold here', () => {
+    const numbered = (barcode: string, brands: string): ExportedProduct => {
+      const { row: [, ...row], ...rest } = exported('Śmietana łagodna', { brands })
+      return { row: [barcode, ...row], ...rest }
+    }
+    const rows = [numbered('3560070000001', 'Carrefour'), numbered('5900000000015', 'Carrefour'), numbered('3596710000001', 'Auchan')]
+    expect(ownBrandRows(rows).map(([barcode, chain, , brand]) => [barcode, chain, brand])).toEqual([['5900000000015', 'Carrefour', 'Carrefour'], ['3596710000001', 'Auchan', 'Auchan']])
   })
 
   it('carry it with them when they are food for small children, or of a brand that sells only frozen things, also on a pack for two countries', () => {

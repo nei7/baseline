@@ -184,6 +184,12 @@ const NOT_FOOD = new Set(['alcoholic-beverages', 'pet-food', 'non-food-products'
 /** Wine and beer by their names, unless there is no alcohol in them, and what is taken by the dose. */
 const NOT_FOOD_NAMED = /^(piwo|wino|wodka|likier|nalewka|cydr|grzaniec)\b(?!.*(bezalk|0[.,]0))|suplement|elektrolit|\b(wp[ci]|whey)\b|^bialko (?!jaj)/
 
+/**
+ * Numbers of France and Belgium. What Carrefour has made for its shops there people have noted for Poland as well, but of
+ * the 648 such things only 97 were in its shops here on 2026-12-25. Those of Auchan and E.Leclerc are sold here by the hundred.
+ */
+const OF_FRANCE = /^(?:3\d\d|54\d)\d{10}$/
+
 /** The products of the own brands of the chains that are fit to be shown, of all those in the export. */
 export function ownBrandRows(all: readonly ExportedProduct[]): OwnBrandRow[] {
   const isPolish = polishNames(all.map(({ row: [, name] }) => inPolish(name)))
@@ -193,7 +199,7 @@ export function ownBrandRows(all: readonly ExportedProduct[]): OwnBrandRow[] {
     if (picture === null || photographedOn === null || photographedOn < PHOTOGRAPHED_SINCE || !isPolish(inPolish(name))) return []
     const from = chainOf({ barcode, name, brands, stores })
     const tags = tagsOf(tagged)
-    if (!from || isAny(tags, NOT_FOOD) || NOT_FOOD_NAMED.test(normaliseText(name))) return []
+    if (!from || (from.chain === 'Carrefour' && OF_FRANCE.test(barcode)) || isAny(tags, NOT_FOOD) || NOT_FOOD_NAMED.test(normaliseText(name))) return []
     const values = possible({ kcal, proteinG, fatG, carbsG, fiberG, sugarsG, satFatG, saltG })
     const { category, aisle } = placeOf(name, tagged) ?? { category: null, aisle: 'other' as const }
     // Values it cannot have would be passed over later, and then it would be guessed at from others: from itself as well.

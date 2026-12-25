@@ -1,7 +1,7 @@
 /**
  * Builds data/products-pl.json, the products sold in Poland that Open Food Facts knows,
  * data/product-ingredients-pl.json, what they are made of, and data/own-brand-products.json, those of
- * the own brands of Biedronka, Lidl and Dino, from its daily export (1.6 GB):
+ * the own brands of the chains, from its daily export (1.6 GB):
  *
  *   https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
  *
@@ -28,8 +28,9 @@
  * and with pictures only knew 65 of the 229 barcodes of food in a leaflet of Dino. A list of
  * ingredients is kept when at least half of it is in the table of ingredients of this app: those
  * are the ones in Polish that somebody has typed in with care. Which products of the own brands are kept,
- * out of those in the first file, stands in src/products/own-brand-sieve.ts: about 1600 on 2026-12-23. A change of
- * those rules needs the export again, and with the same export the other two files come out as they were.
+ * out of those in the first file, stands in src/products/own-brand-sieve.ts: about 2300 on 2026-12-25. A change of
+ * those rules needs the export again. With the same one the other two files come out as they were, but for lists of
+ * what the table of ingredients has learnt since.
  *
  * The result is committed. The server reads it into memory when somebody looks at an offer or at
  * the products of the shops (src/nutrition/product-catalog.ts).

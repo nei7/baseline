@@ -10,13 +10,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type Aisle, type FoodCategory, type LocalDate, nameKey, namesakeFinder, sameSize } from '@baseline/shared'
 import { type ProductFile, amountOf, productOf } from '../nutrition/product-catalog'
-import type { ProductFacts, ShopSite } from './facts'
+import type { ProductFacts } from './facts'
 import { textOf } from './labels'
 import { ownBrand, without } from './own-brands'
 import { apart } from './sites'
 
 /** barcode, chain, the day of the last photograph, the brand as it is shown, the category, and the aisle, or 'children' of food for small ones. The rest stands in the row of the product (product-catalog.ts). */
-export type OwnBrandRow = [barcode: string, chain: ShopSite, photographedOn: LocalDate, brand: string | null, category: FoodCategory | null, shelf: Aisle | 'children']
+export type OwnBrandRow = [barcode: string, chain: string, photographedOn: LocalDate, brand: string | null, category: FoodCategory | null, shelf: Aisle | 'children']
 
 export interface OwnBrandFile {
   meta: ProductFile['meta']
@@ -99,7 +99,7 @@ const isSame = (own: Said, listed: Said): boolean => {
  * Those of a chain that are not there yet.
  * @param there what the chain has from elsewhere: its own site, and Glovo.
  */
-export function ownBrandProducts(chain: ShopSite, there: readonly Named[]): ProductFacts[] {
+export function ownBrandProducts(chain: string, there: readonly Named[]): ProductFacts[] {
   // Numbers of Lidl have eight digits, as some barcodes do.
   const numbers = new Set(there.flatMap(({ id, barcode }) => (barcode === null ? [id] : [id, barcode])))
   const listed = there.map(saidBy).filter(({ words }) => words.size > 0)
