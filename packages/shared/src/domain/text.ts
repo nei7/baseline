@@ -13,7 +13,10 @@ const AFTER: Record<string, string> = { ą: 'a~', ć: 'c~', ę: 'e~', ł: 'l~', 
 
 /**
  * What a name is put in order by, compared sign by sign. The database has the products in this order without
- * knowing Polish, and the app puts the things of a person between them, so both have to go by the same.
+ * knowing Polish, and the app puts the things of a person between them, so both have to go by the same. What begins
+ * with a number comes after all the rest: among tens of thousands of products nobody looks for "0% cukru" first.
  */
-export const sortNameOf = (name: string): string =>
-  normaliseText(name.toLowerCase().normalize('NFC').replace(/[ąćęłńóśźż]/g, (letter) => AFTER[letter]!)).replace(/[^a-z0-9~ ]+/g, ' ').replace(/\s+/g, ' ').trim()
+export function sortNameOf(name: string): string {
+  const plain = normaliseText(name.toLowerCase().normalize('NFC').replace(/[ąćęłńóśźż]/g, (letter) => AFTER[letter]!)).replace(/[^a-z0-9~ ]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return /^\d/.test(plain) ? `~${plain}` : plain
+}

@@ -15,4 +15,8 @@ describe('the order of names', () => {
     // Typed on a computer that writes the mark after the letter.
     expect(sortNameOf('Żurek'.normalize('NFD'))).toBe(sortNameOf('Żurek'))
   })
+
+  it('has what begins with a number at the end', () => {
+    expect(inOrder(['7 zbóż', 'Żurek', '0% cukru', 'Ananas'])).toEqual(['Ananas', 'Żurek', '0% cukru', '7 zbóż'])
+  })
 })

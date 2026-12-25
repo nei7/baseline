@@ -1,15 +1,9 @@
 /** What a product is looked for by: made of its name when it is written, by the same rules the app compares names with. */
-import { calledBy, listName, nameHead, nameKey, normaliseText, wordsKey } from '@baseline/shared'
+import { calledBy, listName, nameHead, nameKey, normaliseText, sortNameOf, wordsKey } from '@baseline/shared'
 import { packed } from '../leaflets/sources'
 import type { ShopProduct } from './facts'
 
 type Named = Pick<ShopProduct, 'chain' | 'name' | 'brand' | 'amount' | 'unit'>
-
-/** The letters of Polish that come after another one, written so that the database puts them there without knowing Polish: "łosoś" after "lody" and before "makaron". */
-const AFTER: Record<string, string> = { ą: 'a~', ć: 'c~', ę: 'e~', ł: 'l~', ń: 'n~', ó: 'o~', ś: 's~', ź: 'z~', ż: 'z~~' }
-
-/** To be compared byte by byte. */
-export const sortNameOf = (name: string): string => normaliseText(name.toLowerCase().normalize('NFC').replace(/[ąćęłńóśźż]/g, (letter) => AFTER[letter]!)).replace(/[^a-z0-9~ ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
 /** With the brand, as a leaflet has it. */
 export const wholeName = ({ brand, name }: Pick<ShopProduct, 'name' | 'brand'>): string => `${brand ?? ''} ${name}`
