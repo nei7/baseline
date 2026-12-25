@@ -92,7 +92,7 @@ describe('the feed of Frisco', () => {
     )).toEqual(['Piwo bezalkoholowe', 'Wino Riesling 0%', 'Deserek jabłkowy', 'Gorący kubek żurek'])
   })
 
-  it('leaves out supplements, which say what they are, but not coffee in capsules', async () => {
+  it('leaves out supplements, but not coffee in capsules, nor the syrups and teas that by law are called that too', async () => {
     const sport = ['Zdrowie i suplementy', 'Elektrolity i izotoniki']
     expect(await names(
       product('1', 'Malina Suplement diety', ['Napoje', 'Syropy']),
@@ -102,8 +102,9 @@ describe('the feed of Frisco', () => {
       product('5', 'Tabliczka czekoladowa', ['Słodycze, przekąski, bakalie', 'Czekolady']),
       product('6', 'Elektrolity cytryna 20 tab.', sport),
       product('7', 'Napój izotoniczny cytryna', sport),
-      product('8', 'Witamina C', ['Zdrowie i suplementy', 'Suplementy diety i witaminy'])
-    )).toEqual(['Ananas', 'Kawa w kapsułkach (10 kaps.)', 'Tabliczka czekoladowa', 'Napój izotoniczny cytryna'])
+      product('8', 'Witamina C', ['Zdrowie i suplementy', 'Suplementy diety i witaminy']),
+      product('9', 'Shot magnezowy', ['Zdrowie i suplementy', 'Shoty'], { description: 'Suplement diety w płynie.' })
+    )).toEqual(['Malina Suplement diety', 'Czystek (20 tor.)', 'Ananas', 'Kawa w kapsułkach (10 kaps.)', 'Tabliczka czekoladowa', 'Napój izotoniczny cytryna'])
   })
 
   it('knows food for small children by its shelf', async () => {

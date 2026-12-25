@@ -57,9 +57,6 @@ function brandOf({ name, barcode }: Pick<Tile, 'name' | 'barcode'>): string | nu
   return known && wordsIn(name).includes(wordsIn(known)) ? known : (beginning(name, isBrand) ?? brandLast(name))
 }
 
-/** A supplement stays out by that word alone, as with the readers of other chains, though by law many a syrup and tea is called that too. */
-const isFood = (name: string): boolean => isFoodByName(name) && !/suplement/i.test(name)
-
 /**
  * All that the shops of a chain have. One that has closed for good is passed over, but where most of them show nothing
  * it is only the wrong moment to ask: then this throws, and the chain is asked again another day.
@@ -74,7 +71,7 @@ export async function inShops<Shop>(
   for (const [at, shop] of shops.entries()) {
     const before = found.size
     const tiles = await read(shop).catch((error: unknown) => (unlessGone(error), []))
-    const food = tiles.filter(({ name }) => isFood(name))
+    const food = tiles.filter(({ name }) => isFoodByName(name))
     if (food.length > 0) open++
     putInto(found, food)
     tell(`${food.length} in shop ${at + 1} of ${shops.length}, ${found.size - before} of them in none before`)

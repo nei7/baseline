@@ -257,6 +257,7 @@ describe('no food', () => {
   it('is not said of what comes with a thing or is in it', () => {
     expect(placeOn([], 'Herbatka malinowa z witaminą C 40 g')?.category).toBe('beverages')
     expect(placeOn(['Napoje'], 'Woda cytrynowa witaminy i minerały 555 ml')?.category).toBe('beverages')
+    expect(placeOn([], 'Aktiplus truskawka L.casei + witamina B6 6 x 100 g')).toEqual({ category: 'dairy_eggs', aisle: 'dairy' })
     expect(placeOn([], 'Jajko czekoladowe z zabawką 20 g')?.category).toBe('sweets')
     expect(placeOn([], 'Trufle z whisky 100 g')?.category).toBe('sweets')
   })

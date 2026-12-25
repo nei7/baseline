@@ -107,7 +107,7 @@ async function productsOn(ask: Ask, address: string): Promise<Listed[]> {
 
 /** The same thing once more, cheaper as it has to be eaten soon. */
 const EATEN_SOON = /^\s*\[(?:RATUJ|KRÓTKA DATA)\]/
-const NOT_EATEN = /^\s*(?:filtry?|wkład|cylinder|butelka|elektrolity)(?!\p{L})|suplement diety|naticol/iu
+const NOT_EATEN = /^\s*(?:filtry?|wkład|cylinder|butelka|elektrolity)(?!\p{L})|naticol/iu
 const isFood = ({ name, productType, attributes }: Listed): boolean => !attributes.contains_alcohol && productType !== 'complex-bundle' && !EATEN_SOON.test(name) && !NOT_EATEN.test(name)
 
 const DAY_MS = 86_400_000

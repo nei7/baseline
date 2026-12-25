@@ -111,7 +111,7 @@ const ROWS: readonly Row[] = [
   [1, 3, 'alcohol', /rum\b|gin\b|prosecco|martini|aperol|campari|lager\b|advocaat|soju\b|sake\b|win\b|vodka|bourbon|somersby|aperitiv/],
 
   // Milk and eggs.
-  [3, 3, 'dairy_eggs', /mleko\b|biomleko|kefir(?!ow)|maslank|skyr|serek|serk[iua]\b|serkow\b|serki|twarog(?!ow)|twaroz|mascarp|jaja\b|jajk|jajo(?!wat)|jogobell|activia|almette|actimel|danonk|danio\b|fantasia|nabial|homogen|serwatk|smietan\w* (?:(?:\w+ ){0,3}\d+ ?%|do kawy)|zabielacz/],
+  [3, 3, 'dairy_eggs', /mleko\b|biomleko|kefir(?!ow)|maslank|skyr|serek|serk[iua]\b|serkow\b|serki|twarog(?!ow)|twaroz|mascarp|jaja\b|jajk|jajo(?!wat)|jogobell|activia|almette|actimel|aktiplus|casei\b|danonk|danio\b|fantasia|nabial|homogen|serwatk|smietan\w* (?:(?:\w+ ){0,3}\d+ ?%|do kawy)|zabielacz/],
   [2, 3, 'dairy_eggs', /mleka\b|jogurt(?!ow)|jogurc|yoghurt|yogurt|smietan(?!k?ow)|maslo\b|masla\b|maselk|ghee|ser\b|sery\b|sera\b|serow\b|mozzarel|gouda|cheddar|camembert|brie\b|feta\b|parmez|parmig|gorgonz|ricott|emment|radamer|maa?sdam|tylzyc|raclette|rokpol|havarti|leerdam|zottarel|ayran|ementaler|edamsk|gruyer|hallou|oscyp|koryci|bryndz|bundz|burrat|manchego|pecorin|grana padano|shake\b/],
   [3, 1, 'dairy_eggs', /mleczk/],
   [2, 2, 'dairy_eggs', /deser(?!ow)|pudding|monte\b|panna cotta|creme brulee/],

@@ -43,7 +43,7 @@ const FOR_CHILDREN = /^Dla malucha i rodziców > (?:Deserki|Kaszki|Mleka modyfik
 /** So do bars, sauces without sugar and drinks for sport, among things for health. */
 const FOR_SPORT = /^(?:Zdrowie i suplementy > (?:Batony|Shoty|Elektrolity)|Suplementy ALLNUTRITION > Żywność dietetyczna)/
 const PILLS = /(?<!\p{L})(?:tabl?|kaps)(?:\.|let|uł)|saszetki elektrolit/iu
-/** A supplement has to be called that. "Żadne suplementy diety nie zastąpią" what is in a pineapple. */
+/** Among the bars and the drinks for sport. On a shelf of food it is a syrup or a tea, which by law is called that too (shelves.ts). */
 const SUPPLEMENT = /(?<!\p{L})suplement diety(?!\p{L})/iu
 /** What comes with coffee and breakfast stands among them. */
 const NOT_EATEN = /^(?:filiżank\p{L}*|kubek firmowy|zestaw kubków|shaker|torba)(?!\p{L})/iu
@@ -53,9 +53,9 @@ const SOBER = /bezalkohol|(?<!\d)0 ?%/i
 const MOST_ALCOHOL = 0.5
 
 function isFood({ name, description = '', isAlcohol, alcoholByVolume = 0 }: Listed, shelves: string): boolean {
-  if (isAlcohol || alcoholByVolume > MOST_ALCOHOL || NOT_EATEN.test(name.pl) || SUPPLEMENT.test(`${name.pl} ${description}`)) return false
+  if (isAlcohol || alcoholByVolume > MOST_ALCOHOL || NOT_EATEN.test(name.pl)) return false
   if (shelves.startsWith('Alkohole')) return SOBER.test(`${shelves} ${name.pl}`)
-  return FOOD.test(shelves) || FOR_CHILDREN.test(shelves) || (FOR_SPORT.test(shelves) && !PILLS.test(name.pl))
+  return FOOD.test(shelves) || (!SUPPLEMENT.test(`${name.pl} ${description}`) && (FOR_CHILDREN.test(shelves) || (FOR_SPORT.test(shelves) && !PILLS.test(name.pl))))
 }
 
 /** Its own shelves, the widest first; none when it has not been put on one yet. The others it stands on are of an occasion. */
