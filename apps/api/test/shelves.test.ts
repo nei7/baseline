@@ -113,6 +113,16 @@ describe('a name alone', () => {
     expect(placeOn([], 'Migdały w czekoladzie 100 g')?.category).toBe('sweets')
     expect(placeOn([], 'Śliwki w mlecznej czekoladzie')?.category).toBe('sweets')
     expect(placeOn([], 'Baryłki w czekoladzie 200 g')?.category).toBe('sweets')
+    expect(placeOn([], 'Toblerone Mleko 35 g X 24 szt.')?.category).toBe('sweets')
+  })
+
+  it('of a brand that is only called nearly as another one is not on the shelf of that', () => {
+    expect(placeOn([], 'Zott Monte 4 x 55 g')?.category).toBe('dairy_eggs')
+    expect(placeOn(['Owoce w zalewie'], 'Del Monte Brzoskwinia w plastrach 250 g')?.category).toBe('fruits')
+    expect(placeOn([], 'Grześki kakaowe 36 g')?.category).toBe('sweets')
+    expect(placeOn([], 'Verdin fix 20 torebek')?.category).toBe('beverages')
+    expect(placeOn([], 'Verdino Falafel 180 g')?.category).toBe('meals')
+    expect(placeOn(['Warzywa kiszone'], 'Grześkowiak Ogóreczki kiszone 500 g')?.category).toBe('vegetables')
   })
 
   it('without a word we know has no category', () => {

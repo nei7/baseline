@@ -48,9 +48,9 @@ const ROWS: readonly Row[] = [
   [3, 3, 'fruits', /goji\b|frytki jablk|suszon\w+ (?:plastr\w* )?(?:owoc|kaki|melon|kiwi|porzecz|morel|sliwk|zurawin|figi|figa|daktyl|mango|jabl|banan|grusz|jagod|ananas|brzoskw|wisni|czeres|aroni|goji|morw|kantalup|papaj|truskaw|malin)|skork\w* (?:\w+ )?(?:pomar|cytr)|(?:owoc|morel|sliwk|zurawin|figi|mango|jabl|banan|grusz|jagod|ananas|brzoskw|wisni|aroni|morw|kantalup|papaj|truskaw|malin)\w* (?:\w+ )?(?:suszon|liofil|kandyz)|liofiliz\w+ (?:owoc|mango|jabl|banan|truskaw|malin|jagod|wisni)|(?:kaki|melon|kiwi|porzecz)\w* suszon|rodzynk|daktyle|morwa/, 'dry'],
   [3, 3, 'vegetables', /suszon\w+ (?:grzyb|borowik|podgrzyb|pieczar|shii)|(?:grzyb|borowik|podgrzyb|prawdziw|shii?take|pieczar)\w* (?:\w+ )?suszon|grzyb\w* mun/, 'dry'],
   [3, 3, 'spices', /(?:bazyli|mieta|miety|natka|koperek|szczypior|kolendr|rozmaryn|szalwi|tymian|oregan|lubczyk|melis)\w* (?:\w+ )?(?:, )?(?:w donic|donic|swiez|pecz|ciet)|ziol\w* (?:w donic|swiez|donic|ciet)|swiez\w+ ziol/, 'produce'],
-  [3, 3, 'beverages', /(?:mieta|melis|rumian|szalwi|pokrzyw|lipa|skrzyp|dziuraw)\w* (?:\w+ )?(?:fix|ex\b|\d+ ?(?:sasz|tor|t\b)|do zaparz|ekspres|toreb|saszet)|verdin|fix suplement/],
+  [3, 3, 'beverages', /(?:mieta|melis|rumian|szalwi|pokrzyw|lipa|skrzyp|dziuraw)\w* (?:\w+ )?(?:fix|ex\b|\d+ ?(?:sasz|tor|t\b)|do zaparz|ekspres|toreb|saszet)|verdin\b|fix suplement/],
   [3, 2, 'fats_oils', /masl\w+ (?:rosl|wegan|kakaow|kokos)|margaryn|miks? tluszcz|mix tluszcz|tluszcz\w* (?:do smar|do piecz|mlecz|rosl)|miks do smar|mix do smar|masmix|finuu|delma\b|rama\b|benecol|kasia\b|flora\b|optima\b|slynne\b|lumiko|smarowidl\w* rosl/, 'dairy'],
-  [3, 0, 'sweets', /peanut butter (?:\w+ )?(?:czekol|cup|baton|cookie)|schogetten|kul\w+ mocy|energy balls|pepero\b/],
+  [3, 0, 'sweets', /peanut butter (?:\w+ )?(?:czekol|cup|baton|cookie)|schogetten|toblerone|kul\w+ mocy|energy balls|pepero\b/],
   [2, 2, 'nuts_seeds', /peanut butter|orzech\w* (?:wlosk|lask|brazyl|pekan|makadam|macadam|piniow)/],
   [2, 3, 'soups_sauces', /mlek\w+ kokos|smietank\w+ kokos|kokos\w+ (?:mlecz|smietan)|ekstrakt z (?:miazszu )?kokos|wyciag z kokos|coconut (?:milk|cream)/, 'canned'],
   [3, 3, 'sweets', /(?:kanapk|baton|tort|rozek|rozk|ciast|deser|kubecz|przekask|kostk)\w* lodow[aey]\b|mochi\b/, 'frozen'],
@@ -114,7 +114,7 @@ const ROWS: readonly Row[] = [
   [3, 3, 'dairy_eggs', /mleko\b|biomleko|kefir(?!ow)|maslank|skyr|serek|serk[iua]\b|serkow\b|serki|twarog(?!ow)|twaroz|mascarp|jaja\b|jajk|jajo(?!wat)|jogobell|activia|almette|actimel|aktiplus|casei\b|danonk|danio\b|fantasia|nabial|homogen|serwatk|smietan\w* (?:(?:\w+ ){0,3}\d+ ?%|do kawy)|zabielacz/],
   [2, 3, 'dairy_eggs', /mleka\b|jogurt(?!ow)|jogurc|yoghurt|yogurt|smietan(?!k?ow)|maslo\b|masla\b|maselk|ghee|ser\b|sery\b|sera\b|serow\b|mozzarel|gouda|cheddar|camembert|brie\b|feta\b|parmez|parmig|gorgonz|ricott|emment|radamer|maa?sdam|tylzyc|raclette|rokpol|havarti|leerdam|zottarel|ayran|ementaler|edamsk|gruyer|hallou|oscyp|koryci|bryndz|bundz|burrat|manchego|pecorin|grana padano|shake\b/],
   [3, 1, 'dairy_eggs', /mleczk/],
-  [2, 2, 'dairy_eggs', /deser(?!ow)|pudding|monte\b|panna cotta|creme brulee/],
+  [2, 2, 'dairy_eggs', /deser(?!ow)|pudding|(?<!del )monte\b|panna cotta|creme brulee/],
 
   [1, 1, 'dairy_eggs', /alpro\b|jaj\b|piatnic|laciat|mlekovit|mlekpol|bakoma|zott\b|hochland|president|turek\b|sierpc/],
 
@@ -126,7 +126,7 @@ const ROWS: readonly Row[] = [
   [3, 3, 'sweets', /pralin(?!ow)|bombonier|baton\b|batony|batonik|wafelk|wafelek|wafel\b|wafer|wafle|andrut|herbatnik|biszkopt(?!ow)|belvita|piernik|pierniczk|delicj|markiz|cukierk|cukierek|draze|zelk|zelek|zelik|lizak|gum[ay]\b|landryn|karmelk|krowk|michalk|chalw|sezamk|marcepan|nugat|pianki\b|marshmal|irysy|dzem|konfitur|marmolad|powidl|kisiel|budyn(?!iow)|galaretk|pastylk|dropsy|smiejzelk|petitk|cantuccin|marmalad|sponge cake|karma (?:bars|zadbaj)|ciastecz|ciastk|tabliczk|figurk|figurek|rachatl|kokosank|propolis|jelly bean|babciank|lokum|pismani|oblat/],
   [2, 3, 'sweets', /czekolad(?!ow|zie)|czekoladk|toffi|toffee|trufl|torcik|papier jadal|cannol|churros|profiterol|tartalet|fondant|sople\b|szyszk|miod\b|miody\b|miodu\b|miodow\b|cookie/],
   [1, 1, 'sweets', /krem\b|kremy\b/],
-  [1, 3, 'sweets', /nutella|m ?m ?s\b|halls|mentos|chupa chups|tic tac|orbit|haribo|nimm2|skittles|snickers|mars\b|twix|bounty|milky way|kitkat|kit kat|princess|prince polo|grzesk|knoppers|kinder|ferrero|rafael|raffael|merci|toffifee|lindt|lindor|milka|wedel|wawel|goplana|ritter|toblerone|oreo|jezyk|goralki|pryncy|krakuski|pieguski|lakotk|kardynalk|petit beur|leibniz|bahlsen|lambertz|kopernik\b|mieszko|solidarnosc|lubisi|werther|sniezka|jutrzenk|roshen|vobro|lion\b|frulove|fitking|nutlove|mikolaj/],
+  [1, 3, 'sweets', /nutella|m ?m ?s\b|halls|mentos|chupa chups|tic tac|orbit|haribo|nimm2|skittles|snickers|mars\b|twix|bounty|milky way|kitkat|kit kat|princess|prince polo|grzesk(?!owiak)|knoppers|kinder|ferrero|rafael|raffael|merci|toffifee|lindt|lindor|milka|wedel|wawel|goplana|ritter|toblerone|oreo|jezyk|goralki|pryncy|krakuski|pieguski|lakotk|kardynalk|petit beur|leibniz|bahlsen|lambertz|kopernik\b|mieszko|solidarnosc|lubisi|werther|sniezka|jutrzenk|roshen|vobro|lion\b|frulove|fitking|nutlove|mikolaj/],
   [2, 3, 'sweets', /slodycz|slodkosc/],
   [0, 1, 'sweets', /do smarow/],
   // Snacks.
