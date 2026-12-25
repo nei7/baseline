@@ -3,6 +3,8 @@ import { localDb, readCached, writeCached } from '~/offline/db'
 
 const ALL_KEY = 'shopping:all'
 const CURRENT_KEY = 'shopping:current'
+/** The one list there was before there were many. */
+const BEFORE_KEY = 'shopping:items'
 
 /**
  * The shopping lists. Shops are where a phone has no signal, so they work like the plan: they are
@@ -23,6 +25,8 @@ export const useShoppingStore = defineStore('shopping', () => {
   const itemsOn = (listId: string | null) => everything.value.filter(item => item.listId === listId)
   /** What is on the open one. */
   const items = computed(() => itemsOn(current.value))
+  /** How many things on a list still wait to be bought. */
+  const waitingOn = (listId: string | null) => itemsOn(listId).filter(item => !item.done).length
   const loaded = ref(false)
   const errorKey = ref<string | null>(null)
   const failed = ref(0)
@@ -62,7 +66,12 @@ export const useShoppingStore = defineStore('shopping', () => {
       const [stored, opened] = await Promise.all([readCached<Shopping>(local, ALL_KEY), readCached<string>(local, CURRENT_KEY)])
       if (!loaded.value) {
         current.value ??= opened ?? null
-        if (stored) take(stored)
+        if (stored) {
+          take(stored)
+        } else {
+          const before = await readCached<Omit<ShoppingItem, 'listId'>[]>(local, BEFORE_KEY)
+          if (before && !loaded.value) take({ lists: [], items: before.map(item => ({ ...item, listId: null })) })
+        }
       }
     }
     try {
@@ -164,5 +173,5 @@ export const useShoppingStore = defineStore('shopping', () => {
     errorKey.value = null
   }
 
-  return { lists, current, items, loaded, errorKey, failed, load, open, begin, rename, removeList, add, addFoods, setDone, remove, reset }
+  return { lists, current, items, waitingOn, loaded, errorKey, failed, load, open, begin, rename, removeList, add, addFoods, setDone, remove, reset }
 })

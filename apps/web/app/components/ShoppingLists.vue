@@ -1,11 +1,11 @@
 <script setup lang="ts">
-/** The shopping lists: which one is open, and beginning, naming and removing them. The main one always stays. */
+/** The shopping lists as cards: which one is open, how much each still has to buy, and beginning, naming and removing them. The main one always stays. */
 const { t } = useI18n()
 const router = useRouter()
 const store = useShoppingStore()
 
 const MAIN = 'main'
-const items = computed(() => [{ label: t('shopping.lists.main'), value: MAIN }, ...store.lists.map(({ id, name }) => ({ label: name, value: id }))])
+const cards = computed(() => [{ id: null, name: t('shopping.lists.main') }, ...store.lists].map(({ id, name }) => ({ id, name, waiting: store.waitingOn(id), isOpen: id === store.current })))
 const opened = computed(() => store.lists.find(({ id }) => id === store.current) ?? null)
 
 async function show(id: string | null) {
@@ -69,33 +69,53 @@ const actions = computed(() => [
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2">
-    <USelect
-      v-if="store.lists.length > 0"
-      :model-value="store.current ?? MAIN"
-      :items="items"
-      :aria-label="t('shopping.lists.which')"
-      class="min-w-0 flex-1 sm:max-w-xs"
-      @update:model-value="show($event === MAIN ? null : $event)"
-    />
-    <UDropdownMenu
-      v-if="opened"
-      :items="actions"
+  <div>
+    <ul
+      :aria-label="t('shopping.lists.all')"
+      class="grid grid-cols-2 gap-2 sm:grid-cols-3"
     >
-      <UButton
-        icon="i-lucide-ellipsis"
-        color="neutral"
-        variant="ghost"
-        :aria-label="t('shopping.lists.more', { name: opened.name })"
-      />
-    </UDropdownMenu>
-    <UButton
-      :label="t('shopping.lists.new')"
-      icon="i-lucide-list-plus"
-      color="neutral"
-      variant="outline"
-      @click="ask('new')"
-    />
+      <li
+        v-for="card in cards"
+        :key="card.id ?? MAIN"
+        class="relative"
+      >
+        <button
+          type="button"
+          class="h-full w-full rounded-lg border p-3 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
+          :class="[card.isOpen ? 'border-primary bg-primary/10' : 'border-default hover:bg-elevated', card.isOpen && card.id !== null && 'pr-11']"
+          :aria-pressed="card.isOpen"
+          @click="show(card.id)"
+        >
+          <span class="block font-medium break-words text-highlighted">{{ card.name }}</span>
+          <span class="block text-sm text-muted tabular-nums">{{ card.waiting > 0 ? t('shopping.lists.waiting', { n: card.waiting }) : t('shopping.lists.nothing') }}</span>
+        </button>
+        <UDropdownMenu
+          v-if="card.isOpen && card.id !== null"
+          :items="actions"
+        >
+          <UButton
+            icon="i-lucide-ellipsis"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            class="absolute top-2 right-2"
+            :aria-label="t('shopping.lists.more', { name: card.name })"
+          />
+        </UDropdownMenu>
+      </li>
+      <li>
+        <button
+          type="button"
+          class="flex h-full min-h-16 w-full items-center gap-2 rounded-lg border border-dashed border-accented p-3 text-left font-medium text-default hover:bg-elevated focus-visible:outline-3 focus-visible:outline-primary/40"
+          @click="ask('new')"
+        >
+          <UIcon
+            name="i-lucide-plus"
+            class="size-5 shrink-0"
+          />{{ t('shopping.lists.new') }}
+        </button>
+      </li>
+    </ul>
 
     <UModal
       v-model:open="namingOpen"

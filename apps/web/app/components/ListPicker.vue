@@ -17,7 +17,7 @@ const problem = ref<string | null>(null)
 const items = computed(() => [
   { label: t('shopping.lists.main'), value: MAIN },
   ...shopping.lists.map(list => ({ label: list.name, value: list.id })),
-  { label: t('shopping.lists.newOne'), value: NEW, icon: 'i-lucide-plus' }
+  { label: t('shopping.lists.new'), value: NEW }
 ])
 
 watch(picked, (value) => {
@@ -48,13 +48,13 @@ defineExpose({ settle })
 
 <template>
   <div class="grid gap-3">
-    <UFormField :label="t('shopping.lists.which')">
-      <USelect
-        v-model="picked"
-        :items="items"
-        class="w-full"
-      />
-    </UFormField>
+    <URadioGroup
+      v-model="picked"
+      :legend="t('shopping.lists.which')"
+      :items="items"
+      variant="card"
+      :ui="{ fieldset: 'grid grid-cols-2 gap-2' }"
+    />
     <UFormField
       v-if="picked === NEW"
       :label="t('shopping.lists.name')"
