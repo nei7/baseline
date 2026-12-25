@@ -9,11 +9,10 @@
 import { barcodeOf, localDateAt } from '@baseline/shared'
 import { unlessGone } from '../../http/asking'
 import { jsonAt } from '../../leaflets/sources'
-import { isAsServed } from '../as-served'
 import type { ShopValues } from '../facts'
 import { possible } from '../labels'
 import { carriedIn, inPlace } from '../maker-pages'
-import { type Ask, type ListedShop, type PageSays, type Tile, amountOf } from '../tiles'
+import type { Ask, ListedShop, PageSays, Tile } from '../tiles'
 
 const SITE = 'https://delio.com.pl'
 
@@ -201,11 +200,9 @@ function valuesOf({ energy_value_kcal, energy_value_kj, ...attributes }: Recorde
 /** What stands before the first thing in a list. */
 const BEFORE_LIST = /^[^\p{L}\p{N}]*(?:(?:lista |wykaz )?składnik(?:i|ów)(?: produktu)?\s*[:–-][^\p{L}\p{N}]*)?/iu
 
-function saidIn({ name, attributes }: Recorded, carried: string): PageSays {
+function saidIn({ attributes }: Recorded, carried: string): PageSays {
   const ingredients = inPlace(attributes.bi_ingredients, carried).replace(/<[^>]*>/g, ' ').replace(BEFORE_LIST, '').trim()
-  const per100 = valuesOf(attributes)
-  const isOfTheDish = per100 !== null && isAsServed({ name, ...amountOf(name, `${attributes.net_contain} ${attributes.contain_unit}`), ingredients }, per100)
-  return { brand: attributes.product_brand, ingredients, per100: isOfTheDish ? null : per100 }
+  return { brand: attributes.product_brand, ingredients, per100: valuesOf(attributes) }
 }
 
 /** The page's own product, one of a bundle, and those that go with it. */

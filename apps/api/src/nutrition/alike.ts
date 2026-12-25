@@ -17,9 +17,10 @@
  * 318 products of the shops it was tried on.
  */
 import { type ListedIngredient, nameStems, normaliseText, readIngredients } from '@baseline/shared'
+import { isAsServed } from './as-served'
 import { type LabelValues, type Share, roughSharesOf } from './ingredient-shares'
 import { canHave, isMade, isStaple } from './plain-food'
-import { type ProductRow, alikeInWords, listedProducts, productOf, similarProducts } from './product-catalog'
+import { type ProductRow, alikeInWords, amountOf, ingredientsUnder, listedProducts, productOf, similarProducts } from './product-catalog'
 
 interface Recipe {
   row: ProductRow
@@ -283,10 +284,12 @@ function madeAlike(product: Omit<Wanted, 'per100'>, onlyListed: boolean): Like[]
   // What a leaflet calls "Jogurt Fantasia Danone" its own packs call "Fantasia".
   const line = itself.length === 0 ? [] : [...mainOf(name)].filter((word) => !itself.includes(word) && new Set((byWord.get(word) ?? []).map((at) => normaliseText(all[at]!.row[2] ?? ''))).size <= MOST_MAKERS)
   const isLike = (row: ProductRow) => {
-    const [, its, maker, , kcal, proteinG, fatG, carbsG] = row
+    const [barcode, its, maker, quantity, kcal, proteinG, fatG, carbsG] = row
     if (!asStrong(percent, percentIn(its)) || (isDrink && kcal > MOST_IN_A_DRINK)) return false
     // Ice, whatever shelf it is on, has none.
     if (kcal > 0 && !canHave({ kcal, proteinG, fatG, carbsG }, product)) return false
+    // The values of a pudding as it is eaten say nothing of the powder that it is made of. On 2026-12-25 they were behind 360 of 5930 estimates of such things: 49 kcal in 100 g of dry jelly, which has 395.
+    if (!isDrink && isAsServed({ name: its, ...(amountOf(quantity) ?? { amount: null, unit: null }), ingredients: ingredientsUnder(barcode) }, { proteinG, fatG, carbsG })) return false
     // A chocolate egg is no egg, and chicken with bulgur is not bulgur.
     if (isMade(product.category) && isStaple(its)) return false
     const others = itself.length > 0 && wordsOf(row)

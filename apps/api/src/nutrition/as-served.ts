@@ -5,8 +5,7 @@
  * or by what it is called, has the values of the dish. On 2026-12-25 this found 295 of the 302 such tables that had been
  * found by hand among 5690 of Delio, and two more; of 1174 tables of Lisek it found 16, all of them such.
  */
-import type { OfferUnit } from '@baseline/shared'
-import type { ShopValues } from './facts'
+import type { Macros, OfferUnit } from '@baseline/shared'
 
 interface Packet {
   name: string
@@ -20,11 +19,11 @@ interface Packet {
 const LEAST_DRY_G = 40
 
 /** The first and so the greatest thing in it is dry. */
-const DRY = /^\P{L}*(?:cukier|glukoza|laktoza|maltodekstryna|syrop glukozowy|skrobi\p{L}*|mąka|semolina|makaron|(?:smażone )?kluski|nudle|ryż|kasza|bułka tarta|sól|chlorek potasu|żelatyna|tłuszcz palmowy|(?:\p{L}+ ){1,3}w proszku)(?!\p{L})/iu
+const DRY = /^\P{L}*(?:bio |ekologiczn\p{L}* )?(?:cukier|glukoza|laktoza|maltodekstryna|syrop glukozowy|skrobi\p{L}*|mąka|semolina|makaron|(?:smażone )?kluski|nudle|ryż|kasza|bułka tarta|sól|chlorek potasu|żelatyna|tłuszcz palmowy|(?:\p{L}+ ){1,3}w proszku)(?!\p{L})/iu
 const WATER = /(?<!\p{L})wod[aąyę](?!\p{L})/iu
 
 /** Sold dry in a sachet or a cup, though vegetables may stand first on its list, or the water of its noodles further on. */
-const SACHET = /(?<!\p{L})(?:zup[ak]\p{L}*|danie|gorący kubek|puree ziemniaczan\p{L}*)(?!\p{L})/iu
+const SACHET = /(?<!\p{L})(?:zup[ak]\p{L}*|danie|gorący kubek|puree ziemniaczan\p{L}*|budy[nń]|kisiel)(?!\p{L})/iu
 const NOODLES = /^\P{L}*(?:smażone )?(?:kluski|nudle|makaron)(?!\p{L})/iu
 const LARGEST_SACHET_G = 100
 
@@ -40,7 +39,7 @@ const BREW = /(?<!\p{L})(?:herbat\p{L}*|herbacian\p{L}*|kaw[ay]|yerba|napar|capp
 /** Yoghurt with coffee, or a purée with tea. */
 const WET_FIRST = /^\P{L}*(?:\p{L}+ )?(?:mleko|jogurt|śmietank?a|maślanka|przecier|puree|sok)(?! w proszku)(?!\p{L})/iu
 
-export function isAsServed({ name, amount, unit, ingredients }: Packet, { proteinG, fatG, carbsG, fiberG, saltG }: ShopValues): boolean {
+export function isAsServed({ name, amount, unit, ingredients }: Packet, { proteinG, fatG, carbsG, fiberG, saltG }: Pick<Macros, 'proteinG' | 'fatG' | 'carbsG'> & Partial<Pick<Macros, 'fiberG' | 'saltG'>>): boolean {
   const solid = proteinG + fatG + carbsG + (fiberG ?? 0) + (saltG ?? 0)
   // What is sold by the litre is as wet as it says.
   if (unit === 'ml' || solid >= LEAST_DRY_G) return false

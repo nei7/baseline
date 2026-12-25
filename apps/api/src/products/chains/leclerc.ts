@@ -11,22 +11,17 @@
  *
  * What both sell is not put together here: the app does that itself, by the barcode or by the same words and size.
  */
-import { type Question, Refused, unlessGone } from '../../http/asking'
+import { type Question, unlessGone } from '../../http/asking'
 import { squeezed } from '../../nutrition/product-catalog'
 import type { ProductFacts } from '../facts'
 import { type Element, attributeOf, linesOf, textIn, treeOf, within } from '../html'
+import { sizeIn } from '../kinds'
 import { textOf, valuesIn } from '../labels'
+import { again } from '../patience'
 import type { Ask, ListedShop, PageSays, Tile } from '../tiles'
 
 const BIELANY = 'https://leclerc.com.pl'
 const URSYNOW = 'https://leclerc.warszawa.pl'
-
-/** What does not come is asked for once more, as half an hour of questions would be lost with it. What is refused is not. */
-const again = (ask: Ask, url: string, question?: Question): Promise<string> =>
-  ask(url, question).catch((error: unknown) => {
-    if (error instanceof Refused && error.status < 500) throw error
-    return ask(url, question)
-  })
 
 // ---- shelves ------------------------------------------------------------------------------------
 
@@ -55,10 +50,6 @@ const NOT_EATEN = /^(?:pet butelka|szklo butelka|aluminium puszka|kosz \+)|mata 
 /** Among the drinks without alcohol. */
 const CIDER = /(?<!\p{L})cydr(?!\p{L})(?!.*(?:bezalkohol|0 ?%))/iu
 const isEaten = (name: string): boolean => !SUPPLEMENT.test(name) && !NOT_EATEN.test(name) && !CIDER.test(name)
-
-const MEASURE = /(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l|szt)(?![\p{L}\d])/giu
-/** The size a name has last, but for what is in brackets, as the pieces of a pack are: "40 g (20 x 2 g)". */
-const sizeIn = (name: string): string | null => (name.replace(/\([^)]*\)/g, ' ').match(MEASURE) ?? name.match(MEASURE))?.at(-1) ?? null
 
 /**
  * The brand in front of a name, in capitals: "PIĄTNICA Twaróg", "HiPP BIO Kaszka". A letter alone, or a word that says how

@@ -1,3 +1,5 @@
+import { type Get, type Question, Refused } from '../http/asking'
+
 /** Pages or photographs that did not come, one after another, before a site is left alone. */
 const MOST_MISSED = 5
 
@@ -18,3 +20,10 @@ export function patience(site: string) {
     }
   }
 }
+
+/** What does not come is asked for once more, where half an hour of questions would be lost with it. What is refused is not. */
+export const again = (ask: Get, url: string, question?: Question): Promise<string> =>
+  ask(url, question).catch((error: unknown) => {
+    if (error instanceof Refused && error.status < 500) throw error
+    return ask(url, question)
+  })

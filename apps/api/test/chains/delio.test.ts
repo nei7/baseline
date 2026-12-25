@@ -163,10 +163,8 @@ describe('the page of a product of Delio', () => {
     expect(read(page([own('A1', { energy_value_kcal: null, energy_value_kj: 1464 })]))?.per100).toMatchObject({ kcal: 350 })
   })
 
-  it('has no values that cannot be, nor those of the dish that is made of it', () => {
+  it('has no values that cannot be', () => {
     expect(read(page([own('A1', { bi_fat_content_saturated_fatty_acids: '28' })]))?.per100).toBeNull()
     expect(read(page([own('A1', { energy_value_kcal: 90, energy_value_kj: 377 })]))?.per100).toBeNull()
-    const soup = own('A1', { net_contain: 45, bi_ingredients: 'skrobia, sól, warzywa suszone', energy_value_kcal: 30, energy_value_kj: 126, bi_fat_content_total: '0.5', bi_fat_content_saturated_fatty_acids: '0.1', bi_carbohydrate_content: '5.6', bi_carbohydrate_content_sugars: '1', bi_protein_content: '0.8', bi_salt_content: '0.9' }, { name: 'Zupa jarzynowa' })
-    expect(read(page([soup]))).toMatchObject({ ingredients: 'skrobia, sól, warzywa suszone', per100: null })
   })
 })

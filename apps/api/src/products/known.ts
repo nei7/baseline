@@ -10,6 +10,7 @@
  */
 import { type FoodScore, type IngredientsFrom, type Macros, type SourcePage, type ValuesFrom, normaliseText } from '@baseline/shared'
 import { sameRecipe, valuesLike } from '../nutrition/alike'
+import { isAsServed } from '../nutrition/as-served'
 import { asOnLabel } from '../nutrition/ingredient-shares'
 import { canHave, isBySpoon, isNotRated, plainFood } from '../nutrition/plain-food'
 import { isBalanced } from '../nutrition/printed-list'
@@ -97,8 +98,10 @@ export function askedAbout(product: ToKnow, others: readonly ElsewhereSays[] = [
 
 export function workedOut(product: ToKnow, { maker, lisek, others, openFoodFacts }: Asked = askedAbout(product)): KnownProduct {
   const { name, what, brand, amount, unit, category, aisle, barcode, per100: label, ingredients: listed = null } = product
-  const right = <Values extends Macros>(values: Values | null | undefined): Values | null => (values && canHave(values, { name, category }) ? values : null)
-  const isRight = (row: ProductRow) => right(macrosOf(row)) !== null
+  /** null for values it cannot have, and for those of what is made of it with water or milk: what counts is in the pack. */
+  const right = <Values extends Macros>(values: Values | null | undefined, list: string | null = null): Values | null =>
+    values && canHave(values, { name, category }) && !isAsServed({ name, amount, unit, ingredients: list ?? listed }, values) ? values : null
+  const isRight = (row: ProductRow) => right(macrosOf(row), wholeListOf(row[0])) !== null
   const found = barcode === null ? undefined : productUnder(barcode)
   const byBarcode = found && isRight(found) ? found : null
   // What is said of this very product, the surest first. One of them may know only the list, and another only the values.
@@ -106,11 +109,11 @@ export function workedOut(product: ToKnow, { maker, lisek, others, openFoodFacts
   const several = isOfSeveral(name)
   const said = (from: IngredientsFrom, says: Omit<BarcodeAnswer, 'readOn'> | null, page?: SourcePage): Said => {
     const isIt = says !== null && !several && (says.name === null || shareWords(`${brand ?? ''} ${name}`, says.name))
-    return { from, list: isIt ? says.ingredients : null, values: isIt ? right(says.per100) : null, page }
+    return { from, list: isIt ? says.ingredients : null, values: isIt ? right(says.per100, says.ingredients) : null, page }
   }
   const own: Said[] = [
     { from: 'label', list: listed, values: right(label) },
-    { from: 'maker', list: maker?.facts.ingredients ?? null, values: right(maker?.facts.per100), page: maker ? { name: maker.maker.name, url: maker.url } : undefined },
+    { from: 'maker', list: maker?.facts.ingredients ?? null, values: right(maker?.facts.per100, maker?.facts.ingredients), page: maker ? { name: maker.maker.name, url: maker.url } : undefined },
     said('elsewhere', lisek, barcode === null ? undefined : { name: LISEK, url: lisekPage(barcode) }),
     ...others.map((other) => said('elsewhere', other, other.page)),
     { from: 'barcode', list: byBarcode && !several ? wholeListOf(byBarcode[0]) : null, values: byBarcode && macrosOf(byBarcode) },
@@ -145,7 +148,7 @@ export function workedOut(product: ToKnow, { maker, lisek, others, openFoodFacts
   if (plain) return whole(rounded(asOnLabel(plain.known.composition)), 'table')
   // Too few of what is on these shelves are in the copy, and their names are also those of crisps, seeds and drinks.
   const saysEnough = ownList !== null || (aisle !== 'produce' && category !== 'spices')
-  const guess = saysEnough && !notRated && !isSeveral && !bySpoon ? valuesLike({ name, what, brand, category, ingredients }) : null
+  const guess = saysEnough && !notRated && !isSeveral && !bySpoon ? right(valuesLike({ name, what, brand, category, ingredients }), ingredients) : null
   return whole(guess && rounded(guess), 'alike')
 }
 
