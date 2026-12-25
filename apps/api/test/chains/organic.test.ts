@@ -80,7 +80,7 @@ describe('the lists of Organic Market', () => {
         thing(1, 'DOBRE POLE Siemię lniane (500 g)', { on: 'superfoods', called: 'Superfoods' })
       ], { slug: 'dzieci' })
     })
-    expect(tiles.map(({ id, forChildren }) => [id, forChildren])).toEqual([['1', true], ['6', true]])
+    expect(tiles.map(({ id, forChildren }) => [id, forChildren])).toEqual([['1', true], ['3', undefined], ['6', true]])
   })
 
   it('are none when a page of them does not come, or has nothing', async () => {

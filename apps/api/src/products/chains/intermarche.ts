@@ -29,7 +29,7 @@ const FOOD = /^(?:nabial|owoce-i-warzywa|pieczywo|wedliny|ryby|dania-gotowe|mroz
 /** What stands among food all the same: flowers, cups, baskets with presents. */
 const NO_FOOD = /Alkohole >|> Kwiaty|> Akcesoria|> Kosze okolicznościowe|> [Ss]uplementy/
 /** Sweeteners come as tablets, too. */
-const NOT_EATEN = /suplement\w* diety|^(?!.*słodzik).*\d ?tablet|tabletki musuj|mata bambusowa|pałeczki \d+ par/i
+const NOT_EATEN = /^(?!.*słodzik).*\d ?tablet|tabletki musuj|mata bambusowa|pałeczki \d+ par/i
 const FOR_CHILDREN = /^Matka i dziecko|po \d+\.? miesi/i
 
 /** The shelves in the menu of every page of a shop. */

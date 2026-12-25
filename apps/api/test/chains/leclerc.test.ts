@@ -209,8 +209,8 @@ describe('the lists of E.Leclerc', () => {
     ])
   })
 
-  it('leave out what nobody eats or drinks, supplements and cider', async () => {
-    expect(names(await onJams(tile(2, 'Magnez suplement diety 60 kaps.'), tile(3, 'Mata bambusowa do sushi'), tile(4, 'Cydr jabłkowy 330 ml'), tile(5, 'Cydr jabłkowy bezalkoholowy 330 ml')))).toEqual(['Cydr jabłkowy bezalkoholowy 330 ml'])
+  it('leave out what nobody eats or drinks, protein in powder and cider', async () => {
+    expect(names(await onJams(tile(2, 'Odżywka białkowa 500 g'), tile(3, 'Mata bambusowa do sushi'), tile(4, 'Cydr jabłkowy 330 ml'), tile(5, 'Cydr jabłkowy bezalkoholowy 330 ml')))).toEqual(['Cydr jabłkowy bezalkoholowy 330 ml'])
     expect(names(await ofUrsynow(
       item('5900000000015', 'Mydło oliwkowe', { categories: [40, 41, 20, 21] }),
       item('5900000000022', 'Oliwa BIO 500 ml', { categories: [40, 41] }),

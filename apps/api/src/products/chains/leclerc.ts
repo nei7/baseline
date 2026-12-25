@@ -43,13 +43,13 @@ const vagueness = (path: readonly string[]): number => 1 + VAGUE.findLastIndex((
 
 // ---- names --------------------------------------------------------------------------------------
 
-/** A supplement has to be called that by law. */
-const SUPPLEMENT = /suplement diety|odżywka białkowa|(?<!\p{L})whey(?!\p{L})/iu
+/** Not all that by law is called a supplement: some syrups and teas are as well (shelves.ts). */
+const POWDER = /odżywka białkowa|(?<!\p{L})whey(?!\p{L})/iu
 /** What stands among food all the same: bottles to be brought back, a basket for presents, what sushi is made and eaten with. */
 const NOT_EATEN = /^(?:pet butelka|szklo butelka|aluminium puszka|kosz \+)|mata bambusowa|pałeczki (?:bambusowe|do sushi)|odświeżacz powietrza/i
 /** Among the drinks without alcohol. */
 const CIDER = /(?<!\p{L})cydr(?!\p{L})(?!.*(?:bezalkohol|0 ?%))/iu
-const isEaten = (name: string): boolean => !SUPPLEMENT.test(name) && !NOT_EATEN.test(name) && !CIDER.test(name)
+const isEaten = (name: string): boolean => !POWDER.test(name) && !NOT_EATEN.test(name) && !CIDER.test(name)
 
 /**
  * The brand in front of a name, in capitals: "PIĄTNICA Twaróg", "HiPP BIO Kaszka". A letter alone, or a word that says how

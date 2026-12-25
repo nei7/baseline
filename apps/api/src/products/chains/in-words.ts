@@ -46,8 +46,6 @@ const REMEDIES = /supplements|primabiotic|vital power|r-weiler|chela-?mag|gold[-
 const SWALLOWED = /kapsuł|\d ?kaps|table(?:tk|tek)/iu
 /** Coffee, sweeteners and drinks come in capsules and tablets as well. */
 const DISSOLVED = /kaw(?:[aęy](?!\p{L})|ow)|coffee|espresso|caff?[eéè]|lungo|latte|cappuccino|dolce gusto|słodzik|stewi|stevi|ksylitol|erytrytol|herbat|iso plus|izotoni|hydrotabs/iu
-/** What the shop itself calls one, in its name or in what is told of it. */
-export const isSupplement = (text: string): boolean => /suplement(?:y|u|em)? diety/i.test(text)
 /** What these shops have among their food and is none, by its name. */
 export const isNoFood = (name: string): boolean => THINGS.test(name) || REMEDIES.test(name) || (SWALLOWED.test(name) && !DISSOLVED.test(name))
 

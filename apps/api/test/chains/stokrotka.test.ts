@@ -165,7 +165,7 @@ describe('the lists of Stokrotka', () => {
   })
 
   it('leave out what is not eaten, and pictures that say there is none', async () => {
-    const tiles = await listed({ shelves: { ...shelfOf(onShelf(1, 'Pałeczki 4 pary'), onShelf(2, 'Magnez suplement diety 60 g'), onShelf(5, 'Woreczki na owoce 2 szt.'), onShelf(3, 'Rzodkiewka folia 125 g', { photo: 'template/rwd/images/no_photo.png' })), [`${SITE}/kaszki/?pp=100`]: shelf([onShelf(4, 'Kaszka ryżowa 230 g')]) } })
+    const tiles = await listed({ shelves: { ...shelfOf(onShelf(1, 'Pałeczki 4 pary'), onShelf(5, 'Woreczki na owoce 2 szt.'), onShelf(3, 'Rzodkiewka folia 125 g', { photo: 'template/rwd/images/no_photo.png' })), [`${SITE}/kaszki/?pp=100`]: shelf([onShelf(4, 'Kaszka ryżowa 230 g')]) } })
     expect(tiles.map(({ name, photo, forChildren }) => [name, photo, forChildren])).toEqual([['Rzodkiewka 125 g', null, undefined], ['Kaszka ryżowa 230 g', `${SITE}/files/fotob/product-4.jpg`, true]])
   })
 

@@ -39,11 +39,11 @@ describe('the lists of Rossmann', () => {
     expect(tiles[0]).toMatchObject({ priceGr: 249, regularPriceGr: 349, offerFrom: '2026-12-10', offerTo: '2026-12-30', barcode: '5900000000022' })
   })
 
-  it('leave out what is no food, or a supplement', async () => {
+  it('leave out what is no food, or a supplement that is not a tea', async () => {
     const { tiles } = await listed({
-      [`${FOOD}?Page=1`]: listOf([item(1, 'baton owsiany'), item(2, 'łyżeczki', { category: 'Dom i ogród-Kuchnia i jadalnia-Naczynia i sztućce' }), item(3, 'napój typu shot, Magnez, suplement diety')])
+      [`${FOOD}?Page=1`]: listOf([item(1, 'baton owsiany'), item(2, 'łyżeczki', { category: 'Dom i ogród-Kuchnia i jadalnia-Naczynia i sztućce' }), item(3, 'napój typu shot, Magnez, suplement diety'), item(4, 'herbata ziołowa, suplement diety')])
     })
-    expect(tiles.map(({ id }) => id)).toEqual(['1', '9'])
+    expect(tiles.map(({ id }) => id)).toEqual(['1', '4', '9'])
   })
 
   it('are none when a page does not come, or is another one than asked for', async () => {

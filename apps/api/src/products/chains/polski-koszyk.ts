@@ -12,7 +12,7 @@ import { textIn, treeOf } from '../html'
 import { sizeIn } from '../kinds'
 import { again } from '../patience'
 import type { Ask, ListedShop, PageSays, Tile } from '../tiles'
-import { insideOf, isNoFood, isSupplement, tablesIn, typedIn } from './in-words'
+import { insideOf, isNoFood, tablesIn, typedIn } from './in-words'
 import { thingsOn } from './shelf-by-shelf'
 
 const SITE = 'https://polskikoszyk.pl'
@@ -213,10 +213,7 @@ async function list(ask: Ask, tell: (text: string) => void): Promise<Tile[]> {
     const some = foods.slice(at, at + AT_A_TIME)
     const described = JSON.parse(await again(ask, `${API}/products/PLN/list/${some.map(({ item }) => item.id).join(',')}?limit=${AT_A_TIME}`)) as { list: { id: number, description: string | null }[] }
     const descriptions = new Map(described.list.map(({ id, description }) => [id, description ?? '']))
-    tiles.push(...structuredClone(some.flatMap(({ item, path }) => {
-      const description = descriptions.get(item.id) ?? ''
-      return isSupplement(`${item.name} ${description}`) ? [] : [tileOf(item, path, description)]
-    })))
+    tiles.push(...structuredClone(some.map(({ item, path }) => tileOf(item, path, descriptions.get(item.id) ?? ''))))
     if ((at / AT_A_TIME) % 50 === 0) tell(`${tiles.length} of ${foods.length} described`)
   }
   return tiles

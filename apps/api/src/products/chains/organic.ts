@@ -9,7 +9,7 @@ import { textIn, treeOf } from '../html'
 import { sizeIn } from '../kinds'
 import { textOf } from '../labels'
 import type { Ask, ListedShop, PageSays, Tile } from '../tiles'
-import { boxOf, groszeIn, insideOf, isNoFood, isSupplement, pieceOf, typedIn } from './in-words'
+import { boxOf, groszeIn, insideOf, isNoFood, pieceOf, typedIn } from './in-words'
 import { shelvesIn, thingsOn } from './shelf-by-shelf'
 
 const SITE = 'https://organic24.pl'
@@ -44,7 +44,7 @@ function tileOf(html: string, path: (address: string, name: string) => string[])
   if (!id || !url || !title || !shelf || !called) return null
   const on = path(shelf, textOf(called))
   const written = textOf(title).replace(/^[\s*%]+/, '')
-  if (!isFood(on) || isNoFood(written) || isSupplement(written) || NOT_EATEN.test(written)) return null
+  if (!isFood(on) || isNoFood(written) || NOT_EATEN.test(written)) return null
   const named = written.replace(SIZES, ' ').replace(MARKS, ' ').replace(/ - ?(?=BIO(?!\p{L}))/iu, ' ').replace(/\s+/g, ' ').replace(/[\s,-]+$/, '')
   const { name, size } = boxOf(named, [...written.matchAll(SIZES)].at(-1)?.[1] ?? sizeIn(written))
   const [now, always] = [/<div class="price nowrap">/, /<div class="price old_price">/].map((mark) => groszeIn(pieceOf(html, mark, '</div>')))

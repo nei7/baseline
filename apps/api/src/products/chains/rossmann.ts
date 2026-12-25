@@ -4,7 +4,7 @@
  * online shop: "ceny online i w drogeriach stacjonarnych mogą się różnić".
  */
 import { type ListedShop, type PageSays, type Tile, makersBarcode } from '../tiles'
-import { insideOf, isNoFood, isSupplement, pieceOf, tableOf, typedIn } from './in-words'
+import { insideOf, isNoFood, pieceOf, tableOf, typedIn } from './in-words'
 import { thingsOn } from './shelf-by-shelf'
 
 const SITE = 'https://www.rossmann.pl'
@@ -42,6 +42,9 @@ function carriedOn(html: string): Carried {
   const script = pieceOf(html, /<script id="__NEXT_DATA__"[^>]*>/, '</script>')
   return script === '' ? {} : (JSON.parse(script) as { props: { pageProps: Carried } }).props.pageProps
 }
+
+/** Most of what a chain of drugstores calls that is protein in powder and shots. By law some teas, juices and syrups are called that too. */
+const isSupplement = (name: string): boolean => /suplement diety/i.test(name) && !/(?<!\p{L})(?:herbat\p{L}*|sok|syrop|ziół)(?!\p{L})/iu.test(name)
 
 const inGrosze = (zloty: number): number => Math.round(zloty * 100)
 const nameOf = ({ name, caption }: Item): string => `${name.trim()} ${caption}`.trim()

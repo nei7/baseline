@@ -183,7 +183,7 @@ const PACKED = /(?<!\d)\s+(?:folia|luz|szt\.?|sztuka)(?=\s|$)/i
 /** Where a mango, a head of lettuce and a bunch of dill are, each for its price. How many heads of garlic are in a net, nobody says. */
 const ONE_BY_ONE = 'WARZYWA I OWOCE'
 const IN_A_NET = /siatka/i
-const NOT_EATEN = /suplement\w* diety|pałeczki \d+ par|mata bambusowa|woreczki na |(?:siatka|nici) wędliniarsk|^rózga|(?<!\p{L})ozdobna|pedigree/iu
+const NOT_EATEN = /pałeczki \d+ par|mata bambusowa|woreczki na |(?:siatka|nici) wędliniarsk|^rózga|(?<!\p{L})ozdobna|pedigree/iu
 
 function tileOf({ on, filed, shelf, brands }: { on: Shelved | undefined, filed: Filed | undefined, shelf: string[], brands: ReadonlySet<string> }): Tile | null {
   const thing = on ?? filed!

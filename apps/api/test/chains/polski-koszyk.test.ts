@@ -55,9 +55,9 @@ describe('the lists of Polski Koszyk', () => {
   it('have nothing of the parts it shows only to those who sign in, and nothing but food', async () => {
     const { tiles, asked } = await listed(
       { [`${SITE}/od-mleczarza`]: page(`"categories_to_block":"392,393,${ORGANIC}"`) },
-      onShelf(MILK, [thing(1, 'Jogurt 150 g'), thing(2, 'Napój piwny 0,5 l', { category: BEERS }), thing(3, 'Magnez 60 kapsułek'), thing(4, 'Proszek białkowy 300 g')]),
+      onShelf(MILK, [thing(1, 'Jogurt 150 g'), thing(2, 'Napój piwny 0,5 l', { category: BEERS }), thing(3, 'Magnez 60 kapsułek')]),
       onShelf(CHILDREN, [thing(5, 'Pieluchy 40 szt.', { category: NAPPIES })]),
-      described({ 1: null, 4: '<p>Suplement diety z białkiem serwatki</p>' })
+      described({ 1: null })
     )
     expect(tiles.map(({ id }) => id)).toEqual(['1'])
     expect(asked.filter((url) => url.includes(`/categories/${ORGANIC}/`))).toEqual([])
