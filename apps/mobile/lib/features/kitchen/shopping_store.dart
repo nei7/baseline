@@ -40,6 +40,9 @@ class ShoppingStore extends PersonalStore {
   /// What is on the open one.
   List<ShoppingItem> get items => _itemsOn(current);
 
+  /// How much of a list still has to be bought.
+  int waitingOn(String? listId) => everything.where((item) => item.listId == listId && !item.done).length;
+
   /// The open one, when it is one with a name.
   NamedList? get opened => lists.where((list) => list.id == current).firstOrNull;
 

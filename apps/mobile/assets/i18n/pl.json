@@ -1267,6 +1267,101 @@
     },
     "onOffer": "{n} składnik w promocji | {n} składniki w promocji | {n} składników w promocji"
   },
+  "mealPlans": {
+    "title": "Jadłospisy",
+    "lead": "Kilka dni jedzenia pod jedną nazwą, z oceną i listą zakupów.",
+    "new": "Nowy jadłospis",
+    "begin": "Utwórz",
+    "name": "Nazwa jadłospisu",
+    "nameLead": "Na przykład „Zwykły tydzień” albo „Dni treningowe”.",
+    "nameRequired": "Podaj nazwę jadłospisu.",
+    "howMany": "Ile dni",
+    "howManyHelp": "Najwyżej {n}. Dni możesz potem dodawać i usuwać.",
+    "empty": "Nie ma tu jeszcze żadnego jadłospisu. Ułożysz go z przepisów i produktów, a puste posiłki może wypełnić propozycja.",
+    "emptyPlan": "Dodaj coś do posiłków albo poproś o propozycję. Ocena pojawi się razem z pierwszą rzeczą.",
+    "gone": "Nie ma tu takiego jadłospisu.",
+    "days": "{n} dzień | {n} dni | {n} dni",
+    "average": "średnio {kcal} kcal dziennie",
+    "nothing": "jeszcze pusty",
+    "averageTitle": "Średnio na dzień",
+    "averageNote": "Pustych dni nie liczymy.",
+    "day": "Dzień {n}",
+    "dayLine": "{kcal} kcal · białko {protein} g",
+    "dayMore": "Dzień {n}: więcej",
+    "target": {
+      "near": "blisko celu",
+      "under": "brakuje około {n} kcal do celu",
+      "over": "około {n} kcal ponad cel"
+    },
+    "portions": "{n} porcja | {n} porcje | {n} porcji",
+    "addNamed": "Dzień {n}, {meal}: dodaj",
+    "addDay": "Dodaj dzień",
+    "copyDay": "Powiel dzień",
+    "removeDay": "Usuń dzień",
+    "toDiary": "Do dziennika",
+    "more": "Więcej",
+    "rename": "Zmień nazwę",
+    "duplicate": "Powiel jadłospis",
+    "duplicated": "To jest kopia jadłospisu",
+    "copyName": "{name} (kopia)",
+    "remove": "Usuń jadłospis",
+    "removeTitle": "Usunąć „{name}”?",
+    "removeLead": "Jadłospis zniknie. Wpisy w dzienniku i na listach zakupów zostaną.",
+    "ratingOffline": "Ocenę, cele i witaminy policzymy, gdy wróci połączenie.",
+    "add": {
+      "lead": "Wybierz przepis albo znajdź produkt, także ze sklepów i gazetek.",
+      "portionsLead": "Ile porcji na jedną osobę? Może być też pół.",
+      "moreRecipes": "Pokaż więcej przepisów"
+    },
+    "item": {
+      "open": "{name}: zmień ilość albo usuń",
+      "lead": "Zmień ilość dla jednej osoby albo usuń z jadłospisu.",
+      "recipe": "Otwórz przepis",
+      "remove": "Usuń"
+    },
+    "propose": {
+      "open": "Zaproponuj",
+      "title": "Propozycja na puste posiłki",
+      "lead": "Dobieramy przepisy do celu energii i białka, bez AI. To, co już wybrane, zostaje.",
+      "meatless": "Bez mięsa i ryb",
+      "meatlessNote": "Takich przepisów jest mniej, więc dania częściej się powtarzają, a białka może być mniej, niż mówi cel. Własnych przepisów tu nie bierzemy, bo nie wiemy, co w nich jest.",
+      "none": "Każdy posiłek ma już coś, więc nie ma czego dobierać.",
+      "aim": "Cel: {kcal} kcal dziennie.",
+      "aimUsual": "Nie masz ustalonych celów, więc dobieramy do {kcal} kcal dziennie.",
+      "another": "Inna propozycja",
+      "confirm": "Dodaj do jadłospisu"
+    },
+    "buy": {
+      "days": "Na które dni",
+      "people": "Dla ilu osób"
+    },
+    "diary": {
+      "title": "Zapisz w dzienniku",
+      "lead": "Wybrane posiłki trafią do dziennika jako zwykłe wpisy. Możesz je tam zmienić.",
+      "date": "Dzień w dzienniku",
+      "confirm": "Zapisz"
+    },
+    "nutrients": {
+      "title": "Mało: {n} witamina albo minerał | Mało: {n} witaminy albo minerały | Mało: {n} witamin albo minerałów",
+      "lead": "Tyle średnio wnosi jeden dzień, obok ilości, która wystarcza zdrowym dorosłym.",
+      "enough": "Ten jadłospis ma sporo wszystkich witamin i minerałów, które umiemy policzyć.",
+      "honest": "To szacunek z tabel, przed gotowaniem. Mniej w jadłospisie nie znaczy niedobór: jego stwierdza lekarz na podstawie badań."
+    },
+    "score": {
+      "raisedBy": "Najbardziej ją podnosi:",
+      "loweredBy": "Najbardziej ją obniża:",
+      "leftOut": "Bez tych rzeczy, bo ich nie oceniamy albo za mało o nich wiemy: {names}. Dlatego to szacunek.",
+      "estimated": "To szacunek: oceny części rzeczy policzyliśmy ze składu albo z podobnych produktów.",
+      "none": "Bez oceny. Oceniamy, gdy rzeczy, o których dość wiemy, dają co najmniej 80% energii jadłospisu.",
+      "how": {
+        "body": "Każde danie i każdy produkt mają ocenę od 1 do 100, liczoną metodą Food Compass 2.0. Ocena jadłospisu to ich średnia: im więcej coś daje energii, tym więcej w niej waży. Tak liczą ocenę całego jedzenia autorzy metody.",
+        "ours": "Pojedyncze oceny liczymy w przybliżeniu, z etykiet, składu i przepisów. Pomijamy rzeczy, których nie oceniamy, i wymieniamy je wyżej. To także nasza zasada.",
+        "scale": "Nie dzielimy jej na grupy „na co dzień” i „z umiarem”, bo ich progi są dla pojedynczych produktów. Całe jedzenie rzadko ma tak wysoki wynik: w badaniu 47 999 dorosłych w USA średnia wynosiła 35,5, a prawie nikt nie miał więcej niż 70. Tamte oceny liczono pierwszą wersją metody, więc nie porównuj ich wprost ze swoją.",
+        "sure": "W tym badaniu osoby, których jedzenie miało wyższą ocenę, rzadziej umierały. To związek, a nie dowód, że zmiana oceny coś da.",
+        "whole": "Ocena mówi o jadłospisie, a nie o Tobie ani o tym, co naprawdę zjadasz. Czy energia i białko pasują do Twoich celów, pokazujemy osobno."
+      }
+    }
+  },
   "shopping": {
     "title": "Lista zakupów",
     "lead": "Działa też bez zasięgu, na przykład w sklepie.",
@@ -1284,7 +1379,9 @@
       "main": "Główna lista",
       "which": "Lista zakupów",
       "new": "Nowa lista",
-      "newOne": "Nowa lista…",
+      "all": "Listy zakupów",
+      "waiting": "{n} do kupienia",
+      "nothing": "nic do kupienia",
       "name": "Nazwa listy",
       "nameLead": "Na przykład „Impreza” albo „Na weekend”.",
       "nameRequired": "Podaj nazwę listy.",

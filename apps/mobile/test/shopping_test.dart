@@ -10,7 +10,6 @@ import 'package:baseline/app/router.dart';
 import 'package:baseline/domain/kitchen.dart';
 import 'package:baseline/features/kitchen/shopping_store.dart';
 import 'package:baseline/i18n/texts.dart';
-import 'package:baseline/widgets/inputs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -100,13 +99,12 @@ class _Shop {
 void main() {
   setUpAll(prepare);
 
-  final switcher = find.byType(Choice<String>);
+  /// The card of a list, by what it says to somebody who hears the screen.
+  Finder card(String name) => find.bySemanticsLabel(RegExp('^${RegExp.escape(name)}(,|\$)'));
   ShoppingStore storeOf(Phone phone) => phone.container.read(shoppingProvider);
 
-  Future<void> choose(WidgetTester tester, String name) async {
-    await tap(tester, switcher);
-    await tap(tester, find.text(name).last);
-  }
+  Future<void> choose(WidgetTester tester, String name) => tap(tester, card(name));
+  String waiting(String name, int n) => '$name, ${n == 0 ? t('shopping.lists.nothing') : t('shopping.lists.waiting', {'n': n})}';
 
   Finder inSheet(Finder what) => find.descendant(of: find.byType(BottomSheet), matching: what);
 
@@ -139,12 +137,15 @@ void main() {
     final phone = await openAt(tester, '/nutrition/shopping', shop.answers);
     expect(find.text('Chleb'), findsOneWidget);
     expect(find.text('Lód'), findsNothing);
+    expect(find.bySemanticsLabel(waiting(t('shopping.lists.main'), 1)), findsOneWidget);
+    expect(find.bySemanticsLabel(waiting('Impreza', 1)), findsOneWidget);
     expect(find.byTooltip(t('shopping.lists.more', {'name': 'Impreza'})), findsNothing, reason: 'the main list is neither renamed nor removed');
 
     await choose(tester, 'Impreza');
     expect(find.text('Chleb'), findsNothing);
     await addByHand(tester, 'Sok');
     await tap(tester, find.bySemanticsLabel(t('shopping.take', {'name': 'Lód'})));
+    expect(find.bySemanticsLabel(waiting('Impreza', 1)), findsOneWidget, reason: 'what is in the basket does not wait');
     expect(shop.items.values.map((item) => (item.name, item.listId, item.done)), [('Chleb', null, false), ('Lód', 'party', true), ('Sok', 'party', false)]);
 
     await tester.pumpWidget(const SizedBox());
@@ -167,10 +168,10 @@ void main() {
     await close(tester, phone);
   });
 
-  testWidgets('with the main list alone there is nothing to switch, and a new one needs a name', (tester) async {
+  testWidgets('the main list has its card also when it is the only one, and a new one needs a name', (tester) async {
     final shop = _Shop(items: [_item('bread', 'Chleb')]);
     final phone = await openAt(tester, '/nutrition/shopping', shop.answers);
-    expect(switcher, findsNothing);
+    expect(find.bySemanticsLabel(waiting(t('shopping.lists.main'), 1)), findsOneWidget);
     await tap(tester, find.text(t('shopping.lists.new')));
     await tap(tester, inSheet(find.text(t('common.save'))));
     expect(find.text(t('shopping.lists.nameRequired')), findsOneWidget);
@@ -227,7 +228,7 @@ void main() {
     expect(shop.lists, isEmpty);
     expect(find.text('Chleb'), findsOneWidget);
     expect(find.text('Lód'), findsNothing);
-    expect(switcher, findsNothing);
+    expect(card('Impreza'), findsNothing);
     await close(tester, phone);
   });
 
@@ -275,7 +276,7 @@ void main() {
       'GET /api/v1/recipes/dish': _dish.toJson(),
     });
     expect(find.text('Chleb'), findsOneWidget);
-    expect(switcher, findsNothing);
+    expect(card(t('shopping.lists.main')), findsNothing);
     expect(find.text(t('shopping.lists.new')), findsNothing);
     await addByHand(tester, 'Masło');
     expect(changesOf(phone), ['PUT items Masło']);
@@ -334,7 +335,7 @@ void main() {
     final shop = _Shop();
     final phone = await openAt(tester, '/nutrition/recipes/dish', shop.answers);
     await tap(tester, find.text(t('recipes.toShopping')));
-    await choose(tester, t('shopping.lists.newOne'));
+    await choose(tester, t('shopping.lists.new'));
     await tap(tester, find.text(t('recipes.buy.confirm')));
     expect(find.text(t('shopping.lists.nameRequired')), findsOneWidget);
     expect(changesOf(phone), isEmpty);

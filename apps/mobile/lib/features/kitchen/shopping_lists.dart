@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/schema.g.dart';
 import '../../app/reloading.dart';
+import '../../app/theme.dart';
 import '../../domain/ids.dart';
 import '../../i18n/texts.dart';
 import '../../widgets/basics.dart';
@@ -22,9 +23,106 @@ const _maxName = 60;
 /// Among the lists to choose from: one that is only being named.
 const _newList = 'new';
 
-Map<String, String> _choices(ShoppingStore store) => {mainList: t('shopping.lists.main'), for (final list in store.lists) list.id: list.name};
+/// Cards two in a row, each row as tall as its taller card.
+class _Cards extends StatelessWidget {
+  const _Cards(this.cards, {required this.label});
+  final List<Widget> cards;
+  final String label;
 
-/// The lists above what is on the open one. The main one always stays, so it is neither named nor removed.
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    label: label,
+    child: Gaps(8, [
+      for (var at = 0; at < cards.length; at += 2)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Expanded(child: cards[at]),
+              Expanded(child: at + 1 < cards.length ? cards[at + 1] : const SizedBox.shrink()),
+            ],
+          ),
+        ),
+    ]),
+  );
+}
+
+/// One shopping list, or the place for a new one. The chosen one is outlined and tinted.
+class _ListCard extends StatelessWidget {
+  const _ListCard(this.name, {super.key, this.line, this.icon, this.menu, required this.chosen, required this.onTap});
+  final String name;
+
+  /// Said under the name.
+  final String? line;
+  final IconData? icon;
+  final Widget? menu;
+
+  /// null for what is no list but a way to begin one.
+  final bool? chosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final on = chosen ?? false;
+    return Material(
+      color: on ? c.primary.withValues(alpha: 0.1) : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: on ? c.primary : (chosen == null ? c.accented : c.border)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        child: Row(
+          crossAxisAlignment: icon == null ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Semantics(
+                container: true,
+                button: true,
+                selected: chosen,
+                label: [name, ?line].join(', '),
+                excludeSemantics: true,
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        if (icon != null) Icon(icon, size: 18, color: c.text),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name, style: context.strong),
+                              if (line != null) Text(line!, style: context.smallMuted.copyWith(fontFeatures: tabular)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            ?menu,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The lists as cards above what is on the open one: how much each still has to buy, and beginning,
+/// naming and removing them. The main one always stays, so it is neither named nor removed.
 class ShoppingLists extends ConsumerWidget {
   const ShoppingLists({super.key, required this.onOpen});
 
@@ -65,31 +163,27 @@ class ShoppingLists extends ConsumerWidget {
       if (sure) await store.removeList(list.id);
     }
 
-    if (store.lists.isEmpty) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: Btn(t('shopping.lists.new'), icon: LucideIcons.listPlus, look: Look.outline, tone: Tone.neutral, onPressed: () => name(null)),
-      );
-    }
-    return Row(
-      spacing: 4,
-      children: [
-        Expanded(
-          child: Choice(
-            value: store.current ?? mainList,
-            options: _choices(store),
-            label: t('shopping.lists.which'),
-            onChanged: (id) => onOpen(id == mainList ? null : id),
-          ),
+    return _Cards(label: t('shopping.lists.all'), [
+      for (final (id, called) in [(null, t('shopping.lists.main')), for (final list in store.lists) (list.id, list.name)])
+        _ListCard(
+          called,
+          key: ValueKey(id ?? mainList),
+          line: switch (store.waitingOn(id)) {
+            0 => t('shopping.lists.nothing'),
+            final waiting => t('shopping.lists.waiting', {'n': waiting}),
+          },
+          chosen: id == store.current,
+          onTap: () => onOpen(id),
+          menu: switch (store.opened) {
+            final list? when list.id == id => MoreMenu(label: t('shopping.lists.more', {'name': list.name}), [
+              (label: t('shopping.lists.rename'), icon: LucideIcons.pencil, onTap: () => name(list)),
+              (label: t('shopping.lists.remove'), icon: LucideIcons.trash2, onTap: () => remove(list)),
+            ]),
+            _ => null,
+          },
         ),
-        if (store.opened case final list?)
-          MoreMenu(label: t('shopping.lists.more', {'name': list.name}), [
-            (label: t('shopping.lists.rename'), icon: LucideIcons.pencil, onTap: () => name(list)),
-            (label: t('shopping.lists.remove'), icon: LucideIcons.trash2, onTap: () => remove(list)),
-          ]),
-        IconBtn(LucideIcons.listPlus, outlined: true, label: t('shopping.lists.new'), onPressed: () => name(null)),
-      ],
-    );
+      _ListCard(t('shopping.lists.new'), icon: LucideIcons.plus, chosen: null, onTap: () => name(null)),
+    ]);
   }
 }
 
@@ -185,17 +279,31 @@ class ListPickerState extends ConsumerState<ListPicker> with Reloading {
     if (!store.knowsLists) return const SizedBox.shrink();
     final chosen = _chosen(store);
     return Gaps(12, [
-      Field(
-        t('shopping.lists.which'),
-        child: Choice(
-          value: chosen,
-          options: {..._choices(store), _newList: t('shopping.lists.newOne')},
-          onChanged: (id) => setState(() {
-            _picked = id;
-            _problem = null;
-          }),
+      Gaps(6, [
+        ExcludeSemantics(
+          child: Text(
+            t('shopping.lists.which'),
+            style: context.small.copyWith(fontWeight: FontWeight.w500, color: context.colors.highlighted),
+          ),
         ),
-      ),
+        _Cards(label: t('shopping.lists.which'), [
+          for (final (id, name) in [
+            (mainList, t('shopping.lists.main')),
+            for (final list in store.lists) (list.id, list.name),
+            (_newList, t('shopping.lists.new')),
+          ])
+            _ListCard(
+              name,
+              key: ValueKey(id),
+              icon: id == _newList ? LucideIcons.plus : null,
+              chosen: id == chosen,
+              onTap: () => setState(() {
+                _picked = id;
+                _problem = null;
+              }),
+            ),
+        ]),
+      ]),
       if (chosen == _newList)
         Field(
           t('shopping.lists.name'),
