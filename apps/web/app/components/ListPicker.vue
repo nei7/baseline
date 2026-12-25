@@ -37,10 +37,12 @@ async function settle(): Promise<string | null | undefined> {
     problem.value = t('shopping.lists.nameRequired')
     return undefined
   }
-  listId.value = await shopping.begin(name.value.trim())
+  // The model tells its new value only once the parent has it, so the id is kept here.
+  const id = await shopping.begin(name.value.trim())
   name.value = ''
-  picked.value = listId.value
-  return listId.value
+  listId.value = id
+  picked.value = id
+  return id
 }
 
 defineExpose({ settle })
