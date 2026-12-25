@@ -20,6 +20,9 @@ export function formatDecimal(value: number | null | undefined, maxFractionDigit
   return value.toLocaleString('pl-PL', { minimumFractionDigits: minFractionDigits, maximumFractionDigits: maxFractionDigits, useGrouping: false })
 }
 
+/** How many of something there are, which may be tens of thousands: `85 123`. */
+export const formatCount = (count: number): string => count.toLocaleString('pl-PL')
+
 /** An amount of a vitamin or a mineral: three figures or so, whatever the unit. */
 export const formatNutrient = (value: number): string => formatDecimal(value, value >= 100 ? 0 : value >= 10 ? 1 : 2)
 

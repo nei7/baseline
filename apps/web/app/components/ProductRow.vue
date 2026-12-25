@@ -14,9 +14,9 @@ const { datesText, dayText } = useOfferText()
 const price = computed(() => priceOf(props.card))
 const amounts = computed(() => [price.value?.perUnit, sizeOf(props.card)].filter(Boolean).join(' · '))
 const terms = computed(() => {
-  const { price, offer, later, ended } = props.card
+  const { offer, later, ended } = props.card
   const running = offer && !ended ? [later ? `${t('products.soon')} ${datesText(offer, true)}` : t('costs.line.offer', { date: dayText(offer.validTo) }), offer.condition] : []
-  return [originText(price), ...running].filter(Boolean).join(' · ')
+  return [originText(props.card), ...running].filter(Boolean).join(' · ')
 })
 </script>
 

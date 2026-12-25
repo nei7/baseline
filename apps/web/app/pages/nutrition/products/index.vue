@@ -9,16 +9,18 @@ definePageMeta({
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const store = useProductsStore()
+const products = useProductsStore()
+const list = useShelfStore()
 const offers = useOffersStore()
 const prices = usePricesStore()
 const shops = useShopsStore()
 const shopping = useShoppingStore()
 const meals = useMealsStore()
-useProductLists().keepFresh()
+const { problem, refresh } = useProductLists({ ask: list.ask, problem: () => list.problem })
 
 onMounted(() => {
-  void store.load()
+  void products.load()
+  void list.ask()
   void offers.load()
   // Things that were on offer stay here as products. Otherwise only the page of one asks for them.
   void offers.loadEnded()
@@ -42,9 +44,9 @@ const tabs = computed(() => [
 
 // The card a product was opened with is where it was, whichever way led back. The meals begin at the top.
 onBeforeRouteLeave(({ path }) => {
-  store.place = path.startsWith('/nutrition/products/') ? window.scrollY : 0
+  list.place = path.startsWith('/nutrition/products/') ? window.scrollY : 0
 })
-onMounted(() => window.scrollTo(0, tab.value === 'shelf' ? store.place : 0))
+onMounted(() => window.scrollTo(0, tab.value === 'shelf' ? list.place : 0))
 
 // Below `tab`: opened by its address, the page needs its title at once.
 useHead({ title: () => `${tab.value === 'meals' ? t('mealCreator.title') : t('products.title')} · ${t('app.name')}` })
@@ -112,6 +114,8 @@ const byItself = computed(() => (offers.leaflets?.settings.on ? t('offers.auto.o
         <ProductShelf
           v-if="tab === 'shelf'"
           ref="shelf"
+          :problem="problem"
+          :refresh="refresh"
         />
         <MealCreator
           v-else

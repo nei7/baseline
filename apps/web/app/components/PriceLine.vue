@@ -5,6 +5,7 @@ import type { ItemCost } from '@baseline/shared'
 const props = defineProps<{ cost: ItemCost }>()
 
 const { t, d } = useI18n()
+const { askedText } = useCardText()
 
 const day = (date: string) => d(new Date(`${date}T12:00:00Z`), { day: 'numeric', month: 'numeric', timeZone: 'UTC' })
 
@@ -12,7 +13,7 @@ const text = computed(() => {
   const { found, gr, approx } = props.cost
   const price = approx ? t('costs.about', { price: formatPrice(gr) }) : formatPrice(gr)
   if (found.kind === 'offer') return [found.chain, price, t('costs.line.offer', { date: day(found.offer.validTo) })].join(' · ')
-  const where = t(`costs.line.${found.price.source}`, { date: day(found.price.seenOn) })
+  const where = askedText(found.chain, found.price)
   const other = found.price.source === 'open_prices' && !found.inMyShop ? t('costs.line.otherShop') : null
   return [found.chain, price, [where, other].filter(Boolean).join(', ')].join(' · ')
 })

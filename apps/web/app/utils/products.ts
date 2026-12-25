@@ -277,7 +277,7 @@ export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCa
 }
 
 /** Who delivers asks mostly more than the shop does. Only of Biedronka the prices at Glovo are those of the shop: 36 of 37 compared on 2026-12-23. */
-export function delivererOf({ chain, price }: Pick<ShelfCard, 'chain' | 'price'>): Deliverer | null {
+export function delivererOf({ chain, price }: { chain: string, price: { source: string } | null }): Deliverer | null {
   const who = DELIVERERS.find(one => one === price?.source) ?? null
   return who === 'glovo' && chainOf(chain) === 'Biedronka' ? null : who
 }

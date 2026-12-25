@@ -49,7 +49,7 @@ useHead({ title: () => `${card.value?.name ?? t('products.title')} · ${t('app.n
 
 const price = computed(() => card.value && priceOf(card.value))
 const size = computed(() => card.value && sizeOf(card.value))
-const origin = computed(() => card.value && originText(card.value.price))
+const origin = computed(() => card.value && originText(card.value))
 const asProduct = computed(() => card.value !== null && isProduct(card.value))
 
 const pricing = ref(false)

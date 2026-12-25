@@ -4,14 +4,20 @@
  * good enough to look at in a shop, so it is said quietly, and not at all where the app has said
  * already that there is no connection.
  */
+const props = defineProps<{
+  /** Why they did not come, as the key of a text; null when they did. */
+  problem: string | null
+  /** Asks for them again. */
+  refresh: () => Promise<void>
+}>()
+
 const { t } = useI18n()
 const session = useSessionStore()
-const { problem, refresh } = useProductLists()
 
 const asking = ref(false)
 async function again() {
   asking.value = true
-  await refresh()
+  await props.refresh()
   asking.value = false
 }
 </script>

@@ -1427,8 +1427,9 @@
       "offer": "promocja do {date}",
       "paid": "Twoja cena z {date}",
       "site": "cena ze strony sieci, {date}",
-      "siteUntil": "cena ze strony sieci, do {date}",
+      "siteOfShop": "cena ze sklepu: {shop}, {date}",
       "glovo": "cena w Glovo, {date}",
+      "delivered": "cena przy dostawie przez {who}, {date}",
       "leaflet": "cena sprzed promocji, {date}",
       "open_prices": "Open Prices, {date}",
       "otherShop": "inny sklep tej sieci"
@@ -1494,6 +1495,21 @@
     "search": "Szukaj produktu",
     "filters": "Filtry produktów",
     "chains": "Z których sklepów",
+    "chainPicker": {
+      "open": "Inne sklepy",
+      "lead": "Zaznacz jeden albo kilka. Bez zaznaczenia widać produkty ze wszystkich.",
+      "search": "Szukaj sklepu",
+      "others": "Pozostałe",
+      "none": "Nie mamy produktów z takiego sklepu.",
+      "clear": "Odznacz wszystkie",
+      "done": "Gotowe"
+    },
+    "deliverers": {
+      "glovo": "Glovo",
+      "wolt": "Wolt",
+      "pyszne": "Pyszne.pl",
+      "bolt": "Bolt"
+    },
     "onOffer": "W promocji",
     "soon": "Wkrótce w promocji",
     "priced": "Z ceną",
@@ -1542,7 +1558,10 @@
     "onListNamed": "Jest na liście zakupów: {name}",
     "toMeal": "Do posiłku",
     "toMealNamed": "Do posiłku: {name}",
-    "source": "Produkty pochodzą ze stron Biedronki, Lidla i Dino, ze sklepu Biedronki w Glovo i z Open Food Facts, stan na {date}. Ceny Biedronki są z Glovo, a przy części rzeczy ceny nie podaje nikt.",
+    "nameAlone": "Sieć podaje tylko nazwę.",
+    "source": "Produkty pochodzą ze stron sieci, z Glovo, Wolt, Pyszne.pl i Bolt oraz z Open Food Facts. Ceny przy dostawie bywają wyższe niż w sklepie, a przy części rzeczy ceny nie podaje nikt.",
+    "asOf": "Stan na {date}.",
+    "asOfBetween": "Każdą sieć przeglądamy w inny dzień: od {first} do {last}.",
     "others": {
       "title": "Inne produkty z Open Food Facts",
       "lead": "Nie wiemy, który sklep je ma ani ile kosztują.",

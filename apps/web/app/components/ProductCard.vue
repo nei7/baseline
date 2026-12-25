@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ShelfCard, isUnconfirmed, picturesOf, productPath } from '~/utils/products'
+import { type ShelfCard, isNameAlone, isUnconfirmed, picturesOf, productPath } from '~/utils/products'
 
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
@@ -29,7 +29,7 @@ const asProduct = computed(() => isProduct(props.card))
 /** Offers that are over say nothing more than the last one does. */
 const others = computed(() => props.card.more.filter(({ ended }) => !ended))
 const size = computed(() => sizeOf(props.card))
-const origin = computed(() => originText(props.card.price))
+const origin = computed(() => originText(props.card))
 /** The day somebody took its photo: nobody has seen it in the shop since, as far as the app knows. */
 const lastSeen = computed(() => (isUnconfirmed(props.card) ? props.card.product!.photographedOn : null))
 const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : null))
@@ -192,7 +192,7 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
         v-else-if="card.product || card.facts"
         class="mt-2 text-sm text-muted"
       >
-        {{ t('foodScore.none') }}
+        {{ !card.facts && isNameAlone(card) ? t('products.nameAlone') : t('foodScore.none') }}
       </p>
       <template v-if="card.facts">
         <p class="mt-1 text-sm text-muted tabular-nums">
