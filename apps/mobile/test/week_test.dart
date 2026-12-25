@@ -19,6 +19,9 @@ import 'package:http/http.dart' as http;
 import 'support/app.dart';
 import 'support/fake_server.dart';
 
+/// Today of the person of these tests, whose day begins at three: until then it is the day before the one in the calendar.
+LocalDate _today() => localDateAt(DateTime.now(), 'Europe/Warsaw', 3);
+
 const _allow = AssistantAllow(
   plan: true,
   habits: true,
@@ -471,7 +474,7 @@ void main() {
     });
 
     testWidgets('the page of a week shows what the app counted, and the sentences next to it', (tester) async {
-      final today = dateOf(DateTime.now());
+      final today = _today();
       final monday = addDays(startOfIsoWeek(today), -7);
       final review = _review(monday);
       final phone = await openAt(
@@ -557,7 +560,7 @@ void main() {
     });
 
     testWidgets('a week is written up to today, a past one up to its Sunday, and nothing of it stays on the phone', (tester) async {
-      final today = dateOf(DateTime.now());
+      final today = _today();
       final current = startOfIsoWeek(today);
       final phone = await openAt(tester, '/assistant/week/2099-01-01', _answers());
       expect(_asked(phone, '/assistant/weeks/$current'), hasLength(1), reason: 'a week that has not begun is the one that goes on');
@@ -627,7 +630,7 @@ void main() {
     });
 
     testWidgets('without the consent a review is read, and writing waits for a yes', (tester) async {
-      final monday = addDays(startOfIsoWeek(dateOf(DateTime.now())), -7);
+      final monday = addDays(startOfIsoWeek(_today()), -7);
       final phone = await openAt(tester, '/assistant/week/$monday', _answers(state: _state(enabled: false), review: _review(monday, over: false)));
       expect(find.text(_headline), findsOneWidget);
       expect(find.text(t('assistant.week.consent.title')), findsOneWidget);
@@ -644,7 +647,7 @@ void main() {
     });
 
     testWidgets('words of danger in a week bring the numbers, from the app and not from the model', (tester) async {
-      final monday = addDays(startOfIsoWeek(dateOf(DateTime.now())), -7);
+      final monday = addDays(startOfIsoWeek(_today()), -7);
       final phone = await openAt(tester, '/assistant/week/$monday', _answers(review: _review(monday, crisis: true)));
       expect(find.text(t('assistant.crisis.title')), findsOneWidget);
       for (final line in content.crisis.lines) {
@@ -655,7 +658,7 @@ void main() {
     });
 
     testWidgets('a tap on the word that a week is written opens the page of that week', (tester) async {
-      final today = dateOf(DateTime.now());
+      final today = _today();
       final review = _review(addDays(startOfIsoWeek(today), -7));
       final phone = await openAt(tester, '/', _answers(review: review));
       // A page takes a moment to come in over the one before.
@@ -682,7 +685,7 @@ void main() {
     });
 
     testWidgets('the card of the week leads to its page, which is not told of a second time', (tester) async {
-      final today = dateOf(DateTime.now());
+      final today = _today();
       final monday = startOfIsoWeek(today);
       final review = _review(addDays(monday, -7));
       final phone = await openAt(

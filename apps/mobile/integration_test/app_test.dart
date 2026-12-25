@@ -850,10 +850,12 @@ void main() {
     final now = DateTime.now();
     final records = await usage.read(from: now.subtract(const Duration(hours: 2)), to: now);
     expect(records.screenNames.where((screen) => screen.startsWith('io.github.nei7.baseline')), isNotEmpty);
-    // The server asks a stand-in for WakaTime, which takes one token and has two hours of coding today.
+    // The server asks a stand-in for WakaTime, which takes one token. It counts days from midnight and has two hours of
+    // coding today and one the day before, which is still Ala's today when it is not three yet.
+    final coded = today == localDateAt(now, 'Europe/Warsaw', 0) ? 7200 : 3600;
     final link = await ala.api.putCodingLink(body: const CodingLinkInput(token: 'waka_tok_e2e'));
     expect((link.linked, link.problem), (true, null));
-    expect((await ala.api.getTimeDay(date: today)).coding?.seconds, 7200);
+    expect((await ala.api.getTimeDay(date: today)).coding?.seconds, coded);
 
     await _open(tester, _MemorySecrets(), usage: usage);
     await _until(tester, find.byType(TextField));
@@ -865,7 +867,7 @@ void main() {
 
     // The first screen says the coding of today and leads to the day on one clock.
     final card = find.byType(TimeTodayCard);
-    await _until(tester, find.descendant(of: card, matching: find.textContaining('2 h')));
+    await _until(tester, find.descendant(of: card, matching: find.textContaining('${coded ~/ 3600} h')));
     await _tap(tester, find.descendant(of: card, matching: find.text(t('time.open'))));
     await _until(tester, find.byType(DayTimeline));
     await _still(tester);
@@ -900,7 +902,7 @@ void main() {
     // The rule keeps it from what WakaTime has for today, and the first screen has the habit.
     await _untilTrue(tester, () async {
       final kept = (await ala.api.getToday(date: today)).habits.where((item) => item.habit.name == 'Godzina kodu').firstOrNull;
-      return kept?.log?.status == HabitLogStatus.done && kept?.counted?.value == 120;
+      return kept?.log?.status == HabitLogStatus.done && kept?.counted?.value == coded ~/ 60;
     }, 'the rule kept the habit from the coding of today');
     container.read(routerProvider).go('/');
     await _until(tester, find.text('Godzina kodu'));
