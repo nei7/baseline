@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Food, type ShopProductList, barcodeOf } from '@baseline/shared'
+import { type Food, type ShopProductList, barcodeOf, chainOfShop } from '@baseline/shared'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { replaceSites } from '../src/http/asking'
@@ -14,7 +14,7 @@ import { useDataFolder } from '../src/products/folder'
 import { makerProducts, writeMakerProducts } from '../src/products/maker-file'
 import { refreshMakerProducts } from '../src/products/maker-refresh'
 import { replaceMakers } from '../src/products/makers'
-import { ownBrandProducts, replaceOwnBrands } from '../src/products/own-brand-products'
+import { ownBrandChains, ownBrandProducts, replaceOwnBrands } from '../src/products/own-brand-products'
 import { type ExportedProduct, ownBrandRows, placeFinder, polishNames } from '../src/products/own-brand-sieve'
 import { type FoundWhere, chainOf } from '../src/products/own-brands'
 import { refreshShopProducts as lookAtShops } from '../src/products/refresh'
@@ -179,7 +179,7 @@ describe('the products of own brands', () => {
       name: 'Skyr naturalny',
       brand: 'Pilos',
       url: `https://pl.openfoodfacts.org/product/${SKYR}`,
-      photo: null,
+      photo: pictureAddress(SKYR, 'front_pl.5', 400),
       category: 'dairy_eggs',
       aisle: 'dairy',
       amount: 150,
@@ -220,8 +220,12 @@ describe('the products of own brands', () => {
   it('all stand in the catalogue of products, with a chain and the day of a photograph', () => {
     replaceProductCatalog(null)
     replaceOwnBrands(null)
-    const shown = (['Biedronka', 'Lidl', 'Dino'] as const).flatMap((chain) => ownBrandProducts(chain, []))
-    expect(shown.length).toBeGreaterThan(1000)
+    const chains = ownBrandChains()
+    expect(chains).toEqual(expect.arrayContaining(['Biedronka', 'Lidl', 'Dino', 'Auchan', 'Carrefour', 'Kaufland']))
+    // Named as in the list of shops.
+    expect(chains.filter((chain) => chainOfShop(chain) !== chain)).toEqual([])
+    const shown = chains.flatMap((chain) => ownBrandProducts(chain, []))
+    expect(shown.length).toBeGreaterThan(1500)
     expect(shown.filter(({ id }) => barcodeOf(id) !== id || !productOf(id)?.[12])).toEqual([])
     expect(shown.filter(({ name, photographedOn }) => name.trim() === '' || !/^202[4-9]-\d\d-\d\d$/.test(photographedOn ?? ''))).toEqual([])
   })

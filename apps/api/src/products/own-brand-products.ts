@@ -1,6 +1,6 @@
 /**
  * Products of the own brands of the chains that Open Food Facts knows of and the sites of the chains do
- * not list: Lidl shows only a part of what it sells, and Biedronka not all. They come from
+ * not list: Lidl shows only a part of what it sells, Biedronka not all, and Carrefour nothing a program could read. They come from
  * data/own-brand-products.json, which scripts/build-product-catalog.ts makes of the export, so nobody is
  * asked for them. What 100 g of them has, their ingredients and their photographs are found by the barcode, as
  * for any other product (known.ts, pictures.ts). Nobody says whether they are still sold, or for how much:
@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type Aisle, type FoodCategory, type LocalDate, nameKey, namesakeFinder, sameSize } from '@baseline/shared'
-import { type ProductFile, amountOf, productOf } from '../nutrition/product-catalog'
+import { type ProductFile, amountOf, pictureAddress, productOf } from '../nutrition/product-catalog'
 import type { ProductFacts } from './facts'
 import { textOf } from './labels'
 import { ownBrand, without } from './own-brands'
@@ -31,6 +31,9 @@ export function replaceOwnBrands(own: OwnBrandFile | null): void {
   loaded = own
 }
 
+/** The chains it has something of. */
+export const ownBrandChains = (): string[] => [...new Set(file().products.map(([, chain]) => chain))]
+
 const PAGES = 'https://pl.openfoodfacts.org/product/'
 
 /** "SER GOUDA" is not shouted. */
@@ -47,6 +50,7 @@ function toFacts([barcode, chain, photographedOn, brand, category, shelf]: OwnBr
   const row = productOf(barcode)
   if (!row) return []
   const [, name, , quantity] = row
+  const picture = row[12]
   const isForChildren = shelf === 'children'
   return [
     {
@@ -55,7 +59,7 @@ function toFacts([barcode, chain, photographedOn, brand, category, shelf]: OwnBr
       photographedOn,
       ...apart(bare(calm(inPolish(textOf(name))), [brand, chain]), brand),
       url: `${PAGES}${barcode}`,
-      photo: null,
+      photo: picture && pictureAddress(barcode, picture, 400),
       category,
       aisle: isForChildren ? 'other' : shelf,
       ...(amountOf(quantity) ?? { amount: null, unit: null }),
@@ -75,9 +79,7 @@ type Named = Pick<ProductFacts, 'id' | 'name' | 'brand' | 'barcode' | 'amount' |
 const nameOf = ({ brand, name }: Named) => `${(brand && ownBrand(brand)?.brand) ?? brand ?? ''} ${name}`
 
 /** What nameKey tells names apart by, each word on its own. */
-const saidBy = <Product extends Named>(product: Product) => ({ product, words: new Set(nameKey(nameOf(product))?.split(' ')) })
-type Said = ReturnType<typeof saidBy<Named>>
-const isAllIn = ({ words }: Said, other: Said) => [...words].every((word) => other.words.has(word))
+const wordsOf = (product: Named): Set<string> => new Set(nameKey(nameOf(product))?.split(' '))
 
 /**
  * Whether a product may be the one the chain has already. The same words are not enough to ask for:
@@ -90,31 +92,49 @@ const isAllIn = ({ words }: Said, other: Said) => [...words].every((word) => oth
  * which five were surely something else ("Ser gouda tarty" for "Gouda plastry"). Of those that stay about one
  * in twenty-five is still listed in other words.
  */
-const isSame = (own: Said, listed: Said): boolean => {
-  const [{ product: mine }, { product: its }] = [own, listed]
-  return (mine.loose || sameSize(mine, its)) && (isAllIn(own, listed) || (mine.amount !== null && mine.amount === its.amount && isAllIn(listed, own)))
+const isSame = (own: Named, listed: Named, isAllInListed: boolean, isAllInOwn: boolean): boolean =>
+  (own.loose || sameSize(own, listed)) && (isAllInListed || (own.amount !== null && own.amount === listed.amount && isAllInOwn))
+
+/** Those of its own products that the chain has already. What it has goes by one at a time and nothing of it is kept, for a chain may have tens of thousands of things. */
+function listedAmong(own: ReadonlyMap<ProductFacts, Set<string>>, there: Iterable<Named>): Set<ProductFacts> {
+  const byNumber = new Map([...own.keys()].map((product) => [product.id, product]))
+  const holders = new Map<string, ProductFacts[]>()
+  for (const [product, words] of own) for (const word of words) holders.set(word, [...(holders.get(word) ?? []), product])
+  const found = new Set<ProductFacts>()
+  for (const listed of there) {
+    // Numbers of Lidl have eight digits, as some barcodes do.
+    for (const number of [listed.id, listed.barcode]) {
+      const same = number === null ? undefined : byNumber.get(number)
+      if (same) found.add(same)
+    }
+    const words = wordsOf(listed)
+    const inBoth = new Map<ProductFacts, number>()
+    for (const word of words) for (const product of holders.get(word) ?? []) inBoth.set(product, (inBoth.get(product) ?? 0) + 1)
+    for (const [product, count] of inBoth) if (isSame(product, listed, count === own.get(product)!.size, count === words.size)) found.add(product)
+  }
+  return found
 }
 
 /**
  * Those of a chain that are not there yet.
- * @param there what the chain has from elsewhere: its own site, and Glovo.
+ * @param there what the chain has from elsewhere: its own site, any of its shops, and Glovo.
  */
-export function ownBrandProducts(chain: string, there: readonly Named[]): ProductFacts[] {
-  // Numbers of Lidl have eight digits, as some barcodes do.
-  const numbers = new Set(there.flatMap(({ id, barcode }) => (barcode === null ? [id] : [id, barcode])))
-  const listed = there.map(saidBy).filter(({ words }) => words.size > 0)
-  const all = file()
-    .products.filter(([, its]) => its === chain)
-    .toSorted(([, , a], [, , b]) => (a < b ? 1 : a > b ? -1 : 0))
-    .flatMap(toFacts)
-    .map(saidBy)
-    .filter(({ words }) => words.size > 0)
-  const isListed = new Map(all.map((own) => [own.product, numbers.has(own.product.id) || listed.some((product) => isSame(own, product))]))
+export function ownBrandProducts(chain: string, there: Iterable<Named>): ProductFacts[] {
+  const own = new Map(
+    file()
+      .products.filter(([, its]) => its === chain)
+      .toSorted(([, , a], [, , b]) => (a < b ? 1 : a > b ? -1 : 0))
+      .flatMap(toFacts)
+      .map((product) => [product, wordsOf(product)] as const)
+      .filter(([, words]) => words.size > 0)
+  )
+  if (own.size === 0) return []
+  const listed = listedAmong(own, there)
   // One thing is often there under several barcodes, of older packs or of two makers: the one photographed last
   // is taken, and none where the shop lists another one of that very size.
-  const namesakes = namesakeFinder([...isListed.keys()], nameOf)
-  return [...isListed.keys()].filter((facts) => {
-    const same = namesakes(nameOf(facts)).filter((other) => sameSize(facts, other))
-    return same[0] === facts && !isListed.get(facts) && !same.some((other) => other.amount === facts.amount && isListed.get(other))
+  const namesakes = namesakeFinder([...own.keys()], nameOf)
+  return [...own.keys()].filter((product) => {
+    const same = namesakes(nameOf(product)).filter((other) => sameSize(product, other))
+    return same[0] === product && !listed.has(product) && !same.some((other) => other.amount === product.amount && listed.has(other))
   })
 }
