@@ -147,6 +147,17 @@ export async function productsWhere(where: SQL | undefined, tx: Tx = db): Promis
 
 export const productsOf = (chains: readonly string[]): Promise<ShopProduct[]> => productsWhere(inArray(shopProducts.chain, [...chains]))
 
+/** What tells the listed products of a chain apart, and who lists each. No more is read of them, as there may be tens of thousands. */
+export async function namesIn(chain: string) {
+  const { number, name, brand, barcode, amount, unit, loose, listedBy } = shopProducts
+  return db.select({ id: number, name, brand, barcode, amount, unit, loose, listedBy }).from(shopProducts).where(and(isListed, eq(shopProducts.chain, chain)))
+}
+
+/** The chains with products that only Open Food Facts knows of. */
+export async function chainsWithBrands(): Promise<string[]> {
+  return (await db.selectDistinct({ chain: shopProducts.chain }).from(shopProducts).where(and(isListed, eq(shopProducts.listedBy, 'brand')))).map(({ chain }) => chain)
+}
+
 /** Looks up the listed products of a chain with just the words of a name (nameKey), of the names that are given. */
 export async function namesakesIn(chain: string, names: readonly string[]): Promise<(name: string) => ProductRow[]> {
   const keys = [...new Set(names.flatMap((name) => nameKey(name) ?? []))]
@@ -221,9 +232,12 @@ export async function endLooks(names: readonly string[], asOf: LocalDate | null)
 
 // ---- all that is known of some chains -----------------------------------------------------------
 
-/** Every product a chain has had, by its key, with the day it went where it is gone: it may come back, and what is known of it holds. */
-export async function everyOne(chain: string): Promise<Map<string, { product: ShopProduct, goneOn: LocalDate | null }>> {
-  const rows = await db.select(told).from(shopProducts).where(eq(shopProducts.chain, chain)).orderBy(asc(shopProducts.id))
+/**
+ * Every product a chain has had, by its key, with the day it went where it is gone: it may come back, and what is known of it holds.
+ * @param keys only these.
+ */
+export async function everyOne(chain: string, keys?: readonly string[]): Promise<Map<string, { product: ShopProduct, goneOn: LocalDate | null }>> {
+  const rows = await db.select(told).from(shopProducts).where(and(eq(shopProducts.chain, chain), keys && inArray(shopProducts.id, [...keys]))).orderBy(asc(shopProducts.id))
   return new Map(rows.map((row) => [row.id, { product: toProduct(row), goneOn: row.goneOn }]))
 }
 
