@@ -277,22 +277,32 @@ function perMeasure({ price, later }: ShelfCard): UnitPrice | null {
   return unit?.per === 'piece' ? null : unit
 }
 
+/** How much of it is in a pack; null where nobody says. */
+function packOf({ product, offer }: ShelfCard): string | null {
+  const { amount, unit } = product ?? offer!
+  return product?.loose ? 'loose' : amount === null ? null : `${amount} ${unit}`
+}
+
 /**
- * What other chains sell under just the same name, whatever its size, and the very same thing under another one: first what can be
- * compared, the cheapest by the kilogram or the litre in front, then what only has a price.
+ * What other chains sell under just the same name, whatever its size, and the very same thing under another one: first what comes in
+ * just such a pack, then what is in others, the cheapest by the kilogram or the litre in front, then what only has a price. Who
+ * looks at a can wants to know what the can costs there, and of a bottle that is cheaper by the litre after that.
  * @param same the ids of products that the server knows to be the same thing.
  */
 export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[], same: ReadonlySet<string> = new Set()): ShelfCard[] {
   const find = namesakesIn(cards)
   const named = new Set(fullNames(card).flatMap(name => find(name).map(({ card: other }) => other)))
   const per = perMeasure(card)?.per
+  const pack = packOf(card)
+  const ranksOf = (other: ShelfCard): number[] => {
+    const its = perMeasure(other)
+    if (!its || (per !== undefined && its.per !== per)) return [other.price === null ? 3 : 2]
+    return [Number(pack !== null && packOf(other) !== pack), its.gr]
+  }
   return cards
     .filter(other => (named.has(other) || (other.product !== null && same.has(other.product.id))) && chainOf(other.chain) !== chainOf(card.chain))
-    .map((other) => {
-      const its = perMeasure(other)
-      return { other, gr: its && (per === undefined || its.per === per) ? its.gr : Infinity }
-    })
-    .sort((a, b) => (a.gr === b.gr ? 0 : a.gr - b.gr) || Number(a.other.price === null) - Number(b.other.price === null) || byName.compare(a.other.chain, b.other.chain))
+    .map(other => ({ other, ranks: ranksOf(other) }))
+    .sort((a, b) => compareRanks(a.ranks, b.ranks) || byName.compare(a.other.chain, b.other.chain))
     .map(({ other }) => other)
 }
 

@@ -496,13 +496,16 @@ describe('what stands around a product on its page', () => {
     expect(sameAs([product('Masło ekstra', { id: 'dino-1', chain: 'Dino' }), product('Masło ekstra')], [offer('Masło ekstra')])).toEqual([['Lidl', 'Masło ekstra']])
   })
 
-  it('puts the cheapest by the kilogram first, then what cannot be compared, then what has no price', () => {
+  it('puts just such a pack first, then the cheapest by the kilogram, then what cannot be compared, then what has no price', () => {
     const at = (chain: string, priceGr: number | null, extra: Partial<ShopProduct> = {}) => product('Marchew', { chain, id: chain, priceGr, amount: 1000, unit: 'g', ...extra })
     const shops = [at('Aldi', null), at('Auchan', 150, { amount: 1, unit: 'piece' }), at('Kaufland', 598, { amount: 2000 }), at('Netto', 199, { amount: 500 }), at('Żabka', 449), at('Spar', 299)]
-    // The bag of two kilograms costs as much for a kilogram as the one in Spar.
-    expect(sameAs([at('Lidl', 399), ...shops]).map(([chain]) => chain)).toEqual(['Kaufland', 'Spar', 'Netto', 'Żabka', 'Auchan', 'Aldi'])
-    // Where this one has no price, any that can be told by weight or volume goes first.
-    expect(sameAs([at('Lidl', null), ...shops]).map(([chain]) => chain)).toEqual(['Kaufland', 'Spar', 'Netto', 'Żabka', 'Auchan', 'Aldi'])
+    // The bag of two kilograms costs as much for a kilogram as the one in Spar, but is another pack.
+    expect(sameAs([at('Lidl', 399), ...shops]).map(([chain]) => chain)).toEqual(['Spar', 'Żabka', 'Kaufland', 'Netto', 'Auchan', 'Aldi'])
+    // So it is where this one has no price, and where nobody says how much is in it all are the same.
+    expect(sameAs([at('Lidl', null), ...shops]).map(([chain]) => chain)).toEqual(['Spar', 'Żabka', 'Kaufland', 'Netto', 'Auchan', 'Aldi'])
+    expect(sameAs([at('Lidl', null, { amount: null, unit: null }), ...shops]).map(([chain]) => chain)).toEqual(['Kaufland', 'Spar', 'Netto', 'Żabka', 'Auchan', 'Aldi'])
+    // What is sold by weight has no pack.
+    expect(sameAs([at('Lidl', 399, { loose: true }), at('Spar', 299), at('Netto', 349, { amount: 1300, loose: true })]).map(([chain]) => chain)).toEqual(['Netto', 'Spar'])
     // A shop of this very chain, as the map calls it, is not elsewhere.
     expect(sameAs([at('Carrefour', 399), at('Dino', 299)], [offer('Marchew', { chain: 'Carrefour Express', amount: 500, unit: 'g' })])).toEqual([['Dino', 'Marchew']])
   })
