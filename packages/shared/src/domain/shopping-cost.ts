@@ -8,6 +8,7 @@
  * months old: a screen says "about" and where each price comes from.
  */
 import type { LocalDate } from '../dates'
+import { chainOfShop } from './chains'
 import { type OfferLike, type Priced, byPrice, isValidOn, nameFinder, nameStems, offerFinder } from './offers'
 import { DELIVERERS, type Deliverer } from './shop-products'
 import type { Measure } from './recipes'
@@ -131,7 +132,8 @@ export function byStanding(name: string, myShops: ReadonlySet<string> = new Set(
 
 /** Looks up the price of a thing in a chain. An offer that holds on the day comes first, the cheapest of them, and otherwise the first of the prices known in the chain (byStanding). */
 export function priceFinder(offers: readonly OfferForPrice[], prices: readonly PriceEntry[], date: LocalDate, myShops: ReadonlySet<string> = new Set()): (name: string, chain: string) => FoundPrice | null {
-  const chainKey = (chain: string) => normaliseText(chain)
+  // On the map a shop is "Carrefour Express", and what it sells is noted under "Carrefour".
+  const chainKey = (chain: string) => normaliseText(chainOfShop(chain))
   const offersIn = new Map<string, (name: string) => OfferForPrice[]>()
   const pricesIn = new Map<string, (name: string) => PriceEntry[]>()
   const group = <Item extends { chain: string }>(items: readonly Item[]) => {

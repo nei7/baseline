@@ -147,6 +147,13 @@ describe('priceFinder', () => {
     expect(of('open_prices', 'leaflet', 'site')).toMatchObject({ price: { source: 'site' } })
   })
 
+  it('has one price for all the shops of a chain, whatever the map calls each of them', () => {
+    const find = priceFinder([offer({ chain: 'Carrefour Market', product: 'masło', priceGr: 499 })], [price({ chain: 'Carrefour', name: 'Kefir', priceGr: 299 })], today)
+    expect(find('Kefir', 'Carrefour Express')).toMatchObject({ kind: 'regular', chain: 'Carrefour Express', price: { priceGr: 299 } })
+    expect(find('Masło', 'Carrefour Express')).toMatchObject({ kind: 'offer', offer: { priceGr: 499 } })
+    expect(find('Kefir', 'Kaufland')).toBeNull()
+  })
+
   it('finds a chain whatever its letters, and nothing for tap water or another chain', () => {
     const find = priceFinder([offer({ chain: 'Lidl', product: 'woda', priceGr: 99 })], [], today)
     expect(find('Woda', 'LIDL')).toMatchObject({ kind: 'offer' })

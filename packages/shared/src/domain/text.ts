@@ -7,3 +7,13 @@ export function normaliseText(text: string): string {
     // The one Polish letter that is not a base letter plus a mark.
     .replace(/ł/g, 'l')
 }
+
+/** The letters of Polish that come after another one, written so that they stand there for whoever compares plain signs: "łosoś" after "lody" and before "makaron". */
+const AFTER: Record<string, string> = { ą: 'a~', ć: 'c~', ę: 'e~', ł: 'l~', ń: 'n~', ó: 'o~', ś: 's~', ź: 'z~', ż: 'z~~' }
+
+/**
+ * What a name is put in order by, compared sign by sign. The database has the products in this order without
+ * knowing Polish, and the app puts the things of a person between them, so both have to go by the same.
+ */
+export const sortNameOf = (name: string): string =>
+  normaliseText(name.toLowerCase().normalize('NFC').replace(/[ąćęłńóśźż]/g, (letter) => AFTER[letter]!)).replace(/[^a-z0-9~ ]+/g, ' ').replace(/\s+/g, ' ').trim()
