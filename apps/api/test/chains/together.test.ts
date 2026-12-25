@@ -27,7 +27,7 @@ describe('a chain read in two places', () => {
   it('goes by the numbers of the chain only where both have them', () => {
     const [most, rest] = [[delivered('100', 'Chrupki kukurydziane 150 g')], [tile('100', 'Chrupki (różne rodzaje, 150-120 g)')]]
     expect(together(most, rest)).toHaveLength(2)
-    expect(together(most, rest, true)).toHaveLength(1)
+    expect(together(most, rest, { sameNumbers: true })).toHaveLength(1)
   })
 
   it('does not take two makers for one, nor puts in once more what may be any of several', () => {
@@ -37,11 +37,11 @@ describe('a chain read in two places', () => {
   })
 
   it('has the offer of its site next to the price of whoever delivers', () => {
-    const [one] = together([delivered('100', 'Ser gouda 150 g')], [tile('100', 'Ser gouda', { size: '150 g', priceGr: 399, ...week })], true)
+    const [one] = together([delivered('100', 'Ser gouda 150 g')], [tile('100', 'Ser gouda', { size: '150 g', priceGr: 399, ...week })], { sameNumbers: true })
     expect(takenFrom(one!, '2026-12-25')).toMatchObject({ facts: { listedBy: 'glovo', priceGr: 599 }, offer: { priceGr: 399, from: '2026-12-28', to: '2026-12-31', onOffer: true } })
     // For more of it, or for no less, it is no offer on this one.
     for (const other of [tile('100', 'Ser gouda', { size: '300 g', priceGr: 399, ...week }), tile('100', 'Ser gouda', { size: '150 g', priceGr: 649, ...week })]) {
-      expect(takenFrom(together([delivered('100', 'Ser gouda 150 g')], [other], true)[0]!, '2026-12-25')).toMatchObject({ facts: { priceGr: 599 }, offer: null })
+      expect(takenFrom(together([delivered('100', 'Ser gouda 150 g')], [other], { sameNumbers: true })[0]!, '2026-12-25')).toMatchObject({ facts: { priceGr: 599 }, offer: null })
     }
   })
 })

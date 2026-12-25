@@ -1,6 +1,7 @@
 /** The own site of Lewiatan, in the shape it had on 2026-12-25. What it says is made up. */
 import { describe, expect, it } from 'vitest'
-import { lewiatanOwn } from '../../src/products/chains/lewiatan'
+import { bothOfLewiatan, lewiatanOwn } from '../../src/products/chains/lewiatan'
+import type { Tile } from '../../src/products/tiles'
 import { factsOf, listedBy } from '../setup/online-shops'
 
 const SITE = 'https://lewiatan.pl'
@@ -29,6 +30,14 @@ describe('the own site of Lewiatan', () => {
     // "Wafelki składane" has the letters of "Ład" in it, and a word in capitals may be the brand of somebody else.
     expect(tiles.map(({ id, brand }) => [id, brand])).toEqual([['lewiatan-1', 'Dobre Pole!'], ['lewiatan-2', 'Lewiatan'], ['lewiatan-3', null], ['lewiatan-5', 'Lewiatan']])
     expect(factsOf(tiles[0])).toMatchObject({ name: 'Mleko UHT 3,2%', brand: 'Dobre Pole!', amount: 1000, unit: 'ml', priceGr: null })
+  })
+
+  it('is one with what Wolt calls Lewiatan, whatever its brand', () => {
+    const tile = (id: string, name: string, size: string, brand: string | null = 'Lewiatan'): Tile => ({ id, name, size, brand, url: '', path: ['Spiżarnia'] })
+    const own = [tile('lewiatan-1', 'Kwasek cytrynowy Ale Dobre!', '20 g', 'Ale Dobre!'), tile('lewiatan-2', 'Ice tea brzoskwinia', '1,5 l'), tile('lewiatan-3', 'Czosnek granulowany', '20 g'), tile('lewiatan-4', 'Makaron rurka Ale Dobre!', '400 g', 'Ale Dobre!')]
+    const delivered = [tile('a1', 'Lewiatan Kwasek Cytrynowy Ale Dobre, 20 g', '20 g'), tile('a2', 'Lewiatan Napój Ice Tea Brzoskwinia 1.5 l', '1.5 l'), tile('a3', 'Lewiatan czosnek granulowany 15 g', '15 g'), tile('a4', 'Lubella Makaron rurka 400 g', '400 g', 'Lubella')]
+    // Another size is another thing, and so is what somebody else makes.
+    expect(bothOfLewiatan(delivered, own).map(({ id }) => id)).toEqual(['a1', 'a2', 'a3', 'a4', 'lewiatan-3', 'lewiatan-4'])
   })
 
   it('ends the reading when a page of it does not come, or has no food', async () => {

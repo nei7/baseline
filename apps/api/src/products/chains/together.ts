@@ -5,12 +5,25 @@
 import { makersBarcode, calledIn, type Tile } from '../tiles'
 import { sameWords } from '../words'
 
+export interface Ways {
+  /** Whether both have the numbers of the chain itself. */
+  sameNumbers?: boolean
+  /** What the names of one thing have in common, where the two call it in ways of their own. null: nothing to go by. */
+  inCommon?: (tile: Tile) => string | null
+}
+
 /** By its barcode, or else by just the same words and the same size. */
-function keysOf(tile: Tile, sameNumbers: boolean): string[] {
+function keysOf(tile: Tile, { sameNumbers = false, inCommon }: Ways): string[] {
   const called = calledIn(tile)
   const { amount, unit, loose } = called
   const barcode = makersBarcode(tile.barcode)
-  return [...(sameNumbers ? [`number ${tile.id}`] : []), ...(barcode ? [`barcode ${barcode}`] : []), ...(amount === null ? [] : [`${sameWords(called)} | ${amount} ${unit} ${loose}`])]
+  const common = inCommon?.(tile) ?? null
+  return [
+    ...(sameNumbers ? [`number ${tile.id}`] : []),
+    ...(barcode ? [`barcode ${barcode}`] : []),
+    ...(amount === null ? [] : [`${sameWords(called)} | ${amount} ${unit} ${loose}`]),
+    ...(common === null ? [] : [`common ${common}`])
+  ]
 }
 
 const isOneBarcode = (one: Tile, other: Tile): boolean => {
@@ -41,14 +54,13 @@ function filledIn(first: Tile, other: Tile): Tile {
 /**
  * @param most what whoever has the most of the chain says.
  * @param rest what the other one has. What may be any of several things there is not put in once more.
- * @param sameNumbers whether both have the numbers of the chain itself.
  */
-export function together(most: readonly Tile[], rest: readonly Tile[], sameNumbers = false): Tile[] {
+export function together(most: readonly Tile[], rest: readonly Tile[], ways: Ways = {}): Tile[] {
   const known = new Map<string, Tile[]>()
-  for (const tile of most) for (const key of keysOf(tile, sameNumbers)) known.set(key, [...(known.get(key) ?? []), tile])
+  for (const tile of most) for (const key of keysOf(tile, ways)) known.set(key, [...(known.get(key) ?? []), tile])
   const says = new Map<Tile, Tile>()
   const alone = rest.filter((tile) => {
-    const same = keysOf(tile, sameNumbers).map((key) => (known.get(key) ?? []).filter((one) => isOneBarcode(one, tile))).find((found) => found.length > 0)
+    const same = keysOf(tile, ways).map((key) => (known.get(key) ?? []).filter((one) => isOneBarcode(one, tile))).find((found) => found.length > 0)
     if (!same) return true
     if (same.length === 1 && !says.has(same[0]!)) says.set(same[0]!, tile)
     return false

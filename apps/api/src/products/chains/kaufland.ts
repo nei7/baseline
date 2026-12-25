@@ -139,6 +139,6 @@ export const kaufland: ListedShop = {
   async list(ask, tell) {
     // One question before a thousand others.
     const own = await kauflandOwn(ask, tell)
-    return together([...(await delivered.list(ask, tell))], own, true)
+    return together([...(await delivered.list(ask, tell))], own, { sameNumbers: true })
   }
 }
