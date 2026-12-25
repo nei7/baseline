@@ -90,6 +90,11 @@ describe('the shelves of Intermarché', () => {
     expect(tiles.map((one) => factsOf(one))).toMatchObject([{ amount: 40, unit: 'g' }, { amount: 1000, unit: 'ml' }, { name: 'Limonka', amount: 1, unit: 'piece' }])
   })
 
+  it('have a brand where the site names one, and none where a line or a kind of meat stands there', async () => {
+    const tiles = await read(tile(CHEESE, 'Czekolada testowa 100 g', { brand: '_' }), tile(YOGHURT, 'Mięso wołowe Szponder testowy, produkt wagowy', { brand: 'Mięso wołowe', unit: 'kg' }), tile(WAFER, '7Dni Rogalik testowy 60 g', { brand: '7Dni' }))
+    expect(tiles.map(({ name, brand }) => [name, brand])).toEqual([['Czekolada testowa 100 g', null], ['Szponder testowy', null], ['7Dni Rogalik testowy 60 g', '7Dni']])
+  })
+
   it('know a barcode of eight digits from a number of the chain itself', async () => {
     const tiles = await read(tile('0000059012344', 'Lizak testowy 12 g'), tile('0000003606025', 'Bułka testowa 60 g'), tile('0000020094676', 'Koper testowy 100 g'))
     expect(tiles.map(({ id, barcode }) => [id, barcode])).toEqual([['0000059012344', '59012344'], ['0000003606025', null], ['0000020094676', null]])

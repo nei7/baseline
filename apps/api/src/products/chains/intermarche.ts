@@ -62,6 +62,13 @@ const barcodeIn = (number: string): string | null => (/^0{5}/.test(number) ? (/^
 
 /** "Jabłko krajowe, produkt wagowy", "Limonka, produkt sztukowy" */
 const HOW_IT_IS_SOLD = /[\s,(–-]*produkt (?:wagowy|sztukowy).*$/i
+/** What stands in the place of a brand and is none: "_", or what kind of meat it is, which the name begins with as well: "Mięso wołowe Szponder wołowy". */
+const NO_BRAND = /^(?:\P{L}*|mięso .*)$/iu
+function named(name: string, brand = ''): Pick<Tile, 'name' | 'brand'> {
+  const said = brand.trim()
+  if (!NO_BRAND.test(said)) return { name, brand: said }
+  return { name: name.startsWith(`${said} `) ? name.slice(said.length + 1) : name, brand: null }
+}
 
 const inGrosze = (zloty: number): number | null => (Number.isFinite(zloty) ? Math.round(zloty * 100) : null)
 
@@ -83,8 +90,7 @@ function tileOf(html: string, shop: string): Tile | null {
   const photo = find(/product-image-photo[\s\S]{0,300}?\ssrc="([^"?]+)/)
   return {
     id: item.item_id,
-    name: name.replace(HOW_IT_IS_SOLD, ''),
-    brand: item.brand?.trim() || null,
+    ...named(name.replace(HOW_IT_IS_SOLD, ''), item.brand),
     url,
     photo: photo && !photo.includes('placeholder') ? photo : null,
     path,
