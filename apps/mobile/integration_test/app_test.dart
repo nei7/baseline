@@ -842,8 +842,6 @@ void main() {
     await _kill(tester);
   });
 
-  // The last scenario: it leaves a habit and a link with WakaTime on the server. Android lets an app
-  // read the use of the phone on a page of its settings; `pnpm mobile:e2e` allows it from outside.
   testWidgets('a second shopping list and a meal plan are made with no signal in between, and one is bought for on the other', (tester) async {
     _network.online = true;
     final secrets = _MemorySecrets();
@@ -938,6 +936,8 @@ void main() {
     await _kill(tester);
   });
 
+  // The last scenario: it leaves a habit and a link with WakaTime on the server. Android lets an app
+  // read the use of the phone on a page of its settings; `pnpm mobile:e2e` allows it from outside.
   testWidgets('a day stands on one clock from what Android and WakaTime know, and a rule over it keeps a habit', (tester) async {
     _network.online = true;
     final ala = await _ala();
