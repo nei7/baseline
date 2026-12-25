@@ -14,13 +14,15 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import * as shared from '@baseline/shared'
-import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, Signal, StepDay, TodayHabit, Tracker, TrainingPack, WeekFacts, Workout } from '@baseline/shared'
+import type { Exercise, ExerciseHistory, Food, Habit, HabitLogInput, MealPlanDay, MealPlanItem, PerformedSet, PlannerItem, Prescription, Program, Repeat, ShoppingItem, Signal, StepDay, TodayHabit, Tracker, TrainingPack, WeekFacts, Workout } from '@baseline/shared'
+import { toBuy } from '../app/utils/buying'
 import { linearScale, nearestIndex, niceAxis } from '../app/utils/chart'
 import { stepFor, withLocalLog } from '../app/utils/habit-optimistic'
 import { type ConditionDraft, type RuleDraft, canBeWeekly, draftOf, fieldProblem, fittedDraft, limitsFor, newCondition, readDraft, sourcesFor, tryChart, whensFor, withSource } from '../app/utils/habit-rule-form'
 import { type Words, countedWords, readsRule, ruleAmountText, ruleNeeds, ruleNotes, ruleThreshold, ruleUnitOf, ruleUsualText, ruleWords, stillCounting, todayWords, wordsText } from '../app/utils/habit-rule-text'
 import { weekdayLong, weekdayShort } from '../app/utils/habit-text'
 import { problemKey, refusalKey } from '../app/utils/time-view'
+import { averageDay, besideTarget, planDaysOf, planItemOf, withAmount } from '../app/utils/meal-plans'
 import { minutesRange, weekNumbers } from '../app/utils/week'
 import { LOAD_DAYS, amountText, loadBars, loadFrom, zoneParts } from '../app/utils/load'
 import { SCORE_DAYS, SCORE_KINDS, aimShare, dayClockText, levelBars, ringShare, scoreBars, scoresFrom, stressBand, stressParts } from '../app/utils/scores'
@@ -49,7 +51,7 @@ const content = {
   reminders: { ...shared.REMINDER_TEXTS, habit: shared.HABIT_TEXT, week: shared.WEEK_TEXT, test: shared.TEST_TEXT },
   notices: { habitNamedBody: shared.HABIT_NAMED_BODY, buttons: shared.NOTICE_BUTTONS },
   loadSources: shared.LOAD_SOURCES,
-  foodScore: { evidence: shared.FOOD_SCORE_EVIDENCE, sources: shared.FOOD_SCORE_SOURCES },
+  foodScore: { evidence: shared.FOOD_SCORE_EVIDENCE, sources: shared.FOOD_SCORE_SOURCES, planSources: shared.PLAN_SCORE_SOURCES },
   nutrientsInsideSources: shared.NUTRIENTS_INSIDE_SOURCES,
   scoreSources: { sleep: shared.SLEEP_SCORE_SOURCES, recovery: shared.RECOVERY_SOURCES, strain: shared.STRAIN_SOURCES, stress: shared.STRESS_LEVEL_SOURCES },
   sources: {
@@ -1096,7 +1098,7 @@ cases.constants = [{
   args: [],
   result: {
     PASSWORD_MIN_LENGTH: shared.PASSWORD_MIN_LENGTH, LOW_SHARE: shared.LOW_SHARE, FAIR_COVERAGE: shared.FAIR_COVERAGE, MAX_RATE_PERCENT: shared.MAX_RATE_PERCENT, PROTEIN_PER_KG: shared.PROTEIN_PER_KG, MAX_STEPS: shared.MAX_STEPS, MAX_STEP_LENGTH: shared.MAX_STEP_LENGTH,
-    DEFAULT_TARGET_RIR: shared.DEFAULT_TARGET_RIR, MAX_EXERCISE_STEPS: shared.MAX_EXERCISE_STEPS, MAX_PICTURE_LENGTH: shared.MAX_PICTURE_LENGTH, PICTURE_EDGE: shared.PICTURE_EDGE, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
+    DEFAULT_TARGET_RIR: shared.DEFAULT_TARGET_RIR, MAX_EXERCISE_STEPS: shared.MAX_EXERCISE_STEPS, MAX_PICTURE_LENGTH: shared.MAX_PICTURE_LENGTH, PICTURE_EDGE: shared.PICTURE_EDGE, STALL_DAYS: shared.STALL_DAYS, STALL_SESSIONS: shared.STALL_SESSIONS, SESSIONS_AT_HAND: shared.SESSIONS_AT_HAND, TAP_WATER: shared.TAP_WATER, MAX_PLAN_DAYS: shared.MAX_PLAN_DAYS, AISLES: shared.AISLES, DEFAULT_REST_SEC: training.DEFAULT_REST_SEC, DEFAULT_ALLOW: shared.DEFAULT_ALLOW,
     NIGHT_RANGES: shared.NIGHT_RANGES, MAX_NIGHT_MINUTES: shared.MAX_NIGHT_MINUTES, USUAL_WINDOW_DAYS: shared.USUAL_WINDOW_DAYS, USUAL_MIN_NIGHTS: shared.USUAL_MIN_NIGHTS, COUNTED_HERE: shared.COUNTED_HERE,
     SHORTEST_NIGHT_MIN: shared.SHORTEST_NIGHT_MIN, WEEKS_FROM_DAYS: shared.WEEKS_FROM_DAYS, WEEK_MIN_NIGHTS: shared.WEEK_MIN_NIGHTS, WHOOP_EXPORT: shared.WHOOP_EXPORT,
     SCORE_DAYS, STRAIN_MOST: shared.STRAIN_MOST, STRESS_MOST: shared.STRESS_MOST, LEVEL_BANDS: shared.LEVEL_BANDS, STRAIN_BANDS: shared.STRAIN_BANDS, AIM_KINDS: shared.AIM_KINDS, AIM_RULES: shared.AIM_RULES, REGULAR_MIN_NIGHTS: shared.REGULAR_MIN_NIGHTS,
@@ -1138,6 +1140,32 @@ for (const kind of SCORE_KINDS) ask('scoreBars', scoreBars, scoreDaysAsked, kind
 ask('scoreBars', scoreBars, [], 'sleep', '2026-11-24', '2026-12-23')
 const aimAsked = (kind: shared.Aim['kind'], value: number | null, target: number | null): Pick<shared.Aim, 'kind' | 'value' | 'target'> => ({ kind, value, target })
 for (const aim of [aimAsked('steps', 6214, 8000), aimAsked('steps', 9000, 8000), aimAsked('steps', null, 8000), aimAsked('steps', 0, 8000), aimAsked('sleep_hours', 7.2, 8), aimAsked('bedtime', 690, 660), aimAsked('protein', 110, null), aimAsked('protein', 110, 0), aimAsked('energy', 1900, 2000), aimAsked('workouts', 2, 3), aimAsked('food_days', 0, 5)]) ask('aimShare', aimShare, aim)
+
+// Meal plans, asked after everything else too.
+const dishItem = (): MealPlanItem => {
+  const portions = orNull(0.4, () => pick([0.25, 0.5, 1, 1.5, 2]))
+  return { id: id(), meal: pick(shared.MEAL_SLOTS), foodId: id(), name: 'Owsianka', portions, grams: decimal(20, 900, 1), macros: shared.sumMacros([macros()]) }
+}
+const mealDays = (): MealPlanDay[] => times(int(1, 4), () => ({ id: id(), items: times(pick([0, 1, 3, 5]), dishItem) }))
+ask('averageDay', averageDay, [])
+ask('averageDay', averageDay, [{ id: 'empty', items: [] }])
+times(20, () => {
+  ask('averageDay', averageDay, mealDays())
+  const item = dishItem()
+  ask('withAmount', withAmount, item, item.portions === null ? { portions: null, grams: pick([0.1, 33.3, 150, decimal(1, 900, 2)]) } : { portions: pick([0.25, 0.33, 0.5, 1, 1.5, 3]), grams: null })
+  const food = { id: 'food', name: 'Oatmeal', namePl: orNull(0.3, () => 'Owsianka'), servingG: orNull(0.3, () => decimal(80, 500, 1)), ...macros() } as Food
+  // Without the id, which is made anew each time.
+  ask('planItemOf', (...args: Parameters<typeof planItemOf>) => ({ ...planItemOf(...args), id: '' }), food, chance(0.5) ? { portions: pick([0.25, 0.5, 1, 1.5, 2]), grams: null } : { portions: null, grams: decimal(1, 900, 2) }, pick(shared.MEAL_SLOTS))
+})
+ask('planDaysOf', planDaysOf, mealDays())
+for (const kcal of [0, 1, 1300, 1890, 1899, 1900, 1950, 2000, 2100, 2101, 2124, 2125, 2175, 2600]) ask('besideTarget', besideTarget, kcal, 2000)
+ask('besideTarget', besideTarget, 300, 200)
+times(12, () => {
+  const inside = times(4, id)
+  const line = () => ({ foodId: pick(inside), name: pick(['Cebula, surowa', 'Ryż biały, suchy', 'Marchew']), category: pick(['vegetables', 'grains', null] as const), grams: decimal(5, 700, 1), measure: orNull(0.4, () => ({ count: int(1, 4), unit: pick(['piece', 'tbsp'] as const) })), factor: pick([0.125, 0.25, 0.5, 1, 1.5, 4]) })
+  // Without the ids of the rows; and water comes from the tap.
+  ask('toBuy', toBuy, [...times(int(0, 7), line), ...(chance(0.4) ? [{ ...line(), name: shared.TAP_WATER, foodId: 'water' }] : [])])
+})
 
 const questions = Object.entries(cases).map(([name, list]) => `  ${JSON.stringify(name)}: [\n${list.map(item => `    ${JSON.stringify(item)}`).join(',\n')}\n  ]`)
 const PUBLIC = resolve(import.meta.dirname, '../public')

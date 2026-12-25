@@ -1293,7 +1293,7 @@
       "under": "brakuje około {n} kcal do celu",
       "over": "około {n} kcal ponad cel"
     },
-    "portions": "{n} porcja | {n} porcje | {n} porcji",
+    "portions": "{n} porcja | {n} porcje | {n} porcji | {n} porcji",
     "addNamed": "Dzień {n}, {meal}: dodaj",
     "addDay": "Dodaj dzień",
     "copyDay": "Powiel dzień",

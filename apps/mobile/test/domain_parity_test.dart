@@ -22,6 +22,7 @@ import 'package:baseline/domain/habits.dart';
 import 'package:baseline/domain/ids.dart';
 import 'package:baseline/domain/kitchen.dart';
 import 'package:baseline/domain/load.dart';
+import 'package:baseline/domain/meal_plans.dart';
 import 'package:baseline/domain/muscles.dart';
 import 'package:baseline/domain/night_charts.dart';
 import 'package:baseline/domain/night_detail.dart';
@@ -48,6 +49,7 @@ List<T> list<T>(Object? value, T Function(Json json) make) => [for (final item i
 double? number(Object? value) => (value as num?)?.toDouble();
 List<double> numbers(Object? value) => (value! as List).map((item) => (item as num).toDouble()).toList();
 KitchenMeasure? measure(Object? value) => value == null ? null : KitchenMeasure.fromJson(value as Json);
+PlanAmount planAmount(Object? value) => (portions: number((value! as Json)['portions']), grams: number((value as Json)['grams']));
 PerformedSet performed(Json json) => PerformedSet(
   type: SetType.of(json['type']),
   weightKg: number(json['weightKg']),
@@ -346,6 +348,22 @@ void main() {
       ).entries)
         {'id': key, ...value.toJson()},
     ],
+    'averageDay': (a) => averageDay(list(a[0], MealPlanDay.fromJson))?.toJson(),
+    'withAmount': (a) => withAmount(MealPlanItem.fromJson(a[0] as Json), planAmount(a[1])).toJson(),
+    'planItemOf': (a) => planItemOf(
+      Food.fromJson({'source': 'custom', 'nutrients': <String, Object?>{}, 'custom': true, 'archived': false, ...a[0] as Json}),
+      planAmount(a[1]),
+      MealSlot.of(a[2]),
+    ).copyWith(id: '').toJson(),
+    'planDaysOf': (a) => [for (final day in planDaysOf(list(a[0], MealPlanDay.fromJson))) day.toJson()],
+    'besideTarget': (a) {
+      final (:key, :kcal) = besideTarget(number(a[0])!, a[1] as int);
+      return {'key': key.name, 'kcal': kcal};
+    },
+    'toBuy': (a) => [
+      for (final food in toBuy(list(a[0], PlanIngredient.fromJson)))
+        {'foodId': food.foodId, 'name': food.name, 'category': food.category?.wire, 'grams': food.grams, 'measure': food.measure?.toJson()},
+    ],
     'dayStep': (a) => dayStep(a[0] as int),
     'sleepHoursOf': (a) => sleepHoursOf(a[0] as int),
     'usualRange': (a) {
@@ -561,6 +579,7 @@ void main() {
       'STALL_SESSIONS': stallSessions,
       'SESSIONS_AT_HAND': sessionsAtHand,
       'TAP_WATER': tapWater,
+      'MAX_PLAN_DAYS': maxPlanDays,
       'AISLES': [for (final aisle in Aisle.values) aisle.name],
       'DEFAULT_REST_SEC': defaultRestSec,
       'DEFAULT_ALLOW': defaultAllow.toJson(),
