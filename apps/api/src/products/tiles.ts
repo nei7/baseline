@@ -4,14 +4,14 @@
  * alike: the brand goes from the name, the size becomes a number, the shelf one of ours, and what cannot be
  * true, or is not whole, is left out.
  */
-import { type Deliverer, type LocalDate, type OfferUnit, barcodeOf } from '@baseline/shared'
+import { type Deliverer, type FoodCategory, type LocalDate, type OfferUnit, barcodeOf } from '@baseline/shared'
 import type { Get } from '../http/asking'
 import { packed } from '../leaflets/sources'
 import { isWholeList } from '../nutrition/printed-list'
 import { brandAsWritten, squeezed } from '../nutrition/product-catalog'
 import { type ProductFacts, type SeenPrice, type ShopValues, isOwnNumber } from './facts'
 import { possible } from './labels'
-import { placeOn } from './shelves'
+import { type Place, placeOn } from './shelves'
 import { apart, spoken } from './sites'
 
 /** A product as the list of a shop has it. What the shop does not say is null, or missing. */
@@ -200,11 +200,19 @@ const SIZE_LAST = /[\s,(–-]*(?:\d+\s?[x*×]\s?)?\d+(?:[.,]\d+)?\s?(?:kg|g|ml|l
 /** "Lody z Oreo": without the brand such a name would be cut in two. */
 const NEEDS_IT = /(?:^|\s)(?:z|ze|w|we|i|a|o|u|na|do|od|po|za|bez|dla|nad|pod|oraz|lub|smaku|smakiem|typu|marki|firmy|and|by|of|di|de|&|\+)$/iu
 
+/** "Papryka" of Pringles, "Mleko" of Toblerone: a taste, and only the brand says of what. Spices are what they are called, whoever packs them. */
+function isOnlyTaste(name: string, brand: string | null, category: FoodCategory | null): boolean {
+  if (brand === null || category === null || category === 'spices') return false
+  const alone = placeOn([], name)?.category ?? null
+  return alone !== null && alone !== category && placeOn([], `${brand} ${name}`)?.category === category
+}
+
 /**
  * The brand as people write it, and the name without it, as the app shows them next to each other. Many shops have it
  * behind the name: "Ser topiony Hochland 90 g".
+ * @param category where it stands. What would be called by its taste alone keeps the brand in its name, or it would be the first answer to who looks for milk.
  */
-export function nameAndBrand(name: string, said: string | null | undefined): Pick<ProductFacts, 'name' | 'brand'> {
+export function nameAndBrand(name: string, said: string | null | undefined, category: FoodCategory | null = null): Pick<ProductFacts, 'name' | 'brand'> {
   const brand = writtenBrand(said)
   const size = SIZE_LAST.exec(name)?.[0] ?? ''
   const words = name.slice(0, name.length - size.length).split(' ')
@@ -213,7 +221,8 @@ export function nameAndBrand(name: string, said: string | null | undefined): Pic
   const kept = apart(/\p{L}{3}/u.test(before) && !NEEDS_IT.test(before) ? `${before}${size}` : name, brand)
   // "Hortex - Kopytka"
   const bare = kept.name.replace(/^[\s,;:–-]+(?=\p{L})/u, '')
-  return { name: bare.charAt(0).toUpperCase() + bare.slice(1), brand: kept.brand }
+  const shown = bare.charAt(0).toUpperCase() + bare.slice(1)
+  return isOnlyTaste(shown, kept.brand, category) ? { name: `${kept.brand} ${shown}`, brand: null } : { name: shown, brand: kept.brand }
 }
 
 /** For what a shop does not want to sell now it may ask 999 zł, or 9999. */
@@ -252,21 +261,28 @@ function isSizeOfAll({ name, amount, unit, loose, category }: Pick<ProductFacts,
 /** "Jabłka (kg)", "KIEŁBASA LISIECKA KG WOLAREK", "Krówka mleczna, luz": what the price is for, and no part of the name. */
 const FOR_A_KILOGRAM = /[\s(,]*(?<![\d\p{L}/]|\d )(?:kg|luz(?:em)?)(?!\p{L})[).\s]*/giu
 
-/** What a product is called, and how much of it there is. */
-export function calledIn(tile: Pick<Tile, 'name' | 'brand' | 'size' | 'byWeight'>): Pick<ProductFacts, 'name' | 'brand' | 'amount' | 'unit' | 'loose'> {
+/**
+ * What a product is called, and how much of it there is.
+ * @param category as for nameAndBrand. Numbers that are made of names go without it, or they would change with every word in shelves.ts.
+ */
+export function calledIn(tile: Pick<Tile, 'name' | 'brand' | 'size' | 'byWeight'>, category?: FoodCategory | null): Pick<ProductFacts, 'name' | 'brand' | 'amount' | 'unit' | 'loose'> {
   const name = unmarked(tile.byWeight ? tile.name.replace(FOR_A_KILOGRAM, ' ') : tile.name)
-  const called = nameAndBrand(calm(name), tile.brand)
+  const called = nameAndBrand(calm(name), tile.brand, category)
   const said = amountOf(called.name, tile.size)
   return { ...called, ...(tile.byWeight ? ({ amount: 1000, unit: 'g' } as const) : isSold(said) ? said : { amount: null, unit: null }), loose: tile.byWeight === true }
 }
 
+/** Where no shelf says what it is, a brand may: "Śliwka Nałęczowska" of Solidarność is a chocolate. Not every shop has the brand in the name. */
+const placeOf = ({ path, name, brand }: Tile): Place | null =>
+  placeOn(path, path.length === 0 && brand && !squeezed(name).includes(squeezed(brand)) ? `${brand} ${name}` : name)
+
 /** null for what is no food, and for what has no number or no name. */
 export function takenFrom(tile: Tile, today: LocalDate): Taken | null {
   if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(withoutDeposit(tile.name))) return null
-  const place = placeOn(tile.path, tile.name)
+  const place = placeOf(tile)
   if (place === null) return null
   const { offerGr, ...price } = pricesOf(tile, today)
-  const said = calledIn(tile)
+  const said = calledIn(tile, place.category)
   const called = isSizeOfAll({ ...said, category: place.category }, price.priceGr) ? said : { ...said, amount: null, unit: null }
   const { amount, unit } = called
   const facts: ProductFacts = {

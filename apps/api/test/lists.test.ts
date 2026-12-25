@@ -101,6 +101,22 @@ describe('a tile of a shop', () => {
     ['Coca-Cola 1 l', 'Coca-Cola', 'Coca-Cola 1 l', null]
   ])('%s of %s is %s', (whole, by, name, brand) => expect(facts(tile('1', whole, { brand: by }))).toMatchObject({ name, brand }))
 
+  it('keeps its brand in its name where all the rest is a taste', () => {
+    const called = (whole: string, by: string, path: string[] = []) => {
+      const { name, brand } = facts(tile('1', whole, { brand: by, path }))!
+      return [name, brand]
+    }
+    expect(called('Pringles Papryka 165 g', 'Pringles')).toEqual(['Pringles Papryka 165 g', null])
+    expect(called('TOBLERONE Mleko 35 g', 'TOBLERONE')).toEqual(['Toblerone Mleko 35 g', null])
+    // Some shops give the brand apart.
+    expect(called('Śliwka Nałęczowska 190 g', 'Solidarność')).toEqual(['Solidarność Śliwka Nałęczowska 190 g', null])
+    // The shelf alone says what it is: nothing is known of the brand.
+    expect(called('Rolnik Żurawina cała 300 g', 'Rolnik', ['Dżemy i konfitury'])).toEqual(['Żurawina cała 300 g', 'Rolnik'])
+    // Its name says it, and a spice is what it is called.
+    expect(called('Crunchips Papryka chipsy 130 g', 'Crunchips')).toEqual(['Papryka chipsy 130 g', 'Crunchips'])
+    expect(called('Prymat Papryka słodka 20 g', 'Prymat')).toEqual(['Papryka słodka 20 g', 'Prymat'])
+  })
+
   it('costs what it costs outside an offer, and the offer stands next to that', () => {
     expect(takenFrom(tile('1', 'Ser gouda 150 g', { priceGr: 499, regularPriceGr: 699, offerFrom: '2026-12-20', offerTo: '2026-12-27' }), TODAY)).toMatchObject({ facts: { priceGr: 699 }, offer: { priceGr: 499, from: '2026-12-20', to: '2026-12-27', onOffer: true } })
     // Until when, nobody says: what it costs always is all there is to know.
@@ -300,11 +316,11 @@ describe('looking at a listed shop', () => {
   })
 
   it('has the name without the brand that only the page says, also the next week', async () => {
-    replaceSites(leafletSites({ [LIST]: JSON.stringify([['1', 'Ser gouda Mleczna Dolina 150 g']]), [page('1')]: 'mleko, sól' }))
-    const branded: ListedShop = { ...shop, page: { ...shop.page!, read: () => ({ brand: 'MLECZNA DOLINA' }) } }
+    replaceSites(leafletSites({ [LIST]: JSON.stringify([['1', 'Ser gouda Mleczna Dolina 150 g'], ['2', 'Actimel Truskawka 100 g']]), [page('1')]: 'MLECZNA DOLINA', [page('2')]: 'ACTIMEL' }))
+    const branded: ListedShop = { ...shop, page: { ...shop.page!, read: (html) => ({ brand: html }) } }
     for (const day of [TODAY, addDays(TODAY, 7)]) {
       await refreshList(branded, day)
-      expect(await productsOf(['Testowy'])).toMatchObject([{ name: 'Ser gouda 150 g', brand: 'Mleczna Dolina', readOn: day }])
+      expect(await productsOf(['Testowy'])).toMatchObject([{ name: 'Ser gouda 150 g', brand: 'Mleczna Dolina', readOn: day }, { name: 'Actimel Truskawka 100 g', brand: null, readOn: day }])
     }
   })
 
