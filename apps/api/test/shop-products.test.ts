@@ -961,7 +961,7 @@ describe('what is known of a product', () => {
     biscuits('5900000000138', 'Ciastka maślane', 'Domowe', 490, 'mąka pszenna, masło 15 %, cukier, jaja, sól')
   ]
   /** Eggs and chocolate ones, and cream of two strengths. */
-  const listed = (code: string, name: string, brand: string, kcal: number, list: string): [ProductRow, [string, string]] => [[code, name, brand, null, kcal, 10, 10, 10, 0, 1, 3, 0.3, null], [code, list]]
+  const listed = (code: string, name: string, brand: string, kcal: number, list: string): [ProductRow, [string, string]] => [[code, name, brand, null, kcal, ...(kcal > 500 ? [8, 32, 56] as const : [10, 10, 10] as const), 0, 1, 3, 0.3, null], [code, list]]
   const ALIKE_IN_WORDS = [
     listed('5900000000169', 'Jajka L', 'Ferma', 140, 'jaja'),
     listed('5900000000176', 'Jajka M', 'Kurnik', 143, 'jaja'),
@@ -1080,7 +1080,7 @@ describe('what is known of a product', () => {
   })
 
   it('of what goes in by the spoon is what its label says, but neither a guess nor scored', () => {
-    const label = { ...per100, kcal: 300 }
+    const label = { kcal: 300, proteinG: 15, fatG: 13, carbsG: 31, fiberG: null, sugarsG: 2, satFatG: 3, saltG: 0.1 }
     const nothing = { kcal: null, from: null, basis: null }
     expect(known({ name: 'Kawa mielona', category: 'beverages', amount: 250, unit: 'g', per100: label, ingredients: 'kawa palona mielona 100 %' })).toMatchObject({ kcal: 300, from: 'label', basis: null })
     // The table has it fresh, and in a small pack it is dried.
@@ -1149,9 +1149,9 @@ describe('the products', () => {
     expect(total).toBe(2)
     // By name: butter before milk.
     expect(items.toReversed()).toEqual([
-      { id: 'biedronka-0000000001', sameAs: [], chain: 'Biedronka', shop: null, listedBy: 'site', photographedOn: null, name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, pricedBy: null, pricedOn: null, priceTo: null, readOn: '2026-12-20', hasPicture: true, pictureFrom: 'shop', foodId: shopFoodId(milk), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
+      { id: 'biedronka-0000000001', sameAs: [], chain: 'Biedronka', shop: null, listedBy: 'site', photographedOn: null, name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', url: milk.url, category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', loose: false, barcode: null, priceGr: null, pricedBy: null, pricedOn: null, priceFrom: null, priceTo: null, readOn: '2026-12-20', hasPicture: true, pictureFrom: 'shop', foodId: shopFoodId(milk), liquid: true, per100: milk.per100, per100From: 'label', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore },
       // Its values and its size come from the copy of Open Food Facts, by the barcode.
-      { id: 'lidl-11000001', sameAs: [], chain: 'Lidl', shop: null, listedBy: 'site', photographedOn: null, name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, pricedBy: 'site', pricedOn: '2026-12-20', priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: shopFoodId(butter), liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
+      { id: 'lidl-11000001', sameAs: [], chain: 'Lidl', shop: null, listedBy: 'site', photographedOn: null, name: 'Masło ekstra', brand: 'PILOS', url: butter.url, category: 'dairy_eggs', aisle: 'dairy', amount: 200, unit: 'g', loose: false, barcode: '5900000000015', priceGr: 499, pricedBy: 'site', pricedOn: '2026-12-20', priceFrom: null, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: shopFoodId(butter), liquid: false, per100: { kcal: 748, proteinG: 0.7, fatG: 82, carbsG: 0.8, fiberG: null, sugarsG: 0.8, satFatG: 54, saltG: 0.02 }, per100From: 'barcode', ingredients: null, ingredientsFrom: null, per100Page: null, ingredientsPage: null, score: expect.objectContaining({ basis: 'counted' }) as FoodScore }
     ])
     expect(items.map(({ score }) => score!.value > 30)).toEqual([false, true])
     const same = { 'If-None-Match': answer.headers.get('ETag')! }

@@ -57,6 +57,6 @@ describe('what is known of a product', () => {
       workedOut({ ...soup, per100: label }, { maker: null, lisek: null, openFoodFacts: null, others: elsewhere ? [{ name: 'Zupa jarzynowa', ingredients: null, per100: elsewhere, page: { name: 'Inny Sklep', url: 'https://inny.example/1' } }] : [] })
     expect(known(ofPacket, null)).toMatchObject({ per100: ofPacket, per100From: 'label' })
     expect(known(ofDish, ofPacket)).toMatchObject({ per100: ofPacket, per100From: 'elsewhere' })
-    expect(known(ofDish, ofDish).per100From).not.toMatch(/label|elsewhere/)
+    expect(known(ofDish, ofDish)).toMatchObject({ per100: null, per100From: null })
   })
 })
