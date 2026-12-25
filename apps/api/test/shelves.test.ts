@@ -197,6 +197,11 @@ describe('a shelf', () => {
     expect(aisle(['Nabiał'], 'Groszek cukrowy 250 g')).toBe('produce')
   })
 
+  it('on a menu is in no aisle', () => {
+    expect(placeOn(['Żabka Menu', 'Gorące napoje', 'Herbaty'], 'Herbata')).toEqual({ category: 'beverages', aisle: 'other' })
+    expect(placeOn(['Napoje', 'Herbaty'], 'Herbata czarna 100 g')).toEqual({ category: 'beverages', aisle: 'drinks' })
+  })
+
   it('of groats has lentils on it, and one of spices has cubes for a soup', () => {
     expect(placeOn(['Produkty sypkie', 'Kasze i ryż'], 'Soczewica zielona 400 g')).toEqual({ category: 'legumes', aisle: 'dry' })
     expect(placeOn(['Produkty sypkie', 'Przyprawy'], 'Rosół drobiowy 60 g')).toEqual({ category: 'soups_sauces', aisle: 'seasoning' })

@@ -425,6 +425,8 @@ const FOR_THE_PAN = /(?:^| )na patelni/
 /** The shelf of iced tea and one that has the milk on it too are not frozen. */
 const FROZEN_SHELF = /^(?!.*(?:kaw|herbat|napoj|nabial|mrozonki i dania)).*mrozon/
 const FROZEN = /(?:^| )(?:gleboko )?mrozon|(?:^| )(?:hortex|proste historie|frosta|iglotex)(?: |$)/
+/** What is on a menu is made while one waits, and lies in no aisle: whoever has tea on a list does not mean a cup of it. */
+const MENU = /(?:^| )menu(?: |$)/
 const INSTANT_SHELF = /blyskaw|(?<!gotowe i )instant|w prosz|do kubka/
 const TINNED = /konserw(?!ant)|przetwor|puszk|puszc|sloik|w zalew|marynow|marynat|koncentr|passat|przecier|w (?:\w+ )?syrop/
 const TIN = /(?:^| )(?:konserwa|puszk\w*|puszc\w*|sloik\w*)(?: |$)/
@@ -517,6 +519,7 @@ function ofMeat(kind: Kind, thing: Thing): FoodCategory | null {
 
 function whereOf(row: Row, category: FoodCategory, thing: Thing): Aisle {
   const { words } = thing
+  if (isOn(thing, MENU)) return 'other'
   if (isOn(thing, FROZEN_SHELF) || (FROZEN.test(words) && category !== 'beverages')) return 'frozen'
   if (category === 'meals' && isOn(thing, INSTANT_SHELF)) return 'dry'
   // The aisle is that of the word, unless the thing was made into something else.
