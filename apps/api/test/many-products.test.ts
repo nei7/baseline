@@ -215,6 +215,20 @@ describe('one thing in several chains', () => {
     expect(await thingOf(person, 'lisek-7')).toBe(false)
   })
 
+  it('goes by every name a chain has for it', async () => {
+    const person = await createPerson()
+    const jam = { brand: 'Herbapol', amount: 280, unit: 'g' as const }
+    const [one, other] = [{ ...jam, barcode: '5900000001081', shop: 'Warszawa' }, { ...jam, barcode: '5900000001081', shop: 'Kielce' }]
+    await putShelf([
+      of('Społem', 'warszawa-1', 'Dżem porzeczkowy', { ...one, ingredients: 'porzeczki, cukier' }),
+      of('Społem', 'kielce-2', 'Dżem z czarnych porzeczek', other),
+      // Without a barcode, and called as the one of the two that is not shown.
+      of('Auchan', '3', 'Dżem z czarnych porzeczek 280 g', jam)
+    ])
+    const { items } = await find(person, { order: 'price' })
+    expect(items.map(({ id, chains, ingredients }) => [id, chains, ingredients]).sort()).toEqual([['auchan-3', 2, 'porzeczki, cukier'], ['spolem-warszawa-1', 2, 'porzeczki, cukier']])
+  })
+
   it('is known by its words whether the size stands in its name or next to it', () => {
     const words = (name: string, amount: number | null, unit: ShopProduct['unit'], brand: string | null = null) => sameWords({ name, brand, amount, unit })
     expect(words('Mleko UHT 3,2% 1 l', 1000, 'ml', 'Łaciate')).toBe(words('Łaciate mleko UHT 3.2 %', 1000, 'ml'))

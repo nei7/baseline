@@ -6,7 +6,8 @@
  * among them, and the same size do, where they are the name of one product only. Every word counts (wordsKey). Without a
  * brand two chains may have a pie each under one name, made by two makers; only fruit and vegetables are the same whoever
  * sells them. Tried on 2026-12-25 on 162,000 products of 24 chains: 21,000 without a barcode were found that way, and
- * all 45 looked at were right.
+ * all 45 looked at were right. What a chain lists twice goes by both names: only one of the two is shown, but another
+ * chain may have it under the other.
  */
 import { sql } from 'drizzle-orm'
 import { db } from '../db/client'
@@ -22,14 +23,14 @@ export const saysTheSameElsewhere = (thing: string): boolean => !thing.startsWit
 export async function findThings(): Promise<void> {
   await db.execute(sql`
     with told as (
-      select id, chain, words_key, amount, unit, loose, brand, aisle, twin_of, concat(chain, ' ', shop) as place,
+      select id, chain, words_key, amount, unit, loose, brand, aisle, twin_of, coalesce(twin_of, id) as product, concat(chain, ' ', shop) as place,
         case when barcode !~ '^2([0-9]{7}|[0-9]{12})$' then barcode end as barcode
       from ${shopProducts} where gone_on is null
     ), named as (
       select words_key, amount, unit, loose, min(barcode) as barcode, bool_or(brand is not null) as branded
-      from told where twin_of is null and amount is not null
+      from told where amount is not null
       group by words_key, amount, unit, loose
-      having count(*) > 1 and count(*) = count(distinct place) and count(distinct barcode) <= 1
+      having count(distinct product) > 1 and count(distinct (place, product)) = count(distinct place) and count(distinct barcode) <= 1
         and (bool_or(brand is not null) or (count(barcode) = 0 and bool_and(aisle = 'produce')))
     ), things as (
       select id, chain, twin_of, coalesce(told.barcode, named.barcode, case when branded then ${NAMED} when not branded then ${GROWN} end || concat_ws(' ', words_key, '|', amount, unit, case when loose then 'loose' end)) as thing
