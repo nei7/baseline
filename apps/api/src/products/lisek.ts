@@ -6,22 +6,13 @@
  */
 import { asked, unlessGone } from '../http/asking'
 import type { MakerFacts } from './maker-pages'
-import { carriedIn, readMakerPage } from './maker-pages'
+import { carriedIn, inPlace, readMakerPage } from './maker-pages'
 
 export const LISEK = 'Lisek'
 const HOST = 'lisek.app'
 
 /** For a person to look at, and for the server to ask. It leads to the page of the product, or nowhere. */
 export const lisekPage = (barcode: string): string => `https://${HOST}/sklep/produkt/${barcode}`
-
-/** A long text stands apart from its product, which has only the number of it: "$4b" is what follows "4b:T5f0,", so many bytes of it. */
-function inPlace(value: unknown, carried: string): string {
-  if (typeof value !== 'string') return ''
-  const number = /^\$([0-9a-f]+)$/.exec(value)?.[1]
-  if (number === undefined) return value
-  const row = new RegExp(`(?<![0-9a-f])${number}:T([0-9a-f]+),`).exec(carried)
-  return row ? Buffer.from(carried.slice(row.index + row[0].length)).subarray(0, parseInt(row[1]!, 16)).toString() : ''
-}
 
 /** What the page says of the product with this barcode. It carries others as well, those that go with it. */
 export function readLisekPage(html: string, barcode: string): MakerFacts | null {
