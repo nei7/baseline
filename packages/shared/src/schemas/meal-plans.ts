@@ -7,6 +7,8 @@ import { KitchenMeasureSchema, MacrosSchema, MealSlotSchema, NutritionTargetsSch
 
 export const MAX_PLAN_DAYS = 14
 export const MAX_PLAN_ITEMS = 40
+/** For one person at one meal. More would also weigh more than an entry of the diary may. */
+export const MAX_PLAN_PORTIONS = 8
 
 // ---- what a plan is made of -------------------------------------------------------------------
 
@@ -16,7 +18,7 @@ export const MealPlanItemInputSchema = z
     id: IdSchema,
     meal: MealSlotSchema,
     foodId: IdSchema,
-    portions: z.number().min(0.25).max(20).nullable(),
+    portions: z.number().min(0.25).max(MAX_PLAN_PORTIONS).nullable(),
     grams: z.number().min(0.1).max(5000).nullable()
   })
   .refine(({ portions, grams }) => (portions === null) !== (grams === null), { path: ['grams'], message: 'Either portions or grams' })

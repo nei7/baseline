@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MealPlanDay, MealPlanItem, MealSlot, NutritionTargets, PlanScore } from '@baseline/shared'
+import { MAX_PLAN_ITEMS, type MealPlanDay, type MealPlanItem, type MealSlot, type NutritionTargets, type PlanScore } from '@baseline/shared'
 
 /** One day of a meal plan: its four meals, what they add up to, and how that stands to the target of energy. */
 const props = defineProps<{
@@ -82,6 +82,7 @@ const actions = computed(() => [
             color="neutral"
             variant="ghost"
             size="sm"
+            :disabled="day.items.length >= MAX_PLAN_ITEMS"
             :aria-label="t('mealPlans.addNamed', { n, meal: t(`meals.${meal}`) })"
             @click="emit('add', meal)"
           />

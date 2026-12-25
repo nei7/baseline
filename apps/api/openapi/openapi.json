@@ -9150,7 +9150,7 @@
               "null"
             ],
             "minimum": 0.25,
-            "maximum": 20
+            "maximum": 8
           },
           "grams": {
             "type": [
