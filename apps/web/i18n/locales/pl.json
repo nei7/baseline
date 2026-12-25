@@ -1481,12 +1481,11 @@
       "offer": "promocja",
       "paid": "Twoja cena",
       "site": "strona sieci",
-      "glovo": "Glovo",
       "leaflet": "cena sprzed promocji",
       "open_prices": "Open Prices"
     },
     "fix": "Popraw cenę: {price}, {day}",
-    "note": "Zapisujemy ceny z gazetek, ze stron sieci i z Glovo oraz te, które wpiszesz. O wcześniejszych cenach nic nie wiemy."
+    "note": "Zapisujemy ceny z gazetek, ze stron sieci i z aplikacji, które dowożą zakupy, oraz te, które wpiszesz. O wcześniejszych cenach nic nie wiemy."
   },
   "products": {
     "title": "Produkty",
@@ -1547,7 +1546,7 @@
     "fixPriceNamed": "Popraw cenę: {name}",
     "openAt": {
       "site": "Zobacz na stronie sieci",
-      "glovo": "Zobacz w Glovo",
+      "delivered": "Zobacz w {who}",
       "brand": "Zobacz w Open Food Facts"
     },
     "proteinPerZloty": "{n} g białka za 1 zł",
@@ -1583,12 +1582,14 @@
     "notFoundWhy": "Mógł zniknąć ze strony sieci albo jego promocja skończyła się dawno temu.",
     "photo": "Zdjęcie: {name}",
     "photoBorrowed": "Zdjęcie z Open Food Facts. Opakowanie może wyglądać inaczej.",
+    "deliveredPrice": "W sklepie może być taniej.",
+    "priceOfShop": "W innych sklepach tej sieci cena może być inna.",
     "forget": "Usuń z produktów",
     "shops": {
       "title": "Gdzie kupić",
       "known": {
         "site": "{chain} pokazuje to na swojej stronie.",
-        "glovo": "{chain} sprzedaje to w Glovo.",
+        "delivered": "{chain} sprzedaje to przez {who}.",
         "brand": "Według Open Food Facts to produkt sieci {chain}.",
         "offer": "{chain} ma to w promocji.",
         "later": "{chain} będzie to mieć w promocji.",
@@ -1629,7 +1630,7 @@
       "gramsAbout": "ok. {n} g",
       "readOn": {
         "site": "Dane ze strony sieci z",
-        "glovo": "Dane z Glovo z"
+        "delivered": "Dane z {who} z"
       },
       "photographedOn": "Zdjęcie z"
     }

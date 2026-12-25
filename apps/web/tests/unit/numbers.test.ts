@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatDecimal, parseDecimal } from '~/utils/numbers'
+import { formatCount, formatDecimal, parseDecimal } from '~/utils/numbers'
+
+describe('formatCount', () => {
+  it('keeps the thousands apart, with a space that does not break', () => {
+    expect([formatCount(0), formatCount(985), formatCount(85_123), formatCount(166_002)]).toEqual(['0', '985', '85\u00A0123', '166\u00A0002'])
+  })
+})
 
 describe('parseDecimal', () => {
   it('reads a comma and a dot the same way', () => {

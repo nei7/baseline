@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { type ShelfCard, alikeCards } from '~/utils/products'
+import type { ShelfCard } from '~/utils/products'
 
 /** Things of the same kind in any chain, to look at instead. Nothing at all when there are none. */
-const props = defineProps<{ card: ShelfCard, cards: readonly ShelfCard[] }>()
+defineProps<{ alike: readonly ShelfCard[] }>()
 
 const { t } = useI18n()
 
-const alike = computed(() => alikeCards(props.card, props.cards))
 const STEP = 6
 const count = ref(STEP)
 </script>

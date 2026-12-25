@@ -1,39 +1,49 @@
 <script setup lang="ts">
-import { normaliseText } from '@baseline/shared'
-import { type ShelfCard, elsewhere, savedThere } from '~/utils/products'
+import { DELIVERERS } from '@baseline/shared'
+import { type ShelfCard, savedThere } from '~/utils/products'
 
 /**
- * Where a thing is sold. What is known is known of a chain, from its site, its shop at Glovo or its
+ * Where a thing is sold. What is known is known of a chain, from its site, from who delivers from it or its
  * leaflet, or only from its brand: nobody says what is on a shelf today, so neither does this. Then the person's own shops of the chain,
  * and what other chains sell under the same name, which need not be the same thing.
  */
-const props = defineProps<{ card: ShelfCard, cards: readonly ShelfCard[] }>()
+const props = defineProps<{
+  card: ShelfCard
+  /** The same in other chains, the cheapest first. */
+  others: readonly ShelfCard[]
+}>()
 
 const { t } = useI18n()
 const store = useShopsStore()
 const { hoursText, mapUrl } = useShopText()
 const { monthText } = useOfferText()
 
+/** Who says that the chain has it. */
 const known = computed(() => {
-  const { product, offer, later, ended } = props.card
-  // A copy kept on the device by an earlier version had only what the sites list.
-  const by = product && (product.listedBy ?? 'site')
-  if (by === 'site' || by === 'glovo') return by
+  const { product, offer, later, ended, chain } = props.card
+  if (product?.listedBy === 'site') return t('productPage.shops.known.site', { chain })
+  const deliverer = DELIVERERS.find(one => one === product?.listedBy)
+  if (deliverer) return t('productPage.shops.known.delivered', { chain, who: t(`products.deliverers.${deliverer}`) })
   // A leaflet says more than a brand does.
-  return offer ? (ended ? 'ended' : later ? 'later' : 'offer') : 'brand'
+  return t(`productPage.shops.known.${offer ? (ended ? 'ended' : later ? 'later' : 'offer') : 'brand'}`, { chain })
 })
 /** What nobody can say: whether it is on the shelf today, or whether it is sold at all any more. */
 const unsure = computed(() => {
-  if (known.value !== 'brand') return t('productPage.shops.shelf')
-  const day = props.card.product!.photographedOn
+  const { product, offer } = props.card
+  if (offer !== null || product?.listedBy !== 'brand') return t('productPage.shops.shelf')
+  const day = product.photographedOn
   return [t('productPage.shops.maybeGone'), day && t('productPage.shops.photographed', { month: monthText(day) })].filter(Boolean).join(' ')
 })
 const shops = computed(() =>
   store.items
-    .filter(({ chain }) => normaliseText(chain) === normaliseText(props.card.chain))
+    .filter(({ chain }) => chainOf(chain) === chainOf(props.card.chain))
     .map(({ id, name, address, openingHours, sourceId }) => ({ id, name, address, hours: hoursText(openingHours), map: mapUrl(sourceId) }))
 )
-const others = computed(() => elsewhere(props.card, props.cards).map(card => ({ card, saved: savedThere(props.card, card) })))
+
+/** There may be one in each of twenty chains. */
+const FEW = 3
+const unfolded = ref(false)
+const shown = computed(() => (unfolded.value ? props.others : props.others.slice(0, FEW)).map(card => ({ card, saved: savedThere(props.card, card) })))
 </script>
 
 <template>
@@ -42,7 +52,7 @@ const others = computed(() => elsewhere(props.card, props.cards).map(card => ({ 
       {{ t('productPage.shops.title') }}
     </h2>
     <p class="mt-1 text-default">
-      {{ t(`productPage.shops.known.${known}`, { chain: card.chain }) }}
+      {{ known }}
       <span class="text-muted">{{ unsure }}</span>
     </p>
 
@@ -108,7 +118,7 @@ const others = computed(() => elsewhere(props.card, props.cards).map(card => ({ 
       </h3>
       <ul class="mt-2 grid grid-cols-1 gap-3">
         <ProductRow
-          v-for="{ card: other, saved } in others"
+          v-for="{ card: other, saved } in shown"
           :key="other.id"
           :card="other"
         >
@@ -120,6 +130,16 @@ const others = computed(() => elsewhere(props.card, props.cards).map(card => ({ 
           />
         </ProductRow>
       </ul>
+      <UButton
+        v-if="others.length > FEW"
+        :label="unfolded ? t('common.showLess') : t('common.showAll', { n: others.length })"
+        :aria-expanded="unfolded"
+        color="neutral"
+        variant="link"
+        size="sm"
+        class="mt-1 px-0"
+        @click="unfolded = !unfolded"
+      />
     </template>
   </section>
 </template>

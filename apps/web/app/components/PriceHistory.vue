@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type PastPrice, type PriceRow, priceHistory } from '@baseline/shared'
+import { DELIVERERS, type PastPrice, type PriceRow, priceHistory } from '@baseline/shared'
 import type { ChartSeries } from '~/components/LineChart.vue'
 import { type PaidEntry, type ShelfCard, knownPrices } from '~/utils/products'
 
@@ -41,7 +41,10 @@ const series = computed<ChartSeries[]>(() => {
 
 /** The size stands at the top of the page. Here it matters only where the sizes differ. */
 const priceText = (row: PriceRow) => (history.value.measure === 'pack' ? formatPrice(row.priceGr) : offerText({ ...row, condition: null }))
-const sourceText = ({ sources }: PriceRow) => sources.map(source => t(`priceHistory.from.${source}`)).join(', ')
+const sourceText = ({ sources }: PriceRow) => sources.map((source) => {
+  const deliverer = DELIVERERS.find(one => one === source)
+  return deliverer ? t(`products.deliverers.${deliverer}`) : t(`priceHistory.from.${source}`)
+}).join(', ')
 /** Whose they are has to stand next to them. */
 const openPrices = computed(() => {
   if (!store.openPricesAsOf || !history.value.rows.some(({ sources }) => sources.includes('open_prices'))) return null

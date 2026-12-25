@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import type { Offer } from '@baseline/shared'
-import { type PaidEntry, type ShelfCard, cardAt, isOfOpenFoodFacts, isPictureBorrowed, leftOf, picturesOf, productPath } from '~/utils/products'
+import { type Offer, ShopProductIdSchema, type ShopProductsLike } from '@baseline/shared'
+import { type PaidEntry, type ShelfCard, alikeCards, cardAt, delivererOf, elsewhere, isOfOpenFoodFacts, isPictureBorrowed, leftOf, likeQuestionOf, picturesOf, productPath, withOwn, wordsIn } from '~/utils/products'
 
 /**
  * Everything the app knows of one product: what it looks like and costs, where it is sold, its
- * offers, what is in it, what is like it and what can be cooked of it. Opened by its address it
- * loads what it needs, and what the device has a copy of is there without a signal too.
+ * offers, what is in it, what is like it and what can be cooked of it. What the device knows is
+ * there at once, without a signal too, and the server is asked for the rest by the address.
  */
 definePageMeta({ wide: true })
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const store = useProductsStore()
+const products = useProductsStore()
 const offers = useOffersStore()
 const prices = usePricesStore()
 const shops = useShopsStore()
@@ -22,28 +22,40 @@ const { offerText, datesText } = useOfferText()
 const { isProduct, priceOf, sizeOf, originText, isPaidToday } = useCardText()
 const { isOnList, addToList, pick, remove, forget, pricedAs, entryOf } = useProductActions()
 
+const id = computed(() => String(route.params.id))
+/** Why the server did not say what is at this address, as the key of a text. */
+const unanswered = ref<string | null>(null)
+async function ask() {
+  // An offer has an address too, but no product of a shop has its number.
+  if (!ShopProductIdSchema.safeParse(id.value).success) return
+  try {
+    await products.open(id.value)
+    unanswered.value = null
+  } catch (error) {
+    unanswered.value = problemMessageKey(error)
+  }
+}
+
 /** Nothing is missing until everything that could have it has answered. */
 const settled = ref(false)
 async function load() {
   settled.value = false
-  // Coming from the list there is nothing to wait for: it has just loaded them. Other pages load only the offers that hold.
-  await Promise.all([store.load(), offers.ensure()])
+  await Promise.all([ask(), products.load(), offers.ensure()])
   settled.value = true
 }
-const { problem, keepFresh } = useProductLists()
-keepFresh()
+const { problem, refresh } = useProductLists({ ask: () => Promise.all([ask(), askLike()]), problem: unanswered })
+// Before the page is drawn, so that what is known already is there from its first moment.
+void load()
 onMounted(() => {
   void shops.load()
   void shopping.load()
   void meals.load()
   void prices.load()
-  void load()
 })
 
-const id = computed(() => String(route.params.id))
 /** The thing as it was when something of it began to be removed: shown until the server has answered and, when nothing is left at this address, until the page is left. */
 const before = shallowRef<ShelfCard | null>(null)
-const here = computed(() => cardAt(store.cards, id.value, offers.earlier))
+const here = computed(() => cardAt(products.cards, id.value, offers.earlier))
 const card = computed(() => here.value ?? before.value)
 useHead({ title: () => `${card.value?.name ?? t('products.title')} · ${t('app.name')}` })
 
@@ -62,6 +74,26 @@ function askPrice(paid: PaidEntry | null) {
 
 /** What the shop or its maker says of it, or what is under its barcode, is as good as it gets: nobody has to say what the offer is about. */
 const isLabelled = computed(() => card.value!.offer?.matched === null && card.value!.product !== null && ['label', 'maker', 'elsewhere', 'barcode'].includes(card.value!.factsFrom ?? ''))
+
+/** What the server says is like it, of all the products there are. */
+const like = shallowRef<ShopProductsLike | null>(null)
+/** It did not say, so what the device knows has to do. */
+const isAlone = ref(false)
+const likeQuestion = computed(() => card.value && JSON.stringify(likeQuestionOf(card.value)))
+async function askLike() {
+  const asked = likeQuestion.value
+  if (!asked) return
+  const answer = await products.likeOf(card.value!).catch(() => null)
+  if (asked !== likeQuestion.value) return
+  like.value = answer ?? like.value
+  isAlone.value = like.value === null
+}
+watch(likeQuestion, () => void askLike(), { immediate: true })
+
+/** Those that may be like it, with what the person knows of them. */
+const around = computed(() => (like.value ? withOwn(products.own, [...like.value.elsewhere, ...like.value.alike], offers.day) : isAlone.value ? products.cards : []))
+const others = computed(() => (card.value ? elsewhere(card.value, around.value, new Set(like.value?.elsewhere.map(product => product.id))) : []))
+const alike = computed(() => (card.value ? alikeCards(card.value, around.value, like.value?.words ?? wordsIn(around.value), others.value) : []))
 
 /**
  * Where to buy it stands next to what is in it or, when that is short, below, so that no column
@@ -84,7 +116,7 @@ async function leaveWithout(removed: Promise<void>) {
   if (here.value) before.value = null
   // Nobody is brought back who went elsewhere while the server was answering.
   else if (router.currentRoute.value.path === route.path) {
-    const left = leftOf(was, store.cards)
+    const left = leftOf(was, products.cards)
     await navigateTo(left ? productPath(left) : '/nutrition/products', { replace: true })
     await focusTitle()
   }
@@ -136,7 +168,10 @@ const forgetCard = () => leaveWithout(forget(card.value!))
       v-else
       class="grid grid-cols-1 gap-8"
     >
-      <OldProducts />
+      <OldProducts
+        :problem="problem"
+        :refresh="refresh"
+      />
       <header class="grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-8">
         <div>
           <ProductPicture
@@ -204,6 +239,12 @@ const forgetCard = () => leaveWithout(forget(card.value!))
             class="text-sm text-muted tabular-nums"
           >
             {{ origin }}
+            <template v-if="delivererOf(card)">
+              {{ t('productPage.deliveredPrice') }}
+            </template>
+            <template v-else-if="card.price?.shop">
+              {{ t('productPage.priceOfShop') }}
+            </template>
           </p>
           <p
             v-if="card.offer"
@@ -274,7 +315,7 @@ const forgetCard = () => leaveWithout(forget(card.value!))
       <DefineSelling>
         <ProductShops
           :card="card"
-          :cards="store.cards"
+          :others="others"
         />
         <ProductOffers
           :card="card"
@@ -305,10 +346,7 @@ const forgetCard = () => leaveWithout(forget(card.value!))
         :offer="card.offer"
         :listed="card.product !== null"
       />
-      <ProductAlike
-        :card="card"
-        :cards="store.cards"
-      />
+      <ProductAlike :alike="alike" />
       <ProductMeals :card="card" />
       <p
         v-if="isOfOpenFoodFacts(card)"

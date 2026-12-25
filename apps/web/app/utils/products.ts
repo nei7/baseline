@@ -261,13 +261,17 @@ function perMeasure({ price, later }: ShelfCard): UnitPrice | null {
   return unit?.per === 'piece' ? null : unit
 }
 
-/** What other chains sell under just the same name, whatever its size: first what can be compared, the cheapest by the kilogram or the litre in front, then what only has a price. */
-export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCard[] {
+/**
+ * What other chains sell under just the same name, whatever its size, and the very same thing under another one: first what can be
+ * compared, the cheapest by the kilogram or the litre in front, then what only has a price.
+ * @param same the ids of products that the server knows to be the same thing.
+ */
+export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[], same: ReadonlySet<string> = new Set()): ShelfCard[] {
   const find = namesakesIn(cards)
   const named = new Set(fullNames(card).flatMap(name => find(name).map(({ card: other }) => other)))
   const per = perMeasure(card)?.per
-  return [...named]
-    .filter(({ chain }) => chainOf(chain) !== chainOf(card.chain))
+  return cards
+    .filter(other => (named.has(other) || (other.product !== null && same.has(other.product.id))) && chainOf(other.chain) !== chainOf(card.chain))
     .map((other) => {
       const its = perMeasure(other)
       return { other, gr: its && (per === undefined || its.per === per) ? its.gr : Infinity }
@@ -326,14 +330,16 @@ const LEAST_OF_MOST = 0.35
  * 2030 things of three chains that have a category: 86 in 100 have something alike. Read for 30 of
  * them taken at random, 118 of the 129 shown first were what a person would call alike.
  * @param words how the things are called in all, not only these.
+ * @param same what is the same thing in other chains, for that is shown elsewhere.
  */
-export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[], words: WordCounts): ShelfCard[] {
+export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[], words: WordCounts, same: readonly ShelfCard[] = elsewhere(card, cards)): ShelfCard[] {
   const mine = callingOf(card, words)
   if (card.category === null || mine.kind === null) return []
-  const same = new Set(elsewhere(card, cards))
+  const leftOut = new Set(same)
+  const isItself = (other: ShelfCard) => other.id === card.id || (card.product !== null && other.product?.id === card.product.id)
   const found: { other: ShelfCard, common: number }[] = []
   for (const other of cards) {
-    if (other.id === card.id || other.category !== card.category || same.has(other) || isFarInEnergy(card, other)) continue
+    if (isItself(other) || leftOut.has(other) || other.category !== card.category || isFarInEnergy(card, other)) continue
     const its = callingOf(other, words)
     if (!areOfAKind(mine, its)) continue
     const common = inCommon(mine.called, its.called, words)
@@ -575,6 +581,16 @@ function plainCard(product: ShopProduct, today: LocalDate): ShelfCard {
   return card
 }
 
+/** The products on some cards, by every number their shop has them under. */
+const onCards = (cards: readonly ShelfCard[]): Set<string> => new Set(cards.flatMap(({ product }) => (product ? [product, ...twinsOf(product)] : [])).map(({ id }) => id))
+
+/** The person's own cards, then these products, each once. */
+export function withOwn(own: readonly ShelfCard[], products: readonly ShopProduct[], today: LocalDate): ShelfCard[] {
+  const taken = onCards(own)
+  const others = new Map(products.filter(({ id }) => !taken.has(id)).map(product => [product.id, product]))
+  return [...own, ...[...others.values()].map(product => plainCard(product, today))]
+}
+
 /**
  * The list of the server with the cards of the person in it. Its products stay as they came, and each own card
  * goes where the same order puts it, instead of the product that is on it. One that belongs after the last
@@ -586,8 +602,7 @@ export function putAmong(own: readonly ShelfCard[], served: Served, filters: She
   const queued = queuedBy(filters)
   const waiting = queueOf(own, filters)
   const all = waiting.length
-  const theirs = own.flatMap(({ product }) => product ?? [])
-  const taken = new Set(theirs.flatMap(product => [product, ...twinsOf(product)]).map(({ id }) => id))
+  const taken = onCards(own)
   const cards: ShelfCard[] = []
   for (const product of served.items) {
     const its = queued(plainCard(product, today))
@@ -602,6 +617,6 @@ export function putAmong(own: readonly ShelfCard[], served: Served, filters: She
   // Nothing of the server comes before an offer, so those need not wait even for its first answer.
   if (filters.order === 'offers') cards.push(...last.filter(isOnOffer))
   // The server has counted the products that are on own cards too, where they fit by themselves.
-  const counted = theirs.map(product => plainCard(product, today)).filter(fitsIn(filters)).length
+  const counted = own.flatMap(({ product }) => (product ? [plainCard(product, today)] : [])).filter(fitsIn(filters)).length
   return { cards, total: served.total - counted + all }
 }

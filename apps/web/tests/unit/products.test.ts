@@ -1,6 +1,6 @@
-import { type FoodScore, type Offer, type Price, type ReadyRecipe, type Recipe, type ShopProduct, type Twin, type WordCounts } from '@baseline/shared'
+import type { FoodScore, Offer, Price, ReadyRecipe, Recipe, ShopProduct, Twin, WordCounts } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { type ShelfCard, alikeCards, byFood, cardAt, cardsOf, chosenCards, delivererOf, elsewhere, isNameAlone, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, likeQuestionOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere, wordsIn } from '../../app/utils/products'
+import { type ShelfCard, alikeCards, byFood, cardAt, cardsOf, chosenCards, delivererOf, elsewhere, isNameAlone, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, likeQuestionOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere, withOwn, wordsIn } from '../../app/utils/products'
 import { recipeRows } from '../../app/utils/recipes'
 
 const TODAY = '2026-12-21'
@@ -491,6 +491,21 @@ describe('what stands around a product on its page', () => {
     expect(sameAs([at('Carrefour', 399), at('Dino', 299)], [offer('Marchew', { chain: 'Carrefour Express', amount: 500, unit: 'g' })])).toEqual([['Dino', 'Marchew']])
   })
 
+  it('has what the server knows to be the same thing, whatever it is called there', () => {
+    const cards = cardsOf([product('Skyr naturalny', { id: 'lidl-1' }), product('Jogurt typu islandzkiego', { id: 'dino-1', chain: 'Dino' }), product('Jogurt islandzki', { id: 'lidl-2' })], [], [], TODAY)
+    const here = cardAt(cards, 'lidl-1')!
+    expect(elsewhere(here, cards)).toEqual([])
+    // One of its own chain is not elsewhere, even if it is the same.
+    expect(elsewhere(here, cards, new Set(['dino-1', 'lidl-2'])).map(({ id }) => id)).toEqual(['dino-1'])
+  })
+
+  it('has the cards of the person and what the server sends, each thing once', () => {
+    const own = cardsOf([product('Twaróg', { id: 'lidl-1', sameAs: [twin('Twaróg chudy', { id: 'lidl-9' })] })], [offer('Twaróg'), offer('Sok')], [], TODAY)
+    const sent = [product('Twaróg', { id: 'lidl-1' }), product('Twaróg chudy', { id: 'lidl-9' }), product('Masło', { id: 'lidl-2' }), product('Masło', { id: 'lidl-2' })]
+    expect(names(withOwn(own, sent, TODAY))).toEqual([...names(own), 'Masło'])
+    expect(withOwn(own, sent, TODAY)[0]!.offer?.name).toBe('Twaróg')
+  })
+
   it('says how much less a kilogram or a litre costs elsewhere, and only when the two can be compared', () => {
     const at = (chain: string, priceGr: number | null, extra: Partial<ShopProduct> = {}) => product('Marchew', { chain, id: chain, priceGr, amount: 1000, unit: 'g', ...extra })
     const saved = (here: ShopProduct, there: ShopProduct, offers: Offer[] = []) => {
@@ -569,6 +584,13 @@ describe('what stands around a product on its page', () => {
     expect(alikeTo([product('Pomidory krojone', { aisle: 'canned' }), product('Pomidory krojone świeże', { aisle: 'produce' }), product('Pomidory całe', { aisle: 'canned' })])).toEqual(['Pomidory całe'])
     // The same thing elsewhere stands with the shops.
     expect(alikeTo([product('Masło ekstra', { id: 'dino-1', chain: 'Dino' }), product('Masło ekstra'), product('Masło klarowane')])).toEqual(['Masło klarowane'])
+  })
+
+  it('never shows the thing itself, also when the server sends it and its card has the address of an offer', () => {
+    const sent = [product('Masło ekstra', { id: 'lidl-1' }), product('Masło klarowane', { id: 'lidl-2' })]
+    const here = cardsOf(sent, [offer('Masło ekstra')], [], TODAY).find(({ offer: its }) => its !== null)!
+    const around = [...cardsOf(sent, [], [], TODAY), ...rest.map(one => cardsOf([one], [], [], TODAY)[0]!)]
+    expect(names(alikeCards({ ...here, id: 'offer-1' }, around, wordsIn(around)))).toEqual(['Masło klarowane'])
   })
 
   it('shows nothing where it cannot tell', () => {
