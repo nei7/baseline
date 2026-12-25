@@ -275,6 +275,8 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await expect(pasta).toContainText('340 kcal, białko 13 g w 100 g')
   await expect(pasta.getByText('Źródło błonnika', { exact: true })).toBeVisible()
   await expect(pasta.getByText('Bez ceny')).toBeVisible()
+  // Further down the list a picture is fetched when somebody gets there.
+  await pasta.scrollIntoViewIfNeeded()
   await expect.poll(() => pasta.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(300)
 
   // How good each is for health: counted, or about so much where nobody says what 100 g has.
@@ -877,13 +879,11 @@ test('the server loads leaflets by itself once it is told to', async ({ page }) 
 
   // The aisle stands on every card, and one shop or more can be looked at alone.
   await expect(first.getByText('Nabiał i jajka', { exact: true })).toBeVisible()
-  const inShops = page.getByRole('group', { name: 'Z których sklepów' })
-  await pressed(inShops.getByRole('button', { name: 'Dino' }))
+  await chooseChains(page, 'Dino')
   await expect(cards(page)).toHaveCount(3)
-  await pressed(inShops.getByRole('button', { name: 'Biedronka' }))
+  await chooseChains(page, 'Biedronka')
   await expect(cards(page)).toHaveCount(7)
-  await inShops.getByRole('button', { name: 'Biedronka' }).click()
-  await inShops.getByRole('button', { name: 'Dino' }).click()
+  for (const chain of ['Biedronka', 'Dino']) await chainRow(page).getByRole('button', { name: chain, exact: true }).click()
   await expect(cards(page, 'Lidl').first()).toBeVisible()
 
   // Side by side on a large screen, one under another on a phone.
