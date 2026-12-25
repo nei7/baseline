@@ -27,7 +27,8 @@ function readWarsaw(html: string): PageSays | null {
 export const spolem: ListedShop = {
   chain: 'Społem',
   hosts: ['www.espolem.pl', 'sklep.spolemkielce.pl', 'esklep.spolembialystok.pl'],
-  photos: ['espolem.pl', 'sklep.spolemkielce.pl', 'esklep.spolembialystok.pl'],
+  // The first of them sends to the second.
+  photos: ['espolem.pl', 'www.espolem.pl', 'sklep.spolemkielce.pl', 'esklep.spolembialystok.pl'],
   list: async (ask, tell) => [...(await tilesOf(ask, tell, WARSAW)), ...(await tilesOfKielce(ask, tell)), ...(await tilesOfBialystok(ask, tell))],
   page: {
     of: ({ url }) => url,
