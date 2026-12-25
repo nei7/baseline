@@ -51,8 +51,7 @@ class _NutrientsPageState extends ConsumerState<NutrientsPage> {
       Text(t('nutrients.basis', {'percent': (report.coverage * 100).round()}, report.days), style: context.small),
       if (report.coverage < fairCoverage) Notice(t('nutrients.partial.title'), body: t('nutrients.partial.body'), icon: LucideIcons.info),
       for (final (group, items) in [('low', lines.where((line) => share(line) < lowShare)), ('enough', lines.where((line) => share(line) >= lowShare))])
-        if (items.isNotEmpty)
-          AppCard(child: Gaps(18, [Heading(t('nutrients.groups.$group')), for (final line in items) _line(line, share(line), low: group == 'low')])),
+        if (items.isNotEmpty) AppCard(child: Gaps(18, [Heading(t('nutrients.groups.$group')), for (final line in items) _line(line, low: group == 'low')])),
       Gaps(8, [
         Text(t('nutrients.honest'), style: context.smallMuted),
         Text(t('nutrients.notes'), style: context.smallMuted),
@@ -61,8 +60,31 @@ class _NutrientsPageState extends ConsumerState<NutrientsPage> {
     ]);
   }
 
-  Widget _line(NutrientLine line, double share, {required bool low}) {
-    final name = t('nutrients.names.${line.key.wire}');
+  Widget _line(NutrientLine line, {required bool low}) => NutrientMeter(
+    line.key,
+    amount: line.average,
+    reference: line.reference,
+    below: low && line.richIn.isNotEmpty
+        ? t('nutrients.richIn', {'foods': line.richIn.map((food) => food.name).join('; ')})
+        : line.from.isNotEmpty
+        ? t('nutrients.from', {'foods': line.from.map((food) => food.name).join('; ')})
+        : null,
+  );
+}
+
+/// How much of a vitamin or a mineral there is, next to what is enough for a day.
+class NutrientMeter extends ConsumerWidget {
+  const NutrientMeter(this.nutrient, {super.key, required this.amount, required this.reference, this.below});
+  final ReferenceKey nutrient;
+  final double amount;
+  final double reference;
+
+  /// Said under the bar.
+  final String? below;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = t('nutrients.names.${nutrient.wire}');
     return Gaps(6, [
       Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -72,19 +94,16 @@ class _NutrientsPageState extends ConsumerState<NutrientsPage> {
           Expanded(child: Text(name, style: context.body)),
           Text(
             t('nutrients.ofReference', {
-              'value': formatNutrient(line.average),
-              'reference': formatNutrient(line.reference),
-              'unit': ref.read(contentProvider).nutrientUnits[line.key.wire],
+              'value': formatNutrient(amount),
+              'reference': formatNutrient(reference),
+              'unit': ref.watch(contentProvider).nutrientUnits[nutrient.wire],
             }),
             style: context.smallMuted.copyWith(fontFeatures: tabular),
           ),
         ],
       ),
-      FoodBar(share, label: name),
-      if (low && line.richIn.isNotEmpty)
-        Text(t('nutrients.richIn', {'foods': line.richIn.map((food) => food.name).join('; ')}), style: context.smallMuted)
-      else if (line.from.isNotEmpty)
-        Text(t('nutrients.from', {'foods': line.from.map((food) => food.name).join('; ')}), style: context.smallMuted),
+      FoodBar(amount / reference, label: name),
+      if (below case final below?) Text(below, style: context.smallMuted),
     ]);
   }
 }

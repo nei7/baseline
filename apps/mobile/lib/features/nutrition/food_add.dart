@@ -68,48 +68,67 @@ mixin FoodSearch<W extends ConsumerStatefulWidget> on ConsumerState<W> {
   }
 }
 
-class _Search extends ConsumerStatefulWidget {
+class _Search extends StatelessWidget {
   const _Search(this.date, this.meal);
   final LocalDate date;
   final MealSlot meal;
 
   @override
-  ConsumerState<_Search> createState() => _SearchState();
+  Widget build(BuildContext context) {
+    /// Opens a window over this one; when something was logged there, both are done.
+    Future<void> then(Future<bool?> window) async {
+      if ((await window ?? false) && context.mounted) Navigator.pop(context);
+    }
+
+    return FoodPicker(
+      onPick: (food) => then(
+        showSheet<bool>(context, title: t('nutrition.add.amountTitle'), description: t('nutrition.add.amountLead'), builder: (_) => _Amount(date, meal, food)),
+      ),
+      actions: [
+        Btn(
+          t('nutrition.quick.title'),
+          icon: LucideIcons.zap,
+          look: Look.outline,
+          tone: Tone.neutral,
+          onPressed: () =>
+              then(showSheet<bool>(context, title: t('nutrition.quick.title'), description: t('nutrition.quick.lead'), builder: (_) => _Quick(date, meal))),
+        ),
+      ],
+    );
+  }
 }
 
-class _SearchState extends ConsumerState<_Search> with FoodSearch {
+/// Finding a food: by its name, by its barcode, or made from its label. What is done with it then is
+/// up to [onPick].
+class FoodPicker extends ConsumerStatefulWidget {
+  const FoodPicker({super.key, required this.onPick, this.start, this.actions = const []});
+  final ValueChanged<Food> onPick;
+
+  /// Offered above the foods until something is typed.
+  final Widget? start;
+
+  /// Other ways, next to making a food of one's own.
+  final List<Widget> actions;
+
+  @override
+  ConsumerState<FoodPicker> createState() => _FoodPickerState();
+}
+
+class _FoodPickerState extends ConsumerState<FoodPicker> with FoodSearch {
   @override
   void initState() {
     super.initState();
     unawaited(search());
   }
 
-  /// Opens a window over this one; when something was logged there, both are done.
-  Future<void> _then(Future<bool?> window) async {
-    if ((await window ?? false) && mounted) Navigator.pop(context);
-  }
-
-  Future<void> _pick(Food food) => _then(
-    showSheet<bool>(
-      context,
-      title: t('nutrition.add.amountTitle'),
-      description: t('nutrition.add.amountLead'),
-      builder: (_) => _Amount(widget.date, widget.meal, food),
-    ),
-  );
-
-  Future<void> _quick() => _then(
-    showSheet<bool>(context, title: t('nutrition.quick.title'), description: t('nutrition.quick.lead'), builder: (_) => _Quick(widget.date, widget.meal)),
-  );
-
   Future<void> _custom() async {
     final made = await makeFood(context, suggestedName: query.trim());
-    if (made != null && mounted) await _pick(made);
+    if (made != null && mounted) widget.onPick(made);
   }
 
   Future<void> _scan() async {
     final food = await scanFood(context);
-    if (food != null && mounted) await _pick(food);
+    if (food != null && mounted) widget.onPick(food);
   }
 
   @override
@@ -118,10 +137,9 @@ class _SearchState extends ConsumerState<_Search> with FoodSearch {
     return Gaps(12, [
       TextBox(value: query, onChanged: type, prefixIcon: LucideIcons.search, placeholder: t('nutrition.add.search'), semanticLabel: t('nutrition.add.search')),
       Btn(t('scan.open'), icon: LucideIcons.scanBarcode, look: Look.soft, block: true, onPressed: _scan),
-      if (searchedOffline)
-        Text(t('nutrition.add.offline'), style: context.smallMuted)
-      else if (short && found.isNotEmpty)
-        Text(t('nutrition.add.recent'), style: context.smallMuted),
+      if (searchedOffline) Text(t('nutrition.add.offline'), style: context.smallMuted),
+      if (query.trim().isEmpty) ?widget.start,
+      if (!searchedOffline && short && found.isNotEmpty) Text(t('nutrition.add.recent'), style: context.smallMuted),
       if (found.isNotEmpty)
         Rows([for (final food in found) _row(food)], gap: 6)
       else if (answered)
@@ -133,7 +151,7 @@ class _SearchState extends ConsumerState<_Search> with FoodSearch {
         spacing: 8,
         runSpacing: 8,
         children: [
-          Btn(t('nutrition.quick.title'), icon: LucideIcons.zap, look: Look.outline, tone: Tone.neutral, onPressed: _quick),
+          ...widget.actions,
           Btn(t('nutrition.custom.title'), icon: LucideIcons.plus, look: Look.outline, tone: Tone.neutral, onPressed: _custom),
         ],
       ),
@@ -153,13 +171,13 @@ class _SearchState extends ConsumerState<_Search> with FoodSearch {
         : food.source == FoodSource.recipe
         ? Pill(t('recipes.badge'))
         : null,
-    onTap: () => _pick(food),
+    onTap: () => widget.onPick(food),
   );
 }
 
 /// The way back and the way on, at the end of a window.
-class _Ends extends StatelessWidget {
-  const _Ends(this.label, {required this.onPressed, this.loading = false});
+class WindowEnds extends StatelessWidget {
+  const WindowEnds(this.label, {super.key, required this.onPressed, this.loading = false});
   final String label;
   final VoidCallback? onPressed;
   final bool loading;
@@ -221,7 +239,7 @@ class _AmountState extends ConsumerState<_Amount> {
           ),
         ),
       if (grams > 0) Text(portionText(portionOf(food, grams), 1), style: context.body.copyWith(fontFeatures: tabular)),
-      _Ends(t('nutrition.add.confirm'), onPressed: grams > 0 ? () => _add(grams) : null),
+      WindowEnds(t('nutrition.add.confirm'), onPressed: grams > 0 ? () => _add(grams) : null),
       const Divider(),
       FoodInside(food, grams: grams),
     ]);
@@ -293,7 +311,7 @@ class _QuickState extends ConsumerState<_Quick> {
       _number('nutrition.macros.protein', _protein, (value) => _protein = value),
     ),
     Pair(_number('nutrition.macros.fat', _fat, (value) => _fat = value), _number('nutrition.macros.carbs', _carbs, (value) => _carbs = value)),
-    _Ends(t('nutrition.add.confirm'), onPressed: _add),
+    WindowEnds(t('nutrition.add.confirm'), onPressed: _add),
   ]);
 }
 
@@ -425,6 +443,6 @@ class _FoodFormState extends ConsumerState<_FoodForm> {
     if (widget.scanned case final scanned?) Text(t('scan.kept', {'barcode': scanned.barcode}), style: context.tiny),
     if (_known != null) Sources([ref.watch(contentProvider).source('openFoodFacts')]),
     if (_problem case final problem?) Notice(t('nutrition.custom.$problem'), icon: LucideIcons.circleAlert, tone: Tone.warning),
-    _Ends(t('nutrition.custom.save'), onPressed: _save, loading: _saving),
+    WindowEnds(t('nutrition.custom.save'), onPressed: _save, loading: _saving),
   ]);
 }

@@ -12,6 +12,7 @@ import '../features/auth/onboarding_page.dart';
 import '../features/auth/register_page.dart';
 import '../features/habits/habit_pages.dart';
 import '../features/kitchen/cook_page.dart';
+import '../features/kitchen/meal_plan_pages.dart';
 import '../features/kitchen/recipe_pages.dart';
 import '../features/kitchen/shopping_page.dart';
 import '../features/mind/journal_pages.dart';
@@ -116,6 +117,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/nutrition/shopping',
             builder: (_, state) => ShoppingPage(list: state.uri.queryParameters['list']),
           ),
+          GoRoute(path: '/nutrition/plans', builder: (_, _) => const MealPlansPage()),
+          GoRoute(path: '/nutrition/plans/:id', builder: (_, state) => MealPlanPage(state.pathParameters['id']!)),
           GoRoute(path: '/nutrition/recipes', builder: (_, _) => const RecipesPage()),
           GoRoute(
             path: '/nutrition/recipes/new',

@@ -14,6 +14,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../domain/food_score.dart';
 import '../../domain/kitchen.dart';
+import '../../domain/meal_plans.dart';
 import '../../domain/nutrition.dart';
 import '../../domain/words.dart';
 import '../../i18n/texts.dart';
@@ -35,18 +36,24 @@ String _amountOf(RecipeIngredient ingredient, double factor) {
 /// How good a dish is for health, as a bar and in words. One hue, that of nutrition: the bar shows
 /// how much, and never turns red.
 class ScoreLine extends StatelessWidget {
-  const ScoreLine(this.score, {super.key});
-  final DishScore score;
+  ScoreLine(DishScore score, {super.key}) : _value = score.value, _estimated = score.basis != ScoreBasis.counted, _banded = true;
+
+  /// Of a meal plan or a day of one. The words of the bands are for single foods, so it has none.
+  ScoreLine.ofPlan(PlanScore score, {super.key}) : _value = score.value, _estimated = score.estimated, _banded = false;
+
+  final int _value;
+  final bool _estimated;
+  final bool _banded;
 
   @override
   Widget build(BuildContext context) {
     final color = context.colors.nutrition;
-    // "ok." where a part of the dish is an estimate.
-    final value = t(score.basis == ScoreBasis.counted ? 'foodScore.value' : 'foodScore.about', {'n': score.value});
-    final band = t('foodScore.bands.${scoreBand(score.value).name}');
+    // "ok." where a part of it is an estimate.
+    final value = t(_estimated ? 'foodScore.about' : 'foodScore.value', {'n': _value});
+    final band = _banded ? t('foodScore.bands.${scoreBand(_value).name}') : null;
     return Semantics(
       container: true,
-      label: '${t('foodScore.title')}: $value, $band',
+      label: '${t('foodScore.title')}: ${[value, ?band].join(', ')}',
       child: ExcludeSemantics(
         child: Row(
           spacing: 8,
@@ -60,7 +67,7 @@ class ScoreLine extends StatelessWidget {
                   color: color.withValues(alpha: 0.22),
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
-                    widthFactor: score.value / 100,
+                    widthFactor: _value / 100,
                     child: ColoredBox(color: color),
                   ),
                 ),
@@ -74,7 +81,7 @@ class ScoreLine extends StatelessWidget {
                       text: value,
                       style: TextStyle(fontWeight: FontWeight.w500, color: context.colors.highlighted),
                     ),
-                    TextSpan(text: ' · $band'),
+                    if (band != null) TextSpan(text: ' · $band'),
                   ],
                 ),
                 style: context.smallMuted.copyWith(fontFeatures: tabular),
@@ -268,36 +275,39 @@ class PortionStepper extends StatelessWidget {
 }
 
 /// Which ingredients have to be bought: everything, minus what is at home already.
-Future<void> buyFor(BuildContext context, Recipe recipe, double factor) =>
-    showSheet<void>(context, title: t('recipes.buy.title'), description: t('recipes.buy.lead'), builder: (_) => _Buy(recipe, factor));
+Future<void> buyFor(BuildContext context, Recipe recipe, double factor) => showSheet<void>(
+  context,
+  title: t('recipes.buy.title'),
+  description: t('recipes.buy.lead'),
+  builder: (_) => BuyList(
+    toBuy([
+      for (final item in recipe.ingredients)
+        PlanIngredient(foodId: item.foodId, name: item.name, category: item.category, grams: item.grams, measure: item.measure, factor: factor),
+    ]),
+  ),
+);
 
-class _Buy extends ConsumerStatefulWidget {
-  const _Buy(this.recipe, this.factor);
-  final Recipe recipe;
-  final double factor;
+/// The foods to buy, each once, and the list they go on.
+class BuyList extends ConsumerStatefulWidget {
+  const BuyList(this.rows, {super.key});
+  final List<WantedFood> rows;
 
   @override
-  ConsumerState<_Buy> createState() => _BuyState();
+  ConsumerState<BuyList> createState() => _BuyListState();
 }
 
-class _BuyState extends ConsumerState<_Buy> {
-  late final List<WantedFood> _rows = [
-    for (final ingredient in widget.recipe.ingredients)
-      if (ingredient.name != tapWater)
-        if (scaleAmount((grams: ingredient.grams, measure: ingredient.measure), widget.factor) case final amount)
-          (foodId: ingredient.foodId, name: kitchenName(ingredient.name), category: ingredient.category, grams: amount.grams, measure: amount.measure),
-  ];
-  final Set<int> _atHome = {};
+class _BuyListState extends ConsumerState<BuyList> {
+  /// By their foods: the rows may change while the window is open.
+  final Set<String> _atHome = {};
   final _picker = GlobalKey<ListPickerState>();
   bool _saving = false;
+
+  List<WantedFood> get _wanted => [...widget.rows.where((row) => !_atHome.contains(row.foodId))];
 
   Future<void> _save() async {
     setState(() => _saving = true);
     final store = ref.read(shoppingProvider);
-    final wanted = [
-      for (final (index, row) in _rows.indexed)
-        if (!_atHome.contains(index)) row,
-    ];
+    final wanted = _wanted;
     final to = await _picker.currentState!.settle();
     if (to == null) {
       if (mounted) setState(() => _saving = false);
@@ -312,16 +322,17 @@ class _BuyState extends ConsumerState<_Buy> {
   @override
   Widget build(BuildContext context) => Gaps(16, [
     Rows([
-      for (final (index, row) in _rows.indexed)
+      for (final row in widget.rows)
         CheckRow(
           row.name,
+          key: ValueKey(row.foodId),
           description: amountText(row.grams, row.measure),
-          value: !_atHome.contains(index),
-          onChanged: (wanted) => setState(() => wanted ? _atHome.remove(index) : _atHome.add(index)),
+          value: !_atHome.contains(row.foodId),
+          onChanged: (wanted) => setState(() => wanted ? _atHome.remove(row.foodId) : _atHome.add(row.foodId)),
         ),
     ], gap: 2),
     ListPicker(key: _picker),
-    Btn(t('recipes.buy.confirm'), icon: LucideIcons.shoppingBasket, block: true, loading: _saving, onPressed: _atHome.length == _rows.length ? null : _save),
+    Btn(t('recipes.buy.confirm'), icon: LucideIcons.shoppingBasket, block: true, loading: _saving, onPressed: _wanted.isEmpty ? null : _save),
   ]);
 }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,10 +18,13 @@ import '../../widgets/basics.dart';
 import '../../widgets/inputs.dart';
 import '../../widgets/more.dart';
 import '../../widgets/overlays.dart';
+import '../kitchen/meal_plans_store.dart';
 import '../today/sync_notice.dart';
 import 'food_add.dart';
 import 'macro_meters.dart';
 import 'nutrition_store.dart';
+
+const _plansPath = '/nutrition/plans';
 
 String _macrosText(DiaryEntry entry) =>
     t('nutrition.entry.macros', {'protein': formatDecimal(entry.proteinG, 0), 'fat': formatDecimal(entry.fatG, 0), 'carbs': formatDecimal(entry.carbsG, 0)});
@@ -39,6 +44,9 @@ class _NutritionPageState extends ConsumerState<NutritionPage> with Reloading {
   @override
   Future<void> load() async {
     final store = ref.read(nutritionProvider);
+    final plans = ref.read(mealPlansProvider);
+    // Only to know whether the server has them, so once.
+    if (plans.knows == null) unawaited(plans.load());
     await (store.load(_date), store.loadRecent()).wait;
   }
 
@@ -64,6 +72,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> with Reloading {
     final day = store.day?.date == _date ? store.day : null;
     final isToday = _date == store.currentDate;
     final source = ref.watch(contentProvider).source('foodData');
+    final knowsPlans = ref.watch(mealPlansProvider.select((plans) => plans.knows)) ?? true;
     return PageBody(
       onRefresh: load,
       children: [
@@ -122,9 +131,11 @@ class _NutritionPageState extends ConsumerState<NutritionPage> with Reloading {
               for (final (label, icon, path) in const [
                 ('nutrients.title', LucideIcons.citrus, '/nutrition/nutrients'),
                 ('recipes.title', LucideIcons.cookingPot, '/nutrition/recipes'),
+                ('mealPlans.title', LucideIcons.calendarRange, _plansPath),
                 ('shopping.title', LucideIcons.shoppingBasket, '/nutrition/shopping'),
               ])
-                Btn(t(label), icon: icon, look: Look.outline, tone: Tone.neutral, onPressed: () => context.push(path)),
+                // An older server has no meal plans.
+                if (path != _plansPath || knowsPlans) Btn(t(label), icon: icon, look: Look.outline, tone: Tone.neutral, onPressed: () => context.push(path)),
             ],
           ),
           Gaps(4, [

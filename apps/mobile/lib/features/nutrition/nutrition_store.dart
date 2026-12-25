@@ -127,14 +127,14 @@ class NutritionStore extends PersonalStore {
 
   Future<bool?> _put(String id, DiaryEntryInput input) => queue('PUT', ApiPath.putDiaryEntry(id: id), 'diary:$id', input.toJson());
 
-  DiaryEntry _entry(LocalDate date, MealSlot meal, {required String name, required Macros macros, Food? food, double? grams}) {
+  DiaryEntry _entry(LocalDate date, MealSlot meal, {required String name, required Macros macros, String? foodId, double? grams}) {
     final now = DateTime.now().toUtc().toIso8601String();
     return DiaryEntry(
       id: newId(),
       date: date,
       meal: meal,
-      kind: food == null ? DiaryEntryKind.quick : DiaryEntryKind.food,
-      foodId: food?.id,
+      kind: foodId == null ? DiaryEntryKind.quick : DiaryEntryKind.food,
+      foodId: foodId,
       name: name,
       grams: grams,
       kcal: macros.kcal,
@@ -152,7 +152,7 @@ class NutritionStore extends PersonalStore {
 
   /// Logs an amount of a food. Resolves to whether it is safe, on the server or on this phone.
   Future<bool> logFood(LocalDate date, MealSlot meal, Food food, double grams) async {
-    final entry = _entry(date, meal, name: foodName(food), macros: portionOf(food, grams), food: food, grams: grams);
+    final entry = _entry(date, meal, name: foodName(food), macros: portionOf(food, grams), foodId: food.id, grams: grams);
     // Into the outbox first: once it is there, closing the app cannot lose it.
     final sent = _put(entry.id, DiaryEntryInputFood(date: date, meal: meal, foodId: food.id, grams: grams));
     // Eaten now: first among the foods offered next time, with this amount.
@@ -168,6 +168,15 @@ class NutritionStore extends PersonalStore {
     final sent = _put(entry.id, DiaryEntryInputQuick(date: date, meal: meal, name: name, kcal: kcal, proteinG: proteinG, fatG: fatG, carbsG: carbsG));
     await _change(date, (entries) => [...entries, entry]);
     return _settle(date, [sent]);
+  }
+
+  /// Puts what was planned into a day: with the numbers of the plan, until the server answers with the
+  /// foods' own. Resolves to whether all of it is safe.
+  Future<bool> logPlanned(LocalDate date, List<MealPlanItem> planned) async {
+    final entries = [for (final item in planned) _entry(date, item.meal, name: item.name, macros: item.macros, foodId: item.foodId, grams: item.grams)];
+    final sent = [for (final entry in entries) _put(entry.id, DiaryEntryInputFood(date: date, meal: entry.meal, foodId: entry.foodId!, grams: entry.grams!))];
+    await _change(date, (there) => [...there, ...entries]);
+    return _settle(date, sent);
   }
 
   /// Changes how much of a food an entry has.
