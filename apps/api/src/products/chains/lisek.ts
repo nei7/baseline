@@ -1,7 +1,7 @@
 /**
  * Lisek, a shop of Warsaw that brings things within minutes. The page of a shelf carries all that stands on it, with
  * barcodes, so a week costs some 30 questions. What a thing is made of is on its own page, and that is read by the same
- * reader as when a single barcode is asked about (../lisek.ts). On 2026-12-25 there were 5021 foods, 6 of 10 of them
+ * reader as when a single barcode is asked about (../lisek.ts). On 2026-12-25 there were 4952 foods, 6 of 10 of them
  * sold out: they stay, as tomorrow it is others. Its offers have no last day. Whose a thing is it says only in the name:
  * the titles, in capitals, are "KITKAT", but "KOTLET" and "PRYMAT PIEPRZ" as well.
  */
@@ -68,6 +68,9 @@ interface Listed {
   isBundle: boolean
 }
 
+/** What is sold off before its last day stands on the shelf a second time, as "5900000000015_CLONE_SoonToBeWaste", and so does a banana that is not ripe yet. */
+const COPY = /_CLONE_\w+$/
+
 const WITHOUT_ALCOHOL = /0(?:[,.]0)?\s?%|bezalkohol/i
 const NOT_EATEN = /suplement|collagen naticol|health labs care|tabletk|hydrotabs|mata bambusowa|pałeczki do/i
 
@@ -103,19 +106,24 @@ export const lisek: ListedShop = {
     const shelves = answerIn(await ask(`${SITE}/`), 'categories') as Shelf[] | null
     if (shelves === null) throw new Error('Lisek has no menu')
     const noFood = new Set<string>()
-    const tiles = new Map<string, Tile>()
+    const own = new Map<string, Tile>()
+    const copies = new Map<string, Tile>()
     for (const { id, name } of shelves.filter(hasFood).toSorted((a, b) => turnOf(a) - turnOf(b))) {
       const html = await ask(`${SITE}/sklep/${inAddress(name)}/${id}`).catch(unlessGone)
       if (html === '') continue
       const shelf = answerIn(html, 'category') as { products: Listed[] } | null
       if (shelf === null) throw new Error(`${name.trim()} has no products at Lisek`)
-      for (const product of shelf.products) {
+      for (const listed of shelf.products) {
+        const product = { ...listed, ean: listed.ean.replace(COPY, '') }
+        const found = product.ean === listed.ean ? own : copies
         const path = [product.mainCategoryName.trim(), product.subCategoryName.trim()]
         if (NO_FOOD.has(shelfOf(...path))) noFood.add(product.ean)
-        else if (!tiles.has(product.ean) && isFood(product, path[0]!, shelfOf(...path))) tiles.set(product.ean, tileOf(product, id, path))
+        else if (!found.has(product.ean) && isFood(product, path[0]!, shelfOf(...path))) found.set(product.ean, tileOf(product, id, path))
       }
       tell(`${shelf.products.length} on ${name.trim()}`)
     }
+    // A copy counts only where the product itself is not listed: its own page is there even then.
+    const tiles = new Map([...copies, ...own])
     for (const id of noFood) tiles.delete(id)
     if (tiles.size === 0) throw new Error('Lisek lists no food')
     return tiles.values()

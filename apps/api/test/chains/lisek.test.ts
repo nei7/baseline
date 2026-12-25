@@ -85,6 +85,16 @@ describe('what stands on them', () => {
     expect([factsOf(own)?.id, factsOf(own)?.barcode, own?.photo]).toEqual(['LisSer1', null, 'https://res.cloudinary.com/lisek-app/zdjecie.png'])
   })
 
+  it('is one product also while a copy of it is sold off', async () => {
+    const soldOff = { price: 4.89, priceBeforePromo: 6.99 }
+    const { tiles } = await listed(
+      product('5900000000015_CLONE_SoonToBeWaste', 'Ser gouda dojrzały', CHEESE, soldOff),
+      product('5900000000022_CLONE_SoonToBeWaste', 'Ser edamski', CHEESE, soldOff),
+      product('5900000000015', 'Ser gouda', CHEESE)
+    )
+    expect(tiles.map((tile) => [tile.name, factsOf(tile)?.barcode, factsOf(tile)?.priceGr]).toSorted()).toEqual([['Ser edamski', '5900000000022', 699], ['Ser gouda', '5900000000015', 699]])
+  })
+
   it('is left out when it is not to be eaten, or is several things', async () => {
     const { tiles } = await listed(
       product('1', 'Deska serów z winem', CHEESE, { isAlcohol: true }),
