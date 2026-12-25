@@ -1558,6 +1558,7 @@
     "toMeal": "Do posiłku",
     "toMealNamed": "Do posiłku: {name}",
     "nameAlone": "Sieć podaje tylko nazwę.",
+    "alsoIn": "Także w innej sieci | Także w {n} sieciach | Także w {n} sieciach",
     "source": "Produkty pochodzą ze stron sieci, z Glovo, Wolt, Pyszne.pl i Bolt oraz z Open Food Facts. Ceny przy dostawie bywają wyższe niż w sklepie, a przy części rzeczy ceny nie podaje nikt.",
     "asOf": "Stan na {date}.",
     "asOfBetween": "Każdą sieć przeglądamy w inny dzień: od {first} do {last}.",
@@ -1600,7 +1601,8 @@
       "photographed": "Zdjęcie jest z {month}.",
       "map": "{name} na mapie",
       "none": "Nie masz wybranego sklepu tej sieci.",
-      "elsewhere": "Pod tą samą nazwą w innych sieciach",
+      "elsewhere": "W innych sieciach",
+      "elsewhereLead": "To samo albo inna rzecz o tej samej nazwie.",
       "cheaper": "Taniej o {price}"
     },
     "offers": {

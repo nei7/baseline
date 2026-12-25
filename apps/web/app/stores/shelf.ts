@@ -6,7 +6,7 @@ export const SHELF_STEP = 48
 interface Question { filters: ShelfFilters, date: LocalDate }
 
 /** The server has not said anything yet. */
-const NOTHING_YET: Part<ShopProduct> = { items: [], given: 0, total: 0, whole: false }
+const NOTHING_YET: Part<ShopProduct> = { items: [], total: 0, elsewhere: {}, given: 0, whole: false }
 
 /**
  * The page of products as it was left, so that coming back from one of them finds the same place in the same list: what
@@ -49,7 +49,7 @@ export const useShelfStore = defineStore('shelf', () => {
   const parts = partsOf<Question, ShopProduct>(({ filters: its, date }, offset, signal) =>
     // Only the person has offers, and all of those are here.
     its.onOffer
-      ? Promise.resolve({ items: [], total: 0 })
+      ? Promise.resolve({ items: [], total: 0, elsewhere: {} })
       : unwrap(api.GET('/api/v1/shop-products', { params: { query: { ...questionOf(its, date), offset, limit: SHELF_STEP } }, signal }))
   )
 
@@ -68,6 +68,8 @@ export const useShelfStore = defineStore('shelf', () => {
     return { cards, total: cards.length }
   })
   const cards = computed(() => list.value.cards.slice(0, count.value))
+  /** In how many other chains the thing on a card is, as far as the server has said. */
+  const alsoIn = ({ product }: ShelfCard): number => (product && shown.value?.served?.elsewhere[product.id]) ?? 0
   /** How many there are in all; null while nobody knows. */
   const total = computed(() => (shown.value === null || shown.value.served === NOTHING_YET ? null : list.value.total))
   const hasMore = computed(() => total.value !== null && (list.value.cards.length > count.value || shown.value!.served?.whole === false))
@@ -136,5 +138,5 @@ export const useShelfStore = defineStore('shelf', () => {
     asked = null
   }
 
-  return { filters, wanted, chains, shown, cards, total, hasMore, place, searching, growing, problem, ask, more, reset }
+  return { filters, wanted, chains, shown, cards, alsoIn, total, hasMore, place, searching, growing, problem, ask, more, reset }
 })

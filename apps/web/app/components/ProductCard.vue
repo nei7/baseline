@@ -10,6 +10,8 @@ import { type ShelfCard, isNameAlone, isUnconfirmed, picturesOf, productPath } f
  */
 const props = defineProps<{
   card: ShelfCard
+  /** In how many other chains the very same thing is. */
+  alsoIn: number
   onList: boolean
   /** Picked to cook from. */
   picked: boolean
@@ -85,6 +87,10 @@ const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : 
             variant="subtle"
             class="mr-1.5 mb-1.5 align-top"
           />
+          <span
+            v-if="alsoIn > 0"
+            class="mr-2 mb-1.5 inline-block text-sm text-muted"
+          >{{ t('products.alsoIn', { n: alsoIn }, alsoIn) }}</span>
           <UBadge
             :label="t(`shopping.aisles.${card.aisle}`)"
             :icon="AISLE_ICONS[card.aisle]"

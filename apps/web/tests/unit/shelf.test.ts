@@ -214,8 +214,8 @@ describe('own cards among the products of the server', () => {
 
 describe('what the server is asked', () => {
   it('is what was chosen, and nothing of what was not', () => {
-    expect(JSON.parse(JSON.stringify(questionOf(noFilters(), TODAY)))).toEqual({ date: TODAY, order: 'shelf' })
+    expect(JSON.parse(JSON.stringify(questionOf(noFilters(), TODAY)))).toEqual({ date: TODAY, order: 'shelf', once: 'true' })
     expect(questionOf({ query: ' mleko ', chains: ['Lidl', 'E.Leclerc'], onOffer: true, priced: true, confirmed: true, rated: true, withList: true, aisle: 'dairy', claims: ['low_sugar', 'high_protein'], order: 'protein' }, TODAY))
-      .toEqual({ date: TODAY, q: 'mleko', chains: 'Lidl,E.Leclerc', aisle: 'dairy', claims: 'low_sugar,high_protein', priced: 'true', confirmed: 'true', rated: 'true', withList: 'true', order: 'protein' })
+      .toEqual({ date: TODAY, q: 'mleko', chains: 'Lidl,E.Leclerc', aisle: 'dairy', claims: 'low_sugar,high_protein', priced: 'true', confirmed: 'true', rated: 'true', withList: 'true', order: 'protein', once: 'true' })
   })
 })

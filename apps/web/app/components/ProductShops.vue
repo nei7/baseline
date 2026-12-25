@@ -3,13 +3,14 @@ import { DELIVERERS } from '@baseline/shared'
 import { type ShelfCard, savedThere } from '~/utils/products'
 
 /**
- * Where a thing is sold. What is known is known of a chain, from its site, from who delivers from it or its
- * leaflet, or only from its brand: nobody says what is on a shelf today, so neither does this. Then the person's own shops of the chain,
- * and what other chains sell under the same name, which need not be the same thing.
+ * Where a thing is sold. What is known is known of a chain, from its site, from who delivers from it or
+ * its leaflet, or only from its brand: nobody says what is on a shelf today, so neither does this. Then
+ * the person's own shops of the chain, and the same thing in other chains, with what goes by the same
+ * name there and need not be the same.
  */
 const props = defineProps<{
   card: ShelfCard
-  /** The same in other chains, the cheapest first. */
+  /** What other chains have of it, the cheapest first. */
   others: readonly ShelfCard[]
 }>()
 
@@ -116,6 +117,9 @@ const shown = computed(() => (unfolded.value ? props.others : props.others.slice
       <h3 class="mt-4 font-medium text-highlighted">
         {{ t('productPage.shops.elsewhere') }}
       </h3>
+      <p class="text-sm text-muted">
+        {{ t('productPage.shops.elsewhereLead') }}
+      </p>
       <ul class="mt-2 grid grid-cols-1 gap-3">
         <ProductRow
           v-for="{ card: other, saved } in shown"

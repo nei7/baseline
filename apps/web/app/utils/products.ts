@@ -300,7 +300,7 @@ export function savedThere(card: ShelfCard, other: ShelfCard): UnitPrice | null 
 const plainName = ({ product, offer }: ShelfCard): string => product?.name ?? offer!.product
 
 /** What the server is asked, to say what is like it in all the chains (GET /shop-products/like). */
-export const likeQuestionOf = (card: ShelfCard) => ({ name: fullNames(card)[0]!.trim(), plain: plainName(card), chain: chainOf(card.chain), category: card.category ?? undefined })
+export const likeQuestionOf = (card: ShelfCard) => ({ name: fullNames(card)[0]!.trim(), plain: plainName(card), chain: chainOf(card.chain), category: card.category ?? undefined, id: card.product?.id })
 
 /** What a card is called and of what kind it is, by how things are called in all. */
 function callingOf(card: ShelfCard, words: WordCounts) {
@@ -554,7 +554,9 @@ export function questionOf({ query, chains, priced, confirmed, rated, withList, 
     confirmed: flag(confirmed),
     rated: flag(rated),
     withList: flag(withList),
-    order: order === 'offers' ? 'shelf' as const : order
+    order: order === 'offers' ? 'shelf' as const : order,
+    // What stands on the shelves of eleven chains is one thing to whoever looks for it.
+    once: 'true' as const
   }
 }
 

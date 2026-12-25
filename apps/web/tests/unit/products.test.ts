@@ -542,7 +542,7 @@ describe('what stands around a product on its page', () => {
 
   it('asks the server about a thing by its name with the brand, and in plain words', () => {
     const [skyr] = cardsOf([product('Skyr naturalny', { brand: 'Pilos', chain: 'Carrefour' })], [offer('Pilos Skyr naturalny 150 g', { chain: 'Carrefour Express', product: 'skyr' })], [], TODAY)
-    expect(likeQuestionOf(skyr!)).toEqual({ name: 'Pilos Skyr naturalny', plain: 'Skyr naturalny', chain: 'Carrefour', category: 'dairy_eggs' })
+    expect(likeQuestionOf(skyr!)).toEqual({ name: 'Pilos Skyr naturalny', plain: 'Skyr naturalny', chain: 'Carrefour', category: 'dairy_eggs', id: skyr!.product!.id })
     const [read] = cardsOf([], [offer('Pyszna Dolina Poranek', { product: 'jogurt naturalny', category: null })], [], TODAY)
     expect(likeQuestionOf(read!)).toEqual({ name: 'Pyszna Dolina Poranek', plain: 'jogurt naturalny', chain: 'Lidl', category: undefined })
   })
