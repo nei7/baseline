@@ -499,7 +499,7 @@ test('there are many shopping lists, also without a signal', async ({ page, cont
     await page.getByLabel('Co kupić?').press('Enter')
     await expect(page.getByRole('button', { name: `W koszyku: ${name}` })).toBeVisible()
   }
-  await add('Chleb na co dzień')
+  await add('Worki na śmieci')
   const cards = page.getByRole('list', { name: 'Listy zakupów' })
   const card = (name: string) => cards.getByRole('button', { name: new RegExp(`^${name}`) })
   const isOpen = (name: string) => expect(card(name)).toHaveAttribute('aria-pressed', 'true')
@@ -517,7 +517,7 @@ test('there are many shopping lists, also without a signal', async ({ page, cont
   await expect(page.getByText('Podaj nazwę listy.')).toBeVisible()
   await nameList('Impreza')
   await isOpen('Impreza')
-  await expect(page.getByText('Chleb na co dzień')).toHaveCount(0)
+  await expect(page.getByText('Worki na śmieci')).toHaveCount(0)
   await add('Lód')
 
   // A list begun, filled and renamed with no signal reaches the server whole.
@@ -557,7 +557,7 @@ test('there are many shopping lists, also without a signal', async ({ page, cont
   await page.getByRole('dialog').getByRole('button', { name: 'Usuń listę' }).click()
   await removed
   await isOpen('Główna lista')
-  await expect(page.getByRole('button', { name: 'W koszyku: Chleb na co dzień' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'W koszyku: Worki na śmieci' })).toBeVisible()
   await expect(page.getByText('Lód')).toHaveCount(0)
 })
 
@@ -681,7 +681,7 @@ test('a meal plan is proposed, scored, bought for and put into the diary', async
   await dialog.getByRole('button', { name: 'Dodaj do listy' }).click()
   await page.getByRole('button', { name: 'Otwórz listę' }).first().click()
   await expect(page.getByRole('list', { name: 'Listy zakupów' }).getByRole('button', { name: /^Na jadłospis/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: /^W koszyku: Jajko/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^W koszyku: Jajko/ }).first()).toBeVisible()
   await page.screenshot({ path: 'test-results/screens/shopping-cards.png', fullPage: true })
 
   // A meal of it, eaten: an ordinary entry of the diary.
