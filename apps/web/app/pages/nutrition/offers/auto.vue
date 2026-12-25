@@ -11,6 +11,8 @@ const { datesText } = useOfferText()
 useHead({ title: () => `${t('offers.auto.title')} · ${t('app.name')}` })
 
 const errorKey = ref<string | null>(null)
+/** The form waits for the settings: the store may know them from before, and until they are put in, the switch says "off". */
+const isReady = ref(false)
 const state = computed(() => store.leaflets)
 
 // ---- what is chosen ---------------------------------------------------------------------------
@@ -33,6 +35,7 @@ async function load() {
     everyDays.value = settings.everyDays
     // The first time, the shops the person goes to are ticked already.
     chains.value = settings.chains.length > 0 ? [...settings.chains] : LEAFLET_CHAINS.filter(chain => shops.chains.includes(chain))
+    isReady.value = true
   } catch (error) {
     errorKey.value = problemMessageKey(error)
   }
@@ -116,7 +119,7 @@ function found(leaflet: LoadedLeaflet): string {
       :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: () => void load() }]"
     />
     <USkeleton
-      v-else-if="!state"
+      v-else-if="!state || !isReady"
       class="h-40 rounded-lg"
     />
     <p
