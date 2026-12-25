@@ -1,6 +1,6 @@
 import type { FoodScore, Offer, Price, ReadyRecipe, Recipe, ShopProduct, Twin, WordCounts } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { type ShelfCard, alikeCards, byFood, cardAt, cardsOf, chosenCards, delivererOf, elsewhere, isNameAlone, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, likeQuestionOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere, withOwn, wordsIn } from '../../app/utils/products'
+import { type ShelfCard, alikeCards, byFood, byUse, cardAt, cardsOf, chosenCards, delivererOf, elsewhere, isNameAlone, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, likeQuestionOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere, withOwn, wordsIn } from '../../app/utils/products'
 import { recipeRows } from '../../app/utils/recipes'
 
 const TODAY = '2026-12-21'
@@ -386,6 +386,16 @@ describe('products by the food they are', () => {
   it('are found under every number of their shop', () => {
     const butter = product('Masło', { foodId: 'food-1', sameAs: [{ id: 'lidl-2', name: 'Masło', brand: null, url: '', foodId: 'food-2' }, { id: 'lidl-3', name: 'Masło', brand: null, url: '', foodId: null }] })
     expect(byFood([butter, product('Mleko')])).toEqual([['food-1', butter], ['food-2', butter]])
+  })
+})
+
+describe('one thing in several chains', () => {
+  it('is that of a chain the person goes to, then with a price, then of the chain itself, then the cheapest', () => {
+    const at = (chain: string, priceGr: number | null, extra: Partial<ShopProduct> = {}) => product('Mleko', { id: chain, chain, priceGr, ...extra })
+    const chains = (near: string[], ...products: ShopProduct[]) => products.sort(byUse(new Set(near), TODAY)).map(({ chain }) => chain)
+    expect(chains(['Dino'], at('Frisco', 499), at('Dino', null), at('Lidl', 399))).toEqual(['Dino', 'Lidl', 'Frisco'])
+    expect(chains([], at('Kaufland', 299, { listedBy: 'glovo' }), at('Auchan', null), at('Frisco', 499), at('Lidl', 399, { priceTo: '2026-12-20' }))).toEqual(['Frisco', 'Kaufland', 'Auchan', 'Lidl'])
+    expect(chains([], at('Lidl', 399), at('Dino', 399))).toEqual(['Dino', 'Lidl'])
   })
 })
 

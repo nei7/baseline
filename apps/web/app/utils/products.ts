@@ -1,4 +1,4 @@
-import { type Aisle, BAND_FROM, type Claim, DELIVERERS, type Deliverer, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, DELIVERERS, type Deliverer, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, LISTED_BY, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -103,6 +103,22 @@ function lastPaid(prices: readonly Price[]): Map<string, Price> {
 const siteSource = ({ pricedBy, pricedOn, readOn }: ShopProduct) => ({ source: pricedBy ?? 'site', seenOn: pricedOn ?? readOn }) as const
 /** What the site of the chain, or somebody who delivers, asks for it on a day. What it costs after the last day of a price nobody knows. A copy kept by an earlier version says of no last day. */
 const siteAsks = ({ priceGr, priceTo }: ShopProduct, day: LocalDate) => priceGr !== null && (priceTo ?? day) >= day
+
+/** Which of two rows of numbers comes first: the first number that differs tells. */
+function compareRanks(a: readonly number[], b: readonly number[]): number {
+  const at = a.findIndex((rank, index) => rank !== b[index])
+  return at < 0 ? 0 : a[at]! < b[at]! ? -1 : 1
+}
+
+/**
+ * Of a thing that several chains sell the one of most use in front, as the server picks it for the list: of a chain the
+ * person goes to, then with a price, then said by the chain itself, then the cheapest.
+ * @param near the chains the person goes to.
+ */
+export function byUse(near: ReadonlySet<string>, today: LocalDate): (a: ShopProduct, b: ShopProduct) => number {
+  const ranksOf = (product: ShopProduct) => [Number(!near.has(product.chain)), Number(!siteAsks(product, today)), LISTED_BY.indexOf(product.listedBy), product.priceGr ?? 0]
+  return (a, b) => compareRanks(ranksOf(a), ranksOf(b)) || (a.id === b.id ? 0 : a.id < b.id ? -1 : 1)
+}
 
 const isOver = (offer: Offer, today: LocalDate) => offer.validTo < today
 const isLater = (offer: Offer, today: LocalDate) => offer.validFrom > today
@@ -528,8 +544,8 @@ function queuedBy({ order, query }: ShelfFilters): (card: ShelfCard) => Queued {
 }
 
 function inTurn(a: Queued, b: Queued): number {
-  const at = a.ranks.findIndex((rank, index) => rank !== b.ranks[index])
-  if (at >= 0) return a.ranks[at]! < b.ranks[at]! ? -1 : 1
+  const byRank = compareRanks(a.ranks, b.ranks)
+  if (byRank !== 0) return byRank
   if (a.name !== b.name) return a.name < b.name ? -1 : 1
   return a.card.id === b.card.id ? 0 : a.card.id < b.card.id ? -1 : 1
 }

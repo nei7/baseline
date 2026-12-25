@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Food } from '@baseline/shared'
+import { type FoodAnswer, type Found, isShopFood } from '~/utils/foods'
+import type { ShelfCard } from '~/utils/products'
 
 /**
  * What a search for food found: foods of the app and of the person, and things from the sites of
@@ -7,6 +9,8 @@ import type { Food } from '@baseline/shared'
  */
 const props = defineProps<{
   found: Found
+  /** What it was made of. */
+  answer: Pick<FoodAnswer, 'words' | 'elsewhere' | 'isMore'>
   /** The card whose food is being looked up. */
   opening?: string | null
   /** Under a food, what is on offer for it: for somebody who is going to buy it. */
@@ -22,7 +26,7 @@ const { shortText } = useProductText()
 /** How many of each are shown at first. */
 const STEP = 8
 const most = reactive({ foods: STEP, shops: STEP })
-watch(() => props.found, () => Object.assign(most, { foods: STEP, shops: STEP }))
+watch(() => props.answer.words, () => Object.assign(most, { foods: STEP, shops: STEP }))
 
 const nameOf = (food: Food) => food.namePl ?? food.name
 
@@ -34,10 +38,11 @@ function foodText(food: Food): string {
   ].filter(Boolean).join(' · ')
 }
 
-/** `Lidl · PILOS · 4,99 zł do 24.12`. */
-function cardText({ chain, brand, offer, ended }: ShelfCard): string {
+/** `Lidl i 3 inne sieci · PILOS · 4,99 zł do 24.12`. */
+function cardText({ chain, brand, offer, ended, product }: ShelfCard): string {
+  const others = (product && props.answer.elsewhere[product.id]) ?? 0
   const price = offer && !ended ? [priceText(offer) ?? offer.condition, datesText(offer)].filter(Boolean).join(', ') : null
-  return [chain, brand, price].filter(Boolean).join(' · ')
+  return [others > 0 ? t('nutrition.add.chains', { chain, n: others }, others) : chain, brand, price].filter(Boolean).join(' · ')
 }
 </script>
 
@@ -55,9 +60,10 @@ function cardText({ chain, brand, offer, ended }: ShelfCard): string {
               class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left focus-visible:outline-3 focus-visible:outline-primary/40"
               @click="emit('pick', food)"
             >
+              <!-- What a shop sells has its place for a picture before anybody has said which product it is. -->
               <ProductPicture
-                v-if="card"
-                :sources="picturesOf(card)"
+                v-if="card || isShopFood(food)"
+                :sources="card ? picturesOf(card) : []"
                 class="size-12"
               />
               <span class="min-w-0 flex-1">
@@ -78,12 +84,13 @@ function cardText({ chain, brand, offer, ended }: ShelfCard): string {
               />
             </button>
             <UButton
-              v-if="card"
-              :to="productPath(card)"
+              v-if="card || isShopFood(food)"
+              :to="card ? productPath(card) : undefined"
               icon="i-lucide-info"
               color="neutral"
               variant="ghost"
-              :aria-label="t('nutrition.add.page', { name: card.name })"
+              :aria-label="t('nutrition.add.page', { name: card?.name ?? nameOf(food) })"
+              :class="{ invisible: !card }"
             />
           </div>
           <OfferMatches
@@ -153,6 +160,12 @@ function cardText({ chain, brand, offer, ended }: ShelfCard): string {
         class="px-0"
         @click="most.shops += 2 * STEP"
       />
+      <p
+        v-else-if="answer.isMore"
+        class="py-2.5 text-sm text-muted"
+      >
+        {{ t('nutrition.add.narrow') }}
+      </p>
     </section>
   </div>
 </template>

@@ -86,10 +86,13 @@ export const useNutritionStore = defineStore('nutrition', () => {
     }
   }
 
-  /** Foods for what was typed. Without a connection: what was eaten lately, narrowed by the words. */
-  async function search(query: string): Promise<{ items: Food[], offline: boolean }> {
+  /**
+   * Foods for what was typed, or those eaten lately when nothing is. Without a connection: those, narrowed by the words.
+   * @param withShops whether also what only shops sell.
+   */
+  async function search(query: string, withShops: boolean, signal: AbortSignal): Promise<{ items: Food[], offline: boolean }> {
     try {
-      return { items: (await unwrap(api.GET('/api/v1/foods', { params: { query: { q: query } } }))).items, offline: false }
+      return { items: (await unwrap(api.GET('/api/v1/foods', { params: { query: { q: query.slice(0, 80), shops: withShops ? 'true' : 'false' } }, signal }))).items, offline: false }
     } catch {
       const words = normaliseText(query).split(/\s+/).filter(Boolean)
       return { items: recent.value.filter(food => words.every(word => normaliseText(`${food.namePl ?? ''} ${food.name} ${food.brand ?? ''}`).includes(word))), offline: true }

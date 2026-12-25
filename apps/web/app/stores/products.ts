@@ -24,6 +24,7 @@ export const useProductsStore = defineStore('products', () => {
   const today = useTodayStore()
   const offers = useOffersStore()
   const prices = usePricesStore()
+  const shops = useShopsStore()
   const api = useApi()
 
   /** Those the person has something of their own to say about, and some that only may be. */
@@ -185,37 +186,39 @@ export const useProductsStore = defineStore('products', () => {
     return like
   }
 
-  /** The products that some foods are, by the food, as far as anybody has asked. */
-  const ofFoods = shallowRef<ReadonlyMap<string, ShopProduct>>(new Map())
+  /** What shops sell of the foods somebody has asked about. */
+  const ofFoods = shallowRef<readonly ShopProduct[]>([])
   const askedAbout = new Set<string>()
   /** Asks what some foods are in the shops, about each of them once. Without an answer they are only foods. */
-  async function askFoods(foodIds: readonly string[]) {
+  async function askFoods(foodIds: readonly string[], signal?: AbortSignal) {
     const wanted = [...new Set(foodIds)].filter(id => !askedAbout.has(id))
+    if (wanted.length > 0 && !shops.loaded) void shops.load()
     for (let at = 0; at < wanted.length; at += MOST_FOODS) {
       const some = wanted.slice(at, at + MOST_FOODS)
       for (const id of some) askedAbout.add(id)
       try {
-        const { items } = await unwrap(api.POST('/api/v1/shop-products/of-foods', { body: { foodIds: some } }))
+        const { items } = await unwrap(api.POST('/api/v1/shop-products/of-foods', { body: { foodIds: some }, signal }))
         remember(items)
-        ofFoods.value = new Map([...ofFoods.value, ...byFood(items)])
+        ofFoods.value = [...ofFoods.value, ...items]
       } catch {
         for (const id of some) askedAbout.delete(id)
       }
     }
   }
 
-  /** What a food of the app is in the shops: their own product, or what the person said an offer is about. By the id of the food. */
+  /** What a food of the app is in the shops: their own product, of several chains that of most use, or what the person said an offer is about. By the id of the food. */
   const soldAs = computed(() => {
     const said = offers.all.flatMap(offer => (offer.matched?.by === 'person' && offer.matched.foodId ? [[offer.matched.foodId, { product: null, offer }] as const] : []))
-    const products = [...byFood([...seen.value.values(), ...mine.value]), ...ofFoods.value].map(([foodId, product]) => [foodId, { product, offer: null }] as const)
-    return new Map<string, Sold>([...said, ...products])
+    const products = [...ofFoods.value, ...mine.value, ...seen.value.values()].sort(byUse(new Set(shops.chains.map(chainOf)), offers.day))
+    // Of several for one food the last one stays.
+    return new Map<string, Sold>([...said, ...byFood(products.reverse()).map(([foodId, product]) => [foodId, { product, offer: null }] as const)])
   })
 
   function reset() {
     mine.value = []
     seen.value = new Map()
     chains.value = []
-    ofFoods.value = new Map()
+    ofFoods.value = []
     got.clear()
     askedAbout.clear()
     about = new Set()

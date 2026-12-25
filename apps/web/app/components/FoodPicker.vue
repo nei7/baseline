@@ -19,39 +19,17 @@ defineSlots<{
 
 const { t } = useI18n()
 const toast = useToast()
-const store = useNutritionStore()
 const products = useProductsStore()
 const offers = useOffersStore()
 const { foodOf, saveFor } = useCardFood()
 
-const query = ref('')
-const results = ref<Food[]>([])
-/** What the results are for: what is typed runs ahead of them. */
-const answered = ref('')
-const isShort = computed(() => answered.value.trim().length < 2)
-const found = computed(() => foundBy(answered.value, results.value, isShort.value ? [] : products.cards))
+const { query, answer, found, isForNothing, searching, search } = useFoodSearch({ withRecent: true })
 const isEmpty = computed(() => found.value.foods.length === 0 && found.value.shops.length === 0)
-const offline = ref(false)
-const searching = ref(false)
-
-let asked = 0
-async function runSearch() {
-  const mine = ++asked
-  searching.value = true
-  const asking = query.value
-  const answer = await store.search(asking)
-  // An answer to an earlier keystroke must not replace a later one.
-  if (mine !== asked) return
-  results.value = answer.items
-  answered.value = asking
-  offline.value = answer.offline
-  searching.value = false
-}
-const searchSoon = useDebounceFn(runSearch, 250)
-watch(query, () => void searchSoon())
+/** With a good signal the answer is there before anybody could read that it is on its way. */
+const isSlow = refDebounced(searching, 400)
 
 onMounted(() => {
-  void runSearch()
+  void search()
   void products.load()
   void offers.ensure()
 })
@@ -108,13 +86,14 @@ async function createFood(input: FoodInput) {
     <UInput
       v-model="query"
       icon="i-lucide-search"
+      :loading="searching && isSlow"
       :placeholder="t('nutrition.add.search')"
       :aria-label="t('nutrition.add.search')"
       autocomplete="off"
       class="w-full"
     />
     <p
-      v-if="offline"
+      v-if="answer.offline"
       class="text-sm text-muted"
     >
       {{ t('nutrition.add.offline') }}
@@ -124,7 +103,7 @@ async function createFood(input: FoodInput) {
       name="start"
     />
     <p
-      v-if="!offline && isShort && results.length > 0"
+      v-if="!answer.offline && isForNothing && answer.foods.length > 0"
       class="text-sm text-muted"
     >
       {{ t('nutrition.add.recent') }}
@@ -133,6 +112,7 @@ async function createFood(input: FoodInput) {
     <FoodResults
       v-if="!isEmpty"
       :found="found"
+      :answer="answer"
       :opening="opening"
       @pick="emit('pick', $event)"
       @open="openCard"
@@ -141,7 +121,7 @@ async function createFood(input: FoodInput) {
       v-else-if="!searching"
       class="py-3 text-sm text-muted"
     >
-      {{ isShort ? t('nutrition.add.empty') : t('nutrition.add.none') }}
+      {{ isForNothing ? t('nutrition.add.empty') : t('nutrition.add.none') }}
     </p>
 
     <div class="flex flex-wrap gap-2">

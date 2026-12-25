@@ -17,7 +17,6 @@ const emit = defineEmits<{ submit: [recipe: RecipeInput] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const store = useNutritionStore()
 const offers = useOffersStore()
 const products = useProductsStore()
 const recipes = useRecipesStore()
@@ -64,33 +63,17 @@ const sending = computed(() => sendingDish.value || sendingStep.value)
 
 // ---- finding an ingredient --------------------------------------------------------------------
 
-const query = ref('')
-const results = ref<Food[]>([])
-/** What the results are for: what is typed runs ahead of them. */
-const answered = ref('')
-const found = computed(() => foundBy(answered.value, results.value, products.cards))
-/** The search has an answer. It matches loosely, so there may be results and still not the right one. */
-const searched = ref(false)
-let asked = 0
-const search = useDebounceFn(async () => {
-  const mine = ++asked
-  const asking = query.value
-  const items = asking.trim().length < 2 ? [] : (await store.search(asking)).items
-  if (mine !== asked) return
-  results.value = items
-  answered.value = asking
-  searched.value = asking.trim().length >= 2
-}, 250)
-watch(query, () => void search())
+const { query, answer, found, isForNothing, searching, clear } = useFoodSearch({ withRecent: false })
+/** With a good signal the answer is there before anybody could read that it is on its way. */
+const isSlow = refDebounced(searching, 400)
+// An ingredient that a shop sells leads to its page.
+watch(() => state.rows.map(({ foodId }) => foodId), ids => void products.askFoods(ids), { immediate: true })
 
 const nameOf = (food: Food) => food.namePl ?? food.name
 
 function add(food: Food) {
   state.rows.push({ foodId: food.id, name: nameOf(food), grams: food.lastGrams ?? food.servingG ?? 100, measure: null, food })
-  query.value = ''
-  results.value = []
-  answered.value = ''
-  searched.value = false
+  clear()
   problem.value = null
 }
 
@@ -311,15 +294,18 @@ function submit() {
       <UInput
         v-model="query"
         icon="i-lucide-search"
+        :loading="searching && isSlow"
         :placeholder="t('recipes.addIngredient')"
         :aria-label="t('recipes.addIngredient')"
         autocomplete="off"
         class="mt-3 w-full"
         @keydown.enter.prevent
       />
+      <!-- The search matches loosely, so there may be results and still not the right one. -->
       <FoodResults
-        v-if="searched"
+        v-if="!isForNothing"
         :found="found"
+        :answer="answer"
         :opening="opening"
         with-offers
         class="mt-3"
@@ -327,7 +313,7 @@ function submit() {
         @open="openCard"
       />
       <div
-        v-if="searched"
+        v-if="!isForNothing"
         class="mt-3 grid justify-items-start gap-2"
       >
         <p

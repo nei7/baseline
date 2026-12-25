@@ -16,7 +16,7 @@ export interface Part<Item> extends Page<Item> {
 }
 
 /** With a signal as weak as in a shop an answer may never come: after so long there is none. */
-const PATIENCE_MS = 15_000
+export const PATIENCE_MS = 15_000
 
 /**
  * Asks for long lists, part by part. Only the last question counts: whoever types asks for another list with every

@@ -970,6 +970,8 @@
       "moreFoods": "Pokaż więcej produktów",
       "shops": "Ze sklepów i gazetek",
       "moreShops": "Pokaż więcej ze sklepów",
+      "chains": "{chain} i {n} inna sieć | {chain} i {n} inne sieci | {chain} i {n} innych sieci",
+      "narrow": "W sklepach jest tego więcej. Dopisz markę albo inne słowo z nazwy.",
       "noValues": "Bez wartości, przepiszesz je z etykiety",
       "page": "Strona produktu: {name}",
       "grams": "Ilość (g)",

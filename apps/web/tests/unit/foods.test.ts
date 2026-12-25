@@ -1,7 +1,7 @@
 import type { Food, Offer, ShopProduct } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { cardsFor, foodIdOf, foodOfProduct, foundBy, startOf } from '../../app/utils/foods'
-import { cardsOf } from '../../app/utils/products'
+import { cardsFor, findFood, foodIdOf, foodOfProduct, foundBy as foundIn, startOf } from '../../app/utils/foods'
+import { type ShelfCard, cardsOf } from '../../app/utils/products'
 
 const TODAY = '2026-12-21'
 const per100 = { kcal: 60, proteinG: 3, fatG: 2, carbsG: 5, fiberG: null, sugarsG: 5, satFatG: null, saltG: 0.1 }
@@ -19,6 +19,7 @@ const food = (name: string, extra: Partial<Food> = {}): Food => ({ id: `food-${n
 
 const cards = (products: ShopProduct[], offers: Offer[] = []) => cardsOf(products, offers, [], TODAY)
 const names = (found: { name: string }[]) => found.map(({ name }) => name)
+const foundBy = (words: string, foods: Food[], cards: ShelfCard[]) => foundIn({ words, foods }, cards)
 
 describe('things from the shops in the search for food', () => {
   it('have every word typed, and what is called so comes first', () => {
@@ -59,6 +60,88 @@ describe('things from the shops in the search for food', () => {
     const all = cards([product('Kefir', { foodId: 'kefir', sameAs: [{ id: 'lidl-7', name: 'Kefir', brand: null, url: 'https://shop.test/7', foodId: 'kefir-7' }] })])
     const found = foundBy('kefir', [food('Kefir', { id: 'kefir' }), food('Kefir', { id: 'kefir-7' })], all)
     expect([found.foods, names(found.shops)]).toEqual([[], ['Kefir']])
+  })
+})
+
+describe('foods and shops together', () => {
+  it('have the shops in front when only they know every word', () => {
+    const all = cards([product('Skyr naturalny', { brand: 'Pilos' })])
+    expect(foundBy('skyr pilos', [food('Yogurt', { namePl: 'Skyr' })], all).shopsFirst).toBe(true)
+    expect(foundBy('skyr', [food('Yogurt', { namePl: 'Skyr' })], all).shopsFirst).toBe(false)
+    // Another ending is the same word.
+    expect(foundBy('skyry', [food('Yogurt', { namePl: 'Skyr' })], all).shopsFirst).toBe(false)
+    expect(foundBy('skyr', [food('Yogurt', { namePl: 'Skyr' })], []).shopsFirst).toBe(false)
+  })
+
+  it('have what several chains sell once, when the person has eaten it before', () => {
+    const milk = (chain: string, extra: Partial<ShopProduct> = {}) => product('Mleko 3,2%', { id: chain, chain, foodId: 'milk', per100, ...extra })
+    const eaten = food('Mleko 3,2%', { id: 'milk', source: 'custom', lastGrams: 200 })
+    const found = foundBy('mleko', [eaten], cards([milk('Dino'), milk('Lidl'), product('Mleko kozie')]))
+    expect(found.foods.map(({ card }) => card?.chain)).toEqual(['Dino'])
+    expect(names(found.shops)).toEqual(['Mleko kozie'])
+  })
+})
+
+describe('asking for food', () => {
+  const milk = product('Mleko łaciate')
+  /** A server with these answers, by what is asked for. */
+  function server({ foods = {}, loose = {}, products = {} }: { foods?: Record<string, Food[]>, loose?: Record<string, Food[]>, products?: Record<string, ShopProduct[]> | null }) {
+    const asked: string[] = []
+    return {
+      asked,
+      ask: {
+        foods: async (query: string, withShops: boolean) => {
+          asked.push(withShops ? `loose ${query}` : `foods ${query}`)
+          return { items: (withShops ? loose : foods)[query] ?? [], offline: false }
+        },
+        products: async (query: string) => {
+          asked.push(`shops ${query}`)
+          const items = products?.[query] ?? []
+          return products && { items, total: items.length === 0 ? 0 : 30, elsewhere: items.length === 0 ? {} : { [items[0]!.id]: 3 } }
+        }
+      }
+    }
+  }
+
+  it('asks about foods and shops at once', async () => {
+    const { ask, asked } = server({ foods: { 'Mleko ': [], 'Mleko': [food('Milk')] }, products: { Mleko: [milk] } })
+    expect(await findFood(' Mleko ', ask, [])).toEqual({ words: 'Mleko', foods: [food('Milk')], products: [milk], elsewhere: { [milk.id]: 3 }, isMore: true, offline: false })
+    expect(asked).toEqual(['foods Mleko', 'shops Mleko'])
+  })
+
+  it('asks the shops again for the roots of the words when none has them, unless the person has a card with them', async () => {
+    const { ask, asked } = server({ foods: { mlekami: [food('Milk')] }, products: { mlekam: [milk] } })
+    expect(await findFood('mlekami', ask, [])).toMatchObject({ words: 'mlekam', foods: [{ name: 'Milk' }], products: [milk] })
+    expect(asked).toEqual(['foods mlekami', 'shops mlekami', 'shops mlekam'])
+    const own = server({})
+    expect(await findFood('jogurty', own.ask, cards([], [offer('Jogurty owocowe')]))).toMatchObject({ words: 'jogurty', products: [] })
+    expect(own.asked).toHaveLength(2)
+    // A short word has no other root.
+    const short = server({ foods: { ser: [food('Ser gouda')] } })
+    await findFood('ser', short.ask, [])
+    expect(short.asked).toEqual(['foods ser', 'shops ser'])
+  })
+
+  it('forgives mistakes at last, when no food is called so either', async () => {
+    const wrong = server({ foods: { 'skyrr malinwy': [food('Maliny')] }, loose: { 'skyrr malinwy': [food('Skyr malinowy'), food('Maliny')] } })
+    expect((await findFood('skyrr malinwy', wrong.ask, [])).foods.map(({ name }) => name)).toEqual(['Skyr malinowy', 'Maliny'])
+    expect(wrong.asked).toEqual(['foods skyrr malinwy', 'shops skyrr malinwy', 'shops skyr malinw', 'loose skyrr malinwy'])
+    // Nobody sells a boiled egg, and here it is.
+    const right = server({ foods: { 'jajka gotowane': [food('Egg', { namePl: 'Jajko gotowane' })] } })
+    expect((await findFood('jajka gotowane', right.ask, [])).foods).toHaveLength(1)
+    expect(right.asked).not.toContain('loose jajka gotowane')
+  })
+
+  it('says when the shops did not answer, and asks them nothing more', async () => {
+    const { ask, asked } = server({ foods: { mlekami: [food('Milk')] }, products: null })
+    expect(await findFood('mlekami', ask, [])).toMatchObject({ words: 'mlekami', foods: [{ name: 'Milk' }], products: null, isMore: false, offline: true })
+    expect(asked).toEqual(['foods mlekami', 'shops mlekami'])
+  })
+
+  it('has what was eaten lately while nothing is typed', async () => {
+    const { ask, asked } = server({ foods: { '': [food('Milk', { lastGrams: 200 })] } })
+    expect(await findFood(' ', ask, [])).toMatchObject({ words: '', foods: [{ name: 'Milk' }], products: [] })
+    expect(asked).toEqual(['foods '])
   })
 })
 
