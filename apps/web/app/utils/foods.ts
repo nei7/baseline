@@ -56,7 +56,9 @@ const startsAWord = (name: string, word: string) => name.startsWith(word) || nam
 const cardsWith = (words: readonly string[], cards: readonly ShelfCard[]) => cards.filter(card => card.category !== null && saysAll(card.text, words))
 
 /** Whether that is what a food is called, give or take an ending. */
-const isCalled = ({ name, namePl, brand }: Food, words: readonly string[]) => saysAll(normaliseText(`${namePl ?? ''} ${name} ${brand ?? ''}`), rootsOf(words))
+const callOf = ({ name, namePl, brand }: Food) => normaliseText(`${namePl ?? ''} ${name} ${brand ?? ''}`)
+const isCalled = (food: Food, words: readonly string[]) => saysAll(callOf(food), rootsOf(words))
+const isCalledPartly = (food: Food, words: readonly string[]) => rootsOf(words).some(word => callOf(food).includes(word))
 
 /**
  * Asks about the foods and the shops side by side. Where no shop has the words, they are asked for their roots, and where no
@@ -118,9 +120,13 @@ export function foundBy({ words, foods }: Pick<FoodAnswer, 'words' | 'foods'>, c
   // The server looks more loosely: what it alone found comes after.
   const shops = [...new Set([...cardsFor(words, cards), ...foods.filter(isOfShop).map(({ id }) => sold.get(id)!)])]
     .filter(card => !shown.has(card.id) && !own.has(calledOf(card)) && !foodsOf(card).some(id => eaten.has(id)))
-  // The likeliest food comes first. Where even that lacks a word, only the shops know what was meant, unless the server has put both in one order.
-  const isFoodMeant = kept.length > 0 && (foods.some(isOfShop) ? !isOfShop(foods[0]!) : isCalled(kept[0]!.food, typedWords(words)))
-  return { foods: kept, shops, shopsFirst: shops.length > 0 && !isFoodMeant }
+  // The server puts both in one order only where nobody knows the words as they were typed.
+  const isMisspelt = foods.some(isOfShop)
+  // The likeliest food comes first. Where even that lacks a word, only the shops know what was meant.
+  const isFoodMeant = kept.length > 0 && (isMisspelt ? !isOfShop(foods[0]!) : isCalled(kept[0]!.food, typedWords(words)))
+  const shopsFirst = shops.length > 0 && !isFoodMeant
+  // What is only written much alike helps somebody who has misspelt, and nobody else: for "skyr" that is starch and apricots.
+  return { foods: shopsFirst && !isMisspelt ? kept.filter(({ food }) => isCalledPartly(food, typedWords(words))) : kept, shops, shopsFirst }
 }
 
 /** A product of a shop as the food it is on the server, for when the server cannot be asked. */

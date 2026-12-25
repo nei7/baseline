@@ -73,6 +73,16 @@ describe('foods and shops together', () => {
     expect(foundBy('skyr', [food('Yogurt', { namePl: 'Skyr' })], []).shopsFirst).toBe(false)
   })
 
+  it('leave out what is only written much alike when the shops know the word', () => {
+    const all = cards([product('Skyr naturalny', { brand: 'Pilos' })])
+    const foods = [food('Skrobia'), food('Suszone morele'), food('Pilos', { custom: true })]
+    expect(foundBy('skyr', foods, all).foods).toEqual([])
+    // One word of the two is something.
+    expect(foundBy('skyr pilos', foods, all).foods.map(one => one.food.name)).toEqual(['Pilos'])
+    // Where no shop knows it, it may be what was meant.
+    expect(foundBy('skrb', foods, all).foods).toHaveLength(3)
+  })
+
   it('have what several chains sell once, when the person has eaten it before', () => {
     const milk = (chain: string, extra: Partial<ShopProduct> = {}) => product('Mleko 3,2%', { id: chain, chain, foodId: 'milk', per100, ...extra })
     const eaten = food('Mleko 3,2%', { id: 'milk', source: 'custom', lastGrams: 200 })
