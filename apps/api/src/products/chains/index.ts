@@ -7,8 +7,9 @@
  * refuse are not asked in any other way. On 25 December 2026 there was nothing to be had from these:
  *
  * - They refuse a program, or want to see a person first: carrefour.pl, makro.pl, spar.pl, emarket.pl, polskiesklepy.pl, spolem.bielsko.pl,
- *   the marketplace of kaufland.pl, the shelves of zakupy.auchan.pl, nano.zabka.pl, Uber Eats, and ten of the thirteen shops of E.Leclerc
- *   on the net (Bydgoszcz, Elbląg, Gliwice, Jarosław, Katowice, Lublin, Radom, Rzeszów, Wrocław and Aleje Jerozolimskie in Warsaw).
+ *   krakowskikredens.pl, the marketplace of kaufland.pl, the shelves of zakupy.auchan.pl, nano.zabka.pl, Uber Eats, and ten of the thirteen
+ *   shops of E.Leclerc on the net (Bydgoszcz, Elbląg, Gliwice, Jarosław, Katowice, Lublin, Radom, Rzeszów, Wrocław and Aleje Jerozolimskie
+ *   in Warsaw).
  * - Behind a login or a key: all that POLOmarket sells, E.Leclerc in Tychy, the leaflets of Netto.
  * - The shop was down: Delikatesy Centrum. Closed for good, or never open: Selgros, Mila, Piotr i Paweł, Alma, Szopi, Jush, Everli,
  *   Barbora, InPost Fresh.
@@ -24,9 +25,11 @@ import { frisco } from './frisco'
 import { circleK } from './glovo'
 import { intermarche } from './intermarche'
 import { kaufland } from './kaufland'
+import { kuchnieSwiata } from './kuchnie-swiata'
 import { leclerc } from './leclerc'
 import { lisek } from './lisek'
 import { netto } from './netto'
+import { organic } from './organic'
 import { polomarket } from './polomarket'
 import { polskiKoszyk } from './polski-koszyk'
 import { carrefour } from './pyszne'
@@ -37,4 +40,4 @@ import { stokrotka } from './stokrotka'
 import { chataPolska, groszek, lewiatan } from './wolt'
 import { zabka } from './zabka'
 
-export const LISTED_SHOPS: readonly ListedShop[] = [aldi, auchan, bee, boltMarket, carrefour, chataPolska, circleK, delio, frisco, groszek, intermarche, kaufland, leclerc, lewiatan, lisek, netto, polomarket, polskiKoszyk, rossmann, spar, spolem, stokrotka, zabka]
+export const LISTED_SHOPS: readonly ListedShop[] = [aldi, auchan, bee, boltMarket, carrefour, chataPolska, circleK, delio, frisco, groszek, intermarche, kaufland, kuchnieSwiata, leclerc, lewiatan, lisek, netto, organic, polomarket, polskiKoszyk, rossmann, spar, spolem, stokrotka, zabka]

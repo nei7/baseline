@@ -99,7 +99,7 @@ function readOrganic(html: string, name: string): PageSays | null {
 }
 
 export const organic: ListedShop = {
-  chain: 'Organic',
+  chain: 'Organic Market',
   hosts: ['organic24.pl'],
   photos: ['organic24.pl'],
   list,
