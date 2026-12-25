@@ -178,9 +178,9 @@ function brandInFront(name: string, brands: ReadonlySet<string>): string | null 
 
 /** What one of them weighs, more or less, and what is good about it: "Banan (średnia waga ok. 0,3 kg) – słodki owoc". The price is for a kilogram. */
 const EACH_WEIGHS = /\s*\([^)]*wa(?:ga|ży) .*$|\s+ok\.? ?[\d.,]+ ?kg$/i
-/** The film around a radish is no foil for the kitchen. */
-const WRAPPED = /\s+folia(?=\s|$)/i
-const NOT_EATEN = /suplement\w* diety|pałeczki \d+ par|(?:siatka|nici) wędliniarsk|^rózga|(?<!\p{L})ozdobna|pedigree/iu
+/** How it lies in the shop: "Rzodkiewka folia 125 g", "Ziemniaki luz". The film around a radish is no foil for the kitchen. */
+const PACKED = /\s+(?:folia|luz)(?=\s|$)/i
+const NOT_EATEN = /suplement\w* diety|pałeczki \d+ par|mata bambusowa|woreczki na |(?:siatka|nici) wędliniarsk|^rózga|(?<!\p{L})ozdobna|pedigree/iu
 
 function tileOf({ on, filed, shelf, brands }: { on: Shelved | undefined, filed: Filed | undefined, shelf: string[], brands: ReadonlySet<string> }): Tile | null {
   const thing = on ?? filed!
@@ -190,7 +190,7 @@ function tileOf({ on, filed, shelf, brands }: { on: Shelved | undefined, filed: 
   const size = sizeIn(thing.name)
   // Of the others only a shelf says if the price is that of one or of a kilogram.
   if (!on && !byWeight && size === null) return null
-  const name = (byWeight ? thing.name.replace(EACH_WEIGHS, '') : thing.name).replace(WRAPPED, '')
+  const name = (byWeight ? thing.name.replace(EACH_WEIGHS, '') : thing.name).replace(PACKED, '')
   return {
     id: thing.id,
     name: on?.hasKinds && !isOfSeveral(name) ? `${name} (różne smaki)` : name,

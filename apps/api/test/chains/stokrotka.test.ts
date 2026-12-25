@@ -127,8 +127,8 @@ describe('the lists of Stokrotka', () => {
   })
 
   it('have what is weighed by the kilogram, without what one of them weighs', async () => {
-    const tiles = await listed({ shelves: shelfOf(onShelf(1, 'Banan (średnia waga ok. 0,3 kg) – słodki owoc na każdą porę dnia', { unit: 'kg' }), onShelf(2, 'Filet z kurczaka ok. 0,6 kg', { unit: 'kg', price: '13,99' })) })
-    expect(tiles.map(factsOf)).toMatchObject([{ name: 'Banan', amount: 1000, unit: 'g', loose: true }, { name: 'Filet z kurczaka', amount: 1000, priceGr: 1399, loose: true }])
+    const tiles = await listed({ shelves: shelfOf(onShelf(1, 'Banan (średnia waga ok. 0,3 kg) – słodki owoc na każdą porę dnia', { unit: 'kg' }), onShelf(2, 'Filet z kurczaka ok. 0,6 kg', { unit: 'kg', price: '13,99' }), onShelf(3, 'Ziemniaki luz', { unit: 'kg' })) })
+    expect(tiles.map(factsOf)).toMatchObject([{ name: 'Banan', amount: 1000, unit: 'g', loose: true }, { name: 'Filet z kurczaka', amount: 1000, priceGr: 1399, loose: true }, { name: 'Ziemniaki', loose: true }])
   })
 
   it('do not say which of several kinds a barcode is of', async () => {
@@ -152,7 +152,7 @@ describe('the lists of Stokrotka', () => {
   })
 
   it('leave out what is not eaten, and pictures that say there is none', async () => {
-    const tiles = await listed({ shelves: { ...shelfOf(onShelf(1, 'Pałeczki 4 pary'), onShelf(2, 'Magnez suplement diety 60 g'), onShelf(3, 'Rzodkiewka folia 125 g', { photo: 'template/rwd/images/no_photo.png' })), [`${SITE}/kaszki/?pp=100`]: shelf([onShelf(4, 'Kaszka ryżowa 230 g')]) } })
+    const tiles = await listed({ shelves: { ...shelfOf(onShelf(1, 'Pałeczki 4 pary'), onShelf(2, 'Magnez suplement diety 60 g'), onShelf(5, 'Woreczki na owoce 2 szt.'), onShelf(3, 'Rzodkiewka folia 125 g', { photo: 'template/rwd/images/no_photo.png' })), [`${SITE}/kaszki/?pp=100`]: shelf([onShelf(4, 'Kaszka ryżowa 230 g')]) } })
     expect(tiles.map(({ name, photo, forChildren }) => [name, photo, forChildren])).toEqual([['Rzodkiewka 125 g', null, undefined], ['Kaszka ryżowa 230 g', `${SITE}/files/fotob/product-4.jpg`, true]])
   })
 
