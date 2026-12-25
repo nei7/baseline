@@ -61,7 +61,7 @@ import { listReadyRecipes, listRecipes } from '../nutrition/recipes'
 import { getDay, getFood, searchFoods } from '../nutrition/service'
 import { listOffers } from '../offers/service'
 import { getPlannerLayers, listPlanner } from '../planner/service'
-import { listShopping } from '../shopping/service'
+import { getShopping } from '../shopping/service'
 import { screenOn } from '../time/recorded'
 import { getToday } from '../today/service'
 import { getTrainingPack, getTrainingSummary, listExercises, listWorkouts } from '../training/service'
@@ -431,12 +431,16 @@ const getShoppingListTool = tool({
   schema: z.object({}),
   strict: true,
   needs: 'shopping',
-  run: async ({ userId }) =>
-    say(
-      (await listShopping(userId))
+  run: async ({ userId }) => {
+    const { lists, items } = await getShopping(userId)
+    const nameOfList = new Map(lists.map(({ id, name }) => [id, name]))
+    return say(
+      items
         .filter((item) => !item.done)
-        .map(({ name, foodId, grams, measure }) => ({ name, foodId: foodId ?? undefined, grams: grams ?? undefined, measure: measure ?? undefined }))
+        // The main list goes without a name: it is the one things are added to.
+        .map(({ name, listId, foodId, grams, measure }) => ({ name, list: listId === null ? undefined : nameOfList.get(listId), foodId: foodId ?? undefined, grams: grams ?? undefined, measure: measure ?? undefined }))
     )
+  }
 })
 
 const findRecipesTool = tool({

@@ -92,12 +92,28 @@ export const recipes = pgTable(
   (table) => [index().on(table.userId)]
 )
 
+/** The shopping lists a person named. The main one has no row: things on it have no `list_id`. */
+export const shoppingLists = pgTable(
+  'shopping_lists',
+  {
+    id: uuid().primaryKey(),
+    userId: owner(),
+    name: text().notNull(),
+    deletedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  (table) => [index().on(table.userId)]
+)
+
 /** What to buy. Amounts are whole, never differences, so a change that arrives twice changes nothing more. */
 export const shoppingItems = pgTable(
   'shopping_items',
   {
     id: uuid().primaryKey(),
     userId: owner(),
+    /** Empty for the main list. */
+    listId: uuid().references(() => shoppingLists.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     foodId: uuid().references(() => foods.id, { onDelete: 'set null' }),
     category: text().$type<FoodCategory>(),

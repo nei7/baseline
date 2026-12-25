@@ -202,7 +202,7 @@ export function buildOpenApiDocument(app: OpenAPIHono<AppEnv>) {
       { name: 'mind', description: 'The journal' },
       { name: 'nutrition', description: 'Foods, recipes, the meal diary and daily targets' },
       { name: 'pictures', description: "Photographs of the person's own exercises, dishes and steps of recipes" },
-      { name: 'shopping', description: 'The shopping list' },
+      { name: 'shopping', description: 'The shopping lists' },
       { name: 'shops', description: 'Shops nearby, from OpenStreetMap, and the ones the person goes to' },
       { name: 'offers', description: 'Offers of shops: typed in, or read from the pages of a leaflet' },
       { name: 'shop products', description: 'What Biedronka and Lidl sell, on offer or not, from their own sites' },

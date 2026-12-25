@@ -43,3 +43,54 @@ describe('the shopping list', () => {
     expect((await as(person).put(`/api/v1/shopping/items/${newId()}`, { ...onions, grams: 0 })).status).toBe(422)
   })
 })
+
+type All = { lists: { id: string, name: string }[], items: (Item & { listId: string | null })[] }
+const all = async (who: Person) => (await (await as(who).get('/api/v1/shopping')).json()) as All
+const putList = (who: Person, id: string, name: string) => as(who).put(`/api/v1/shopping/lists/${id}`, { name })
+const putItem = (who: Person, id: string, item: object) => as(who).put(`/api/v1/shopping/items/${id}`, item)
+
+describe('many shopping lists', () => {
+  it('begin with the main one, which has no name, and take others', async () => {
+    const person = await createPerson()
+    expect(await all(person)).toEqual({ lists: [], items: [] })
+    const [party, home, dough] = [newId(), newId(), newId()]
+    for (let time = 0; time < 2; time++) expect((await putList(person, party, ' Impreza ')).status).toBe(200)
+    await putItem(person, home, { ...onions, listId: null })
+    expect((await putItem(person, dough, { ...paper, listId: party })).status).toBe(200)
+    expect(await all(person)).toMatchObject({ lists: [{ id: party, name: 'Impreza' }], items: [{ id: home, listId: null }, { id: dough, listId: party }] })
+    await putList(person, party, 'Urodziny')
+    expect((await all(person)).lists).toMatchObject([{ id: party, name: 'Urodziny' }])
+    expect((await putList(person, party, ' ')).status).toBe(422)
+  })
+
+  it('show an app that knows of one only the main one, and it moves nothing', async () => {
+    const person = await createPerson()
+    const [party, home, dough] = [newId(), newId(), newId()]
+    await putList(person, party, 'Impreza')
+    await putItem(person, home, onions)
+    await putItem(person, dough, { ...paper, listId: party })
+    expect(await list(person)).toMatchObject([{ id: home }])
+    expect(await list(person)).toHaveLength(1)
+    // Such an app does not say which list a thing is on.
+    await putItem(person, dough, { ...paper, done: true })
+    expect((await all(person)).items).toMatchObject([{ id: home, listId: null }, { id: dough, listId: party, done: true }])
+    // One that knows puts it where it says.
+    await putItem(person, dough, { ...paper, listId: null })
+    expect(await list(person)).toHaveLength(2)
+  })
+
+  it('go with everything on them, and do not come back', async () => {
+    const person = await createPerson()
+    const [party, home, dough] = [newId(), newId(), newId()]
+    await putList(person, party, 'Impreza')
+    await putItem(person, home, onions)
+    await putItem(person, dough, { ...paper, listId: party })
+    for (let time = 0; time < 2; time++) expect((await as(person).delete(`/api/v1/shopping/lists/${party}`)).status).toBe(200)
+    expect(await all(person)).toMatchObject({ lists: [], items: [{ id: home }] })
+    expect((await all(person)).items).toHaveLength(1)
+    expect((await putList(person, party, 'Impreza')).status).toBe(409)
+    expect((await putItem(person, dough, { ...paper, listId: party })).status).toBe(409)
+    expect((await putItem(person, newId(), { ...paper, listId: party })).status).toBe(409)
+    expect((await putItem(person, newId(), { ...paper, listId: newId() })).status).toBe(422)
+  })
+})

@@ -3598,18 +3598,31 @@ final class NutritionTargetsInput {
   NutritionTargetsInput copyWith({int? kcal, int? proteinG, int? fatG, int? carbsG, int? fiberG, Object? method = _keep, String? effectiveFrom}) => NutritionTargetsInput(kcal: kcal ?? this.kcal, proteinG: proteinG ?? this.proteinG, fatG: fatG ?? this.fatG, carbsG: carbsG ?? this.carbsG, fiberG: fiberG ?? this.fiberG, method: identical(method, _keep) ? this.method : method as TargetMethod?, effectiveFrom: effectiveFrom ?? this.effectiveFrom);
 }
 
-final class ShoppingList {
-  const ShoppingList({required this.items});
-  factory ShoppingList.fromJson(Json json) => ShoppingList(items: [for (final item in json['items'] as List) ShoppingItem.fromJson(item as Json)]);
+final class Shopping {
+  const Shopping({required this.lists, required this.items});
+  factory Shopping.fromJson(Json json) => Shopping(lists: [for (final item in json['lists'] as List) NamedList.fromJson(item as Json)], items: [for (final item in json['items'] as List) ShoppingItem.fromJson(item as Json)]);
+  final List<NamedList> lists;
   final List<ShoppingItem> items;
-  Json toJson() => {'items': [for (final item in items) item.toJson()]};
-  ShoppingList copyWith({List<ShoppingItem>? items}) => ShoppingList(items: items ?? this.items);
+  Json toJson() => {'lists': [for (final item in lists) item.toJson()], 'items': [for (final item in items) item.toJson()]};
+  Shopping copyWith({List<NamedList>? lists, List<ShoppingItem>? items}) => Shopping(lists: lists ?? this.lists, items: items ?? this.items);
+}
+
+final class NamedList {
+  const NamedList({required this.id, required this.name, required this.createdAt, required this.updatedAt});
+  factory NamedList.fromJson(Json json) => NamedList(id: json['id'] as String, name: json['name'] as String, createdAt: json['createdAt'] as String, updatedAt: json['updatedAt'] as String);
+  final String id;
+  final String name;
+  final String createdAt;
+  final String updatedAt;
+  Json toJson() => {'id': id, 'name': name, 'createdAt': createdAt, 'updatedAt': updatedAt};
+  NamedList copyWith({String? id, String? name, String? createdAt, String? updatedAt}) => NamedList(id: id ?? this.id, name: name ?? this.name, createdAt: createdAt ?? this.createdAt, updatedAt: updatedAt ?? this.updatedAt);
 }
 
 final class ShoppingItem {
-  const ShoppingItem({required this.id, required this.name, required this.foodId, required this.category, required this.grams, required this.measure, required this.done, required this.createdAt, required this.updatedAt});
-  factory ShoppingItem.fromJson(Json json) => ShoppingItem(id: json['id'] as String, name: json['name'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), grams: json['grams'] == null ? null : (json['grams'] as num).toDouble(), measure: json['measure'] == null ? null : KitchenMeasure.fromJson(json['measure'] as Json), done: json['done'] as bool, createdAt: json['createdAt'] as String, updatedAt: json['updatedAt'] as String);
+  const ShoppingItem({required this.id, required this.listId, required this.name, required this.foodId, required this.category, required this.grams, required this.measure, required this.done, required this.createdAt, required this.updatedAt});
+  factory ShoppingItem.fromJson(Json json) => ShoppingItem(id: json['id'] as String, listId: json['listId'] == null ? null : json['listId'] as String, name: json['name'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), grams: json['grams'] == null ? null : (json['grams'] as num).toDouble(), measure: json['measure'] == null ? null : KitchenMeasure.fromJson(json['measure'] as Json), done: json['done'] as bool, createdAt: json['createdAt'] as String, updatedAt: json['updatedAt'] as String);
   final String id;
+  final String? listId;
   final String name;
   final String? foodId;
   final FoodCategory? category;
@@ -3618,21 +3631,38 @@ final class ShoppingItem {
   final bool done;
   final String createdAt;
   final String updatedAt;
-  Json toJson() => {'id': id, 'name': name, 'foodId': foodId, 'category': category == null ? null : category!.wire, 'grams': grams == null ? null : _number(grams!), 'measure': measure == null ? null : measure!.toJson(), 'done': done, 'createdAt': createdAt, 'updatedAt': updatedAt};
-  ShoppingItem copyWith({String? id, String? name, Object? foodId = _keep, Object? category = _keep, Object? grams = _keep, Object? measure = _keep, bool? done, String? createdAt, String? updatedAt}) => ShoppingItem(id: id ?? this.id, name: name ?? this.name, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?, done: done ?? this.done, createdAt: createdAt ?? this.createdAt, updatedAt: updatedAt ?? this.updatedAt);
+  Json toJson() => {'id': id, 'listId': listId, 'name': name, 'foodId': foodId, 'category': category == null ? null : category!.wire, 'grams': grams == null ? null : _number(grams!), 'measure': measure == null ? null : measure!.toJson(), 'done': done, 'createdAt': createdAt, 'updatedAt': updatedAt};
+  ShoppingItem copyWith({String? id, Object? listId = _keep, String? name, Object? foodId = _keep, Object? category = _keep, Object? grams = _keep, Object? measure = _keep, bool? done, String? createdAt, String? updatedAt}) => ShoppingItem(id: id ?? this.id, listId: identical(listId, _keep) ? this.listId : listId as String?, name: name ?? this.name, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?, done: done ?? this.done, createdAt: createdAt ?? this.createdAt, updatedAt: updatedAt ?? this.updatedAt);
+}
+
+final class NamedListInput {
+  const NamedListInput({required this.name});
+  factory NamedListInput.fromJson(Json json) => NamedListInput(name: json['name'] as String);
+  final String name;
+  Json toJson() => {'name': name};
+  NamedListInput copyWith({String? name}) => NamedListInput(name: name ?? this.name);
+}
+
+final class ShoppingList {
+  const ShoppingList({required this.items});
+  factory ShoppingList.fromJson(Json json) => ShoppingList(items: [for (final item in json['items'] as List) ShoppingItem.fromJson(item as Json)]);
+  final List<ShoppingItem> items;
+  Json toJson() => {'items': [for (final item in items) item.toJson()]};
+  ShoppingList copyWith({List<ShoppingItem>? items}) => ShoppingList(items: items ?? this.items);
 }
 
 final class ShoppingItemInput {
-  const ShoppingItemInput({required this.name, required this.foodId, required this.category, required this.grams, required this.measure, required this.done});
-  factory ShoppingItemInput.fromJson(Json json) => ShoppingItemInput(name: json['name'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), grams: json['grams'] == null ? null : (json['grams'] as num).toDouble(), measure: json['measure'] == null ? null : KitchenMeasure.fromJson(json['measure'] as Json), done: json['done'] as bool);
+  const ShoppingItemInput({required this.name, required this.foodId, required this.category, required this.grams, required this.measure, required this.done, this.listId});
+  factory ShoppingItemInput.fromJson(Json json) => ShoppingItemInput(name: json['name'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, category: json['category'] == null ? null : FoodCategory.of(json['category']), grams: json['grams'] == null ? null : (json['grams'] as num).toDouble(), measure: json['measure'] == null ? null : KitchenMeasure.fromJson(json['measure'] as Json), done: json['done'] as bool, listId: json['listId'] == null ? null : json['listId'] as String);
   final String name;
   final String? foodId;
   final FoodCategory? category;
   final double? grams;
   final KitchenMeasure? measure;
   final bool done;
-  Json toJson() => {'name': name, 'foodId': foodId, 'category': category == null ? null : category!.wire, 'grams': grams == null ? null : _number(grams!), 'measure': measure == null ? null : measure!.toJson(), 'done': done};
-  ShoppingItemInput copyWith({String? name, Object? foodId = _keep, Object? category = _keep, Object? grams = _keep, Object? measure = _keep, bool? done}) => ShoppingItemInput(name: name ?? this.name, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?, done: done ?? this.done);
+  final String? listId;
+  Json toJson() => {'name': name, 'foodId': foodId, 'category': category == null ? null : category!.wire, 'grams': grams == null ? null : _number(grams!), 'measure': measure == null ? null : measure!.toJson(), 'done': done, if (listId != null) 'listId': listId};
+  ShoppingItemInput copyWith({String? name, Object? foodId = _keep, Object? category = _keep, Object? grams = _keep, Object? measure = _keep, bool? done, Object? listId = _keep}) => ShoppingItemInput(name: name ?? this.name, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, category: identical(category, _keep) ? this.category : category as FoodCategory?, grams: identical(grams, _keep) ? this.grams : (grams as num?)?.toDouble(), measure: identical(measure, _keep) ? this.measure : measure as KitchenMeasure?, done: done ?? this.done, listId: identical(listId, _keep) ? this.listId : listId as String?);
 }
 
 final class Picture {
@@ -5215,6 +5245,9 @@ abstract final class ApiPath {
   static String deleteDiaryEntry({required String id}) => '/api/v1/diary/${_segment(id)}';
   static String getNutritionTargets({required String date}) => _withQuery('/api/v1/nutrition/targets', {'date': date});
   static String putNutritionTargets() => '/api/v1/nutrition/targets';
+  static String getShopping() => '/api/v1/shopping';
+  static String putShoppingList({required String id}) => '/api/v1/shopping/lists/${_segment(id)}';
+  static String deleteShoppingList({required String id}) => '/api/v1/shopping/lists/${_segment(id)}';
   static String listShopping() => '/api/v1/shopping/items';
   static String putShoppingItem({required String id}) => '/api/v1/shopping/items/${_segment(id)}';
   static String deleteShoppingItem({required String id}) => '/api/v1/shopping/items/${_segment(id)}';
@@ -5478,7 +5511,13 @@ abstract class ApiCalls {
   Future<NutritionTargetsState> getNutritionTargets({required String date}) async => NutritionTargetsState.fromJson(await send('GET', ApiPath.getNutritionTargets(date: date)) as Json);
   /// Set the daily targets from a day on; earlier days keep theirs.
   Future<NutritionTargets> putNutritionTargets({required NutritionTargetsInput body}) async => NutritionTargets.fromJson(await send('PUT', ApiPath.putNutritionTargets(), body.toJson()) as Json);
-  /// The shopping list: what to buy, and what is in the basket already.
+  /// All the shopping lists: what to buy on each, and what is in the basket already.
+  Future<Shopping> getShopping() async => Shopping.fromJson(await send('GET', ApiPath.getShopping()) as Json);
+  /// Begin a list or rename it; the id is chosen by the client.
+  Future<NamedList> putShoppingList({required String id, required NamedListInput body}) async => NamedList.fromJson(await send('PUT', ApiPath.putShoppingList(id: id), body.toJson()) as Json);
+  /// Remove a list with everything on it; answers the same whether or not it was there.
+  Future<Removed> deleteShoppingList({required String id}) async => Removed.fromJson(await send('DELETE', ApiPath.deleteShoppingList(id: id)) as Json);
+  /// The main shopping list alone, for an app from before there were many.
   Future<ShoppingList> listShopping() async => ShoppingList.fromJson(await send('GET', ApiPath.listShopping()) as Json);
   /// Put something on the list, change it or tick it off; the id is chosen by the client.
   Future<ShoppingItem> putShoppingItem({required String id, required ShoppingItemInput body}) async => ShoppingItem.fromJson(await send('PUT', ApiPath.putShoppingItem(id: id), body.toJson()) as Json);

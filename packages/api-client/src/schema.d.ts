@@ -1432,6 +1432,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shopping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All the shopping lists: what to buy on each, and what is in the basket already */
+        get: operations["getShopping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Begin a list or rename it; the id is chosen by the client */
+        put: operations["putShoppingList"];
+        post?: never;
+        /** Remove a list with everything on it; answers the same whether or not it was there */
+        delete: operations["deleteShoppingList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shopping/items": {
         parameters: {
             query?: never;
@@ -1439,7 +1474,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The shopping list: what to buy, and what is in the basket already */
+        /** The main shopping list alone, for an app from before there were many */
         get: operations["listShopping"];
         put?: never;
         post?: never;
@@ -3934,11 +3969,19 @@ export interface components {
             method: components["schemas"]["TargetMethod"] | null;
             effectiveFrom: string;
         };
-        ShoppingList: {
+        Shopping: {
+            lists: components["schemas"]["NamedList"][];
             items: components["schemas"]["ShoppingItem"][];
+        };
+        NamedList: {
+            id: string;
+            name: string;
+            createdAt: string;
+            updatedAt: string;
         };
         ShoppingItem: {
             id: string;
+            listId: string | null;
             name: string;
             foodId: string | null;
             /** @enum {string|null} */
@@ -3949,6 +3992,12 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
+        NamedListInput: {
+            name: string;
+        };
+        ShoppingList: {
+            items: components["schemas"]["ShoppingItem"][];
+        };
         ShoppingItemInput: {
             name: string;
             foodId: string | null;
@@ -3957,6 +4006,7 @@ export interface components {
             grams: number | null;
             measure: components["schemas"]["KitchenMeasure"] | null;
             done: boolean;
+            listId?: string | null;
         };
         Picture: {
             id: string;
@@ -10390,6 +10440,173 @@ export interface operations {
             };
         };
     };
+    getShopping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lists with a name, and the things on them and on the main one, in the order they were added */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shopping"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putShoppingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedListInput"];
+            };
+        };
+        responses: {
+            /** @description The list as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedList"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The id belongs to a list of somebody else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The list was removed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteShoppingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request does not match the contract */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listShopping: {
         parameters: {
             query?: never;
@@ -10479,7 +10696,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The item was removed */
+            /** @description The item or its list was removed */
             409: {
                 headers: {
                     [name: string]: unknown;

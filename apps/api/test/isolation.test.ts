@@ -622,6 +622,22 @@ describe('recipes and the shopping list', () => {
     expect(await (await as(a).get('/api/v1/shopping/items')).json()).toMatchObject({ items: [{ id: itemId, name: 'Kupuje tylko A', done: false }] })
   })
 
+  it('shopping lists take nothing from anybody else, and hide what is on them', async () => {
+    const a = await createPerson('A')
+    const b = await createPerson('B')
+    const [listId, itemId] = [newId(), newId()]
+    const item = { name: 'Prezent dla B', foodId: null, category: null, grams: null, measure: null, done: false }
+    expect((await as(a).put(`/api/v1/shopping/lists/${listId}`, { name: 'Lista tylko A' })).status).toBe(200)
+    expect((await as(a).put(`/api/v1/shopping/items/${itemId}`, { ...item, listId })).status).toBe(200)
+
+    expect(await (await as(b).get('/api/v1/shopping')).json()).toEqual({ lists: [], items: [] })
+    expect((await as(b).put(`/api/v1/shopping/lists/${listId}`, { name: 'Przejęta' })).status).toBe(404)
+    // To B it is a list that is not there.
+    expect((await as(b).put(`/api/v1/shopping/items/${newId()}`, { ...item, listId })).status).toBe(422)
+    expect((await as(b).delete(`/api/v1/shopping/lists/${listId}`)).status).toBe(200)
+    expect(await (await as(a).get('/api/v1/shopping')).json()).toMatchObject({ lists: [{ id: listId, name: 'Lista tylko A' }], items: [{ id: itemId, listId }] })
+  })
+
   it('new recipes are never made of a food of somebody else', async () => {
     const a = await createPerson('A')
     const b = await createPerson('B')

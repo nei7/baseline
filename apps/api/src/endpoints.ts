@@ -149,8 +149,8 @@ import {
   testPushHandler,
   testReminderMailHandler
 } from './reminders/handlers'
-import { deleteShoppingItemRoute, listShoppingRoute, putShoppingItemRoute } from './shopping/contract'
-import { deleteShoppingItemHandler, listShoppingHandler, putShoppingItemHandler } from './shopping/handlers'
+import { deleteShoppingItemRoute, deleteShoppingListRoute, getShoppingRoute, listShoppingRoute, putShoppingItemRoute, putShoppingListRoute } from './shopping/contract'
+import { deleteShoppingItemHandler, deleteShoppingListHandler, getShoppingHandler, listShoppingHandler, putShoppingItemHandler, putShoppingListHandler } from './shopping/handlers'
 import { listShopProductsRoute, otherProductsRoute, shopProductNutrientsRoute, shopProductPictureRoute } from './products/contract'
 import { listShopProductsHandler, otherProductsHandler, shopProductNutrientsHandler, shopProductPictureHandler } from './products/handlers'
 import { deletePriceRoute, listPricesRoute, priceHistoryRoute, putPriceRoute } from './prices/contract'
@@ -325,6 +325,9 @@ export const endpoints: Endpoint[] = [
   endpoint(getNutritionTargetsRoute, getNutritionTargetsHandler),
   endpoint(putNutritionTargetsRoute, putNutritionTargetsHandler),
 
+  endpoint(getShoppingRoute, getShoppingHandler),
+  endpoint(putShoppingListRoute, putShoppingListHandler),
+  endpoint(deleteShoppingListRoute, deleteShoppingListHandler),
   endpoint(listShoppingRoute, listShoppingHandler),
   endpoint(putShoppingItemRoute, putShoppingItemHandler),
   endpoint(deleteShoppingItemRoute, deleteShoppingItemHandler),

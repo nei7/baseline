@@ -284,6 +284,9 @@ describe('what it may read', () => {
     await as(person).put('/api/v1/offers', { items: [{ id: riceOffer, offer: offerOf('Ryż długoziarnisty 1 kg', 'ryż') }, { id: typed, offer: { ...offerOf('Mleko 2%', 'mleko'), category: null } }, { id: newId(), offer: over }] })
     await as(person).put(`/api/v1/offers/${riceOffer}/product`, { barcode: null, foodId: rice!.id })
     await as(person).put(`/api/v1/shopping/items/${newId()}`, { name: 'Cebula', foodId: null, category: null, grams: null, measure: null, done: false })
+    const listId = newId()
+    await as(person).put(`/api/v1/shopping/lists/${listId}`, { name: 'Impreza' })
+    await as(person).put(`/api/v1/shopping/items/${newId()}`, { name: 'Lód', listId, foodId: null, category: null, grams: null, measure: null, done: false })
     script = [
       {
         content: [
@@ -304,7 +307,8 @@ describe('what it may read', () => {
       offers: [{ chain: 'Lidl', name: 'Ryż długoziarnisty 1 kg', product: 'ryż', category: 'grains', priceZl: 4.99, perUnit: { zl: 4.99, per: 'kg' }, beforeZl: 6.99, until: '2026-06-14', unchecked: false, food: { foodId: rice!.id, name: 'Ryż biały, gotowany', per100: expect.objectContaining({ kcal: 130 }), claims: expect.arrayContaining(['low_fat']) } }]
     })
     expect(results[2]).toEqual({ count: 0, offers: [] })
-    expect(results[3]).toEqual([{ name: 'Cebula' }])
+    // The main list has no name; what is on another says which.
+    expect(results[3]).toEqual([{ name: 'Cebula' }, { name: 'Lód', list: 'Impreza' }])
     expect(JSON.stringify(requests[1])).not.toContain('jaśminowy')
     const recipes = results[4].recipes as { ingredients: string[], ingredientsOnOffer: number }[]
     expect(recipes.length).toBeGreaterThan(0)

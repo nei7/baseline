@@ -232,6 +232,13 @@
       "when": 1798155168768,
       "tag": "0032_muscle_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798196267227,
+      "tag": "0033_shopping_lists",
+      "breakpoints": true
     }
   ]
 }
