@@ -53,6 +53,7 @@ const BY_NAME: [string, FoodCategory, Aisle][] = [
   ['Bazylia świeża w doniczce', 'spices', 'produce'],
   ['Drożdże piekarskie 100 g', 'spices', 'dairy'],
   ['Pierogi z kapustą i grzybami 400 g', 'meals', 'other'],
+  ['Frytki karbowane 750 g', 'meals', 'frozen'],
   ['Hummus klasyczny 200 g', 'meals', 'other']
 ]
 
@@ -82,6 +83,18 @@ describe('a name alone', () => {
     expect(placeOn([], 'Sos rybny 200 ml')?.category).toBe('soups_sauces')
     expect(placeOn([], 'Kwas cytrynowy 20 g')?.category).toBe('spices')
     expect(placeOn([], 'Bukiet surówek 400 g')?.category).toBe('meals')
+  })
+
+  it('is one thing by itself and another with the next word', () => {
+    expect(placeOn([], 'Makaron pszenny błyskawiczny 200 g')).toEqual({ category: 'grains', aisle: 'dry' })
+    expect(placeOn([], 'Makaron błyskawiczny o smaku kurczaka 70 g')).toEqual({ category: 'meals', aisle: 'dry' })
+    expect(placeOn([], 'Burak tarty 500 g')?.category).toBe('vegetables')
+    expect(placeOn([], 'Tarta cytrynowa 400 g')?.category).toBe('baked')
+    expect(placeOn([], 'Frytki jabłkowe 18 g')).toEqual({ category: 'fruits', aisle: 'dry' })
+    expect(placeOn([], 'Płatki ostrej papryki 20 g')).toEqual({ category: 'spices', aisle: 'seasoning' })
+    expect(placeOn([], 'Płatki kukurydziane 250 g')).toEqual({ category: 'grains', aisle: 'dry' })
+    expect(placeOn([], 'Frytki z kurczaka 400 g')).toEqual({ category: 'meals', aisle: 'other' })
+    expect(placeOn([], 'Mini burgery z sezamem 8 szt.')?.category).toBe('baked')
   })
 
   it('says the animal, and what was made of it', () => {
