@@ -124,6 +124,12 @@ export async function putProducts(products: readonly ShopProduct[], tx: Tx = db)
   for (const some of inChunks(rows)) await tx.insert(shopProducts).values(some).onConflictDoUpdate({ target: shopProducts.id, set: asWritten })
 }
 
+/** Notes on which day the pages of products were read, where somebody else has read them. */
+export async function putPageDays(chain: string, days: ReadonlyMap<string, LocalDate>): Promise<void> {
+  const rows = [...days].map(([id, day]) => ({ id: keyOf({ chain, id }), day }))
+  for (const some of inChunks(rows)) await db.execute(sql`update shop_products set page_read_on = w.day from jsonb_to_recordset(${JSON.stringify(some)}::jsonb) as w(id text, day date) where shop_products.id = w.id`)
+}
+
 /** Nobody lists these any more. What only Open Food Facts knew of is no food of its own then: a shop lists it by now, under a number of the shop. */
 export async function leaveProducts(keys: readonly string[], today: LocalDate, tx: Tx = db): Promise<void> {
   if (keys.length === 0) return
