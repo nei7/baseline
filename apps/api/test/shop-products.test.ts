@@ -1141,7 +1141,7 @@ describe('the products', () => {
   it('are the same for everybody with a session, and are sent again only when they have changed', async () => {
     expect((await as(null).get(ALL)).status).toBe(401)
     const person = await createPerson()
-    expect(await (await as(person).get(ALL)).json()).toEqual({ items: [], total: 0 })
+    expect(await (await as(person).get(ALL)).json()).toEqual({ items: [], total: 0, elsewhere: {} })
 
     await load(milk, butter)
     const answer = await as(person).get(ALL)
