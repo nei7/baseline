@@ -38,6 +38,9 @@ export function writePicture(product: Pick<ShopProduct, 'chain' | 'id'>, webp: B
 /** By the key of the product. null when it has none, or its file is gone. */
 export const readPicture = (key: string): Promise<Buffer | null> => readFile(pictureFile(key)).catch(() => null)
 
+/** Takes away the photographs of these products. */
+export const forgetPictures = (keys: readonly string[]): void => keys.forEach((key) => rmSync(pictureFile(key), { force: true }))
+
 /** Takes away the photographs of a chain, by its plain name, that are of none of these products. */
 export function forgetPicturesOf(chain: string, kept: ReadonlySet<string>): void {
   if (!existsSync(picturesPath())) return
