@@ -4,10 +4,10 @@
  * the same two things a browser would. Nothing here is an official API, so any of it can stop
  * working when a chain changes its site. Then that chain is reported, and the others go on.
  *
- * Left out on purpose: Kaufland, which refuses programs, and Carrefour. That one was left out on
- * 2026-12-20 for its robots.txt, which no longer decides (see below), but nobody has asked for it since: one
- * more chain is the owner's decision. Lidl is here by the decision of the owner of this app, although the
- * terms of its site ask for consent before anything is copied from it.
+ * Left out on purpose: the leaflets of Kaufland, which refuse programs, and those of Carrefour, which nobody has asked
+ * for since 2026-12-20: the leaflets of one more chain are the owner's decision. What both of them sell is known from
+ * elsewhere (products/chains). Lidl is here by the decision of the owner of this app, although the terms of its site ask
+ * for consent before anything is copied from it.
  *
  * The sites of Lidl and Dino also show the food on offer with its price, days and photograph, so no
  * model is needed for it. By the owner's decision of 2026-12-23 their robots.txt does not decide what
