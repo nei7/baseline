@@ -9,23 +9,33 @@
  * the brand first and the size last, a price is in złoty, and the barcodes stand only in what the page
  * tells about being looked at. That day 57 parts had 1187 products of food, 917 of them with a barcode that is of use.
  *
+ * What stands in the further groups the search of the shop finds: up to a hundred things for a word, with the same names,
+ * prices and photographs, but without a barcode, and without the part they are in. On 2026-12-25 the parts had 1143 foods,
+ * and with the words below it was over 2700. Three times as many words found hardly more, and whole names of what was still missing nothing.
+ *
  * Behind that one address are several shops in Warsaw, and Glovo shows whichever it likes: twelve hours later it was
- * one with 694 products. Each has numbers of its own for its parts and for every product, not one of them the same. The names,
- * the barcodes and the photographs are, and so are the prices: 356 of 357. So a product goes by its name here.
+ * one with 694 products, and on 2026-12-25 one took over from the other within an hour. Each has numbers of its own for its parts
+ * and for every product, not one of them the same. The names, the barcodes and the photographs are, and so are the prices: 356 of
+ * 357, and then 337 of 340. So a product goes by its name here.
  */
 import { createHash } from 'node:crypto'
 import { type Aisle, type FoodCategory, type LocalDate, addDays, aisleOf, nameStems, namesakeFinder, normaliseText, wordsKey } from '@baseline/shared'
+import { asked } from '../http/asking'
 import { barcodesOf, jsonAt, packed, pageOf } from '../leaflets/sources'
 import { ingredientsOf, productOf, squeezed } from '../nutrition/product-catalog'
 import { type ProductFacts, type SeenPrice, type ShopProduct, keyOf, pricesWith, sitePrices } from './facts'
 import { saysTheSame } from './maker-match'
 import { carriedIn } from './maker-pages'
+import { isFoodByName } from './no-food'
 import { patience } from './patience'
+import { placeOn } from './shelves'
 import { apart, sizeOf } from './sites'
 
 const SHOP = 'https://glovoapp.com/pl/pl/warszawa/stores/biedronka-waw'
 /** The page of a part, for a person to look at as well. */
 const pageOfPart = (part: string) => `${SHOP}?content=${encodeURIComponent(part)}`
+/** What the search shows for a word, or first of all for the whole name of a thing. */
+const searchFor = (words: string) => `${SHOP}?search=${encodeURIComponent(words)}`
 /** The only host of its photographs that is asked. On 2026-12-23 one of 1187 products had its own elsewhere. */
 const PHOTOS = 'https://glovo.dhmedia.io/'
 
@@ -77,9 +87,20 @@ const PLACES: [RegExp, FoodCategory | null, Aisle?][] = [
   [/^(slodycze|spizarnia|produkty-sypkie)/, 'sweets']
 ]
 
-function placeOf(path: string): Pick<ProductFacts, 'category' | 'aisle' | 'forChildren'> {
+type Placed = Pick<ProductFacts, 'category' | 'aisle' | 'forChildren'>
+
+function placeOf(path: string): Placed {
   const [, category, aisle] = PLACES.find(([place]) => place.test(path)) ?? [null, null]
   return { category, aisle: aisle ?? aisleOf({ name: '', category }), forChildren: FOR_CHILDREN.test(path) || undefined }
+}
+
+/**
+ * Of a thing without a part only its name can tell where it belongs. null for what is no food, and for what no shelf is known for:
+ * on 2026-12-25 that was 30 of 1913, half of them bags, plasters and tights.
+ */
+function placeByName(name: string): Placed | null {
+  const place = isFoodByName(name) ? placeOn([], name) : null
+  return place === null || (place.category === null && place.aisle === 'other' && !place.forChildren) ? null : place
 }
 
 /** "sery-c.46704446" without its number, which may change. */
@@ -184,6 +205,8 @@ interface Tile extends ProductFacts {
   codes: string[]
 }
 
+type Named = Pick<ProductFacts, 'name' | 'brand' | 'amount' | 'unit' | 'loose'>
+
 /** A product on a page of a shop, or a part of the shop. */
 export interface Carried {
   type: string
@@ -221,37 +244,52 @@ export function shownOn(html: string): Shown | null {
 /** The barcodes stand in what a tile tells of being looked at. */
 export const codesOf = ({ actions = [] }: Carried): string[] => actions.flatMap(({ data }) => (data?.events ?? []).flatMap(({ data }) => data?.eans?.split(',') ?? []))
 
+/** A tile has the whole address of its photograph, and a row of the search what it ends with: "dh:global-catalog-glovo/…/1.jpg". */
+function photoOf({ imageUrl, imageId }: Carried['data']): string | null {
+  const url = imageUrl ?? (imageId?.startsWith('dh:') ? `${PHOTOS}image/${imageId.slice('dh:'.length)}` : '')
+  return url.startsWith(PHOTOS) ? url : null
+}
+
+/** @param path the group it stands in, or null where only the search has shown it. */
+function tileOf(element: Carried, path: string | null, url: string): Tile | null {
+  const { id, name, price, promotions = [] } = element.data
+  if (!/^PRODUCT_(?:TILE|ROW)$/.test(element.type) || !name || !/^\d+$/.test(id ?? '')) return null
+  const { title, loose, ...size } = sizeApart(name.replace(/\s+(?:-\s+)?/g, ' ').trim())
+  const place = path === null ? placeByName(title) : placeOf(path)
+  if (place === null) return null
+  return {
+    id: id!,
+    listedBy: 'glovo',
+    name: calm(title),
+    brand: null,
+    url,
+    photo: photoOf(element.data),
+    ...place,
+    ...size,
+    loose: loose || (path !== null && BY_WEIGHT.test(path)),
+    barcode: null,
+    // With a promotion this is the price before the reduction, but whether it holds after it nobody says: the price known before stays.
+    priceGr: promotions.length > 0 || !price ? null : Math.round(price * 100),
+    per100: null,
+    ingredients: null,
+    codes: codesOf(element)
+  }
+}
+
 /** The products on the page of a part. Throws when it is another page: Glovo answers with its front page where there is no such part. */
 export function tilesOn(html: string, part: string): Tile[] {
   const shown = shownOn(html)
   if (shown?.activeElementSlug !== part.split('/').at(-1)) throw new Error('it is not the page of that part')
   return (shown?.body ?? []).flatMap(({ data: { slug = '', elements = [] } }) =>
-    elements.flatMap((element): Tile[] => {
-      const { type, data: { id, name, price, imageUrl, promotions = [] } } = element
-      if (type !== 'PRODUCT_TILE' || !name || !/^\d+$/.test(id ?? '')) return []
-      const path = `${pathOf(part)}/${bare(slug)}`
-      const { title, loose, ...size } = sizeApart(name.replace(/\s+(?:-\s+)?/g, ' ').trim())
-      return [
-        {
-          id: id!,
-          listedBy: 'glovo',
-          name: calm(title),
-          brand: null,
-          url: pageOfPart(part),
-          photo: imageUrl?.startsWith(PHOTOS) ? imageUrl : null,
-          ...placeOf(path),
-          ...size,
-          loose: loose || BY_WEIGHT.test(path),
-          barcode: null,
-          // With a promotion this is the price before the reduction, but whether it holds after it nobody says: the price known before stays.
-          priceGr: promotions.length > 0 || !price ? null : Math.round(price * 100),
-          per100: null,
-          ingredients: null,
-          codes: codesOf(element)
-        }
-      ]
-    })
+    elements.flatMap((element) => tileOf(element, `${pathOf(part)}/${bare(slug)}`, pageOfPart(part)) ?? [])
   )
+}
+
+/** What the search shows. Throws when it shows nothing, not even that there is nothing: asked too often, it answers with a page on which something went wrong. */
+function foundOn(html: string): Carried[] {
+  const found = shownOn(html)?.body?.flatMap(({ data: { elements = [] } }) => elements)
+  if (!found || found.some(({ type }) => type === 'ERROR')) throw new Error('the search shows nothing')
+  return found
 }
 
 /**
@@ -283,12 +321,38 @@ function once(tiles: readonly Tile[]): Tile[] {
 }
 
 /**
+ * What to search for: names of its own parts and groups, and words of what the shop itself lists. Of all the words asked for on 2026-12-25
+ * these find the most, in this order: the first 40 found 91 in 100 of the foods, 80 found 99, and all of them every one, 91 in 100 of them more than once.
+ * That is worth something, as which of its shops answers is chance.
+ */
+const WORDS = `
+  Dania w proszku | Sery | jogurt | Pieprz | Kiełbasy | Konserwy rybne | herbata | Desery | jabłko | czekolady | bułka | Jedzenie dla dzieci
+  Sosy | warzyw | kawa | Przekąski | Owoce | sałatka | napój | posiłek | ketchup | Wafelki | Śmietany | pomidor | Wędliny | galaretka
+  Serki | Soczki | Oliwa | Makaron | Jogurty vege | Chleby | Musli | Chipsy i chrupki | woda | mleczna | kurka | Wypieki | Musztarda
+  cytrynowy | Inne sery | Zupy | Cukierki | gusto | wieprzowina | Jogurty pitne | Ice tea | miesiącu | Kakao | Sól | bakello | Bulion
+  Warzywa konserwowe | Dania na obiad | Majonez | Pasty i pasztety | Cukier | pano | donatello | Czekolada mleczna | knorr | Parówki | Masła
+  Owsianka | Musy owocowe | Kefiry | delikate | Owoce suszone i mieszanki | półbagietka | chipsy | fresh | Ryby | miód | czerwona
+  herbatniki | Ocet i smalec | mieszanka | Napoje gazowane | Mleka | Bombonierki | natury | Napoje witaminowe i izotoniczne
+  Kawa rozpuszczalna | asia | deser | awokado | Lunchboxy, sałatki, antipasti i surówki | Przyprawy | przekąska | Tortille | kruszonką
+  Lody i sorbety | Inne sosy | żelki | Napoje energetyczne | baton | Olej | Sery żółte | guma | Ketchupy | pomarańcza | kraina | ciasteczka
+  Lizaki | Dżemy | fantasia | Owoce konserwowe | Woda gazowana | Mąka | biedronka | Orzechy i orzeszki | chleb | Owoce morza | Soki i napoje
+  Tłuszcze | malina | Słone przekąski | Dania włoskie | eksportowa | śmietanka | knoppers | Inne produkty pomidorowe | kiwi | ziemniak
+  grapefruit | pinsa | top | Jogurty z owocami | Budyń | culineo | Płatki śniadaniowe | Ryż | Herbata ziołowa | original | pasztet
+  Produkty dla dzieci | ser | Syropy | vege | Wędliny w plastrach
+`
+
+/** On 2026-12-25 the search answered twenty questions a minute, and then for a minute none. */
+const PACE_OF_SEARCH = 4
+const search = asked([new URL(SHOP).hostname], PACE_OF_SEARCH)
+
+/**
  * All the food Glovo has of Biedronka. The brand is not said apart, so it is one of those of the shop itself, or
  * one Open Food Facts has under the barcode of any of them, where the name begins with it. A page that does not
  * come is skipped: nothing is taken for gone because it was not seen once. Throws when there is
  * nothing to be seen, or when it stops answering.
+ * @param missed told when only the search stops answering. What the parts show is worth having without it.
  */
-export async function listedAtGlovo(known: Iterable<string>): Promise<ProductFacts[]> {
+export async function listedAtGlovo(known: Iterable<string>, missed: (error: unknown) => void = () => undefined): Promise<ProductFacts[]> {
   const front = carriedIn(await pageOf('Biedronka', SHOP))
   const parts = [...new Set([...front.matchAll(/link=([a-z0-9-]+-sc\.\d+\/[a-z0-9-]+-c\.\d+)"/g)].map(([, part]) => part!))].filter(isFood)
   const attempt = patience('Glovo')
@@ -299,6 +363,19 @@ export async function listedAtGlovo(known: Iterable<string>): Promise<ProductFac
     for (const tile of (await attempt(url, async () => tilesOn(await pageOf('Biedronka', url), part))) ?? []) if (!found.has(tile.id)) found.set(tile.id, tile)
   }
   if (found.size === 0) throw new Error('no products found')
+  const lookFor = async (word: string) => {
+    const rows = await attempt(word, async () => foundOn(await search(searchFor(word))))
+    // A tile of a part says more of the same thing.
+    for (const row of rows ?? []) {
+      const tile = found.has(row.data.id ?? '') ? null : tileOf(row, null, searchFor(row.data.name ?? ''))
+      if (tile) found.set(tile.id, tile)
+    }
+  }
+  try {
+    for (const word of WORDS.split(/[|\n]/).map((text) => text.trim()).filter(Boolean)) await lookFor(word)
+  } catch (error) {
+    missed(error)
+  }
   const tiles = once([...found.values()]).map(({ codes, ...tile }) => ({ ...tile, barcode: barcodeOf(tile.name, codes) }))
   const told = tiles.flatMap(({ name, barcode }) => {
     const brand = barcode === null ? null : productOf(barcode)?.[2]
@@ -312,8 +389,6 @@ export async function listedAtGlovo(known: Iterable<string>): Promise<ProductFac
 }
 
 // ---- which product it is ------------------------------------------------------------------------
-
-type Named = Pick<ProductFacts, 'name' | 'brand' | 'amount' | 'unit' | 'loose'>
 
 const nameOf = ({ brand, name }: Named) => `${brand ?? ''} ${name}`
 /** How many are in the pack stands now before the size and now after it, and "kg" and "opak." only say how the shop weighs it. */

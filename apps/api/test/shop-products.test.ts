@@ -25,7 +25,7 @@ import { sourcesDue } from '../src/products/weekly'
 import { workOut } from '../src/products/worked'
 import { replaceShopCatalog } from '../src/shops/catalog'
 import { as, createPerson } from './helpers'
-import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, BIEDRONKA_NO_PHOTO, DINO, DINO_MAP, GLOVO, type GlovoTile, LIDL_FOOD, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoMap, dinoPageOf, dinoPhoto, dinoProductPage, glovoFront, glovoPage, glovoPageOf, glovoPhoto, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPart, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
+import { BIEDRONKA_FOOD, BIEDRONKA_MAP, BIEDRONKA_NOT_FOOD, BIEDRONKA_NO_PHOTO, DINO, DINO_MAP, GLOVO, GLOVO_SEARCH, type GlovoTile, LIDL_FOOD, LIDL_LISTS, LIDL_MAP, biedronkaLargePhoto, biedronkaMap, biedronkaPage, biedronkaPageOf, biedronkaPart, biedronkaPhoto, biedronkaProductPage, biedronkaTable, biedronkaTiles, dinoList, dinoMap, dinoPageOf, dinoPhoto, dinoProductPage, glovoFound, glovoFront, glovoPage, glovoPageOf, glovoPhoto, glovoSearchFor, glovoTurnedAway, leafletSites, lidlCard, lidlCardPhoto, lidlKind, lidlLinks, lidlMap, lidlPageOf, lidlPart, lidlPhoto, lidlProduct, lidlProductPage } from './setup/leaflets'
 import { openFoodFacts } from './setup/open-food-facts'
 import { PRODUCTS } from './setup/products'
 import { type Kept, NOBODY, emptyShelf, putShelf, shelfNow, shopProduct, stock } from './setup/shop-products'
@@ -584,7 +584,45 @@ describe('the shop of Biedronka at Glovo', () => {
       { ...pack, url: glovoPageOf(BABY), name: 'Sadek Mus jabłko 100 g', category: null, aisle: 'other', photo: glovoPhoto('401'), amount: 100, unit: 'g', forChildren: true, priceGr: 299 }
     ])
     // Not the parts of a season, of cleaning or with beer, and never the address where the further groups come from.
-    expect(site.asked).toEqual([GLOVO, ...[CURDS, GREENS, SWEETS, BABY, 'napoje-sc.60/soki-c.61'].map(glovoPageOf)])
+    expect(site.asked.filter((url) => !url.startsWith(GLOVO_SEARCH))).toEqual([GLOVO, ...[CURDS, GREENS, SWEETS, BABY, 'napoje-sc.60/soki-c.61'].map(glovoPageOf)])
+  })
+
+  it('is searched for what the parts do not show, and its place is told by its name', async () => {
+    const kefir = { id: '501', name: 'Mleczna Dolina Kefir naturalny 400 g', price: 2.49 }
+    const site = leafletSites({
+      ...glovo(),
+      [glovoSearchFor('Kefiry')]: glovoFound(
+        kefir,
+        // On offer, for small children, and of the sort that the shop weighs.
+        { id: '502', name: 'Mleczna Dolina Kefir truskawkowy 400 g', price: 3.49, reduced: 1.99 },
+        { id: '503', name: 'Sadek Mus jabłko po 6. miesiącu 100 g', price: 2.99 },
+        { id: '504', name: 'Banan ok. 200 g', price: 1.4 },
+        // No food, though two are called like it, and of the last nobody can tell what it is.
+        { id: '505', name: 'Testowy Szampon kefirowy 400 ml', price: 9.99 },
+        { id: '506', name: 'Gorzki Browar Piwo jasne 500 ml', price: 3.99 },
+        { id: '508', name: 'Podgrzewacze zapachowe Czerwone winogrona 18 szt.', price: 4.99 },
+        { id: '507', name: 'Kropelka 2 ml', price: 5.99 }
+      ),
+      // Seen in a part, which has said more of it, and found for another word.
+      [glovoSearchFor('Przekąski')]: glovoFound({ ...ROLLS_AT_GLOVO, price: 8.99 }, kefir),
+      [glovoSearchFor('Kakao')]: glovoTurnedAway()
+    })
+    replaceSites(site)
+    const missed = vi.fn()
+    const listed = await listedAtGlovo(['Mleczna Dolina'], missed)
+    expect(listed.map(({ name, brand, amount, category, priceGr, barcode }) => [brand, name, amount, category, priceGr, barcode])).toEqual([
+      [null, '7 Days Bake Rolls Pizza 150 g', 150, 'snacks', 799, '5900000000107'],
+      ['Mleczna Dolina', 'Kefir naturalny 400 g', 400, 'dairy_eggs', 249, null],
+      ['Mleczna Dolina', 'Kefir truskawkowy 400 g', 400, 'dairy_eggs', null, null],
+      [null, 'Sadek Mus jabłko po 6. miesiącu 100 g', 100, null, 299, null],
+      [null, 'Banan', 200, 'fruits', 140, null]
+    ])
+    expect(listed[1]).toMatchObject({ listedBy: 'glovo', aisle: 'dairy', url: glovoSearchFor(kefir.name), photo: glovoPhoto('501') })
+    expect(listed.map(({ forChildren, loose }) => [forChildren === true, loose])).toEqual([[false, false], [false, false], [false, false], [true, false], [false, true]])
+    // One word without an answer is passed over. A week has no more questions than this.
+    expect(missed).not.toHaveBeenCalled()
+    expect(site.asked.length).toBeGreaterThan(100)
+    expect(site.asked.length).toBeLessThan(250)
   })
 
   it('gives a barcode only where it is clear which one it is', async () => {
@@ -685,6 +723,15 @@ describe('the shop of Biedronka at Glovo', () => {
     replaceSites(leafletSites(glovo({ id: '9', name: 'Napój gazowany 330 ml', price: 4.99, eans: '05900000000046' }, { id: '8', name: 'Napój gazowany 330 ml', price: 4.49, eans: '' })))
     const drinks = (await listedAtGlovo([])).filter(({ name }) => name.startsWith('Napój'))
     expect(drinks).toMatchObject([{ priceGr: null, barcode: null, photo: glovoPhoto('8') }])
+  })
+
+  it('whose search stops answering gives what its parts show, and is asked again the next day', async () => {
+    const site = await shops({ ...glovo(curd()), [GLOVO_SEARCH]: glovoTurnedAway() })
+    expect(await refreshShopProducts(TODAY)).toMatchObject({ missed: ['Glovo'] })
+    expect(of('biedronka-1')).toMatchObject({ priceGr: 799, glovo: { pricedOn: TODAY } })
+    expect(of(CURD_KEY)).toMatchObject({ priceGr: 449 })
+    expect(site.asked.filter((url) => url.startsWith(GLOVO_SEARCH))).toHaveLength(5)
+    expect(await sourcesDue('2026-12-26')).toEqual(['Glovo'])
   })
 
   it('that does not answer leaves all as it was, and is asked again the next day, alone', async () => {

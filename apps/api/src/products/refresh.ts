@@ -193,7 +193,7 @@ async function look(today: LocalDate, tell: (text: string) => void, sources: rea
 
   const lookAtGlovo = async () => {
     const ofBiedronka = [...now.values()].filter(({ chain, listedBy }) => chain === 'Biedronka' && (listedBy === undefined || listedBy === 'glovo'))
-    const tiles = await listedAtGlovo(ofBiedronka.flatMap(({ brand }) => brand ?? []))
+    const tiles = await listedAtGlovo(ofBiedronka.flatMap(({ brand }) => brand ?? []), missed('Glovo'))
     const lastOn = before.reduce((last, { glovo }) => (glovo?.pricedOn && glovo.pricedOn > last ? glovo.pricedOn : last), '')
     // It may be a smaller shop of theirs than the last time (glovo.ts).
     if (tiles.length * 4 < before.filter(({ glovo }) => glovo?.pricedOn === lastOn).length) throw new Error('it lists far less than before')

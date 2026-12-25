@@ -9,13 +9,13 @@ export const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ
 
 type Answer = string | Buffer | (() => Response)
 
-/** Answers with what stands at an address, and 404 for the rest. */
+/** Answers with what stands at an address, and 404 for the rest. The search of the shop at Glovo finds nothing where a test does not say what. */
 export function leafletSites(sites: Record<string, Answer>) {
   const asked: string[] = []
   const stand: typeof fetch = async (input) => {
     const url = String(input)
     asked.push(url)
-    const answer = sites[url]
+    const answer = sites[url] ?? (url.startsWith(GLOVO_SEARCH) ? (sites[GLOVO_SEARCH] ?? glovoFound()) : undefined)
     if (answer === undefined) return new Response('not here', { status: 404 })
     return typeof answer === 'function' ? answer() : new Response(typeof answer === 'string' ? answer : new Uint8Array(answer))
   }
@@ -220,6 +220,9 @@ export function biedronkaProductPage(id: string, name: string, { trail, brand = 
 
 export const GLOVO = 'https://glovoapp.com/pl/pl/warszawa/stores/biedronka-waw'
 export const glovoPageOf = (part: string) => `${GLOVO}?content=${encodeURIComponent(part)}`
+/** What it answers here is the answer to every word a test does not name. */
+export const GLOVO_SEARCH = `${GLOVO}?search=`
+export const glovoSearchFor = (words: string) => `${GLOVO_SEARCH}${encodeURIComponent(words)}`
 export const glovoPhoto = (id: string) => `https://glovo.dhmedia.io/image/${id}.jpg`
 
 export interface GlovoTile {
@@ -260,3 +263,23 @@ export const glovoPage = (part: string, group: string, ...tiles: GlovoTile[]) =>
       { type: 'CONTENT_PLACEHOLDER', data: { slug: 'inne-s.99', contentUri: 'https://api.glovoapp.com/v4/stores/1/addresses/2/content/partial?id=99' } }
     ]
   })
+
+const NOTHING_FOUND = { type: 'NO_RESULTS', data: { searchQuery: 'kefir' } }
+/** What its search shows: rows with less than a tile has, no barcode and only the end of the address of the photograph. */
+export const glovoFound = (...rows: Omit<GlovoTile, 'eans'>[]) =>
+  contentOf({
+    body: [
+      {
+        type: 'LIST',
+        data: {
+          slug: 'search-results',
+          elements: rows.length === 0 ? [NOTHING_FOUND] : rows.map(({ id, name, price, reduced, photo = `${id}.jpg` }) => ({
+            type: 'PRODUCT_ROW',
+            data: { id, name, price, imageId: `dh:${photo}`, promotions: reduced === undefined ? [] : [{ type: 'PERCENTAGE_DISCOUNT', price: reduced }], actions: [] }
+          }))
+        }
+      }
+    ]
+  })
+/** Asked more than twenty times a minute it answers with this. */
+export const glovoTurnedAway = () => contentOf({ body: [{ type: 'LIST', data: { slug: 'search-results', elements: [{ type: 'ERROR', data: { title: 'Coś poszło nie tak' } }] } }] })

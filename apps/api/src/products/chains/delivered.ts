@@ -8,6 +8,7 @@ import { normaliseText } from '@baseline/shared'
 import { unlessGone } from '../../http/asking'
 import { brandAsWritten, productOf, squeezed } from '../../nutrition/product-catalog'
 import { beginning, numberOf } from '../glovo'
+import { isFoodByName } from '../no-food'
 import { type Tile, calledIn, makersBarcode } from '../tiles'
 
 /** The same in every shop, for a thing that each of them numbers in its own way. */
@@ -56,20 +57,8 @@ function brandOf({ name, barcode }: Pick<Tile, 'name' | 'barcode'>): string | nu
   return known && wordsIn(name).includes(wordsIn(known)) ? known : (beginning(name, isBrand) ?? brandLast(name))
 }
 
-/**
- * Things for the house, for the bath, for animals or against illness that stand on a shelf of food, or come up in a search
- * for food. The shelves of the app (shelves.ts) know most of them, and these were left on 25 December 2026. Of the 70 thousand
- * things these chains then had on their shelves of food, the words take away six, and none of the six is food.
- */
-const NO_FOOD = new RegExp(`(?<![\\p{L}\\d])(?:${[
-  'activelab(?!.* bar)|ajax|air wick|aquafresh|bevola|canpol|carinura|castrol|centrum (?:o|komp)|cesa |cif |colgate|corega|dolina noteci|fackelmann|froch|frosch|garnier|gatta|got2b|joanna|johnsons|jordan',
-  'kuniboo|lacalut|listerine|londa|marimer|mr dog|olimp (?:chela|drinks|labs|shot|vita)|pampers|pantene|pedigree|rafi |rexona|salvequick|sodastream (?:ekspres|fuse)|str8|strepsils|tropidog|tytan|viscoplast|vitagrip|vitakraft|vita (?:fizz|puls)|zewa',
-  '10w40|bezpieczniki|brykiet drzewny|bulionowka|butelk\\w+ (?:antykol|dla|filtr|stal|szklana na|wegl)|chamois|cylinder|dekorator|detergent|druciak|dynia ozdobna|ekspres do|elf evolution|farba|filtry? (?:do|papier)|forma do|foremka',
-  'goraczka|grill kulisty|grzechotka|hrana|keksowka|korektor|koszyk z|krem d/|kubek (?:do|tren)|kubki papier|mata bambus|mikrofibarn|nic dentyst|odkamieniacz|oliwka dla|omega-3 zelki|oplata za|paleczki (?:bambus|do ryzu)|patyczki (?!z )',
-  'plastelina|plastry dla|podkladki|rekaw do|saturator|shot witamin|skarpetki|skurcz|slomki wiel|smoczek sil|spray do kuchni|suplement|szot cytr|szufelka|tabletki|tacki alu|torb[ay] |torebki (?:do|na|sniad)|trzepaczka',
-  'uszczelniacz|vitamin d3|wklady? (?:do|filtr|ol)|woreczki|zaparzacz|zapach (?:samoch|konf)|zapachowe|zel mycia|zmiotka'
-].join('|')})`, 'u')
-const isFood = (name: string): boolean => !NO_FOOD.test(normaliseText(name))
+/** A supplement stays out by that word alone, as with the readers of other chains, though by law many a syrup and tea is called that too. */
+const isFood = (name: string): boolean => isFoodByName(name) && !/suplement/i.test(name)
 
 /**
  * All that the shops of a chain have. One that has closed for good is passed over, but where most of them show nothing
