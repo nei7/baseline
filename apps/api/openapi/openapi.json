@@ -9972,12 +9972,114 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Price"
+              "$ref": "#/components/schemas/SitePrice"
             }
           }
         },
         "required": [
           "items"
+        ]
+      },
+      "SitePrice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "priceGr": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.1,
+            "maximum": 100000
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "g",
+              "ml",
+              "piece",
+              null
+            ]
+          },
+          "loose": {
+            "type": "boolean"
+          },
+          "product": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "foodId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "site",
+              "glovo",
+              "wolt",
+              "pyszne",
+              "bolt",
+              "leaflet",
+              "open_prices"
+            ]
+          },
+          "seenOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "shopId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedAs": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "chain",
+          "name",
+          "priceGr",
+          "amount",
+          "unit",
+          "loose",
+          "product",
+          "foodId",
+          "source",
+          "seenOn",
+          "shopId",
+          "askedAs"
         ]
       },
       "NamesToPrice": {

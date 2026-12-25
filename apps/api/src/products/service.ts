@@ -1,5 +1,5 @@
 /** The products of the shops, as the app shows them. The same for everybody, but for which chains go first, and for those somebody's offers are about. */
-import { BAND_FROM, LISTED_BY, type LocalDate, type NutrientsInside, PRICED_AS_ON_THE_SHELF, type PictureFrom, type Price, type ProductOrder, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProductQuery, type ShopProducts, type ShopProductsLike, type SimilarProductList, type Twin, type WordCounts, addDays, areOfAKind, byStanding, calledBy, chainOfShop, firstIn, inCommon, kindIn, kitchenName, listName, nameFinder, nameHead, nameKey, normaliseText, typedWords } from '@baseline/shared'
+import { BAND_FROM, LISTED_BY, type LocalDate, type NutrientsInside, type PictureFrom, type ProductOrder, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProductQuery, type ShopProducts, type ShopProductsLike, type SimilarProductList, type Twin, type WordCounts, addDays, areOfAKind, calledBy, chainOfShop, firstIn, inCommon, kindIn, listName, nameKey, normaliseText, typedWords } from '@baseline/shared'
 import { type SQL, and, arrayContains, arrayOverlaps, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '../db/client'
@@ -27,7 +27,7 @@ function pictureFrom({ chain, picture, photo, barcode }: ProductRow): PictureFro
 }
 
 /** Who has its price, and of which day that is. */
-function priceOf({ priceGr, glovo, listedBy, readOn }: Pick<ProductRow, 'priceGr' | 'glovo' | 'listedBy' | 'readOn'>): Pick<ShownProduct, 'pricedBy' | 'pricedOn'> {
+export function priceOf({ priceGr, glovo, listedBy, readOn }: Pick<ProductRow, 'priceGr' | 'glovo' | 'listedBy' | 'readOn'>): Pick<ShownProduct, 'pricedBy' | 'pricedOn'> {
   if (priceGr === null) return { pricedBy: null, pricedOn: null }
   if (glovo?.pricedOn) return { pricedBy: 'glovo', pricedOn: glovo.pricedOn }
   return { pricedBy: listedBy === 'brand' ? 'site' : listedBy, pricedOn: readOn }
@@ -90,7 +90,7 @@ type Products = typeof shopProducts | typeof others
 
 /** Not those that another number of the same shop stands for. */
 const shownOf = ({ goneOn, twinOf }: Products) => and(isNull(goneOn), isNull(twinOf))
-const isShown = shownOf(shopProducts)
+export const isShown = shownOf(shopProducts)
 
 /** By any number of it; null for one that is not there. */
 async function shownAt(key: string): Promise<ProductRow | null> {
@@ -120,7 +120,7 @@ function fit(query: string): SQL[] {
   return [sql`(case when ${beginWords} then 0 else 2 end) + (case when ${saysLike(`${words[0]}%`)} then 0 else 1 end)`]
 }
 
-const holdsOn = (date: LocalDate, { priceGr, priceFrom, priceTo }: Products = shopProducts): SQL =>
+export const holdsOn = (date: LocalDate, { priceGr, priceFrom, priceTo }: Products = shopProducts): SQL =>
   sql`(${priceGr} is not null and (${priceFrom} is null or ${priceFrom} <= ${date}) and (${priceTo} is null or ${priceTo} >= ${date}))`
 
 function chosen({ date, q, chains, aisle, claims, priced, confirmed, rated, withList }: ShopProductQuery, products: Products): SQL | undefined {
@@ -158,18 +158,18 @@ function standsForAll(query: ShopProductQuery, near: readonly string[]): SQL {
   return notExists(db.select({ one: sql`1` }).from(others).where(and(eq(others.thing, shopProducts.thing), chosen(query, others), sql`${by(others)} < ${by(shopProducts)}`)))
 }
 
-/** Equal ones by name, and what the order says nothing about comes last. */
+/** What the order says nothing about comes last. Of equal ones those that many chains have go first, and then by name. */
 function ordered({ order, date, q }: Pick<ShopProductQuery, 'order' | 'date' | 'q'>): SQL[] {
   const { sortName, name, id, chains, foodId, listedBy, score, priceGr, proteinPerZloty } = shopProducts
   const first: Record<ProductOrder, SQL[]> = {
-    shelf: [...fit(q), sql`case when ${holdsOn(date)} then 0 when ${listedBy} = 'brand' then 2 else 1 end`, desc(chains)],
+    shelf: [...fit(q), sql`case when ${holdsOn(date)} then 0 when ${listedBy} = 'brand' then 2 else 1 end`],
     match: [...fit(q), sql`${foodId} is null`, desc(chains), sql`length(${name})`],
     score: [sql`${score} desc nulls last`],
     price: [sql`case when ${holdsOn(date)} then ${priceGr} end nulls last`],
     name: [],
     protein: [sql`case when ${holdsOn(date)} then ${proteinPerZloty} end desc nulls last`]
   }
-  return [...first[order], sql`${sortName} collate "C"`, sql`${id} collate "C"`]
+  return [...first[order], ...(order === 'name' ? [] : [desc(chains)]), sql`${sortName} collate "C"`, sql`${id} collate "C"`]
 }
 
 export async function listShopProducts(userId: string, query: ShopProductQuery): Promise<ShopProductList> {
@@ -380,37 +380,4 @@ export async function pictureOfShopProduct(key: string, signal?: AbortSignal): P
 export async function sitePricesOfOne(key: string): Promise<SeenPrice[]> {
   const row = await rowAt(key)
   return row ? sitePrices(toProduct(row)) : []
-}
-
-/** Who delivers asks mostly more than the shop does, so a list is not counted by their prices, but for the chains where they are the same. */
-const isPriceOfShop = or(eq(shopProducts.listedBy, 'site'), inArray(shopProducts.chain, [...PRICED_AS_ON_THE_SHELF]))
-
-/**
- * Prices on the sites of some chains, read on the day or later: of each chain and each name the one that counts, by the
- * rule the app has (byStanding), so that it is the same as if all of them were there. Under the name a product has on the
- * shopping list, and of the shop that was asked about. One whose last day is over is none any more.
- */
-export async function sitePricesOf(shops: readonly string[], names: readonly string[], since: LocalDate, today: LocalDate): Promise<Price[]> {
-  const heads = [...new Set(names.flatMap((name) => nameHead(kitchenName(name)) ?? []))]
-  if (shops.length === 0 || heads.length === 0) return []
-  const { id, chain, name, brand, priceGr, amount, unit, loose, glovo, listedBy, readOn, head } = shopProducts
-  const rows = await db
-    .select({ id, chain, name, brand, priceGr, amount, unit, loose, glovo, listedBy, readOn })
-    .from(shopProducts)
-    .where(and(isListed, isPriceOfShop, inArray(chain, [...new Set(shops.map(chainOfShop))]), inArray(head, heads), holdsOn(today)))
-    .orderBy(asc(id))
-  const found = new Map<string, Price>()
-  for (const shop of new Set(shops)) {
-    const its = rows.flatMap((row): Price[] => {
-      const { pricedBy, pricedOn } = priceOf(row)
-      if (row.chain !== chainOfShop(shop) || row.priceGr === null || pricedBy === null || pricedOn === null || pricedOn < since) return []
-      return [{ id: `site:${row.id}${shop === row.chain ? '' : `:${normaliseText(shop)}`}`, chain: shop, name: listName(row), product: null, foodId: null, priceGr: row.priceGr, amount: row.amount, unit: row.unit, loose: row.loose, source: pricedBy, seenOn: pricedOn, shopId: null }]
-    })
-    const find = nameFinder(its, (price) => price.name)
-    for (const wanted of names) {
-      const [first] = find(kitchenName(wanted)).sort(byStanding(wanted))
-      if (first) found.set(first.id, first)
-    }
-  }
-  return [...found.values()]
 }

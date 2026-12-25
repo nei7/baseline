@@ -82,10 +82,29 @@ describe('byStanding', () => {
     expect(first('Masło', ...kinds)).toBe('Masło ekstra 200 g')
     expect(first('Masło', ...[899, 799].map((priceGr) => price({ chain: 'Frisco', name: `Masło ${priceGr === 799 ? 'ekstra' : 'solone'} 200 g`, priceGr, seenOn: '2026-12-24', source: 'site' })))).toBe('Masło ekstra 200 g')
   })
+
+  it('takes the one with as much fat as the name says, and one that does not say before one with another share', () => {
+    const cream = (...names: string[]) => names.map((name) => price({ chain: 'Frisco', name, priceGr: name.includes('12') ? 199 : 499, seenOn: '2026-12-24', source: 'site' }))
+    expect(first('Śmietana 18%', ...cream('Śmietana 12 % 200 g', 'Śmietana kremowa gęsta 18,0 % 400 g', 'Śmietana 200 g'))).toBe('Śmietana kremowa gęsta 18,0 % 400 g')
+    expect(first('Śmietana 18%', ...cream('Śmietana 12 % 200 g', 'Śmietana ukraińska 200 g'))).toBe('Śmietana ukraińska 200 g')
+    expect(first('Śmietana', ...cream('Śmietana 12 % 200 g', 'Śmietana 18 % 200 g'))).toBe('Śmietana 12 % 200 g')
+  })
 })
 
 describe('priceFinder', () => {
   const today = '2026-12-20'
+
+  it('takes a price the server found for a name for that name only, whatever the thing is called', () => {
+    const tin = price({ chain: 'Lidl', name: 'Pomidory całe 400 g', priceGr: 299, seenOn: today, source: 'site', askedAs: 'Pomidory z puszki' })
+    const fresh = price({ chain: 'Lidl', name: 'Pomidory malinowe', priceGr: 1299, seenOn: today, source: 'site', askedAs: 'pomidory' })
+    const find = priceFinder([], [tin, fresh, price({ chain: 'Lidl', name: 'Pomidory', priceGr: 899, seenOn: '2026-12-01' })], today, new Set())
+    const paidFor = (name: string) => (find(name, 'Lidl') as { price: PriceEntry } | null)?.price.priceGr
+    expect(paidFor('Pomidory z puszki')).toBe(299)
+    // What the person paid under just this name goes first, as ever.
+    expect(paidFor('Pomidory')).toBe(899)
+    expect((priceFinder([], [tin, fresh], today)('Pomidory', 'Lidl') as { price: PriceEntry }).price.priceGr).toBe(1299)
+    expect(priceFinder([], [tin], today)('Pomidory', 'Lidl')).toBeNull()
+  })
 
   it('takes an offer that holds before any other price, the cheapest one', () => {
     const find = priceFinder(

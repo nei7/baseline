@@ -4381,7 +4381,24 @@ export interface components {
             shopId: string | null;
         };
         SitePrices: {
-            items: components["schemas"]["Price"][];
+            items: components["schemas"]["SitePrice"][];
+        };
+        SitePrice: {
+            id: string;
+            chain: string;
+            name: string;
+            priceGr: number;
+            amount: number | null;
+            /** @enum {string|null} */
+            unit: "g" | "ml" | "piece" | null;
+            loose: boolean;
+            product: string | null;
+            foodId: string | null;
+            /** @enum {string} */
+            source: "paid" | "site" | "glovo" | "wolt" | "pyszne" | "bolt" | "leaflet" | "open_prices";
+            seenOn: string;
+            shopId: string | null;
+            askedAs: string;
         };
         NamesToPrice: {
             date: string;

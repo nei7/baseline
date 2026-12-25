@@ -43,7 +43,7 @@ const IDLE = stems('oraz bez dla kolo okolo swieze surowe suche obrane odsaczone
  * Words that make another product of it. Peanut butter is no butter, and tinned tomatoes are not
  * what a salad is made of: when only one of two names has such a word, they are different things.
  */
-const CHANGING = stems('puszki sloika suszone mrozone wedzone kiszone konserwowe marynowane mielona granulowany proszku topiony skondensowane modyfikowane zsiadle czekoladowe roslinne wegetarianskie kokosowe orzechowe migdalowe sojowe owsiane ryzowe kukurydziane ziemniaczane gryczana')
+const CHANGING = stems('puszki sloika suszone mrozone wedzone kiszone konserwowe marynowane mielona granulowany proszku topiony skondensowane modyfikowane zsiadle czekoladowe roslinne wegetarianskie kokosowe orzechowe migdalowe sojowe owsiane ryzowe kukurydziane ziemniaczane gryczana przepiorcze')
 
 /** Families: "cheese" on offer says nothing about feta. On a list, "cheese" means any. */
 const FAMILIES = stems('ser sok sos maka kasza olej orzechy mieso fasola pasta napoj platki przyprawa ziola nasiona')

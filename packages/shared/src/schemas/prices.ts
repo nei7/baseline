@@ -71,8 +71,15 @@ export const MOST_NAMES = 200
 export const NamesToPriceSchema = z.object({ date: LocalDateSchema, names: z.array(z.string().trim().min(1).max(120)).min(1).max(MOST_NAMES) }).meta({ id: 'NamesToPrice' })
 export type NamesToPrice = z.infer<typeof NamesToPriceSchema>
 
+/** What a chain asks for something somebody wants to buy. */
+export const SitePriceSchema = PriceSchema.extend({
+  /** The name it was asked for by. Which of a hundred things is meant by it says the server, so it is no price for another name. */
+  askedAs: z.string()
+}).meta({ id: 'SitePrice' })
+export type SitePrice = z.infer<typeof SitePriceSchema>
+
 /** Prices the chains have for things: there are too many of them for a list of all. */
-export const SitePricesSchema = z.object({ items: z.array(PriceSchema) }).meta({ id: 'SitePrices' })
+export const SitePricesSchema = z.object({ items: z.array(SitePriceSchema) }).meta({ id: 'SitePrices' })
 export type SitePrices = z.infer<typeof SitePricesSchema>
 
 export const PastPriceSchema = z

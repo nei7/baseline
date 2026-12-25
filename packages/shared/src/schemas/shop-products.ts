@@ -90,8 +90,8 @@ export type ShopProduct = z.infer<typeof ShopProductSchema>
 /**
  * By what the list may be ordered. `shelf`: those with a price first, then the rest, and last those nobody has seen in
  * a shop. `match`: for somebody who looks for something to eat, those with known values first, and short names. In
- * both, what is called as was typed goes before what only has the words somewhere (fitOf), and what many chains have
- * before what only one has: that is what people buy.
+ * both, what is called as was typed goes before what only has the words somewhere (fitOf). Of equal ones, in all orders
+ * but that by name, what many chains have goes first: that is what people buy.
  */
 export const PRODUCT_ORDERS = ['shelf', 'match', 'score', 'price', 'name', 'protein'] as const
 export type ProductOrder = (typeof PRODUCT_ORDERS)[number]

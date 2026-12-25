@@ -9,7 +9,8 @@ import { and, asc, eq, gte, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client'
 import { followedShops, foods, offers, prices } from '../db/schema'
 import { ApiError } from '../http/errors'
-import { shopProductsAbout, sitePricesOf, sitePricesOfOne } from '../products/service'
+import { sitePricesOf } from '../products/asked-prices'
+import { shopProductsAbout, sitePricesOfOne } from '../products/service'
 import { openPricesOf, openPricesOfProduct } from './open-prices'
 
 type Row = typeof prices.$inferSelect

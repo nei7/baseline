@@ -4016,10 +4016,30 @@ final class Price {
 
 final class SitePrices {
   const SitePrices({required this.items});
-  factory SitePrices.fromJson(Json json) => SitePrices(items: [for (final item in json['items'] as List) Price.fromJson(item as Json)]);
-  final List<Price> items;
+  factory SitePrices.fromJson(Json json) => SitePrices(items: [for (final item in json['items'] as List) SitePrice.fromJson(item as Json)]);
+  final List<SitePrice> items;
   Json toJson() => {'items': [for (final item in items) item.toJson()]};
-  SitePrices copyWith({List<Price>? items}) => SitePrices(items: items ?? this.items);
+  SitePrices copyWith({List<SitePrice>? items}) => SitePrices(items: items ?? this.items);
+}
+
+final class SitePrice {
+  const SitePrice({required this.id, required this.chain, required this.name, required this.priceGr, required this.amount, required this.unit, required this.loose, required this.product, required this.foodId, required this.source, required this.seenOn, required this.shopId, required this.askedAs});
+  factory SitePrice.fromJson(Json json) => SitePrice(id: json['id'] as String, chain: json['chain'] as String, name: json['name'] as String, priceGr: (json['priceGr'] as num).toInt(), amount: json['amount'] == null ? null : (json['amount'] as num).toDouble(), unit: json['unit'] == null ? null : OfferUnit.of(json['unit']), loose: json['loose'] as bool, product: json['product'] == null ? null : json['product'] as String, foodId: json['foodId'] == null ? null : json['foodId'] as String, source: PriceSource.of(json['source']), seenOn: json['seenOn'] as String, shopId: json['shopId'] == null ? null : json['shopId'] as String, askedAs: json['askedAs'] as String);
+  final String id;
+  final String chain;
+  final String name;
+  final int priceGr;
+  final double? amount;
+  final OfferUnit? unit;
+  final bool loose;
+  final String? product;
+  final String? foodId;
+  final PriceSource source;
+  final String seenOn;
+  final String? shopId;
+  final String askedAs;
+  Json toJson() => {'id': id, 'chain': chain, 'name': name, 'priceGr': priceGr, 'amount': amount == null ? null : _number(amount!), 'unit': unit == null ? null : unit!.wire, 'loose': loose, 'product': product, 'foodId': foodId, 'source': source.wire, 'seenOn': seenOn, 'shopId': shopId, 'askedAs': askedAs};
+  SitePrice copyWith({String? id, String? chain, String? name, int? priceGr, Object? amount = _keep, Object? unit = _keep, bool? loose, Object? product = _keep, Object? foodId = _keep, PriceSource? source, String? seenOn, Object? shopId = _keep, String? askedAs}) => SitePrice(id: id ?? this.id, chain: chain ?? this.chain, name: name ?? this.name, priceGr: priceGr ?? this.priceGr, amount: identical(amount, _keep) ? this.amount : (amount as num?)?.toDouble(), unit: identical(unit, _keep) ? this.unit : unit as OfferUnit?, loose: loose ?? this.loose, product: identical(product, _keep) ? this.product : product as String?, foodId: identical(foodId, _keep) ? this.foodId : foodId as String?, source: source ?? this.source, seenOn: seenOn ?? this.seenOn, shopId: identical(shopId, _keep) ? this.shopId : shopId as String?, askedAs: askedAs ?? this.askedAs);
 }
 
 final class NamesToPrice {

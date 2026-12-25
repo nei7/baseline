@@ -1,5 +1,5 @@
 /** Tens of thousands of products of many chains: nobody gets them all, so each asks for those that matter to them. */
-import { type Food, type Price, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProducts, type ShopProductsLike, fitOf, newId, typedWords } from '@baseline/shared'
+import { type Food, type Price, type ShopChainList, type SitePrice, type ShopProduct as ShownProduct, type ShopProductList, type ShopProducts, type ShopProductsLike, fitOf, newId, typedWords } from '@baseline/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { shopFoodId } from '../src/nutrition/shop-foods'
 import type { ShopProduct } from '../src/products/facts'
@@ -343,6 +343,40 @@ describe('what the sites of the chains ask', () => {
       await as(person).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })
       expect((await ask('masło', 'chleb')).map(({ chain, priceGr }) => [chain, priceGr])).toEqual([['Lidl', 499]])
       expect((await as(person).post('/api/v1/prices/of-names', { date: TODAY, names: [] })).status).toBeGreaterThanOrEqual(400)
+    } finally {
+      replaceShopCatalog(null)
+    }
+  })
+
+  it('is of what most chains call just so, by the shelf it stands on', async () => {
+    replaceShopCatalog(SHOPS)
+    try {
+      const person = await createPerson()
+      for (const sourceId of ['node/1', 'node/7']) await as(person).put(`/api/v1/shops/${newId()}`, { sourceId })
+      const [fresh, tinned, sweet] = [{ category: 'vegetables', aisle: 'produce' }, { category: 'vegetables', aisle: 'canned', amount: 400, unit: 'g' }, { category: 'sweets', aisle: 'sweets', amount: 20, unit: 'g' }] as const
+      const weighed = { amount: 1000, unit: 'g', loose: true } as const
+      await putShelf([
+        ...['Frisco', 'Spar', 'Auchan'].flatMap((chain) => [of(chain, '1', 'Pomidory', fresh), of(chain, '2', 'Czosnek', fresh), of(chain, '3', 'Jaja 10 szt.')]),
+        of('Lidl', '1', 'Pomidory malinowe', { ...fresh, ...weighed, priceGr: 1299 }),
+        of('Lidl', '2', 'Pomidory całe bez skórki 400 g', { ...tinned, priceGr: 299 }),
+        of('Lidl', '3', 'Czosnek z chili 190 g', { ...fresh, amount: 190, unit: 'g', priceGr: 199 }),
+        of('Lidl', '4', 'Czosnek polski główka', { ...fresh, priceGr: 249 }),
+        of('Lidl', '5', 'Jajko niespodzianka', { ...sweet, priceGr: 99 }),
+        of('Lidl', '6', 'Jaja przepiórcze 18 szt.', { amount: 18, unit: 'piece', priceGr: 899 }),
+        of('Lidl', '7', 'Jaja z wolnego wybiegu 10 szt.', { amount: 10, unit: 'piece', priceGr: 1399 }),
+        of('Dino', '8', 'Pomidory krojone 400 g', { ...tinned, priceGr: 349 }),
+        of('Dino', '9', 'Kukurydza konserwowa 340 g', { ...tinned, priceGr: 399 })
+      ])
+      const { items } = (await (await as(person).post('/api/v1/prices/of-names', { date: TODAY, names: ['pomidory', 'Pomidory z puszki', 'Czosnek, surowy', 'jajka', 'Kukurydza z puszki'] })).json()) as { items: SitePrice[] }
+      expect(items.map(({ chain, askedAs, name }) => [chain, askedAs, name])).toEqual([
+        ['Dino', 'Pomidory z puszki', 'Pomidory krojone 400 g'],
+        ['Dino', 'Kukurydza z puszki', 'Kukurydza konserwowa 340 g'],
+        ['Lidl', 'pomidory', 'Pomidory malinowe'],
+        ['Lidl', 'Pomidory z puszki', 'Pomidory całe bez skórki 400 g'],
+        ['Lidl', 'Czosnek, surowy', 'Czosnek polski główka'],
+        ['Lidl', 'jajka', 'Jaja z wolnego wybiegu 10 szt.']
+      ])
+      expect(new Set(items.map(({ id }) => id)).size).toBe(6)
     } finally {
       replaceShopCatalog(null)
     }
