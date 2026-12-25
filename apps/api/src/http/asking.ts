@@ -6,6 +6,7 @@
  */
 import { request } from 'node:https'
 import { Readable } from 'node:stream'
+import { getCACertificates } from 'node:tls'
 import { gunzipSync } from 'node:zlib'
 import { small } from '../leaflets/picture'
 
@@ -17,15 +18,17 @@ export interface Question {
 }
 
 interface Connection {
-  fetch: (url: string, init: { method?: string, body?: string, headers: Record<string, string>, signal: AbortSignal }) => Promise<Response>
+  fetch: (url: string, init: { method?: string, body?: string, headers: Record<string, string>, signal: AbortSignal, certificate?: string }) => Promise<Response>
   /** Between two questions, so that a shop's server is not hurried. */
   pauseMs: number
 }
 
 /** Like `fetch` without following redirects, for sites with longer headers than the 16 kB it puts up with: the policy of Lidl alone has 21. */
-const patient: Connection['fetch'] = (url, { method = 'GET', body, headers, signal }) =>
+const patient: Connection['fetch'] = (url, { method = 'GET', body, headers, signal, certificate }) =>
   new Promise((resolve, reject) => {
-    request(url, { method, headers, signal, maxHeaderSize: 65_536 }, (answer) => {
+    // Next to those this computer trusts, one of which it still has to lead to.
+    const ca = certificate === undefined ? undefined : [...getCACertificates('default'), certificate]
+    request(url, { method, headers, signal, ca, maxHeaderSize: 65_536 }, (answer) => {
       const { statusCode = 500, headers: { location } } = answer
       const empty = statusCode === 204 || statusCode === 304
       if (empty) answer.resume()
@@ -85,16 +88,18 @@ interface Asked extends Question {
   /** How many times longer than usual to wait before each, where a site asks for that. */
   pace?: number | undefined
   patienceMs?: number
+  /** One the site leaves out, between its own and one that is trusted anyway. */
+  certificate?: string | undefined
 }
 
 /** The pieces of an answer, handed on as they come. */
-async function askFor(address: string, { hosts, largest, pace = 1, patienceMs = PATIENCE_MS, body, headers }: Asked, take: (piece: Buffer) => Promise<void> | void): Promise<void> {
+async function askFor(address: string, { hosts, largest, pace = 1, patienceMs = PATIENCE_MS, body, headers, certificate }: Asked, take: (piece: Buffer) => Promise<void> | void): Promise<void> {
   let url = new URL(address)
   for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects++) {
     if (url.protocol !== 'https:' || !hosts.includes(url.hostname)) throw new Error(`${url.hostname} is not a host of this chain`)
     const next = await inLine(url.hostname, async () => {
       if (connection.pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, connection.pauseMs * pace))
-      const response = await connection.fetch(url.href, { ...(body !== undefined && { method: 'POST', body }), headers: { 'User-Agent': WHO_ASKS, ...headers }, signal: AbortSignal.timeout(patienceMs) })
+      const response = await connection.fetch(url.href, { ...(body !== undefined && { method: 'POST', body }), headers: { 'User-Agent': WHO_ASKS, ...headers }, signal: AbortSignal.timeout(patienceMs), certificate })
       const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
       if (location) {
         await response.body?.cancel()
@@ -128,15 +133,18 @@ export async function ask(address: string, asked: Asked): Promise<Buffer> {
 
 export type Get = (url: string, question?: Question) => Promise<string>
 
+const unpacked = (answer: Buffer): Buffer => (answer[0] === 0x1f && answer[1] === 0x8b ? gunzipSync(answer, { maxOutputLength: LARGEST_MAP }) : answer)
+
 /**
  * Pages of these hosts as text, one after another.
  * @param pace how many times longer than usual to wait before each, where a site asks for that.
+ * @param certificate one the site should send along with its own and does not.
  */
-export const asked = (hosts: readonly string[], pace?: number): Get => async (url, question) => {
-  const answer = await ask(url, { ...question, hosts, largest: LARGEST_PAGE, pace })
-  // The maps of a site come packed, as files.
-  const packedFile = answer[0] === 0x1f && answer[1] === 0x8b
-  return (packedFile ? gunzipSync(answer, { maxOutputLength: LARGEST_MAP }) : answer).toString('utf8')
+export const asked = (hosts: readonly string[], pace?: number, certificate?: string): Get => async (url, question) => {
+  // A page of 400 kB comes in a tenth of that.
+  const answer = await ask(url, { ...question, headers: { 'Accept-Encoding': 'gzip', ...question?.headers }, hosts, largest: LARGEST_PAGE, pace, certificate })
+  // The maps of some sites are packed files, which may be packed once more on the way.
+  return unpacked(unpacked(answer)).toString('utf8')
 }
 
 /** A file too long to be held as a whole, as the feed of a shop may be, handed on piece by piece. */

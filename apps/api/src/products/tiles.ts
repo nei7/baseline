@@ -69,6 +69,11 @@ export interface ListedShop {
   /** How many times longer than usual to wait before each question, where the site asks for that. */
   pace?: number
   /**
+   * The certificate its site should send along with its own and does not, as text. It only shows the way to one that is trusted
+   * anyway: nothing is trusted because of it, unless it is signed by itself, and one of those does not belong here.
+   */
+  certificate?: string
+  /**
    * All the food it has. What is no food is left out here, where the shelves alone say so.
    * Throws where a list cannot be read to its end: half of them would look as if the rest were gone.
    * @param tell how far it is, for whoever has started it by hand.
@@ -85,6 +90,8 @@ export interface ListedShop {
     /** Where the page says as much of others too, that by their numbers: theirs are not asked for then. */
     others?(html: string): ReadonlyMap<string, PageSays>
   }
+  /** The numbers its site still has, of things that stood on a list once and are on none any more: these are not gone. */
+  still?(ask: Ask): Promise<ReadonlySet<string>>
   /** After so many days without it on a list a product is gone: longer than usual where the lists have only what is on offer. */
   keptDays?: number
 }
@@ -192,15 +199,20 @@ function pricesOf({ priceGr, regularPriceGr, offerFrom, offerTo }: Tile, today: 
   return { priceGr: always, offerGr: ends !== null && now !== null && now < always ? now : null }
 }
 
+/** What a product is called, and how much of it there is. */
+export function calledIn(tile: Pick<Tile, 'name' | 'brand' | 'size' | 'byWeight'>): Pick<ProductFacts, 'name' | 'brand' | 'amount' | 'unit' | 'loose'> {
+  const called = nameAndBrand(calm(unmarked(tile.name)), tile.brand)
+  const said = amountOf(called.name, tile.size)
+  return { ...called, ...(tile.byWeight ? ({ amount: 1000, unit: 'g' } as const) : isSold(said) ? said : { amount: null, unit: null }), loose: tile.byWeight === true }
+}
+
 /** null for what is no food, and for what has no number or no name. */
 export function takenFrom(tile: Tile, today: LocalDate): Taken | null {
-  const name = calm(unmarked(tile.name))
-  if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(name)) return null
+  if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(tile.name)) return null
   const place = placeOn(tile.path, tile.name)
   if (place === null) return null
-  const called = nameAndBrand(name, tile.brand)
-  const said = amountOf(called.name, tile.size)
-  const size = tile.byWeight ? ({ amount: 1000, unit: 'g' } as const) : isSold(said) ? said : { amount: null, unit: null }
+  const called = calledIn(tile)
+  const { amount, unit } = called
   const { offerGr, ...price } = pricesOf(tile, today)
   const facts: ProductFacts = {
     id: tile.id,
@@ -211,14 +223,12 @@ export function takenFrom(tile: Tile, today: LocalDate): Taken | null {
     photo: tile.photo ?? null,
     category: place.category,
     aisle: place.aisle,
-    ...size,
-    loose: tile.byWeight === true,
     barcode: makersBarcode(tile.barcode),
     ...price,
     per100: valuesOf(tile.per100),
     ingredients: listOf(tile.ingredients),
     ...((tile.forChildren || place.forChildren) && { forChildren: true as const })
   }
-  const offer: SeenPrice | null = offerGr === null ? null : { priceGr: offerGr, amount: size.amount, unit: size.unit, from: tile.offerFrom && tile.offerFrom <= today ? tile.offerFrom : today, to: tile.offerTo!, onOffer: true }
+  const offer: SeenPrice | null = offerGr === null ? null : { priceGr: offerGr, amount, unit, from: tile.offerFrom ?? today, to: tile.offerTo!, onOffer: true }
   return { facts, offer }
 }

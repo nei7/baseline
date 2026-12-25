@@ -116,7 +116,7 @@ describe('a look at the makers', () => {
     replaceSites({ ...stand, fetch: (url, init) => (told.set(new URL(url).host, init.headers), stand.fetch(url)) })
     await refreshMakerProducts(TODAY)
     expect([...told.keys()].toSorted()).toEqual(['bobas.test', 'lisek.app', 'mleczarnia.test'])
-    for (const headers of told.values()) expect(headers).toEqual({ 'User-Agent': 'grocery-list/1.0' })
+    for (const headers of told.values()) expect(headers).toEqual({ 'User-Agent': 'grocery-list/1.0', 'Accept-Encoding': 'gzip' })
   })
 
   it('asks nobody where nobody ran the script', () => {

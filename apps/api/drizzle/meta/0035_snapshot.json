@@ -1,5 +1,5 @@
 {
-  "id": "017b16bc-1a42-4d69-8616-6a94dbb2bd67",
+  "id": "45be6485-6372-4723-84d5-9710092d080d",
   "prevId": "451ed9c3-0eb2-4678-b83a-25bf9da27a84",
   "version": "7",
   "dialect": "postgresql",
@@ -7514,6 +7514,12 @@
             },
             {
               "expression": "price_gr",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "price_from",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

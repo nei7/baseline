@@ -124,6 +124,18 @@ describe('the list of a shop', () => {
     expect(await names()).toContain('Twaróg 250 g')
   })
 
+  it('keeps what is on no list any more, but still on its site', async () => {
+    await putList(shop, [tile('1', 'Ser gouda 150 g'), tile('2', 'Ser edamski 150 g'), tile('3', 'Twaróg 250 g')], addDays(TODAY, -35))
+    expect(await putList(shop, [tile('1', 'Ser gouda 150 g')], TODAY, new Set(['3', '4']))).toEqual({ products: 1, gone: 1 })
+    expect((await productsOf(['Testowy'])).map(({ name, readOn }) => [name, readOn])).toEqual([['Ser gouda 150 g', TODAY], ['Twaróg 250 g', TODAY]])
+  })
+
+  it('knows a price that is still to come, and asks for it from its first day on', async () => {
+    await putList(shop, [tile('1', 'Ser gouda 150 g', { priceGr: 499, offerFrom: '2026-12-28', offerTo: '2026-12-31' })], TODAY)
+    const priced = async (date: string) => (await listShopProducts(NOBODY, ShopProductQuerySchema.parse({ date, priced: 'true' }))).items.map(({ priceGr, priceFrom, priceTo }) => [priceGr, priceFrom, priceTo])
+    expect([await priced(TODAY), await priced('2026-12-28'), await priced('2027-01-01')]).toEqual([[], [[499, '2026-12-28', '2026-12-31']], []])
+  })
+
   it('keeps an offer of some days next to the price', async () => {
     const onOffer = tile('1', 'Ser gouda 150 g', { priceGr: 499, regularPriceGr: 599, offerFrom: '2026-12-21', offerTo: '2026-12-27' })
     await putList(shop, [tile('1', 'Ser gouda 150 g', { priceGr: 599 })], addDays(TODAY, -7))

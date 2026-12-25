@@ -55,6 +55,8 @@ export const ShopProductSchema = z
     pricedBy: z.enum(PRICED_BY).nullable(),
     /** The day the price was read; null without one. */
     pricedOn: LocalDateSchema.nullable(),
+    /** The first day of the price, where the site names one. It may be still to come. */
+    priceFrom: LocalDateSchema.nullable(),
     /** The last day of the price, where the site names one, as that of Lidl does: what it costs after that nobody knows yet. */
     priceTo: LocalDateSchema.nullable(),
     /** The day its page was read, or the list it stands in. */

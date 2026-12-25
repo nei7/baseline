@@ -73,7 +73,7 @@ CREATE INDEX "shop_products_barcode_index" ON "shop_products" USING btree ("barc
 CREATE INDEX "shop_products_food_id_index" ON "shop_products" USING btree ("food_id");--> statement-breakpoint
 CREATE INDEX "shop_products_url_index" ON "shop_products" USING btree ("url");--> statement-breakpoint
 CREATE INDEX "shop_products_twin_of_index" ON "shop_products" USING btree ("twin_of");--> statement-breakpoint
-CREATE INDEX "shop_products_shelf_index" ON "shop_products" USING btree ("thing","chain","listed_by","price_gr","price_to","id","sort_name","aisle","score","claims","has_list","protein_per_zloty") WHERE gone_on is null and twin_of is null;--> statement-breakpoint
+CREATE INDEX "shop_products_shelf_index" ON "shop_products" USING btree ("thing","chain","listed_by","price_gr","price_from","price_to","id","sort_name","aisle","score","claims","has_list","protein_per_zloty") WHERE gone_on is null and twin_of is null;--> statement-breakpoint
 CREATE INDEX "shop_products_stems_index" ON "shop_products" USING gin ("stems");--> statement-breakpoint
 CREATE INDEX "shop_products_search_text_index" ON "shop_products" USING gin ("search_text" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "foods_search_text_index" ON "foods" USING gin ("search_text" gin_trgm_ops);--> statement-breakpoint

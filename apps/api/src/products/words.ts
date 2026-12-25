@@ -22,6 +22,9 @@ const withoutSize = ({ name, amount, unit }: Pick<Named, 'name' | 'amount' | 'un
     return read.amount === amount && read.unit === unit ? ' ' : said
   })
 
+/** The same for one thing, whoever names it: every word counts, in any order, but the size. */
+export const sameWords = (product: Omit<Named, 'chain'>): string => wordsKey({ brand: product.brand, name: withoutSize(product) })
+
 export function wordsOf(product: Named) {
   const { chain, name, brand } = product
   const onList = listName(product)
@@ -30,7 +33,7 @@ export function wordsOf(product: Named) {
     searchText: normaliseText([name, brand, chain].filter(Boolean).join(' ')),
     sortName: sortNameOf(name),
     nameKey: nameKey(wholeName(product)),
-    wordsKey: wordsKey({ brand, name: withoutSize(product) }),
+    wordsKey: sameWords(product),
     head: nameHead(onList),
     stems: [...words],
     first: [...itself][0] ?? null,

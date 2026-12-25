@@ -34,7 +34,7 @@ function priceOf({ priceGr, glovo, listedBy, readOn }: Pick<ProductRow, 'priceGr
 }
 
 function toShown(row: ProductRow, sameAs: Twin[]): ShownProduct {
-  const { id, chain, shop, listedBy, photographedOn, name, brand, url, category, aisle, loose, barcode, priceGr, priceTo, readOn, foodId } = row
+  const { id, chain, shop, listedBy, photographedOn, name, brand, url, category, aisle, loose, barcode, priceGr, priceFrom, priceTo, readOn, foodId } = row
   const known = knownOfRow(row)
   const { per100, per100From, per100Page, ingredients, ingredientsFrom, ingredientsPage, score } = known
   const size = row.amount === null ? sizeIn(known) : null
@@ -58,6 +58,7 @@ function toShown(row: ProductRow, sameAs: Twin[]): ShownProduct {
     barcode,
     priceGr,
     ...priceOf(row),
+    priceFrom,
     priceTo,
     readOn,
     hasPicture: from !== null,
@@ -118,7 +119,8 @@ function fit(query: string): SQL[] {
   return [sql`(case when ${beginWords} then 0 else 2 end) + (case when ${saysLike(`${words[0]}%`)} then 0 else 1 end)`]
 }
 
-const holdsOn = (date: LocalDate, { priceGr, priceTo }: Products = shopProducts): SQL => sql`(${priceGr} is not null and (${priceTo} is null or ${priceTo} >= ${date}))`
+const holdsOn = (date: LocalDate, { priceGr, priceFrom, priceTo }: Products = shopProducts): SQL =>
+  sql`(${priceGr} is not null and (${priceFrom} is null or ${priceFrom} <= ${date}) and (${priceTo} is null or ${priceTo} >= ${date}))`
 
 function chosen({ date, q, chains, aisle, claims, priced, confirmed, rated, withList }: ShopProductQuery, products: Products): SQL | undefined {
   return and(

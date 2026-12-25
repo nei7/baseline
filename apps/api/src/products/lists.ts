@@ -50,7 +50,7 @@ export async function refreshList(shop: ListedShop, today: LocalDate, tell: (tex
     const say = (text: string) => tell(`${chain}: ${text}`)
     const ask = askerFor(shop)
     const tiles = await shop.list(ask, say)
-    const { products, gone } = await putList(shop, tiles, today)
+    const { products, gone } = await putList(shop, tiles, today, await shop.still?.(ask))
     say(`${products} products listed`)
     let read = 0
     try {
@@ -66,14 +66,14 @@ export async function refreshList(shop: ListedShop, today: LocalDate, tell: (tex
   }
 }
 
-function askerFor({ chain, hosts, pace }: ListedShop): Ask {
+function askerFor({ chain, hosts, pace, certificate }: ListedShop): Ask {
   let renewed = Date.now()
   const renew = async () => {
     if (Date.now() - renewed < RENEWED_MS) return
     renewed = Date.now()
     await goOnLooking([chain])
   }
-  const get = asked(hosts, pace)
+  const get = asked(hosts, pace, certificate)
   const inPieces = askedInPieces(hosts)
   const ask: Get = async (url, question) => {
     await renew()
@@ -117,8 +117,9 @@ function onList(chain: string, taken: Taken, before: ShopProduct | undefined, to
 /**
  * Puts in what the lists of a shop have today. Throws when that is less than half of what they had the last
  * time: then the site has changed, and nothing of it is gone.
+ * @param still the numbers of what stands on no list, but is still there.
  */
-export async function putList({ chain, keptDays = KEPT_DAYS }: Pick<ListedShop, 'chain' | 'keptDays'>, tiles: Iterable<Tile>, today: LocalDate): Promise<{ products: number, gone: number }> {
+export async function putList({ chain, keptDays = KEPT_DAYS }: Pick<ListedShop, 'chain' | 'keptDays'>, tiles: Iterable<Tile>, today: LocalDate, still: ReadonlySet<string> = new Set()): Promise<{ products: number, gone: number }> {
   const before = await everyOne(chain)
   // One may stand on several shelves: that one counts that says what kind of thing it is.
   const taken = new Map<string, Taken>()
@@ -128,10 +129,13 @@ export async function putList({ chain, keptDays = KEPT_DAYS }: Pick<ListedShop, 
   }
   const standing = [...before.values()].filter(({ product, goneOn }) => goneOn === null && product.listedBy !== 'brand')
   const lastRead = standing.reduce((last, { product }) => (product.readOn > last ? product.readOn : last), '')
-  if (taken.size === 0 || taken.size * 2 < standing.filter(({ product }) => product.readOn === lastRead).length) throw new Error(`${chain} lists far less than before`)
+  const missing = standing.flatMap(({ product }) => (taken.has(product.id) ? [] : [product]))
+  const staying = missing.filter(({ id }) => still.has(id)).map((product) => ({ ...product, readOn: today }))
+  if (taken.size === 0 || (taken.size + staying.length) * 2 < standing.filter(({ product }) => product.readOn === lastRead).length) throw new Error(`${chain} lists far less than before`)
   await putProducts([...taken.values()].map((one) => onList(chain, one, before.get(keyOf({ chain, id: one.facts.id }))?.product, today)))
+  await putProducts(staying)
   const longAgo = addDays(today, -keptDays)
-  const left = standing.filter(({ product }) => !taken.has(product.id) && product.readOn <= longAgo).map(({ product }) => keyOf(product))
+  const left = missing.filter(({ id, readOn }) => !still.has(id) && readOn <= longAgo).map(keyOf)
   await leaveProducts(left, today)
   const isLeft = new Set(left)
   forgetPicturesOf(plainChain(chain), new Set([...before].flatMap(([key, { product, goneOn }]) => (goneOn === null && product.picture !== null && !isLeft.has(key) ? [key] : []))))

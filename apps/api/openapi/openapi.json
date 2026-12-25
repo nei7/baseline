@@ -10340,6 +10340,13 @@
             ],
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
+          "priceFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
           "priceTo": {
             "type": [
               "string",
@@ -10472,6 +10479,7 @@
           "priceGr",
           "pricedBy",
           "pricedOn",
+          "priceFrom",
           "priceTo",
           "readOn",
           "hasPicture",

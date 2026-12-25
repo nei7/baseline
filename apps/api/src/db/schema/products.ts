@@ -107,7 +107,7 @@ export const shopProducts = pgTable(
     index().on(table.twinOf),
     // All that the long list is narrowed down and put in order by: a tenth of the table to read, and each thing of it once (service.ts).
     index('shop_products_shelf_index')
-      .on(table.thing, table.chain, table.listedBy, table.priceGr, table.priceTo, table.id, table.sortName, table.aisle, table.score, table.claims, table.hasList, table.proteinPerZloty)
+      .on(table.thing, table.chain, table.listedBy, table.priceGr, table.priceFrom, table.priceTo, table.id, table.sortName, table.aisle, table.score, table.claims, table.hasList, table.proteinPerZloty)
       .where(sql`gone_on is null and twin_of is null`),
     index('shop_products_stems_index').using('gin', table.stems),
     index('shop_products_search_text_index').using('gin', sql`${table.searchText} gin_trgm_ops`)

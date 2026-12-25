@@ -4446,6 +4446,7 @@ export interface components {
             /** @enum {string|null} */
             pricedBy: "site" | "glovo" | "wolt" | "pyszne" | "bolt" | null;
             pricedOn: string | null;
+            priceFrom: string | null;
             priceTo: string | null;
             readOn: string;
             hasPicture: boolean;
