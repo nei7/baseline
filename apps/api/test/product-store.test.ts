@@ -66,6 +66,17 @@ describe('the file of an older version', () => {
   })
 
   it('may not be there', async () => {
+  it('is put in from its beginning where the first time was cut short', async () => {
+    const products = ['1', '2', '3'].map((id) => shopProduct({ id, name: `Kefir ${id}` }))
+    file({ asOf: '2026-12-22', products })
+    await putProducts(products.slice(0, 1))
+    expect(await takeOverFile()).toBe(3)
+    expect(await productsOf(['Lidl'])).toHaveLength(3)
+    // One that was not read to its end is known as well, and is looked at again.
+    expect(await sourcesDue(TODAY)).toEqual(['Glovo'])
+    expect(await takeOverFile()).toBeNull()
+  })
+
     expect(await takeOverFile()).toBeNull()
     expect(await sourcesDue(TODAY)).toEqual([])
   })

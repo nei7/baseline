@@ -244,6 +244,11 @@ export async function endLooks(names: readonly string[], asOf: LocalDate | null)
  */
 export async function everyOne(chain: string, keys?: readonly string[]): Promise<Map<string, { product: ShopProduct, goneOn: LocalDate | null }>> {
   const rows = await db.select(told).from(shopProducts).where(and(eq(shopProducts.chain, chain), keys && inArray(shopProducts.id, [...keys]))).orderBy(asc(shopProducts.id))
+/** Notes when they were looked at before this database was there. */
+export async function noteLooks(seen: readonly { name: string, asOf: LocalDate | null }[]): Promise<void> {
+  await db.insert(shopLooks).values([...seen]).onConflictDoNothing()
+}
+
   return new Map(rows.map((row) => [row.id, { product: toProduct(row), goneOn: row.goneOn }]))
 }
 
