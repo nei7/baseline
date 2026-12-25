@@ -35,16 +35,14 @@
  * The result is committed. The server reads it into memory when somebody looks at an offer or at
  * the products of the shops (src/nutrition/product-catalog.ts).
  */
-import { createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { createInterface } from 'node:readline'
-import { createGunzip } from 'node:zlib'
 import { barcodeOf } from '@baseline/shared'
-import { toProduct } from '../src/nutrition/open-food-facts'
 import { listIn } from '../src/nutrition/printed-list'
-import { type IngredientListFile, type ProductFile, type ProductRow, pictureNamed } from '../src/nutrition/product-catalog'
+import type { IngredientListFile, ProductFile, ProductRow } from '../src/nutrition/product-catalog'
 import type { OwnBrandRow } from '../src/products/own-brand-products'
 import { type ExportedProduct, ownBrandRows } from '../src/products/own-brand-sieve'
+import { exported, productIn } from './exported-products'
 
 const [given, givenLists] = process.argv.slice(2)
 if (!given) {
@@ -52,9 +50,6 @@ if (!given) {
   process.exit(1)
 }
 const path = resolve(process.env.INIT_CWD ?? '.', given)
-
-const COLUMNS = ['code', 'product_name', 'quantity', 'brands', 'stores', 'categories_tags', 'countries_tags', 'image_url', 'last_image_datetime', 'last_modified_datetime', 'ingredients_text', 'energy-kcal_100g', 'energy-kj_100g', 'proteins_100g', 'fat_100g', 'carbohydrates_100g', 'fiber_100g', 'sugars_100g', 'saturated-fat_100g', 'salt_100g'] as const
-type Column = (typeof COLUMNS)[number]
 
 /** What stands in the field for Polish, by barcode. */
 const polishTexts = new Map<string, string>()
@@ -71,19 +66,10 @@ const rows = new Map<string, ExportedProduct>()
 const lists = new Map<string, string>()
 /** noPicture are kept, without one. */
 const left = { noBarcode: 0, noName: 0, noValues: 0, noPicture: 0 }
-let places: Record<Column, number> | null = null
 let newest = ''
 
-for await (const line of createInterface({ input: createReadStream(path).pipe(createGunzip()), crlfDelay: Infinity })) {
-  const cells = line.split('\t')
-  if (!places) {
-    places = Object.fromEntries(COLUMNS.map((name) => [name, cells.indexOf(name)])) as Record<Column, number>
-    const missing = COLUMNS.filter((name) => places![name] < 0)
-    if (missing.length > 0) throw new Error(`The export has no columns ${missing.join(', ')}`)
-    continue
-  }
-  const cell = (name: Column) => cells[places![name]] ?? ''
-  const code = cell('code')
+for await (const product of exported(path)) {
+  const { code, cell } = product
   const polish = cell('countries_tags').split(',').includes('en:poland') || /^0?590\d{10}$/.test(code)
   if (!polish) continue
   if (cell('last_modified_datetime') > newest) newest = cell('last_modified_datetime')
@@ -93,24 +79,15 @@ for await (const line of createInterface({ input: createReadStream(path).pipe(cr
     left.noBarcode++
     continue
   }
-  const nutriments = Object.fromEntries(COLUMNS.filter((name) => name.endsWith('_100g')).map((name) => [name, cell(name)]))
-  const product = toProduct({ product: { product_name: cell('product_name'), brands: cell('brands'), nutriments } })
-  if (!product?.name) {
-    left.noName++
+  const row = productIn(product, barcode)
+  if (typeof row === 'string') {
+    left[row]++
     continue
   }
-  const picture = pictureNamed(cell('image_url'), barcode)
-  if (!picture) left.noPicture++
-  const { kcal, proteinG, fatG, carbsG } = product
-  if (kcal === null || proteinG === null || fatG === null || carbsG === null || proteinG + fatG + carbsG > 101) {
-    left.noValues++
-    continue
-  }
-  const quantity = cell('quantity').replace(/\s+/g, ' ').trim()
+  if (row[12] === null) left.noPicture++
   const list = listIn(polishTexts.get(barcode) ?? '', barcode) ?? listIn(cell('ingredients_text'), barcode)
   if (list) lists.set(barcode, list)
   else lists.delete(barcode)
-  const row: ProductRow = [barcode, product.name, product.brand, quantity === '' || quantity.length > 24 ? null : quantity, kcal, proteinG, fatG, carbsG, product.fiberG, product.sugarsG, product.satFatG, product.saltG, picture]
   rows.set(barcode, { row, brands: cell('brands'), stores: cell('stores'), tags: cell('categories_tags'), photographedOn: cell('last_image_datetime').slice(0, 10) || null })
 }
 
