@@ -16,7 +16,7 @@ import { putOwnBrandsOf } from './own-brand-refresh'
 import { patience } from './patience'
 import { photoElsewhere } from './pictures'
 import { beginLooks, endLooks, everyOne, goOnLooking, leaveProducts, putProducts } from './store'
-import { type Ask, type ListedShop, type PageSays, type Taken, type Tile, listOf, makersBarcode, takenFrom, valuesOf } from './tiles'
+import { type Ask, type ListedShop, type PageSays, type Taken, type Tile, listOf, makersBarcode, nameAndBrand, takenFrom, valuesOf } from './tiles'
 import { wholeName } from './words'
 
 /** What is in a product seldom changes: its page is read again after this long. */
@@ -93,11 +93,13 @@ function onList(chain: string, taken: Taken, before: ShopProduct | undefined, to
   const by = facts.listedBy === 'brand' ? undefined : facts.listedBy
   const { prices = [] } = pricesWith(known ? sitePrices(known) : [], { ...facts, ...(by && { by }) }, today)
   const all = offer ? withOffer(prices, offer) : prices
-  const [brand, barcode] = [facts.brand ?? known?.brand ?? null, facts.barcode ?? known?.barcode ?? null]
-  const photo = facts.photo ?? known?.photo ?? photoElsewhere({ ...facts, brand, barcode })
+  const { name, brand } = facts.brand === null ? nameAndBrand(facts.name, known?.brand) : facts
+  const barcode = facts.barcode ?? known?.barcode ?? null
+  const photo = facts.photo ?? known?.photo ?? photoElsewhere({ ...facts, name, brand, barcode })
   return {
     chain,
     ...facts,
+    name,
     brand,
     barcode,
     photo,
@@ -140,11 +142,13 @@ export async function putList({ chain, keptDays = KEPT_DAYS }: Pick<ListedShop, 
 export function withPage(product: ShopProduct, says: PageSays | null, today: LocalDate): ShopProduct {
   const read = { ...product, pageReadOn: today }
   if (says === null) return read
-  const [brand, barcode] = [product.brand ?? says.brand ?? null, makersBarcode(says.barcode) ?? product.barcode]
+  const { name, brand } = product.brand === null ? nameAndBrand(product.name, says.brand) : product
+  const barcode = makersBarcode(says.barcode) ?? product.barcode
   const ofShop = product.photo !== null && picturedAt(product.photo) === null ? product.photo : (says.photo ?? null)
-  const photo = ofShop ?? photoElsewhere({ ...product, brand, barcode })
+  const photo = ofShop ?? photoElsewhere({ ...product, name, brand, barcode })
   return {
     ...read,
+    name,
     brand,
     barcode,
     per100: valuesOf(says.per100) ?? product.per100,

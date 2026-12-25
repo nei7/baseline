@@ -65,6 +65,16 @@ describe('a tile of a shop', () => {
     expect(facts(tile('4', '*Jabłka  Golden BIO 1 kg #'))).toMatchObject({ name: 'Jabłka Golden BIO 1 kg', amount: 1000 })
   })
 
+  it.each([
+    ['Ser topiony Hochland 90 g', 'Hochland', 'Ser topiony 90 g', 'Hochland'],
+    ['CAŁUSKI 140G KOPERNIK', 'Kopernik', 'Całuski 140g', 'Kopernik'],
+    ['Hortex - Kopytka - 400 g', 'Hortex', 'Kopytka - 400 g', 'Hortex'],
+    ['Przekąska jabłkowa BobSnail, 30 g', 'Bob Snail', 'Przekąska jabłkowa, 30 g', 'Bob Snail'],
+    // It would be cut in two, or be nothing but a size.
+    ['Lody z Oreo 480 ml', 'Oreo', 'Lody z Oreo 480 ml', 'Oreo'],
+    ['Coca-Cola 1 l', 'Coca-Cola', 'Coca-Cola 1 l', null]
+  ])('%s of %s is %s', (whole, by, name, brand) => expect(facts(tile('1', whole, { brand: by }))).toMatchObject({ name, brand }))
+
   it('costs what it costs outside an offer, and the offer stands next to that', () => {
     expect(takenFrom(tile('1', 'Ser gouda 150 g', { priceGr: 499, regularPriceGr: 699, offerFrom: '2026-12-20', offerTo: '2026-12-27' }), TODAY)).toMatchObject({ facts: { priceGr: 699 }, offer: { priceGr: 499, from: '2026-12-20', to: '2026-12-27', onOffer: true } })
     // Until when, nobody says: what it costs always is all there is to know.
@@ -219,6 +229,15 @@ describe('looking at a listed shop', () => {
       expect((await productsOf(['Testowy'])).map(({ photo }) => photo)).toEqual(['https://zdjecia.example/ser.jpg', 'https://zdjecia.example/ser.jpg'])
     } finally {
       replaceProductCatalog(null)
+    }
+  })
+
+  it('has the name without the brand that only the page says, also the next week', async () => {
+    replaceSites(leafletSites({ [LIST]: JSON.stringify([['1', 'Ser gouda Mleczna Dolina 150 g']]), [page('1')]: 'mleko, sól' }))
+    const branded: ListedShop = { ...shop, page: { ...shop.page!, read: () => ({ brand: 'MLECZNA DOLINA' }) } }
+    for (const day of [TODAY, addDays(TODAY, 7)]) {
+      await refreshList(branded, day)
+      expect(await productsOf(['Testowy'])).toMatchObject([{ name: 'Ser gouda 150 g', brand: 'Mleczna Dolina', readOn: day }])
     }
   })
 

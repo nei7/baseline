@@ -8,7 +8,7 @@ import { type Deliverer, type LocalDate, type OfferUnit, barcodeOf } from '@base
 import type { Get } from '../http/asking'
 import { packed } from '../leaflets/sources'
 import { isWholeList } from '../nutrition/printed-list'
-import { brandAsWritten } from '../nutrition/product-catalog'
+import { brandAsWritten, squeezed } from '../nutrition/product-catalog'
 import { type ProductFacts, type SeenPrice, type ShopValues, isOwnNumber } from './facts'
 import { possible } from './labels'
 import { placeOn } from './shelves'
@@ -18,7 +18,7 @@ import { apart, spoken } from './sites'
 export interface Tile {
   /** Its number in the shop, the same every week: letters without accents, digits, "-" and "_", 80 at most. */
   id: string
-  /** With the brand in front of it or without, and with the size at the end or without. */
+  /** With the brand in front of it, behind it, or without, and with the size at the end or without. */
   name: string
   brand?: string | null
   /** Its page, or where there is none the list it stands in: for a person to look at. */
@@ -157,6 +157,26 @@ function writtenBrand(brand: string | null | undefined): string | null {
   return brandAsWritten(given) ?? spoken(given)?.replace(/(?<=[-.&/])\p{Ll}/gu, (letter) => letter.toUpperCase()) ?? null
 }
 
+const SIZE_LAST = /[\s,(–-]*(?:\d+\s?[x*×]\s?)?\d+(?:[.,]\d+)?\s?(?:kg|g|ml|l|cl|dag|szt\.?)\)?$/i
+/** "Lody z Oreo": without the brand such a name would be cut in two. */
+const NEEDS_IT = /(?:^|\s)(?:z|ze|w|we|i|a|o|u|na|do|od|po|za|bez|dla|nad|pod|oraz|lub|smaku|smakiem|typu|marki|firmy|and|by|of|di|de|&|\+)$/iu
+
+/**
+ * The brand as people write it, and the name without it, as the app shows them next to each other. Many shops have it
+ * behind the name: "Ser topiony Hochland 90 g".
+ */
+export function nameAndBrand(name: string, said: string | null | undefined): Pick<ProductFacts, 'name' | 'brand'> {
+  const brand = writtenBrand(said)
+  const size = SIZE_LAST.exec(name)?.[0] ?? ''
+  const words = name.slice(0, name.length - size.length).split(' ')
+  const from = brand === null ? -1 : words.findIndex((_, at) => at > 0 && squeezed(words.slice(at).join(' ')) === squeezed(brand))
+  const before = words.slice(0, Math.max(0, from)).join(' ').replace(/[\s,;–-]+$/, '')
+  const kept = apart(/\p{L}{3}/u.test(before) && !NEEDS_IT.test(before) ? `${before}${size}` : name, brand)
+  // "Hortex - Kopytka"
+  const bare = kept.name.replace(/^[\s,;:–-]+(?=\p{L})/u, '')
+  return { name: bare.charAt(0).toUpperCase() + bare.slice(1), brand: kept.brand }
+}
+
 const grosze = (price: number | null | undefined): number | null => (typeof price === 'number' && Number.isFinite(price) && price > 0 ? Math.round(price) : null)
 
 /** What the tile says of the price: outside an offer, and in one. An offer without a last day is no price anybody could go by. */
@@ -174,14 +194,15 @@ export function takenFrom(tile: Tile, today: LocalDate): Taken | null {
   if (!NUMBER.test(tile.id) || !/\p{L}{2}/u.test(name)) return null
   const place = placeOn(tile.path, tile.name)
   if (place === null) return null
-  const said = amountOf(name, tile.size)
+  const called = nameAndBrand(name, tile.brand)
+  const said = amountOf(called.name, tile.size)
   const size = tile.byWeight ? ({ amount: 1000, unit: 'g' } as const) : isSold(said) ? said : { amount: null, unit: null }
   const { offerGr, ...price } = pricesOf(tile, today)
   const facts: ProductFacts = {
     id: tile.id,
     ...(tile.listedBy && { listedBy: tile.listedBy }),
     ...(tile.shop && { shop: tile.shop }),
-    ...apart(name, writtenBrand(tile.brand)),
+    ...called,
     url: tile.url,
     photo: tile.photo ?? null,
     category: place.category,
