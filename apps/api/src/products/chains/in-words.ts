@@ -9,12 +9,13 @@ import { textOf } from '../labels'
 import { type Hint, readMakerPage } from '../maker-pages'
 import type { PageSays } from '../tiles'
 
-/** A piece of a page from one mark up to another, or to its end. '' where the first is not there. */
-export function pieceOf(html: string, from: string, upto: string): string {
-  const start = html.indexOf(from)
-  if (start < 0) return ''
-  const end = html.indexOf(upto, start + from.length)
-  return html.slice(start + from.length, end < 0 ? undefined : end)
+/** A piece of a page from behind one mark up to another, or to its end. '' where the first is not there. */
+export function pieceOf(html: string, from: RegExp, upto: string): string {
+  const mark = from.exec(html)
+  if (!mark) return ''
+  const start = mark.index + mark[0].length
+  const end = html.indexOf(upto, start)
+  return html.slice(start, end < 0 ? undefined : end)
 }
 
 export const tablesIn = (html: string): string => (html.match(/<table[\s\S]*?<\/table>/g) ?? []).join('')

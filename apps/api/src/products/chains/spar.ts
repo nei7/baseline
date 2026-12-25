@@ -56,7 +56,7 @@ LwoFE+ObVXxX674szQvIc+7WPCooVsUbwZIikzJqZb4gJQ1OQx23CgyyYlsPHIDN
 
 function read(html: string): PageSays | null {
   if (!html.includes('product-wrapper"')) return null
-  const said = pieceOf(html, '<div class="other-desc">', '<!-- / other-desc -->')
+  const said = pieceOf(html, /<div class="other-desc">/, '<!-- / other-desc -->')
   const section = /<h3>\s*Składniki\s*<\/h3>([\s\S]*?)(?:<h3>|<table|<input|<\/div>|$)/.exec(said)?.[1] ?? ''
   const isInOrder = (section.match(/<p\b/g) ?? []).length === 1
   const { ingredients, per100 } = insideOf({ ...typedIn(`<p>Składniki:</p>${section}`), rest: tablesIn(said) })
