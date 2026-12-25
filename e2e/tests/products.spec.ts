@@ -21,6 +21,9 @@ test('words find a thing in every chain, and the chains are chosen from a long l
   await words.fill('zelki sliwkowe')
   await expect(cards(page)).toHaveCount(3)
   await expect(cards(page).last()).toContainText('Bez ceny')
+  // Nor does it have to be the form the shops use.
+  await words.fill('zefirków')
+  await expect(cards(page)).toHaveCount(20)
   await words.fill('zelki')
 
   // Those the person goes to stand in the row, and the others are a tap away.
