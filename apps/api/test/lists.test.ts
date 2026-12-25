@@ -54,6 +54,12 @@ describe('a tile of a shop', () => {
     ['Herbata czarna 25tx2g', null, 50, 'g'],
     ['Lizaki 80 szt. x 8g', null, 640, 'g'],
     ['Tortilla 280 g (4 szt x 25 cm)', '280 g', 280, 'g'],
+    ['Herbatka dzika róża (20 tb.) 3.5 g', null, 70, 'g'],
+    ['Herbata czarna (20 torebek) 30 g', null, 30, 'g'],
+    ['Jogurt naturalny 370g+30g', null, 400, 'g'],
+    ['Napój 2 l + 200 ml gratis', null, 2200, 'ml'],
+    ['Kotleciki z kurczaka 250 g + sos 25 ml', null, 250, 'g'],
+    ['Szynka 90 g + 10 g (100 g)', '90 g + 10 g', 100, 'g'],
     // A weight says more than a count, unless the name has a weight as well: that may be of one, or of all.
     ['Cebula 6-8 szt.', '1 kg', 1000, 'g'],
     ['Baton 30 g 24 szt.', '30 g', 24, 'piece'],
@@ -67,6 +73,14 @@ describe('a tile of a shop', () => {
     expect(facts(tile('2', 'DR. OETKER Budyń waniliowy 40 g', { brand: 'DR. OETKER' }))).toMatchObject({ name: 'Budyń waniliowy 40 g', brand: 'Dr. Oetker' })
     expect(facts(tile('3', 'COCA-COLA Napój 1 l', { brand: 'COCA-COLA' }))).toMatchObject({ name: 'Napój 1 l', brand: 'Coca-Cola' })
     expect(facts(tile('4', '*Jabłka  Golden BIO 1 kg #'))).toMatchObject({ name: 'Jabłka Golden BIO 1 kg', amount: 1000 })
+  })
+
+  it('has no word of what one gets back for the bottle', () => {
+    const drink = (name: string) => facts(tile('1', name, { path: ['Napoje'], size: '50 g' }))
+    for (const words of [' + kaucja 50 gr', ' do ceny doliczana jest kaucja 0,50 zł.', ' KAUCJA DRS', ' + 50 gr kaucji', ' (cena zawiera 1 zł kaucji za butelkę)', ' do ceny + kaucja 50 g']) {
+      expect(drink(`Woda gazowana 1,5l${words}`)).toMatchObject({ name: 'Woda gazowana 1,5l', amount: 1500, unit: 'ml' })
+    }
+    expect(drink('Kaucja za butelkę')).toBeUndefined()
   })
 
   it.each([

@@ -63,6 +63,12 @@ describe('the feed of Frisco', () => {
     ])
   })
 
+  it('has the price without what one gets back for the bottle', async () => {
+    const { tiles } = await listed(product('1', 'Piwo bezalkoholowe (cena zawiera 1 zł kaucji za butelkę)', ['Alkohole', 'Piwa', 'Bezalkoholowe'], { grammage: 0.5, unitOfMeasure: 'Litre', price: { price: 6.49, priceBeforeDiscount: 7.49 } }))
+    expect(tiles[0]).toMatchObject({ priceGr: 549, regularPriceGr: 649 })
+    expect(factsOf(tiles[0])).toMatchObject({ name: 'Piwo bezalkoholowe', priceGr: 649, amount: 500, unit: 'ml' })
+  })
+
   it('has the price of a whole pack, whether it is weighed or a case of several', async () => {
     const { tiles } = await listed(product('1', 'Schab wieprzowy (500g-700g)', ['Mięso i wędliny', 'Wieprzowina'], { grammage: 0.6, isVariableWeight: true, price: { price: 17.99 } }), product('2', 'Woda niegazowana', ['Napoje', 'Woda'], { grammage: 9, unitOfMeasure: 'Litre', packSize: 6 }), product('3', 'Jajka', CHEESE, { grammage: 10, unitOfMeasure: 'Piece' }))
     expect(tiles.map((tile) => factsOf(tile))).toMatchObject([{ amount: 600, unit: 'g', loose: false, priceGr: 1799 }, { amount: 9000, unit: 'ml' }, { amount: 10, unit: 'piece' }])

@@ -59,8 +59,8 @@ export function toldApart(things: readonly Described[]): Tile[] {
   return all.map(({ tile, key, words }) => (wordsBy.get(key)!.size > 1 && words !== '' && !tile.name.endsWith(words) ? { ...tile, name: `${tile.name} ${words}` } : tile))
 }
 
-const MEASURE = /(?:\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l|szt)(?![\p{L}\d])/giu
-/** The size a name has last, but for what is in brackets, as the pieces of a pack are: "40 g (20 x 2 g)". */
+const MEASURE = /(?:(?:\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l)\s*\+\s*)*(?:\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l|szt)(?![\p{L}\d])/giu
+/** The size a name has last, but for what is in brackets, as the pieces of a pack are: "40 g (20 x 2 g)", "90 g + 10 g (100 g)". */
 export const sizeIn = (name: string): string | null => (name.replace(/\([^)]*\)/g, ' ').match(MEASURE) ?? name.match(MEASURE))?.at(-1) ?? null
 
 const SIZES = /\d[\d\s.,x]*(?:(?:(?:k?g|m?l)?\s*\/|[–-])\s*\d[\d\s.,x]*)+(?:k?g|m?l|szt)(?!\p{L})/iu

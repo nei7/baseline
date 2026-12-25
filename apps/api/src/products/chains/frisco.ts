@@ -64,7 +64,10 @@ function pathOf({ primaryCategory, categories = [] }: Listed): string[] {
   return primaryCategory?.parentPath.split(',').reverse().flatMap((id) => names.get(id) ?? []) ?? []
 }
 
-const inGrosze = (zloty: number | undefined): number | null => (zloty === undefined ? null : Math.round(zloty * 100))
+const inGrosze = (zloty: number): number => Math.round(zloty * 100)
+
+/** "(cena zawiera 1 zł kaucji za butelkę)": what one gets back for the bottle is no part of the price. */
+const depositIn = (name: string): number => Number(/cena zawiera (\d+(?:,\d+)?) zł kaucji/i.exec(name)?.[1]?.replace(',', '.') ?? 0)
 
 /** One "to 2026-12-31T00:00" ends with the day before, and so does one that ends five minutes later. */
 const lastDay = (validTo: string): string => localDateAt(new Date(validTo), 'Europe/Warsaw', 1)
@@ -74,6 +77,7 @@ function tileOf(product: Listed): Tile | null {
   const shelves = path.join(' > ')
   if (!isFood(product, shelves)) return null
   const { price: { price, priceBeforeDiscount = 0, validTo } = {} } = product
+  const deposit = depositIn(product.name.pl)
   return {
     id: product.productId,
     name: [product.subbrand, product.name.pl].filter(Boolean).join(' '),
@@ -82,8 +86,8 @@ function tileOf(product: Listed): Tile | null {
     photo: product.imageUrl ?? null,
     path,
     size: `${product.grammage} ${UNITS[product.unitOfMeasure] ?? ''}`,
-    priceGr: inGrosze(price),
-    ...(price !== undefined && priceBeforeDiscount > price && { regularPriceGr: inGrosze(priceBeforeDiscount), offerTo: validTo ? lastDay(validTo) : null }),
+    priceGr: price === undefined ? null : inGrosze(price - deposit),
+    ...(price !== undefined && priceBeforeDiscount > price && { regularPriceGr: inGrosze(priceBeforeDiscount - deposit), offerTo: validTo ? lastDay(validTo) : null }),
     barcode: product.ean,
     ...(FOR_CHILDREN.test(shelves) && { forChildren: true })
   }

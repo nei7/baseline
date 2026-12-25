@@ -110,8 +110,10 @@ const calm = (name: string): string => {
   return letters.length > 5 && letters.replace(/[^\p{Lu}]/gu, '').length > 0.8 * letters.length ? name.toLowerCase() : name
 }
 
-/** "*ANDECHSER Jogurt" and "Jabłka BIO 1 kg #": the shop means something by them, but does not say what. */
-const unmarked = (name: string): string => name.replace(/\s+/g, ' ').replace(/^[\s*#]+|[\s*#]+$/g, '')
+/** What one gets back for the bottle: "1,5l + kaucja 50 gr", "do ceny doliczana jest kaucja 1 zł", "0.5L PET KAUCJA", "(cena zawiera 1 zł kaucji za butelkę)". */
+const DEPOSIT = /\s*(?:\(?cena zawiera|do ceny|\+)?[^\p{L}\d]*(?:(?:dolicz\p{L}*|jest|\d+(?:[.,]\d+)?\s*(?:zł|gr))[^\p{L}\d]*)*kaucj.*$/iu
+/** Without that, and without "*" and "#", as in "*ANDECHSER Jogurt": the shop means something by them, but does not say what. */
+const unmarked = (name: string): string => name.replace(DEPOSIT, '').replace(/\s+/g, ' ').replace(/^[\s*#]+|[\s*#]+$/g, '')
 
 const UNITS: [RegExp, (count: number) => string][] = [
   [/(\d+(?:[.,]\d+)?)\s*(?:dag|dkg)(?!\p{L})/giu, (count) => `${count * 10} g`],
@@ -122,22 +124,39 @@ const UNITS: [RegExp, (count: number) => string][] = [
 ]
 /** "100 torebek x 2 g", "25tx2g", "88szt.*2g" */
 const COUNTED = /(\d+)\s*(?:szt|sasz|toreb|kopert|kaps|tabl|porcj|opak|kost[ek]|tb|t)\p{L}*\.?\s*[x×*]\s*(?=\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)(?!\p{L}))/giu
+/** "(20 tb.) 3.5 g" is what one bag holds, as nobody makes bags of 0.2 g. "(20 torebek) 30 g" is all of them. */
+const BAGS = /\((\d+)\s*(?:tb|toreb|sasz)\p{L}*\.?\)\s*(\d+(?:[.,]\d+)?)\s*g(?!\p{L})/giu
+const LEAST_IN_A_BAG = 0.3
+const inBags = (whole: string, count: string, grams: string): string => (Number(grams.replace(',', '.')) < LEAST_IN_A_BAG * Number(count) ? `${count} x ${grams} g` : whole)
 /** Every size in the units the app knows: "25 dag" is 250 g, and "20*2g" is 20 x 2g. */
-const inUnits = (text: string): string => UNITS.reduce((all, [unit, say]) => all.replace(unit, (_, count: string) => say(Math.round(Number(count.replace(',', '.')) * 1000) / 1000)), text.replace(COUNTED, '$1 x ').replace(/(?<=\d)\s?[*×]\s?(?=\d)/g, ' x '))
+const inUnits = (text: string): string =>
+  UNITS.reduce(
+    (all, [unit, say]) => all.replace(unit, (_, count: string) => say(Math.round(Number(count.replace(',', '.')) * 1000) / 1000)),
+    text.replace(COUNTED, '$1 x ').replace(/(?<=\d)\s?[*×]\s?(?=\d)/g, ' x ').replace(BAGS, inBags)
+  )
 
 /** "880 g / 430 g" is what is in the tin, and what is left without the juice. */
 const WITH_JUICE = /(\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l))\s*\/\s*\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)\s*$/i
 /** Where "Tuszka z kurczaka 1400-2100 g" ends is no size. */
 const AT_END = /(?:(?:\d+\s*x\s*)?(?<![\d.,]|\d[-–])\d+(?:[.,]\d+)?)\s*(?:kg|g|ml|l|szt\.?)\s*$/i
 const atEnd = (text: string): string | undefined => WITH_JUICE.exec(text)?.[1] ?? AT_END.exec(text)?.[0]
+/** "370 g + 30 g gratis", "250 g + sos 25 ml", "2 x 84 g + 2 x 78 g" */
+const TOGETHER = /(?<![\d.,])(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)(?:\s*\+\s*(?:\p{L}+\s+)?(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l))+(?=\s*(?:gratis)?\s*$)/iu
 
 type Amount = ReturnType<typeof packed>
+/** All of what a pack has in several parts, but for the sauce that goes with it. */
+function whole(text: string): Amount {
+  const [first, ...others] = (TOGETHER.exec(text)?.[0].split('+') ?? []).map(packed)
+  if (!first || first.amount === null) return packed(atEnd(text))
+  return { amount: others.reduce((sum, { amount, unit }) => sum + (unit === first.unit ? amount : 0), first.amount), unit: first.unit }
+}
 const isWeighed = ({ unit }: Amount): boolean => unit !== null && unit !== 'piece'
 
 /** How much is in a pack, by the end of its name or, where that says nothing, by the size next to it. */
 export function amountOf(name: string, size: string | null | undefined): Amount {
   const [called, written] = [inUnits(name), inUnits(size ?? '')]
-  const [inName, beside] = [packed(atEnd(called)), packed(atEnd(written) ?? written)]
+  const inName = whole(called)
+  const beside = [whole(written), packed(written)].find(({ amount }) => amount !== null) ?? packed()
   if (inName.amount === null) return beside
   // "Cebula 6-8 szt." is the kilogram next to it. Of "Baton 30 g 24 szt." nobody knows if that is one of them, or all.
   return inName.unit === 'piece' && isWeighed(beside) && !isWeighed(packed(called)) ? beside : inName
