@@ -1,5 +1,5 @@
 import { type Food, type FoodInput, normaliseText } from '@baseline/shared'
-import { type ShelfCard, twinsOf } from './products'
+import { type ShelfCard, byFood } from './products'
 
 /** A food in the answer to a search, with its card when a shop sells it. */
 export interface FoundFood { food: Food, card: ShelfCard | null }
@@ -47,7 +47,7 @@ const calledOf = ({ name, brand }: { name: string, brand: string | null }) => `$
  * has eaten it before: then it is one of their foods.
  */
 export function foundBy(query: string, foods: readonly Food[], cards: readonly ShelfCard[]): Found {
-  const sold = new Map(cards.flatMap(card => (card.product ? [card.product, ...twinsOf(card.product)] : []).flatMap(({ foodId }) => (foodId ? [[foodId, card] as const] : []))))
+  const sold = new Map(cards.flatMap(card => byFood(card.product ? [card.product] : []).map(([foodId]) => [foodId, card] as const)))
   const chosen = new Map(cards.flatMap(card => (card.matched?.by === 'person' && card.matched.foodId ? [[card.matched.foodId, card] as const] : [])))
   const isOfShop = (food: Food) => !food.custom && food.lastGrams === null && sold.has(food.id)
 

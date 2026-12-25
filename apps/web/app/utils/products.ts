@@ -1,4 +1,4 @@
-import { type Aisle, BAND_FROM, type Claim, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, DELIVERERS, type Deliverer, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -8,8 +8,8 @@ export interface CardPrice {
   priceGr: number
   amount: number | null
   unit: OfferUnit | null
-  /** The offer, the price before it (an offer may be a condition alone), the site of the chain, its shop at Glovo, or the person. */
-  source: 'offer' | 'before' | 'site' | 'glovo' | 'paid'
+  /** The offer, the price before it (an offer may be a condition alone), the site of the chain, somebody who delivers from its shops, or the person. */
+  source: 'offer' | 'before' | 'site' | Deliverer | 'paid'
   /** The day of a price outside an offer; for the price before an offer that is over, the day it began. */
   seenOn: LocalDate | null
   /** The last day of a price of the site, where the site names one. */
@@ -80,6 +80,10 @@ const entryOf = (chain: string, name: string) => `${normaliseText(chainOf(chain)
 /** The same product under other numbers of its shop. A copy kept on the device by an earlier version knows none of them, or only the numbers. */
 export const twinsOf = ({ sameAs }: ShopProduct): Twin[] => (sameAs ?? []).filter(twin => typeof twin === 'object')
 
+/** Products by the food of the app they are, under every number of their shop. */
+export const byFood = (products: readonly ShopProduct[]): [foodId: string, product: ShopProduct][] =>
+  products.flatMap(product => [product, ...twinsOf(product)].flatMap(({ foodId }) => (foodId ? [[foodId, product] satisfies [string, ShopProduct]] : [])))
+
 /** Under what a price of a thing may be in the price book. A new one goes under the first: the shop calls it the same all the time, and leaflets do not. */
 const bookNames = (product: ShopProduct | null, offers: readonly Offer[]): string[] => [...(product ? [product, ...twinsOf(product)].map(listName) : []), ...offers.map(({ name }) => listName({ name, brand: null }))]
 
@@ -97,7 +101,7 @@ function lastPaid(prices: readonly Price[]): Map<string, Price> {
 
 /** Who has the price of a product outside offers, and of which day it is. A copy kept by an earlier version knew only the site. */
 const siteSource = ({ pricedBy, pricedOn, readOn }: ShopProduct) => ({ source: pricedBy ?? 'site', seenOn: pricedOn ?? readOn }) as const
-/** What the site of the chain, or Glovo, asks for it on a day. What it costs after the last day of a price nobody knows. A copy kept by an earlier version says of no last day. */
+/** What the site of the chain, or somebody who delivers, asks for it on a day. What it costs after the last day of a price nobody knows. A copy kept by an earlier version says of no last day. */
 const siteAsks = ({ priceGr, priceTo }: ShopProduct, day: LocalDate) => priceGr !== null && (priceTo ?? day) >= day
 
 const isOver = (offer: Offer, today: LocalDate) => offer.validTo < today
@@ -272,18 +276,27 @@ export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[]): ShelfCa
     .map(({ other }) => other)
 }
 
+/** Who delivers asks mostly more than the shop does. Only of Biedronka the prices at Glovo are those of the shop: 36 of 37 compared on 2026-12-23. */
+export function delivererOf({ chain, price }: Pick<ShelfCard, 'chain' | 'price'>): Deliverer | null {
+  const who = DELIVERERS.find(one => one === price?.source) ?? null
+  return who === 'glovo' && chainOf(chain) === 'Biedronka' ? null : who
+}
+
 /** The name rules pass over it, but it costs more for a reason. */
 const isOrganic = (card: ShelfCard) => fullNames(card).some(name => /(?<!\p{L})(?:bio|eko|ekologiczn\p{L}+)(?!\p{L})/iu.test(name))
 
-/** By how much a kilogram or a litre costs less there. null when it does not, or when the two cannot be compared. */
+/** By how much a kilogram or a litre costs less there. null when it does not, or when the two cannot be compared: what costs so much delivered may cost less in the shop. */
 export function savedThere(card: ShelfCard, other: ShelfCard): UnitPrice | null {
   const [here, there] = [perMeasure(card), perMeasure(other)]
-  if (!here || !there || here.per !== there.per || there.gr >= here.gr || isOrganic(card) !== isOrganic(other)) return null
+  if (!here || !there || here.per !== there.per || there.gr >= here.gr || isOrganic(card) !== isOrganic(other) || delivererOf(card)) return null
   return { gr: here.gr - there.gr, per: here.per }
 }
 
 /** In plain words, where they are known: a brand says nothing about what a thing is like. */
 const plainName = ({ product, offer }: ShelfCard): string => product?.name ?? offer!.product
+
+/** What the server is asked, to say what is like it in all the chains (GET /shop-products/like). */
+export const likeQuestionOf = (card: ShelfCard) => ({ name: fullNames(card)[0]!.trim(), plain: plainName(card), chain: chainOf(card.chain), category: card.category ?? undefined })
 
 /** What a card is called and of what kind it is, by how things are called in all. */
 function callingOf(card: ShelfCard, words: WordCounts) {

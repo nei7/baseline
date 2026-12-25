@@ -1,6 +1,6 @@
 import { type FoodScore, type Offer, type Price, type ReadyRecipe, type Recipe, type ShopProduct, type Twin, type WordCounts } from '@baseline/shared'
 import { describe, expect, it } from 'vitest'
-import { type ShelfCard, alikeCards, cardAt, cardsOf, chosenCards, elsewhere, isNameAlone, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere, wordsIn } from '../../app/utils/products'
+import { type ShelfCard, alikeCards, byFood, cardAt, cardsOf, chosenCards, delivererOf, elsewhere, isNameAlone, isOfOpenFoodFacts, isPictureBorrowed, isSameOffer, isToCookFrom, isUnconfirmed, knownPrices, leftOf, likeQuestionOf, nameSaysSize, noFilters, otherNameOf, pickOf, plainNameOf, picturesOf, productPath, proteinOfCard, savedThere, wordsIn } from '../../app/utils/products'
 import { recipeRows } from '../../app/utils/recipes'
 
 const TODAY = '2026-12-21'
@@ -382,6 +382,13 @@ describe('looking for a product', () => {
   })
 })
 
+describe('products by the food they are', () => {
+  it('are found under every number of their shop', () => {
+    const butter = product('Masło', { foodId: 'food-1', sameAs: [{ id: 'lidl-2', name: 'Masło', brand: null, url: '', foodId: 'food-2' }, { id: 'lidl-3', name: 'Masło', brand: null, url: '', foodId: null }] })
+    expect(byFood([butter, product('Mleko')])).toEqual([['food-1', butter], ['food-2', butter]])
+  })
+})
+
 describe('what a chain says of its products', () => {
   it('may be no more than the name', () => {
     const nameAlone = (extra: Partial<ShopProduct>, offers: Offer[] = []) => isNameAlone(cardsOf([product('Herbata', extra)], offers, [], TODAY)[0]!)
@@ -505,6 +512,24 @@ describe('what stands around a product on its page', () => {
     const tomorrow = offer('Marchew', { chain: 'Dino', priceGr: 199, amount: 1000, unit: 'g', validFrom: '2026-12-22' })
     expect(saved(at('Lidl', 399), at('Dino', 399), [tomorrow])).toBeNull()
     expect(saved(at('Lidl', 399), at('Dino', 399), [{ ...tomorrow, validFrom: TODAY }])).toEqual({ gr: 200, per: 'kg' })
+    // What it costs in the shop itself nobody says, where only who delivers from it has a price. There it may be less still.
+    const delivered = { pricedBy: 'wolt', listedBy: 'wolt' } as const
+    expect(saved(at('Kaufland', 399, delivered), at('Dino', 299))).toBeNull()
+    expect(saved(at('Lidl', 399), at('Kaufland', 299, delivered))).toEqual({ gr: 100, per: 'kg' })
+  })
+
+  it('knows whose price is not that of the shop', () => {
+    const asks = (chain: string, pricedBy: ShopProduct['pricedBy'], offers: Offer[] = []) => delivererOf(cardsOf([product('Marchew', { chain, priceGr: 399, pricedBy })], offers, [], TODAY)[0]!)
+    expect([asks('Carrefour', 'glovo'), asks('Żabka', 'wolt'), asks('Auchan', 'pyszne'), asks('Lewiatan', 'bolt')]).toEqual(['glovo', 'wolt', 'pyszne', 'bolt'])
+    // Those of Biedronka at Glovo are the same, and an offer is an offer of the shop.
+    expect([asks('Biedronka', 'glovo'), asks('Lidl', 'site'), asks('Carrefour', 'glovo', [offer('Marchew', { chain: 'Carrefour' })])]).toEqual([null, null, null])
+  })
+
+  it('asks the server about a thing by its name with the brand, and in plain words', () => {
+    const [skyr] = cardsOf([product('Skyr naturalny', { brand: 'Pilos', chain: 'Carrefour' })], [offer('Pilos Skyr naturalny 150 g', { chain: 'Carrefour Express', product: 'skyr' })], [], TODAY)
+    expect(likeQuestionOf(skyr!)).toEqual({ name: 'Pilos Skyr naturalny', plain: 'Skyr naturalny', chain: 'Carrefour', category: 'dairy_eggs' })
+    const [read] = cardsOf([], [offer('Pyszna Dolina Poranek', { product: 'jogurt naturalny', category: null })], [], TODAY)
+    expect(likeQuestionOf(read!)).toEqual({ name: 'Pyszna Dolina Poranek', plain: 'jogurt naturalny', chain: 'Lidl', category: undefined })
   })
 
   it('shows things of the same kind, the most alike in name first, then the better rated', () => {
