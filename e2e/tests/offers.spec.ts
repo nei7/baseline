@@ -4,43 +4,15 @@
  * shopping list, in recipes and without a connection, a page for each product, meals out of what was
  * picked there, and leaflets the server loads by itself.
  * Runs after nutrition.spec.ts, as the account first-day.spec.ts set up. What the shops sell is in
- * apps/api/test/setup/shop-products.ts.
+ * apps/api/test/setup/shop-products.ts, and three hundred things of other chains in apps/api/scripts/e2e-shelf.ts.
  */
 import { type Locator, type Page, confirmed, expect, personDay, test } from './fixtures'
-
-const OWNER = { email: 'ala@example.test', password: 'correct horse battery staple' }
-
-async function logIn(page: Page) {
-  await page.goto('/login')
-  await page.getByLabel('E-mail').fill(OWNER.email)
-  await page.getByLabel('Hasło').fill(OWNER.password)
-  await page.getByRole('button', { name: 'Zaloguj się' }).click()
-  await expect(page).toHaveURL(/\/$/)
-}
+import { cards, chainRow, chooseChains, fitsTheScreen, installed, logIn, openCard, title, toProducts, total, written } from './shelf'
 
 const said = (date: string) => `${Number(date.slice(8))}.${date.slice(5, 7)}`
 
-/** The cards of the products page: all that are shown, or those that say something. */
-const cards = (page: Page, text?: string) => {
-  const all = page.getByRole('region', { name: 'Produkty', exact: true }).getByRole('listitem')
-  return text === undefined ? all : all.filter({ hasText: text })
-}
-/** What stands at the top of a page. */
-const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true })
-/** The page of a product: all of its card but the buttons leads there, here the picture. */
-async function openCard(page: Page, card: Locator, name: string) {
-  await card.click({ position: { x: 40, y: 40 } })
-  await expect(title(page, name)).toBeVisible()
-}
-/** Back to all the products, by the link at the top of the page of one. */
-async function toProducts(page: Page) {
-  await page.getByRole('link', { name: 'Produkty', exact: true }).click()
-  await expect(title(page, 'Produkty')).toBeVisible()
-}
 /** The offers on the page of a product. */
 const offersOf = (page: Page) => page.getByRole('region', { name: 'Promocje', exact: true }).getByRole('listitem')
-/** Nothing sticks out to the side of the screen. */
-const fitsTheScreen = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 const pressed = async (button: Locator) => {
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
@@ -289,8 +261,8 @@ test('what the shops sell stands next to what they have on offer', async ({ page
   await page.goto('/nutrition')
   await page.getByRole('link', { name: 'Produkty', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Produkty' })).toBeVisible()
-  // Four offers and seven products, of which the peppers are one of the four.
-  await expect(page.getByRole('status').filter({ hasText: '10 produktów' })).toBeVisible()
+  // Four offers and 288 things that the shops sell, of which the peppers are one of the four.
+  await expect(total(page, '291 produktów')).toBeVisible()
   await expect(cards(page).first()).toContainText('W promocji')
   await expect(cards(page, 'Papryka czerwona')).toHaveCount(1)
   await expect(cards(page, 'Papryka czerwona')).toContainText('8,99 zł/kg')
@@ -395,8 +367,10 @@ test('what only Open Food Facts knows stands last, and the rest of it is found b
   await expect(biscuits).toContainText(/5,29\szł/)
   await expect(biscuits).toContainText('cena w Glovo, 20.12')
 
-  // Nobody has seen it in the shop: it says so, stands last, and can be left out.
+  // Nobody has seen it in the shop: it says so, stands behind all that is sold there, and can be left out.
   const flakes = cards(page, 'Płatki jaglane 400 g')
+  await chooseChains(page, 'Biedronka')
+  await expect(total(page, '4 produkty')).toBeVisible()
   await expect(cards(page).last()).toContainText('Płatki jaglane 400 g')
   await expect(flakes).toContainText('Nie wiemy, czy jest jeszcze w sprzedaży. Znamy to z Open Food Facts, ze zdjęcia z marca 2025.')
   await pressed(page.getByRole('button', { name: 'Potwierdzone w sklepie' }))
@@ -407,7 +381,7 @@ test('what only Open Food Facts knows stands last, and the rest of it is found b
   // Their pages say who has them, and lead there.
   await openCard(page, biscuits, 'Herbatniki maślane 200 g')
   const shops = page.getByRole('region', { name: 'Gdzie kupić' })
-  await expect(shops).toContainText('Biedronka sprzedaje to w Glovo. Nie wiemy, czy dziś leży na półce.')
+  await expect(shops).toContainText('Biedronka sprzedaje to przez Glovo. Nie wiemy, czy dziś leży na półce.')
   await expect(page.getByRole('link', { name: 'Zobacz w Glovo' })).toHaveAttribute('href', 'https://glovoapp.com/pl/pl/warszawa/stores/biedronka-waw')
   await toProducts(page)
   await openCard(page, flakes, 'Płatki jaglane 400 g')
@@ -415,6 +389,11 @@ test('what only Open Food Facts knows stands last, and the rest of it is found b
   await expect(page.getByRole('link', { name: 'Zobacz w Open Food Facts' })).toHaveAttribute('href', 'https://pl.openfoodfacts.org/product/5900000000107')
   await fitsTheScreen(page)
   await toProducts(page)
+  // One tap takes the chain off again, and it is no longer in the row: the person has no shop of it.
+  const biedronka = chainRow(page).getByRole('button', { name: 'Biedronka', exact: true })
+  await biedronka.click()
+  await expect(biedronka).toHaveCount(0)
+  await expect(total(page, '291 produktów')).toBeVisible()
 
   // What no shop is known to have is under the products, and only for words.
   const others = page.getByRole('region', { name: 'Inne produkty z Open Food Facts' })
@@ -432,9 +411,10 @@ test('what only Open Food Facts knows stands last, and the rest of it is found b
   await curd.getByRole('button', { name: 'Dodaj do listy zakupów: Twaróg chudy' }).click()
   await expect(curd.getByRole('button', { name: 'Jest na liście zakupów: Twaróg chudy' })).toBeDisabled()
   // They have no shop: narrowed down to one, there is nothing of them.
-  await page.getByRole('group', { name: 'Z których sklepów' }).getByRole('button', { name: 'Biedronka' }).click()
+  const lidl = chainRow(page).getByRole('button', { name: 'Lidl', exact: true })
+  await lidl.click()
   await expect(others).toHaveCount(0)
-  await page.getByRole('group', { name: 'Z których sklepów' }).getByRole('button', { name: 'Biedronka' }).click()
+  await lidl.click()
   await expect(others.getByRole('listitem')).toHaveCount(2)
 
   // Without a signal the products are there, and the others are not spoken of.
@@ -489,21 +469,15 @@ test('a card leads to the page of its product, and its buttons do not', async ({
   await removed
 })
 
-test('the way back from a product leads to the list as it was left', async ({ page, context }) => {
-  // More products than the list shows at first. They are made up on the way, for the other tests count the few there are.
-  await context.route(/\/api\/v1\/shop-products$/, async (route) => {
-    const response = await route.fetch()
-    const list = (await response.json()) as { items: { id: string, name: string }[] }
-    const bread = list.items.find(({ name }) => name === 'Chleb żytni')!
-    const more = Array.from({ length: 100 }, (_, n) => ({ ...bread, id: `${bread.id}-${n + 1}`, name: `Chleb wymyślony ${n + 1}` }))
-    await route.fulfill({ response, json: { ...list, items: [...list.items, ...more] } })
-  })
+test('the way back from a product leads to the list as it was left', async ({ page }) => {
   await logIn(page)
   await page.goto('/nutrition/products')
-  const lidl = page.getByRole('button', { name: 'Lidl', exact: true })
-  await pressed(lidl)
+  // Fifteen things of each, of which one is the same in all.
+  await chooseChains(page, 'Aldi', 'Auchan', 'Dealz', 'Kaufland', 'Netto', 'Spar', 'Żabka')
+  await expect(total(page, '99 produktów')).toBeVisible()
   await expect(cards(page)).toHaveCount(48)
-  await page.getByRole('button', { name: 'Pokaż więcej' }).click()
+  const more = page.getByRole('button', { name: 'Pokaż więcej' })
+  await more.click()
   await expect(cards(page)).toHaveCount(96)
   const far = cards(page).nth(75)
   await far.scrollIntoViewIfNeeded()
@@ -518,14 +492,17 @@ test('the way back from a product leads to the list as it was left', async ({ pa
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     await back()
     await expect(cards(page)).toHaveCount(96)
-    await expect(lidl).toHaveAttribute('aria-pressed', 'true')
+    await expect(chainRow(page).getByRole('button', { name: 'Kaufland', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(place).toBe(left)
   }
+  // The list goes on from there, to its end.
+  await more.click()
+  await expect(cards(page)).toHaveCount(99)
+  await expect(more).toHaveCount(0)
 })
 
 test('a product is at its address, also without a signal, and an address with nothing at it says so', async ({ page, context }) => {
   await logIn(page)
-  const { items } = (await (await page.request.get('/api/v1/shop-products')).json()) as { items: { id: string, name: string }[] }
   const bread = title(page, 'Chleb żytni')
   const missing = page.getByText('Nie ma tu takiego produktu')
   /** Keeps back one answer of the server for a moment; says whether it has come. */
@@ -540,8 +517,8 @@ test('a product is at its address, also without a signal, and an address with no
   }
 
   // The first page this device ever opens of the products: the bread is the first thing it says.
-  await late(/\/api\/v1\/shop-products$/)
-  await page.goto(`/nutrition/products/${items.find(({ name }) => name === 'Chleb żytni')!.id}`)
+  await late(/\/api\/v1\/shop-products\/lidl-11000002$/)
+  await page.goto('/nutrition/products/lidl-11000002')
   await expect(bread.or(missing)).toBeVisible()
   expect(await bread.or(missing).innerText()).toBe('Chleb żytni')
   await context.unrouteAll()
@@ -549,11 +526,10 @@ test('a product is at its address, also without a signal, and an address with no
   await expect(bread).toBeVisible()
 
   // Opened anew with nobody to answer, it comes from the device.
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready
-  })
+  await installed(page)
   await page.reload()
   await expect(bread).toBeVisible()
+  await written(page)
   await context.setOffline(true)
   await page.reload()
   await expect(bread).toBeVisible()
@@ -562,7 +538,7 @@ test('a product is at its address, also without a signal, and an address with no
   await context.setOffline(false)
 
   // Whoever answers last may be the one who has it: nothing is missing before that.
-  for (const last of [/\/api\/v1\/shop-products$/, /\/api\/v1\/offers\?/, /\/api\/v1\/offers\/ended\?/]) {
+  for (const last of [/\/api\/v1\/shop-products\/nie-ma-takiego$/, /\/api\/v1\/shop-products\/mine\?/, /\/api\/v1\/offers\?/, /\/api\/v1\/offers\/ended\?/]) {
     const came = await late(last)
     await page.goto('/nutrition/products/nie-ma-takiego')
     await expect(missing).toBeVisible()
@@ -658,10 +634,10 @@ test('a picture that did not come is asked for again', async ({ page, context })
   })
   await page.reload()
   await expect(title(page, name)).toBeVisible()
-  // Until then an icon stands in its place.
+  // Until then an icon stands in its place. The last place there is gets five seconds before it is asked again.
   await expect.poll(() => asked).toBe(1)
   await expect(picture).toHaveCount(0)
-  await expect(picture).toBeVisible()
+  await expect(picture).toBeVisible({ timeout: 10_000 })
   await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(300)
   expect(asked).toBe(2)
 })
@@ -1152,9 +1128,7 @@ test('the address of an older offer leads to the thing, also when the thing goes
   await expect(title(page, cocoa.name)).toBeVisible()
   await expect(offersOf(page)).toContainText(`Była od ${said(personDay(-9))} do ${said(personDay(-3))}`)
   // The device knows it too.
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready
-  })
+  await installed(page)
   await page.reload()
   await expect(title(page, cocoa.name)).toBeVisible()
   await context.setOffline(true)
@@ -1174,17 +1148,24 @@ test('a list that did not come is said to be missing, and nothing else is', asyn
   await logIn(page)
   const fails = (answer: RegExp) => context.route(answer, route => route.fulfill({ status: 500, json: { type: 'about:blank', title: 'Error', status: 500, code: 'internal_error' } }))
   const missing = title(page, 'Nie ma tu takiego produktu')
-  for (const answer of [/\/api\/v1\/shop-products$/, /\/api\/v1\/offers\?/, /\/api\/v1\/offers\/ended\?/]) {
+  /** What of the person the list and the page of a product are both put together of. */
+  const theirs = [/\/api\/v1\/shop-products\/mine\?/, /\/api\/v1\/offers\?/, /\/api\/v1\/offers\/ended\?/]
+  for (const answer of [/\/api\/v1\/shop-products\/nie-ma-takiego$/, ...theirs]) {
     await fails(answer)
     await page.goto('/nutrition/products/nie-ma-takiego')
-    // It may be on the list that did not come.
+    // It may be in the answer that did not come.
     await expect(title(page, 'Coś poszło nie tak po naszej stronie. Spróbuj ponownie.')).toBeVisible()
     await expect(missing).toHaveCount(0)
     await context.unrouteAll()
     await retry(page).click()
     await expect(missing).toBeVisible()
+  }
 
-    // What the device has a copy of is there, with a word on how old it may be.
+  // What the device has a copy of is there, with a word on how old it may be.
+  await page.goto('/nutrition/products')
+  await expect(cards(page, 'Chleb żytni')).toBeVisible()
+  await written(page)
+  for (const answer of theirs) {
     await fails(answer)
     await page.goto('/nutrition/products')
     await openCard(page, cards(page, 'Chleb żytni'), 'Chleb żytni')
@@ -1196,6 +1177,21 @@ test('a list that did not come is said to be missing, and nothing else is', asyn
     await expect(offline(page)).toHaveCount(0)
     await expect(cards(page, 'Chleb żytni')).toBeVisible()
   }
+  // The list itself, which the device then makes of what it has, and the product by its address.
+  await fails(/\/api\/v1\/shop-products\?/)
+  await page.goto('/nutrition/products')
+  await expect(offline(page)).toBeVisible()
+  await expect(cards(page, 'Chleb żytni')).toBeVisible()
+  await context.unrouteAll()
+  await retry(page).click()
+  await expect(offline(page)).toHaveCount(0)
+  await expect(cards(page, 'Chleb żytni')).toBeVisible()
+  await fails(/\/api\/v1\/shop-products\/lidl-11000002$/)
+  await openCard(page, cards(page, 'Chleb żytni'), 'Chleb żytni')
+  await expect(offline(page)).toBeVisible()
+  await context.unrouteAll()
+  await retry(page).click()
+  await expect(offline(page)).toHaveCount(0)
 })
 
 test('an answer that was on its way does not undo what was done meanwhile', async ({ page, context }) => {
@@ -1339,13 +1335,17 @@ test('an offer read from the page of a product stays there when it is saved, and
     ingredientsFrom: 'maker', ingredientsPage: { name: 'Piekarnia Testowa', url: 'https://piekarnia.test/chleb-zytni' },
     per100: { kcal: 215, proteinG: 6, fatG: 1.2, carbsG: 43, fiberG: 7, sugarsG: 3, satFatG: 0.2, saltG: 1.1 }, per100From: 'elsewhere', per100Page: { name: 'Sklep Testowy', url: 'https://sklep.test/5900000000015' }
   }
-  await context.route(/\/api\/v1\/shop-products$/, async (route) => {
+  const [pasta, bread] = await Promise.all(['biedronka-0000000001', 'lidl-11000002'].map(async id => await (await page.request.get(`/api/v1/shop-products/${id}`)).json() as { id: string })) as [{ id: string }, { id: string }]
+  const lump = { ...pasta, id: 'dino-31', chain: 'Dino', name: 'Grudka Domowa', brand: 'Krasula', url: curd.productUrl, category: 'dairy_eggs', aisle: 'dairy', amount: 250, ingredients: 'twaróg, sól', hasPicture: false, pictureFrom: null, foodId: null }
+  const dearer = { ...bread, ...elsewhere, priceTo: personDay(2) }
+  /** The products as they are, but for the bread, and with the lump among those that an offer of the person is about. */
+  await context.route(/\/api\/v1\/shop-products(\?|\/mine\?)/, async (route) => {
     const response = await route.fetch()
-    const list = (await response.json()) as { items: { id: string, name: string }[] }
-    const [pasta, bread] = ['Makaron', 'Chleb'].map(word => list.items.find(({ name }) => name.startsWith(word))!) as [object, object]
-    const lump = { ...pasta, id: 'dino-31', chain: 'Dino', name: 'Grudka Domowa', brand: 'Krasula', url: curd.productUrl, category: 'dairy_eggs', aisle: 'dairy', amount: 250, ingredients: 'twaróg, sól', hasPicture: false, pictureFrom: null, foodId: null }
-    await route.fulfill({ response, json: { ...list, items: [...list.items.filter(item => item !== bread), { ...bread, ...elsewhere, priceTo: personDay(2) }, lump] } })
+    const { items, ...list } = (await response.json()) as { items: { id: string }[] }
+    const more = route.request().url().includes('/mine?') ? [lump] : []
+    await route.fulfill({ response, json: { ...list, items: [...items.map(item => (item.id === bread.id ? dearer : item)), ...more] } })
   })
+  for (const product of [lump, dearer]) await context.route(url => url.pathname === `/api/v1/shop-products/${product.id}`, route => route.fulfill({ json: product }))
   await page.goto('/nutrition/products/dino-31')
   await expect(title(page, curd.name)).toBeVisible()
   for (const name of ['Wartości odżywcze', 'Skład']) await expect(page.getByRole('region', { name, exact: true })).toContainText('Dla produktu: Grudka Domowa (Krasula). Ze strony sieci.')
