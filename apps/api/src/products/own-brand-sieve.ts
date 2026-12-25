@@ -36,7 +36,9 @@ const POLISH_LETTER = /[ąćęłńśźż]/i
 const LIKE_POLISH = /ó(?=\p{L})(?!n|bo)/iu
 /** "Purée" and "café" are on Polish packs as well, and "jogurtové" is not. */
 const POLISH_ALPHABET = /^([a-ząćęłńóśźż]|ée|(?<=caf|pok)é)*$/i
-const lettersOf = (name: string): string => name.replace(/\P{L}/gu, '')
+const isForeign = (text: string): boolean => !POLISH_ALPHABET.test(text.replace(/\P{L}/gu, ''))
+/** With a Polish letter, and none from elsewhere. */
+export const isSurelyPolish = (text: string): boolean => POLISH_LETTER.test(text) && !isForeign(text)
 
 /** How much of a name has to be Polish, in each round of learning. The last one is what counts. */
 const POLISH_ENOUGH = [0.08, 0.45, 0.6]
@@ -55,9 +57,8 @@ const POLISH_ENOUGH = [0.08, 0.45, 0.6]
  */
 export function polishNames(names: readonly string[]): (name: string) => boolean {
   const wordsOf = (name: string) => [...new Set(normaliseText(name).match(/\p{L}+/gu) ?? [])]
-  const isForeign = (name: string) => !POLISH_ALPHABET.test(lettersOf(name))
   const words = names.map(wordsOf)
-  let areTaken = names.map((name) => POLISH_LETTER.test(name) && !isForeign(name))
+  let areTaken = names.map(isSurelyPolish)
   let isPolish = (_name: string): boolean => false
   for (const enough of POLISH_ENOUGH) {
     const seen = new Map<string, { all: number, polish: number }>()

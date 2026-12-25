@@ -19,6 +19,7 @@
     "catalog:exercises": "tsx scripts/build-exercise-catalog.ts",
     "catalog:shops": "tsx scripts/build-shop-catalog.ts",
     "catalog:products": "tsx scripts/build-product-catalog.ts",
+    "catalog:product-supplement": "tsx --env-file-if-exists=../../.env scripts/build-product-supplement.ts",
     "catalog:ingredients": "tsx scripts/build-ingredient-catalog.ts",
     "catalog:shop-products": "tsx --env-file-if-exists=../../.env scripts/build-shop-products.ts",
     "catalog:take-lists": "tsx --env-file-if-exists=../../.env scripts/take-shop-lists.ts",
