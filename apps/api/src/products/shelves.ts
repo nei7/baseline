@@ -435,6 +435,9 @@ const SHELF_OF_TINNED_DISHES = /^konserw|puszk/
 const TINNED_FISH = /konserw(?!ant)|puszk|puszc|(?:tunczyk|szprot|sardyn|makrel)\w* (?:\w+ )*(?:w (?:\w+ )?(?:olej|oliw|sos|wod|pomidor|zalew))/
 const DRIED = /suszon|liofil|kandyz/
 const DRY_SHELF = /bakali|suszon|orzech|sypk|przekask/
+/** Peas among the groceries are tinned, and a banana is dried: what is fresh stands under "Owoce i warzywa". */
+const GROCERIES = /^(?:art\w* |produkty )?spozywcze(?: |$)/
+const FRESH_SHELF = /warzyw|owoc|swiez|straczk/
 /** Herbs in a jar stand with the spices, those in a pot with the vegetables. */
 const GROUND = /suszon|mielon|otart|granul|liofil|przypraw|prymat|kamis|kotanyi/
 
@@ -528,7 +531,9 @@ function whereOf(row: Row, category: FoodCategory, thing: Thing): Aisle {
       return isOn(thing, SHELF_OF_TINNED_DISHES) ? 'canned' : aisleOf({ name: '', category })
     case 'fruits': case 'vegetables': case 'legumes':
       if (category !== 'legumes' && (DRIED.test(words) || isOn(thing, DRY_SHELF))) return 'dry'
-      return TINNED.test(words) || isOn(thing, TINNED) ? 'canned' : aisleOf({ name: '', category })
+      if (TINNED.test(words) || isOn(thing, TINNED)) return 'canned'
+      if (category !== 'legumes' && GROCERIES.test(thing.shelves[0] ?? '') && !isOn(thing, FRESH_SHELF)) return category === 'fruits' ? 'dry' : 'canned'
+      return aisleOf({ name: '', category })
     default:
       return aisleOf({ name: '', category })
   }

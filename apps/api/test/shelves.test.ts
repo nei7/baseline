@@ -187,6 +187,14 @@ describe('a shelf', () => {
     expect(placeOn(['Ryby', 'Przetwory rybne'], 'Śledź w śmietanie')).toEqual({ category: 'fish', aisle: 'fish' })
   })
 
+  it('of groceries has nothing fresh on it, unless it says so', () => {
+    const aisle = (path: string[], name: string) => placeOn(path, name)!.aisle
+    expect(aisle(['ART. SPOŻYWCZE'], 'Groszek 400 g')).toBe('canned')
+    expect(aisle(['Spożywcze', 'Zdrowy styl życia', 'Inne'], 'Banan 25 g')).toBe('dry')
+    expect(aisle(['Artykuły spożywcze', 'Owoce i warzywa'], 'Groszek cukrowy 250 g')).toBe('produce')
+    expect(aisle(['Nabiał'], 'Groszek cukrowy 250 g')).toBe('produce')
+  })
+
   it('of groats has lentils on it, and one of spices has cubes for a soup', () => {
     expect(placeOn(['Produkty sypkie', 'Kasze i ryż'], 'Soczewica zielona 400 g')).toEqual({ category: 'legumes', aisle: 'dry' })
     expect(placeOn(['Produkty sypkie', 'Przyprawy'], 'Rosół drobiowy 60 g')).toEqual({ category: 'soups_sauces', aisle: 'seasoning' })
