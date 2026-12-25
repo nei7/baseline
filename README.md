@@ -4,6 +4,32 @@ Jedna aplikacja do codziennych nawyków, treningu siłowego, żywienia, dziennik
 
 Jest dla osób, które czują się dobrze i chcą się rozwijać: budować nawyki, nabierać siły, dobrze jeść i spać, dobrze wykorzystywać dni. Podpowiedzi opierają się na badaniach zdrowych dorosłych, z podanym źródłem i uczciwą oceną siły dowodów, a asystent pomaga zobaczyć to we własnych danych. Baseline nie leczy i nie zastępuje lekarza ani terapeuty.
 
+<p align="center">
+  <a href="https://github.com/nei7/baseline/releases/latest"><img src="https://img.shields.io/github/v/release/nei7/baseline?style=for-the-badge&label=Pobierz%20na%20Androida&color=0f766e" alt="Pobierz najnowszą wersję na Androida"></a>
+</p>
+
+<p align="center">
+  <img src="docs/readme/aplikacja.gif" width="300" alt="Nagranie z aplikacji: przewijanie ekranu „Dziś”, odhaczanie nawyków, dziennik jedzenia i zaliczanie serii w trakcie treningu">
+</p>
+
+| Twój dzień | Trening | Sen |
+|:---:|:---:|:---:|
+| <img src="docs/readme/dzis.webp" width="250" alt="Ekran „Dziś”: nastrój, ocena snu, regeneracja, obciążenie i cele"> | <img src="docs/readme/trening.webp" width="250" alt="Trening w trakcie: trzy zaliczone serie przysiadu i odliczanie przerwy"> | <img src="docs/readme/sen.webp" width="250" alt="Jedna noc: fazy snu, tętno i HRV oraz godziny zaśnięcia i pobudki"> |
+| Nawyki, nastrój i cele na jednym ekranie | Podpowiedź ciężaru i licznik przerwy | Fazy snu, tętno i HRV z opaski albo zegarka |
+| **Jedzenie** | **Przepisy** | **Postępy** |
+| <img src="docs/readme/jedzenie.webp" width="250" alt="Dziennik jedzenia: energia, białko, tłuszcz i węglowodany wobec celu"> | <img src="docs/readme/przepis.webp" width="250" alt="Przepis na pieczonego łososia z oceną dla zdrowia i wartościami porcji"> | <img src="docs/readme/postepy.webp" width="250" alt="Postępy: poziom, cztery obszary i wyzwania tygodnia"> |
+| Kalorie i makroskładniki wobec Twojego celu | Gotowanie krok po kroku i ocena dania | Poziomy i wyzwania tygodnia |
+
+Na zrzutach są wymyślone dane.
+
+## Pobierz
+
+1. Na telefonie z Androidem 7.0 albo nowszym otwórz [najnowsze wydanie](https://github.com/nei7/baseline/releases/latest) i pobierz plik `.apk`. Android zapyta, czy pozwolić na instalację z tego źródła.
+2. Aplikacja potrzebuje serwera, na którym są Twoje dane. Jeśli ktoś dał Ci zaproszenie, wybierz „Mam zaproszenie” i wklej link. Jeśli nie, postaw własny serwer: potrzebny jest Docker i domena, a robi to [jedno polecenie](#zwykły-serwer).
+3. Zaloguj się adresem swojego serwera. Ten sam adres otwiera Baseline w przeglądarce, także na iPhonie i komputerze.
+
+Wspólnego, publicznego serwera nie ma.
+
 ## Stan
 
 Gotowe:
