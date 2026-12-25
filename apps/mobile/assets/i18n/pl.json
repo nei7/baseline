@@ -970,6 +970,8 @@
       "moreFoods": "Pokaż więcej produktów",
       "shops": "Ze sklepów i gazetek",
       "moreShops": "Pokaż więcej ze sklepów",
+      "chains": "{chain} i {n} inna sieć | {chain} i {n} inne sieci | {chain} i {n} innych sieci",
+      "narrow": "W sklepach jest tego więcej. Dopisz markę albo inne słowo z nazwy.",
       "noValues": "Bez wartości, przepiszesz je z etykiety",
       "page": "Strona produktu: {name}",
       "grams": "Ilość (g)",
@@ -1412,12 +1414,13 @@
     "toShops": "Wybierz sklepy",
     "chains": "Sklepy do porównania",
     "about": "ok. {price}",
+    "counting": "Sprawdzam ceny…",
     "inChain": "{chain}: {price} za {n} z {all} pozycji",
     "noneIn": "{chain}: brak cen",
     "cheapest": "Najtaniej: {price} w {n} sklepie | Najtaniej: {price} w {n} sklepach | Najtaniej: {price} w {n} sklepach",
     "part": "{chain} {price} ({n} pozycja) | {chain} {price} ({n} pozycje) | {chain} {price} ({n} pozycji)",
     "missing": "{n} pozycja nie ma ceny w tych sklepach. Po zakupach możesz ją wpisać przy pozycji w koszyku. | {n} pozycje nie mają ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku. | {n} pozycji nie ma ceny w tych sklepach. Po zakupach możesz je wpisać przy pozycjach w koszyku.",
-    "sources": "Ceny pochodzą z promocji, Twoich wpisów, stron sieci, Glovo, cen sprzed promocji w gazetkach i Open Prices. Mogą być nieaktualne.",
+    "sources": "Ceny pochodzą z promocji, Twoich wpisów, stron sieci, cen sprzed promocji w gazetkach i Open Prices, a w Biedronce też z Glovo. Mogą być nieaktualne.",
     "openPrices": "Open Prices: © autorzy Open Food Facts, licencja ODbL, stan na {date}.",
     "order": "Układ listy",
     "byAisle": "Według działów",
@@ -1427,8 +1430,9 @@
       "offer": "promocja do {date}",
       "paid": "Twoja cena z {date}",
       "site": "cena ze strony sieci, {date}",
-      "siteUntil": "cena ze strony sieci, do {date}",
+      "siteOfShop": "cena ze sklepu: {shop}, {date}",
       "glovo": "cena w Glovo, {date}",
+      "delivered": "cena przy dostawie przez {who}, {date}",
       "leaflet": "cena sprzed promocji, {date}",
       "open_prices": "Open Prices, {date}",
       "otherShop": "inny sklep tej sieci"
@@ -1480,12 +1484,11 @@
       "offer": "promocja",
       "paid": "Twoja cena",
       "site": "strona sieci",
-      "glovo": "Glovo",
       "leaflet": "cena sprzed promocji",
       "open_prices": "Open Prices"
     },
     "fix": "Popraw cenę: {price}, {day}",
-    "note": "Zapisujemy ceny z gazetek, ze stron sieci i z Glovo oraz te, które wpiszesz. O wcześniejszych cenach nic nie wiemy."
+    "note": "Zapisujemy ceny z gazetek, ze stron sieci i z aplikacji, które dowożą zakupy, oraz te, które wpiszesz. O wcześniejszych cenach nic nie wiemy."
   },
   "products": {
     "title": "Produkty",
@@ -1494,6 +1497,21 @@
     "search": "Szukaj produktu",
     "filters": "Filtry produktów",
     "chains": "Z których sklepów",
+    "chainPicker": {
+      "open": "Inne sklepy",
+      "lead": "Zaznacz jeden albo kilka. Bez zaznaczenia widać produkty ze wszystkich.",
+      "search": "Szukaj sklepu",
+      "others": "Pozostałe",
+      "none": "Nie mamy produktów z takiego sklepu.",
+      "clear": "Odznacz wszystkie",
+      "done": "Gotowe"
+    },
+    "deliverers": {
+      "glovo": "Glovo",
+      "wolt": "Wolt",
+      "pyszne": "Pyszne.pl",
+      "bolt": "Bolt"
+    },
     "onOffer": "W promocji",
     "soon": "Wkrótce w promocji",
     "priced": "Z ceną",
@@ -1531,7 +1549,7 @@
     "fixPriceNamed": "Popraw cenę: {name}",
     "openAt": {
       "site": "Zobacz na stronie sieci",
-      "glovo": "Zobacz w Glovo",
+      "delivered": "Zobacz w {who}",
       "brand": "Zobacz w Open Food Facts"
     },
     "proteinPerZloty": "{n} g białka za 1 zł",
@@ -1542,7 +1560,11 @@
     "onListNamed": "Jest na liście zakupów: {name}",
     "toMeal": "Do posiłku",
     "toMealNamed": "Do posiłku: {name}",
-    "source": "Produkty pochodzą ze stron Biedronki, Lidla i Dino, ze sklepu Biedronki w Glovo i z Open Food Facts, stan na {date}. Ceny Biedronki są z Glovo, a przy części rzeczy ceny nie podaje nikt.",
+    "nameAlone": "Sieć podaje tylko nazwę.",
+    "alsoIn": "Także w innej sieci | Także w {n} sieciach | Także w {n} sieciach",
+    "source": "Produkty pochodzą ze stron sieci, z Glovo, Wolt, Pyszne.pl i Bolt oraz z Open Food Facts. Ceny przy dostawie bywają wyższe niż w sklepie, a przy części rzeczy ceny nie podaje nikt.",
+    "asOf": "Stan na {date}.",
+    "asOfBetween": "Każdą sieć przeglądamy w inny dzień: od {first} do {last}.",
     "others": {
       "title": "Inne produkty z Open Food Facts",
       "lead": "Nie wiemy, który sklep je ma ani ile kosztują.",
@@ -1564,12 +1586,14 @@
     "notFoundWhy": "Mógł zniknąć ze strony sieci albo jego promocja skończyła się dawno temu.",
     "photo": "Zdjęcie: {name}",
     "photoBorrowed": "Zdjęcie z Open Food Facts. Opakowanie może wyglądać inaczej.",
+    "deliveredPrice": "W sklepie może być taniej.",
+    "priceOfShop": "W innych sklepach tej sieci cena może być inna.",
     "forget": "Usuń z produktów",
     "shops": {
       "title": "Gdzie kupić",
       "known": {
         "site": "{chain} pokazuje to na swojej stronie.",
-        "glovo": "{chain} sprzedaje to w Glovo.",
+        "delivered": "{chain} sprzedaje to przez {who}.",
         "brand": "Według Open Food Facts to produkt sieci {chain}.",
         "offer": "{chain} ma to w promocji.",
         "later": "{chain} będzie to mieć w promocji.",
@@ -1580,7 +1604,8 @@
       "photographed": "Zdjęcie jest z {month}.",
       "map": "{name} na mapie",
       "none": "Nie masz wybranego sklepu tej sieci.",
-      "elsewhere": "Pod tą samą nazwą w innych sieciach",
+      "elsewhere": "W innych sieciach",
+      "elsewhereLead": "To samo albo inna rzecz o tej samej nazwie.",
       "cheaper": "Taniej o {price}"
     },
     "offers": {
@@ -1610,7 +1635,7 @@
       "gramsAbout": "ok. {n} g",
       "readOn": {
         "site": "Dane ze strony sieci z",
-        "glovo": "Dane z Glovo z"
+        "delivered": "Dane z {who} z"
       },
       "photographedOn": "Zdjęcie z"
     }
