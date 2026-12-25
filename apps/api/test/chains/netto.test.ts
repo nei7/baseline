@@ -1,7 +1,7 @@
 /** The site of Netto, in the shape it had on 2026-12-25. What is on it is made up. */
 import { describe, expect, it } from 'vitest'
 import { netto } from '../../src/products/chains/netto'
-import { factsOf, readFrom, refusal } from '../setup/discount-shops'
+import { factsOf, listedBy, refusal } from '../setup/online-shops'
 
 const SITE = 'https://netto.pl'
 const map = (...pages: string[]) => `<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>${SITE}</loc></url>${pages.map((name) => `<url>\n<loc>${SITE}/${name}/</loc>\n</url>`).join('')}</urlset>`
@@ -20,12 +20,12 @@ const card = ({ badge, name, words, file = 'zdjecie.png', price }: Card, at: num
 const group = (heading: string, cards: Card[], days = '01-01-2026<!-- --> <!-- -->do <!-- -->31-12-2026') => `<section><section><h1>${heading}</h1><span><span>Oferty od: </span>${days}</span></section><section>${cards.map(card).join('')}</section></section>`
 const page = (title: string, ...groups: string[]) => `<!DOCTYPE html><html><head><meta property="og:title" content="${title}"/></head><body><article><p>Nowa marka</p></article>${groups.join('')}</body></html>`
 
-const read = async (html: string) => (await readFrom(netto, { [`${SITE}/sitemap.xml`]: map('zielony-las'), [`${SITE}/marki-wlasne/`]: brandsPage(), [`${SITE}/zielony-las/`]: html })).tiles
+const read = async (html: string) => (await listedBy(netto, { [`${SITE}/sitemap.xml`]: map('zielony-las'), [`${SITE}/marki-wlasne/`]: brandsPage(), [`${SITE}/zielony-las/`]: html })).tiles
 const TOFU = { badge: '200 g', name: 'Tofu testowe', words: '- soja bez GMO\n- wysoka zawartość białka', file: '5900000000015_1.png' }
 
 describe('the site of Netto', () => {
   it('has a page for each of its brands, named by its map or by the page of brands', async () => {
-    const { tiles, asked } = await readFrom(netto, {
+    const { tiles, asked } = await listedBy(netto, {
       [`${SITE}/sitemap.xml`]: map('zielony-las', 'otwarcie-sklepu-testowo', 'przepisy/zupa', 'kariera'),
       [`${SITE}/marki-wlasne/`]: brandsPage('zielony-las', 'stary-mlyn'),
       [`${SITE}/zielony-las/`]: page('Zielony Las', group('Tofu', [TOFU])),
@@ -79,7 +79,7 @@ describe('the site of Netto', () => {
   const withBakery = (...rows: string[]) => ({ [`${SITE}/sitemap.xml`]: map('zielony-las', 'prosto-z-pieca'), [`${SITE}/marki-wlasne/`]: brandsPage(), [`${SITE}/zielony-las/`]: page('Zielony Las', group('Tofu', [TOFU])), [`${SITE}/prosto-z-pieca/`]: `<!DOCTYPE html><html><body><table><tbody>${rows.join('')}</tbody></table></body></html>` })
 
   it('lists all that is baked in the shops', async () => {
-    const { tiles } = await readFrom(netto, withBakery(row('🍞 KLASYCZNE'), row('1. Chleb testowy', '500 g'), row('<img src="/chleb.jpeg" alt=""/>'), row('DONUTY I PĄCZKI'), row('2. Pączek testowy', '75 g')))
+    const { tiles } = await listedBy(netto, withBakery(row('🍞 KLASYCZNE'), row('1. Chleb testowy', '500 g'), row('<img src="/chleb.jpeg" alt=""/>'), row('DONUTY I PĄCZKI'), row('2. Pączek testowy', '75 g')))
     expect(tiles.slice(1)).toEqual([
       { id: 'prosto-z-pieca-chleb-testowy-500-g', name: 'Chleb testowy', url: `${SITE}/prosto-z-pieca/`, path: ['Prosto z pieca', 'KLASYCZNE'], size: '500 g' },
       { id: 'prosto-z-pieca-paczek-testowy-75-g', name: 'Pączek testowy', url: `${SITE}/prosto-z-pieca/`, path: ['Prosto z pieca', 'DONUTY I PĄCZKI'], size: '75 g' }
@@ -87,9 +87,9 @@ describe('the site of Netto', () => {
   })
 
   it('has been read in vain when a page is refused, the list of what is baked has a gap, or no brand shows anything', async () => {
-    await expect(readFrom(netto, { ...withBakery(row('1. Chleb testowy', '500 g')), [`${SITE}/zielony-las/`]: refusal })).rejects.toThrow('403')
-    await expect(readFrom(netto, withBakery(row('1. Chleb testowy', '500 g'), row('3. Pączek testowy', '75 g')))).rejects.toThrow('out of step')
-    await expect(readFrom(netto, withBakery(row('Wkrótce')))).rejects.toThrow('does not list')
+    await expect(listedBy(netto, { ...withBakery(row('1. Chleb testowy', '500 g')), [`${SITE}/zielony-las/`]: refusal })).rejects.toThrow('403')
+    await expect(listedBy(netto, withBakery(row('1. Chleb testowy', '500 g'), row('3. Pączek testowy', '75 g')))).rejects.toThrow('out of step')
+    await expect(listedBy(netto, withBakery(row('Wkrótce')))).rejects.toThrow('does not list')
     await expect(read(page('Zielony Las'))).rejects.toThrow('nothing of its brands')
   })
 })

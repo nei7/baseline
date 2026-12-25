@@ -22,6 +22,8 @@ export async function listedBy(shop: ListedShop, sites: Sites): Promise<{ tiles:
 /** The product the app makes of a tile. */
 export const factsOf = (tile: Tile | undefined): Taken['facts'] | undefined => (tile && takenFrom(tile, TODAY)?.facts)
 
+export const refusal = () => new Response('', { status: 403 })
+
 /** A page of a shop made with Next.js: what a person reads there is in what its scripts carry, in pieces that break anywhere. */
 export function carriedPage(carried: string): string {
   const pieces = carried.match(/[\s\S]{1,400}/g) ?? []

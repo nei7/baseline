@@ -6,7 +6,7 @@
  *   pnpm --filter @baseline/api catalog:shop-products Frisco Aldi        only these; "Biedronka" is with its shop at Glovo
  *   pnpm --filter @baseline/api catalog:shop-products --photographs      also every photograph, one a second of each host
  *
- * Of the chains whose lists no program can read, as Carrefour, there is only what Open Food Facts knows of their own brands.
+ * Of the chains whose lists no program can read, as Makro, there is only what Open Food Facts knows of their own brands.
  *
  * It asks each shop for one thing a second, and several shops side by side, so the first time it takes hours. Stopped in
  * between, it goes on from there. What a shop has no photograph of gets that of Open Food Facts,

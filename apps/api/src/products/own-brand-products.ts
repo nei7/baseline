@@ -1,6 +1,6 @@
 /**
  * Products of the own brands of the chains that Open Food Facts knows of and the sites of the chains do
- * not list: Lidl shows only a part of what it sells, Biedronka not all, and Carrefour nothing a program could read. They come from
+ * not list: Lidl shows only a part of what it sells, Biedronka not all, and Makro nothing a program could read. They come from
  * data/own-brand-products.json, which scripts/build-product-catalog.ts makes of the export, so nobody is
  * asked for them. What 100 g of them has, their ingredients and their photographs are found by the barcode, as
  * for any other product (known.ts, pictures.ts). Nobody says whether they are still sold, or for how much:

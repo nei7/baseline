@@ -4,7 +4,15 @@
  * for all of them alike. Biedronka, Lidl and Dino are not among them: they are read page by page (sites.ts).
  *
  * One more is the decision of the owner of this app, and what the site answers a program decides whether it can be. Those that
- * refuse are not asked in any other way.
+ * refuse are not asked in any other way. On 25 December 2026 there was nothing to be had from these:
+ *
+ * - They refuse a program, or want to see a person first: carrefour.pl, makro.pl, spar.pl, emarket.pl, polskiesklepy.pl, spolem.bielsko.pl,
+ *   the marketplace of kaufland.pl, the shelves of zakupy.auchan.pl, nano.zabka.pl, Uber Eats, and ten of the thirteen shops of E.Leclerc
+ *   on the net (Bydgoszcz, Elbląg, Gliwice, Jarosław, Katowice, Lublin, Radom, Rzeszów, Wrocław and Aleje Jerozolimskie in Warsaw).
+ * - Behind a login or a key: all that POLOmarket sells, E.Leclerc in Tychy, the leaflets of Netto.
+ * - The shop was down: Delikatesy Centrum. Closed for good, or never open: Selgros, Mila, Piotr i Paweł, Alma, Szopi, Jush, Everli,
+ *   Barbora, InPost Fresh.
+ * - Only a leaflet: Topaz, Arhelan, Dealz, ABC, Euro Sklep, Prim, Gram, Twój Market, Nasz Sklep, Sezam, Chorten, Mokpol, Frac.
  */
 import type { ListedShop } from '../tiles'
 import { aldi } from './aldi'

@@ -1,7 +1,7 @@
 /**
  * Puts the products of the own brands of a chain that only Open Food Facts knows of (own-brand-products.ts) next to
  * what the chain lists, and takes away those it lists by now. For the chains whose lists are read that is done
- * after every reading (lists.ts), and once a week for those without one, as Carrefour and Makro (weekly.ts). Nobody is
+ * after every reading (lists.ts), and once a week for those without one, as Makro and Selgros (weekly.ts). Nobody is
  * asked for anything here: a photograph comes when somebody first looks (photos.ts). Biedronka, Lidl and Dino have
  * all of it in refresh.ts.
  */

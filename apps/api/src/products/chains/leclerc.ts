@@ -11,7 +11,7 @@
  *
  * What both sell is not put together here: the app does that itself, by the barcode or by the same words and size.
  */
-import { type Question, unlessGone } from '../../http/asking'
+import { unlessGone } from '../../http/asking'
 import { squeezed } from '../../nutrition/product-catalog'
 import type { ProductFacts } from '../facts'
 import { type Element, attributeOf, linesOf, textIn, treeOf, within } from '../html'
@@ -162,9 +162,6 @@ function tileOfUrsynow({ sku, name: written, categories, price_range: { minimum_
 
 // ---- Bielany ------------------------------------------------------------------------------------
 
-/** A page of a megabyte or two comes in a thirtieth of that. */
-const PACKED: Question = { headers: { 'Accept-Encoding': 'gzip' } }
-
 /** The menu on every page: the widest shelves, the names over groups of others, and those. */
 const IN_MENU = /<li class="(main-menu__item|submenu-main__item(?: submenu-main__item--title)?)[^"]*" data-id="(\d+)">\s*<a [^>]*href="https:\/\/leclerc\.com\.pl\/([^"/]+)"[^>]*>([\s\S]*?)<\/a>/g
 /** Healthy food. All but 300 things there stand on shelves of their kind as well, so it is read as one list: 69 pages, and not 107. */
@@ -210,7 +207,7 @@ function tileOfBielany(html: string, path: string[]): Tile | null {
 async function tilesOn(ask: Ask, { path, address }: Shelf): Promise<Tile[]> {
   const tiles: Tile[] = []
   for (let page = 1, pages = 1; page <= pages; page++) {
-    const html = await again(ask, `${address}/${page}`, PACKED).catch(page === 1 ? unlessGone : undefined)
+    const html = await again(ask, `${address}/${page}`).catch(page === 1 ? unlessGone : undefined)
     if (html === '') break
     const found = html.split('class="product-listing product-listing--listing').slice(1).flatMap((tile) => tileOfBielany(tile, path) ?? [])
     // An empty shelf, as that of water from abroad was, still has the menu above it.
@@ -227,7 +224,7 @@ async function tilesOn(ask: Ask, { path, address }: Shelf): Promise<Tile[]> {
  * pork and not a sausage, or that cherries are a jam.
  */
 async function tilesOfBielany(ask: Ask, tell: (text: string) => void): Promise<Tile[]> {
-  const shelves = shelvesOf(await again(ask, `${BIELANY}/`, PACKED)).toSorted((a, b) => vagueness(a.path) - vagueness(b.path))
+  const shelves = shelvesOf(await again(ask, `${BIELANY}/`)).toSorted((a, b) => vagueness(a.path) - vagueness(b.path))
   const byId = new Map<string, Tile>()
   for (const [at, shelf] of shelves.entries()) {
     for (const tile of await tilesOn(ask, shelf)) byId.set(tile.id, { ...(byId.get(tile.id) ?? tile), ...(FOR_CHILDREN.test([tile.name, ...shelf.path].join()) && { forChildren: true }) })

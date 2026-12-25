@@ -1,7 +1,7 @@
 /** The site of Aldi, in the shape it had on 2026-12-25. What it says is made up. */
 import { describe, expect, it } from 'vitest'
 import { aldi } from '../../src/products/chains/aldi'
-import { factsOf, readFrom, refusal } from '../setup/discount-shops'
+import { factsOf, listedBy, refusal } from '../setup/online-shops'
 
 const SITE = 'https://www.aldi.pl'
 const PAGES = `${SITE}/sitemaps/.aldi-nord-sitemap-pages.xml`
@@ -40,13 +40,13 @@ function shelf([wide, name]: [string, string], products: Product[], all = produc
 
 const CHEESE = `${SITE}/produkty/nabial/sery.html`
 /** A site with one shelf, and what else is named. */
-const site = (products: Product[], more: Record<string, Parameters<typeof readFrom>[1][string]> = {}) => ({ [PAGES]: map(`${SITE}/o-nas.html`, CHEESE), [CHEESE]: shelf(['Nabiał i jaja', 'Sery'], products), [OFFERS]: offersPage(), [PRODUCTS]: map(), ...more })
-const read = async (...products: Product[]) => (await readFrom(aldi, site(products))).tiles
+const site = (products: Product[], more: Record<string, Parameters<typeof listedBy>[1][string]> = {}) => ({ [PAGES]: map(`${SITE}/o-nas.html`, CHEESE), [CHEESE]: shelf(['Nabiał i jaja', 'Sery'], products), [OFFERS]: offersPage(), [PRODUCTS]: map(), ...more })
+const read = async (...products: Product[]) => (await listedBy(aldi, site(products))).tiles
 
 describe('the site of Aldi', () => {
   it('has its products on shelves, on the page of offers, and on pages of their own', async () => {
     const [onShelf, onOffer, onNone] = [product('8000001', 'Ser testowy'), alone('8000002', 'Ser na święta'), alone('8000003', 'Pasztet na święta', { mainCategoryID: 'gourmet', salesUnit: 'Opak. 90 g' })]
-    const { tiles, asked } = await readFrom(aldi, site([onShelf], { [OFFERS]: offersPage(onOffer), [PRODUCTS]: map(addressOf(onShelf.productSlug), addressOf(onNone.productSlug)), [addressOf(onNone.productSlug)]: productPage(onNone) }))
+    const { tiles, asked } = await listedBy(aldi, site([onShelf], { [OFFERS]: offersPage(onOffer), [PRODUCTS]: map(addressOf(onShelf.productSlug), addressOf(onNone.productSlug)), [addressOf(onNone.productSlug)]: productPage(onNone) }))
     expect(asked).toEqual([PAGES, CHEESE, OFFERS, PRODUCTS, addressOf(onNone.productSlug)])
     expect(tiles.map(({ id, path }) => [id, path])).toEqual([['8000001', ['Nabiał i jaja', 'Sery']], ['8000002', []], ['8000003', ['gourmet']]])
     expect(tiles[0]).toEqual({
@@ -82,7 +82,7 @@ describe('the site of Aldi', () => {
   it('is read without what is no food, on a shelf or on none', async () => {
     const shelves = { [`${SITE}/produkty/dom/chemia.html`]: shelf(['Chemia i dom', 'Chemia gospodarcza'], [product('2001', 'Płyn do naczyń', { hierarchicalCategories: { lvl1: ['Chemia i dom > Chemia gospodarcza'] } })]) }
     const newer = (folder: string) => ({ assets: [{ type: 'primary', url: `https://prd.an-pcm.com/dam/products/${folder}/8000009_1.png` }], salesUnit: 'sztuka' })
-    const { tiles } = await readFrom(aldi, site([product('1001', 'Ser testowy'), product('1002', 'Tabletki musujące', { shortDescription: 'Suplement diety' })], {
+    const { tiles } = await listedBy(aldi, site([product('1001', 'Ser testowy'), product('1002', 'Tabletki musujące', { shortDescription: 'Suplement diety' })], {
       [PAGES]: map(CHEESE, ...Object.keys(shelves)),
       ...shelves,
       [OFFERS]: offersPage(alone('3001', 'Tort', newer('02_bakery')), alone('3002', 'Kurtka', newer('54_textiles')), alone('3003', 'Czekolada', { salesUnit: 'Opak. 100 g' }), alone('3004', 'Lampki', { salesUnit: '20 szt.' }))
@@ -113,16 +113,16 @@ describe('the site of Aldi', () => {
   })
 
   it('may have lost a shelf or a product since its map was made', async () => {
-    const { tiles } = await readFrom(aldi, site([product('1', 'Ser testowy')], { [PAGES]: map(`${SITE}/produkty/nabial/jaja.html`, CHEESE), [PRODUCTS]: map(addressOf('nie-ma-go')) }))
+    const { tiles } = await listedBy(aldi, site([product('1', 'Ser testowy')], { [PAGES]: map(`${SITE}/produkty/nabial/jaja.html`, CHEESE), [PRODUCTS]: map(addressOf('nie-ma-go')) }))
     expect(tiles.map(({ id }) => id)).toEqual(['1'])
   })
 
   it('has been read in vain when a page is refused, a shelf shows a part, or no shelf has anything', async () => {
     const cheese = product('1', 'Ser testowy')
-    await expect(readFrom(aldi, site([cheese], { [PAGES]: refusal }))).rejects.toThrow('403')
-    await expect(readFrom(aldi, site([cheese], { [CHEESE]: refusal }))).rejects.toThrow('403')
-    await expect(readFrom(aldi, site([cheese], { [CHEESE]: shelf(['Nabiał i jaja', 'Sery'], [cheese], 2) }))).rejects.toThrow('only a part')
-    await expect(readFrom(aldi, site([cheese], { [CHEESE]: '<html><body>Przerwa techniczna</body></html>' }))).rejects.toThrow('no data')
-    await expect(readFrom(aldi, site([]))).rejects.toThrow('No shelf')
+    await expect(listedBy(aldi, site([cheese], { [PAGES]: refusal }))).rejects.toThrow('403')
+    await expect(listedBy(aldi, site([cheese], { [CHEESE]: refusal }))).rejects.toThrow('403')
+    await expect(listedBy(aldi, site([cheese], { [CHEESE]: shelf(['Nabiał i jaja', 'Sery'], [cheese], 2) }))).rejects.toThrow('only a part')
+    await expect(listedBy(aldi, site([cheese], { [CHEESE]: '<html><body>Przerwa techniczna</body></html>' }))).rejects.toThrow('no data')
+    await expect(listedBy(aldi, site([]))).rejects.toThrow('No shelf')
   })
 })

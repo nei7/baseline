@@ -1,8 +1,7 @@
 /** The page with the offers of Kaufland, and its shops at Glovo, in the shape they had on 2026-12-25. What they say is made up. */
 import { describe, expect, it } from 'vitest'
 import { kaufland as both, kauflandOwn } from '../../src/products/chains/kaufland'
-import { factsOf, readFrom, refusal } from '../setup/discount-shops'
-import { carriedPage } from '../setup/online-shops'
+import { carriedPage, factsOf, listedBy, refusal } from '../setup/online-shops'
 
 /** Its own site alone. */
 const kaufland = { ...both, list: kauflandOwn }
@@ -30,12 +29,12 @@ function page(...categories: unknown[]): string {
   const carried = [{ component: 'Header', props: { links: ['{', ']'] } }, { component: 'OfferTemplate', props: { offerData: { cycles: [{ categories }] } } }]
   return `<!DOCTYPE html><html><body>${carried.map((part, at) => `<script>window.SSR = window.SSR || {}; window.SSR['part-${at}'] = ${JSON.stringify(part)};</script>`).join('')}</body></html>`
 }
-const read = async (...categories: unknown[]) => (await readFrom(kaufland, { [OFFERS]: page(...categories) })).tiles
+const read = async (...categories: unknown[]) => (await listedBy(kaufland, { [OFFERS]: page(...categories) })).tiles
 const namesOf = async (...offers: unknown[]) => (await read(category(CHEESE, offers))).map(({ brand, name }) => [brand, name])
 
 describe('the offers of Kaufland', () => {
   it('stand on one page, with their days and what a thing costs without them', async () => {
-    const { tiles, asked } = await readFrom(kaufland, { [OFFERS]: page(
+    const { tiles, asked } = await listedBy(kaufland, { [OFFERS]: page(
       category('Świeże ryby', [offer('20964311', 'Łosoś testowy', 'Łosoś testowy', 'filet wędzony na zimno')]),
       category(CHEESE, [offer('00065316', 'Serowar', 'Ser testowy', 'Serowar\nw plastrach', { formattedOldPrice: '6,49', perishability: 'B', listImage: 'https://kaufland.media.schwarz/is/image/schwarz/5900000000015_PL_P' })])
     ) })
@@ -134,9 +133,9 @@ describe('the offers of Kaufland', () => {
 
   it('have been read in vain when the page is refused, breaks off, or has none of them', async () => {
     const whole = page(category(CHEESE, [offer('1', 'Serowar', 'Ser testowy', 'Serowar')]))
-    await expect(readFrom(kaufland, { [OFFERS]: refusal })).rejects.toThrow('403')
-    await expect(readFrom(kaufland, { [OFFERS]: whole.slice(0, whole.indexOf('Serowar')) })).rejects.toThrow('cut off')
-    await expect(readFrom(kaufland, { [OFFERS]: '<html><body>Zapraszamy</body></html>' })).rejects.toThrow('no offers')
+    await expect(listedBy(kaufland, { [OFFERS]: refusal })).rejects.toThrow('403')
+    await expect(listedBy(kaufland, { [OFFERS]: whole.slice(0, whole.indexOf('Serowar')) })).rejects.toThrow('cut off')
+    await expect(listedBy(kaufland, { [OFFERS]: '<html><body>Zapraszamy</body></html>' })).rejects.toThrow('no offers')
     await expect(read(category('Kosmetyki, Chemia', [offer('6', 'Reks', 'Karma dla psów', 'Reks')]))).rejects.toThrow('no food')
   })
 })
@@ -151,7 +150,7 @@ describe('Kaufland', () => {
       offer('00065316', 'Serowar', 'Ser testowy', 'Serowar\nw plastrach'),
       offer('00065318', 'Serowar', 'Ser dojrzewający', 'Serowar', { formattedOldPrice: '9,99', perishability: 'B' })
     ]))
-    const { tiles, asked } = await readFrom(both, new Proxy({}, {
+    const { tiles, asked } = await listedBy(both, new Proxy({}, {
       get: (_, url) => {
         if (url === OFFERS) return own
         const { searchParams } = new URL(String(url))
