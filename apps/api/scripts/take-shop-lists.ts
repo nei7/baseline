@@ -7,7 +7,8 @@
  * One product a line, as the readers of src/products/chains give them (Tile), with the chain and, where the page of the
  * product was read as well, the day of that. All files of a chain have to be there at once: what is in none
  * of them is taken for sold out. The shops let their content be kept for one's own use, not passed on, so the files
- * are not in the repository. From then on the server looks at these shops by itself once a week (src/products/weekly.ts).
+ * are not in the repository. Next to them come the own brands of the shops that only Open Food Facts knows of. From then
+ * on the server looks at these shops by itself once a week (src/products/weekly.ts).
  */
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
@@ -17,6 +18,7 @@ import { runMigrations } from '../src/db/migrate'
 import { LISTED_SHOPS } from '../src/products/chains'
 import { putList } from '../src/products/lists'
 import { takeOverFile } from '../src/products/older-file'
+import { putOwnBrandsOf, refreshOwnBrands } from '../src/products/own-brand-refresh'
 import { reason } from '../src/products/patience'
 import { beginLooks, endLooks, everyOne, putProducts } from '../src/products/store'
 import type { Tile } from '../src/products/tiles'
@@ -52,7 +54,7 @@ async function take(chain: string, theirs: Iterable<string>): Promise<string> {
   const { products } = await putList({ chain, ...(keptDays && { keptDays }) }, tiles, day!)
   const read = [...(await everyOne(chain)).values()].flatMap(({ product }) => (pages.has(product.id) ? [{ ...product, pageReadOn: pages.get(product.id)! }] : []))
   await putProducts(read)
-  return `${tiles.length} lines, ${products} products, ${read.length} with their pages`
+  return `${tiles.length} lines, ${products} products, ${read.length} with their pages, and ${await putOwnBrandsOf(chain, day!)} of its own brands from Open Food Facts`
 }
 
 await runMigrations()
@@ -76,6 +78,8 @@ for (const [chain, theirs] of filesOf) {
     await endLooks([chain], isIn ? day : null)
   }
 }
+const ownBrands = await refreshOwnBrands(day)
+if (ownBrands !== null) console.log(`${ownBrands} products of the chains without a list, from Open Food Facts`)
 await workOut((text) => console.log(text))
 if (missed.length > 0) console.error(`Not taken: ${missed.join(', ')}.`)
 await closeDb()
