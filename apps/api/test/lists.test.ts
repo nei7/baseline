@@ -76,6 +76,12 @@ describe('a tile of a shop', () => {
     expect(facts(tile('4', '*Jabłka  Golden BIO 1 kg #'))).toMatchObject({ name: 'Jabłka Golden BIO 1 kg', amount: 1000 })
   })
 
+  it('says that its price is for a kilogram elsewhere than in its name', () => {
+    const weighed = (name: string, byWeight = true) => facts(tile('1', name, { byWeight }))?.name
+    expect(['Jabłka (kg)', 'SZYNKA WIEP.KG. ', 'Kiełbasa lisiecka kg Dobre Pole', 'Ser 1,5 kg', 'Raki 21 szt./kg'].map((name) => weighed(name))).toEqual(['Jabłka', 'Szynka wiep.', 'Kiełbasa lisiecka Dobre Pole', 'Ser 1,5 kg', 'Raki 21 szt./kg'])
+    expect(weighed('Ser na kg', false)).toBe('Ser na kg')
+  })
+
   it('has no word of what one gets back for the bottle', () => {
     const drink = (name: string) => facts(tile('1', name, { path: ['Napoje'], size: '50 g' }))
     for (const words of [' + kaucja 50 gr', ' do ceny doliczana jest kaucja 0,50 zł.', ' KAUCJA DRS', ' + 50 gr kaucji', ' (cena zawiera 1 zł kaucji za butelkę)', ' do ceny + kaucja 50 g']) {
