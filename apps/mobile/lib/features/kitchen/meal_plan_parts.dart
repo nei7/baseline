@@ -216,7 +216,7 @@ class PlanDayCard extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text(name, style: context.smallMuted)),
-            IconBtn(LucideIcons.plus, size: 18, label: t('mealPlans.addNamed', {'n': n, 'meal': name}), onPressed: () => onAdd(meal)),
+            IconBtn(LucideIcons.plus, size: 18, label: t('mealPlans.addNamed', {'n': n, 'meal': name}), onPressed: day.items.length < maxPlanItems ? () => onAdd(meal) : null),
           ],
         ),
         for (final item in items) _item(context, item),

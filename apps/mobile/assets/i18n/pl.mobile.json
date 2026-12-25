@@ -285,5 +285,10 @@
     "checkLead": "Te wartości wpisują wolontariusze i bywają w nich błędy. Porównaj je z etykietą i popraw, jeśli trzeba.",
     "serving": "porcja",
     "kept": "Kod kreskowy: {barcode}. Następnym razem skaner od razu znajdzie ten produkt."
+  },
+  "mealPlans": {
+    "add": {
+      "lead": "Wybierz przepis albo znajdź produkt."
+    }
   }
 }

@@ -107,7 +107,7 @@ class _AmountField extends StatelessWidget {
     final label = t(dish ? 'recipes.log.portions' : 'nutrition.add.grams');
     return Field(
       label,
-      child: NumberBox(value: value, max: dish ? 20 : 5000, label: label, onChanged: onChanged),
+      child: NumberBox(value: value, max: dish ? maxPlanPortions : 5000, label: label, onChanged: onChanged),
     );
   }
 }

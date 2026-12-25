@@ -11,6 +11,12 @@ import 'nutrition.dart';
 
 const maxPlanDays = 14;
 
+/// In one day of a plan.
+const maxPlanItems = 40;
+
+/// For one person at one meal. More would also weigh more than an entry of the diary may.
+const maxPlanPortions = 8.0;
+
 /// How much of something: a dish by its portions, anything else by its weight. Never both.
 typedef PlanAmount = ({double? portions, double? grams});
 
