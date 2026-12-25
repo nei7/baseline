@@ -10175,18 +10175,11 @@
           },
           "total": {
             "type": "integer"
-          },
-          "elsewhere": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer"
-            }
           }
         },
         "required": [
           "items",
-          "total",
-          "elsewhere"
+          "total"
         ]
       },
       "ShopProduct": {
@@ -10312,6 +10305,9 @@
               "string",
               "null"
             ]
+          },
+          "chains": {
+            "type": "integer"
           },
           "priceGr": {
             "type": [
@@ -10476,6 +10472,7 @@
           "unit",
           "loose",
           "barcode",
+          "chains",
           "priceGr",
           "pricedBy",
           "pricedOn",
@@ -10694,7 +10691,13 @@
       "ShopProductsLike": {
         "type": "object",
         "properties": {
-          "elsewhere": {
+          "same": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopProduct"
+            }
+          },
+          "namesakes": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ShopProduct"
@@ -10733,7 +10736,8 @@
           }
         },
         "required": [
-          "elsewhere",
+          "same",
+          "namesakes",
           "alike",
           "words"
         ]

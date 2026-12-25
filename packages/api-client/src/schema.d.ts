@@ -4418,9 +4418,6 @@ export interface components {
         ShopProductList: {
             items: components["schemas"]["ShopProduct"][];
             total: number;
-            elsewhere: {
-                [key: string]: number;
-            };
         };
         ShopProduct: {
             id: string;
@@ -4442,6 +4439,7 @@ export interface components {
             unit: "g" | "ml" | "piece" | null;
             loose: boolean;
             barcode: string | null;
+            chains: number;
             priceGr: number | null;
             /** @enum {string|null} */
             pricedBy: "site" | "glovo" | "wolt" | "pyszne" | "bolt" | null;
@@ -4494,7 +4492,8 @@ export interface components {
             items: components["schemas"]["ShopProduct"][];
         };
         ShopProductsLike: {
-            elsewhere: components["schemas"]["ShopProduct"][];
+            same: components["schemas"]["ShopProduct"][];
+            namesakes: components["schemas"]["ShopProduct"][];
             alike: components["schemas"]["ShopProduct"][];
             words: {
                 of: number;

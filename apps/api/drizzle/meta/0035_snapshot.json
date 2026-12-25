@@ -1,5 +1,5 @@
 {
-  "id": "45be6485-6372-4723-84d5-9710092d080d",
+  "id": "89490d9f-cb4f-46a7-8745-c869d886a3b2",
   "prevId": "451ed9c3-0eb2-4678-b83a-25bf9da27a84",
   "version": "7",
   "dialect": "postgresql",
@@ -7262,6 +7262,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "chains": {
+          "name": "chains",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "score": {
           "name": "score",
           "type": "integer",
@@ -7568,6 +7575,12 @@
             },
             {
               "expression": "protein_per_zloty",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "chains",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

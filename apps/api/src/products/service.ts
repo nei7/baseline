@@ -1,6 +1,6 @@
 /** The products of the shops, as the app shows them. The same for everybody, but for which chains go first, and for those somebody's offers are about. */
-import { BAND_FROM, LISTED_BY, type LocalDate, type NutrientsInside, type PictureFrom, type Price, type ProductOrder, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProductQuery, type ShopProducts, type ShopProductsLike, type SimilarProductList, type Twin, type WordCounts, addDays, areOfAKind, byStanding, calledBy, chainOfShop, firstIn, inCommon, kindIn, kitchenName, listName, nameFinder, nameHead, nameKey, normaliseText, typedWords } from '@baseline/shared'
-import { type SQL, and, arrayContains, arrayOverlaps, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
+import { BAND_FROM, LISTED_BY, type LocalDate, type NutrientsInside, PRICED_AS_ON_THE_SHELF, type PictureFrom, type Price, type ProductOrder, type ShopChainList, type ShopProduct as ShownProduct, type ShopProductList, type ShopProductQuery, type ShopProducts, type ShopProductsLike, type SimilarProductList, type Twin, type WordCounts, addDays, areOfAKind, byStanding, calledBy, chainOfShop, firstIn, inCommon, kindIn, kitchenName, listName, nameFinder, nameHead, nameKey, normaliseText, typedWords } from '@baseline/shared'
+import { type SQL, and, arrayContains, arrayOverlaps, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '../db/client'
 import { followedShops, offers, prices, shopLooks, shopProducts } from '../db/schema'
@@ -34,7 +34,7 @@ function priceOf({ priceGr, glovo, listedBy, readOn }: Pick<ProductRow, 'priceGr
 }
 
 function toShown(row: ProductRow, sameAs: Twin[]): ShownProduct {
-  const { id, chain, shop, listedBy, photographedOn, name, brand, url, category, aisle, loose, barcode, priceGr, priceFrom, priceTo, readOn, foodId } = row
+  const { id, chain, shop, listedBy, photographedOn, name, brand, url, category, aisle, loose, barcode, chains, priceGr, priceFrom, priceTo, readOn, foodId } = row
   const known = knownOfRow(row)
   const { per100, per100From, per100Page, ingredients, ingredientsFrom, ingredientsPage, score } = known
   const size = row.amount === null ? sizeIn(known) : null
@@ -56,6 +56,7 @@ function toShown(row: ProductRow, sameAs: Twin[]): ShownProduct {
     unit,
     loose,
     barcode,
+    chains,
     priceGr,
     ...priceOf(row),
     priceFrom,
@@ -159,25 +160,16 @@ function standsForAll(query: ShopProductQuery, near: readonly string[]): SQL {
 
 /** Equal ones by name, and what the order says nothing about comes last. */
 function ordered({ order, date, q }: Pick<ShopProductQuery, 'order' | 'date' | 'q'>): SQL[] {
-  const { sortName, name, id, foodId, listedBy, score, priceGr, proteinPerZloty } = shopProducts
+  const { sortName, name, id, chains, foodId, listedBy, score, priceGr, proteinPerZloty } = shopProducts
   const first: Record<ProductOrder, SQL[]> = {
-    shelf: [...fit(q), sql`case when ${holdsOn(date)} then 0 when ${listedBy} = 'brand' then 2 else 1 end`],
-    match: [...fit(q), sql`${foodId} is null`, sql`length(${name})`],
+    shelf: [...fit(q), sql`case when ${holdsOn(date)} then 0 when ${listedBy} = 'brand' then 2 else 1 end`, desc(chains)],
+    match: [...fit(q), sql`${foodId} is null`, desc(chains), sql`length(${name})`],
     score: [sql`${score} desc nulls last`],
     price: [sql`case when ${holdsOn(date)} then ${priceGr} end nulls last`],
     name: [],
     protein: [sql`case when ${holdsOn(date)} then ${proteinPerZloty} end desc nulls last`]
   }
   return [...first[order], sql`${sortName} collate "C"`, sql`${id} collate "C"`]
-}
-
-/** In how many other chains each of them is. */
-async function elsewhere(rows: readonly ProductRow[]): Promise<Record<string, number>> {
-  const things = rows.flatMap((row) => row.thing ?? [])
-  if (things.length === 0) return {}
-  const { thing, chain } = shopProducts
-  const chains = new Map((await db.select({ thing, chains: countDistinct(chain) }).from(shopProducts).where(and(isShown, inArray(thing, things))).groupBy(thing)).map((found) => [found.thing, found.chains]))
-  return Object.fromEntries(rows.flatMap((row) => ((chains.get(row.thing) ?? 1) > 1 ? [[row.id, chains.get(row.thing)! - 1]] : [])))
 }
 
 export async function listShopProducts(userId: string, query: ShopProductQuery): Promise<ShopProductList> {
@@ -190,8 +182,7 @@ export async function listShopProducts(userId: string, query: ShopProductQuery):
   ])
   const found = ids.length === 0 ? [] : await db.select().from(shopProducts).where(inArray(shopProducts.id, ids.map(({ id }) => id)))
   const byId = new Map(found.map((row) => [row.id, row]))
-  const rows = ids.flatMap(({ id }) => byId.get(id) ?? [])
-  return { items: await shown(rows), total: all?.total ?? 0, elsewhere: await elsewhere(rows) }
+  return { items: await shown(ids.flatMap(({ id }) => byId.get(id) ?? [])), total: all?.total ?? 0 }
 }
 
 /** Which chains there are products of, the one with the most first. */
@@ -313,17 +304,18 @@ export interface Asked {
 const MOST_ALIKE = 60
 const MOST_ELSEWHERE = 60
 
-/** The same in other chains, or what goes by the same name there, and what is of the same kind in any (domain/called.ts). */
+/** The same in other chains, what goes by the same name there, and what is of the same kind in any (domain/called.ts). */
 export async function shopProductsLike({ name, plain, chain, category, id: number }: Asked): Promise<ShopProductsLike> {
-  const { id, category: its, stems, first, nameKey: key, thing } = shopProducts
+  const { id, category: its, stems, nameKey: key, thing } = shopProducts
   const counts = await wordCounts()
   const mine = { called: calledBy(plain), kind: null as string | null }
   mine.kind = kindIn(category, mine.called, counts)
   const one = number === null ? null : ((await shownAt(number))?.thing ?? null)
-  const [isOne, isNamedSo] = [one === null ? undefined : eq(thing, one), nameKey(name) === null ? undefined : eq(key, nameKey(name)!)]
-  const same = either(isOne, isNamedSo)
-  const [there, near] = await Promise.all([
-    same === undefined ? [] : db.select().from(shopProducts).where(and(isShown, same, ne(shopProducts.chain, chain))).orderBy(...(isOne ? [sql`${isOne} is not true`] : []), asc(shopProducts.chain), asc(id)).limit(MOST_ELSEWHERE),
+  const theirs = async (are: SQL) => shown(await db.select().from(shopProducts).where(and(isShown, are, ne(shopProducts.chain, chain))).orderBy(asc(shopProducts.chain), asc(id)).limit(MOST_ELSEWHERE))
+  const named = nameKey(name)
+  const [same, namesakes, near] = await Promise.all([
+    one === null ? [] : theirs(eq(thing, one)),
+    named === null ? [] : theirs(and(eq(key, named), one === null ? undefined : sql`${thing} is distinct from ${one}`)!),
     // One of the two kinds stands among the words of the other name.
     category === null || mine.kind === null ? [] : db.select({ id, name: shopProducts.name }).from(shopProducts).where(and(isShown, eq(its, category as ProductRow['category'] & string), arrayOverlaps(stems, [...mine.called.itself])))
   ])
@@ -341,7 +333,8 @@ export async function shopProductsLike({ name, plain, chain, category, id: numbe
   const words = new Set([mine, ...alike].flatMap(({ called }) => [...called.words]))
   const some = (all: Readonly<Record<string, number>>, isWanted: (key: string) => boolean) => Object.fromEntries(Object.entries(all).filter(([word]) => isWanted(word)))
   return {
-    elsewhere: await shown(there),
+    same,
+    namesakes,
     alike: await shown(alike.flatMap((other) => byId.get(other.id) ?? [])),
     words: { of: counts.of, holders: some(counts.holders, (word) => words.has(word)), firsts: some(counts.firsts, (place) => [...words].some((word) => place === firstIn(category, word))) }
   }
@@ -389,8 +382,8 @@ export async function sitePricesOfOne(key: string): Promise<SeenPrice[]> {
   return row ? sitePrices(toProduct(row)) : []
 }
 
-/** The prices of who delivers are mostly higher than in the shop, so a list is not counted by them. Those of Biedronka at Glovo are the same: 36 of 37 compared on 2026-12-23. */
-const isPriceOfShop = or(eq(shopProducts.listedBy, 'site'), eq(shopProducts.chain, 'Biedronka'))
+/** Who delivers asks mostly more than the shop does, so a list is not counted by their prices, but for the chains where they are the same. */
+const isPriceOfShop = or(eq(shopProducts.listedBy, 'site'), inArray(shopProducts.chain, [...PRICED_AS_ON_THE_SHELF]))
 
 /**
  * Prices on the sites of some chains, read on the day or later: of each chain and each name the one that counts, by the

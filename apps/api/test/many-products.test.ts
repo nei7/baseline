@@ -130,13 +130,14 @@ describe('one thing in several chains', () => {
     const person = await createPerson()
     await putShelf(MILK)
     const all = await find(person, { order: 'price' })
-    expect(idsOf(all)).toEqual(['lidl-5', 'kaufland-2', 'frisco-1', 'lidl-3', 'auchan-4'])
-    expect(all).toMatchObject({ total: 5, elsewhere: { 'kaufland-2': 3, 'frisco-1': 3, 'lidl-3': 3, 'auchan-4': 3 } })
-    expect(Object.keys(all.elsewhere)).toHaveLength(4)
+    expect(all.items.map(({ id, chains }) => [id, chains])).toEqual([['lidl-5', 1], ['kaufland-2', 4], ['frisco-1', 4], ['lidl-3', 4], ['auchan-4', 4]])
+    expect(all.total).toBe(5)
     // The price of the shop itself goes before that of who delivers from it.
     const once = await find(person, { order: 'price', once: 'true' })
     expect(idsOf(once)).toEqual(['lidl-5', 'frisco-1'])
-    expect(once).toMatchObject({ total: 2, elsewhere: { 'frisco-1': 3 } })
+    expect(once).toMatchObject({ total: 2, items: [{ chains: 1 }, { chains: 4 }] })
+    // What many have goes before what only one has, among those with a price.
+    expect(idsOf(await find(person, { once: 'true' }))).toEqual(['frisco-1', 'lidl-5'])
     // Of those that are asked for.
     expect(idsOf(await find(person, { once: 'true', chains: 'Kaufland,Auchan' }))).toEqual(['kaufland-2'])
     expect(idsOf(await find(person, { once: 'true', q: 'łaciate 3,2' }))).toEqual(['frisco-1'])
@@ -189,8 +190,8 @@ describe('one thing in several chains', () => {
       of('Lisek', '11', 'Deser ryżowy', { ...jar, brand: 'Monte', ingredients: 'mleko, jabłka' }),
       of('Auchan', '12', 'Deser ryżowy 480 g', { ...jar, brand: 'Monte' })
     ])
-    const { elsewhere, items } = await find(person, { limit: '100' })
-    expect(elsewhere).toEqual({ 'frisco-6': 1, 'lisek-7': 1 })
+    const { items } = await find(person, { limit: '100' })
+    expect(items.flatMap(({ id, chains }) => (chains > 1 ? [[id, chains]] : []))).toEqual([['frisco-6', 2], ['lisek-7', 2]])
     expect(items.find(({ id }) => id === 'auchan-12')).toMatchObject({ ingredients: null })
     // What is said of the bananas of one shop is not said of all.
     expect(items.find(({ id }) => id === 'lisek-7')).toMatchObject({ ingredients: null })
@@ -278,18 +279,21 @@ describe('products by what somebody asks about', () => {
       of('Lidl', '6', 'Bułka z serem gouda', { category: 'baked', aisle: 'bakery' })
     ])
     const like = (name: string, plain: string, more = '') => get<ShopProductsLike>(person, `/shop-products/like?${new URLSearchParams({ name, plain, chain: 'Frisco' }).toString()}${more}`)
-    const { elsewhere, alike, words } = await like('Hochland Ser gouda w plastrach', 'Ser gouda w plastrach', '&category=dairy_eggs')
-    expect(elsewhere.map(({ id }) => id)).toEqual(['kaufland-2'])
+    const { same, namesakes, alike, words } = await like('Hochland Ser gouda w plastrach', 'Ser gouda w plastrach', '&category=dairy_eggs')
+    expect([same, namesakes.map(({ id }) => id)]).toEqual([[], ['kaufland-2']])
     // The more they have in common, the sooner; the page itself leaves out the thing itself.
     expect(alike.map(({ id }) => id)).toEqual(['frisco-1', 'kaufland-2', 'kaufland-4', 'kaufland-3'])
     expect(words).toMatchObject({ of: 6, holders: { goud: 4, edamsk: 1 } })
-    expect((await like('Nic takiego', 'Nic takiego')).elsewhere).toEqual([])
+    expect(await like('Nic takiego', 'Nic takiego')).toMatchObject({ same: [], namesakes: [] })
     // The very same thing under another name, for whoever says which one it is.
     await putShelf([of('Frisco', '1', 'Gouda plastry', { barcode: '5900000001081' }), of('Lisek', '2', 'Ser żółty holenderski', { barcode: '5900000001081' }), of('Kaufland', '3', 'Gouda plastry'), of('Aldi', '4', 'Edam')])
-    const ids = async (more: string) => (await like('Gouda plastry', 'Gouda plastry', more)).elsewhere.map(({ id }) => id)
-    expect(await ids('')).toEqual(['kaufland-3'])
-    expect(await ids('&id=frisco-1')).toEqual(['lisek-2', 'kaufland-3'])
-    expect(await ids('&id=frisco-99')).toEqual(['kaufland-3'])
+    const ids = async (more: string) => {
+      const { same, namesakes } = await like('Gouda plastry', 'Gouda plastry', more)
+      return [same, namesakes].map((some) => some.map(({ id }) => id))
+    }
+    expect(await ids('')).toEqual([[], ['kaufland-3']])
+    expect(await ids('&id=frisco-1')).toEqual([['lisek-2'], ['kaufland-3']])
+    expect(await ids('&id=frisco-99')).toEqual([[], ['kaufland-3']])
     expect((await like('Mleko', 'Mleko')).alike).toEqual([])
   })
 })
@@ -339,6 +343,20 @@ describe('what the sites of the chains ask', () => {
       await as(person).put(`/api/v1/shops/${newId()}`, { sourceId: 'node/1' })
       expect((await ask('masło', 'chleb')).map(({ chain, priceGr }) => [chain, priceGr])).toEqual([['Lidl', 499]])
       expect((await as(person).post('/api/v1/prices/of-names', { date: TODAY, names: [] })).status).toBeGreaterThanOrEqual(400)
+    } finally {
+      replaceShopCatalog(null)
+    }
+  })
+
+  it('is of who delivers from it only where that is what the shop asks', async () => {
+    replaceShopCatalog(SHOPS)
+    try {
+      const person = await createPerson()
+      const butter = { amount: 200, unit: 'g' as const }
+      await putShelf([of('Żabka', '1', 'Masło ekstra', { ...butter, priceGr: 699, listedBy: 'pyszne' }), of('Dino', '2', 'Masło ekstra', { ...butter, priceGr: 899, listedBy: 'wolt' })])
+      for (const sourceId of ['node/3', 'node/7']) await as(person).put(`/api/v1/shops/${newId()}`, { sourceId })
+      const { items } = (await (await as(person).post('/api/v1/prices/of-names', { date: TODAY, names: ['masło'] })).json()) as { items: Price[] }
+      expect(items.map(({ chain, priceGr, source }) => [chain, priceGr, source])).toEqual([['Żabka', 699, 'pyszne']])
     } finally {
       replaceShopCatalog(null)
     }

@@ -49,6 +49,8 @@ export const ShopProductSchema = z
     loose: z.boolean(),
     /** As the site of the chain says it; for Biedronka, whose site never does, as Glovo does. */
     barcode: z.string().nullable(),
+    /** How many chains have the very same thing, this one among them. */
+    chains: z.number().int(),
     /** In grosze, outside an offer. null where nobody says. */
     priceGr: z.number().int().nullable(),
     /** null without a price. */
@@ -87,8 +89,9 @@ export type ShopProduct = z.infer<typeof ShopProductSchema>
 
 /**
  * By what the list may be ordered. `shelf`: those with a price first, then the rest, and last those nobody has seen in
- * a shop. `match`: for somebody who looks for something to eat, those with known values and short names first.
- * In both, what is called as was typed goes before what only has the words somewhere (fitOf).
+ * a shop. `match`: for somebody who looks for something to eat, those with known values first, and short names. In
+ * both, what is called as was typed goes before what only has the words somewhere (fitOf), and what many chains have
+ * before what only one has: that is what people buy.
  */
 export const PRODUCT_ORDERS = ['shelf', 'match', 'score', 'price', 'name', 'protein'] as const
 export type ProductOrder = (typeof PRODUCT_ORDERS)[number]
@@ -131,9 +134,7 @@ export const ShopProductListSchema = z
   .object({
     items: z.array(ShopProductSchema),
     /** How many there are in all. */
-    total: z.number().int(),
-    /** In how many other chains the very same thing is, by the id of the product. What no other has is not here. */
-    elsewhere: z.record(z.string(), z.number().int())
+    total: z.number().int()
   })
   .meta({ id: 'ShopProductList' })
 export type ShopProductList = z.infer<typeof ShopProductListSchema>
@@ -177,8 +178,10 @@ export type ShopChainList = z.infer<typeof ShopChainListSchema>
 /** What is like a thing: a product, or what an offer names. */
 export const ShopProductsLikeSchema = z
   .object({
-    /** The very same thing in other chains, and what has just the same name there, whatever its size. */
-    elsewhere: z.array(ShopProductSchema),
+    /** The very same thing in other chains, whatever they call it. */
+    same: z.array(ShopProductSchema),
+    /** What else has just the same name there: mostly the same in another size. */
+    namesakes: z.array(ShopProductSchema),
     /** What may be of the same kind in any chain, the most alike in name first. */
     alike: z.array(ShopProductSchema),
     /** How all the products are called, as far as the words above go (domain/called.ts). */

@@ -1,6 +1,6 @@
 /**
  * Which products of several chains are one thing: the same milk stands on the shelves of eleven. The list has it once
- * then, and what one shop says of it holds in all of them.
+ * then, what one shop says of it holds in all of them, and what many of them have goes before what only one has.
  *
  * The barcode tells. Half of the products have none, as those of Auchan and Spar: there just the same words, with a brand
  * among them, and the same size do, where they are the name of one product only. Every word counts (wordsKey). Without a
@@ -18,11 +18,11 @@ const [NAMED, GROWN] = ['=', '~'] as const
 /** What a shop says of its carrots is about those: what is in every carrot the table knows (known.ts). */
 export const saysTheSameElsewhere = (thing: string): boolean => !thing.startsWith(GROWN)
 
-/** Works out anew what each product is, in all the chains at once: a second or two. */
+/** Works out anew what each product is, and how many chains have it, in all of them at once: a second or two. */
 export async function findThings(): Promise<void> {
   await db.execute(sql`
     with told as (
-      select id, words_key, amount, unit, loose, brand, aisle, twin_of, concat(chain, ' ', shop) as place,
+      select id, chain, words_key, amount, unit, loose, brand, aisle, twin_of, concat(chain, ' ', shop) as place,
         case when barcode !~ '^2([0-9]{7}|[0-9]{12})$' then barcode end as barcode
       from ${shopProducts} where gone_on is null
     ), named as (
@@ -32,8 +32,12 @@ export async function findThings(): Promise<void> {
       having count(*) > 1 and count(*) = count(distinct place) and count(distinct barcode) <= 1
         and (bool_or(brand is not null) or (count(barcode) = 0 and bool_and(aisle = 'produce')))
     ), things as (
-      select id, coalesce(told.barcode, named.barcode, case when branded then ${NAMED} when not branded then ${GROWN} end || concat_ws(' ', words_key, '|', amount, unit, case when loose then 'loose' end)) as thing
+      select id, chain, twin_of, coalesce(told.barcode, named.barcode, case when branded then ${NAMED} when not branded then ${GROWN} end || concat_ws(' ', words_key, '|', amount, unit, case when loose then 'loose' end)) as thing
       from told left join named using (words_key, amount, unit, loose)
+    ), counted as (
+      select thing, count(distinct chain) as chains from things where thing is not null and twin_of is null group by thing
     )
-    update ${shopProducts} set thing = things.thing from things where shop_products.id = things.id and shop_products.thing is distinct from things.thing`)
+    update ${shopProducts} set thing = things.thing, chains = coalesce(counted.chains, 1)
+    from things left join counted using (thing)
+    where shop_products.id = things.id and (shop_products.thing, shop_products.chains) is distinct from (things.thing, coalesce(counted.chains, 1))`)
 }

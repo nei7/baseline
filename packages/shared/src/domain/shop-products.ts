@@ -74,6 +74,14 @@ export const DELIVERERS = ['glovo', 'wolt', 'pyszne', 'bolt'] as const
 export type Deliverer = (typeof DELIVERERS)[number]
 
 /**
+ * The chains of which they ask what the shop does, as far as that could be compared: Biedronka at Glovo (36 of 37 prices were
+ * those of its leaflets on 2026-12-23), Kaufland there (37 of 43 on 2026-12-25, and the others less), and at Pyszne.pl Carrefour
+ * (217 prices, half of them at least 1.00 to 1.02 times those people saw on the shelf) and Żabka (97, 0.99 times). At Wolt the
+ * same things cost a fifth to a third more, and the prices of Auchan nobody could compare.
+ */
+export const PRICED_AS_ON_THE_SHELF: readonly string[] = ['Biedronka', 'Carrefour', 'Kaufland', 'Żabka']
+
+/**
  * Who says that a chain has a product, the surest first: the site of the chain; somebody who
  * delivers from its shops; and Open Food Facts, where it is of a brand only that chain has, or
  * somebody noted that it was bought there. The last knows nothing of whether it is still sold.
