@@ -1,5 +1,5 @@
 {
-  "id": "89490d9f-cb4f-46a7-8745-c869d886a3b2",
+  "id": "61679d49-9975-486b-bd76-2d832a6c7495",
   "prevId": "451ed9c3-0eb2-4678-b83a-25bf9da27a84",
   "version": "7",
   "dialect": "postgresql",
@@ -7458,6 +7458,21 @@
           "columns": [
             {
               "expression": "food_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shop_products_thing_index": {
+          "name": "shop_products_thing_index",
+          "columns": [
+            {
+              "expression": "thing",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

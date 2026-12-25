@@ -105,6 +105,7 @@ export const shopProducts = pgTable(
     index().on(table.chain, table.listName),
     index().on(table.barcode),
     index().on(table.foodId),
+    index().on(table.thing),
     index().on(table.url),
     index().on(table.twinOf),
     // All that the long list is narrowed down and put in order by: a tenth of the table to read, and each thing of it once (service.ts).

@@ -72,6 +72,7 @@ CREATE INDEX "shop_products_chain_head_index" ON "shop_products" USING btree ("c
 CREATE INDEX "shop_products_chain_list_name_index" ON "shop_products" USING btree ("chain","list_name");--> statement-breakpoint
 CREATE INDEX "shop_products_barcode_index" ON "shop_products" USING btree ("barcode");--> statement-breakpoint
 CREATE INDEX "shop_products_food_id_index" ON "shop_products" USING btree ("food_id");--> statement-breakpoint
+CREATE INDEX "shop_products_thing_index" ON "shop_products" USING btree ("thing");--> statement-breakpoint
 CREATE INDEX "shop_products_url_index" ON "shop_products" USING btree ("url");--> statement-breakpoint
 CREATE INDEX "shop_products_twin_of_index" ON "shop_products" USING btree ("twin_of");--> statement-breakpoint
 CREATE INDEX "shop_products_shelf_index" ON "shop_products" USING btree ("thing","chain","listed_by","price_gr","price_from","price_to","id","sort_name","aisle","score","claims","has_list","protein_per_zloty","chains") WHERE gone_on is null and twin_of is null;--> statement-breakpoint
