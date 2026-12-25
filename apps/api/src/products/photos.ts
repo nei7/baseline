@@ -2,7 +2,8 @@
  * Photographs of the products of the listed shops (lists.ts). There are tens of thousands of them, so they are not
  * fetched ahead: the first person who looks at a product waits a moment while the server gets its photograph, and from
  * then on it is kept here for everybody. A host is asked for one a second, and what was wanted last comes
- * first: whoever scrolls has left the rest behind. Nobody waits for what no screen shows any more.
+ * first: whoever scrolls has left the rest behind. Nobody waits for what no screen shows any more. Those of Biedronka, Lidl and Dino
+ * come with the weekly look (refresh.ts), and here only when one was missing then.
  */
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/client'
@@ -10,9 +11,11 @@ import { shopProducts } from '../db/schema'
 import { Refused, photographAt } from '../http/asking'
 import { ApiError } from '../http/errors'
 import { small } from '../leaflets/picture'
+import { hostsOf } from '../leaflets/sources'
 import { keepProductPicture } from '../nutrition/open-food-facts'
 import { picturedAt } from '../nutrition/product-catalog'
 import { LISTED_SHOPS } from './chains'
+import { SHOP_SITES } from './facts'
 import { writePicture } from './folder'
 import { reason } from './patience'
 import { photoElsewhere } from './pictures'
@@ -32,10 +35,10 @@ interface Wanted extends Pictured {
   heldUntil: number
 }
 
-const hostsOf = new Map<string, readonly string[]>()
+let photoHosts: ReadonlyMap<string, readonly string[]> | undefined
 const photosOf = (chain: string): readonly string[] => {
-  if (hostsOf.size === 0) for (const shop of LISTED_SHOPS) hostsOf.set(shop.chain, shop.photos)
-  return hostsOf.get(chain) ?? []
+  photoHosts ??= new Map([...SHOP_SITES.map((site) => [site, hostsOf(site)] as const), ...LISTED_SHOPS.map((shop) => [shop.chain, shop.photos] as const)])
+  return photoHosts.get(chain) ?? []
 }
 
 /** Whether a photograph that is not here yet can be had for whoever wants to see it. */

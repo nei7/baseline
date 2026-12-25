@@ -41,13 +41,17 @@ export interface Refreshed {
   missed: Source[]
 }
 
-/** @param sources those that are looked at. null when somebody else is at them already. */
-export async function refreshShopProducts(today: LocalDate, tell: (text: string) => void = () => undefined, sources: readonly Source[] = SOURCES): Promise<Refreshed | null> {
+/**
+ * @param sources those that are looked at. null when somebody else is at them already.
+ * @param atGlovo what Glovo had of Biedronka on that day, where it has been read before (scripts/take-shop-lists.ts). Then nobody is asked for
+ * anything, and photographs come when somebody first looks (photos.ts).
+ */
+export async function refreshShopProducts(today: LocalDate, tell: (text: string) => void = () => undefined, sources: readonly Source[] = SOURCES, atGlovo?: readonly ProductFacts[]): Promise<Refreshed | null> {
   // All of them are held, also where one alone is looked at: what Glovo has goes to the products of Biedronka.
   if (!(await beginLooks(SOURCES))) return null
   const seenThrough = new Set<Source>()
   try {
-    const refreshed = await look(today, tell, sources)
+    const refreshed = await look(today, tell, sources, atGlovo)
     for (const source of sources) if (!refreshed.missed.includes(source)) seenThrough.add(source)
     return refreshed
   } finally {
@@ -57,7 +61,7 @@ export async function refreshShopProducts(today: LocalDate, tell: (text: string)
   }
 }
 
-async function look(today: LocalDate, tell: (text: string) => void, sources: readonly Source[]): Promise<Refreshed> {
+async function look(today: LocalDate, tell: (text: string) => void, sources: readonly Source[], atGlovo?: readonly ProductFacts[]): Promise<Refreshed> {
   const { products: before, past: gone, notFood: without } = await shelfOf(SHOP_SITES)
   const done: Refreshed = { products: 0, read: 0, pictures: 0, missed: [] }
   const now = new Map<string, ShopProduct>(before.map((product) => [keyOf(product), product]))
@@ -193,8 +197,9 @@ async function look(today: LocalDate, tell: (text: string) => void, sources: rea
 
   const lookAtGlovo = async () => {
     const ofBiedronka = [...now.values()].filter(({ chain, listedBy }) => chain === 'Biedronka' && (listedBy === undefined || listedBy === 'glovo'))
-    const tiles = await listedAtGlovo(ofBiedronka.flatMap(({ brand }) => brand ?? []), missed('Glovo'))
     const lastOn = before.reduce((last, { glovo }) => (glovo?.pricedOn && glovo.pricedOn > last ? glovo.pricedOn : last), '')
+    if (today < lastOn) throw new Error(`it has been looked at since, on ${lastOn}`)
+    const tiles = atGlovo ?? (await listedAtGlovo(ofBiedronka.flatMap(({ brand }) => brand ?? []), missed('Glovo')))
     // It may be a smaller shop of theirs than the last time (glovo.ts).
     if (tiles.length * 4 < before.filter(({ glovo }) => glovo?.pricedOn === lastOn).length) throw new Error('it lists far less than before')
     tell(`Glovo: ${tiles.length} products listed`)
@@ -205,6 +210,7 @@ async function look(today: LocalDate, tell: (text: string) => void, sources: rea
       past.delete(key)
     }
     await save()
+    if (atGlovo) return
 
     const attempt = patience('Glovo')
     const photos = new Map(tiles.map(({ id, photo }) => [id, photo]))
@@ -231,7 +237,7 @@ async function look(today: LocalDate, tell: (text: string) => void, sources: rea
   )
   for (const chain of SHOP_SITES) bare.push(...putOwnBrands(chain))
   // Glovo has another number for some of them by now, and photographs.
-  for (const [at, key] of bare.filter((key) => now.get(key)?.picture === null).entries()) {
+  for (const [at, key] of (atGlovo ? [] : bare).filter((key) => now.get(key)?.picture === null).entries()) {
     if (at % SAVED_EVERY === 0) await save()
     const found = await pictureElsewhere(now.get(key)!).catch((error: unknown) => console.warn(`[products] ${key}: a photograph is skipped: ${reason(error)}`))
     if (found) await show(key, found.address, found.webp)

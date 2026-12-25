@@ -69,7 +69,8 @@ export async function fetchPage(chain: LeafletChain, url: string): Promise<Requi
   return fitted(picture, type)
 }
 
-export const fetchPhoto = (chain: LeafletChain, url: string): Promise<Buffer | null> => photographAt(url, SOURCES[chain].hosts)
+export const hostsOf = (chain: LeafletChain): readonly string[] => SOURCES[chain].hosts
+export const fetchPhoto = (chain: LeafletChain, url: string): Promise<Buffer | null> => photographAt(url, hostsOf(chain))
 
 // ---- reading what they answer -----------------------------------------------------------------
 

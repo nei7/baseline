@@ -6,7 +6,8 @@
  *
  * One product a line, as the readers of src/products/chains give them (Tile), with the chain and, where the page of the
  * product was read as well, the day of that; packed or not (.gz). All files of a chain have to be there at once: what is in none
- * of them is taken for sold out. The shops let their content be kept for one's own use, not passed on, so the files
+ * of them is taken for sold out. Those of Biedronka hold what Glovo had of it (ProductFacts), which goes to the products of its own site
+ * (src/products/glovo.ts). The shops let their content be kept for one's own use, not passed on, so the files
  * are not in the repository. Next to them come the own brands of the shops that only Open Food Facts knows of. From then
  * on the server looks at these shops by itself once a week (src/products/weekly.ts).
  */
@@ -18,10 +19,12 @@ import { sql } from 'drizzle-orm'
 import { closeDb, db } from '../src/db/client'
 import { runMigrations } from '../src/db/migrate'
 import { LISTED_SHOPS } from '../src/products/chains'
+import type { ProductFacts } from '../src/products/facts'
 import { putList } from '../src/products/lists'
 import { takeOverFile } from '../src/products/older-file'
 import { putOwnBrandsOf, refreshOwnBrands } from '../src/products/own-brand-refresh'
 import { reason } from '../src/products/patience'
+import { refreshShopProducts } from '../src/products/refresh'
 import { beginLooks, endLooks, putPageDays } from '../src/products/store'
 import type { Tile } from '../src/products/tiles'
 import { workOut } from '../src/products/worked'
@@ -48,9 +51,14 @@ for (const file of files) {
 }
 
 /** One chain at a time, as all of them together are too much to hold. */
+async function read<Said>(chain: string, theirs: Iterable<string>): Promise<Said[]> {
+  const all: Said[] = []
+  for (const file of theirs) for await (const line of linesOf(file)) if (chainOf(line) === chain) all.push(JSON.parse(line) as Said)
+  return all
+}
+
 async function take(chain: string, theirs: Iterable<string>): Promise<string> {
-  const tiles: Line[] = []
-  for (const file of theirs) for await (const line of linesOf(file)) if (chainOf(line) === chain) tiles.push(JSON.parse(line) as Line)
+  const tiles = await read<Line>(chain, theirs)
   const pages = new Map(tiles.flatMap(({ id, pageReadOn }) => (pageReadOn ? [[id, pageReadOn] as const] : [])))
   const keptDays = LISTED_SHOPS.find((shop) => shop.chain === chain)?.keptDays
   const { products } = await putList({ chain, ...(keptDays && { keptDays }) }, tiles, day!)
@@ -64,6 +72,11 @@ if (taken !== null) console.log(`${taken} products taken over from the file`)
 
 const missed: string[] = []
 for (const [chain, theirs] of filesOf) {
+  if (chain === 'Biedronka') {
+    const done = await refreshShopProducts(day, (text) => console.log(text), ['Glovo'], await read<ProductFacts>(chain, theirs))
+    if (done === null || done.missed.length > 0) missed.push(chain)
+    continue
+  }
   if (!(await beginLooks([chain]))) {
     missed.push(chain)
     continue

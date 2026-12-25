@@ -77,6 +77,8 @@ describe('a photograph', () => {
     expect(await pictureOf('2')).toEqual({ photo: null, picture: null })
     for (const id of ['3', '4']) expect((await as(person).get(`/api/v1/shop-products/testowy-${id}/picture`)).status).toBe(404)
     expect(isWithinReach({ chain: 'Testowy', photo: photo('x', 'obcy.test') })).toBe(false)
+    // Of the chains looked at with their photographs one may be missing still.
+    expect(['marketdino.pl', 'zdjecia.test'].map((host) => isWithinReach({ chain: 'Dino', photo: photo('x', host) }))).toEqual([true, false])
   })
 
   it('whose address leads nowhere is none, and does not stand in the way of the others', async () => {

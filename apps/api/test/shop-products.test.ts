@@ -719,6 +719,23 @@ describe('the shop of Biedronka at Glovo', () => {
     expect(site.asked).not.toContain(photo)
   })
 
+  it('is taken in as it was read before, without a question to anybody, but not where it has been looked at since', async () => {
+    await shops(glovo(curd()))
+    await refreshShopProducts(TODAY)
+    const photo = glovoPhoto('4600000000000000002')
+    const site = await shops({ ...glovo(curd({ price: 4.79 })), [photo]: await drawn() })
+    const read = await listedAtGlovo([])
+    site.asked.length = 0
+    expect(await refreshShopProducts('2026-12-24', undefined, ['Glovo'], read)).toMatchObject({ read: 0, pictures: 0, missed: [] })
+    expect(historyOf(CURD_KEY)).toEqual([[449, TODAY, TODAY, 'glovo'], [479, '2026-12-24', '2026-12-24', 'glovo']])
+    expect(await refreshShopProducts('2026-12-23', undefined, ['Glovo'], read)).toMatchObject({ missed: ['Glovo'] })
+    expect(shopProducts()).toMatchObject({ asOf: TODAY, glovoAsOf: '2026-12-24' })
+    expect(site.asked).toEqual([])
+    // Whoever looks first gets the photograph from there.
+    expect((await as(await createPerson()).get(`/api/v1/shop-products/${CURD_KEY}/picture`)).status).toBe(200)
+    expect(site.asked).toEqual([photo])
+  })
+
   it('that has one name for two things at two prices says nothing of either', async () => {
     replaceSites(leafletSites(glovo({ id: '9', name: 'Napój gazowany 330 ml', price: 4.99, eans: '05900000000046' }, { id: '8', name: 'Napój gazowany 330 ml', price: 4.49, eans: '' })))
     const drinks = (await listedAtGlovo([])).filter(({ name }) => name.startsWith('Napój'))
@@ -1179,7 +1196,7 @@ describe('what is known of a product', () => {
 
 describe('the products', () => {
   const milk = shopProduct({ chain: 'Biedronka', id: '0000000001', name: 'Mleko testowe 1 l', brand: 'Mleczna Dolina', category: 'dairy_eggs', aisle: 'dairy', amount: 1000, unit: 'ml', per100: { kcal: 60, proteinG: 3, fatG: 3.2, carbsG: 4.7, fiberG: null, sugarsG: 4.7, satFatG: 2, saltG: 0.1 } })
-  const butter = shopProduct({ id: '11000001', name: 'Masło ekstra', brand: 'PILOS', category: 'dairy_eggs', aisle: 'dairy', barcode: '5900000000015', priceGr: 499, picture: null })
+  const butter = shopProduct({ id: '11000001', name: 'Masło ekstra', brand: 'PILOS', category: 'dairy_eggs', aisle: 'dairy', barcode: '5900000000015', priceGr: 499, photo: null, picture: null })
   const load = (...products: (typeof milk)[]) => putShelf(products, TODAY)
   const ALL = `/api/v1/shop-products?date=${TODAY}&order=name`
   /** How many foods there are of the shops. */
