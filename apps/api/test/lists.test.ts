@@ -47,7 +47,15 @@ describe('a tile of a shop', () => {
     ['Woda', '1,5 litra', 1500, 'ml'],
     ['Jajka', '10 sztuk', 10, 'piece'],
     ['Mąka typ 500', '1 kg', 1000, 'g'],
-    ['Herbata', 'opakowanie', null, null]
+    ['Herbata', 'opakowanie', null, null],
+    ['Herbata malinowa 20*1,5g', null, 30, 'g'],
+    ['Kasza jaglana', '4 × 100 g', 400, 'g'],
+    // A weight says more than a count, unless the name has a weight as well: that may be of one, or of all.
+    ['Cebula 6-8 szt.', '1 kg', 1000, 'g'],
+    ['Baton 30 g 24 szt.', '30 g', 24, 'piece'],
+    ['Tuszka z kurczaka 1400-2100 g', 'ok. 1.8 kg', 1800, 'g'],
+    ['Tuszka z kurczaka 1400-2100 g', null, null, null],
+    ['Makaron no55 - 500g', null, 500, 'g']
   ])('%s, %s: %s %s', (name, size, amount, unit) => expect(amountOf(name, size)).toEqual({ amount, unit }))
 
   it('has its name without the brand, and is not shouted', () => {

@@ -26,7 +26,7 @@ export interface Tile {
   photo?: string | null
   /** The shelves it stands on, as the shop calls them, the widest first. */
   path: readonly string[]
-  /** As written: "6 x 330 ml", "1,5 kg". Where the name ends with one, that one counts. */
+  /** As written: "6 x 330 ml", "1,5 kg". Where the name ends with one, that one counts; but a weight here goes before a count there. */
   size?: string | null
   /** The price is for a kilogram of it, whatever a piece weighs. */
   byWeight?: boolean
@@ -109,22 +109,25 @@ const UNITS: [RegExp, (count: number) => string][] = [
   [/(\d+(?:[.,]\d+)?)\s*(?:gram(?:ów|y)?|gr)(?!\p{L})/giu, (count) => `${count} g`],
   [/(\d+(?:[.,]\d+)?)\s*sztuk[ai]?(?!\p{L})/giu, (count) => `${count} szt`]
 ]
-/** Every size in the units the app knows: "25 dag" is 250 g. */
-const inUnits = (text: string): string => UNITS.reduce((all, [unit, say]) => all.replace(unit, (_, count: string) => say(Math.round(Number(count.replace(',', '.')) * 1000) / 1000)), text)
+/** Every size in the units the app knows: "25 dag" is 250 g, and "20*2g" is 20 x 2g. */
+const inUnits = (text: string): string => UNITS.reduce((all, [unit, say]) => all.replace(unit, (_, count: string) => say(Math.round(Number(count.replace(',', '.')) * 1000) / 1000)), text.replace(/(?<=\d)\s?[*×]\s?(?=\d)/g, ' x '))
 
 /** "880 g / 430 g" is what is in the tin, and what is left without the juice. */
 const WITH_JUICE = /(\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l))\s*\/\s*\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)\s*$/i
-const AT_END = /(?:(?:\d+\s*x\s*)?(?<![\d.,])\d+(?:[.,]\d+)?)\s*(?:kg|g|ml|l|szt\.?)\s*$/i
+/** Where "Tuszka z kurczaka 1400-2100 g" ends is no size. */
+const AT_END = /(?:(?:\d+\s*x\s*)?(?<![\d.,]|\d[-–])\d+(?:[.,]\d+)?)\s*(?:kg|g|ml|l|szt\.?)\s*$/i
+const atEnd = (text: string): string | undefined => WITH_JUICE.exec(text)?.[1] ?? AT_END.exec(text)?.[0]
+
+type Amount = ReturnType<typeof packed>
+const isWeighed = ({ unit }: Amount): boolean => unit !== null && unit !== 'piece'
 
 /** How much is in a pack, by the end of its name or, where that says nothing, by the size next to it. */
-export function amountOf(name: string, size: string | null | undefined): { amount: number, unit: OfferUnit } | { amount: null, unit: null } {
-  for (const text of [name, size ?? '']) {
-    const said = inUnits(text)
-    const whole = WITH_JUICE.exec(said)?.[1] ?? AT_END.exec(said)?.[0] ?? (text === name ? '' : said)
-    const read = packed(whole)
-    if (read.amount !== null) return read
-  }
-  return { amount: null, unit: null }
+export function amountOf(name: string, size: string | null | undefined): Amount {
+  const [called, written] = [inUnits(name), inUnits(size ?? '')]
+  const [inName, beside] = [packed(atEnd(called)), packed(atEnd(written) ?? written)]
+  if (inName.amount === null) return beside
+  // "Cebula 6-8 szt." is the kilogram next to it. Of "Baton 30 g 24 szt." nobody knows if that is one of them, or all.
+  return inName.unit === 'piece' && isWeighed(beside) && !isWeighed(packed(called)) ? beside : inName
 }
 
 const TEN_GRAMS = 10
