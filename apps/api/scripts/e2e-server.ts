@@ -128,7 +128,8 @@ await runMigrations()
 // A few made-up products of the shops, looked through today: the weekly look does not begin. Those with values are food everybody finds.
 const { putShelf } = await import('../test/setup/shop-products')
 const { writePicture } = await import('../src/products/folder')
-await putShelf(SHELF, new Date().toISOString().slice(0, 10))
+const { MANY } = await import('./e2e-shelf')
+await putShelf([...SHELF, ...MANY], new Date().toISOString().slice(0, 10))
 for (const product of SHELF) if (product.picture) writePicture(product, pack)
 
 // The first person, who then invites the others from inside the app.
