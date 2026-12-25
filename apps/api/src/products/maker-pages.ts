@@ -224,7 +224,7 @@ function columnOf100(table: Element, isPer100: boolean): string | null {
 }
 
 /** "Tłuszcz, w tym: 100 g: 0,8 g": the numbers next to their names, as valuesIn reads them. */
-const asRows = (text: string) => `Wartość odżywcza w 100 g ${text}`.replace(/(?<=\p{L}.*)(?:w |na )?100 ?(?:g|ml) ?:/giu, ' ').replace(/,? ?w tym ?:?(?= *[<\d])/giu, ' ').replace(/(\d+) ?\/ ?(\d+) ?kJ ?\/ ?kcal/i, '$1 kJ / $2 kcal').replace(/\s+/g, ' ')
+const asRows = (text: string) => `Wartość odżywcza w 100 g ${text}`.replace(/(?<=\p{L}.*)(?:w |na )?100 ?(?:g|ml) ?:/giu, ' ').replace(/\s+/g, ' ')
 
 /** A part is not more than the whole. */
 function valuesOfRows(text: string): ShopValues | null {
@@ -254,7 +254,7 @@ function headOf(lines: string[], at: number): string {
 function valuesInLines(lines: string[], isPer100: boolean): ShopValues[] {
   const found: ShopValues[] = []
   for (let at = 0; at < lines.length; at++) {
-    if (!ENERGY.test(lines[at]!) || !/\d ?kcal|kJ ?\/ ?kcal/i.test(lines.slice(at, at + 4).join(' '))) continue
+    if (!ENERGY.test(lines[at]!) || !/\d ?kca?l|kJ ?\/ ?kcal/i.test(lines.slice(at, at + 4).join(' '))) continue
     const own = lines.slice(at, at + TABLE_LINES)
     const text = own.filter((line, index) => line !== own[index - 1]).join(' ')
     const head = `${headOf(lines, at)} ${text.slice(0, Math.max(0, text.search(/\d[\d ,.]*(?:kcal|kJ)/i)))}`

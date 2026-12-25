@@ -27,7 +27,9 @@ describe('the words on a page', () => {
     const layouts = [
       '<p>Średnia wartość odżywcza i energetyczna na 100 g:<br /> Średnia wartość energetyczna: 1084 kJ / 256 kcal&nbsp;<br /> Tłuszcz (g): 1,3<br /> w tym kwasy tłuszczowe nasycone (g): 0,3<br /> Węglowodany (g): 51,2<br /> w tym cukry (g): 2,1<br /> Błonnik (g): 3,3<br /> Białko (g): 8,2<br /> S&oacute;l (g): 0,97</p>',
       '<p>Wartość odżywcza na 100 g produktu: Wartość<br /> energetyczna: 1084 kJ/ 256 kcal;&nbsp;<br /> Tłuszcz: 1,3 g,&nbsp;<br /> w tym kwasy tłuszczowe nasycone: 0,3 g; Węglowodany: 51,2 g,<br /> w tym cukry: 2,1 g; Błonnik: 3,3 g; Białko: 8,2 g; S&oacute;l: 0,97 g</p>',
-      '<p>Średnia wartość odżywcza na 100 g:<br /> Energia (kJ/kcal) &nbsp; &nbsp;1084/ 256<br /> Tłuszcz (g) &nbsp;1,3<br /> w tym nasycone kasy tłuszczowe (g) 0,3<br /> Węglowodany(g) 51,2<br /> w tym cukier (g) 2,1<br /> Błonnik (g) 3,3<br /> Białko (g) 8,2<br /> S&oacute;l (g) 0,97</p>'
+      '<p>Średnia wartość odżywcza na 100 g:<br /> Energia (kJ/kcal) &nbsp; &nbsp;1084/ 256<br /> Tłuszcz (g) &nbsp;1,3<br /> w tym nasycone kasy tłuszczowe (g) 0,3<br /> Węglowodany(g) 51,2<br /> w tym cukier (g) 2,1<br /> Błonnik (g) 3,3<br /> Białko (g) 8,2<br /> S&oacute;l (g) 0,97</p>',
+      '<p>Wartość odżywcza 100 g produktu<br /> Wartość energetyczna 1084/256 kJ/kcal<br /> Tłuszcz, w tym: 1,3 g<br /> - kwasy nasycone 0,3 g<br /> Węglowodany w tym 51,2 g<br /> - cukry 2,1 g<br /> Błonnik 3,3 g<br /> Białko 8,2 g<br /> Sól 0,97 g</p>',
+      '<p>Wartości odżywcze w 100g produktu:<br /> Wartość energetyczna -256kcl<br /> Tłuszcz ogółem -1,3g<br /> -w tym kwasy nasycone 0,3g<br /> Węglowodany -51,2g<br /> -cukry ogółem -2,1g<br /> Błonnik -3,3g<br /> Białko -8,2g<br /> Sól -0,97g</p>'
     ]
     for (const html of layouts) expect(valuesIn(textOf(html))).toEqual(values)
   })

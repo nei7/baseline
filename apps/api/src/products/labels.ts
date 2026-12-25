@@ -25,8 +25,8 @@ export function possible({ kcal, proteinG, fatG, carbsG, fiberG = null, sugarsG 
 /** Where the values begin. */
 const TABLE = /(?:średnia )?wartoś[ćc]i? (?:odżywcz|energetyczn)|(?<![\p{L}])energia\b/iu
 
-/** Between the name of a row and its number: "(g): 9,7", ": 3,7", " 24,1", ": <0,5". */
-const TO_NUMBER = String.raw`(?: ?\([^)]{0,12}\))? ?[:–-]? ?(?:<|poniżej|ok\.)? ?(\d+(?:[.,]\d+)?)(?![\d.,]*\s*%)`
+/** Between the name of a row and its number: "(g): 9,7", ": 3,7", " 24,1", ": <0,5", ", w tym: 0,8", " ogółem 52". */
+const TO_NUMBER = String.raw`(?: ogółem)?(?: ?\([^)]{0,12}\))?(?:,? ?w tym)? ?[:–-]? ?(?:<|poniżej|ok\.)? ?(\d+(?:[.,]\d+)?)(?![\d.,]*\s*%)`
 
 const ROWS: [keyof ShopValues, RegExp][] = (
   [
@@ -40,7 +40,8 @@ const ROWS: [keyof ShopValues, RegExp][] = (
   ] as const
 ).map(([row, name]) => [row, new RegExp(String.raw`(?<!\p{L})(?:${name})(?!\p{L})${TO_NUMBER}`, 'iu')])
 
-const ENERGY = [/(\d+(?:[.,]\d+)?) ?kcal/i, /kJ ?\/ ?kcal\)? ?:? ?\d+(?:[.,]\d+)? ?\/ ?(\d+(?:[.,]\d+)?)/i]
+/** "1084 kJ / 256 kcal", "375 kcl"; "1084/256 kJ/kcal"; "(kJ/kcal): 1084/256". */
+const ENERGY = [/(\d+(?:[.,]\d+)?) ?kca?l/i, /\d ?\/ ?(\d+(?:[.,]\d+)?) ?\(?kJ ?\/ ?kcal/i, /kJ ?\/ ?kcal\)? ?[:–-]? ?\d+(?:[.,]\d+)? ?\/ ?(\d+(?:[.,]\d+)?)/i]
 
 const numberIn = (text: string, ...patterns: RegExp[]): number | undefined => {
   const digits = patterns.map((pattern) => pattern.exec(text)?.[1]).find((found) => found !== undefined)
