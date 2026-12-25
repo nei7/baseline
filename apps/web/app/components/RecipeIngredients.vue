@@ -6,6 +6,10 @@ const props = defineProps<{ ingredients: RecipeIngredient[], factor: number, che
 const checked = defineModel<number[]>('checked', { default: () => [] })
 
 const { amountText } = useKitchenText()
+const products = useProductsStore()
+
+// One that a shop sells leads to its page.
+watch(() => props.ingredients, all => void products.askFoods(all.map(({ foodId }) => foodId)), { immediate: true })
 
 const rows = computed(() => props.ingredients.map(ingredient => ({ name: kitchenName(ingredient.name), food: ingredient.name, foodId: ingredient.foodId, amount: amountText(scaleAmount(ingredient, props.factor)) })))
 

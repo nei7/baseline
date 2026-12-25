@@ -13,10 +13,18 @@ const meals = useMealsStore()
 const toBuy = computed(() => shopping.items.filter(item => !item.done))
 /** Which list it is, once there are more than one. */
 const listName = computed(() => (shopping.lists.length === 0 ? null : (shopping.lists.find(({ id }) => id === shopping.current)?.name ?? t('shopping.lists.main'))))
-const split = computed(() => prices.split(toBuy.value))
-const cost = computed(() => {
-  const { gr, items } = split.value
-  const [n, all, price] = [items.size, toBuy.value.length, formatPrice(gr)]
+const cost = useCost(
+  () => toBuy.value.map(({ name }) => name),
+  () => {
+    const { gr, items } = prices.split(toBuy.value)
+    return { price: formatPrice(gr), n: items.size, all: toBuy.value.length }
+  },
+  () => shopping.current
+)
+const costText = computed(() => {
+  if (prices.chains.length === 0) return null
+  if (!cost.value) return t('costs.counting')
+  const { price, n, all } = cost.value
   if (n === 0) return null
   return n === all ? t('products.bar.cost', { price }) : t('products.bar.costOfSome', { price, n, all })
 })
@@ -39,9 +47,9 @@ const cost = computed(() => {
       >{{ listName }}</span>
       <span class="block font-medium text-highlighted">{{ t('products.bar.items', { n: toBuy.length }, toBuy.length) }}</span>
       <span
-        v-if="cost"
+        v-if="costText"
         class="block text-muted"
-      >{{ cost }}</span>
+      >{{ costText }}</span>
     </p>
     <div class="ml-auto flex flex-wrap gap-2">
       <UButton

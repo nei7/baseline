@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import type { ListItem, Split } from '@baseline/shared'
+import type { ChainCost, Split } from '@baseline/shared'
 
 /**
  * What the list costs in each shop the person goes to, and the cheapest way to split it between
  * them. Prices are often missing or old: the screen says how many items have one, and from where.
  */
-const props = defineProps<{ items: ListItem[], split: Split }>()
+const props = defineProps<{
+  /** null while it is being counted. */
+  cost: { split: Split, totals: ChainCost[], all: number } | null
+}>()
 
 const { t, d } = useI18n()
 const prices = usePricesStore()
 const shops = useShopsStore()
 
-const totals = computed(() => prices.costs(props.items))
-const all = computed(() => props.items.length)
 const about = (gr: number) => t('costs.about', { price: formatPrice(gr) })
-const usesOpenPrices = computed(() => props.split.items.size > 0 && [...props.split.items.values()].some(({ found }) => found.kind === 'regular' && found.price.source === 'open_prices'))
+const usesOpenPrices = computed(() => [...(props.cost?.split.items.values() ?? [])].some(({ found }) => found.kind === 'regular' && found.price.source === 'open_prices'))
 const asOf = computed(() => (prices.openPricesAsOf ? d(new Date(`${prices.openPricesAsOf}T12:00:00Z`), { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }) : null))
 </script>
 
@@ -60,42 +61,51 @@ const asOf = computed(() => (prices.openPricesAsOf ? d(new Date(`${prices.openPr
         />
       </div>
 
-      <div
-        v-if="totals.length > 0"
-        class="grid gap-1 text-sm tabular-nums"
-      >
-        <p
-          v-for="total in totals"
-          :key="total.chain"
-        >
-          <template v-if="total.priced.length > 0">
-            {{ t('costs.inChain', { chain: total.chain, price: about(total.gr), n: total.priced.length, all }) }}
-          </template>
-          <span
-            v-else
-            class="text-muted"
-          >{{ t('costs.noneIn', { chain: total.chain }) }}</span>
-        </p>
-      </div>
-
-      <div
-        v-if="prices.chains.length > 1 && split.chains.length > 0"
-        class="grid gap-1 text-sm tabular-nums"
-      >
-        <p class="font-medium text-highlighted">
-          {{ t('costs.cheapest', { price: about(split.gr), n: split.chains.length }, split.chains.length) }}
-        </p>
-        <p class="text-muted">
-          {{ split.chains.map(part => t('costs.part', { chain: part.chain, price: formatPrice(part.gr), n: part.priced.length }, part.priced.length)).join(', ') }}
-        </p>
-      </div>
-
       <p
-        v-if="split.missing.length > 0 && prices.chains.length > 0"
+        v-if="!cost"
+        role="status"
         class="text-sm text-muted"
       >
-        {{ t('costs.missing', { n: split.missing.length }, split.missing.length) }}
+        {{ t('costs.counting') }}
       </p>
+      <template v-else>
+        <div
+          v-if="cost.totals.length > 0"
+          class="grid gap-1 text-sm tabular-nums"
+        >
+          <p
+            v-for="total in cost.totals"
+            :key="total.chain"
+          >
+            <template v-if="total.priced.length > 0">
+              {{ t('costs.inChain', { chain: total.chain, price: about(total.gr), n: total.priced.length, all: cost.all }) }}
+            </template>
+            <span
+              v-else
+              class="text-muted"
+            >{{ t('costs.noneIn', { chain: total.chain }) }}</span>
+          </p>
+        </div>
+
+        <div
+          v-if="prices.chains.length > 1 && cost.split.chains.length > 0"
+          class="grid gap-1 text-sm tabular-nums"
+        >
+          <p class="font-medium text-highlighted">
+            {{ t('costs.cheapest', { price: about(cost.split.gr), n: cost.split.chains.length }, cost.split.chains.length) }}
+          </p>
+          <p class="text-muted">
+            {{ cost.split.chains.map(part => t('costs.part', { chain: part.chain, price: formatPrice(part.gr), n: part.priced.length }, part.priced.length)).join(', ') }}
+          </p>
+        </div>
+
+        <p
+          v-if="cost.split.missing.length > 0 && prices.chains.length > 0"
+          class="text-sm text-muted"
+        >
+          {{ t('costs.missing', { n: cost.split.missing.length }, cost.split.missing.length) }}
+        </p>
+      </template>
 
       <p class="text-xs text-muted">
         {{ t('costs.sources') }}

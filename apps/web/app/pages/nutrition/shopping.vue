@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AISLES, type ShoppingItem, aisleOf, kitchenName } from '@baseline/shared'
+import { AISLES, type ShoppingItem, type Split, aisleOf, kitchenName } from '@baseline/shared'
 
 /**
  * The shopping lists, one at a time: in the order of a shop or split between shops, with what it costs. What is
@@ -47,8 +47,14 @@ watch(
 const toBuy = computed(() => store.items.filter(item => !item.done))
 const inBasket = computed(() => store.items.filter(item => item.done))
 
+const cost = useCost(
+  () => toBuy.value.map(({ name }) => name),
+  () => ({ split: prices.split(toBuy.value), totals: prices.costs(toBuy.value), all: toBuy.value.length }),
+  () => store.current
+)
+const NOWHERE: Split = { gr: 0, chains: [], items: new Map(), missing: [] }
 /** Where each thing is cheapest in the shops compared. */
-const split = computed(() => prices.split(toBuy.value))
+const split = computed(() => cost.value?.split ?? NOWHERE)
 const costOf = (item: ShoppingItem) => (prices.chains.length > 0 ? split.value.items.get(item.id) : undefined)
 /** A price outside an offer: an offer already stands at the item, with its name from the leaflet. */
 const regularCost = (item: ShoppingItem) => {
@@ -170,8 +176,7 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
 
       <ShoppingCost
         v-if="store.loaded && toBuy.length > 0"
-        :items="toBuy"
-        :split="split"
+        :cost="cost"
       />
 
       <UTabs

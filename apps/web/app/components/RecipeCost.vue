@@ -6,15 +6,10 @@ const props = defineProps<{ ingredients: RecipeIngredient[], factor: number, por
 
 const { t } = useI18n()
 const prices = usePricesStore()
-const shops = useShopsStore()
 
-onMounted(() => {
-  if (!shops.loaded) void shops.load()
-  void prices.load()
-})
-
-const cost = computed(() =>
-  recipeCost(
+const cost = useCost(
+  () => props.ingredients.map(({ name }) => name),
+  () => recipeCost(
     props.ingredients.map(ingredient => ({ name: ingredient.name, ...scaleAmount(ingredient, props.factor) })),
     props.portions,
     prices.chains,
@@ -28,7 +23,13 @@ const cost = computed(() =>
     v-if="prices.chains.length > 0"
     class="grid gap-0.5 text-sm tabular-nums"
   >
-    <template v-if="cost.priced > 0">
+    <p
+      v-if="!cost"
+      class="text-muted"
+    >
+      {{ t('costs.counting') }}
+    </p>
+    <template v-else-if="cost.priced > 0">
       <p class="text-default">
         {{ t('costs.recipe', { price: t('costs.about', { price: formatPrice(cost.gr) }), portion: formatPrice(cost.perServingGr) }) }}
       </p>
