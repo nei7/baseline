@@ -63,6 +63,7 @@ describe('a tile of a shop', () => {
     ['Szynka 90 g + 10 g (100 g)', '90 g + 10 g', 100, 'g'],
     // A weight says more than a count, unless the name has a weight as well: that may be of one, or of all.
     ['Cebula 6-8 szt.', '1 kg', 1000, 'g'],
+    ['Jaja z chowu ekologicznego - 10 szt. BIO', '1 szt.', 10, 'piece'],
     ['Baton 30 g 24 szt.', '30 g', 24, 'piece'],
     ['Tuszka z kurczaka 1400-2100 g', 'ok. 1.8 kg', 1800, 'g'],
     ['Tuszka z kurczaka 1400-2100 g', null, null, null],

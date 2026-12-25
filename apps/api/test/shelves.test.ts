@@ -40,6 +40,8 @@ const BY_NAME: [string, FoodCategory, Aisle][] = [
   ['Olej rzepakowy 1 l', 'fats_oils', 'seasoning'],
   ['Margaryna do pieczenia 250 g', 'fats_oils', 'dairy'],
   ['Baton z orzechami 40 g', 'sweets', 'sweets'],
+  ['Jajko z mlecznej czekolady z niespodzianką 20 g', 'sweets', 'sweets'],
+  ['Ferrero Rocher jajko 100 g', 'sweets', 'sweets'],
   ['Czekolada mleczna 100 g', 'sweets', 'sweets'],
   ['Lody śmietankowe 1 l', 'sweets', 'frozen'],
   ['Chipsy ziemniaczane o smaku papryki 140 g', 'snacks', 'sweets'],

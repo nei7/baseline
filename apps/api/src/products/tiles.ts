@@ -152,15 +152,21 @@ function whole(text: string): Amount {
   return { amount: others.reduce((sum, { amount, unit }) => sum + (unit === first.unit ? amount : 0), first.amount), unit: first.unit }
 }
 const isWeighed = ({ unit }: Amount): boolean => unit !== null && unit !== 'piece'
+const PIECES = /(?<![\d.,])(\d+)\s*szt(?!\p{L})/iu
+/** "Jaja 10 szt. BIO" is one pack to the shop, and the name says what is in it. */
+function unpacked(pack: Amount, called: string): Amount {
+  const inside = Number(PIECES.exec(called)?.[1] ?? 1)
+  return pack.unit === 'piece' && pack.amount === 1 && inside > 1 ? { ...pack, amount: inside } : pack
+}
 
 /** How much is in a pack, by the end of its name or, where that says nothing, by the size next to it. */
 export function amountOf(name: string, size: string | null | undefined): Amount {
   const [called, written] = [inUnits(name), inUnits(size ?? '')]
   const inName = whole(called)
   const beside = [whole(written), packed(written)].find(({ amount }) => amount !== null) ?? packed()
-  if (inName.amount === null) return beside
+  if (inName.amount === null) return unpacked(beside, called)
   // "Cebula 6-8 szt." is the kilogram next to it. Of "Baton 30 g 24 szt." nobody knows if that is one of them, or all.
-  return inName.unit === 'piece' && isWeighed(beside) && !isWeighed(packed(called)) ? beside : inName
+  return inName.unit === 'piece' && isWeighed(beside) && !isWeighed(packed(called)) ? beside : unpacked(inName, called)
 }
 
 const TEN_GRAMS = 10
