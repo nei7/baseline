@@ -120,7 +120,7 @@ function spelled(brands: Iterable<string>): Map<string, string> {
 }
 
 /** The words at the beginning of a name that are one of these brands, however it is written there; the longest one. */
-function beginning(name: string, isBrand: (squeezed: string) => boolean): string | null {
+export function beginning(name: string, isBrand: (squeezed: string) => boolean): string | null {
   const words = name.split(' ')
   for (let long = Math.min(words.length - 1, 5); long > 0; long--) {
     const begins = words.slice(0, long).join(' ')
@@ -184,28 +184,53 @@ interface Tile extends ProductFacts {
   codes: string[]
 }
 
-interface Carried {
+/** A product on a page of a shop, or a part of the shop. */
+export interface Carried {
   type: string
-  data: { id?: string, name?: string, price?: number, imageUrl?: string, promotions?: unknown[] }
+  data: {
+    id?: string
+    /** Its number in the chain, where the chain has given Glovo one. */
+    externalId?: string
+    name?: string
+    /** Of a part. */
+    title?: string
+    description?: string
+    price?: number
+    /** What it costs today, on offer. */
+    promotion?: { price?: number } | null
+    promotions?: unknown[]
+    imageUrl?: string
+    imageId?: string
+  }
   actions?: { data?: { events?: { data?: { eans?: string } }[] } }[]
 }
 
-interface PageOfPart {
-  data?: { activeElementSlug?: string, body?: { type: string, data: { slug?: string, elements?: Carried[] } }[] }
+interface Shown {
+  /** The part whose page it is. */
+  activeElementSlug?: string
+  body?: { data: { slug?: string, title?: string, elements?: Carried[] } }[]
 }
+
+/** What a page of a shop shows, group by group, as it carries it for its own scripts. null where it is the page of no shop. */
+export function shownOn(html: string): Shown | null {
+  const carried = carriedIn(html)
+  const at = carried.indexOf('"initialStoreContent":{')
+  return at < 0 ? null : ((jsonAt(carried, carried.indexOf('{', at)) as { data?: Shown }).data ?? null)
+}
+
+/** The barcodes stand in what a tile tells of being looked at. */
+export const codesOf = ({ actions = [] }: Carried): string[] => actions.flatMap(({ data }) => (data?.events ?? []).flatMap(({ data }) => data?.eans?.split(',') ?? []))
 
 /** The products on the page of a part. Throws when it is another page: Glovo answers with its front page where there is no such part. */
 export function tilesOn(html: string, part: string): Tile[] {
-  const carried = carriedIn(html)
-  const at = carried.indexOf('"initialStoreContent":{')
-  const { data } = at < 0 ? {} : (jsonAt(carried, carried.indexOf('{', at)) as PageOfPart)
-  if (data?.activeElementSlug !== part.split('/').at(-1)) throw new Error('it is not the page of that part')
-  return (data?.body ?? []).flatMap(({ data: { slug = '', elements = [] } }) =>
-    elements.flatMap(({ type, data: { id, name, price, imageUrl, promotions = [] }, actions = [] }): Tile[] => {
+  const shown = shownOn(html)
+  if (shown?.activeElementSlug !== part.split('/').at(-1)) throw new Error('it is not the page of that part')
+  return (shown?.body ?? []).flatMap(({ data: { slug = '', elements = [] } }) =>
+    elements.flatMap((element): Tile[] => {
+      const { type, data: { id, name, price, imageUrl, promotions = [] } } = element
       if (type !== 'PRODUCT_TILE' || !name || !/^\d+$/.test(id ?? '')) return []
       const path = `${pathOf(part)}/${bare(slug)}`
       const { title, loose, ...size } = sizeApart(name.replace(/\s+(?:-\s+)?/g, ' ').trim())
-      const codes = actions.flatMap(({ data }) => (data?.events ?? []).flatMap(({ data }) => data?.eans?.split(',') ?? []))
       return [
         {
           id: id!,
@@ -222,7 +247,7 @@ export function tilesOn(html: string, part: string): Tile[] {
           priceGr: promotions.length > 0 || !price ? null : Math.round(price * 100),
           per100: null,
           ingredients: null,
-          codes
+          codes: codesOf(element)
         }
       ]
     })
@@ -233,7 +258,7 @@ export function tilesOn(html: string, part: string): Tile[] {
  * The number of a product, the same in every shop of theirs: made of its words and its size. What is weighed is one thing,
  * whatever the piece on the tile weighs. It has 16 digits, more than a barcode or any number of the shops.
  */
-function numberOf(tile: Tile): string {
+export function numberOf(tile: Named): string {
   const made = createHash('sha256').update([wordsKey(tile), tile.loose ? 'loose' : tile.amount, tile.unit].join(' ')).digest('hex')
   return `9${String(parseInt(made.slice(0, 12), 16)).padStart(15, '0')}`
 }
