@@ -33,6 +33,8 @@ const REMEDIES = /supplements|primabiotic|vital power|r-weiler|chela-?mag|gold[-
 const SWALLOWED = /kapsuł|\d ?kaps|table(?:tk|tek)/iu
 /** Coffee, sweeteners and drinks come in capsules and tablets as well. */
 const DISSOLVED = /kaw(?:[aęy](?!\p{L})|ow)|coffee|espresso|caff?[eéè]|lungo|latte|cappuccino|dolce gusto|słodzik|stewi|stevi|ksylitol|erytrytol|herbat|iso plus|izotoni|hydrotabs/iu
+/** What the shop itself calls one, in its name or in what is told of it. */
+export const isSupplement = (text: string): boolean => /suplement(?:y|u|em)? diety/i.test(text)
 /** What these shops have among their food and is none, by its name. */
 export const isNoFood = (name: string): boolean => THINGS.test(name) || REMEDIES.test(name) || (SWALLOWED.test(name) && !DISSOLVED.test(name))
 
@@ -55,8 +57,8 @@ const NEXT = /^[^\p{L}\p{N}*]*(?:(?:możliwe )?alergen|zalecenia dla|informacj[a
 const MAY_HAVE = /^(?:może|mogą|produkt (?:może|zawiera)|zawiera|ostrzeżenie)(?!\p{L})/iu
 const NOTE = /^\*+ ?(?=\p{L})/u
 const OF_STARS = /eko|certyf|upraw|rolnict|fair ?trade/iu
-/** What stands there and does not: "Produkt bezglutenowy". */
-const PRAISE = /^(?:produkt (?:naturaln|weg|bio|bez)|żywność przeznaczon|nie zawiera|bez )/iu
+/** What stands there and does not belong: "Produkt bezglutenowy", "Sporządzono z 42 g owoców na 100 g produktu", "20 saszetek". */
+const BESIDE_THE_POINT = /^(?:produkt (?:naturaln|weg|bio|bez|spulchni)|żywność przeznaczon|nie zawiera|bez |% |(?:łączna )?zawartość|sporządzon|do (?:wytworzenia|wyprodukowania|przygotowania)|użyto|ze? \d+ ?g|z jedne|jedno opak|około \d|\d+ (?:toreb|saszet|sztuk|porcj|kostek)|masa (?:mleczna|kakaowa)|litera )/iu
 const COMMA_OUTSIDE = /,(?![^([]*[)\]])/
 const ENDS = /[\s.;,]+$/
 
@@ -65,7 +67,7 @@ function inOnePiece(lines: readonly string[]): string {
   // Where the first line begins with a star, that is of the first thing: "*Bio mąka pszenna, *Bio cukier".
   const isNote = (line: string) => NOTE.test(line) && line !== lines[0]
   const isBeside = (line: string) => MAY_HAVE.test(line) || isNote(line)
-  const said = lines.filter((line) => !PRAISE.test(line) && (!isNote(line) || OF_STARS.test(line)))
+  const said = lines.filter((line) => !BESIDE_THE_POINT.test(line) && (!isNote(line) || OF_STARS.test(line)))
   const own = said.filter((line) => !isBeside(line))
   if (own.length === 0) return ''
   const isText = own.filter((line) => COMMA_OUTSIDE.test(line)).length * 2 >= own.length
