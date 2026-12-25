@@ -23,6 +23,8 @@ import 'package:baseline/domain/training.dart';
 import 'package:baseline/domain/words.dart';
 import 'package:baseline/features/assistant/week_text.dart';
 import 'package:baseline/features/kitchen/kitchen_timers.dart';
+import 'package:baseline/features/kitchen/meal_plan_parts.dart';
+import 'package:baseline/features/kitchen/recipe_parts.dart';
 import 'package:baseline/features/plan/planner_store.dart';
 import 'package:baseline/features/reminders/reminder_keeper.dart';
 import 'package:baseline/features/reminders/week_ready.dart';
@@ -842,6 +844,100 @@ void main() {
 
   // The last scenario: it leaves a habit and a link with WakaTime on the server. Android lets an app
   // read the use of the phone on a page of its settings; `pnpm mobile:e2e` allows it from outside.
+  testWidgets('a second shopping list and a meal plan are made with no signal in between, and one is bought for on the other', (tester) async {
+    _network.online = true;
+    final secrets = _MemorySecrets();
+    await _open(tester, secrets);
+    await _until(tester, find.byType(TextField));
+    await _still(tester);
+    final login = find.byType(TextField);
+    await tester.enterText(login.at(1), _email);
+    await tester.enterText(login.at(2), _password);
+    await _tap(tester, find.widgetWithText(Btn, t('auth.login.submit')));
+    final ala = await _ala();
+    Finder inSheet(Finder what) => find.descendant(of: find.byType(BottomSheet).last, matching: what);
+    Future<void> to(String page) async {
+      await _tap(tester, find.text(t('nav.nutrition')));
+      await _tap(tester, find.widgetWithText(Btn, t(page)));
+    }
+
+    // A list begun with no signal, with a thing on it, is on the server once the app is opened with one.
+    await to('shopping.title');
+    await _until(tester, find.text(t('shopping.lists.main')));
+    _network.online = false;
+    await _tap(tester, find.text(t('shopping.lists.new')));
+    await _still(tester);
+    await tester.enterText(inSheet(find.byType(TextField)), 'Impreza');
+    await _tap(tester, inSheet(find.widgetWithText(Btn, t('common.save'))));
+    await _until(tester, find.text('Impreza'));
+    await _still(tester);
+    await tester.enterText(find.widgetWithText(TextField, t('shopping.add')), 'Lód');
+    await _tap(tester, find.widgetWithText(Btn, t('shopping.addButton')));
+    await _until(tester, find.text('Lód'));
+    await tester.pump(const Duration(seconds: 1));
+    await _kill(tester);
+    expect((await ala.api.getShopping()).lists, isEmpty, reason: 'it could not have left the phone');
+    _network.online = true;
+    await _open(tester, secrets);
+    await _untilTrue(tester, () async {
+      final shopping = await ala.api.getShopping();
+      final party = shopping.lists.where((list) => list.name == 'Impreza').firstOrNull;
+      return party != null && shopping.items.any((item) => item.name == 'Lód' && item.listId == party.id);
+    }, 'the second list is on the server with what is on it');
+
+    // A plan of two days, filled by the server and scored by it.
+    Future<MealPlan?> plan() async => (await ala.api.listMealPlans()).items.where((plan) => plan.name == 'Dni treningowe').firstOrNull;
+    await to('mealPlans.title');
+    await _tap(tester, find.widgetWithText(Btn, t('mealPlans.new')));
+    await _still(tester);
+    await tester.enterText(inSheet(find.byType(TextField)).first, 'Dni treningowe');
+    await tester.enterText(inSheet(find.byType(TextField)).last, '2');
+    await _tap(tester, inSheet(find.widgetWithText(Btn, t('mealPlans.begin'))));
+    await _until(tester, find.text(t('mealPlans.emptyPlan')));
+    await _tap(tester, find.widgetWithText(Btn, t('mealPlans.propose.open')));
+    await _tap(tester, inSheet(find.widgetWithText(Btn, t('mealPlans.propose.confirm'))));
+    await _until(tester, find.descendant(of: find.byType(PlanScoreCard), matching: find.byType(ScoreLine)));
+    await _untilTrue(tester, () async {
+      final days = (await plan())?.days;
+      return days?.length == 2 && days!.every((day) => day.items.isNotEmpty);
+    }, 'the plan is on the server with what was proposed');
+
+    // With no signal it is changed all the same, and only the score waits.
+    _network.online = false;
+    await _tap(tester, find.byTooltip(t('mealPlans.dayMore', {'n': 1})));
+    await _tap(tester, find.text(t('mealPlans.copyDay')));
+    await _until(tester, find.text(t('mealPlans.day', {'n': 3})));
+    await _until(tester, find.text(t('mealPlans.ratingOffline')));
+    await _kill(tester);
+    expect((await plan())!.days, hasLength(2), reason: 'it could not have left the phone');
+    _network.online = true;
+    await _open(tester, secrets);
+    await _untilTrue(tester, () async => (await plan())!.days.length == 3, 'the copied day is on the server');
+
+    // What goes into it is bought on the second list, and a day of it goes to the diary.
+    await to('mealPlans.title');
+    await _tap(tester, find.text('Dni treningowe'));
+    await _tap(tester, find.widgetWithText(Btn, t('recipes.toShopping')));
+    await _until(tester, inSheet(find.byType(CheckRow)));
+    await _tap(tester, inSheet(find.text('Impreza')));
+    await _tap(tester, inSheet(find.widgetWithText(Btn, t('recipes.buy.confirm'))));
+    await _untilTrue(tester, () async {
+      final shopping = await ala.api.getShopping();
+      final bought = shopping.items.where((item) => item.foodId != null);
+      return bought.length > 1 && bought.every((item) => item.listId == shopping.lists.single.id);
+    }, 'the ingredients are on the second list');
+    await _tap(tester, find.byTooltip(t('mealPlans.dayMore', {'n': 1})));
+    await _tap(tester, find.text(t('mealPlans.toDiary')));
+    await _tap(tester, inSheet(find.widgetWithText(Btn, t('mealPlans.diary.confirm'))));
+    final planned = (await plan())!.days.first.items.map((item) => item.foodId).toSet();
+    await _untilTrue(tester, () async {
+      final day = await ala.api.getNutritionDay(date: ala.today(DateTime.now()));
+      return day.entries.map((entry) => entry.foodId).toSet().containsAll(planned);
+    }, 'the planned day is in the diary');
+    expect(tester.takeException(), isNull);
+    await _kill(tester);
+  });
+
   testWidgets('a day stands on one clock from what Android and WakaTime know, and a rule over it keeps a habit', (tester) async {
     _network.online = true;
     final ala = await _ala();
