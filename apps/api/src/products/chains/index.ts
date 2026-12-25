@@ -7,5 +7,11 @@
  * refuse are not asked in any other way.
  */
 import type { ListedShop } from '../tiles'
+import { aldi } from './aldi'
+import { delio } from './delio'
+import { frisco } from './frisco'
+import { leclerc } from './leclerc'
+import { lisek } from './lisek'
+import { netto } from './netto'
 
-export const LISTED_SHOPS: readonly ListedShop[] = []
+export const LISTED_SHOPS: readonly ListedShop[] = [aldi, delio, frisco, leclerc, lisek, netto]
