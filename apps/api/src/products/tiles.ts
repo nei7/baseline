@@ -112,8 +112,9 @@ const calm = (name: string): string => {
 
 /** What one gets back for the bottle: "1,5l + kaucja 50 gr", "do ceny doliczana jest kaucja 1 zł", "0.5L PET KAUCJA", "(cena zawiera 1 zł kaucji za butelkę)". */
 const DEPOSIT = /\s*(?:\(?cena zawiera|do ceny|\+)?[^\p{L}\d]*(?:(?:dolicz\p{L}*|jest|\d+(?:[.,]\d+)?\s*(?:zł|gr))[^\p{L}\d]*)*kaucj.*$/iu
+export const withoutDeposit = (name: string): string => name.replace(DEPOSIT, '')
 /** Without that, and without "*" and "#", as in "*ANDECHSER Jogurt": the shop means something by them, but does not say what. */
-const unmarked = (name: string): string => name.replace(DEPOSIT, '').replace(/\s+/g, ' ').replace(/^[\s*#]+|[\s*#]+$/g, '')
+const unmarked = (name: string): string => withoutDeposit(name).replace(/\s+/g, ' ').replace(/^[\s*#]+|[\s*#]+$/g, '')
 
 const UNITS: [RegExp, (count: number) => string][] = [
   [/(\d+(?:[.,]\d+)?)\s*(?:dag|dkg)(?!\p{L})/giu, (count) => `${count * 10} g`],

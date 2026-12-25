@@ -1,6 +1,6 @@
 /** What a shop writes beside a name, and what of it goes into the name. */
 import { describe, expect, it } from 'vitest'
-import { sized, toldApart, withKind } from '../src/products/kinds'
+import { sizeIn, sized, toldApart, withKind } from '../src/products/kinds'
 import { isOfSeveral } from '../src/products/maker-match'
 
 describe('the words beside a name', () => {
@@ -52,4 +52,18 @@ describe('the size beside a name', () => {
     expect(name).toBe('Kompot (różne opakowania, 880/900 g)')
     expect(isOfSeveral(name)).toBe(true)
   })
+})
+
+describe('the size in a name', () => {
+  it.each([
+    ['Miód akacjowy 400 g (20 x 20 g) od pszczelarza', '400 g'],
+    ['Miód lipowy (400 g) - BIO', '400 g'],
+    ['Mleko świeże 2% 1 litr butelka', '1 litr'],
+    ['Jaja od kur z podwórka 63-73g 10 sztuk Gospodarstwo', '10 sztuk'],
+    ['Twaróg 25 dag Dobre Pole', '25 dag'],
+    ['Krewetki 800gr Dobre Pole', '800gr'],
+    ['Szynka 90g + 10g (100g)', '90g + 10g'],
+    ['Napój 1,5 l niegazowany + kaucja 50 gr', '1,5 l'],
+    ['Gruszka konferencja', null]
+  ])('%s: %s', (name, size) => expect(sizeIn(name)).toBe(size))
 })

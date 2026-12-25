@@ -93,8 +93,7 @@ describe('the list of SPAR', () => {
     ['Woda gazowana 1,5l +1 zł kaucji za butelkę', 'Woda gazowana 1,5l']
   ])('does not take the deposit of a bottle for its size: %s', async (name, without) => {
     const [bottle] = await listed(item(1, name, WATER))
-    expect(bottle!.name).toBe(without)
-    expect(factsOf(bottle)).toMatchObject({ amount: 1500, unit: 'ml' })
+    expect(factsOf(bottle)).toMatchObject({ name: without, amount: 1500, unit: 'ml' })
   })
 
   it('may count a few things that it does not show, and is no list when much of it is missing', async () => {

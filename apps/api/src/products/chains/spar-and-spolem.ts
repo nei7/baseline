@@ -63,12 +63,6 @@ const pathsOf = (shelves: readonly Shelf[], above: readonly string[] = []): [num
     return [[id, path], ...pathsOf(below ?? [], path)]
   })
 
-/**
- * "Woda 1,5l + kaucja 50 gr", "Cola do ceny doliczana jest kaucja 0,50 zł": what is paid for the bottle on top of the price, in
- * four hundred names. The end of a name is where its size is looked for.
- */
-const DEPOSIT = /(?:\s*(?:do ceny|jest|dolicz\p{L}*|[+=]|\d+(?:[.,]\d+)? ?(?:zł|gr)))*\s*kaucj[\s\S]*$/iu
-
 /** What stands in place of a brand: a country, "producer of meat", "other producers". */
 const NO_BRAND = /^(?:|brak|pozostali producenci|producent \p{L}+|polska|mix brands|import)$/iu
 
@@ -83,7 +77,7 @@ function tileOf(item: Item, path: string[], { site, shop, mark = '' }: TownShop)
   const photos = (item.photos ?? []).filter(({ url }) => !/\/brak\w*\.\w+$/.test(url)).toSorted((a, b) => Number(b.width) - Number(a.width))
   return {
     id: `${mark}${item.product_id}`,
-    name: item.name.replace(DEPOSIT, ''),
+    name: item.name,
     brand: NO_BRAND.test(brand) ? null : brand,
     url: `${site}${item.url}`,
     photo: photos[0]?.url ?? null,

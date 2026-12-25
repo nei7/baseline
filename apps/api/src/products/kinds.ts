@@ -6,7 +6,7 @@
  */
 import { normaliseText } from '@baseline/shared'
 import { isOfSeveral } from './maker-match'
-import { type Tile, amountOf } from './tiles'
+import { type Tile, amountOf, withoutDeposit } from './tiles'
 
 /** How many one may buy, which also stands in front of what matters. */
 const LIMIT = /\W*limit:?\s*[\d.,]+\s*(?:szt\p{L}*\.?|kg)\s*na\s+\p{L}+\.?/giu
@@ -59,9 +59,14 @@ export function toldApart(things: readonly Described[]): Tile[] {
   return all.map(({ tile, key, words }) => (wordsBy.get(key)!.size > 1 && words !== '' && !tile.name.endsWith(words) ? { ...tile, name: `${tile.name} ${words}` } : tile))
 }
 
-const MEASURE = /(?:(?:\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l)\s*\+\s*)*(?:\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l|szt)(?![\p{L}\d])/giu
+const COUNT = String.raw`(?:\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*`
+const UNIT = String.raw`(?:kg|gr?|da?g|dkg|ml|cl|l(?:itr\p{L}*)?)`
+const MEASURE = new RegExp(`(?:${COUNT}${UNIT}\\s*\\+\\s*)*${COUNT}(?:${UNIT}|szt(?:uk\\p{L}*)?)(?![\\p{L}\\d])`, 'giu')
 /** The size a name has last, but for what is in brackets, as the pieces of a pack are: "40 g (20 x 2 g)", "90 g + 10 g (100 g)". */
-export const sizeIn = (name: string): string | null => (name.replace(/\([^)]*\)/g, ' ').match(MEASURE) ?? name.match(MEASURE))?.at(-1) ?? null
+export function sizeIn(name: string): string | null {
+  const said = withoutDeposit(name)
+  return (said.replace(/\([^)]*\)/g, ' ').match(MEASURE) ?? said.match(MEASURE))?.at(-1) ?? null
+}
 
 const SIZES = /\d[\d\s.,x]*(?:(?:(?:k?g|m?l)?\s*\/|[–-])\s*\d[\d\s.,x]*)+(?:k?g|m?l|szt)(?!\p{L})/iu
 
