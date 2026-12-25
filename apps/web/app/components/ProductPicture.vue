@@ -13,6 +13,12 @@ const props = withDefaults(defineProps<{
 }>(), { icon: 'i-lucide-package', alt: '', eager: false, iconClass: 'size-6' })
 
 const { src, onError } = usePicture(() => props.sources)
+
+const image = useTemplateRef('image')
+// One the server is still getting from a shop would hold up what the next page asks for: a browser has only so many questions open at once.
+onBeforeUnmount(() => {
+  if (image.value?.complete === false) image.value.removeAttribute('src')
+})
 </script>
 
 <template>
@@ -22,6 +28,7 @@ const { src, onError } = usePicture(() => props.sources)
   >
     <img
       v-if="src"
+      ref="image"
       :key="src"
       :src="src"
       :alt="alt"
