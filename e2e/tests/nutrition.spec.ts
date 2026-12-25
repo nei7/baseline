@@ -491,6 +491,75 @@ test('a ready-made recipe is changed into one of one\'s own', async ({ page }) =
   await expect(page.getByRole('link', { name: /^Moje guacamole/ })).toBeVisible()
 })
 
+test('there are many shopping lists, also without a signal', async ({ page, context }) => {
+  await openNutrition(page)
+  await page.goto('/nutrition/shopping')
+  const add = async (name: string) => {
+    await page.getByLabel('Co kupić?').fill(name)
+    await page.getByLabel('Co kupić?').press('Enter')
+    await expect(page.getByRole('button', { name: `W koszyku: ${name}` })).toBeVisible()
+  }
+  await add('Chleb na co dzień')
+  const switcher = page.getByRole('combobox', { name: 'Lista zakupów' })
+  // With one list there is nothing to switch.
+  await expect(switcher).toHaveCount(0)
+
+  const nameList = async (name: string) => {
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Nazwa listy').fill(name)
+    await dialog.getByRole('button', { name: 'Zapisz' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: 'Nowa lista' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page.getByText('Podaj nazwę listy.')).toBeVisible()
+  await nameList('Impreza')
+  await expect(switcher).toHaveText('Impreza')
+  await expect(page.getByText('Chleb na co dzień')).toHaveCount(0)
+  await add('Lód')
+
+  // A list begun, filled and renamed with no signal reaches the server whole.
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Nowa lista' }).click()
+  await nameList('Dzialka')
+  await add('Węgiel do grilla')
+  await page.getByRole('button', { name: 'Więcej: Dzialka' }).click()
+  await page.getByRole('menuitem', { name: 'Zmień nazwę' }).click()
+  await nameList('Działka')
+  await expect(page.getByText('3 zmiany czekają na połączenie')).toBeVisible()
+  await context.setOffline(false)
+  await expect(page.getByText('3 zmiany czekają na połączenie')).toHaveCount(0)
+  await page.reload()
+  await expect(switcher).toHaveText('Działka')
+  await expect(page.getByRole('button', { name: 'W koszyku: Węgiel do grilla' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/shopping-lists.png', fullPage: true })
+
+  // The ingredients of a recipe go where the person says.
+  await page.goto('/nutrition/recipes?tab=ready')
+  await page.getByRole('link', { name: /^Krem z dyni/ }).click()
+  await page.getByRole('button', { name: 'Do listy zakupów' }).click()
+  const buying = page.getByRole('dialog')
+  await expect(buying.getByRole('combobox', { name: 'Lista zakupów' })).toHaveText('Działka')
+  await buying.getByRole('combobox', { name: 'Lista zakupów' }).click()
+  await page.getByRole('option', { name: 'Impreza' }).click()
+  await page.screenshot({ path: 'test-results/screens/recipe-buy-list.png' })
+  await buying.getByRole('button', { name: 'Dodaj do listy' }).click()
+  await page.getByRole('button', { name: 'Otwórz listę' }).first().click()
+  await expect(switcher).toHaveText('Impreza')
+  await expect(page.getByRole('button', { name: 'W koszyku: Lód' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'W koszyku: Marchew' })).toBeVisible()
+
+  // Removing a list takes what is on it, and nothing else.
+  const removed = confirmed(page, 'DELETE', '/api/v1/shopping/lists/')
+  await page.getByRole('button', { name: 'Więcej: Impreza' }).click()
+  await page.getByRole('menuitem', { name: 'Usuń listę' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Usuń listę' }).click()
+  await removed
+  await expect(switcher).toHaveText('Główna lista')
+  await expect(page.getByRole('button', { name: 'W koszyku: Chleb na co dzień' })).toBeVisible()
+  await expect(page.getByText('Lód')).toHaveCount(0)
+})
+
 test('the shopping list takes ingredients from recipes and works in a shop without a signal', async ({ page, context }) => {
   await openNutrition(page)
   await page.goto('/nutrition/recipes?tab=ready')

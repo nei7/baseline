@@ -1,18 +1,28 @@
-import { type FoodCategory, type ShoppingItem, type ShoppingItemInput, type WantedFood, addToShopping, newId } from '@baseline/shared'
+import { type FoodCategory, type NamedList, type Shopping, type ShoppingItem, type ShoppingItemInput, type WantedFood, addToShopping, newId } from '@baseline/shared'
 import { localDb, readCached, writeCached } from '~/offline/db'
 
-const ITEMS_KEY = 'shopping:items'
+const ALL_KEY = 'shopping:all'
+const CURRENT_KEY = 'shopping:current'
 
 /**
- * The shopping list. Shops are where a phone has no signal, so it works like the plan: the list
- * is on the device, changes are shown at once and go through the outbox.
+ * The shopping lists. Shops are where a phone has no signal, so they work like the plan: they are
+ * on the device, changes are shown at once and go through the outbox.
+ *
+ * One of them is open at a time, and things are put on that one: the main list (null) or one with
+ * a name. Which one, the device remembers.
  */
 export const useShoppingStore = defineStore('shopping', () => {
   const session = useSessionStore()
   const outbox = useOutbox()
   const api = useApi()
 
-  const items = ref<ShoppingItem[]>([])
+  const lists = ref<NamedList[]>([])
+  /** What is on all of them. */
+  const everything = ref<ShoppingItem[]>([])
+  const current = ref<string | null>(null)
+  const itemsOn = (listId: string | null) => everything.value.filter(item => item.listId === listId)
+  /** What is on the open one. */
+  const items = computed(() => itemsOn(current.value))
   const loaded = ref(false)
   const errorKey = ref<string | null>(null)
   const failed = ref(0)
@@ -26,7 +36,22 @@ export const useShoppingStore = defineStore('shopping', () => {
 
   async function keep() {
     const local = db()
-    if (local) await writeCached(local, ITEMS_KEY, items.value)
+    if (local) await writeCached(local, ALL_KEY, { lists: lists.value, items: everything.value } satisfies Shopping)
+  }
+
+  function take(all: Shopping) {
+    lists.value = all.lists
+    everything.value = all.items
+    loaded.value = true
+    // Removed on another device.
+    if (current.value !== null && !all.lists.some(({ id }) => id === current.value)) current.value = null
+  }
+
+  /** Opens a list; one that is not there is the main one. */
+  async function open(id: string | null) {
+    current.value = lists.value.some(list => list.id === id) ? id : null
+    const local = db()
+    if (local) await writeCached(local, CURRENT_KEY, current.value)
   }
 
   /** What the device has at once, then what the server says when it answers. */
@@ -34,31 +59,30 @@ export const useShoppingStore = defineStore('shopping', () => {
     errorKey.value = null
     const local = db()
     if (!loaded.value && local) {
-      const stored = await readCached<ShoppingItem[]>(local, ITEMS_KEY)
-      if (stored && !loaded.value) {
-        items.value = stored
-        loaded.value = true
+      const [stored, opened] = await Promise.all([readCached<Shopping>(local, ALL_KEY), readCached<string>(local, CURRENT_KEY)])
+      if (!loaded.value) {
+        current.value ??= opened ?? null
+        if (stored) take(stored)
       }
     }
     try {
       if (!(await outbox.flush())) throw new ApiProblem('network', 0)
       const asked = changes
-      const fresh = await unwrap(api.GET('/api/v1/shopping/items'))
+      const fresh = await unwrap(api.GET('/api/v1/shopping'))
       // Something was changed here while the answer was on its way: it is already out of date.
       if (asked !== changes || outbox.pending.value > 0) return
-      items.value = fresh.items
-      loaded.value = true
+      take(fresh)
       await keep()
     } catch (error) {
       if (!loaded.value) errorKey.value = problemMessageKey(error)
     }
   }
 
-  /** Keeps the list as it is now shown, sends what changed, and takes the server's list when it is through. */
-  async function send(ops: { method: 'PUT' | 'DELETE', id: string, body?: ShoppingItemInput }[]) {
+  /** Keeps the lists as they are now shown, sends what changed, and takes the server's when it is through. */
+  async function send(ops: { method: 'PUT' | 'DELETE', path: string, key: string, body?: unknown }[]) {
     changes++
     try {
-      const sent = ops.map(({ method, id, body }) => outbox.change({ method, path: `/api/v1/shopping/items/${id}`, key: `shopping:${id}`, body }))
+      const sent = ops.map(op => outbox.change(op))
       await keep()
       await Promise.all(sent)
       if (outbox.pending.value === 0) await load()
@@ -68,40 +92,77 @@ export const useShoppingStore = defineStore('shopping', () => {
     }
   }
 
-  const inputOf = ({ name, foodId, category, grams, measure, done }: ShoppingItemInput): ShoppingItemInput => ({ name, foodId, category, grams, measure, done })
+  type Placed = ShoppingItemInput & { listId: string | null }
+  const ofItem = (id: string) => ({ path: `/api/v1/shopping/items/${id}`, key: `shopping:${id}` })
+  const inputOf = ({ name, listId, foodId, category, grams, measure, done }: Placed): Placed => ({ name, listId, foodId, category, grams, measure, done })
 
-  async function put(changed: (ShoppingItemInput & { id: string })[]) {
+  async function put(changed: (Placed & { id: string })[]) {
     const now = new Date().toISOString()
-    const byId = new Map(items.value.map(item => [item.id, item]))
+    const byId = new Map(everything.value.map(item => [item.id, item]))
     for (const item of changed) byId.set(item.id, { ...item, createdAt: byId.get(item.id)?.createdAt ?? now, updatedAt: now })
-    items.value = [...byId.values()]
+    everything.value = [...byId.values()]
     loaded.value = true
-    await send(changed.map(item => ({ method: 'PUT', id: item.id, body: inputOf(item) })))
+    await send(changed.map(item => ({ method: 'PUT', ...ofItem(item.id), body: inputOf(item) })))
   }
 
   /** Something typed in by hand, or taken from an offer, which knows its part of the shop. */
-  const add = (name: string, category: FoodCategory | null = null) => put([{ id: newId(), name, foodId: null, category, grams: null, measure: null, done: false }])
+  const add = (name: string, category: FoodCategory | null = null) => put([{ id: newId(), listId: current.value, name, foodId: null, category, grams: null, measure: null, done: false }])
 
   /** Ingredients of a recipe: what is on the list already gets more of it. */
-  async function addFoods(wanted: WantedFood[]) {
+  async function addFoods(wanted: WantedFood[], to: string | null) {
     // Amounts add up to what is there, so what is there has to be known first.
     await load()
-    await put(addToShopping(items.value, wanted, newId))
+    // The list may be gone since it was picked.
+    const listId = lists.value.some(list => list.id === to) ? to : null
+    await put(addToShopping(itemsOn(listId), wanted, newId).map(item => ({ ...item, listId })))
   }
 
   const setDone = (item: ShoppingItem, done: boolean) => put([{ ...item, done }])
 
   async function remove(ids: string[]) {
     const gone = new Set(ids)
-    items.value = items.value.filter(item => !gone.has(item.id))
-    await send(ids.map(id => ({ method: 'DELETE', id })))
+    everything.value = everything.value.filter(item => !gone.has(item.id))
+    await send(ids.map(id => ({ method: 'DELETE', ...ofItem(id) })))
+  }
+
+  // ---- the lists themselves ----
+
+  /**
+   * Beginning a list, naming it anew and removing it are changes of their own in the outbox. Were they
+   * one, a new name given without a connection would take the place of the beginning, and the things
+   * put on the list meanwhile would reach the server before it.
+   */
+  const ofList = (id: string, what: 'new' | 'name' | 'gone') => ({ path: `/api/v1/shopping/lists/${id}`, key: `shopping-list:${id}:${what}` })
+
+  /** Begins a list and gives its id. */
+  async function begin(name: string): Promise<string> {
+    const now = new Date().toISOString()
+    const id = newId()
+    lists.value = [...lists.value, { id, name, createdAt: now, updatedAt: now }]
+    await send([{ method: 'PUT', ...ofList(id, 'new'), body: { name } }])
+    return id
+  }
+
+  async function rename(id: string, name: string) {
+    lists.value = lists.value.map(list => (list.id === id ? { ...list, name } : list))
+    await send([{ method: 'PUT', ...ofList(id, 'name'), body: { name } }])
+  }
+
+  /** Removes a list with everything on it. */
+  async function removeList(id: string) {
+    lists.value = lists.value.filter(list => list.id !== id)
+    everything.value = everything.value.filter(item => item.listId !== id)
+    if (current.value === id) await open(null)
+    await send([{ method: 'DELETE', ...ofList(id, 'gone') }])
   }
 
   function reset() {
-    items.value = []
+    lists.value = []
+    everything.value = []
+    current.value = null
     loaded.value = false
     errorKey.value = null
   }
 
-  return { items, loaded, errorKey, failed, load, add, addFoods, setDone, remove, reset }
+  return { lists, current, items, loaded, errorKey, failed, load, open, begin, rename, removeList, add, addFoods, setDone, remove, reset }
 })

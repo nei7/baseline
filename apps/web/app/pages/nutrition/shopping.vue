@@ -2,10 +2,11 @@
 import { AISLES, type ShoppingItem, aisleOf, kitchenName } from '@baseline/shared'
 
 /**
- * The shopping list, in the order of a shop or split between shops, with what it costs. What is
+ * The shopping lists, one at a time: in the order of a shop or split between shops, with what it costs. What is
  * in the basket moves to the end.
  */
 const { t } = useI18n()
+const route = useRoute()
 const toast = useToast()
 const store = useShoppingStore()
 const offers = useOffersStore()
@@ -16,9 +17,16 @@ const { amountText } = useKitchenText()
 
 useHead({ title: () => `${t('shopping.title')} · ${t('app.name')}` })
 
+/** The list the address names, such as from "Otwórz listę"; without one, the one that was open last. */
+async function openAsked() {
+  await store.load()
+  const { list } = route.query
+  if (typeof list === 'string') await store.open(list)
+}
+
 onMounted(() => {
   outbox.listen()
-  void store.load()
+  void openAsked()
   void offers.load()
   void shops.load()
   void prices.load()
@@ -110,6 +118,8 @@ const copyList = () => copy(groups.value.filter(group => group.key !== 'basket')
     />
 
     <div class="grid gap-5">
+      <ShoppingLists v-if="store.loaded" />
+
       <form
         class="flex gap-2"
         novalidate

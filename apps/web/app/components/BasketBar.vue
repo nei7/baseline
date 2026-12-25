@@ -11,6 +11,8 @@ const prices = usePricesStore()
 const meals = useMealsStore()
 
 const toBuy = computed(() => shopping.items.filter(item => !item.done))
+/** Which list it is, once there are more than one. */
+const listName = computed(() => (shopping.lists.length === 0 ? null : (shopping.lists.find(({ id }) => id === shopping.current)?.name ?? t('shopping.lists.main'))))
 const split = computed(() => prices.split(toBuy.value))
 const cost = computed(() => {
   const { gr, items } = split.value
@@ -31,6 +33,10 @@ const cost = computed(() => {
       v-if="toBuy.length > 0"
       class="min-w-0 text-sm tabular-nums"
     >
+      <span
+        v-if="listName"
+        class="block truncate text-muted"
+      >{{ listName }}</span>
       <span class="block font-medium text-highlighted">{{ t('products.bar.items', { n: toBuy.length }, toBuy.length) }}</span>
       <span
         v-if="cost"

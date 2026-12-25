@@ -17,9 +17,13 @@ const rows = computed(() =>
 )
 const atHome = ref<number[]>([])
 const saving = ref(false)
+const listId = ref<string | null>(null)
+const picker = useTemplateRef('picker')
 
 watch(open, (isOpen) => {
-  if (isOpen) atHome.value = []
+  if (!isOpen) return
+  atHome.value = []
+  void shopping.load().then(() => (listId.value = shopping.current))
 })
 
 const wanted = computed(() => rows.value.filter((_, index) => !atHome.value.includes(index)))
@@ -27,9 +31,11 @@ const wanted = computed(() => rows.value.filter((_, index) => !atHome.value.incl
 async function save() {
   saving.value = true
   try {
-    await shopping.addFoods(wanted.value)
+    const to = await picker.value?.settle()
+    if (to === undefined) return
+    await shopping.addFoods(wanted.value, to)
     open.value = false
-    toast.add({ title: t('recipes.buy.added'), icon: 'i-lucide-check', actions: [{ label: t('recipes.buy.open'), color: 'neutral', variant: 'outline', onClick: () => void navigateTo('/nutrition/shopping') }] })
+    toast.add({ title: t('recipes.buy.added'), icon: 'i-lucide-check', actions: [{ label: t('recipes.buy.open'), color: 'neutral', variant: 'outline', onClick: () => void navigateTo({ path: '/nutrition/shopping', query: { list: to ?? 'main' } }) }] })
   } finally {
     saving.value = false
   }
@@ -62,6 +68,11 @@ async function save() {
           />
         </li>
       </ul>
+      <ListPicker
+        ref="picker"
+        v-model="listId"
+        class="mt-4"
+      />
     </template>
     <template #footer>
       <UButton
