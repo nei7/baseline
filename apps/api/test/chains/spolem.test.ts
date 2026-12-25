@@ -99,10 +99,14 @@ describe('Kielce', () => {
       [kielceShelf('nabial')]: kielceList([
         kielceThing(1, 'Twaróg wiejski kg Dobre Pole', { price: '<bdi>39,27<span>zł</span></bdi>' }),
         kielceThing(2, 'Ser żółty', { price: '<bdi>39,27<span>zł</span></bdi>', each: '39,27 zł / kg' }),
-        kielceThing(3, 'Ser żółty 1 kg', { price: '<bdi>39,27<span>zł</span></bdi>', each: '39,27 zł / kg' })
+        kielceThing(3, 'Ser żółty 1 kg', { price: '<bdi>39,27<span>zł</span></bdi>', each: '39,27 zł / kg' }),
+        kielceThing(4, 'Chałwa waniliowa luz', { price: '<bdi>63,99<span>zł</span></bdi>' }),
+        kielceThing(5, 'Cukierki luz 200 g', { price: '<bdi>9,99<span>zł</span></bdi>' })
       ])
     })
-    expect(tiles.map(({ name, byWeight }) => [name, byWeight])).toEqual([['Twaróg wiejski kg Dobre Pole', true], ['Ser żółty', true], ['Ser żółty 1 kg', false]])
+    expect(tiles.map(({ name, byWeight }) => [name, byWeight])).toEqual([
+      ['Twaróg wiejski kg Dobre Pole', true], ['Ser żółty', true], ['Ser żółty 1 kg', false], ['Chałwa waniliowa luz', true], ['Cukierki luz 200 g', false]
+    ])
     expect(factsOf(tiles[0])).toMatchObject({ name: 'Twaróg wiejski Dobre Pole', amount: 1000, unit: 'g', priceGr: 3927 })
   })
 

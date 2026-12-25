@@ -37,6 +37,8 @@ const vagueness = (shelf: string): number => 1 + VAGUE.findIndex((words) => word
 
 /** "Filet z kurczaka kg", "Szynka z beczki kg JBB Bałdyga" */
 const FOR_A_KILOGRAM = /(?<!\d)\skg\.?(?=\s|$)/i
+/** "Chałwa waniliowa luz": the pages of all sixteen that say no more than this have the price of a kilogram. */
+const LOOSE = /(?<!\p{L})luz(?!\p{L})/iu
 
 /** The classes of a tile name all its shelves. */
 function tileOf(html: string, names: ReadonlyMap<string, string>): Tile | null {
@@ -59,7 +61,7 @@ function tileOf(html: string, names: ReadonlyMap<string, string>): Tile | null {
     photo: photos[0]?.[1] ?? /<img\s[^>]*src="([^"]+)"/.exec(html)?.[1] ?? null,
     path: shelves.toSorted((a, b) => vagueness(a) - vagueness(b)).slice(0, 1),
     size: sizeIn(name),
-    byWeight: FOR_A_KILOGRAM.test(name) || (sizeIn(name) === null && each.endsWith('kg') && groszeIn(each) === now),
+    byWeight: FOR_A_KILOGRAM.test(name) || (sizeIn(name) === null && (LOOSE.test(name) || (each.endsWith('kg') && groszeIn(each) === now))),
     priceGr: now,
     ...(always !== null && { regularPriceGr: always }),
     ...(shelves.some((shelf) => /dzieci/i.test(shelf)) && { forChildren: true }),
