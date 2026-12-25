@@ -80,8 +80,10 @@ describe('the feed of Frisco', () => {
       product('7', 'Wino Riesling 0%', ['Alkohole', 'Wino']),
       product('8', 'Pieluchy', ['Dla malucha i rodziców', 'Pieluchy']),
       product('9', 'Deserek jabłkowy', ['Dla malucha i rodziców', 'Deserki']),
-      product('10', 'Bez półki', CHEESE, { primaryCategory: undefined })
-    )).toEqual(['Piwo bezalkoholowe', 'Wino Riesling 0%', 'Deserek jabłkowy'])
+      product('10', 'Bez półki', CHEESE, { primaryCategory: undefined }),
+      product('11', 'Kubek firmowy', ['Kawa, herbata, kakao', 'Herbata zielona']),
+      product('12', 'Gorący kubek żurek', ['Spiżarnia', 'Zupy'])
+    )).toEqual(['Piwo bezalkoholowe', 'Wino Riesling 0%', 'Deserek jabłkowy', 'Gorący kubek żurek'])
   })
 
   it('leaves out supplements, which say what they are, but not coffee in capsules', async () => {

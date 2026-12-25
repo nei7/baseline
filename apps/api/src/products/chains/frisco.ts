@@ -45,13 +45,15 @@ const FOR_SPORT = /^(?:Zdrowie i suplementy > (?:Batony|Shoty|Elektrolity)|Suple
 const PILLS = /(?<!\p{L})(?:tabl?|kaps)(?:\.|let|uł)|saszetki elektrolit/iu
 /** A supplement has to be called that. "Żadne suplementy diety nie zastąpią" what is in a pineapple. */
 const SUPPLEMENT = /(?<!\p{L})suplement diety(?!\p{L})/iu
+/** What comes with coffee and breakfast stands among them. */
+const NOT_EATEN = /^(?:filiżank\p{L}*|kubek firmowy|zestaw kubków|shaker|torba)(?!\p{L})/iu
 /** On the shelf of alcohol what has none says so. There is a bucket for bottles, too. */
 const SOBER = /bezalkohol|(?<!\d)0 ?%/i
 /** By law a drink with up to that much, in percent, has none. */
 const MOST_ALCOHOL = 0.5
 
 function isFood({ name, description = '', isAlcohol, alcoholByVolume = 0 }: Listed, shelves: string): boolean {
-  if (isAlcohol || alcoholByVolume > MOST_ALCOHOL || SUPPLEMENT.test(`${name.pl} ${description}`)) return false
+  if (isAlcohol || alcoholByVolume > MOST_ALCOHOL || NOT_EATEN.test(name.pl) || SUPPLEMENT.test(`${name.pl} ${description}`)) return false
   if (shelves.startsWith('Alkohole')) return SOBER.test(`${shelves} ${name.pl}`)
   return FOOD.test(shelves) || FOR_CHILDREN.test(shelves) || (FOR_SPORT.test(shelves) && !PILLS.test(name.pl))
 }
