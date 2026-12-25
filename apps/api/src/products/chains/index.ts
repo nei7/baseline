@@ -8,10 +8,11 @@
  */
 import type { ListedShop } from '../tiles'
 import { aldi } from './aldi'
+import { bee } from './bee'
 import { delio } from './delio'
 import { frisco } from './frisco'
 import { leclerc } from './leclerc'
 import { lisek } from './lisek'
 import { netto } from './netto'
 
-export const LISTED_SHOPS: readonly ListedShop[] = [aldi, delio, frisco, leclerc, lisek, netto]
+export const LISTED_SHOPS: readonly ListedShop[] = [aldi, bee, delio, frisco, leclerc, lisek, netto]

@@ -60,7 +60,8 @@ async function productsOn(ask: Ask, address: string): Promise<Tile[]> {
     // Rows of other products stand above and below. One of the shelf says "cat_9000", or "cat_11247_11517" with the shelf above it.
     const own = [...html.matchAll(TILE)].filter(([, link]) => inTile(link!, 'data-list').split('_').at(-1) === number)
     if (own.length === 0) throw new Error(`${address} has no products on page ${page}`)
-    tiles.push(...own.flatMap(([, link, photo]) => tileOf(link!, photo!) ?? []))
+    // Words cut out of a page would hold on to all of it.
+    tiles.push(...structuredClone(own.flatMap(([, link, photo]) => tileOf(link!, photo!) ?? [])))
     last = Math.max(1, ...[...html.matchAll(further)].map(([, at]) => Number(at)))
   }
   return tiles
