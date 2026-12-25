@@ -4,7 +4,7 @@
  * online shop: "ceny online i w drogeriach stacjonarnych mogą się różnić".
  */
 import { type ListedShop, type PageSays, type Tile, makersBarcode } from '../tiles'
-import { insideOf, isNoFood, isSupplement, pieceOf, typedIn } from './in-words'
+import { insideOf, isNoFood, isSupplement, pieceOf, tableOf, typedIn } from './in-words'
 import { thingsOn } from './shelf-by-shelf'
 
 const SITE = 'https://www.rossmann.pl'
@@ -71,8 +71,7 @@ function read(html: string): PageSays | null {
   const list = blocks.find(({ type }) => type === 'CharacterComponents')?.html ?? ''
   // A row with one cell is a note under the table.
   const rows = blocks.find(({ type }) => type === 'NutritionalValues')?.table?.filter((row) => row.length > 1) ?? []
-  const table = `<table>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</table>`
-  return insideOf({ list: typedIn(`<p>Składniki:</p>${list}`).list, rest: table }, { per100: true })
+  return insideOf({ list: typedIn(`<p>Składniki:</p>${list}`).list, rest: tableOf(rows) }, { per100: true })
 }
 
 export const rossmann: ListedShop = {

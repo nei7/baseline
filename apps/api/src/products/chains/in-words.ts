@@ -19,6 +19,8 @@ export function pieceOf(html: string, from: RegExp, upto: string): string {
 }
 
 export const tablesIn = (html: string): string => (html.match(/<table[\s\S]*?<\/table>/g) ?? []).join('')
+/** Of a shop that has the cells of one, and not the table. */
+export const tableOf = (rows: readonly (readonly string[])[]): string => `<table>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</table>`
 
 /** "1 234,50 zł" */
 export function groszeIn(text: string | null | undefined): number | null {
