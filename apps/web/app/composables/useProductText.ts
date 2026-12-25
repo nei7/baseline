@@ -28,8 +28,8 @@ export function useProductText() {
   const claimsFor = ({ per100, liquid }: Facts): Claim[] => claimsOf(per100, liquid)
 
   /** `62 na 100, z umiarem`; `ok. 62 na 100` where the values or the ingredients are an estimate. */
-  const scoreText = ({ value, basis }: FoodScore) => t(basis === 'counted' ? 'foodScore.value' : 'foodScore.about', { n: value })
-  const bandText = ({ value }: FoodScore) => t(`foodScore.bands.${scoreBand(value)}`)
+  const scoreText = ({ value, basis }: Pick<FoodScore, 'value' | 'basis'>) => t(basis === 'counted' ? 'foodScore.value' : 'foodScore.about', { n: value })
+  const bandText = ({ value }: Pick<FoodScore, 'value'>) => t(`foodScore.bands.${scoreBand(value)}`)
 
   return { perText, valuesText, shortText, claimsFor, scoreText, bandText }
 }

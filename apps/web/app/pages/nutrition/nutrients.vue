@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FAIR_COVERAGE, LOW_SHARE, NUTRIENT_UNITS, type NutrientReport, REFERENCE_SOURCE } from '@baseline/shared'
+import { FAIR_COVERAGE, LOW_SHARE, type NutrientReport, REFERENCE_SOURCE } from '@baseline/shared'
 
 /**
  * Vitamins and minerals: what the last days brought on average, next to values that are enough
@@ -35,7 +35,7 @@ const tabs = computed(() => [
 
 const rows = computed(() =>
   (report.value?.nutrients ?? [])
-    .map(nutrient => ({ ...nutrient, share: nutrient.average / nutrient.reference, unit: NUTRIENT_UNITS[nutrient.key] }))
+    .map(nutrient => ({ ...nutrient, share: nutrient.average / nutrient.reference }))
     .sort((a, b) => a.share - b.share)
 )
 const low = computed(() => rows.value.filter(row => row.share < LOW_SHARE))
@@ -44,9 +44,6 @@ const groups = computed(() => [
   { key: 'low', rows: low.value },
   { key: 'enough', rows: enough.value }
 ] as const)
-
-const color = areaColor('nutrition')
-const track = `color-mix(in oklab, ${color} 22%, transparent)`
 </script>
 
 <template>
@@ -120,36 +117,24 @@ const track = `color-mix(in oklab, ${color} 22%, transparent)`
                 v-for="row in group.rows"
                 :key="row.key"
               >
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="text-default">{{ t(`nutrients.names.${row.key}`) }}</span>
-                  <span class="shrink-0 text-sm text-muted tabular-nums">{{ t('nutrients.ofReference', { value: formatNutrient(row.average), reference: formatNutrient(row.reference), unit: row.unit }) }}</span>
-                </div>
-                <div
-                  role="meter"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  :aria-valuenow="Math.min(100, Math.round(row.share * 100))"
-                  :aria-label="t(`nutrients.names.${row.key}`)"
-                  class="mt-1.5 h-1.5 rounded-full"
-                  :style="{ background: track }"
+                <NutrientMeter
+                  :of="row.key"
+                  :amount="row.average"
+                  :reference="row.reference"
                 >
-                  <div
-                    class="h-full rounded-full"
-                    :style="{ width: `${Math.min(100, Math.round(row.share * 100))}%`, background: color }"
-                  />
-                </div>
-                <p
-                  v-if="group.key === 'low' && row.richIn.length > 0"
-                  class="mt-1.5 text-sm text-muted"
-                >
-                  {{ t('nutrients.richIn', { foods: row.richIn.map(food => food.name).join('; ') }) }}
-                </p>
-                <p
-                  v-else-if="row.from.length > 0"
-                  class="mt-1.5 text-sm text-muted"
-                >
-                  {{ t('nutrients.from', { foods: row.from.map(food => food.name).join('; ') }) }}
-                </p>
+                  <p
+                    v-if="group.key === 'low' && row.richIn.length > 0"
+                    class="mt-1.5 text-sm text-muted"
+                  >
+                    {{ t('nutrients.richIn', { foods: row.richIn.map(food => food.name).join('; ') }) }}
+                  </p>
+                  <p
+                    v-else-if="row.from.length > 0"
+                    class="mt-1.5 text-sm text-muted"
+                  >
+                    {{ t('nutrients.from', { foods: row.from.map(food => food.name).join('; ') }) }}
+                  </p>
+                </NutrientMeter>
               </li>
             </ul>
           </UCard>

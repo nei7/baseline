@@ -4,6 +4,7 @@ import {
   type Food,
   type FoodInput,
   type LocalDate,
+  type MealPlanItem,
   type MealSlot,
   type NutritionDay,
   type NutritionTargets,
@@ -199,6 +200,24 @@ export const useNutritionStore = defineStore('nutrition', () => {
     return same.length
   }
 
+  /** Puts what was planned into a day of the diary: what is in it by the plan, until the server answers with the food's own numbers. */
+  async function logPlanned(date: LocalDate, planned: readonly MealPlanItem[]) {
+    const now = new Date().toISOString()
+    const entries = planned.map(({ meal, foodId, name, grams, macros }): DiaryEntry => ({ id: newId(), date, meal, kind: 'food', foodId, name, grams, ...macros, createdAt: now, updatedAt: now }))
+    if (day.value?.date === date) {
+      withEntries([...day.value.entries, ...entries])
+    } else {
+      // Another day than the one that is open: its copy on the device gets them too, so that it opens whole without a connection.
+      const local = db()
+      const stored = local ? await readCached<NutritionDay>(local, dayKey(date)) : null
+      if (local && stored) await writeCached(local, dayKey(date), { ...stored, entries: [...stored.entries, ...entries], totals: sumMacros([...stored.entries, ...entries]) })
+    }
+    for (const { id, meal, foodId, grams } of entries) {
+      const body: DiaryEntryInput = { kind: 'food', date, meal, foodId: foodId!, grams: grams! }
+      await send({ method: 'PUT', path: `/api/v1/diary/${id}`, key: `diary:${id}`, body })
+    }
+  }
+
   async function removeEntry(id: string) {
     if (!day.value) return
     withEntries(day.value.entries.filter(entry => entry.id !== id))
@@ -228,5 +247,5 @@ export const useNutritionStore = defineStore('nutrition', () => {
     errorKey.value = null
   }
 
-  return { day, recent, loading, errorKey, failed, load, loadRecent, search, logFood, logQuick, copyFromDayBefore, changeGrams, removeEntry, fetchFood, saveFood, saveTargets, reset }
+  return { day, recent, loading, errorKey, failed, load, loadRecent, search, logFood, logQuick, copyFromDayBefore, logPlanned, changeGrams, removeEntry, fetchFood, saveFood, saveTargets, reset }
 })

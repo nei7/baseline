@@ -257,6 +257,13 @@ async function removeEditing() {
             variant="outline"
           />
           <UButton
+            to="/nutrition/plans"
+            :label="t('mealPlans.title')"
+            icon="i-lucide-calendar-range"
+            color="neutral"
+            variant="outline"
+          />
+          <UButton
             to="/nutrition/shopping"
             :label="t('shopping.title')"
             icon="i-lucide-shopping-basket"

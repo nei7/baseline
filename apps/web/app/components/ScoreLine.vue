@@ -5,7 +5,11 @@ import type { FoodScore } from '@baseline/shared'
  * How good a food is for health, as a bar and in words. One hue, that of nutrition: the bar shows
  * how much, and never turns red.
  */
-defineProps<{ score: FoodScore }>()
+defineProps<{
+  score: Pick<FoodScore, 'value' | 'basis'>
+  /** Without the words for a single food: they are not for days of eating. */
+  bandless?: boolean
+}>()
 
 const { t } = useI18n()
 const { scoreText, bandText } = useProductText()
@@ -29,7 +33,10 @@ const track = `color-mix(in oklab, ${color} 22%, transparent)`
     <span class="min-w-0 tabular-nums">
       <span class="sr-only">{{ t('foodScore.title') }}: </span>
       <span class="font-medium text-highlighted">{{ scoreText(score) }}</span>
-      <span class="text-muted"> · {{ bandText(score) }}</span>
+      <span
+        v-if="!bandless"
+        class="text-muted"
+      > · {{ bandText(score) }}</span>
     </span>
   </span>
 </template>
