@@ -72,6 +72,14 @@ describe('a name alone', () => {
     expect(placeOn([], 'Kowalski i Synowie sos czosnkowy 250 ml')?.category).toBe('soups_sauces')
   })
 
+  it('is what two of its words are together, not what the first of them is', () => {
+    expect(placeOn([], 'Płatki śniadaniowe w formie batonika 25 g')?.category).toBe('sweets')
+    expect(placeOn([], 'Makaron na patelnię ze szpinakiem 450 g')?.category).toBe('meals')
+    expect(placeOn([], 'Sos rybny 200 ml')?.category).toBe('soups_sauces')
+    expect(placeOn([], 'Kwas cytrynowy 20 g')?.category).toBe('spices')
+    expect(placeOn([], 'Bukiet surówek 400 g')?.category).toBe('meals')
+  })
+
   it('says the animal, and what was made of it', () => {
     expect(placeOn([], 'Mięso mielone z indyka 400 g')?.category).toBe('poultry')
     expect(placeOn([], 'Mięso mielone 400 g')).toEqual({ category: null, aisle: 'meat' })
@@ -79,11 +87,13 @@ describe('a name alone', () => {
     expect(placeOn([], 'Schab pieczony w plastrach')?.category).toBe('sausages')
     expect(placeOn([], 'Kurczak w sosie słodko-kwaśnym z ryżem 350 g')?.category).toBe('meals')
     expect(placeOn([], 'Bezmięsne mielone 200 g')?.category).toBe('meals')
+    expect(placeOn([], 'Polędwiczki z kurczaka 400 g')?.category).toBe('poultry')
   })
 
   it('of nuts or fruits in chocolate is of sweets', () => {
     expect(placeOn([], 'Migdały w czekoladzie 100 g')?.category).toBe('sweets')
     expect(placeOn([], 'Śliwki w mlecznej czekoladzie')?.category).toBe('sweets')
+    expect(placeOn([], 'Baryłki w czekoladzie 200 g')?.category).toBe('sweets')
   })
 
   it('without a word we know has no category', () => {
@@ -107,11 +117,36 @@ describe('a shelf', () => {
     expect(placeOn(['Słodycze', 'Żelki'], 'Kwaśne jabłuszka i wiśnie')?.category).toBe('sweets')
     expect(placeOn(['Warzywa i owoce'], 'Hummus z suszonymi pomidorami')?.category).toBe('meals')
     expect(placeOn(['Przyprawy'], 'Ketchup pikantny')?.category).toBe('soups_sauces')
+    expect(placeOn(['Warzywa i owoce', 'Owoce'], 'Orzech włoski luz')?.category).toBe('nuts_seeds')
   })
 
   it('named after what its things are for says nothing of what they are', () => {
     expect(placeOn(['Dodatki', 'Do zup i sosów'], 'Śmietanka 18%')?.category).toBe('dairy_eggs')
     expect(placeOn(['Do pieczenia'], 'Rodzynki 100 g')?.category).toBe('fruits')
+  })
+
+  it('of several things leaves it to the name which of them it is', () => {
+    const shelf = ['Mięso, drób, wędliny']
+    expect(placeOn(shelf, 'Filet z piersi kurczaka')).toEqual({ category: 'poultry', aisle: 'meat' })
+    expect(placeOn(shelf, 'Kiełbasa wiejska')).toEqual({ category: 'sausages', aisle: 'meat' })
+    expect(placeOn(shelf, 'Karkówka bez kości')).toEqual({ category: 'pork', aisle: 'meat' })
+    expect(placeOn(shelf, 'Mięso mielone 500 g')).toEqual({ category: null, aisle: 'meat' })
+  })
+
+  it('of raw meat has raw hams on it, and the cooked ones that stand there by mistake', () => {
+    expect(placeOn(['Mięso', 'Wieprzowina'], 'Szynka bez kości')?.category).toBe('pork')
+    expect(placeOn(['Mięso', 'Wieprzowina'], 'Szynka gotowana')?.category).toBe('sausages')
+    expect(placeOn(['Mięso'], 'Polędwica sopocka')?.category).toBe('sausages')
+  })
+
+  it('of milk has drinks of oats on it, which are drinks', () => {
+    expect(placeOn(['Nabiał', 'Napoje mleczne'], 'Napój owsiany 1 l')).toEqual({ category: 'beverages', aisle: 'drinks' })
+    expect(placeOn(['Nabiał', 'Napoje mleczne'], 'Kakaowy 250 ml')).toEqual({ category: 'dairy_eggs', aisle: 'dairy' })
+  })
+
+  it('of dishes from a packet is in the dry aisle', () => {
+    expect(placeOn(['Dania gotowe', 'Dania instant'], 'Makaron w sosie serowym 60 g')).toEqual({ category: 'meals', aisle: 'dry' })
+    expect(placeOn(['Dania gotowe', 'W słoikach i puszkach'], 'Pulpety w sosie pomidorowym')).toEqual({ category: 'meals', aisle: 'canned' })
   })
 
   it('of frozen things is in the frozen aisle, whatever is on it', () => {
@@ -165,7 +200,40 @@ describe('no food', () => {
     expect(placeOn([], 'Piwo bezalkoholowe alk. do 0,5% obj.')).toEqual({ category: 'beverages', aisle: 'drinks' })
     expect(placeOn(['Słodycze', 'Bombonierki'], 'Wiśnie w likierze czekoladki')?.category).toBe('sweets')
     expect(placeOn([], 'Ocet winny 500 ml')?.category).toBe('spices')
+    expect(placeOn([], 'Ocet spirytusowy 10% 500 ml')?.category).toBe('spices')
+    expect(placeOn([], 'Wanilia Bourbon laska')?.category).toBe('spices')
+    expect(placeOn([], 'Cukier z wanilią bourbon 16 g')?.category).toBe('spices')
+    expect(placeOn([], 'Bourbon 700 ml')).toBeNull()
     expect(placeOn(['Owoce i warzywa', 'Zioła'], 'Bazylia w doniczce')).toEqual({ category: 'spices', aisle: 'produce' })
+  })
+
+  it('is not said of what comes with a thing or is in it', () => {
+    expect(placeOn([], 'Herbatka malinowa z witaminą C 40 g')?.category).toBe('beverages')
+    expect(placeOn(['Napoje'], 'Woda cytrynowa witaminy i minerały 555 ml')?.category).toBe('beverages')
+    expect(placeOn([], 'Jajko czekoladowe z zabawką 20 g')?.category).toBe('sweets')
+    expect(placeOn([], 'Trufle z whisky 100 g')?.category).toBe('sweets')
+  })
+
+  it('is not said by the name of a maker when something else says what the thing is', () => {
+    expect(placeOn([], 'Witamina buraczki tarte 500 g')?.category).toBe('vegetables')
+    expect(placeOn([], 'Witamina C 1000 mg')).toBeNull()
+    expect(placeOn([], 'Dobra Karma baton daktylowy 35 g')?.category).toBe('sweets')
+    expect(placeOn(['Batony'], 'Karma kokos i miód 35 g')?.category).toBe('sweets')
+    expect(placeOn([], 'Karma mokra z wołowiną 400 g')).toBeNull()
+  })
+
+  it('is not said of gum that freshens the breath and of a posy of frozen vegetables', () => {
+    expect(placeOn(['Gumy do żucia', 'Odświeżające'], 'Miętowa 14 g')?.category).toBe('sweets')
+    expect(placeOn([], 'Odświeżacz powietrza cytrynowy')).toBeNull()
+    expect(placeOn(['Mrożonki'], 'Bukiet kwiatowy 450 g')).toEqual({ category: 'vegetables', aisle: 'frozen' })
+    expect(placeOn([], 'Bukiet kwiatów mieszanych')).toBeNull()
+  })
+
+  it('is not said of a syrup, a tea and an oil that are supplements only by law', () => {
+    expect(placeOn(['Napoje', 'Syropy'], 'Suplement diety malina z lipą 420 ml')).toEqual({ category: 'beverages', aisle: 'drinks' })
+    expect(placeOn([], 'Suplement diety herbatka ziołowa na trawienie 40 g')?.category).toBe('beverages')
+    expect(placeOn([], 'Olej lniany suplement diety 250 ml')?.category).toBe('fats_oils')
+    expect(placeOn([], 'Suplement diety syrop w tabletkach 30 szt.')).toBeNull()
   })
 })
 
@@ -180,5 +248,13 @@ describe('food for small children', () => {
     expect(placeOn(['Dla dzieci'], 'Jogurt truskawkowy z żyrafą')).toEqual({ category: 'dairy_eggs', aisle: 'dairy' })
     expect(placeOn(['Dla dzieci'], 'Fantazja 200 g')).toEqual(CHILDREN)
     expect(placeOn(['Dziecko', 'Pieluchy'], 'Pieluchy od 6 miesięcy')).toBeNull()
+  })
+
+  it('is not a cheese or a ham that has ripened as many months', () => {
+    expect(placeOn([], 'Ser twardy dojrzewający 12 miesięcy 180 g')).toEqual({ category: 'dairy_eggs', aisle: 'dairy' })
+    expect(placeOn(['Nabiał', 'Sery żółte'], 'Bursztyn plastry (12 m-cy)')).toEqual({ category: 'dairy_eggs', aisle: 'dairy' })
+    expect(placeOn([], 'Szynka dojrzewająca 18 miesięcy')).toEqual({ category: 'sausages', aisle: 'meat' })
+    expect(placeOn([], 'Szynka parmeńska 24 miesiące')?.category).toBe('sausages')
+    expect(placeOn([], 'Makaron z pomidorami i szynką po 12. miesiącu')).toEqual(CHILDREN)
   })
 })
