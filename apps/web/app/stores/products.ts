@@ -184,7 +184,7 @@ export const useProductsStore = defineStore('products', () => {
   /** What is like a thing in all the chains. It is looked at on one page, so nothing of it is kept on the device. */
   async function likeOf(card: ShelfCard): Promise<ShopProductsLike> {
     const like = await unwrap(api.GET('/api/v1/shop-products/like', { params: { query: likeQuestionOf(card) } }))
-    remember([...like.elsewhere, ...like.alike])
+    remember([...like.same, ...like.namesakes, ...like.alike])
     return like
   }
 

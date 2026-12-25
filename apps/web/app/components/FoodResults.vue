@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Food } from '@baseline/shared'
 import { type FoodAnswer, type Found, isShopFood } from '~/utils/foods'
-import type { ShelfCard } from '~/utils/products'
+import { type ShelfCard, chainsOf } from '~/utils/products'
 
 /**
  * What a search for food found: foods of the app and of the person, and things from the sites of
@@ -10,7 +10,7 @@ import type { ShelfCard } from '~/utils/products'
 const props = defineProps<{
   found: Found
   /** What it was made of. */
-  answer: Pick<FoodAnswer, 'words' | 'elsewhere' | 'isMore'>
+  answer: Pick<FoodAnswer, 'words' | 'isMore'>
   /** The card whose food is being looked up. */
   opening?: string | null
   /** Under a food, what is on offer for it: for somebody who is going to buy it. */
@@ -39,8 +39,9 @@ function foodText(food: Food): string {
 }
 
 /** `Lidl i 3 inne sieci · PILOS · 4,99 zł do 24.12`. */
-function cardText({ chain, brand, offer, ended, product }: ShelfCard): string {
-  const others = (product && props.answer.elsewhere[product.id]) ?? 0
+function cardText(card: ShelfCard): string {
+  const { chain, brand, offer, ended } = card
+  const others = chainsOf(card) - 1
   const price = offer && !ended ? [priceText(offer) ?? offer.condition, datesText(offer)].filter(Boolean).join(', ') : null
   return [others > 0 ? t('nutrition.add.chains', { chain, n: others }, others) : chain, brand, price].filter(Boolean).join(' · ')
 }

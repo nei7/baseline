@@ -10,7 +10,7 @@ const values = (kcal: number, proteinG: number): NonNullable<ShopProduct['per100
 const score = (value: number, basis: FoodScore['basis'] = 'counted'): FoodScore => ({ value, raises: [], lowers: [], industrial: [], basis })
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
-  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', shop: null, name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
+  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', shop: null, name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null, chains: 1,
   priceGr: null, priceFrom: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: extra.hasPicture ? 'shop' : null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, per100Page: null, ingredients: null, ingredientsFrom: null, ingredientsPage: null, score: null, ...extra
 })
 
@@ -337,8 +337,10 @@ describe('looking for a product', () => {
   )
   const found = (filters: Partial<ReturnType<typeof noFilters>>) => chosenCards(cards, { ...noFilters(), ...filters }).map(({ name }) => name)
 
-  it('starts with what is on offer, then what has a price', () => {
+  it('starts with what is on offer, then what has a price, and of those with what many chains have', () => {
     expect(found({})).toEqual(['Ser gouda', 'Banany', 'Kefir', 'Chleb', 'Twaróg chudy'])
+    const known = cardsOf([product('Ayran', { priceGr: 399 }), product('Kefir', { priceGr: 299, chains: 4 }), product('Bułka', { chains: 9 }), product('Woda', { priceGr: 199, chains: 12 })], [offer('Ser gouda')], [], TODAY)
+    expect(chosenCards(known, noFilters()).map(({ name }) => name)).toEqual(['Ser gouda', 'Woda', 'Kefir', 'Ayran', 'Bułka'])
   })
 
   it('puts last what only its brand says a shop has, until a leaflet or the person has seen it there', () => {
@@ -480,42 +482,62 @@ describe('what stands around a product on its page', () => {
     const [card, cards] = shown(...args)
     return names(alikeCards(card, cards, wordsIn(cards)))
   }
-  const sameAs = (...args: Parameters<typeof shown>) => elsewhere(...shown(...args)).map(({ chain, name }) => [chain, name])
+  /** The very same thing in other chains, and what only has its name. */
+  const there = (...args: Parameters<typeof shown>) => {
+    const { same, namesakes } = elsewhere(...shown(...args))
+    return [same, namesakes].map(cards => cards.map(({ chain, name }) => `${chain}: ${name}`))
+  }
+  const chainsOfThem = (...args: Parameters<typeof shown>) => there(...args).map(cards => cards.map(card => card.split(':')[0]))
 
   it('names what other chains sell under the same name, in the order of the chains where none has a price', () => {
-    expect(sameAs([
+    expect(there([
       product('Ogórki konserwowe 920 g', { chain: 'Biedronka', brand: 'Krakus' }),
       product('Ogórki konserwowe Krakus 450g', { chain: 'Lidl' }),
       product('Krakus ogórki konserwowe', { chain: 'Dino' }),
       // Of another brand, and another size in the same chain: no word on where else to go.
       product('Ogórki konserwowe Rolnik', { chain: 'Dino' }),
       product('Ogórki konserwowe Krakus 300 g', { chain: 'Biedronka' })
-    ])).toEqual([['Dino', 'Krakus ogórki konserwowe'], ['Lidl', 'Ogórki konserwowe Krakus 450g']])
-    expect(sameAs([product('Śmietana 18%', { chain: 'Dino' }), product('Śmietana 12%', { chain: 'Lidl' })])).toEqual([])
+    ])).toEqual([[], ['Dino: Krakus ogórki konserwowe', 'Lidl: Ogórki konserwowe Krakus 450g']])
+    expect(there([product('Śmietana 18%', { chain: 'Dino' }), product('Śmietana 12%', { chain: 'Lidl' })])).toEqual([[], []])
     // Once, although both the shop and its leaflet call it so.
-    expect(sameAs([product('Masło ekstra', { id: 'dino-1', chain: 'Dino' }), product('Masło ekstra')], [offer('Masło ekstra')])).toEqual([['Lidl', 'Masło ekstra']])
+    expect(there([product('Masło ekstra', { id: 'dino-1', chain: 'Dino' }), product('Masło ekstra')], [offer('Masło ekstra')])).toEqual([[], ['Lidl: Masło ekstra']])
   })
 
-  it('puts just such a pack first, then the cheapest by the kilogram, then what cannot be compared, then what has no price', () => {
+  it('takes just such a pack for the same thing, and has the cheapest first, then what cannot be compared, then what has no price', () => {
     const at = (chain: string, priceGr: number | null, extra: Partial<ShopProduct> = {}) => product('Marchew', { chain, id: chain, priceGr, amount: 1000, unit: 'g', ...extra })
     const shops = [at('Aldi', null), at('Auchan', 150, { amount: 1, unit: 'piece' }), at('Kaufland', 598, { amount: 2000 }), at('Netto', 199, { amount: 500 }), at('Żabka', 449), at('Spar', 299)]
     // The bag of two kilograms costs as much for a kilogram as the one in Spar, but is another pack.
-    expect(sameAs([at('Lidl', 399), ...shops]).map(([chain]) => chain)).toEqual(['Spar', 'Żabka', 'Kaufland', 'Netto', 'Auchan', 'Aldi'])
-    // So it is where this one has no price, and where nobody says how much is in it all are the same.
-    expect(sameAs([at('Lidl', null), ...shops]).map(([chain]) => chain)).toEqual(['Spar', 'Żabka', 'Kaufland', 'Netto', 'Auchan', 'Aldi'])
-    expect(sameAs([at('Lidl', null, { amount: null, unit: null }), ...shops]).map(([chain]) => chain)).toEqual(['Kaufland', 'Spar', 'Netto', 'Żabka', 'Auchan', 'Aldi'])
+    expect(chainsOfThem([at('Lidl', 399), ...shops])).toEqual([['Spar', 'Żabka', 'Aldi'], ['Kaufland', 'Netto', 'Auchan']])
+    // So it is where this one has no price, and where nobody says how much is in it nothing is the same for sure.
+    expect(chainsOfThem([at('Lidl', null), ...shops])).toEqual([['Spar', 'Żabka', 'Aldi'], ['Kaufland', 'Netto', 'Auchan']])
+    expect(chainsOfThem([at('Lidl', null, { amount: null, unit: null }), ...shops])).toEqual([[], ['Kaufland', 'Spar', 'Netto', 'Żabka', 'Auchan', 'Aldi']])
     // What is sold by weight has no pack.
-    expect(sameAs([at('Lidl', 399, { loose: true }), at('Spar', 299), at('Netto', 349, { amount: 1300, loose: true })]).map(([chain]) => chain)).toEqual(['Netto', 'Spar'])
+    expect(chainsOfThem([at('Lidl', 399, { loose: true }), at('Spar', 299), at('Dino', 299, { loose: true }), at('Netto', 349, { amount: 1300, loose: true })])).toEqual([['Netto', 'Dino'], ['Spar']])
+    // What is organic is another thing, although the rules of names pass over the word.
+    expect(chainsOfThem([at('Lidl', 399), at('Spar', 499, { name: 'BIO Marchew' })])).toEqual([[], ['Spar']])
     // A shop of this very chain, as the map calls it, is not elsewhere.
-    expect(sameAs([at('Carrefour', 399), at('Dino', 299)], [offer('Marchew', { chain: 'Carrefour Express', amount: 500, unit: 'g' })])).toEqual([['Dino', 'Marchew']])
+    expect(chainsOfThem([at('Carrefour', 399), at('Dino', 299)], [offer('Marchew', { chain: 'Carrefour Express', amount: 500, unit: 'g' })])).toEqual([['Dino'], []])
   })
 
   it('has what the server knows to be the same thing, whatever it is called there', () => {
-    const cards = cardsOf([product('Skyr naturalny', { id: 'lidl-1' }), product('Jogurt typu islandzkiego', { id: 'dino-1', chain: 'Dino' }), product('Jogurt islandzki', { id: 'lidl-2' })], [], [], TODAY)
+    const [skyr, icelandic, own] = [product('Skyr naturalny', { id: 'lidl-1' }), product('Jogurt typu islandzkiego', { id: 'dino-1', chain: 'Dino' }), product('Jogurt islandzki', { id: 'lidl-2' })]
+    const cards = cardsOf([skyr!, icelandic!, own!], [], [], TODAY)
     const here = cardAt(cards, 'lidl-1')!
-    expect(elsewhere(here, cards)).toEqual([])
+    expect(elsewhere(here, cards)).toEqual({ same: [], namesakes: [] })
     // One of its own chain is not elsewhere, even if it is the same.
-    expect(elsewhere(here, cards, new Set(['dino-1', 'lidl-2'])).map(({ id }) => id)).toEqual(['dino-1'])
+    expect(names(elsewhere(here, cards, { same: [icelandic!, own!], namesakes: [] }).same)).toEqual(['Jogurt typu islandzkiego'])
+  })
+
+  it('believes the server that a can and a bottle of one size are two things, and judges by itself what the server does not know', () => {
+    const at = (chain: string) => product('Cola', { chain, id: chain, amount: 330, unit: 'ml' })
+    const [can, bottle] = [at('Spar'), at('Netto')]
+    const leaflet = offer('Cola', { chain: 'Dino', amount: 330, unit: 'ml' })
+    const cards = cardsOf([can, bottle], [leaflet], [], TODAY)
+    const inChains = ({ same, namesakes }: ReturnType<typeof elsewhere>) => [same, namesakes].map(others => others.map(({ chain }) => chain))
+    const said = { same: [], namesakes: [bottle] }
+    expect(inChains(elsewhere(cardAt(cards, 'Spar')!, cards, said))).toEqual([['Dino'], ['Netto']])
+    // Of an offer the server only knows the name, so for that all are namesakes.
+    expect(inChains(elsewhere(cardAt(cards, leaflet.id)!, cards, { same: [], namesakes: [can, bottle] }))).toEqual([['Netto', 'Spar'], []])
   })
 
   it('has the cards of the person and what the server sends, each thing once', () => {
@@ -527,10 +549,11 @@ describe('what stands around a product on its page', () => {
 
   it('says how much less a kilogram or a litre costs elsewhere, and only when the two can be compared', () => {
     const at = (chain: string, priceGr: number | null, extra: Partial<ShopProduct> = {}) => product('Marchew', { chain, id: chain, priceGr, amount: 1000, unit: 'g', ...extra })
-    const saved = (here: ShopProduct, there: ShopProduct, offers: Offer[] = []) => {
+    const compared = (isSame: boolean) => (here: ShopProduct, there: ShopProduct, offers: Offer[] = []) => {
       const cards = cardsOf([here, there], offers, [], TODAY)
-      return savedThere(cardAt(cards, here.id)!, cardAt(cards, there.id)!)
+      return savedThere(cardAt(cards, here.id)!, cardAt(cards, there.id)!, isSame)
     }
+    const saved = compared(false)
     expect(saved(at('Lidl', 399), at('Dino', 299))).toEqual({ gr: 100, per: 'kg' })
     // A larger pack for more money may still be the cheaper one.
     expect(saved(at('Lidl', 399), at('Dino', 598, { amount: 2000 }))).toEqual({ gr: 100, per: 'kg' })
@@ -548,15 +571,23 @@ describe('what stands around a product on its page', () => {
     expect(saved(at('Lidl', 399), at('Dino', 399), [{ ...tomorrow, validFrom: TODAY }])).toEqual({ gr: 200, per: 'kg' })
     // What it costs in the shop itself nobody says, where only who delivers from it has a price. There it may be less still.
     const delivered = { pricedBy: 'wolt', listedBy: 'wolt' } as const
-    expect(saved(at('Kaufland', 399, delivered), at('Dino', 299))).toBeNull()
-    expect(saved(at('Lidl', 399), at('Kaufland', 299, delivered))).toEqual({ gr: 100, per: 'kg' })
+    expect(saved(at('Lewiatan', 399, delivered), at('Dino', 299))).toBeNull()
+    expect(saved(at('Lidl', 399), at('Lewiatan', 299, delivered))).toEqual({ gr: 100, per: 'kg' })
+    // The shops do not agree on what is in a pack of the same thing, so there a pack is compared with a pack.
+    const packs = compared(true)
+    expect(packs(at('Lidl', 599, { amount: 400 }), at('Dino', 499, { amount: 100 }))).toEqual({ gr: 100, per: 'pack' })
+    expect(packs(at('Lidl', 499, { amount: 100 }), at('Dino', 599, { amount: 400 }))).toBeNull()
+    expect(packs(at('Lidl', 399, { amount: 1, unit: 'piece' }), at('Dino', 299, { amount: null, unit: null }))).toEqual({ gr: 100, per: 'pack' })
+    // But not what is sold by weight.
+    expect(packs(at('Lidl', 399, { loose: true }), at('Dino', 299, { loose: true }))).toEqual({ gr: 100, per: 'kg' })
+    expect(packs(at('Lidl', 399, { loose: true }), at('Dino', 299))).toBeNull()
   })
 
   it('knows whose price is not that of the shop', () => {
     const asks = (chain: string, pricedBy: ShopProduct['pricedBy'], offers: Offer[] = []) => delivererOf(cardsOf([product('Marchew', { chain, priceGr: 399, pricedBy })], offers, [], TODAY)[0]!)
-    expect([asks('Carrefour', 'glovo'), asks('Żabka', 'wolt'), asks('Auchan', 'pyszne'), asks('Lewiatan', 'bolt')]).toEqual(['glovo', 'wolt', 'pyszne', 'bolt'])
-    // Those of Biedronka at Glovo are the same, and an offer is an offer of the shop.
-    expect([asks('Biedronka', 'glovo'), asks('Lidl', 'site'), asks('Carrefour', 'glovo', [offer('Marchew', { chain: 'Carrefour' })])]).toEqual([null, null, null])
+    expect([asks('Circle K', 'glovo'), asks('Groszek', 'wolt'), asks('Auchan', 'pyszne'), asks('Lewiatan', 'bolt')]).toEqual(['glovo', 'wolt', 'pyszne', 'bolt'])
+    // Of some chains they ask what the shop does, and an offer is an offer of the shop.
+    expect([asks('Biedronka', 'glovo'), asks('Żabka', 'pyszne'), asks('Lidl', 'site'), asks('Auchan', 'pyszne', [offer('Marchew', { chain: 'Auchan' })])]).toEqual([null, null, null, null])
   })
 
   it('asks the server about a thing by its name with the brand, and in plain words', () => {

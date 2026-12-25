@@ -3,8 +3,6 @@ export interface Page<Item> {
   items: readonly Item[]
   /** How many there are in all. */
   total: number
-  /** In how many other chains the very same thing is, by the id of the item. Those nowhere else are not in it. */
-  elsewhere: Readonly<Record<string, number>>
 }
 
 /** As much as is here of a list that the server gives a part at a time. One that came twice, for the list changed between two parts, is here once. */
@@ -30,12 +28,12 @@ export function partsOf<Question, Item extends { id: string }>(ask: (question: Q
     const mine = last = new AbortController()
     const enough = setTimeout(() => mine.abort(), PATIENCE_MS)
     try {
-      const { items, total, elsewhere } = await ask(question, before?.given ?? 0, mine.signal)
+      const { items, total } = await ask(question, before?.given ?? 0, mine.signal)
       if (mine !== last) return null
       const known = before?.items ?? []
       const ids = new Set(known.map(({ id }) => id))
       const given = (before?.given ?? 0) + items.length
-      return { items: [...known, ...items.filter(({ id }) => !ids.has(id))], total, elsewhere: { ...before?.elsewhere, ...elsewhere }, given, whole: items.length === 0 || given >= total }
+      return { items: [...known, ...items.filter(({ id }) => !ids.has(id))], total, given, whole: items.length === 0 || given >= total }
     } catch (error) {
       if (mine !== last) return null
       throw error

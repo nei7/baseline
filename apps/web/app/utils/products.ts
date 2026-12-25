@@ -1,4 +1,4 @@
-import { type Aisle, BAND_FROM, type Claim, DELIVERERS, type Deliverer, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, type PastPrice, type Price, type ProductFacts, type ShopProduct, type SourcePage, type Twin, type UnitPrice, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, LISTED_BY, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
+import { type Aisle, BAND_FROM, type Claim, DELIVERERS, type Deliverer, type EarlierOffers, type FoodCategory, type FoodScore, type IngredientsFrom, type LocalDate, type Offer, type OfferUnit, PRICED_AS_ON_THE_SHELF, type PastPrice, type Price, type PriceMeasure, type ProductFacts, type ShopProduct, type ShopProductsLike, type SourcePage, type Twin, type ValuesFrom, type WordCounts, aisleOf, areOfAKind, calledBy, chainOfShop, claimsOf, countWords, fitOf, inCommon, kindIn, LISTED_BY, listName, nameKey, namesToGet, namesakeFinder, normaliseText, priceOfDay, pricesOfOffer, proteinPerZloty, shelf, sortNameOf, typedWords, unitPrice } from '@baseline/shared'
 import { formatDecimal } from './numbers'
 import { capitalised, shownAmount } from './offers'
 
@@ -271,10 +271,23 @@ export function otherNameOf({ offer, product }: Pick<ShelfCard, 'offer' | 'produ
 
 const namesakesIn = oncePerList(cards => namesakeFinder(cards.flatMap(card => fullNames(card).map(name => ({ card, name }))), ({ name }) => name))
 
-/** What a kilogram or a litre of it costs today. An offer that has not begun asks for nothing yet, and a piece weighs what it weighs. */
-function perMeasure({ price, later }: ShelfCard): UnitPrice | null {
-  const unit = price && !(later && price.source === 'offer') ? unitPrice(price) : null
+/** By how much something costs, for a pack or for so much of it. */
+export interface PerMeasure { gr: number, per: PriceMeasure }
+
+/** An offer that has not begun asks for nothing yet. */
+const askedToday = ({ price, later }: ShelfCard) => (later && price?.source === 'offer' ? null : price)
+
+/** What a kilogram or a litre of it costs today. A piece weighs what it weighs. */
+function perMeasure(card: ShelfCard): PerMeasure | null {
+  const price = askedToday(card)
+  const unit = price && unitPrice(price)
   return unit?.per === 'piece' ? null : unit
+}
+
+/** What a pack of it costs today, or a kilogram of what is sold by weight. */
+function perPack(card: ShelfCard): PerMeasure | null {
+  const price = askedToday(card)
+  return price && !card.product?.loose ? { gr: price.priceGr, per: 'pack' } : perMeasure(card)
 }
 
 /** How much of it is in a pack; null where nobody says. */
@@ -283,42 +296,64 @@ function packOf({ product, offer }: ShelfCard): string | null {
   return product?.loose ? 'loose' : amount === null ? null : `${amount} ${unit}`
 }
 
-/**
- * What other chains sell under just the same name, whatever its size, and the very same thing under another one: first what comes in
- * just such a pack, then what is in others, the cheapest by the kilogram or the litre in front, then what only has a price. Who
- * looks at a can wants to know what the can costs there, and of a bottle that is cheaper by the litre after that.
- * @param same the ids of products that the server knows to be the same thing.
- */
-export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[], same: ReadonlySet<string> = new Set()): ShelfCard[] {
-  const find = namesakesIn(cards)
-  const named = new Set(fullNames(card).flatMap(name => find(name).map(({ card: other }) => other)))
-  const per = perMeasure(card)?.per
-  const pack = packOf(card)
-  const ranksOf = (other: ShelfCard): number[] => {
-    const its = perMeasure(other)
-    if (!its || (per !== undefined && its.per !== per)) return [other.price === null ? 3 : 2]
-    return [Number(pack !== null && packOf(other) !== pack), its.gr]
-  }
-  return cards
-    .filter(other => (named.has(other) || (other.product !== null && same.has(other.product.id))) && chainOf(other.chain) !== chainOf(card.chain))
-    .map(other => ({ other, ranks: ranksOf(other) }))
-    .sort((a, b) => compareRanks(a.ranks, b.ranks) || byName.compare(a.other.chain, b.other.chain))
-    .map(({ other }) => other)
-}
-
-/** Who delivers asks mostly more than the shop does. Only of Biedronka the prices at Glovo are those of the shop: 36 of 37 compared on 2026-12-23. */
-export function delivererOf({ chain, price }: { chain: string, price: { source: string } | null }): Deliverer | null {
-  const who = DELIVERERS.find(one => one === price?.source) ?? null
-  return who === 'glovo' && chainOf(chain) === 'Biedronka' ? null : who
-}
-
 /** The name rules pass over it, but it costs more for a reason. */
 const isOrganic = (card: ShelfCard) => fullNames(card).some(name => /(?<!\p{L})(?:bio|eko|ekologiczn\p{L}+)(?!\p{L})/iu.test(name))
 
-/** By how much a kilogram or a litre costs less there. null when it does not, or when the two cannot be compared: what costs so much delivered may cost less in the shop. */
-export function savedThere(card: ShelfCard, other: ShelfCard): UnitPrice | null {
-  const [here, there] = [perMeasure(card), perMeasure(other)]
-  if (!here || !there || here.per !== there.per || there.gr >= here.gr || isOrganic(card) !== isOrganic(other) || delivererOf(card)) return null
+/** What other chains have of a thing, the cheapest first. */
+export interface Elsewhere {
+  /** The very same thing. */
+  same: ShelfCard[]
+  /** What else has just the same name: mostly the same in another size. */
+  namesakes: ShelfCard[]
+}
+
+/**
+ * What other chains sell of a thing. Which products are the very same one the server says. Of what it does not know, such as an offer in a
+ * leaflet, those of the same name are that come in just such a pack. The same thing is compared by the pack, for the shops do not
+ * agree on what is in it: four yoghurts of 100 g are 100 g to some of them. Its namesakes are compared by the kilogram or the litre.
+ * @param said what the server says of it (GET /shop-products/like).
+ */
+export function elsewhere(card: ShelfCard, cards: readonly ShelfCard[], said?: Pick<ShopProductsLike, 'same' | 'namesakes'>): Elsewhere {
+  const find = namesakesIn(cards)
+  const named = new Set(fullNames(card).flatMap(name => find(name).map(({ card: other }) => other)))
+  const idsOf = (products: readonly ShopProduct[] = []) => new Set(products.map(({ id }) => id))
+  // Of an offer it only knows the name.
+  const [known, apart] = [idsOf(said?.same), idsOf(card.product ? said?.namesakes : [])]
+  const pack = packOf(card)
+  const isSame = (other: ShelfCard) => {
+    if (other.product && (known.has(other.product.id) || apart.has(other.product.id))) return known.has(other.product.id)
+    return named.has(other) && pack !== null && packOf(other) === pack && isOrganic(other) === isOrganic(card)
+  }
+  /** Then what costs something that cannot be compared, then what nobody has a price of. */
+  const inTurn = (others: readonly ShelfCard[], measured: typeof perPack): ShelfCard[] => {
+    const per = measured(card)?.per
+    const ranksOf = (other: ShelfCard) => {
+      const its = measured(other)
+      return its && (per === undefined || its.per === per) ? [0, its.gr] : [other.price ? 1 : 2]
+    }
+    return others
+      .map(other => ({ other, ranks: ranksOf(other) }))
+      .sort((a, b) => compareRanks(a.ranks, b.ranks) || byName.compare(a.other.chain, b.other.chain))
+      .map(({ other }) => other)
+  }
+  const others = cards.filter(other => chainOf(other.chain) !== chainOf(card.chain) && (named.has(other) || isSame(other)))
+  const same = others.filter(isSame)
+  return { same: inTurn(same, perPack), namesakes: inTurn(others.filter(other => !same.includes(other)), perMeasure) }
+}
+
+/** Who has said a price that may be higher than in the shop: one of those who deliver, but for the chains where they ask what the shop does. */
+export function delivererOf({ chain, price }: { chain: string, price: { source: string } | null }): Deliverer | null {
+  return PRICED_AS_ON_THE_SHELF.includes(chainOf(chain)) ? null : (DELIVERERS.find(one => one === price?.source) ?? null)
+}
+
+/**
+ * By how much it costs less there. null when it does not, or when the two cannot be compared: what costs so much delivered may cost less in the shop.
+ * @param isSame it is the very same thing, so a pack is compared with a pack.
+ */
+export function savedThere(card: ShelfCard, other: ShelfCard, isSame: boolean): PerMeasure | null {
+  const measured = isSame ? perPack : perMeasure
+  const [here, there] = [measured(card), measured(other)]
+  if (!here || !there || here.per !== there.per || there.gr >= here.gr || (!isSame && isOrganic(card) !== isOrganic(other)) || delivererOf(card)) return null
   return { gr: here.gr - there.gr, per: here.per }
 }
 
@@ -356,12 +391,12 @@ const LEAST_OF_MOST = 0.35
  * 2030 things of three chains that have a category: 86 in 100 have something alike. Read for 30 of
  * them taken at random, 118 of the 129 shown first were what a person would call alike.
  * @param words how the things are called in all, not only these.
- * @param same what is the same thing in other chains, for that is shown elsewhere.
+ * @param there what of it other chains have, for that is shown by itself.
  */
-export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[], words: WordCounts, same: readonly ShelfCard[] = elsewhere(card, cards)): ShelfCard[] {
+export function alikeCards(card: ShelfCard, cards: readonly ShelfCard[], words: WordCounts, there: Elsewhere = elsewhere(card, cards)): ShelfCard[] {
   const mine = callingOf(card, words)
   if (card.category === null || mine.kind === null) return []
-  const leftOut = new Set(same)
+  const leftOut = new Set([...there.same, ...there.namesakes])
   const isItself = (other: ShelfCard) => other.id === card.id || (card.product !== null && other.product?.id === card.product.id)
   const found: { other: ShelfCard, common: number }[] = []
   for (const other of cards) {
@@ -515,6 +550,9 @@ export const proteinOfCard = ({ price, facts }: ShelfCard): number | null => (pr
 /** On offer today, or soon. */
 const isOnOffer = ({ offer, ended }: ShelfCard) => offer !== null && !ended
 
+/** How many chains have the thing on a card. */
+export const chainsOf = ({ product }: Pick<ShelfCard, 'product'>): number => product?.chains ?? 1
+
 /** Whether a card is what is looked for. The server goes by the same conditions (apps/api/src/products/service.ts), but for the offers: of those it knows nothing here. */
 function fitsIn({ query, chains, onOffer, priced, confirmed, rated, withList, aisle, claims }: ShelfFilters): (card: ShelfCard) => boolean {
   const words = typedWords(query)
@@ -543,8 +581,10 @@ function queuedBy({ order, query }: ShelfFilters): (card: ShelfCard) => Queued {
   const words = typedWords(query)
   const ranks: Record<ShelfOrder, (card: ShelfCard) => number[]> = {
     // Offers that hold, those that begin soon, then the rest: a thing whose offer is over is a product. In each what is called as was typed is in front.
-    // Then products with a price, those without, and those the shops may not have any more.
-    offers: card => [isOnOffer(card) ? Number(card.later) : 2, fitOf(card.text, words), isOnOffer(card) || card.price ? 0 : isUnconfirmed(card) ? 2 : 1],
+    // Then products with a price, those without, and those the shops may not have any more. What many chains have is what people buy.
+    offers: card => isOnOffer(card)
+      ? [Number(card.later), fitOf(card.text, words)]
+      : [2, fitOf(card.text, words), card.price ? 0 : isUnconfirmed(card) ? 2 : 1, -chainsOf(card)],
     score: card => [-(card.score?.value ?? -Infinity)],
     price: card => [card.price?.priceGr ?? Infinity],
     name: () => [],

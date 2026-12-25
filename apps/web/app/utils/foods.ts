@@ -1,6 +1,6 @@
 import { type Food, type FoodInput, type ShopProduct, normaliseText, typedWords } from '@baseline/shared'
 import type { Page } from './parts'
-import { type ShelfCard, byFood } from './products'
+import { type ShelfCard, byFood, chainsOf } from './products'
 
 /** A food in the answer to a search, with its card when a shop sells it. */
 export interface FoundFood { food: Food, card: ShelfCard | null }
@@ -20,15 +20,13 @@ export interface FoodAnswer {
   foods: readonly Food[]
   /** Of the shops, the likeliest first; null where the server did not say, and what the device has must do. */
   products: readonly ShopProduct[] | null
-  /** In how many other chains the very same thing is, by the id of the product. */
-  elsewhere: Readonly<Record<string, number>>
   /** The shops have more than these. */
   isMore: boolean
   /** Something of it is only what the device has. */
   offline: boolean
 }
 
-export const nothingFound = (): FoodAnswer => ({ words: '', foods: [], products: [], elsewhere: {}, isMore: false, offline: false })
+export const nothingFound = (): FoodAnswer => ({ words: '', foods: [], products: [], isMore: false, offline: false })
 
 /** How the server is asked for food. */
 export interface FoodQuestions {
@@ -71,7 +69,7 @@ export async function findFood(query: string, ask: FoodQuestions, own: readonly 
   const words = typedWords(typed)
   const [{ items: foods, offline }, first] = await Promise.all([ask.foods(typed, false), ask.products(typed)])
   const answer = (said: string, page: Page<ShopProduct> | null, found = foods): FoodAnswer =>
-    ({ words: said, foods: found, products: page?.items ?? null, elsewhere: page?.elsewhere ?? {}, isMore: page !== null && page.total > page.items.length, offline: offline || page === null })
+    ({ words: said, foods: found, products: page?.items ?? null, isMore: page !== null && page.total > page.items.length, offline: offline || page === null })
   if (first === null || first.items.length > 0 || cardsWith(words, own).length > 0) return answer(typed, first)
 
   const roots = rootsOf(words)
@@ -82,7 +80,7 @@ export async function findFood(query: string, ask: FoodQuestions, own: readonly 
   return answer(typed, second, loose.offline ? foods : loose.items)
 }
 
-/** The things from the shops with every word typed, what is called so first. */
+/** The things from the shops with every word typed: what is called so first, and of those what many chains have. */
 export function cardsFor(query: string, cards: readonly ShelfCard[]): ShelfCard[] {
   const words = typedWords(query)
   if (query.trim().length < LEAST_TYPED || words.length === 0) return []
@@ -94,7 +92,7 @@ export function cardsFor(query: string, cards: readonly ShelfCard[]): ShelfCard[
   }
   return (found.length > 0 ? found : cardsWith(roots, cards))
     .map(card => ({ card, rank: rank(card), offered: card.offer !== null && !card.ended }))
-    .sort((a, b) => a.rank - b.rank || Number(b.offered) - Number(a.offered) || a.card.name.length - b.card.name.length || a.card.name.localeCompare(b.card.name, 'pl'))
+    .sort((a, b) => a.rank - b.rank || Number(b.offered) - Number(a.offered) || chainsOf(b.card) - chainsOf(a.card) || a.card.name.length - b.card.name.length || a.card.name.localeCompare(b.card.name, 'pl'))
     .map(({ card }) => card)
 }
 

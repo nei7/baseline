@@ -1,4 +1,4 @@
-import type { Aisle, LocalDate, PriceSource } from '@baseline/shared'
+import { type Aisle, DELIVERERS, type LocalDate, type PriceSource } from '@baseline/shared'
 import { type ShelfCard, delivererOf } from '~/utils/products'
 
 export const AISLE_ICONS: Record<Aisle, string> = {
@@ -47,11 +47,11 @@ export function useCardText() {
     return amount === null || unit === null || nameSaysSize(name, amount, unit) ? null : amountText({ amount, unit })
   }
 
-  /** Whose a price is, and of which day. Who delivers asks mostly more than the shop, so that is said of them alone. */
+  /** Whose a price is, and of which day. Who delivers asks mostly more than the shop, so where they do, it is the price of a delivery. */
   function askedText(chain: string, { source, seenOn, until = null, shop = null }: AskedPrice): string {
     const date = until === null ? dayText(seenOn) : t('offers.until', { to: dayText(until) })
-    const deliverer = delivererOf({ chain, price: { source } })
-    if (deliverer) return t('costs.line.delivered', { who: t(`products.deliverers.${deliverer}`), date })
+    const deliverer = DELIVERERS.find(one => one === source)
+    if (deliverer) return t(`costs.line.${delivererOf({ chain, price: { source } }) ? 'delivered' : 'asShop'}`, { who: t(`products.deliverers.${deliverer}`), date })
     return source === 'site' && shop !== null ? t('costs.line.siteOfShop', { shop, date }) : t(`costs.line.${source}`, { date })
   }
 

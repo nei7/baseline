@@ -1431,7 +1431,7 @@
       "paid": "Twoja cena z {date}",
       "site": "cena ze strony sieci, {date}",
       "siteOfShop": "cena ze sklepu: {shop}, {date}",
-      "glovo": "cena w Glovo, {date}",
+      "asShop": "cena w {who}, {date}",
       "delivered": "cena przy dostawie przez {who}, {date}",
       "leaflet": "cena sprzed promocji, {date}",
       "open_prices": "Open Prices, {date}",
@@ -1604,8 +1604,9 @@
       "photographed": "Zdjęcie jest z {month}.",
       "map": "{name} na mapie",
       "none": "Nie masz wybranego sklepu tej sieci.",
-      "elsewhere": "W innych sieciach",
-      "elsewhereLead": "To samo albo inna rzecz o tej samej nazwie.",
+      "same": "To samo w innych sieciach",
+      "namesakes": "Inne o tej samej nazwie",
+      "namesakesLead": "W innych sieciach, zwykle w innej wielkości.",
       "cheaper": "Taniej o {price}"
     },
     "offers": {

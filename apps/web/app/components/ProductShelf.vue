@@ -201,7 +201,6 @@ defineExpose({ edit })
             v-for="card in store.cards"
             :key="card.id"
             :card="card"
-            :also-in="store.alsoIn(card)"
             :on-list="isOnList(card)"
             :picked="meals.pickedIds.has(card.id)"
             :show-protein="store.shown?.filters.order === 'protein'"

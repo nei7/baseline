@@ -7,7 +7,7 @@ const TODAY = '2026-12-21'
 const per100 = { kcal: 60, proteinG: 3, fatG: 2, carbsG: 5, fiberG: null, sugarsG: 5, satFatG: null, saltG: 0.1 }
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
-  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
+  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', name, brand: null, url: `https://shop.test/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null, chains: 1,
   priceGr: null, priceFrom: null, priceTo: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: null, liquid: false, per100: null, per100From: extra.per100 ? 'label' : null, ingredients: null, ingredientsFrom: null, score: null, ...extra
 })
 const offer = (name: string, extra: Partial<Offer> = {}): Offer => ({
@@ -27,6 +27,9 @@ describe('things from the shops in the search for food', () => {
     expect(names(cardsFor('jogurt', all))).toEqual(['Jogurt naturalny', 'Jogurt grecki', 'Jogurt pitny truskawkowy', 'Baton z jogurtem'])
     expect(names(cardsFor('JOGURT nat', all))).toEqual(['Jogurt naturalny'])
     expect(names(cardsFor('dino jogurt', all))).toEqual(['Jogurt grecki'])
+    // What many chains have is what people mostly mean, however long its name is.
+    const milks = cards([product('Mleko 2%'), product('Mleko łaciate 3,2%', { chains: 12 }), product('Kakao i mleko', { chains: 20 })])
+    expect(names(cardsFor('mleko', milks))).toEqual(['Mleko łaciate 3,2%', 'Mleko 2%', 'Kakao i mleko'])
     // Another ending of the word.
     expect(names(cardsFor('jogurty', all))).toContain('Jogurt naturalny')
     for (const nothing of ['', ' ', 'j', 'kawa']) expect(cardsFor(nothing, all)).toEqual([])
@@ -107,7 +110,7 @@ describe('asking for food', () => {
         products: async (query: string) => {
           asked.push(`shops ${query}`)
           const items = products?.[query] ?? []
-          return products && { items, total: items.length === 0 ? 0 : 30, elsewhere: items.length === 0 ? {} : { [items[0]!.id]: 3 } }
+          return products && { items, total: items.length === 0 ? 0 : 30 }
         }
       }
     }
@@ -115,7 +118,7 @@ describe('asking for food', () => {
 
   it('asks about foods and shops at once', async () => {
     const { ask, asked } = server({ foods: { 'Mleko ': [], 'Mleko': [food('Milk')] }, products: { Mleko: [milk] } })
-    expect(await findFood(' Mleko ', ask, [])).toEqual({ words: 'Mleko', foods: [food('Milk')], products: [milk], elsewhere: { [milk.id]: 3 }, isMore: true, offline: false })
+    expect(await findFood(' Mleko ', ask, [])).toEqual({ words: 'Mleko', foods: [food('Milk')], products: [milk], isMore: true, offline: false })
     expect(asked).toEqual(['foods Mleko', 'shops Mleko'])
   })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ShelfCard, isNameAlone, isUnconfirmed, picturesOf, productPath } from '~/utils/products'
+import { type ShelfCard, chainsOf, isNameAlone, isUnconfirmed, picturesOf, productPath } from '~/utils/products'
 
 /**
  * One product of a shop, or an offer: what it looks like, where it is sold and on which aisle, what
@@ -10,8 +10,6 @@ import { type ShelfCard, isNameAlone, isUnconfirmed, picturesOf, productPath } f
  */
 const props = defineProps<{
   card: ShelfCard
-  /** In how many other chains the very same thing is. */
-  alsoIn: number
   onList: boolean
   /** Picked to cook from. */
   picked: boolean
@@ -34,6 +32,8 @@ const size = computed(() => sizeOf(props.card))
 const origin = computed(() => originText(props.card))
 /** The day somebody took its photo: nobody has seen it in the shop since, as far as the app knows. */
 const lastSeen = computed(() => (isUnconfirmed(props.card) ? props.card.product!.photographedOn : null))
+/** In how many other chains the very same thing is. */
+const alsoIn = computed(() => chainsOf(props.card) - 1)
 const protein = computed(() => (props.showProtein ? proteinOfCard(props.card) : null))
 </script>
 

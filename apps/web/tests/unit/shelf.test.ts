@@ -10,7 +10,7 @@ const score = (value: number): FoodScore => ({ value, raises: [], lowers: [], in
 const values = (kcal: number, proteinG: number): NonNullable<ShopProduct['per100']> => ({ kcal, proteinG, fatG: 1, carbsG: 4, fiberG: null, sugarsG: 4, satFatG: null, saltG: 0.1 })
 
 const product = (name: string, extra: Partial<ShopProduct> = {}): ShopProduct => ({
-  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', shop: null, name, brand: null, url: `https://shop.test/${extra.chain}/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null,
+  id: `lidl-${name}`, sameAs: [], chain: 'Lidl', shop: null, name, brand: null, url: `https://shop.test/${extra.chain}/${name}`, category: 'dairy_eggs', aisle: 'dairy', amount: null, unit: null, loose: false, barcode: null, chains: 1,
   priceGr: null, priceFrom: null, priceTo: null, listedBy: 'site', photographedOn: null, pricedBy: null, pricedOn: null, readOn: '2026-12-20', hasPicture: false, pictureFrom: null, foodId: null, liquid: false,
   per100: null, per100From: extra.per100 ? 'label' : null, per100Page: null, ingredients: null, ingredientsFrom: extra.ingredients ? 'label' : null, ingredientsPage: null, score: null, ...extra
 })
@@ -40,7 +40,7 @@ function server(products: readonly ShopProduct[], filters: ShelfFilters): ShopPr
   const claimed = ({ per100, per100From, liquid }: ShopProduct) => (per100 && per100From !== 'alike' ? claimsOf(per100, liquid) : [])
   const last = Infinity
   const first: Record<typeof order, (product: ShopProduct) => Key> = {
-    shelf: its => [fitOf(textOf(its), words), holds(its) ? 0 : its.listedBy === 'brand' ? 2 : 1],
+    shelf: its => [fitOf(textOf(its), words), holds(its) ? 0 : its.listedBy === 'brand' ? 2 : 1, -its.chains],
     score: its => [its.score ? -its.score.value : last],
     price: its => [holds(its) ? its.priceGr! : last],
     name: () => [],
@@ -86,6 +86,7 @@ const things = Array.from({ length: 90 }, (_, index) => {
     // Two of one name are two things as soon as they are of two sizes.
     amount: 100 + index,
     unit: 'g',
+    chains: [1, 1, 2, 12][index % 4]!,
     listedBy,
     priceGr: listedBy === 'brand' ? null : oneOf([null, 199, 299, 299, 1299]),
     priceFrom: index % 9 === 0 ? '2026-12-22' : null,

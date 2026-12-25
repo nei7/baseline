@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { DELIVERERS } from '@baseline/shared'
-import { type ShelfCard, savedThere } from '~/utils/products'
+import { type Elsewhere, type PerMeasure, type ShelfCard, savedThere } from '~/utils/products'
 
 /**
  * Where a thing is sold. What is known is known of a chain, from its site, from who delivers from it or
  * its leaflet, or only from its brand: nobody says what is on a shelf today, so neither does this. Then
- * the person's own shops of the chain, and the same thing in other chains, with what goes by the same
- * name there and need not be the same.
+ * the person's own shops of the chain, the same thing in other chains, and what goes by the same name
+ * there and is another size or another thing.
  */
 const props = defineProps<{
   card: ShelfCard
-  /** What other chains have of it, the cheapest first. */
-  others: readonly ShelfCard[]
+  others: Elsewhere
 }>()
 
 const { t } = useI18n()
@@ -43,8 +42,13 @@ const shops = computed(() =>
 
 /** There may be one in each of twenty chains. */
 const FEW = 3
-const unfolded = ref(false)
-const shown = computed(() => (unfolded.value ? props.others : props.others.slice(0, FEW)).map(card => ({ card, saved: savedThere(props.card, card) })))
+const unfolded = reactive({ same: false, namesakes: false })
+const elsewhere = computed(() => (['same', 'namesakes'] as const).map(kind => ({
+  kind,
+  all: props.others[kind].length,
+  rows: props.others[kind].slice(0, unfolded[kind] ? undefined : FEW).map(card => ({ card, saved: savedThere(props.card, card, kind === 'same') }))
+})).filter(({ all }) => all > 0))
+const savedText = ({ gr, per }: PerMeasure) => (per === 'pack' ? formatPrice(gr) : t(`offers.per.${per}`, { price: formatPrice(gr) }))
 </script>
 
 <template>
@@ -113,36 +117,42 @@ const shown = computed(() => (unfolded.value ? props.others : props.others.slice
       >{{ t('costs.toShops') }}</NuxtLink>
     </p>
 
-    <template v-if="others.length > 0">
+    <template
+      v-for="{ kind, all, rows } in elsewhere"
+      :key="kind"
+    >
       <h3 class="mt-4 font-medium text-highlighted">
-        {{ t('productPage.shops.elsewhere') }}
+        {{ t(`productPage.shops.${kind}`) }}
       </h3>
-      <p class="text-sm text-muted">
-        {{ t('productPage.shops.elsewhereLead') }}
+      <p
+        v-if="kind === 'namesakes'"
+        class="text-sm text-muted"
+      >
+        {{ t('productPage.shops.namesakesLead') }}
       </p>
       <ul class="mt-2 grid grid-cols-1 gap-3">
         <ProductRow
-          v-for="{ card: other, saved } in shown"
+          v-for="{ card: other, saved } in rows"
           :key="other.id"
           :card="other"
         >
           <UBadge
             v-if="saved"
-            :label="t('productPage.shops.cheaper', { price: t(`offers.per.${saved.per}`, { price: formatPrice(saved.gr) }) })"
+            :label="t('productPage.shops.cheaper', { price: savedText(saved) })"
             variant="subtle"
             class="mt-1.5"
           />
         </ProductRow>
       </ul>
       <UButton
-        v-if="others.length > FEW"
-        :label="unfolded ? t('common.showLess') : t('common.showAll', { n: others.length })"
-        :aria-expanded="unfolded"
+        v-if="all > FEW"
+        :label="unfolded[kind] ? t('common.showLess') : t('common.showAll', { n: all })"
+        :aria-expanded="unfolded[kind]"
         color="neutral"
         variant="link"
         size="sm"
         class="mt-1 px-0"
-        @click="unfolded = !unfolded"
+        @click="unfolded[kind] = !unfolded[kind]"
       />
     </template>
   </section>

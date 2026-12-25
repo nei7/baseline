@@ -91,9 +91,9 @@ async function askLike() {
 watch(likeQuestion, () => void askLike(), { immediate: true })
 
 /** Those that may be like it, with what the person knows of them. */
-const around = computed(() => (like.value ? withOwn(products.own, [...like.value.elsewhere, ...like.value.alike], offers.day) : isAlone.value ? products.cards : []))
-const others = computed(() => (card.value ? elsewhere(card.value, around.value, new Set(like.value?.elsewhere.map(product => product.id))) : []))
-const alike = computed(() => (card.value ? alikeCards(card.value, around.value, like.value?.words ?? wordsIn(around.value), others.value) : []))
+const around = computed(() => (like.value ? withOwn(products.own, [...like.value.same, ...like.value.namesakes, ...like.value.alike], offers.day) : isAlone.value ? products.cards : []))
+const others = computed(() => card.value && elsewhere(card.value, around.value, like.value ?? undefined))
+const alike = computed(() => (card.value && others.value ? alikeCards(card.value, around.value, like.value?.words ?? wordsIn(around.value), others.value) : []))
 
 /**
  * Where to buy it stands next to what is in it or, when that is short, below, so that no column
@@ -313,7 +313,7 @@ const forgetCard = () => leaveWithout(forget(card.value!))
       <DefineSelling>
         <ProductShops
           :card="card"
-          :others="others"
+          :others="others!"
         />
         <ProductOffers
           :card="card"
